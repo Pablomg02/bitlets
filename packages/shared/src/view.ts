@@ -39,7 +39,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
 export class Lens {
   private sim: Sim;
   private bits: { b: Bit; row: BitRow }[];
-  private bugs: { x: number; y: number; row: BugRow }[]; private vehicles: { x: number; y: number; row: VehicleRow }[]; private loot: { x: number; y: number; row: LootRow }[];
+  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow }[]; private loot: { x: number; y: number; row: LootRow }[];
   private top: [number, string, number, number, number][];
   private order: Bit[];
   readonly fx: { x: number; y: number; e: FxEvent }[];
@@ -51,7 +51,7 @@ export class Lens {
     const sorted = <T extends { id: number }>(list: T[]) => [...list].sort((a, b) => a.id - b.id);
     const rows = <T extends { id: number; x: number; y: number }, R>(list: T[], row: (e: T) => R) => sorted(list).map((e) => ({ x: e.x, y: e.y, row: row(e) }));
     this.bits = sorted(on).map((b) => ({ b, row: bitRow(b) }));
-    this.bugs = rows(sim.bugs.filter((m) => !m.gone), bugRow); this.vehicles = rows(sim.vehicles, vehicleRow); this.loot = rows(sim.loot, lootRow);
+    this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: bugRow(m), owner: m.owner })); this.vehicles = rows(sim.vehicles, vehicleRow); this.loot = rows(sim.loot, lootRow);
     this.order = on.sort((a, b) => b.tokens - a.tokens);
     this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), b.cloak > 0 ? -1 : Math.round(b.x), b.cloak > 0 ? -1 : Math.round(b.y)]);
   }
@@ -59,15 +59,15 @@ export class Lens {
   /** `known` holds the bits whose name and look this player already has. */
   snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean): Snapshot {
     const { sim } = this, inView = (e: { x: number; y: number }) => Math.abs(e.x - at.x) < VIEW_RADIUS && Math.abs(e.y - at.y) < VIEW_RADIUS;
-    // A cloaked bit is not sent at all, so a modified client cannot reveal it.
-    const seen = this.bits.filter(({ b }) => b === me || (inView(b) && (b.cloak <= 0.15 || sim.sameTeam(b, me))));
+    // A cloaked bit is not sent at all, so a modified client cannot reveal it. Nor is its helper, which is always close.
+    const shows = (b: Bit) => b === me || b.cloak <= 0.15 || sim.sameTeam(b, me), seen = this.bits.filter(({ b }) => b === me || (inView(b) && shows(b)));
     const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b)); } };
     for (const { b } of seen) meet(b);
     if (withTop) for (const b of this.order.slice(0, this.top.length)) meet(b);
     const visible = <R>(list: { x: number; y: number; row: R }[]) => list.filter(inView).map((e) => e.row);
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
-      bits: seen.map((s) => s.row), bugs: visible(this.bugs), vehicles: visible(this.vehicles), loot: visible(this.loot), fx: this.fx.filter(inView).map((f) => f.e),
+      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: visible(this.vehicles), loot: visible(this.loot), fx: this.fx.filter(inView).map((f) => f.e),
       ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1 } : {}),
     };
   }

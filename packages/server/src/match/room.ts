@@ -160,7 +160,7 @@ export class Room {
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by'], cut = false) {
     p.endedAt = Date.now();
-    const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0), lost, p.discovered);
+    const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0), lost, p.discovered);
     const end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...saved };
     if (p.ws) this.send(p, end); else p.unseen = end;
   }

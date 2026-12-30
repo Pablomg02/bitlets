@@ -57,7 +57,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 <p>In the menu you choose what you take to the island:</p>
 <ul class="plain">
 <li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}.</li>
-<li><strong>Two abilities</strong> out of six. They are all in ${to('abilities', 'Abilities')}.</li>
+<li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
 <p>In <strong>Options</strong> you can change the volume of the sound and the music, lower the picture quality if the game stutters, tilt the camera further, turn off the shake or hide the names.</p>`,

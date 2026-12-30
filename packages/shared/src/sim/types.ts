@@ -86,7 +86,7 @@ export interface Vehicle {
 }
 
 /** One that is about to fall. `wait` is what is left until it is announced. */
-export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit }
+export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (

@@ -8,7 +8,7 @@ import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, 
 import { TICK_RATE, type FxEvent, type UseHint } from '../protocol.ts';
 import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
 import { botName, newBrain, think } from './bots.ts';
-import { onRay, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
+import { callOff, onRay, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { newBug, updateBug } from './bugs.ts';
 import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Vehicle } from './types.ts';
 
@@ -90,6 +90,8 @@ export class Sim {
 
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. */
   place(b: Bit, tokens: number, gear = 0) {
+    // Nothing from the life before counts for this one.
+    callOff(this, b);
     Object.assign(b, {
       hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
@@ -200,6 +202,7 @@ export class Sim {
     const boss = ally.boss!, { x, y } = ally;
     // What it had already fired stops with it.
     for (const q of this.bullets) if (q.by === ally) q.left = 0;
+    callOff(this, ally);
     this.emit(x, y, { k: 'boom', x, y, r: 64 }); this.ring(x, y, 130, '#ff9a5a', true);
     this.events.notice(boss, 'betrayed', { name: ally.name });
     this.deleteBit(ally, { kind: 'vest' });

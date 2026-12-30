@@ -80,7 +80,7 @@ export class Menu {
     const before = this.session.profile, r = await api.sell(id); this.bag.sold();
     // Signing in or out while the answer was on its way is newer than what it says.
     if (this.session.profile !== before) { void this.load(); return; }
-    if (r.ok) this.session.profile = r.value.profile; else { this.error = t().error[r.error]; if (r.error === 'not_found') void this.load(); }
+    if (r.ok) { this.session.profile = r.value.profile; if (this.chosen === id) this.chosen = null; if (this.chosenAbility === id) this.chosenAbility = null; } else { this.error = t().error[r.error]; if (r.error === 'not_found') void this.load(); }
     const inside = this.panel.contains(document.activeElement); this.render();
     // The next thing in the same place would be another thing to sell.
     if (inside) this.panel.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -154,7 +154,8 @@ export class Menu {
 
   /* ---------- Sheets ---------- */
   private bit(): HTMLElement[] { return this.wardrobe.render(this.player); }
-  private inventory(): HTMLElement[] { return this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found); }
+  /** On a small screen the panel with the errors is behind this one. */
+  private inventory(): HTMLElement[] { return [...(this.error ? [h('p', { class: 'error here', role: 'alert' }, this.error)] : []), ...this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found)]; }
   private showStored() { this.bag.home(); if (this.sheet === 'inventory') this.render(); else this.open('inventory'); }
 
   private ranking(): HTMLElement[] {

@@ -142,7 +142,7 @@ test('weapon, ability and tokens share the same limit', async () => {
 
 test('abilities have their own ten places, and what does not fit is sold', async () => {
   const a = await finder(Array<AbilityId>(MAX_STORED).fill('repair'), [RAY]), p = await play(a.cookie); p.bit!.abilities[1] = 'meteors'; const end = await upload(p), price = abilitySale('meteors'); await p.leave();
-  assert.deepEqual([end.ability, end.balance, a.found().length, a.has().length], [{ id: 'meteors', sold: price }, price, MAX_STORED, 1]);
+  assert.deepEqual([end.ability, end.balance, end.summary.tokens, a.found().length, a.has().length], [{ id: 'meteors', sold: price }, price, price, MAX_STORED, 1]);
   const id = a.which(), sell = () => call('POST', '/api/me/stored/sell', { id }, a.cookie), all = await Promise.all([sell(), sell()]); assert.deepEqual(all.map((r) => r.status).sort(), [200, 404]); assert.deepEqual([a.tokens(), a.found().length], [price + abilitySale('repair'), MAX_STORED - 1]);
 });
 

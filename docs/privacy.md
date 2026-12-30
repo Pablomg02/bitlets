@@ -70,7 +70,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, `until` it is free | 30 days |
-| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the one it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the weapon and the ability it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
 | `retention_job` | Nothing about anyone: when the daily job last ran (`at`) and until when it leaves accounts alone (`wait`), in one row (`id`) | For ever |
 

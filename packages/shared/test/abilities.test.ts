@@ -73,3 +73,21 @@ test('healing behind a shield and a vest makes nobody impossible to delete', () 
   while (!foe.gone && seconds < 60) { run(0.1, () => { foe.x = SPOT.x + 150; foe.y = SPOT.y; me.x = SPOT.x; me.y = SPOT.y; me.a = 0; }); seconds += 0.1; if (sim.ability(foe, 0)) sim.ability(foe, 1); }
   assert.ok(foe.gone && seconds < 20, `${seconds.toFixed(1)} s with a pistol`);
 });
+
+test('meteors never hurt the team, not even after a betrayal or when it breaks up', () => {
+  const join = (sim: Sim, boss: Bit, b: Bit) => { boss.bombs = 1; sim.offerPact(boss, b); sim.use(b); assert.equal(b.boss, boss); };
+  for (const what of ['nothing', 'betrayal', 'deletion'] as const) {
+    const { sim, me, foe, run, cast } = duel('meteors', 110), at = { x: SPOT.x + ABILITIES.meteors.reach, y: SPOT.y }; join(sim, foe, me); me.a = 0; const other = sim.spawn({ name: 'other' }), hold = () => { Object.assign(foe, at, { kx: 0, ky: 0 }); other.x = SPOT.x - 400; other.y = SPOT.y; };
+    for (const i of [1, 2]) { cast(); if (what === 'betrayal' && i === 2) { me.traitor = true; sim.hurt(foe, 5, me); assert.ok(me.gone); } if (what === 'deletion' && i === 2) { me.shield = 0; sim.hurt(me, 999, other); assert.equal(me.boss, null); } run(2.5, hold); }
+    assert.equal(foe.hp, 100, what); if (what === 'nothing') { assert.equal(me.gone, false, 'an ally does not blow up for it'); assert.equal(me.warned, -1); }
+  }
+});
+
+test('nothing from a life before counts for the next one', () => {
+  const { sim, me, foe, run, cast } = duel('meteors'); cast(); me.abilities[1] = 'helper'; cast(); me.shield = 0; sim.hurt(me, 999, foe); sim.place(me, 0); run(0.05); assert.equal(sim.meteors.length, 0); assert.equal(sim.bugs.length, 0);
+});
+
+test('a helper does not give away a cloaked bit', () => {
+  const { sim, me, foe, run, cast } = duel('helper'); cast(); const m = sim.bugs[0]!, sees = (b: Bit) => new Lens(sim).snapshot(b, b, 1, 0, new Set(), true).bugs.length; assert.equal(sees(foe), 1);
+  sim.hurt(me, 1, foe); me.cloak = 2; run(1.5); assert.deepEqual([sees(foe), sees(me), foe.hp, m.gone], [0, 1, 100, false]); me.cloak = 0; assert.equal(sees(foe), 1);
+});

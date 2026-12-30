@@ -143,7 +143,8 @@ Six can always be chosen before a match, whatever their rarity: dash, blink, shi
 
 - They are meant to be combined: the hook brings someone among the blades, a shield keeps the healing going.
 - They always go on the second key, so nobody carries two of them.
-- Nothing they do hurts the team, nor whoever used them.
+- Nothing they do hurts the team, nor whoever used them. When an ally betrays its boss, its meteors stop with it.
+- A helper cannot be seen while its bit is cloaked, and it does not attack either.
 - The helper never starts a fight with a bit.
 
 None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6 rooms of 25 minutes:
@@ -161,7 +162,7 @@ None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6
 | Helper | 5.0 | 6.9 |
 | Pulse | 4.3 | 6.5 |
 
-Bots use them at random moments, except repair, which they save for when nobody is hitting them. People will get more out of the ones that need timing, so
+In this test they were used at random moments, except repair, which was saved for when nobody was hitting them. People will get more out of the ones that need timing, so
 watch meteors and blades with real players.
 
 ## Challenges

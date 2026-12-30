@@ -59,11 +59,11 @@ export class Match {
       const v = this.drivable(m.me), passenger = m.me.vehicle >= 0 && !v;
       if (this.prediction) this.prediction.correct(m.me, m.ack, v, passenger); else this.prediction = new Prediction(m.me, v, passenger);
     }
-    // What involves us is shown right away; the rest waits until its moment is drawn.
+    // What involves us is shown right away; the rest waits until its moment is drawn. A warning cannot wait: it is there to give time.
     for (const e of m.fx) {
       const own = 'o' in e && e.o === this.id, onMe = e.k === 'hurt' && e.v === this.id;
       if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'slash')) continue;
-      if (this.controlled && (own || onMe)) this.show(e); else this.waiting.push({ t, e });
+      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn')) this.show(e); else this.waiting.push({ t, e });
     }
   }
   private drivable(me: Self): Drivable | null {
