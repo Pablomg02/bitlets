@@ -40,6 +40,8 @@ export interface Bit {
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number]; fireWait: number;
   patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
   boss: Bit | null; traitor: boolean; strayed: number;
+  /** Seconds since this ally was warned for shooting its boss, or -1. */
+  warned: number;
   /** Somebody is waiting for this player to join their team. */
   offer: { from: Bit; left: number } | null;
   shield: number; cloak: number; overclock: number; encrypt: number;
@@ -82,7 +84,7 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'patch'; patch: PatchId }
 );
 
-export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | null;
+export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
 export type TokenFlow = 'bug' | 'entry' | 'machine' | 'vanished' | 'upload' | 'idle';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */

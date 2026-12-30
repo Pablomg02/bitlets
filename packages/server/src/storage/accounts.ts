@@ -52,14 +52,14 @@ export class Accounts {
   }
 
   async signIn(name: unknown, password: unknown): Promise<number | Refusal> {
-    if (typeof name !== 'string' || typeof password !== 'string' || password.length > 200) return 'wrong';
+    if (!isName(name) || typeof password !== 'string' || password.length > 200) return 'wrong';
     const row = this.db.prepare('SELECT id, password FROM accounts WHERE name = ?').get(name) as { id: number; password: string } | undefined;
     return (await checkSecret(password, row?.password ?? DECOY)) && row ? row.id : 'wrong';
   }
 
   /** Replaces the password with the recovery code, closes every session and hands out a new code. */
   async recover(name: unknown, code: unknown, password: unknown): Promise<{ id: number; recovery: string } | Refusal> {
-    if (typeof name !== 'string' || typeof code !== 'string' || code.length > 60) return 'wrong';
+    if (!isName(name) || typeof code !== 'string' || code.length > 60) return 'wrong';
     if (!isPassword(password)) return 'bad_password';
     const row = this.db.prepare('SELECT id, recovery FROM accounts WHERE name = ?').get(name) as { id: number; recovery: string } | undefined;
     if (!(await checkSecret(code.trim().toUpperCase(), row?.recovery ?? DECOY)) || !row) return 'wrong';
@@ -68,12 +68,11 @@ export class Accounts {
     return { id: row.id, recovery };
   }
 
-  async remove(id: number, password: unknown): Promise<boolean> {
+  async checkPassword(id: number, password: unknown): Promise<boolean> {
     const row = this.db.prepare('SELECT password FROM accounts WHERE id = ?').get(id) as { password: string } | undefined;
-    if (!row || typeof password !== 'string' || !(await checkSecret(password, row.password))) return false;
-    this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
-    return true;
+    return !!row && typeof password === 'string' && password.length <= 200 && checkSecret(password, row.password);
   }
+  erase(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); }
 
   exists(name: string) { return !!this.db.prepare('SELECT 1 FROM accounts WHERE name = ?').get(name); }
   nameOf(id: number) { return (this.db.prepare('SELECT name FROM accounts WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? null; }
@@ -124,6 +123,7 @@ export class Accounts {
   record(id: number, { life, ending, tokens }: Outcome) {
     transaction(this.db, () => {
       if (!this.nameOf(id)) return;
+      this.settle(id);
       if (tokens > 0) this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id);
       this.touch(id);
       for (const item of life.held) this.discover(id, item);

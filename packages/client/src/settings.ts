@@ -2,7 +2,8 @@ import { ABILITY_IDS, BASE_WEAPONS, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, WE
 import { guessLanguage, type Language } from './i18n/index.ts';
 
 /** What this browser remembers between visits. Accounts keep the look on the server too. */
-export interface Settings { name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number; camera: 'low' | 'tilted'; names: boolean; shake: boolean; language: Language }
+export interface Settings { name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number; camera: 'low' | 'tilted'; names: boolean; shake: boolean; /** From 0 to 1. */ volume: number; language: Language }
+export const VOLUMES = [0, 0.3, 0.6, 1] as const;
 const KEY = 'bitlets';
 
 export function loadSettings(): Settings {
@@ -13,7 +14,7 @@ export function loadSettings(): Settings {
     name: typeof v.name === 'string' ? v.name.slice(0, 16) : '',
     look: l ? { shape: one(SHAPES, l.shape, DEFAULT_LOOK.shape), color: COLORS[l.color] ? l.color : 0, eyes: one(EYES, l.eyes, 'dots'), hat: one(HATS, l.hat, 'none') } : { ...DEFAULT_LOOK, color: Math.floor(Math.random() * COLORS.length) },
     weapon: one(WEAPON_IDS, v.weapon, BASE_WEAPONS[0]), abilities: a !== b && ABILITY_IDS.includes(a!) && ABILITY_IDS.includes(b!) ? [a!, b!] : ['dash', 'blink'], entry: isEntry(v.entry) ? v.entry : 0,
-    camera: one(['low', 'tilted'] as const, v.camera, 'low'), names: v.names !== false, shake: v.shake ?? !matchMedia('(prefers-reduced-motion: reduce)').matches, language: one(['en', 'es'] as const, v.language, guessLanguage()),
+    camera: one(['low', 'tilted'] as const, v.camera, 'low'), names: v.names !== false, shake: v.shake ?? !matchMedia('(prefers-reduced-motion: reduce)').matches, volume: one(VOLUMES, v.volume, 0.6), language: one(['en', 'es'] as const, v.language, guessLanguage()),
   };
 }
 export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* Private windows may refuse. */ } }

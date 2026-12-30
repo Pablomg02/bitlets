@@ -1,8 +1,9 @@
 import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
-import { RESUME_SECONDS, TICK_RATE, type ServerMessage } from '@bitlets/shared';
+import { RESUME_SECONDS, TICK_RATE, clamp, type NoticeCode, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
+import { createAudio, type UiSound } from './audio/index.ts';
 import { setLanguage, t } from './i18n/index.ts';
 import { Input, type Action } from './input.ts';
 import { api } from './net/api.ts';
@@ -20,9 +21,13 @@ import { Overlay } from './ui/overlay.ts';
 const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
 
+/** What each notice sounds like. The rest are silent. */
+const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', vest_worn: 'denied', already_yours: 'denied', team_full: 'denied', upload_hit: 'denied', upload_moved: 'denied' };
+
 function start() {
-  const view = new GameView(picture, 2720, 5000), studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog();
-  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, debt = 0, last = performance.now() / 1000;
+  const view = new GameView(picture, 2720, 5000), studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog(), audio = createAudio();
+  audio.setVolume(settings.volume); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => audio.unlock());
+  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
 
   const act = (a: Action) => {
     if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
@@ -33,7 +38,7 @@ function start() {
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
-  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => attract?.dress(settings.look) });
+  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); audio.setVolume(settings.volume); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
@@ -44,18 +49,27 @@ function start() {
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && !connection?.over) toMenu(t().error[error ?? 'offline']); },
     });
   }
+  function heard(e: Parameters<Match['onFx']>[0]) {
+    const me = match?.scene.bits.find((b) => b.me); if (me) audio.play(e, Math.hypot(e.x - me.x, e.y - me.y), clamp((e.x - me.x) / 700, -1, 1));
+  }
   function receive(m: ServerMessage) {
-    if (m.t === 'welcome') { const back = !!match; match = new Match(m.id, true); attract = null; debt = 0; if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release(); }
+    if (m.t === 'welcome') {
+      // The session may have ended in another tab: the server knows better.
+      if (m.guest) menu.session.profile = null;
+      isPrivate = m.private;
+      const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
+    }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
-    if (m.t === 'notice') hud.notice(m);
+    if (m.t === 'notice') { hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
     if (m.t === 'end') ended(m);
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
+    audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
       studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
-      keep: profile ? null : (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
+      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
     });
   }
   function toMenu(error = '') {
@@ -88,6 +102,7 @@ function start() {
     if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0 };
     const wide = stage.clientWidth > 860;
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
+    if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view.map, dt); else menu.animate(now);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null });
   }

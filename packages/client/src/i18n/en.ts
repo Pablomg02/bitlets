@@ -9,7 +9,7 @@ export const en = {
   baseWeapon: 'Base weapon, always yours', twoAbilities: 'Two abilities', bring: 'Tokens to bring in', bringHelp: 'Spend them at a machine once inside. You can lose them.', bringGuest: 'Guests start with none. With an account you can save them.', bringNone: 'None',
   protectedDays: 'protected, {n} days left', protectedDay: 'protected, last day',
   shape: 'Body', color: 'Colour', eyes: 'Eyes', hat: 'Skin', close: 'Close', back: 'Back',
-  camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
+  camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', sound: 'Sound', soundLow: 'Low', soundMedium: 'Medium', soundHigh: 'High', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
   privacy: 'Privacy', source: 'Source code',
 
   signIn: 'Sign in', signUp: 'Create account', signOut: 'Sign out', password: 'Password', passwordHelp: 'At least 8 characters', noEmail: 'No email needed.', haveAccount: 'I already have an account', noAccount: 'I have no account', forgot: 'I forgot my password',
@@ -27,19 +27,19 @@ export const en = {
   dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', vest: 'vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
   moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mouse: 'Mouse',
 
-  deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted',
+  deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',
   lostNothing: 'You carried next to nothing, so not much is lost.', lostSome: 'You carried {n} tokens. Half dropped and the other half is gone.', again: 'Reboot', toMenu: 'Back to menu',
   uploadedTitle: 'Safe in the cloud', uploadedSold: 'Includes {n} for your weapon.', uploadedSaved: 'You now have {n} saved.', uploadedGuest: 'Create an account in the next {n} minutes and they are yours.', uploadedPrivate: 'Private matches are for fun, so they are not saved.', keepThem: 'Keep them',
   inThisMatch: 'This match', newDiscoveries: 'Discovered', survived: 'Survived',
 
   notice: {
     welcome: 'Hunt bugs to collect your first tokens', took_weapon: 'Now carrying: {weapon}', took_ability: 'New ability: {ability}', bought: 'Bought: {item}', not_enough: 'Not enough tokens', patches_full: 'You already carry three patches', vest_worn: 'You already wear a vest', already_yours: 'You already carry one', team_full: 'Your team is full',
-    pact_ready: 'Get close to someone and press F to offer a pact', pact_asked: 'Waiting for {name} to answer', pact_offer: '{name} wants you on their team. You would share tokens, but the vest blows up if you betray them', pact_silence: '{name} did not answer', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
+    pact_ready: 'Get close to someone and press F to offer a pact', pact_asked: 'Waiting for {name} to answer', pact_offer: '{name} wants you on their team. You would share tokens, but the vest blows up if you betray them', pact_silence: '{name} did not answer', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', friendly_fire: 'You are hitting your boss. Keep going and your vest blows up', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
     upload_hit: 'Upload interrupted', upload_moved: 'You moved: upload cancelled', battery_empty: 'Out of battery. Leave it next to a machine to recharge', discovered: 'Discovered: {weapon}',
   },
   error: {
     version: 'There is a new version of the game. Reload the page.', full: 'The server is full. Try again in a moment.', no_room: 'That match no longer exists.', bad_join: 'The server did not understand us. Reload the page.', kicked: 'The server closed the connection.', elsewhere: 'You are playing in another tab.', offline: 'Cannot reach the server.',
-    bad_name: 'Use 3 to 16 letters, numbers, - or _.', bad_password: 'Use at least 8 characters.', name_taken: 'That name is taken.', wrong: 'The name and the password or code do not match.', slow_down: 'Too many tries. Wait a few minutes.', signup_closed: 'This server does not take new accounts.', rooms_closed: 'This server has no private matches.', playing: 'You are in a match. Leave it first.', signed_out: 'Your session has expired. Sign in again.',
+    bad_name: 'Use 3 to 16 letters, numbers, - or _.', bad_password: 'Use at least 8 characters.', name_taken: 'That name is taken.', wrong: 'The name and the password or code do not match.', slow_down: 'Too many tries. Wait a few minutes.', signup_closed: 'This server does not take new accounts.', rooms_closed: 'This server has no private matches.', rooms_full: 'Too many private matches are open. Try again in a minute.', playing: 'You are in a match. Leave it first.', signed_out: 'Your session has expired. Sign in again.',
   },
   noGraphics: 'Your browser cannot show 3D graphics', noGraphicsText: 'Try another browser, or turn on hardware acceleration.',
 

@@ -10,7 +10,7 @@ export const es: Texts = {
   baseWeapon: 'Arma base, siempre tuya', twoAbilities: 'Dos habilidades', bring: 'Tokens que metes en la partida', bringHelp: 'Los gastas en una máquina una vez dentro. Puedes perderlos.', bringGuest: 'Los invitados entran sin nada. Con una cuenta puedes guardarlos.', bringNone: 'Ninguno',
   protectedDays: 'protegida, quedan {n} días', protectedDay: 'protegida, último día',
   shape: 'Cuerpo', color: 'Color', eyes: 'Ojos', hat: 'Skin', close: 'Cerrar', back: 'Volver',
-  camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
+  camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', sound: 'Sonido', soundLow: 'Bajo', soundMedium: 'Medio', soundHigh: 'Alto', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
   privacy: 'Privacidad', source: 'Código fuente',
 
   signIn: 'Iniciar sesión', signUp: 'Crear cuenta', signOut: 'Cerrar sesión', password: 'Contraseña', passwordHelp: 'Al menos 8 caracteres', noEmail: 'No hace falta correo.', haveAccount: 'Ya tengo cuenta', noAccount: 'No tengo cuenta', forgot: 'He olvidado la contraseña',
@@ -28,19 +28,19 @@ export const es: Texts = {
   dismount: 'Bajarte', pactWith: 'Pactar con {name}', acceptPact: 'Unirte a {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', vest: 'chaleco', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
   moveKeys: 'Moverte', aimKeys: 'Apuntar y disparar', abilityKeys: 'Habilidades', useKey: 'Coger, montar, comprar, pactar', patchKeys: 'Usar parches', uploadKey: 'Subir a la nube lo que llevas', mouse: 'Ratón',
 
-  deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso' }, deletedPlain: 'Te han borrado',
+  deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso' }, deletedPlain: 'Te han borrado', deletedByVest: 'Tu chaleco ha explotado', lostVest: 'Has traicionado a tu jefe. La explosión ha destruido todo lo que llevabas.',
   lostNothing: 'Apenas llevabas tokens, así que poco has perdido.', lostSome: 'Llevabas {n} tokens. La mitad ha caído al suelo y la otra mitad ha desaparecido.', again: 'Reiniciar', toMenu: 'Ir al menú',
   uploadedTitle: 'A salvo en la nube', uploadedSold: 'Incluye {n} por tu arma.', uploadedSaved: 'Ya tienes {n} guardados.', uploadedGuest: 'Crea una cuenta en los próximos {n} minutos y son tuyos.', uploadedPrivate: 'Las partidas privadas son por diversión, así que no se guardan.', keepThem: 'Quedármelos',
   inThisMatch: 'En esta partida', newDiscoveries: 'Has descubierto', survived: 'Has aguantado',
 
   notice: {
     welcome: 'Caza bugs para juntar tus primeros tokens', took_weapon: 'Ahora llevas: {weapon}', took_ability: 'Nueva habilidad: {ability}', bought: 'Comprado: {item}', not_enough: 'No te llegan los tokens', patches_full: 'Ya llevas tres parches', vest_worn: 'Ya llevas chaleco', already_yours: 'Ya llevas una', team_full: 'Tu equipo está completo',
-    pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_asked: 'Esperando a que {name} conteste', pact_offer: '{name} te quiere en su equipo. Compartís tokens, pero el chaleco explota si le traicionas', pact_silence: '{name} no ha contestado', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
+    pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_asked: 'Esperando a que {name} conteste', pact_offer: '{name} te quiere en su equipo. Compartís tokens, pero el chaleco explota si le traicionas', pact_silence: '{name} no ha contestado', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', friendly_fire: 'Le estás dando a tu jefe. Si sigues, tu chaleco explota', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
     upload_hit: 'Subida interrumpida', upload_moved: 'Te has movido: subida cancelada', battery_empty: 'Sin batería. Déjalo junto a una máquina y se recarga', discovered: 'Descubierta: {weapon}',
   },
   error: {
     version: 'Hay una versión nueva del juego. Recarga la página.', full: 'El servidor está lleno. Prueba dentro de un momento.', no_room: 'Esa partida ya no existe.', bad_join: 'El servidor no nos ha entendido. Recarga la página.', kicked: 'El servidor ha cerrado la conexión.', elsewhere: 'Estás jugando en otra pestaña.', offline: 'No se puede conectar con el servidor.',
-    bad_name: 'Usa de 3 a 16 letras, números, - o _.', bad_password: 'Usa al menos 8 caracteres.', name_taken: 'Ese nombre ya está cogido.', wrong: 'El nombre y la contraseña o el código no coinciden.', slow_down: 'Demasiados intentos. Espera unos minutos.', signup_closed: 'Este servidor no admite cuentas nuevas.', rooms_closed: 'Este servidor no tiene partidas privadas.', playing: 'Estás en una partida. Sal antes.', signed_out: 'Tu sesión ha caducado. Entra otra vez.',
+    bad_name: 'Usa de 3 a 16 letras, números, - o _.', bad_password: 'Usa al menos 8 caracteres.', name_taken: 'Ese nombre ya está cogido.', wrong: 'El nombre y la contraseña o el código no coinciden.', slow_down: 'Demasiados intentos. Espera unos minutos.', signup_closed: 'Este servidor no admite cuentas nuevas.', rooms_closed: 'Este servidor no tiene partidas privadas.', rooms_full: 'Hay demasiadas partidas privadas abiertas. Prueba dentro de un minuto.', playing: 'Estás en una partida. Sal antes.', signed_out: 'Tu sesión ha caducado. Entra otra vez.',
   },
   noGraphics: 'Tu navegador no puede mostrar gráficos 3D', noGraphicsText: 'Prueba con otro navegador o activa la aceleración por hardware.',
 

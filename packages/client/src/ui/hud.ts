@@ -123,7 +123,7 @@ export class Hud {
     const dot = (x: number, y: number, r: number, color: string) => { c.beginPath(); c.arc(x * k, y * k, r + 2, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fillStyle = color; c.fill(); };
     for (const m of getWorld().machines) { c.fillStyle = INK; c.fillRect(m.x * k - 5, m.y * k - 6, 10, 12); c.fillStyle = m.kind === 'patches' ? '#ff8f7a' : '#7fa8f0'; c.fillRect(m.x * k - 3, m.y * k - 4, 6, 8); }
     for (const b of match.scene.bits) if (b.ally) dot(b.x, b.y, 4, '#7ef0b0');
-    const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100) dot(best[3], best[4], 5, '#ffcf4a');
+    const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, '#ffcf4a');
     const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, '#ff4b3e');
   }
 }

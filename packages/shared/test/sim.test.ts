@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Sim, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+import { Lens, Sim, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
@@ -57,6 +57,11 @@ test('deleting a rich bit drops half of its tokens and lets you take only one th
   assert.ok(a.life.held.has('raygun:mint'));
 });
 
+test('leaving with nothing does not create tokens', () => {
+  const { sim, a, b } = duel(); sim.forfeit(a); assert.ok(!sim.loot.some((l) => l.kind === 'token'));
+  b.tokens = 80; sim.forfeit(b); assert.equal(sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0), 40);
+});
+
 test('a protected weapon is never dropped', () => {
   const { sim, a, b } = duel();
   b.weapon = { id: 'rifle', skin: 'stock' }; b.protected = true;
@@ -88,10 +93,44 @@ test('allies cannot hurt each other, share what they earn, and explode if they b
   assert.ok(notices.some(([n, c]) => n === 'a' && c === 'betrayed'));
 });
 
+test('the boss gains nothing when an ally explodes, and being left behind is not betrayal', () => {
+  const { sim, a: boss, b, deleted } = duel(); ally(sim, boss, b); b.tokens = 400; b.patches = ['patch']; b.weapon = { id: 'raygun', skin: 'mint' };
+  boss.x = 5200; boss.y = 5000; run(sim, 5, () => { boss.calm = 0; }); assert.ok(!b.gone, 'it did not move');
+  b.mx = -1; run(sim, 4, () => { boss.calm = 0; }); assert.ok(b.gone, 'it ran away');
+  assert.equal(sim.loot.length, 0); assert.equal(boss.life.kills, 0); assert.deepEqual(deleted[0]!.slice(1), [{ kind: 'vest' }, 400]);
+});
+
+test('uploading stops on a dash or a blink, and takes longer if you receive tokens meanwhile', () => {
+  for (const id of ['dash', 'blink'] as const) { const { sim, a } = duel(); a.abilities = [id, 'shield']; sim.toggleUpload(a); sim.ability(a, 0); assert.equal(a.upload, null, id); }
+  const { sim, a, uploaded } = duel(); sim.toggleUpload(a); run(sim, 7); a.tokens = 2000; run(sim, 5); assert.equal(uploaded.length, 0); assert.equal(a.upload!.total, uploadSeconds(2000));
+});
+
+test('a removed bit is out of reach, and a cloaked one is not on anybody\'s map', () => {
+  const { sim, a, b } = duel(); b.tokens = 300; b.cloak = 2;
+  const top = new Lens(sim).snapshot(a, a, 1, 0, new Set(), true).top!; assert.deepEqual(top[0]!.slice(2), [300, -1, -1]);
+  sim.remove(b); sim.hurt(b, 500, a); assert.equal(sim.loot.length, 0);
+});
+
+for (const weapon of ['pistol', 'rifle', 'shotgun', 'knife', 'raygun'] as const) {
+  test(`a person who keeps attacking its boss with a ${weapon} is warned and then explodes`, () => {
+    const { sim, a: boss, b, notices } = duel();
+    ally(sim, boss, b); b.weapon = { id: weapon, skin: 'stock' }; b.x = 2870; b.a = Math.PI; sim.shoot(b); run(sim, 0.4);
+    assert.ok(!b.gone, 'one shot is forgiven'); assert.ok(notices.some(([n, c]) => n === 'b' && c === 'friendly_fire'));
+    b.firing = true; run(sim, 3, () => { b.a = Math.atan2(boss.y - b.y, boss.x - b.x); });
+    assert.ok(b.gone); assert.equal(boss.hp, 100); assert.ok(notices.some(([n, c]) => n === 'a' && c === 'betrayed'));
+  });
+}
+
+test('the shots of a bot ally go past its boss', () => {
+  const { sim, a: boss, b } = duel(); ally(sim, boss, b); b.brain = { wait: 99, side: 1, goalX: 1, goalY: 1, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: 0 };
+  b.x = 2870; b.a = Math.PI; for (let i = 0; i < 5; i++) { b.fireWait = 0; sim.shoot(b); run(sim, 0.3); }
+  assert.ok(!b.gone); assert.equal(boss.hp, 100);
+});
+
 test('an ally who runs away while the boss is under attack explodes', () => {
   const { sim, a, b } = duel();
   ally(sim, a, b);
-  b.x = 5200; b.y = 5000;
+  b.x = 5200; b.y = 5000; b.mx = 1;
   run(sim, 4, () => { a.calm = 0; });
   assert.ok(b.gone);
 });
@@ -126,5 +165,6 @@ test('the driver cannot shoot but the passenger of a motorbike can', () => {
   sim.mount(a, moto); sim.mount(b, moto);
   sim.shoot(a); assert.equal(sim.bullets.length, 0);
   sim.shoot(b); assert.equal(sim.bullets.length, 1);
+  sim.bullets = []; b.firing = true; run(sim, 2, () => { b.a = moto.a; }); b.firing = false; assert.ok(!b.gone && b.warned < 0, 'shooting past the driver is not betrayal');
   sim.dismount(a); assert.equal(moto.driver, b, 'the passenger takes over');
 });

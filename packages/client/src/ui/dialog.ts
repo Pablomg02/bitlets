@@ -17,20 +17,20 @@ export class Dialog {
     this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo));
   }
 
-  ended(m: Ending, o: { entry: { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void } | null; studio: Studio; again(): void; menu(): void; keep: ((claim: string) => void) | null }) {
+  ended(m: Ending, o: { entry: { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void } | null; isPrivate: boolean; studio: Studio; again(): void; menu(): void; keep(claim: string): void }) {
     const x = t(), s = m.summary, found = s.discovered.map((d) => { const c = h('canvas', { class: 'gun' }); requestAnimationFrame(() => o.studio.gun(c, d.weapon, d.skin, true)); return h('figure', null, c, h('figcaption', null, `${x.weapon[d.weapon]}${d.skin === 'stock' ? '' : `, ${x.skin[d.skin]}`}`)); });
     const facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
     const tail = [facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
     if (m.how === 'uploaded') {
-      const claim = m.claim && o.keep ? m.claim : null;
-      this.show(h('h2', null, x.uploadedTitle), tokens(s.tokens, 'big'), h('p', null, [s.sold ? fill(x.uploadedSold, { n: number(s.sold) }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : m.saved ? '' : x.uploadedPrivate].filter(Boolean).join(' ')), ...tail,
-        claim ? h('button', { class: 'main', type: 'button', onclick: () => o.keep!(claim) }, x.keepThem) : null, h('button', { class: claim ? '' : 'main', type: 'button', onclick: o.menu }, x.toMenu));
+      const claim = m.claim ?? null;
+      this.show(h('h2', null, x.uploadedTitle), tokens(s.tokens, 'big'), h('p', null, [s.sold ? fill(x.uploadedSold, { n: number(s.sold) }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
+        claim ? h('button', { class: 'main', type: 'button', onclick: () => o.keep(claim) }, x.keepThem) : null, h('button', { class: claim ? '' : 'main', type: 'button', onclick: o.menu }, x.toMenu));
       return;
     }
-    const who = m.by?.bit ? fill(x.deletedBy, { name: m.by.bit }) : m.by?.bug ? x.deletedByBug[m.by.bug] : x.deletedPlain;
+    const who = m.by?.bit ? fill(x.deletedBy, { name: m.by.bit }) : m.by?.bug ? x.deletedByBug[m.by.bug] : m.by?.vest ? x.deletedByVest : x.deletedPlain;
     const entry = o.entry, draw = (value: number): HTMLElement => choice(x.bring, entry!.options, value, (n) => { entry!.pick(n); box.replaceChildren(h('small', null, x.bring), draw(n)); }), box = h('div', { class: 'field' });
     if (entry) box.append(h('small', null, x.bring), draw(entry.value));
-    this.show(h('h2', null, who), h('p', null, s.lost > 9 ? fill(x.lostSome, { n: number(s.lost) }) : x.lostNothing), ...tail, entry ? box : null, h('button', { class: 'main', type: 'button', onclick: o.again }, x.again), h('button', { type: 'button', onclick: o.menu }, x.toMenu));
+    this.show(h('h2', null, who), h('p', null, m.by?.vest ? x.lostVest : s.lost > 9 ? fill(x.lostSome, { n: number(s.lost) }) : x.lostNothing), ...tail, entry ? box : null, h('button', { class: 'main', type: 'button', onclick: o.again }, x.again), h('button', { type: 'button', onclick: o.menu }, x.toMenu));
   }
 
   room(code: string, enter: () => void) {

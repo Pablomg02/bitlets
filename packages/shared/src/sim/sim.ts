@@ -2,7 +2,7 @@ import {
   ABILITIES, ABILITY_IDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
   type AbilityId, type BugId, type ItemId, type Look, type PatchId, type Weapon, type WeaponSkin,
 } from '../content.ts';
-import { MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
+import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
 import { Rng, TAU, angleTo, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import type { FxEvent, UseHint } from '../protocol.ts';
@@ -15,6 +15,8 @@ const MAX_HP = 100;
 const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
+/** A stray bullet is forgiven: only an ally who keeps hitting its boss, this long after being warned, is a traitor. */
+const WARNED_SECONDS = 0.6, FORGIVEN_SECONDS = 4;
 
 const silent: SimEvents = {
   notice() {}, deleted() {}, uploaded() {}, shot() {}, hit() {}, ability() {}, bought() {}, flow() {}, sample() {},
@@ -58,6 +60,8 @@ export class Sim {
   /* ---------- Who is where ---------- */
   static boss(b: Bit): Bit { return b.boss ?? b; }
   sameTeam(a: Bit, b: Bit) { return Sim.boss(a) === Sim.boss(b) && !a.traitor && !b.traitor; }
+  /** A person may turn its weapon on its own boss, except from the back of the same motorbike. Bots only do it once they decide to betray. */
+  private turnsOn(b: Bit, target: Bit) { return !b.brain && b.boss === target && !(b.ride && b.ride === target.ride); }
   allies(boss: Bit) { return this.bits.filter((b) => !b.gone && b.boss === boss); }
   bitsNear(x: number, y: number, r: number) { return near(this.bits, x, y, r); }
   bugsNear(x: number, y: number, r: number) { return near(this.bugs, x, y, r); }
@@ -68,7 +72,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: o.bot ?? false,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon: o.weapon ?? { id: 'pistol', skin: 'stock' }, protected: o.protected ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
-      patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, offer: null, shield: 0, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -79,7 +83,7 @@ export class Sim {
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. */
   place(b: Bit, tokens: number) {
     Object.assign(b, {
-      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, offer: null, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
+      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens), lastAbility: null,
     });
     [b.x, b.y] = this.landing();
@@ -92,7 +96,7 @@ export class Sim {
   /** The player is gone for good: the bit falls on the spot, so leaving is never a way out of a fight. */
   forfeit(b: Bit) { if (!b.gone) this.deleteBit(b, null); }
 
-  remove(b: Bit) { this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
+  remove(b: Bit) { b.gone = true; this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
 
   /** Everybody arrives by the coast, away from other bits and from bugs. */
   private landing(): [number, number] {
@@ -159,6 +163,11 @@ export class Sim {
       if (target.hp <= 0) this.deleteBug(target, from);
       return;
     }
+    if (from && !from.traitor && this.turnsOn(from, target)) {
+      if (from.warned > WARNED_SECONDS) this.explode(from);
+      else if (from.warned < 0) { from.warned = 0; this.events.notice(from, 'friendly_fire'); }
+      return;
+    }
     if (from && this.sameTeam(target, from)) return;
     if (target.shield > 0) { this.emit(x, y, { k: 'guard', x, y }); return; }
     if (from?.traitor && from.boss === target) { this.explode(from); return; }
@@ -173,12 +182,17 @@ export class Sim {
     if (target.hp <= 0) this.deleteBit(target, from ? { kind: 'bit', bit: from, weapon: from.weapon.id } : { kind: 'bug', bug: (by as Bug).type });
   }
 
-  /** The bomb vest goes off. The boss is never hurt by it. */
+  /**
+   * The bomb vest goes off. The boss is never hurt by it, and gains nothing either: everything the ally carried is destroyed. Otherwise
+   * provoking an ally would pay.
+   */
   explode(ally: Bit) {
     const boss = ally.boss!, { x, y } = ally;
+    // What it had already fired stops with it.
+    for (const q of this.bullets) if (q.by === ally) q.left = 0;
     this.emit(x, y, { k: 'boom', x, y, r: 64 }); this.ring(x, y, 130, '#ff9a5a', true);
     this.events.notice(boss, 'betrayed', { name: ally.name });
-    this.deleteBit(ally, { kind: 'bit', bit: boss, weapon: boss.weapon.id });
+    this.deleteBit(ally, { kind: 'vest' });
     for (const o of this.bitsNear(x, y, 130)) if (o !== boss && o !== ally) this.hurt(o, 45, boss);
   }
 
@@ -195,12 +209,14 @@ export class Sim {
   private deleteBit(b: Bit, by: DeletedBy) {
     if (b.ride) this.dismount(b);
     this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0] });
-    const lost = Math.floor(b.tokens), dropped = dropOnDeletion(lost), group = this.id();
+    const lost = Math.floor(b.tokens), blast = by?.kind === 'vest', dropped = blast ? 0 : by ? dropOnDeletion(lost) : Math.floor(lost * DROP_SHARE), group = this.id();
     this.events.flow('vanished', lost - dropped);
-    this.spill(b.x, b.y, dropped);
-    if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
-    this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
-    b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+    if (!blast) {
+      this.spill(b.x, b.y, dropped);
+      if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
+      this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
+      b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+    }
     this.weaponLife(b).deaths++;
     if (by?.kind === 'bit' && by.bit !== b) { by.bit.life.kills++; this.weaponLife(by.bit).kills++; this.events.notice(by.bit, 'you_deleted', { name: b.name }); }
     this.leaveTeam(b);
@@ -288,7 +304,7 @@ export class Sim {
   private join(b: Bit, boss: Bit) {
     b.offer = null;
     if (!boss.bombs || boss.gone || boss.boss || b.boss || this.allies(b).length || this.allies(boss).length >= MAX_TEAM - 1) return;
-    boss.bombs--; b.boss = boss; b.vest = 2; b.traitor = false; b.strayed = 0; boss.life.pacts++; b.life.pacts++;
+    boss.bombs--; b.boss = boss; b.vest = 2; b.traitor = false; b.strayed = 0; b.warned = -1; boss.life.pacts++; b.life.pacts++;
     if (b.brain) b.brain.foe = null;
     this.ring(b.x, b.y, 80, '#ff9a5a');
     this.events.notice(boss, 'pact_yes', { name: b.name }); this.events.notice(b, 'pact_yes', { name: boss.name });
@@ -359,13 +375,14 @@ export class Sim {
     this.events.shot(b, b.weapon.id);
     if (w.kind === 'melee') {
       this.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a, o: b.id });
-      for (const o of this.targets(b, w.range + 60)) {
+      for (const o of this.targets(b, w.range + 60, true)) {
         if (Math.hypot(o.x - b.x, o.y - b.y) >= w.range + o.r || Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) > 0.95) continue;
-        this.hurt(o, w.damage, b); if (o.r < 40) { o.kx += ca * 150; o.ky += sa * 150; }
+        const push = o.r < 40 && !(o.kind === 'bit' && this.turnsOn(b, o));
+        this.hurt(o, w.damage, b); if (push) { o.kx += ca * 150; o.ky += sa * 150; }
       }
     } else if (w.kind === 'beam') {
       const len = this.world.cast(b.x, b.y, b.a, w.range);
-      for (const o of this.targets(b, w.range + 60)) if (onRay(b, o, ca, sa, len, 7) !== null) this.hurt(o, w.damage, b);
+      for (const o of this.targets(b, w.range + 60, true)) if (onRay(b, o, ca, sa, len, 7) !== null) this.hurt(o, w.damage, b);
       this.emit(b.x, b.y, { k: 'beam', x, y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
       b.kx -= ca * 90; b.ky -= sa * 90;
     } else {
@@ -376,13 +393,14 @@ export class Sim {
       }
     }
   }
-  private targets(b: Bit, r: number): (Bit | Bug)[] { return [...this.bitsNear(b.x, b.y, r).filter((o) => o !== b && !this.sameTeam(o, b)), ...this.bugsNear(b.x, b.y, r)]; }
+  private targets(b: Bit, r: number, withBoss = false): (Bit | Bug)[] { return [...this.bitsNear(b.x, b.y, r).filter((o) => o !== b && (!this.sameTeam(o, b) || (withBoss && this.turnsOn(b, o)))), ...this.bugsNear(b.x, b.y, r)]; }
 
   ability(b: Bit, i: 0 | 1): boolean {
     if (b.cooldowns[i] > 0 || b.gone || b.ride) return false;
     const id = b.abilities[i], ca = Math.cos(b.a), sa = Math.sin(b.a), color = COLORS[b.look.color] ?? COLORS[0];
     b.cooldowns[i] = ABILITIES[id].cooldown; b.lastAbility = { id, at: this.time };
     this.events.ability(b, id);
+    if (b.upload && (id === 'dash' || id === 'blink')) { b.upload = null; this.events.notice(b, 'upload_moved'); }
     if (id === 'dash') { b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.mx, b.my, b.a); }
     if (id === 'blink') {
       this.ring(b.x, b.y, 46, color); this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id });
@@ -425,15 +443,17 @@ export class Sim {
     for (const k of ['fireWait', 'shield', 'cloak', 'overclock', 'encrypt'] as const) b[k] = Math.max(-1, b[k] - dt);
     b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
     b.calm += dt; if (b.calm > 7 && b.hp < MAX_HP) b.hp = Math.min(MAX_HP, b.hp + dt * 5);
+    if (b.warned >= 0 && (b.warned += dt) > FORGIVEN_SECONDS) b.warned = -1;
     if (b.offer && ((b.offer.left -= dt) <= 0 || b.offer.from.gone)) { this.events.notice(b.offer.from, 'pact_silence', { name: b.name }); b.offer = null; }
     if (b.boss) {
-      const running = b.boss.calm < 4 && Math.hypot(b.x - b.boss.x, b.y - b.boss.y) > STRAY_REACH;
-      b.strayed = running ? b.strayed + dt : 0;
+      const dx = b.x - b.boss.x, dy = b.y - b.boss.y, d = Math.hypot(dx, dy);
+      // Only its own steps away from the boss count: being left behind is not betrayal.
+      if (b.boss.calm >= 4 || d <= STRAY_REACH) b.strayed = 0; else if (b.vx * dx + b.vy * dy > 40 * d) b.strayed += dt;
       if (b.strayed > STRAY_SECONDS) { this.explode(b); return; }
     }
     if (b.upload) {
       if (Math.hypot(b.mx, b.my) > 0.1 && !b.brain) { b.upload = null; this.events.notice(b, 'upload_moved'); }
-      else if ((b.upload.done += dt) >= b.upload.total) { this.finishUpload(b); return; }
+      else if ((b.upload.done += dt) >= (b.upload.total = uploadSeconds(b.tokens))) { this.finishUpload(b); return; }
     }
     const x = b.x, y = b.y;
     if (b.pull && (b.pull.left -= dt) > 0 && Math.hypot(b.pull.by.x - b.x, b.pull.by.y - b.y) > 54) this.reel(b, dt);
@@ -478,7 +498,7 @@ export class Sim {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
         if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
         for (const list of [this.bits, this.bugs]) for (const o of list) {
-          if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || (o.kind === 'bit' && this.sameTeam(o, q.by))) continue;
+          if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || (o.kind === 'bit' && this.sameTeam(o, q.by) && !this.turnsOn(q.by, o))) continue;
           this.hurt(o, q.damage, q.by, q.x, q.y); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y });
           if (o.r < 40) { o.kx += q.vx * 0.04; o.ky += q.vy * 0.04; }
           return false;
