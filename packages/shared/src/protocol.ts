@@ -91,7 +91,9 @@ export type NoticeCode =
   | 'discovered';
 
 export interface MatchSummary {
-  seconds: number; kills: number; bugs: number; tokens: number; brought: number; sold: number; bestWeapon: WeaponId | null;
+  seconds: number; kills: number; bugs: number;
+  /** What reached the cloud, and what was lost when deleted. */
+  tokens: number; lost: number; brought: number; sold: number; bestWeapon: WeaponId | null;
   discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
 

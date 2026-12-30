@@ -9,7 +9,7 @@ export const en = {
   baseWeapon: 'Base weapon, always yours', twoAbilities: 'Two abilities', bring: 'Tokens to bring in', bringHelp: 'Spend them at a machine once inside. You can lose them.', bringGuest: 'Guests start with none. With an account you can save them.', bringNone: 'None',
   protectedDays: 'protected, {n} days left', protectedDay: 'protected, last day',
   shape: 'Body', color: 'Colour', eyes: 'Eyes', hat: 'Skin', close: 'Close', back: 'Back',
-  camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off', light: 'Light', lightDay: 'The day goes by', lightMorning: 'Morning', lightSunset: 'Sunset', lightNight: 'Night',
+  camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
   privacy: 'Privacy', source: 'Source code',
 
   signIn: 'Sign in', signUp: 'Create account', signOut: 'Sign out', password: 'Password', passwordHelp: 'At least 8 characters', noEmail: 'No email needed.', haveAccount: 'I already have an account', noAccount: 'I have no account', forgot: 'I forgot my password',
@@ -33,7 +33,7 @@ export const en = {
   inThisMatch: 'This match', newDiscoveries: 'Discovered', survived: 'Survived',
 
   notice: {
-    welcome: 'Hunt bugs to collect your first tokens', took_weapon: 'You now carry {weapon}', took_ability: 'New ability: {ability}', bought: 'Bought: {item}', not_enough: 'Not enough tokens', patches_full: 'You already carry three patches', vest_worn: 'You already wear a vest', already_yours: 'You already carry one', team_full: 'Your team is full',
+    welcome: 'Hunt bugs to collect your first tokens', took_weapon: 'Now carrying: {weapon}', took_ability: 'New ability: {ability}', bought: 'Bought: {item}', not_enough: 'Not enough tokens', patches_full: 'You already carry three patches', vest_worn: 'You already wear a vest', already_yours: 'You already carry one', team_full: 'Your team is full',
     pact_ready: 'Get close to someone and press F to offer a pact', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
     upload_hit: 'Upload interrupted', upload_moved: 'You moved: upload cancelled', battery_empty: 'Out of battery. Leave it next to a machine to recharge', discovered: 'Discovered: {weapon}',
   },

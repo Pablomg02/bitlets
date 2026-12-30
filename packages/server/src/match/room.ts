@@ -50,12 +50,12 @@ export class Room {
       seed,
       events: {
         notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
-        deleted: (b, by, _lost) => {
+        deleted: (b, by, lost) => {
           t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0);
           const pl = this.playerOf(b);
-          if (pl) this.end(pl, 'deleted', 0, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by ? { bug: by.bug } : undefined);
+          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by ? { bug: by.bug } : undefined);
         },
-        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens); },
+        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
         shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n) => t?.flow(s, n), sample: (b, z) => t?.sample(b, z),
       },
     });
@@ -139,10 +139,10 @@ export class Room {
     this.send(p, { t: 'notice', code: 'discovered', p: { weapon: id, skin } });
   }
 
-  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, by?: Extract<ServerMessage, { t: 'end' }>['by']) {
+  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by']) {
     const { life } = p.bit, best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
     const summary: MatchSummary = {
-      seconds: life.seconds, kills: life.kills, bugs: Object.values(life.bugs).reduce((n, v) => n + v, 0), tokens, brought: life.brought, sold: life.sold,
+      seconds: life.seconds, kills: life.kills, bugs: Object.values(life.bugs).reduce((n, v) => n + v, 0), tokens, lost, brought: life.brought, sold: life.sold,
       bestWeapon: best && best[1].kills ? (best[0] as WeaponId) : null, discovered: p.discovered,
     };
     p.endedAt = Date.now();

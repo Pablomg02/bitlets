@@ -10,7 +10,7 @@ export const es: Texts = {
   baseWeapon: 'Arma base, siempre tuya', twoAbilities: 'Dos habilidades', bring: 'Tokens que metes en la partida', bringHelp: 'Los gastas en una máquina una vez dentro. Puedes perderlos.', bringGuest: 'Los invitados entran sin nada. Con una cuenta puedes guardarlos.', bringNone: 'Ninguno',
   protectedDays: 'protegida, quedan {n} días', protectedDay: 'protegida, último día',
   shape: 'Cuerpo', color: 'Color', eyes: 'Ojos', hat: 'Skin', close: 'Cerrar', back: 'Volver',
-  camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No', light: 'Luz', lightDay: 'Avanza el día', lightMorning: 'Mañana', lightSunset: 'Atardecer', lightNight: 'Noche',
+  camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
   privacy: 'Privacidad', source: 'Código fuente',
 
   signIn: 'Iniciar sesión', signUp: 'Crear cuenta', signOut: 'Cerrar sesión', password: 'Contraseña', passwordHelp: 'Al menos 8 caracteres', noEmail: 'No hace falta correo.', haveAccount: 'Ya tengo cuenta', noAccount: 'No tengo cuenta', forgot: 'He olvidado la contraseña',
@@ -34,7 +34,7 @@ export const es: Texts = {
   inThisMatch: 'En esta partida', newDiscoveries: 'Has descubierto', survived: 'Has aguantado',
 
   notice: {
-    welcome: 'Caza bugs para juntar tus primeros tokens', took_weapon: 'Ahora llevas {weapon}', took_ability: 'Nueva habilidad: {ability}', bought: 'Comprado: {item}', not_enough: 'No te llegan los tokens', patches_full: 'Ya llevas tres parches', vest_worn: 'Ya llevas chaleco', already_yours: 'Ya llevas una', team_full: 'Tu equipo está completo',
+    welcome: 'Caza bugs para juntar tus primeros tokens', took_weapon: 'Ahora llevas: {weapon}', took_ability: 'Nueva habilidad: {ability}', bought: 'Comprado: {item}', not_enough: 'No te llegan los tokens', patches_full: 'Ya llevas tres parches', vest_worn: 'Ya llevas chaleco', already_yours: 'Ya llevas una', team_full: 'Tu equipo está completo',
     pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
     upload_hit: 'Subida interrumpida', upload_moved: 'Te has movido: subida cancelada', battery_empty: 'Sin batería. Déjalo junto a una máquina y se recarga', discovered: 'Descubierta: {weapon}',
   },
