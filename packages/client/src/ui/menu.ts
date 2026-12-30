@@ -1,6 +1,6 @@
 import { BASE_WEAPONS, FREE_ABILITIES, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
-import { LANGUAGES, fill, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
-import { api, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility } from '../net/api.ts';
+import { LANGUAGES, fill, language, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
+import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
 import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
@@ -126,9 +126,9 @@ export class Menu {
     if (place && i >= 0 && !at?.isConnected) stops(place)[i]?.focus({ preventScroll: true });
   }
   private paint() {
-    this.renderStart(); const x = t();
+    this.renderStart(); const x = t(), guide = guideIn(this.session.info, language());
     const tabs: [Sheet, string][] = [['bit', x.tabBit], ['inventory', x.tabInventory], ['ranking', x.tabRanking], ['options', x.tabOptions], ['account', this.session.profile ? `${x.tabAccount}${warning(this.session.profile) ? ' (1)' : ''}` : x.signIn]];
-    this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)));
+    this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)), ...(guide ? [h('a', { href: guide, target: '_blank', rel: 'noopener' }, x.guide)] : []));
     this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet; this.root.classList.toggle('with-sheet', !!this.sheet);
     if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': x.close }, '✕'), ...this[this.sheet]());
     this.help.replaceChildren(...this.keys());

@@ -47,6 +47,8 @@ not use the other settings, and that is fine.
 grep -q '^SITE_DOMAIN=' ~/.config/containers/systemd/bitlets/bitlets.env || echo 'SITE_DOMAIN=bitlets.io' >> ~/.config/containers/systemd/bitlets/bitlets.env
 ```
 
+There, set also `GUIDE_URL=https://bitlets.io`, and the menu of the game links to the guide once the game restarts.
+
 **3. Add it to the proxy,** which asks for the certificates by itself. Only this step interrupts the game, for a few seconds: matches go
 on, and players come back to theirs. If you had changed the `Caddyfile`, look at the differences before you copy it.
 

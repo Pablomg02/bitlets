@@ -1,8 +1,11 @@
+import type { Language } from '../i18n/index.ts';
 import type { AbilityId, BotChoice, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
+/** The guide of the game in a language. The website has English at its root and the others in folders. */
+export const guideIn = (info: ServerInfo | null, l: Language) => (info?.guide ? `${info.guide}/${l === 'en' ? '' : `${l}/`}guide/` : null);
 /** Until `until` it is protected: it cannot be lost or sold, and it takes up no room. */
 export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin; until: number }
 export interface StoredAbility { id: number; ability: AbilityId; until: number }

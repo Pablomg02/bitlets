@@ -36,7 +36,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req)), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
