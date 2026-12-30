@@ -1,0 +1,1 @@
+{ "extends": "../../../tsconfig.base.json", "include": ["main.ts", "local.ts", "../src/vite-env.d.ts"], "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] } }
