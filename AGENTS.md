@@ -14,5 +14,28 @@ Read `docs/design.md` for the rules of the game and `docs/architecture.md` for h
 
 ## Working in parallel
 
-Each issue names the paths it owns. Stay inside them, and open an issue if you need a change elsewhere. Use one git worktree per
-task: `git worktree add ../bitlets-<task> -b feat/<task>`.
+Every task has an issue, a branch, a worktree and a pull request.
+
+1. **Look first.** Read the open issues and pull requests. If someone already has the task or its paths, stop and tell the user.
+2. **Have an issue.** If there is none, create it with the goal, the paths it owns and how to tell it is done.
+3. **Claim it.** Add the `in progress` label, remove `ready`, and comment with your branch name. All agents share one GitHub account,
+   so the assignee says nothing.
+4. **Work apart.** One worktree per task: `git worktree add ../bitlets-<task> -b feat/<task> origin/main`. Stay inside the paths the
+   issue owns, and open an issue if you need a change elsewhere.
+5. **Open a draft pull request early**, with `Closes #N`. Mark it ready when it is finished, up to date with `main` and
+   `npm run check` passes.
+6. **Leave it clean.** If you stop halfway, comment what is missing and swap `in progress` back for `ready`.
+
+Do not merge pull requests: the user decides what reaches `main`.
+
+## Delegating to subagents
+
+The agent that claims an issue owns the result and may delegate parts of it.
+
+- Delegate when parts are independent and each has a clear finish. Do small or tightly coupled work yourself.
+- Give each subagent its goal, the paths it may touch and how to check it. Two subagents never write to the same files.
+- Subagents working on one issue report to you, and you deliver a single pull request. A part that deserves its own pull request gets
+  its own issue, branch and worktree.
+- Read and test what comes back before accepting it. For anything beyond a small change, have a subagent that did not write it
+  review the diff before you mark the pull request ready.
+- Run no more than three at once.
