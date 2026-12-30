@@ -17,4 +17,4 @@ export const COIN_STEPS = 12;
 export const takesOf = (name: SoundName) => (name === 'coin' ? COIN_STEPS : ['pistol', 'rifle', 'impact', 'hurt', 'knife', 'shotgun'].includes(name) ? 4 : 1);
 
 /** `take` is the step for coins and only a different seed for everything else. */
-export type Recipe = (s: Synth, take: number) => Float32Array;
+export type Recipe = (s: Synth, take: number) => Float32Array<ArrayBuffer>;

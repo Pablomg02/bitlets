@@ -42,7 +42,7 @@ export class Synth {
   };
   range = (min: number, max: number) => min + this.rnd() * (max - min);
 
-  make(seconds: number, fn: (t: number) => number): Float32Array {
+  make(seconds: number, fn: (t: number) => number): Float32Array<ArrayBuffer> {
     const out = new Float32Array(Math.ceil(seconds * this.rate));
     for (let i = 0; i < out.length; i++) out[i] = fn(i / this.rate);
     return out;
@@ -83,7 +83,7 @@ export class Synth {
   }
 
   /** Adds the space around a sound. `size` is roughly the room in metres, `tail` how long it takes to fade. */
-  room(dry: Float32Array, size: number, tail: number, wet: number, dull = 3500): Float32Array {
+  room(dry: Float32Array<ArrayBuffer>, size: number, tail: number, wet: number, dull = 3500): Float32Array<ArrayBuffer> {
     const out = new Float32Array(dry.length + Math.ceil(tail * this.rate));
     out.set(dry);
     const damp = 1 - Math.exp((-TAU * dull) / this.rate);
@@ -124,7 +124,7 @@ export function loudness(x: Float32Array, rate: number): number {
 }
 
 /** Removes rumble, sets the level in decibels, rounds off peaks and fades the end. */
-export function finish(x: Float32Array, rate: number, level: number): Float32Array {
+export function finish(x: Float32Array<ArrayBuffer>, rate: number, level: number): Float32Array<ArrayBuffer> {
   const k = (TAU * 40) / rate, fade = Math.min(x.length, Math.round(rate * 0.012));
   let dc = 0;
   for (let i = 0; i < x.length; i++) { dc += (x[i] - dc) * k; x[i] -= dc; }

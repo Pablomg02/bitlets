@@ -4,7 +4,10 @@ import { COIN_STEPS } from './sounds.ts';
 
 export type UiSound = 'coin' | 'buy' | 'take' | 'denied' | 'upload' | 'deleted';
 export interface Audio {
-  /** Call it from a click, a key or a touch. Until then the game is silent. Calling it again is free, and wakes the sound up after an interruption. */
+  /**
+   * Call it on `pointerdown`, `pointerup` and `keydown`: browsers do not accept the start of a touch, only its end. Until then the game
+   * is silent. Calling it again is free, and wakes the sound up after an interruption.
+   */
   unlock(): void;
   /** `distance` in world units from the listener; `pan` from -1, left, to 1, right. */
   play(fx: FxEvent, distance: number, pan: number): void;
@@ -16,22 +19,32 @@ export interface Audio {
 /** Seconds without a token before the pitch starts again from the bottom. */
 const STREAK_SECONDS = 0.8;
 /** The simulation announces some things in pieces: six pellets, a trail of ghosts, seven puffs. Each is one sound. */
-const PELLETS_SECONDS = 0.05, TRAIL_SECONDS = 0.2, PUFFS_SECONDS = 0.05;
+const PELLETS_SECONDS = 0.05, TRAIL_SECONDS = 0.2, PUFFS_SECONDS = 0.05, PUFFS_SPREAD = 65;
 /** Radius of a deleted bit's burst: smaller ones are quieter, and those well above it are real explosions. */
 const BIT_BURST = 34, BLAST_BURST = 50;
+/** Wide rings below this celebrate an upload; the others push people away. */
+const SHOCKWAVE = 125;
 /** Warnings smaller than this come from the Goose, the others from the Firewall. */
 const GOOSE_WARNING = 100;
 
 export function createAudio(): Audio {
   const engine = createEngine(), last = new Map<string, number>();
-  let streak = 0, lastCoin = -Infinity;
+  let streak = 0, lastCoin = -Infinity, cloaks: { x: number; y: number; at: number }[] = [];
 
-  /** False when the same thing was heard less than `seconds` ago. */
+  /** False when the same thing happened less than `seconds` ago. A trail that keeps coming, even late, stays one sound. */
   function fresh(key: string, seconds: number) {
     const now = performance.now() / 1000;
-    if (now - (last.get(key) ?? -Infinity) < seconds) return false;
+    const before = last.get(key) ?? -Infinity;
     if (last.size > 200) last.clear();
     last.set(key, now);
+    return now - before >= seconds;
+  }
+  /** Puffs do not say whose they are, so those that appear together count as one cloak. */
+  function newCloak(x: number, y: number) {
+    const now = performance.now() / 1000;
+    cloaks = cloaks.filter((c) => now - c.at < PUFFS_SECONDS);
+    if (cloaks.some((c) => Math.hypot(c.x - x, c.y - y) < PUFFS_SPREAD)) return false;
+    cloaks.push({ x, y, at: now });
     return true;
   }
 
@@ -46,12 +59,12 @@ export function createAudio(): Audio {
         case 'slash': engine.play('knife', at); break;
         case 'hook': engine.play('hook', at); break;
         case 'ghost': if (fresh(`ghost${fx.o}`, TRAIL_SECONDS)) engine.play('dash', at); break;
-        case 'puff': if (fresh(`puff${Math.round(distance / 60)}`, PUFFS_SECONDS)) engine.play('cloak', at); break;
+        case 'puff': if (newCloak(fx.x, fx.y)) engine.play('cloak', at); break;
         case 'spark': engine.play('impact', at); break;
         case 'guard': engine.play('guard', at); break;
         case 'hurt': engine.play('hurt', at); break;
         case 'boom': if (fx.r >= BLAST_BURST) engine.play('blast', at); else engine.play('gone', { ...at, gain: Math.min(1, fx.r / BIT_BURST) }); break;
-        case 'ring': engine.play(fx.wide ? 'pulse' : 'blip', at); break;
+        case 'ring': engine.play(fx.wide && fx.r >= SHOCKWAVE ? 'pulse' : 'blip', at); break;
         case 'warn': engine.play(fx.r < GOOSE_WARNING ? 'goose' : 'firewall', at); break;
         // A flash is only light: whatever makes it has its own event.
         case 'flash': break;

@@ -1,5 +1,5 @@
 /** The page behind sound-test.html. Every button sends what the server would send, so it tests the same path as the game. */
-import type { FxEvent } from '@bitlets/shared';
+import { type FxEvent, WEAPONS } from '@bitlets/shared';
 import { renderSound } from './engine.ts';
 import { type UiSound, createAudio } from './index.ts';
 import type { SoundName } from './sounds.ts';
@@ -17,11 +17,11 @@ const ui = (name: UiSound) => () => audio.ui(name);
 const EVENTS = {
   knife: (at) => send({ k: 'slash' }, at),
   pistol: (at) => send({ k: 'shot', w: 'pistol', o: 1 }, at),
-  shotgun: (at) => { shooter++; times(6, 0, () => send({ k: 'shot', w: 'shotgun', o: shooter }, at)); },
-  rifle: (at) => times(9, 0.085, () => send({ k: 'shot', w: 'rifle', o: 1 }, at)),
+  shotgun: (at) => { shooter++; times(WEAPONS.shotgun.pellets, 0, () => send({ k: 'shot', w: 'shotgun', o: shooter }, at)); },
+  rifle: (at) => times(9, WEAPONS.rifle.cooldown, () => send({ k: 'shot', w: 'rifle', o: 1 }, at)),
   raygun: (at) => send({ k: 'beam', o: 1 }, at),
   dash: (at) => { shooter++; const o = shooter; times(6, 0.03, () => send({ k: 'ghost', o }, at)); },
-  cloak: (at) => times(7, 0, () => send({ k: 'puff' }, at)),
+  cloak: (at) => times(7, 0, () => send({ k: 'puff', x: Math.random() * 44 - 22, y: Math.random() * 44 - 22 }, at)),
   hook: (at) => send({ k: 'hook', o: 1 }, at),
   pulse: (at) => send({ k: 'ring', r: 170, wide: 1 }, at),
   guard: (at) => send({ k: 'guard' }, at),
@@ -37,7 +37,7 @@ const EVENTS = {
 
 const GROUPS: [string, [SoundName, string, string][]][] = [
   ['Weapons', [
-    ['knife', 'Knife', 'A swing'], ['pistol', 'Pistol', 'One shot'], ['shotgun', 'Shotgun', 'Six pellets, one sound'],
+    ['knife', 'Knife', 'A swing'], ['pistol', 'Pistol', 'One shot'], ['shotgun', 'Shotgun', 'Many pellets, one sound'],
     ['rifle', 'Rifle', 'A burst'], ['raygun', 'Raygun', 'One beam'],
   ]],
   ['Abilities', [
@@ -119,6 +119,6 @@ const slider = (id: string, run: (v: number) => string) => { const input = $<HTM
 slider('volume', (v) => { audio.setVolume(v / 100); return `${v}%`; });
 slider('distance', (v) => { distance = v * 40; return `${v} m`; });
 slider('pan', (v) => { pan = v / 100; return v ? `${Math.abs(v)}% ${v < 0 ? 'left' : 'right'}` : 'centre'; });
-for (const gesture of ['pointerdown', 'keydown']) addEventListener(gesture, () => audio.unlock(), true);
+for (const gesture of ['pointerdown', 'pointerup', 'keydown']) addEventListener(gesture, () => audio.unlock(), true);
 $('fight').onclick = fight;
 $('crowd').onclick = crowd;
