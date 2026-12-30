@@ -115,6 +115,8 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
+- A stored weapon (`stored`) leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
+  So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
 - What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.

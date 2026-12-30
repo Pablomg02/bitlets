@@ -5,7 +5,11 @@ export interface Held { id: WeaponId; skin: WeaponSkin }
 
 /** What one bit did between spawning and leaving. Feeds the player's profile and the telemetry. */
 export interface Life {
-  seconds: number; kills: number; brought: number; metres: number; pacts: number; sold: number;
+  seconds: number; kills: number; brought: number; metres: number; pacts: number;
+  /** Tokens for the weapon in hand when uploading. Only bots: what happens to the weapon of a person is up to the server. */
+  sold: number;
+  /** What the stored weapon it came with would sell for. */
+  gear: number;
   bugs: Partial<Record<BugId, number>>;
   weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
   /** Every weapon and skin held, as "weapon:skin". */

@@ -165,14 +165,14 @@ test('an ally who runs away while the boss is under attack explodes', () => {
   assert.ok(b.gone);
 });
 
-test('uploading takes its time, stops if you move, and sells the weapon', () => {
+test('uploading takes its time, stops if you move, and leaves the weapon to the server', () => {
   const { sim, a, uploaded, notices } = duel();
   a.tokens = 250; a.weapon = { id: 'rifle', skin: 'stock' };
   sim.toggleUpload(a); a.mx = 1; sim.step(DT);
   assert.equal(a.upload, null); assert.ok(notices.some(([, c]) => c === 'upload_moved'));
   a.mx = 0; sim.toggleUpload(a);
   run(sim, uploadSeconds(250) - 0.5); assert.equal(uploaded.length, 0);
-  run(sim, 1); assert.deepEqual(uploaded, [['a', 250 + saleValue('rifle')]]);
+  run(sim, 1); assert.deepEqual(uploaded, [['a', 250]]);
   assert.ok(a.gone);
 });
 

@@ -80,8 +80,10 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
 - **Who plays, and how many they are.** A weapon loved by a few good players looks strong. More hours do not fix it, only more people.
 - **Whether the victim was a person.** What people do is mostly measured against bots.
 - **Whose tokens they are**, in `t_flow`. The accounts of people come from `t_life`, `entry` and `idle`, which bots never touch.
-- **Two small sources of tokens:** what bots carry when a room opens, and the sale of the weapon when uploading. That is why a little more
-  leaves the island than enters it.
+- **Two small sources of tokens:** what bots carry when a room opens, and the weapon in hand when uploading, which counts as what it would sell
+  for. That is why a little more leaves the island than enters it.
+- **Stored weapons,** which count the same way when they are brought into a match: `brought` in `t_life` is the tokens plus that value, and so is
+  `entry` in `t_flow`. So there are more values than the ones of the menu.
 - **How each weapon was obtained**, and what deleted those who held it. Whoever has a raygun has already survived long enough to pay for it.
 
 Bots help to find gross mistakes, but they are not small people. They aim equally well with everything and avoid whoever carries a better

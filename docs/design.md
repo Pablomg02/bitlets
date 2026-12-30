@@ -17,7 +17,7 @@ on an island: whoever proves strongest keeps the resources.
 
 ## A match
 
-1. **Prepare.** Choose a basic weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with a short shield.
 3. **Hunt bugs** for tokens and the odd ability.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -33,7 +33,8 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account, plus half the price of the weapon in your hands |
+| You upload | All of them go to your account. The weapon in your hands goes to your inventory |
+| You sell a stored weapon | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's patches and choose **one** thing: their weapon or one of their abilities.
@@ -65,7 +66,7 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 |---|---|---|
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
 | Protected | Weekly and monthly challenges (not built yet) | Kept for 7 days, and nobody can steal it; then it becomes normal |
-| Normal | Bought in a machine or taken from someone | Lost |
+| Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
 
 Better weapons weigh more and slow you down. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
@@ -103,8 +104,26 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 
 ## Inventory
 
-What is yours, in one place: the basic and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
+What is yours, in one place: the basic, stored and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
 challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
+
+### Stored weapons
+
+An account keeps up to 10 weapons between matches. Skins come with them.
+
+| Moment | What happens |
+|---|---|
+| You upload with a weapon that is not basic | It is stored. If there is no room, it is sold for half its price |
+| You start a match with a stored one | It leaves the inventory and is yours to lose |
+| You upload again | It comes back |
+| You are deleted or leave | It is lost. Whoever deleted you can take it |
+| The server stops | It comes back |
+
+- Its price counts towards the 500 tokens that can be brought in.
+- Basic and protected weapons take up no room, because they cannot be lost.
+- Private matches lend a copy. Nothing comes in or goes out.
+- A guest who creates an account in time gets the weapon too.
+- Abilities will work the same way once there are some that have to be found: the present six are always there, so there is nothing to store.
 
 ## Pacts
 
