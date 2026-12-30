@@ -40,10 +40,25 @@ test('what the host has not said is not made up', () => {
   assert.match(plain(read('privacy', 'es', { OPERATOR_NAME: 'Marina Ejemplo' })), /no ha dicho cómo escribirle/); assert.match(plain(read('privacy', 'es', { OPERATOR_CONTACT: 'hola@example.com' })), /Su contacto es hola@example\.com/);
 });
 
-test('the law gets what it asks for: the right to object apart, the periods to answer and who else has the data', () => {
-  const [a, b] = [read('privacy', 'en'), read('privacy', 'es')]; assert.match(a, /<\/h2>\n<p><b>You can object<\/b>/); assert.match(b, /<\/h2>\n<p><b>Puedes oponerte<\/b>/);
-  assert.match(plain(a), /a month at most.*two more.*within the first.*three years at most/); assert.match(plain(b), /un mes como mucho.*dos más.*dentro del primero.*tres años como mucho/); assert.match(plain(a), /Your messages, because.*6\.1\.c/); assert.match(plain(b), /Tus mensajes, porque.*6\.1\.c/);
-  for (const [l, company] of [['en', /That company handles the data/], ['es', /Esa empresa trata los datos/]] as const) { assert.match(read('privacy', l), company); assert.doesNotMatch(read('privacy', l, { ...HOST, HOSTING_PROVIDER: '' }), company); assert.doesNotMatch(read('privacy', l, {}), /6\.1\.c/); }
+test('the right to object stands apart, and says how', () => {
+  const said = (l: LegalLanguage, env: Record<string, string>) => /<\/h2>\n<p>(<b>(?:You can object|Puedes oponerte)[^]*?)<\/p>/.exec(read('privacy', l, env))![1]!.replace(/<[^>]+>/g, '');
+  assert.equal(said('en', HOST), 'You can object at any time to what we do for a legitimate interest, for reasons of your own situation. Write to hola@example.com.');
+  assert.equal(said('es', HOST), 'Puedes oponerte en cualquier momento a lo que hacemos por un interés legítimo, por motivos de tu situación particular. Escribe a hola@example.com.');
+  assert.match(said('en', {}), /Except for the ranking, that takes a contact/); assert.match(said('es', {}), /Salvo para la clasificación, hace falta un contacto/);
+  assert.match(plain(read('privacy', 'en')), /Limit its use Write to hola@example\.com/); assert.match(plain(read('privacy', 'es')), /Limitar su uso Escribe a hola@example\.com/);
+});
+
+test('messages: why they are kept, for how long and who else has them', () => {
+  const [a, b] = [plain(read('privacy', 'en')), plain(read('privacy', 'es'))];
+  assert.match(a, /What you write to us about your data, because the law makes us answer and prove it \(6\.1\.c\)\..*and answering other messages\./); assert.match(b, /Lo que nos escribas sobre tus datos, porque la ley obliga a contestarlo y a demostrarlo \(6\.1\.c\)\..*y contestar a los demás mensajes\./);
+  assert.match(a, /takes a month at most\. If it is complicated it can take two more, and we will tell you within the first\. Your message is kept for three years at most\./); assert.match(b, /tarda un mes como mucho\. Si es complicado puede tardar dos más, y te avisaremos dentro del primero\. Tu mensaje se guarda tres años como mucho\./);
+  for (const [l, mail] of [['en', /company that handles our email/], ['es', /empresa que lleva nuestro correo/]] as const) { assert.match(read('privacy', l), mail); for (const OPERATOR_CONTACT of ['https://example.com/me', '']) assert.doesNotMatch(read('privacy', l, { ...HOST, OPERATOR_CONTACT }), mail); assert.doesNotMatch(read('privacy', l, {}), /6\.1\.c|other messages|demás mensajes/); }
+});
+
+test('who else has the data is only said when it is known', () => {
+  for (const [l, company, nobody] of [['en', /That company handles the data only to run the machine\./, /Nobody else gets anything unless a law requires it\./], ['es', /Esa empresa trata los datos solo para que la máquina funcione\./, /Nadie más recibe nada, salvo que una ley obligue\./]] as const) {
+    assert.match(read('privacy', l), company); assert.match(read('privacy', l), nobody); const own = read('privacy', l, { ...HOST, HOSTING_PROVIDER: '' }); assert.doesNotMatch(own, company); assert.match(own, nobody); assert.doesNotMatch(read('privacy', l, {}), nobody);
+  }
 });
 
 test('settings cannot put marks in a page, and wrong ones are refused', () => {
@@ -56,7 +71,7 @@ test('both languages tell the same', () => {
   for (const p of LEGAL_PAGES) for (const env of [HOST, {}]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes about three minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 730, `${words} words in ${l}`); } });
+test('privacy takes about three minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 780, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {

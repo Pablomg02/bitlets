@@ -31,20 +31,20 @@ ${rows([
   ])}
 ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda algo más, tiene que decírtelo quien lo lleva.</p>' : ''}
 <h2>Por qué nos lo permite la ley</h2>
-<p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). ${f.contact ? 'Tus mensajes, porque la ley obliga a contestarlos y a demostrarlo (6.1.c). ' : ''}Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, la clasificación, un juego equilibrado y no perder datos.</p>
+<p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). ${f.contact ? 'Lo que nos escribas sobre tus datos, porque la ley obliga a contestarlo y a demostrarlo (6.1.c). ' : ''}Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, la clasificación, un juego equilibrado${f.contact ? ', no perder datos y contestar a los demás mensajes' : ' y no perder datos'}.</p>
 <h2>Quién más los ve</h2>
-<p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, salvo que te ocultes. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''} Nadie más recibe nada, salvo que una ley obligue.</p>
+<p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, salvo que te ocultes. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
 <h2>Qué queda en tu navegador</h2>
 <p>Si inicias sesión, la cookie <code>bitlets_session</code> te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Si cambias algo en el menú, <code>bitlets</code> guarda tus opciones, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. No sirven para seguirte, y por eso no hay aviso de cookies.</p>
 <h2>Tus derechos y dónde usarlos</h2>
-<p><b>Puedes oponerte</b> en cualquier momento a lo que hacemos por un interés legítimo, por motivos de tu situación particular. ${f.contact ? `Escribe a ${f.contact}.` : 'Para eso hace falta un contacto, y este servidor no lo da.'}</p>
+<p><b>Puedes oponerte</b> en cualquier momento a lo que hacemos por un interés legítimo, por motivos de tu situación particular. ${f.contact ? `Escribe a ${f.contact}.` : 'Salvo para la clasificación, hace falta un contacto, y este servidor no lo da.'}</p>
 ${rows([
     ['Ver y llevarte tus datos', '<b>Cuenta</b>, Tus datos, <b>Descargar</b>. Todo menos las claves que protegen la cuenta.'],
     ['Corregirlos', '<b>Cuenta</b>, Nombre, <b>Cambiar</b>. El aspecto, en <b>Tu bit</b>.'],
     ['Borrar lo jugado', '<b>Cuenta</b>, Estadísticas y colección, <b>Poner a cero</b>.'],
     ['Borrarlo todo', `<b>Cuenta</b>, Borrar cuenta, <b>Borrar</b>. Al momento y sin vuelta atrás${f.noBackups ? '' : '. De las copias, cuando caducan'}.`],
     ['Salir de la clasificación', '<b>Cuenta</b>, Clasificación, <b>Ocultarme</b>.'],
-    ['Limitar su uso', f.contact ? `Escribe a ${f.contact}.` : 'También hace falta un contacto.'],
+    ['Limitar su uso', f.contact ? `Escribe a ${f.contact}.` : 'Hace falta un contacto, y este servidor no lo da.'],
     ['Reclamar', 'Ante la autoridad de protección de datos de tu país. En España, la <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Otras de Europa</a>.'],
   ])}
 <p>Es gratis. ${f.contact ? 'Si escribes, la respuesta tarda un mes como mucho. Si es complicado puede tardar dos más, y te avisaremos dentro del primero. Tu mensaje se guarda tres años como mucho. ' : ''}Nadie te pedirá la contraseña ni los códigos.</p>`,
