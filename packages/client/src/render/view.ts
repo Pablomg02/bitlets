@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { WORLD_H, WORLD_W, lerp } from '@bitlets/shared';
 import { Actors } from './actors.ts';
 import { Island } from './island.ts';
-import { FOV, TOWARDS, distanceFor, lowered, zoomFor } from './frame.ts';
+import { FOV, distanceFor, lowered, towards, zoomFor } from './frame.ts';
 import { LEVELS, Pace, type Quality } from './quality.ts';
 import { emptyScene, type SceneState } from './scene.ts';
 
@@ -56,7 +56,7 @@ export class GameView {
     const aspect = this.width / this.height, tilt = (o.tilt * Math.PI) / 180, sin = Math.sin(tilt), cos = Math.cos(tilt);
     if (focus) {
       const ahead = o.lookAhead ? (focus.ride ? 150 * focus.ride : focus.far ? 190 : 60) : 0, k = 1 - Math.exp(-dt * 5), { show } = focus;
-      const tx = show ? lerp(focus.x, show.x, TOWARDS) : focus.x + Math.cos(focus.a) * ahead, ty = show ? lerp(focus.y, show.y, TOWARDS) : focus.y + Math.sin(focus.a) * ahead;
+      const fx = focus.x + Math.cos(focus.a) * ahead, fy = focus.y + Math.sin(focus.a) * ahead, share = show ? towards(show.x - fx, show.y - fy, aspect, tilt) : 0, tx = show ? lerp(fx, show.x, share) : fx, ty = show ? lerp(fy, show.y, share) : fy;
       if (Math.hypot(focus.x - this.x, focus.y - this.y) > 900) { this.x = focus.x; this.y = focus.y; } else { this.x = lerp(this.x, tx, k); this.y = lerp(this.y, ty, k); }
       const want = Math.max(1 + focus.ride * 0.26, focus.far ? 1.12 : 1, focus.show ? zoomFor(focus.show.x - this.x, focus.show.y - this.y, aspect, tilt) : 1);
       // It opens at once, and takes its time to come back.

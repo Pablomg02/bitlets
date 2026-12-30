@@ -3,7 +3,7 @@ import {
   type AbilityId, type AmmoId, type BotChoice, type BotLevel, type BugId, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
-import { addBullets, backOf, foundOf, noBullets, stepGun, supply, takeAim } from '../gun.ts';
+import { isAiming, addBullets, backOf, foundOf, noBullets, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
@@ -402,7 +402,8 @@ export class Sim {
     if (b.gone) return;
     if (b.upload) { b.upload = null; return; }
     if (b.ride) this.dismount(b);
-    b.reload = 0; b.upload = { done: 0, total: uploadSeconds(b.tokens) };
+    if (b.reload > 0) { b.reload = 0; takeAim(b); }
+    b.upload = { done: 0, total: uploadSeconds(b.tokens) };
   }
   private finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
@@ -454,6 +455,8 @@ export class Sim {
     if (b.brain) think(this, b, b.brain, dt);
     stepGun(b, dt);
     for (const k of ['shield', 'cloak', 'overclock', 'encrypt'] as const) b[k] = Math.max(-1, b[k] - dt);
+    // Hidden, nobody sees its line: it warns when it comes out.
+    if (b.cloak > 0 && isAiming(b)) takeAim(b);
     b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
     if (b.repair > 0 || b.blades > 0) stepAbilities(this, b, dt, MAX_HP);
     b.calm += dt; if (b.calm > 7 && b.hp < MAX_HP) b.hp = Math.min(MAX_HP, b.hp + dt * 5);

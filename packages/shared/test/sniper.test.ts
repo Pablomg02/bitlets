@@ -24,6 +24,13 @@ test('the line is always in sight for a while before a shot', () => {
   sim.swap(me); assert.equal(isAiming(me), false); assert.equal(seen(sim, me, foe), false); watch(0.5); sim.swap(me); since = 0; assert.equal(seen(sim, me, foe), true); watch(3);
 });
 
+test('uploading in the middle of a reload, or shooting from the mist, does not skip the warning', () => {
+  const { sim, me, foe, shots } = range(500); me.weapon.loaded = 2; run(sim, 1); sim.reload(me); sim.toggleUpload(me); me.firing = true; run(sim, W.sight - 0.05); assert.equal(shots(), 0); run(sim, 0.1); assert.equal(shots(), 1);
+  me.firing = false; me.upload = null; run(sim, 2); me.cloak = 2; run(sim, 1); assert.equal(shots(), 1); assert.ok(!new Lens(sim).snapshot(foe, foe, 1, 0, new Set(), false).bits.some((r) => r[0] === me.id));
+  me.firing = true; run(sim, 0.05); assert.ok(me.cloak <= 0); assert.equal(seen(sim, me, foe), true); run(sim, W.sight - 0.1); assert.equal(shots(), 1); run(sim, 0.1); assert.equal(shots(), 2);
+  me.firing = false; run(sim, 2); me.cloak = 0.5; run(sim, 0.6); me.firing = true; run(sim, 0.3); assert.equal(shots(), 2, 'nor when it wears off by itself');
+});
+
 test('nobody sees a line from who drives, reloads or has nothing to shoot with', () => {
   const { sim, me, foe } = range(300); assert.equal(seen(sim, me, foe), true); me.weapon.loaded = 1; sim.reload(me); assert.equal(seen(sim, me, foe), false); run(sim, W.reload + 0.1); assert.equal(seen(sim, me, foe), true);
   const v = Object.assign(sim.vehicles[0]!, { x: me.x, y: me.y }); sim.mount(me, v); assert.equal(seen(sim, me, foe), false); sim.dismount(me); assert.ok(me.fireWait >= W.sight, 'and it takes aim again');

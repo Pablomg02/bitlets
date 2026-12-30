@@ -143,8 +143,10 @@ Two hits from further away than anything else. It is the heaviest weapon and use
 
 - **It never deletes with one shot** someone who has all their health.
 - **A thin line shows where it aims,** as far as it reaches, to everyone who can see it. It goes when it reloads, changes weapon, drives or runs out.
-- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot.
-- **Whoever it aims at sees who it is.** The line gets thicker and the camera moves and opens up until both are in the picture, on any screen.
+- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak there
+  is no line, so pulling the trigger only ends the cloak, and then it warns like everybody else.
+- **Whoever it aims at sees who it is.** The line gets thicker and the camera goes further away until both are in the picture. It only moves to a side when that is not
+  enough, on a phone held upright or with the tilted camera, because moving it would turn the weapon of whoever is aiming.
 
 With 8 of the 40 bots starting with it and 100 tokens, one deletes 3.4 times and is deleted 3.9 times every 10 minutes: the
 same as with nothing (3.4 and 3.8), and a raygun deletes more (4.4 and 4.4). It is a careful start, because people aim from afar better than bots. Watch it with them.

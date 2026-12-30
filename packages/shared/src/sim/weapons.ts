@@ -1,5 +1,5 @@
 import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon } from '../content.ts';
-import { addBullets, ammoOf, backOf, foundOf, isArmed, loadedOf, magazineOf, pull, startReload, swap } from '../gun.ts';
+import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedOf, magazineOf, pull, startReload, swap, takeAim } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
 import type { Sim } from './sim.ts';
@@ -10,9 +10,11 @@ const free = (b: Bit) => !b.gone && (!b.ride || b.ride.passenger === b);
 
 export function shoot(sim: Sim, b: Bit) {
   if (!free(b)) return;
+  // Nobody can see the line of who is hidden: pulling the trigger only gives it away, and then it warns like everybody else.
+  if (b.cloak > 0 && isAiming(b)) { b.cloak = 0; takeAim(b); return; }
   const done = pull(b, !b.upload); if (!done) return;
   if (done === 'reload') { heard(sim, b); return; }
-  const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * 34, y = b.y + sa * 34;
+  const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * MUZZLE, y = b.y + sa * MUZZLE;
   b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
   sim.events.shot(b, b.weapon.id);

@@ -195,7 +195,7 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} shots from further away than anyone else. It is no use up close, and nothing weighs more: change to your basic weapon if they reach you.</li>
 </ul>
 <h2>The line of the sniper rifle</h2>
-<p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot. Get out of the line or put something in between: it cannot go through walls.</p>
+<p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
 <p>No machine sells it. ${to('bugs', 'The Firewall and The Goose')} drop one now and then, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>Bullets</h2>
 <p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more.</p>

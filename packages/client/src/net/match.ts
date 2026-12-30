@@ -1,5 +1,5 @@
 import {
-  ABILITY_IDS, AMMO_IDS, BIT_RADIUS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -183,13 +183,15 @@ export class Match {
     const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(); let near = Infinity, threat: BitView | null = null;
     for (const b of this.scene.bits) {
       if (!b.line) continue;
-      const { range } = WEAPONS[b.weapon]; b.line.length = world.cast(b.x, b.y, b.a, range); if (!me || b === me || b.ally) continue;
+      const { range } = WEAPONS[b.weapon]; b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || b.ally) continue;
       const dx = me.x - b.x, dy = me.y - b.y, along = dx * Math.cos(b.a) + dy * Math.sin(b.a), off = Math.abs(dy * Math.cos(b.a) - dx * Math.sin(b.a));
       b.line.hot = along > 0 && along < b.line.length + BIT_RADIUS && off < CLOSE_CALL;
       if (b.line.hot && along < near) { near = along; threat = b; }
     }
+    // Between two, the picture stays with the one it already shows.
+    const same = this.scene.bits.find((b) => b.id === this.threat?.id) ?? null; if (same?.line?.hot) threat = same;
     // A hand that shakes must not make the picture shake too.
-    if (threat) this.threatAge = 0; else if ((this.threatAge += dt) < CALM_DOWN) threat = this.scene.bits.find((b) => b.id === this.threat?.id) ?? null;
+    if (threat) this.threatAge = 0; else if ((this.threatAge += dt) < CALM_DOWN) threat = same;
     this.threat = threat;
   }
   private addBugs(t: number, dt: number) {

@@ -76,7 +76,7 @@ export const isBase = (w: unknown): w is BaseWeapon => (BASE_WEAPONS as readonly
  */
 export const WEAPON_SKINS = ['stock', 'mint', 'sunset', 'glitch', 'firewall', 'goose'] as const;
 export type WeaponSkin = (typeof WEAPON_SKINS)[number];
-/** Skins that exist for a weapon. The two big bugs only drop rayguns, and nobody on the island carries a katana with another skin. */
+/** Skins that exist for a weapon. Only the two big bugs carry the last two, always on a raygun, and nobody on the island carries a katana with another skin. */
 export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, w === 'katana' ? 1 : 4));
 /** Times it has to hit to delete someone unprotected. */
 export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon = WEAPONS[w]; return Math.ceil(MAX_HP / (damage * pellets)); };

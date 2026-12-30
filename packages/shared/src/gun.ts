@@ -20,6 +20,8 @@ export interface Gunner {
   fireWait: number;
 }
 
+/** How far from its middle a bit shoots from. */
+export const MUZZLE = 34;
 /** Where steps and cooldowns meet, a rounding error must not decide who has already shot: the client and the server would disagree. */
 const READY = 0.0015;
 const STEP = 1 / 60;

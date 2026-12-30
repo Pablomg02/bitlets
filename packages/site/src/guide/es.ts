@@ -195,7 +195,7 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} disparos desde más lejos que nadie. De cerca no sirve y es la que más pesa: si te alcanzan, cambia al arma básica.</li>
 </ul>
 <h2>La línea del francotirador</h2>
-<p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
+<p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. ${to('bugs', 'El Cortafuegos y El Ganso')} sueltan uno de vez en cuando, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>Balas</h2>
 <p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto.</p>
