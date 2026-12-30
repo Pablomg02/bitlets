@@ -63,7 +63,7 @@ export function createAudio(): Audio {
     play(fx, distance, pan) {
       const at = { distance, pan };
       switch (fx.k) {
-        case 'shot': if (fx.w !== 'shotgun' || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w, at); break;
+        case 'shot': if (fx.w !== 'shotgun' || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w === 'katana' ? 'knife' : fx.w, at); break;
         case 'beam': engine.play('raygun', at); break;
         case 'slash': engine.play('knife', at); break;
         case 'hook': engine.play('hook', at); break;

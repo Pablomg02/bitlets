@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { BASE_WEAPONS, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, WEAPONS, idleCost, type Look, type Life, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, idleCost, isDone, isUnlock, statsOf, wearable, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
 import { Notices, type Notice } from './notices.ts';
@@ -21,7 +21,7 @@ export interface Profile {
   /** Tokens spent on idle compute since the last time the profile was read. */
   idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
-  /** Everything ever held, as "weapon:skin". */
+  /** Everything ever held, as "weapon:skin", and what challenges have unlocked, as in unlocks.ts. */
   collection: string[];
   totals: Record<string, number>;
   protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
@@ -45,12 +45,13 @@ export interface Proof { password?: unknown; code?: unknown }
 const NAME = /^[\p{L}\p{N}_-]{3,16}$/u;
 export const isName = (n: unknown): n is string => typeof n === 'string' && NAME.test(n);
 
-export function cleanLook(v: unknown): Look {
+/** `owned` is what the account has unlocked: whatever else is locked comes off. */
+export function cleanLook(v: unknown, owned?: ReadonlySet<string>): Look {
   const l = (v ?? {}) as Partial<Look>, one = <T>(list: readonly T[], x: unknown, d: T) => (list.includes(x as T) ? (x as T) : d);
-  return {
+  return wearable({
     shape: one(SHAPES, l.shape, DEFAULT_LOOK.shape), eyes: one(EYES, l.eyes, DEFAULT_LOOK.eyes), hat: one(HATS, l.hat, DEFAULT_LOOK.hat),
     color: Number.isInteger(l.color) && l.color! >= 0 && l.color! < COLORS.length ? l.color! : DEFAULT_LOOK.color,
-  };
+  }, owned);
 }
 
 export class Accounts {
@@ -80,7 +81,7 @@ export class Accounts {
     return transaction(this.db, () => {
       if (this.exists(name)) return 'name_taken';
       const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, password, recovery, created, look, last_match, used) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, hash, code, now, JSON.stringify(cleanLook(look)), now, now);
-      const id = Number(lastInsertRowid), haul = this.claims.take(claim); this.discoverBasics(id); if (haul) this.write(id, { ...haul, ending: 'uploaded' });
+      const id = Number(lastInsertRowid), haul = this.claims.take(claim); this.discoverBasics(id); if (haul) { this.write(id, { ...haul, ending: 'uploaded' }); this.award(id); }
       return { ...this.sessions.open(id, browser), recovery, claimed: !!haul };
     });
   }
@@ -252,8 +253,10 @@ export class Accounts {
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;
     return this.proven(who, proof, () => {
+      // What challenges gave is for ever. The ones still to do start from zero.
+      const kept = [...this.collection(id)].filter(isUnlock);
       for (const table of ['weapon_stats', 'totals', 'collection']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
-      this.discoverBasics(id); return {};
+      this.discoverBasics(id); for (const u of kept) this.unlock(id, u); return {};
     }, { refuse: () => (playing() ? 'playing' : null) });
   }
 
@@ -326,13 +329,25 @@ export class Accounts {
   /** Gives back tokens taken for a match that does not count. */
   refund(id: number, tokens: number) { this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id); this.touch(id); }
 
-  private discoverBasics(id: number) { for (const w of BASE_WEAPONS) this.discover(id, `${w}:stock`); }
+  private discoverBasics(id: number) { for (const w of BASE_WEAPONS) if (canStartWith(w)) this.discover(id, `${w}:stock`); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }
   collection(id: number): Set<string> { return new Set((this.db.prepare('SELECT item FROM collection WHERE account = ? ORDER BY since').all(id) as { item: string }[]).map((r) => r.item)); }
   protectedWeapon(id: number, weapon: WeaponId) { return this.db.prepare('SELECT skin FROM protected WHERE account = ? AND weapon = ? AND until > ?').get(id, weapon, this.now()) as { skin: WeaponSkin } | undefined; }
 
-  /** Saves what happened in one life. `tokens` is what reached the cloud. */
-  record(id: number, outcome: Outcome) { transaction(this.db, () => this.write(id, outcome)); }
+  /** A weapon that can be chosen counts as discovered too. */
+  private unlock(id: number, u: Unlock) { this.discover(id, u); if (u.startsWith('weapon:')) this.discover(id, `${u.slice('weapon:'.length)}:stock`); }
+  /** Gives whatever the totals of an account have earned and it does not have yet. */
+  private award(id: number): Unlock[] {
+    const owned = this.collection(id), left = UNLOCK_IDS.filter((u) => !owned.has(u)); if (!left.length) return [];
+    const stats = this.stats(id), won = left.filter((u) => isDone(u, stats));
+    for (const u of won) this.unlock(id, u);
+    return won;
+  }
+  private totals(id: number): Record<string, number> { return Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])); }
+  private stats(id: number): Stats { return statsOf(this.totals(id), this.db.prepare('SELECT weapon AS id, kills FROM weapon_stats WHERE account = ?').all(id) as { id: string; kills: number }[]); }
+
+  /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
+  record(id: number, outcome: Outcome): Unlock[] { return transaction(this.db, () => { this.write(id, outcome); return this.nameOf(id) ? this.award(id) : []; }); }
   private write(id: number, { life, ending, tokens }: Outcome) {
     if (!this.nameOf(id)) return;
     this.settle(id);
@@ -349,19 +364,21 @@ export class Accounts {
   }
 
   setInRanking(id: number, show: boolean) { this.db.prepare('UPDATE accounts SET in_ranking = ? WHERE id = ?').run(Number(show), id); }
-  setLook(id: number, look: unknown) { this.db.prepare('UPDATE accounts SET look = ? WHERE id = ?').run(JSON.stringify(cleanLook(look)), id); }
+  setLook(id: number, look: unknown) { this.db.prepare('UPDATE accounts SET look = ? WHERE id = ?').run(JSON.stringify(cleanLook(look, this.collection(id))), id); }
 
   profile(id: number): Profile | null {
-    const idle = transaction(this.db, () => this.settle(id));
+    // Also here, for accounts that had already done a challenge when it was added.
+    const idle = transaction(this.db, () => { const spent = this.settle(id); if (this.nameOf(id)) this.award(id); return spent; });
     const a = this.db.prepare('SELECT name, tokens, look, created, in_ranking AS shown FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; look: string; created: number; shown: number } | undefined;
     if (!a) return null;
     // Whoever has left the ranking does not count for anybody: a place that skips a number would give away that someone is hidden.
     const { n } = this.db.prepare('SELECT count(*) AS n FROM accounts WHERE in_ranking = 1 AND tokens > ?').get(a.tokens) as { n: number };
+    const collection = this.collection(id);
     return {
-      name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look)), rank: n + 1, created: a.created, idle,
+      name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), collection), rank: n + 1, created: a.created, idle,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
-      collection: [...this.collection(id)],
-      totals: Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])),
+      collection: [...collection],
+      totals: this.totals(id),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
       twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), inRanking: !!a.shown,
     };

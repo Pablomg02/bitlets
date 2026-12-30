@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
   Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, clamp,
-  type Bit, type ClientMessage, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin,
+  type Bit, type ClientMessage, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -43,7 +43,7 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 /** What a room needs from the rest of the server. */
 export interface RoomHost {
   /** Saves a finished life and returns what to tell the player. */
-  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string };
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string; unlocked?: Unlock[] };
   /** Takes tokens from the account. False when it cannot pay. */
   bring(player: Player, tokens: number): boolean;
 }

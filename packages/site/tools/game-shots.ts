@@ -28,7 +28,7 @@ async function shoot(language: 'en' | 'es') {
   const db = (server.accounts as any).db, { id } = db.prepare('SELECT id FROM accounts WHERE name = ?').get('Nova');
   db.prepare('UPDATE accounts SET tokens = 1840, idle_base = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
   await page.goto(base); await page.waitForTimeout(1500); await save('menu');
-  await page.locator('.menu nav button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
+  await page.locator('.menu nav button').nth(1).click(); await page.locator('.tabs button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
   await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(1200);
   const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
   const { room, b } = player(), sim = room.sim, machine = sim.world.machines.find((m) => m.kind === 'hardware' && m.x > 8000)!;

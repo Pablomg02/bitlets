@@ -1,12 +1,11 @@
 /** Movement shared by the server and by the client's prediction of its own bit. Keep it free of anything the client cannot know. */
-import { VEHICLES, WEAPONS, PATCHES, type VehicleId, type WeaponId } from './content.ts';
+import { ABILITIES, VEHICLES, WEAPONS, PATCHES, type VehicleId, type WeaponId } from './content.ts';
 import { angleTo, clamp, lerp } from './math.ts';
 import { METRE, onRoad, type World } from './world.ts';
 
 export const BIT_RADIUS = 20;
 const WALK = 200;
 export const DASH = { seconds: 0.17, speed: 1150 } as const;
-const BLINK = 5 * METRE;
 
 export interface Mover { x: number; y: number; vx: number; vy: number; kx: number; ky: number }
 export interface Drivable { kind: VehicleId; x: number; y: number; a: number; battery: number; speed: number }
@@ -35,7 +34,7 @@ export function dashDirection(mx: number, my: number, a: number): [number, numbe
 }
 /** Teleports as far as there is room to stand. Returns false when it cannot move at all. */
 export function blink(world: World, m: { x: number; y: number }, a: number): boolean {
-  let d = BLINK;
+  let d: number = ABILITIES.blink.reach;
   while (d > 0 && !world.free(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, BIT_RADIUS)) d -= 8;
   if (d <= 0) return false;
   m.x += Math.cos(a) * d; m.y += Math.sin(a) * d;

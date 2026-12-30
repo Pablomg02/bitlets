@@ -1,0 +1,71 @@
+import { ABILITIES, ABILITY_IDS, BASE_WEAPONS, UNLOCK_IDS, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { challengeText, duration, fill, number, t, unlockName } from '../i18n/index.ts';
+import type { Profile } from '../net/api.ts';
+import type { Studio } from '../render/studio.ts';
+import { rarityTag, type Card } from './card.ts';
+import { h, tabs } from './dom.ts';
+import { abilityIcon, lock } from './icons.ts';
+import { picture, reward } from './reward.ts';
+import { meter, type Player } from './wardrobe.ts';
+
+const DAY = 86_400_000;
+export const protectedFor = (p: Profile | null) => (p?.protected ?? []).filter((w) => w.until > Date.now());
+export interface InventoryActions { redraw(): void; weapon(w: WeaponId): void; ability(a: AbilityId): void; signUp(): void }
+type Tab = 'ready' | 'collection' | 'challenges';
+
+/** What you have and can use, everything you have ever held, and what is left to win. */
+export class Inventory {
+  private tab: Tab = 'ready'; private studio: Studio; private card: Card; private act: InventoryActions;
+  constructor(studio: Studio, card: Card, act: InventoryActions) { this.studio = studio; this.card = card; this.act = act; }
+
+  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[]): HTMLElement[] {
+    const x = t(), y = x.inventory;
+    return [h('h2', null, x.tabInventory), tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.card.hide(); this.act.redraw(); }),
+      ...(this.tab === 'ready' ? this.ready(me, profile, abilities) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me))];
+  }
+
+  private gun(id: WeaponId, skin: WeaponSkin, known: boolean, className = 'gun') { return picture(className, (c) => this.studio.gun(c, id, skin, known)); }
+  private section(title: string, help: string, ...items: HTMLElement[]) { return h('section', { class: 'shelf' }, h('h3', null, title), h('p', { class: 'note' }, help), h('div', { class: 'things' }, items)); }
+
+  /* ---------- What you can use now ---------- */
+  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[]): HTMLElement[] {
+    const x = t(), y = x.inventory, kept = protectedFor(profile), left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
+    const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
+    const basic = BASE_WEAPONS.map((w) => {
+      const id = `weapon:${w}`; if (canStartWith(w, me.owned)) return this.card.on(thing(me.weapon === w, () => this.act.weapon(w), this.gun(w, 'stock', true), x.weapon[w], me.weapon === w ? h('small', null, y.equipped) : rarityTag(rarityOf(w))), { weapon: w });
+      return this.card.on(h('button', { type: 'button', class: 'thing closed', 'aria-label': `${x.weapon[w]}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: (e) => { const sheet = (e.currentTarget as HTMLElement).closest('.plate'); this.tab = 'challenges'; this.card.hide(); this.act.redraw(); sheet?.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
+    });
+    return [
+      this.section(y.basics, y.basicsHelp, ...basic),
+      ...(kept.length ? [this.section(y.kept, y.keptHelp, ...kept.map((k) => this.card.on(thing(me.weapon === k.weapon, () => this.act.weapon(k.weapon), this.gun(k.weapon, k.skin, true), x.weapon[k.weapon], rarityTag(rarityOf(k.weapon, k.skin)), h('small', null, left(k.until))), { weapon: k.weapon })))] : []),
+      this.section(y.abilities, y.abilitiesHelp, ...ABILITY_IDS.map((a) => this.card.on(thing(abilities.includes(a), () => this.act.ability(a), abilityIcon(a), x.ability[a], rarityTag(ABILITIES[a].rarity)), { ability: a }))),
+    ];
+  }
+
+  /* ---------- Everything you have ever held ---------- */
+  private collection(p: Profile | null): HTMLElement[] {
+    const x = t(), have = new Set(p?.collection ?? BASE_WEAPONS.filter((w) => canStartWith(w)).map((w) => `${w}:stock`)), stats = new Map((p?.weapons ?? []).map((w) => [w.id, w])), top = p?.weapons.find((w) => w.seconds > 0), n = p?.totals ?? {};
+    const all = WEAPON_IDS.flatMap((w) => skinsOf(w).map((s) => `${w}:${s}`)), foundWeapons = WEAPON_IDS.filter((w) => skinsOf(w).some((s) => have.has(`${w}:${s}`))), found = all.filter((i) => have.has(i));
+    const how = (w: WeaponId, s: WeaponSkin) => { const id = `weapon:${w}`; return s === 'firewall' ? x.howFirewall : s === 'goose' ? x.howGoose : s !== 'stock' ? '' : isUnlock(id) ? challengeText(id) : x.howStock; };
+    const fact = (k: string, v: string) => h('div', null, h('dt', null, k), h('dd', null, v));
+    const bestSkin = (w: WeaponId) => skinsOf(w).filter((s) => have.has(`${w}:${s}`)).at(-1) ?? 'stock';
+    return [
+      p ? h('div', { class: 'favourite' }, top ? this.gun(top.id, bestSkin(top.id), true, 'gun large') : null, h('div', null, h('small', null, x.mostUsed), h('h3', null, top ? x.weapon[top.id] : x.none), top ? h('p', { class: 'note' }, fill(x.weaponStats, { kills: number(top.kills), time: duration(top.seconds) })) : null),
+        h('dl', { class: 'facts' }, fact(x.kills, number(n.kills ?? 0)), fact(x.deaths, number(n.deaths ?? 0)), fact(x.bugsKilled, number(Object.entries(n).reduce((q, [k, v]) => q + (k.startsWith('bug_') ? v : 0), 0))), fact(x.played, duration(n.seconds ?? 0)), fact(x.bestUpload, number(n.best_upload ?? 0)), fact(x.driven, n.metres && n.metres >= 1000 ? `${(n.metres / 1000).toFixed(1)} km` : `${n.metres ?? 0} m`)))
+        : this.pitch(x.collectionGuest),
+      h('p', { class: 'count' }, h('b', null, `${foundWeapons.length}/${WEAPON_IDS.length}`), ` ${x.weaponsFound}`, h('b', null, `${found.length}/${all.length}`), ` ${x.skinsFound}`), h('p', { class: 'note' }, x.howFound),
+      ...WEAPON_IDS.map((w) => {
+        const s = stats.get(w), known = foundWeapons.includes(w);
+        return h('section', { class: 'weapon' }, h('div', { class: 'title' }, h('h3', null, known ? x.weapon[w] : '???'), rarityTag(rarityOf(w)), s ? h('small', null, fill(x.weaponStats, { kills: number(s.kills), time: duration(s.seconds) })) : null),
+          h('div', { class: 'skins' }, skinsOf(w).map((k) => { const mine = have.has(`${w}:${k}`); return h('figure', { class: mine ? '' : 'unknown' }, this.gun(w, k, mine), h('figcaption', null, mine ? x.skin[k] : how(w, k), rarityOf(w, k) === 'legendary' ? rarityTag('legendary') : null)); })));
+      }),
+    ];
+  }
+  private pitch(text: string) { return h('div', { class: 'pitch' }, h('p', null, text), h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp)); }
+
+  /* ---------- What is left to win ---------- */
+  private challenges(me: Player): HTMLElement[] {
+    const x = t(), y = x.inventory, look = me.look, row = (id: Unlock) => { const done = me.owned.has(id); return h('li', { class: done ? 'done' : '' }, reward(this.studio, id, look), h('div', null, h('b', null, unlockName(id)), h('p', null, challengeText(id)), done ? h('small', { class: 'won' }, y.done) : me.guest ? null : meter(id, me.stats))); };
+    return [h('p', null, y.challengesHelp), ...(me.guest ? [this.pitch(y.guest)] : []), h('ul', { class: 'challenges' }, [...UNLOCK_IDS].sort((a, b) => Number(me.owned.has(a)) - Number(me.owned.has(b))).map(row))];
+  }
+}

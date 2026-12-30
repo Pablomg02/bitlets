@@ -56,7 +56,7 @@ ${p.keys()}
 ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades y tokens que metes en la partida.')}
 <p>En el menú eliges con qué sales a la isla:</p>
 <ul class="plain">
-<li><strong>Un arma base:</strong> pistola o cuchillo. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}.</li>
+<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}.</li>
 <li><strong>Dos habilidades</strong> de las seis que hay. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
@@ -173,7 +173,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Armas', lead: 'Hay cinco. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
+      title: 'Armas', lead: 'Hay seis. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
       body: (p, to) => `
 ${p.weapons()}
 <p>Todos los bits tienen ${p.facts.health} de vida, y el cuerpo que elijas no cambia nada. El alcance de la escopeta engaña: los perdigones se abren, y de lejos solo te dará alguno.</p>
@@ -185,22 +185,24 @@ ${p.quickest()}
 <ul class="plain">
 <li><strong>${p.t.weapon.pistol}:</strong> sirve para todo y no destaca en nada. Buena para empezar.</li>
 <li><strong>${p.t.weapon.knife}:</strong> para quien prefiere correr. Va muy bien con ${p.t.ability.hook} o ${p.t.ability.blink}.</li>
+<li><strong>${p.t.weapon.katana}:</strong> con ${p.hits('katana')} cortes basta y llega más lejos que el cuchillo, pero fallar sale caro. Se gana en ${to('collection', 'un desafío')}.</li>
 <li><strong>${p.t.weapon.shotgun}:</strong> la mejor compra barata. Úsala pegado a alguien o al doblar una esquina.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
 </ul>
 <h2>Cambiar de arma</h2>
-<p>Llevas una sola. Al coger otra del suelo o comprarla, sueltas la que tenías. La pistola y el cuchillo de serie no se sueltan nunca: los tiene todo el mundo y son lo que recuperas cuando te borran.</p>
+<p>Llevas una sola. Al coger otra del suelo o comprarla, sueltas la que tenías. Las básicas no se sueltan nunca, salvo que lleven una skin especial: la que elegiste es la que recuperas cuando te borran.</p>
 <p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'El Cortafuegos o El Ganso')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
-<p>Todavía no están en el juego. Los desafíos semanales y mensuales darán armas protegidas: durante ${p.PROTECTED_DAYS} días nadie te las podrá quitar, y después serán como las demás.</p>`,
+<p>La katana es tuya para siempre cuando la ganas. Los desafíos semanales y mensuales todavía no están en el juego. Darán armas protegidas: durante ${p.PROTECTED_DAYS} días nadie te las podrá quitar, y después serán como las demás.</p>`,
     },
     abilities: {
       title: 'Habilidades', lead: 'Llevas dos, en Q y E. Se recargan solas.', alt: 'Un bit azul aguanta los disparos de otro dentro de una burbuja',
       body: (p, to) => `
 <p>Eliges dos antes de entrar. Durante la partida puedes cambiar <strong>la segunda</strong>, la de <kbd>E</kbd>, por la que encuentres: las sueltan algunos bugs y todos los bits. Montado en un vehículo no puedes usarlas.</p>
+<p>La etiqueta dice lo que cuesta encontrar cada una en la isla: los bugs sueltan más las de tipo «${p.t.rarity.common.toLowerCase()}» y menos las de tipo «${p.t.rarity.ultra.toLowerCase()}». Antes de entrar puedes elegir cualquiera.</p>
 <h2>Las seis</h2>
 ${p.abilities({
   dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde andas. Si estás quieto, hacia donde apuntas. Es la que menos tarda en volver.` },
@@ -325,9 +327,12 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <p>Descubres un arma o una skin la primera vez que la tienes en la mano. Da igual si la compras, la recoges del suelo o se la quitas a alguien, y se queda en tu colección aunque te borren un segundo después. Hay ${p.weaponCount} armas y ${p.skinCount} combinaciones.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y solo las sueltan ${to('bugs', 'los dos bugs grandes')}.</li>
 </ul>
+<h2>Desafíos</h2>
+<p>Con una cuenta, los desafíos de tu inventario desbloquean cuerpos, ojos y skins para tu bit, y también la katana. No tienen fecha límite y lo que dan es tuyo para siempre:</p>
+${p.challenges()}
 <h2>Todas las skins</h2>
 ${p.guns()}
 <h2>Tu bit</h2>

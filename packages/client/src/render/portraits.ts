@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 import { Actors } from './actors.ts';
-import { matte } from './geometry.ts';
+import { Mesher, matte } from './geometry.ts';
 import { weaponModel } from './models.ts';
-import { PALETTE } from './palette.ts';
-import { emptyScene } from './scene.ts';
+import { GROUND, PALETTE } from './palette.ts';
+import { emptyScene, type SceneState } from './scene.ts';
 
 /** Draws what `Studio` asks for. Shares one hidden canvas between all the portraits. */
 export class Portraits {
@@ -35,10 +35,27 @@ export class Portraits {
     this.camera.position.set(0, 60, 330); this.camera.lookAt(0, 0, 0); this.shoot(canvas);
   }
 
-  private shoot(canvas: HTMLCanvasElement) {
+  /** A piece of a match on a small patch of grass, seen from the side. `at` is its middle. */
+  demo(canvas: HTMLCanvasElement, state: SceneState, at: { x: number; y: number }, t: number) {
+    const { root, scene, actors } = (this.set ??= this.build()); root.position.set(-at.x, 0, -at.y);
+    actors.draw({ ...state, machines: [], vehicles: [] }, t);
+    this.camera.position.set(0, 262, 490); this.camera.lookAt(0, 14, 0); this.shoot(canvas, scene);
+  }
+  private build() {
+    const scene = new THREE.Scene(), root = new THREE.Group(), sun = new THREE.DirectionalLight('#ffe6c0', 0.62), m = new Mesher(false, 3), W = 1300, D = 1100, N = 9, [a, b] = GROUND.forest;
+    sun.position.set(-240, 620, 260); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 320, bottom: -320, near: 50, far: 1400 });
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = (i / N - 0.5) * W, z = (j / N - 0.5) * D - 120, p = (u: number, v: number) => [x + (u * W) / N, 0, z + (v * D) / N] as const; m.tri(p(0, 0), p(0, 1), p(1, 1), (i + j) % 3 ? a : b, 0.02).tri(p(0, 0), p(1, 1), p(1, 0), (i * 2 + j) % 4 ? a : b, 0.02); }
+    const ground = new THREE.Mesh(m.faceUp().build(), matte()); ground.receiveShadow = true;
+    // The actors stand where the match says, and everything moves so that its middle is here.
+    scene.add(ground, sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.74), root); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    return { scene, root, actors: new Actors(root) };
+  }
+  private set: ReturnType<Portraits['build']> | null = null;
+
+  private shoot(canvas: HTMLCanvasElement, scene = this.scene) {
     const ratio = Math.min(2, devicePixelRatio || 1), w = Math.round((canvas.clientWidth || 120) * ratio), h = Math.round((canvas.clientHeight || 80) * ratio), c = this.camera;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    this.renderer.setSize(w, h, false); c.aspect = w / h; c.fov = c.aspect < 1.4 ? 24 * (1.4 / c.aspect) : 24; c.updateProjectionMatrix(); this.renderer.render(this.scene, c);
+    this.renderer.setSize(w, h, false); c.aspect = w / h; c.fov = c.aspect < 1.4 ? 24 * (1.4 / c.aspect) : 24; c.updateProjectionMatrix(); this.renderer.render(scene, c);
     const x = canvas.getContext('2d')!; x.clearRect(0, 0, w, h); x.drawImage(this.renderer.domElement, 0, 0);
   }
 }

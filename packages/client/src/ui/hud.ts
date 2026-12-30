@@ -3,6 +3,7 @@ import { fill, itemInfo, itemName, number, t } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
+import { abilityIcon } from './icons.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W), INK = PALETTE.ink;
 export interface HudActions { ability(i: 0 | 1): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
@@ -90,7 +91,7 @@ export class Hud {
     const cool = match.prediction?.cooldowns ?? me.cooldowns;
     this.abilities.forEach(({ shade, text, button }, i) => {
       const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
-      this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), h('br', null), x.ability[id]); button.title = x.abilityInfo[id]; });
+      this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
     this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(...(p ? [bottle(p)] : []), String(i + 1)); b.classList.toggle('empty', !p); b.setAttribute('aria-label', p ? fill(x.usePatch, { name: x.patch[p] }) : x.emptySlot); }); });
   }

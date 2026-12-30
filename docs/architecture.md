@@ -115,6 +115,8 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
+- What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
+  or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
 - When the server shuts down, everything players were carrying goes to their accounts, or waits for one if they are guests, and their final
   screen says so. A guest whose connection fell first, as when a proxy stops too, finds the haul on returning with the token for that.
@@ -200,6 +202,7 @@ last: a refused request never costs one.
 | `src/ui` | Menu, match interface and the labels over characters |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
+| `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
 - The pages at `/legal` are the exception: they need the settings of the server and no JavaScript, so the server writes them
   (`packages/server/src/legal`), texts included. The build of the client only gives them `src/legal.css`.
