@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import { Rng } from '@bitlets/shared';
 
-export const color = (c: string) => new THREE.Color(c);
-export const mix = (a: string, b: string, k: number) => `#${color(a).lerp(color(b), k).getHexString()}`;
+const parsed = new Map<string, THREE.Color>();
+/** Shared by everyone who asks for the same colour: do not change what it returns. */
+export function color(c: string): THREE.Color { let k = parsed.get(c); if (!k) parsed.set(c, (k = new THREE.Color(c))); return k; }
+const blend = new THREE.Color();
+export const mix = (a: string, b: string, k: number) => `#${blend.copy(color(a)).lerp(color(b), k).getHexString()}`;
 
 export type Primitive = 'box' | 'ico0' | 'ico1' | 'ico3' | 'cone6' | 'cone4' | 'cylinder' | 'octahedron' | 'torus';
 const makers: Record<Primitive, () => THREE.BufferGeometry> = {
@@ -20,48 +23,75 @@ export function primitive(k: Primitive): THREE.BufferGeometry {
 export interface Placement { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; s?: number; sx?: number; sy?: number; sz?: number; /** How much each face varies in brightness. */ jitter?: number }
 export type Point = readonly [number, number, number];
 
+/** Bytes of a normal and of a colour: small enough for memory, fine enough that the picture does not change. */
+const NORMAL = 32767, COLOR = 255;
+const M = new THREE.Matrix4(), NM = new THREE.Matrix3(), POSITION = new THREE.Vector3(), SCALE = new THREE.Vector3(), TURN = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3();
+
+/** Leaves in `V` where the triangle that starts at `i` faces. False if it has no area. */
+function facing(p: Float32Array, i: number): boolean {
+  const bx = p[i + 3]!, by = p[i + 4]!, bz = p[i + 5]!, cx = p[i + 6]! - bx, cy = p[i + 7]! - by, cz = p[i + 8]! - bz, ax = p[i]! - bx, ay = p[i + 1]! - by, az = p[i + 2]! - bz;
+  V.set(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax); const area = V.length(); if (area < 1e-9) return false;
+  V.divideScalar(area); return true;
+}
+const numbers = (g: THREE.BufferGeometry, name: 'position' | 'normal') => (g.attributes[name] as THREE.BufferAttribute | undefined)?.array;
+/** Moves the corners of a surface up or down and shades it flat again. */
+export function ripple(g: THREE.BufferGeometry, height: (x: number, z: number) => number) {
+  const p = numbers(g, 'position') as Float32Array, n = numbers(g, 'normal') as Int16Array;
+  for (let i = 0; i < p.length; i += 3) p[i + 1] = height(p[i]!, p[i + 2]!);
+  for (let i = 0, q = 0; i < p.length; i += 9) { facing(p, i); for (let k = 0; k < 3; k++, q += 4) { n[q] = V.x * NORMAL; n[q + 1] = V.y * NORMAL; n[q + 2] = V.z * NORMAL; } }
+  g.attributes.position!.needsUpdate = g.attributes.normal!.needsUpdate = true;
+}
+
+type Floats = Float32Array<ArrayBuffer>;
+/** Decides whether a triangle is worth keeping, from how much it looks up (1) or down (-1) and its highest point. */
+export type Keep = (up: number, top: number) => boolean;
+
+/** Collects triangles in plain arrays of numbers: an island has half a million, and one object for each would freeze the page. */
 export class Mesher {
-  readonly positions: number[] = [];
-  private normals: number[] = [];
-  private colors: number[] = [];
-  private smooth: boolean;
+  private points: Floats = new Float32Array(2304); private normals: Floats | null; /** One colour per triangle. */ private colors: Floats = new Float32Array(768);
+  private count = 0;
   private rng: Rng;
-  constructor(smooth = false, seed = 7) { this.smooth = smooth; this.rng = new Rng(seed); }
+  constructor(smooth = false, seed = 7) { this.normals = smooth ? new Float32Array(2304) : null; this.rng = new Rng(seed); }
 
-  get triangles() { return this.positions.length / 9; }
+  get triangles() { return this.count; }
+  /** Three numbers per corner. Writing here moves the corner. */
+  get positions() { return this.points.subarray(0, this.count * 9); }
 
+  /** Makes room for `n` more triangles and says where they start. */
+  private grow(n: number): number {
+    const start = this.count, more = (a: Floats, size: number): Floats => { if (a.length >= size) return a; const b = new Float32Array(Math.max(size, a.length * 2)); b.set(a); return b; };
+    this.count += n; this.points = more(this.points, this.count * 9); this.colors = more(this.colors, this.count * 3); if (this.normals) this.normals = more(this.normals, this.count * 9);
+    return start;
+  }
   add(shape: Primitive | THREE.BufferGeometry, tint: string, o: Placement = {}): this {
     let g = typeof shape === 'string' ? primitive(shape) : shape;
     if (g.index) g = g.toNonIndexed();
-    const m = new THREE.Matrix4().compose(
-      new THREE.Vector3(o.x ?? 0, o.y ?? 0, o.z ?? 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)),
-      new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1));
-    const nm = new THREE.Matrix3().getNormalMatrix(m), p = g.attributes.position as THREE.BufferAttribute, n = g.attributes.normal as THREE.BufferAttribute | undefined, v = new THREE.Vector3(), c = color(tint);
-    const jitter = this.smooth ? 0 : o.jitter ?? 0.045;
-    for (let i = 0; i < p.count; i += 3) {
-      const k = 1 + (this.rng.next() - 0.5) * 2 * jitter;
-      for (let q = i; q < i + 3; q++) {
-        v.fromBufferAttribute(p, q).applyMatrix4(m); this.positions.push(v.x, v.y, v.z);
-        if (n) v.fromBufferAttribute(n, q).applyMatrix3(nm).normalize(); else v.set(0, 1, 0);
-        this.normals.push(v.x, v.y, v.z); this.paint(c, k);
-      }
+    if (o.rx || o.ry || o.rz) Q.setFromEuler(TURN.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)); else Q.identity();
+    M.compose(POSITION.set(o.x ?? 0, o.y ?? 0, o.z ?? 0), Q, SCALE.set(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1));
+    const p = numbers(g, 'position') as Float32Array, n = numbers(g, 'normal') as Float32Array | undefined, e = M.elements, c = color(tint), jitter = this.normals ? 0 : o.jitter ?? 0.045, first = this.grow(p.length / 9), points = this.points;
+    for (let i = 0, q = first * 9; i < p.length; i += 3, q += 3) {
+      const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
+      points[q] = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!; points[q + 1] = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!; points[q + 2] = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
     }
+    for (let i = first; i < this.count; i++) this.paint(i, c, 1 + (this.rng.next() - 0.5) * 2 * jitter);
+    if (this.normals) { NM.getNormalMatrix(M); for (let i = 0, q = first * 9; i < p.length; i += 3, q += 3) { if (n) V.fromArray(n, i).applyMatrix3(NM).normalize(); else V.set(0, 1, 0); V.toArray(this.normals, q); } }
     return this;
   }
   /** A box standing on `y`. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, tint: string, o: Placement = {}): this { return this.add('box', tint, { x, y: y + h / 2, z, sx: w, sy: h, sz: d, ...o }); }
   tri(a: Point, b: Point, c: Point, tint: string, jitter = 0.045): this {
-    const k = 1 + (this.rng.next() - 0.5) * 2 * jitter, col = color(tint);
-    for (const q of [a, b, c]) { this.positions.push(q[0], q[1], q[2]); this.normals.push(0, 1, 0); this.paint(col, k); }
+    const i = this.grow(1); this.points.set(a, i * 9); this.points.set(b, i * 9 + 3); this.points.set(c, i * 9 + 6);
+    if (this.normals) for (let q = 1; q < 9; q += 3) this.normals[i * 9 + q] = 1;
+    this.paint(i, color(tint), 1 + (this.rng.next() - 0.5) * 2 * jitter);
     return this;
   }
   quad(a: Point, b: Point, c: Point, d: Point, tint: string, jitter?: number): this { return this.tri(a, b, c, tint, jitter).tri(a, c, d, tint, jitter); }
-  private paint(c: THREE.Color, k: number) { this.colors.push(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)); }
+  private paint(i: number, c: THREE.Color, k: number) { this.colors[i * 3] = Math.min(1, c.r * k); this.colors[i * 3 + 1] = Math.min(1, c.g * k); this.colors[i * 3 + 2] = Math.min(1, c.b * k); }
 
   /** Repaints the triangles whose centre passes the test. */
   repaint(test: (x: number, y: number, z: number) => boolean, tint: string) {
-    const c = color(tint), p = this.positions;
-    for (let i = 0; i < p.length; i += 9) if (test((p[i]! + p[i + 3]! + p[i + 6]!) / 3, (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3)) for (let q = 0; q < 9; q += 3) { this.colors[i + q] = c.r; this.colors[i + q + 1] = c.g; this.colors[i + q + 2] = c.b; }
+    const c = color(tint), p = this.points;
+    for (let t = 0, i = 0; t < this.count; t++, i += 9) if (test((p[i]! + p[i + 3]! + p[i + 6]!) / 3, (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3)) this.paint(t, c, 1);
   }
   /** Turns over the triangles that face down, for flat surfaces built in any order. */
   faceUp(): this {
@@ -72,11 +102,31 @@ export class Mesher {
     }
     return this;
   }
-  build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
-    if (!this.smooth) g.computeVertexNormals();
-    return g;
+  build(): THREE.BufferGeometry { return this.split(1, () => 0)[0]!; }
+  /** Builds `n` geometries. `piece` says which one a triangle belongs to, from the middle of it. Triangles without area are dropped. */
+  split(n: number, piece: (x: number, z: number) => number, keep: Keep = () => true): THREE.BufferGeometry[] {
+    const p = this.points, { colors, normals } = this, home = new Int16Array(this.count).fill(-1), sizes = new Array<number>(n).fill(0), faces = normals ?? new Float32Array(this.count * 3);
+    for (let t = 0, i = 0; t < this.count; t++, i += 9) {
+      if (!facing(p, i) || !keep(V.y, Math.max(p[i + 1]!, p[i + 4]!, p[i + 7]!))) continue;
+      if (!normals) { faces[t * 3] = V.x; faces[t * 3 + 1] = V.y; faces[t * 3 + 2] = V.z; }
+      sizes[home[t] = piece((p[i]! + p[i + 3]! + p[i + 6]!) / 3, (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3)]!++;
+    }
+    const parts = sizes.map((size) => ({ at: 0, position: new Float32Array(size * 9), normal: new Int16Array(size * 12), color: new Uint8Array(size * 12) }));
+    for (let t = 0; t < this.count; t++) {
+      if (home[t]! < 0) continue;
+      const { position, normal, color, at } = parts[home[t]!]!; parts[home[t]!]!.at++;
+      for (let k = 0, i = t * 9, q = at * 9; k < 9; k++) position[q + k] = p[i + k]!;
+      for (let k = 0, q = at * 12; k < 3; k++, q += 4) {
+        const f = normals ? t * 9 + k * 3 : t * 3;
+        normal[q] = faces[f]! * NORMAL; normal[q + 1] = faces[f + 1]! * NORMAL; normal[q + 2] = faces[f + 2]! * NORMAL;
+        color[q] = colors[t * 3]! * COLOR + 0.5; color[q + 1] = colors[t * 3 + 1]! * COLOR + 0.5; color[q + 2] = colors[t * 3 + 2]! * COLOR + 0.5; color[q + 3] = COLOR;
+      }
+    }
+    return parts.map((o) => {
+      // Four numbers where three would do: graphics cards read them in groups of four bytes.
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(o.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(o.normal, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(o.color, 4, true));
+      return g;
+    });
   }
 }
 

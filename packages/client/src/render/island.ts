@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
-import { Mesher, matte, mix, type Point } from './geometry.ts';
+import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 
 const TAU = Math.PI * 2, CELL = 100;
+/** Each tile is cut in this many pieces across and down, so that less of what is off the screen gets drawn. */
+const CUT_X = 2, CUT_Y = 2;
 /** Same number for the same place, so neighbouring pieces fit without talking to each other. */
 const noise = (i: number, j: number, s = 0) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -17,7 +19,7 @@ export class Island {
   private lamps: THREE.PointLight[] = [];
   private ground = matte(); private water = matte({ emissive: P.water, emissiveIntensity: 0.12 });
   private windows = new THREE.MeshBasicMaterial(); private bulbs = new THREE.MeshBasicMaterial();
-  private ponds: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; rest: Float32Array; pond: Pond }[] = [];
+  private ponds: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; pond: Pond }[] = [];
   private pending: [number, number][] = [];
   private from: readonly [number, number, number] = MOODS.morning.sunFrom;
   private fog = new THREE.Fog('#fff', 1800, 3600);
@@ -57,11 +59,9 @@ export class Island {
     this.sun.target.position.set(qx, 0, qy); this.sun.position.set(qx + this.from[0] * k, this.from[1] * k, qy + this.from[2] * k);
     const near = this.lampPower > 0.02 ? this.world.lamps.filter((l) => Math.abs(l.x - x) < 1100 && Math.abs(l.y - y) < 1100).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)) : [];
     this.lamps.forEach((p, i) => { const l = near[i]; p.intensity = l ? this.lampPower : 0; if (l) p.position.set(l.x, 66, l.y); });
-    for (const { mesh, rest, pond } of this.ponds) {
+    for (const { mesh, pond } of this.ponds) {
       if (Math.abs(pond.x - x) > 1700 || Math.abs(pond.y - y) > 1500) continue;
-      const a = mesh.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < a.count; i++) a.setY(i, 2.4 + Math.sin(t * 1.8 + rest[i * 3]! * 0.05 + rest[i * 3 + 2]! * 0.07) * 1.5);
-      a.needsUpdate = true; mesh.geometry.computeVertexNormals();
+      ripple(mesh.geometry, (px, pz) => 2.4 + Math.sin(t * 1.8 + px * 0.05 + pz * 0.07) * 1.5);
     }
   }
 
@@ -78,7 +78,16 @@ export class Island {
   }
 
   /* ---------- Building ---------- */
-  private add(m: Mesher, material: THREE.Material, shadow: boolean) { if (!m.triangles) return; const x = new THREE.Mesh(m.build(), material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; this.scene.add(x); }
+  private add(m: Mesher, material: THREE.Material, shadow: boolean, x0: number, y0: number) {
+    if (!m.triangles) return;
+    // The camera is always well above everything, so nobody sees what looks down. Shadows are cast by the faces turned away from the sun, which
+    // include those: where there are shadows, only what rests on the ground can go.
+    const keep = (up: number, top: number) => (shadow ? up > -0.99 || top > 2 : up > -0.96), piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * CUT_X), 0, CUT_X - 1) + CUT_X * clamp(Math.floor(((y - y0) / TILE_H) * CUT_Y), 0, CUT_Y - 1);
+    for (const g of m.split(CUT_X * CUT_Y, piece, keep)) {
+      if (!g.attributes.position!.count) continue;
+      const x = new THREE.Mesh(g, material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; this.scene.add(x);
+    }
+  }
   private sea() {
     const g = new Mesher(false, 9), c = 260, at = (i: number, j: number): Point => [i * c + (noise(i, j, 4) - 0.5) * 150, -9 - noise(i, j, 5) * 5, j * c + (noise(i, j, 6) - 0.5) * 150];
     for (let i = -14; i < WORLD_W / c + 14; i++) for (let j = -14; j < WORLD_H / c + 12; j++) {
@@ -126,7 +135,7 @@ export class Island {
     for (const { x, y, vertical: v, side: s } of w.lamps.filter((l) => inside(l.x, l.y))) { solid.add('cylinder', P.metal, { x, y: 40, z: y, sx: 3, sy: 80, sz: 3 }).box(v ? x + s * 8 : x, 78, v ? y : y + s * 8, v ? 24 : 7, 4, v ? 7 : 24, P.metal); bulbs.add('ico0', '#ffffff', { x: v ? x + s * 17 : x, y: 74, z: v ? y : y + s * 17, s: 6 }); }
     for (const [x, y] of w.benches.filter((b) => inside(b[0], b[1]))) solid.box(x, 12, y, 60, 5, 16, P.crate).box(x, 20, y - 9, 60, 14, 4, P.crate).box(x - 22, 0, y, 5, 13, 14, P.metal).box(x + 22, 0, y, 5, 13, 14, P.metal);
     this.litter(ground, solid, x0, y0, code, rng);
-    this.add(ground, this.ground, false); this.add(solid, this.ground, true); this.add(windows, this.windows, false); this.add(bulbs, this.bulbs, false);
+    this.add(ground, this.ground, false, x0, y0); this.add(solid, this.ground, true, x0, y0); this.add(windows, this.windows, false, x0, y0); this.add(bulbs, this.bulbs, false, x0, y0);
   }
 
   private soil(m: Mesher, ti: number, tj: number) {
@@ -196,8 +205,8 @@ export class Island {
       for (let k = 0; k < rings.length - 1; k++) { const tint = mix(P.deep, P.shallow, k / (rings.length - 2)), i = rings[k]!, o = rings[k + 1]!; if (k) w.quad(at(a, i), at(a, o), at(b, o), at(b, i), tint, 0.05); else w.tri([p.x, 2.2, p.y], at(a, o), at(b, o), tint, 0.05); }
       bank.quad(at(a, 1), at(a, s), at(b, s), at(b, 1), P.shore); if (rng.next() > 0.6) m.add('ico0', P.rock, { x: p.x + Math.cos(a) * p.a * 1.05, y: 4, z: p.y + Math.sin(a) * p.b * 1.05, s: 6 + rng.next() * 10, ry: q });
     }
-    const mesh = new THREE.Mesh(w.faceUp().build(), this.water); mesh.receiveShadow = true; this.scene.add(mesh); this.add(bank.faceUp(), this.ground, false);
-    this.ponds.push({ mesh, rest: Float32Array.from((mesh.geometry.attributes.position as THREE.BufferAttribute).array), pond: p });
+    const mesh = new THREE.Mesh(w.faceUp().build(), this.water); mesh.receiveShadow = true; this.scene.add(mesh); this.add(bank.faceUp(), this.ground, false, p.x - TILE_W / 2, p.y - TILE_H / 2);
+    this.ponds.push({ mesh, pond: p });
     for (let i = 0; i < (big ? 14 : 6); i++) { const a = rng.next() * TAU, d = 0.3 + rng.next() * 0.5, x = p.x + Math.cos(a) * p.a * d, y = p.y + Math.sin(a) * p.b * d; m.add('cylinder', P.leaves[0], { x, y: 4, z: y, sx: 13, sy: 2, sz: 12, ry: i }); if (i % 2) m.add('ico0', P.flowers[0], { x, y: 8, z: y, s: 4 }); }
   }
 
