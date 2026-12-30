@@ -68,18 +68,19 @@ These figures, and those of stored weapons, basic weapons and abilities, come fr
 With 500 you hit harder but are no harder to delete. From 1,000 you would do both. Entering with nothing is the only option that
 came out ahead on average, so newcomers are never forced to bet.
 
-The same for stored weapons, with 8 of the 40 bots starting like that, over 6 rooms of 24 minutes. The balance has changed since the table above, so only
-compare figures of the same table:
+The same for stored weapons, with 8 of the 40 bots starting like that, over 6 rooms of 14 minutes. The balance and the bots have changed since the table above, so
+only compare figures of the same table, which are good to within a tenth:
 
 | Brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
-| Nothing | 4.7 | 4.9 |
-| 500 tokens | 6.2 | 4.6 |
-| Shotgun and 250 tokens | 6.3 | 5.3 |
-| Rifle and 250 tokens | 5.7 | 4.2 |
-| Raygun and 100 tokens | 5.5 | 3.8 |
+| Nothing | 3.7 | 4.4 |
+| 500 tokens | 3.7 | 5.5 |
+| Shotgun and 250 tokens | 4.0 | 5.7 |
+| Rifle and 250 tokens | 5.0 | 5.1 |
+| Raygun and 100 tokens | 4.6 | 4.7 |
 
-- No stored weapon does better than 500 tokens. Before weapons could run out of bullets a raygun did: it deleted a tenth more and was deleted much less.
+- A stored rifle or raygun deletes more than 500 tokens, because it saves the walk to the machine. In exchange, being deleted costs the weapon.
+- None of them makes anyone harder to delete than entering with nothing.
 - Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.
 
 ### Idle compute
@@ -99,13 +100,13 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 Better weapons weigh more and slow you down, half as much on your back as in your hands. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
 
-Basic weapons are different, never better. Simulated over 10 rooms of 24 minutes, with bots choosing one of the three at random:
+Basic weapons are different, never better. Simulated over 8 rooms of 12 minutes, with bots choosing one of the three at random:
 
 | Basic weapon | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
-| Pistol | 3.7 | 5.3 |
-| Knife | 5.9 | 4.9 |
-| Katana | 5.5 | 5.4 |
+| Pistol | 3.5 | 4.0 |
+| Knife | 4.3 | 3.9 |
+| Katana | 4.0 | 4.2 |
 
 Bots aim worse with a pistol than people do, so compare the katana with the knife.
 
@@ -129,11 +130,11 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 - **Starting:** a full magazine and two more for each weapon you bring. A weapon from the machine comes with the same. One from the ground has what was left in it.
 - **Reloading:** when you ask for it, or by itself if you shoot with an empty magazine. You can walk meanwhile. Changing weapon, driving and uploading stop it, and
   nobody reloads while uploading.
-- **Finding more:** most bugs drop a magazine, usually of the class you use. The Hardware machine sells two at a time.
+- **Finding more:** most bugs drop a magazine, usually of a class you are short of. The Hardware machine sells two at a time.
 - **With none left** you can still hit with the weapon, weakly, so nobody is ever defenceless.
 
 Magazines take something away only from the weapons that shoot, so the pistol and the rifle hurt a little more than before. In simulated matches the basic weapons
-keep the distance they had, and bots spend about 2% of their time without bullets.
+stay about as close to each other as before. Bots seldom run dry, because they look after their bullets: whether people run out too often, or never, is still to be seen.
 
 ### Where special weapons come from
 
