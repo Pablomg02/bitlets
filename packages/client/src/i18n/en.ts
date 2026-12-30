@@ -16,6 +16,7 @@ export const en = {
   account: {
     signOut: 'Sign out', noAccount: 'I have no account', haveAccount: 'I already have an account', forgot: 'I forgot my password',
     why: 'Keep your tokens, statistics and collection. As a guest you lose everything when you leave. No email needed.', unused: 'An account nobody uses for {time} is deleted.', age: 'You have to be at least {n}, or have permission from your mother, father or guardian.', accept: 'By creating the account you accept the {terms}.', keptBy: '{operator} keeps your data, only for the game. You can download it or delete it whenever you like.', keptHere: 'Your data is kept only for the game. You can download it or delete it whenever you like.', claimTitle: 'Keep your {n} tokens',
+    claimLate: 'Your {n} tokens waited {m} minutes for an account, and now they are gone.',
     passwordHelp: 'At least 10 characters', newPassword: 'New password', show: 'Show', hide: 'Hide',
     appCode: 'Code from the app', backupCode: 'Backup code', backupCodes: 'Backup codes', useBackup: 'Use a backup code', useApp: 'Use the app',
     secondTitle: 'One more step', secondText: 'Type the code your authenticator app shows right now.', secondBackup: 'Type one of the backup codes you saved. Each one works once.', backupSpent: 'You used up a backup code. Codes left: {n}.', paused: 'Too many wrong codes. The app will work again {when}. Meanwhile, a backup code does.',
@@ -58,6 +59,7 @@ export const en = {
   deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',
   lostNothing: 'You carried next to nothing, so not much is lost.', lostSome: 'You carried {n} tokens. Half dropped and the other half is gone.', again: 'Reboot', toMenu: 'Back to menu',
   uploadedTitle: 'Safe in the cloud', uploadedSold: 'Includes {n} for your weapon.', uploadedSaved: 'You now have {n} saved.', uploadedGuest: 'Create an account in the next {n} minutes and they are yours.', uploadedPrivate: 'Private matches are for fun, so they are not saved.', keepThem: 'Keep them',
+  cutTitle: 'The match was cut short', cutText: 'The server had to stop it and may take a moment to come back.',
   inThisMatch: 'This match', newDiscoveries: 'Discovered', survived: 'Survived',
 
   notice: {

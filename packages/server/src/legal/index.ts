@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { IDLE } from '@bitlets/shared';
-import { REPOSITORY, type Config } from '../config.ts';
+import { MOST_DAYS, REPOSITORY, type Config } from '../config.ts';
 import { en } from './en.ts';
 import { es } from './es.ts';
 import { escape, link, reach } from './html.ts';
@@ -17,7 +17,7 @@ export interface Facts {
   /** Whether that country is outside the European Economic Area, where the GDPR is law. */
   outside: boolean;
   /** Periods, such as "2 years" or "90 days". No days at all means that there is nothing to keep. */
-  inactive: string; telemetry: string; backups: string | null; logs: string | null; noBackups: boolean; noLogs: boolean;
+  inactive: string; /** Whether accounts are kept for less than what every server says at first, so some people may have been told longer. */ shortened: boolean; telemetry: string; backups: string | null; logs: string | null; noBackups: boolean; noLogs: boolean;
   minimumAge: number; signup: boolean; source: string; /** Whether the host says that the game is not the original. */ changed: boolean; safeTokens: string;
 }
 export interface LegalTexts {
@@ -42,7 +42,7 @@ export function factsOf(c: Config, l: LegalLanguage): Facts {
   return {
     server: escape(c.serverName), operator: said(c.operatorName), contact: c.operatorContact ? reach(c.operatorContact) : null, details: said(c.operatorDetails), hosting: said(c.hostingProvider),
     country: c.serverCountry ? new Intl.DisplayNames(l, { type: 'region' }).of(c.serverCountry) ?? null : null,
-    outside: !!c.serverCountry && !EEA.includes(c.serverCountry), inactive: days(c.inactiveDays), telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
+    outside: !!c.serverCountry && !EEA.includes(c.serverCountry), inactive: days(c.inactiveDays), shortened: c.inactiveDays < MOST_DAYS, telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
     minimumAge: c.minimumAge, signup: c.allowSignup, source: link(c.sourceUrl, escape(c.sourceUrl.replace(/^https?:\/\//, ''))), changed: c.sourceUrl !== REPOSITORY,
     safeTokens: new Intl.NumberFormat(l, { useGrouping: 'always' } as Intl.NumberFormatOptions).format(IDLE.safe),
   };

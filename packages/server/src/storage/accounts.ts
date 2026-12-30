@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { BASE_WEAPONS, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, WEAPONS, idleCost, type Look, type Life, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
 import { Notices, type Notice } from './notices.ts';
 import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwordProblem } from './passwords.ts';
@@ -54,11 +55,13 @@ export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
   private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords;
+  /** What guests uploaded, until they create an account. */
+  readonly claims: Claims;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -66,7 +69,8 @@ export class Accounts {
    * Checking a password takes a while, and anything can happen meanwhile: another request with the same code, a new password, the end of the account. So
    * whatever was read before a wait is looked at again after it, in the same transaction that writes.
    */
-  async signUp(name: unknown, password: unknown, look: unknown, browser: Browser): Promise<(Entry & { recovery: string }) | Refusal> {
+  /** `claim` is for what someone uploaded as a guest, and `claimed` says whether it was still there. */
+  async signUp(name: unknown, password: unknown, look: unknown, browser: Browser, claim?: unknown): Promise<(Entry & { recovery: string; claimed: boolean }) | Refusal> {
     if (!isName(name)) return 'bad_name';
     const problem = passwordProblem(password, name); if (problem) return problem;
     if (this.exists(name)) return 'name_taken';
@@ -74,8 +78,8 @@ export class Accounts {
     return transaction(this.db, () => {
       if (this.exists(name)) return 'name_taken';
       const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, password, recovery, created, look, last_match, used) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, hash, code, now, JSON.stringify(cleanLook(look)), now, now);
-      const id = Number(lastInsertRowid); this.discoverBasics(id);
-      return { ...this.sessions.open(id, browser), recovery };
+      const id = Number(lastInsertRowid), haul = this.claims.take(claim); this.discoverBasics(id); if (haul) this.write(id, { ...haul, ending: 'uploaded' });
+      return { ...this.sessions.open(id, browser), recovery, claimed: !!haul };
     });
   }
 
@@ -251,6 +255,23 @@ export class Accounts {
     }, { refuse: () => (playing() ? 'playing' : null) });
   }
 
+  /* ---------- What has had its time ---------- */
+  /**
+   * Deletes some of the rows that no longer count, at most `most` of each kind. Returns the sessions it closed, whose matches have to be cut, and whether there may be
+   * more. Notices are not here: they never expire, because the owner has to see them however late it is.
+   */
+  forgetExpired(most: number): { closed: string[]; more: boolean } {
+    const now = this.now(), closed = this.sessions.forgetExpired(most), some = (sql: string) => Number(this.db.prepare(sql).run(now, most).changes);
+    const counts = [
+      closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
+      some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
+      some('DELETE FROM protected WHERE (account, weapon) IN (SELECT account, weapon FROM protected WHERE until <= ? LIMIT ?)'),
+    ];
+    return { closed, more: counts.includes(most) };
+  }
+  /** Whether someone has proved who they are and only has to wait or to type a code. They have not used the account yet, but they are about to. */
+  isReturning(id: number) { return this.tickets.has(id) || this.second.request(id) !== null; }
+
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Session) {
     const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, look, last_match, idle_base, idle_charged FROM accounts WHERE id = ?') as { look: string }[];
@@ -307,21 +328,20 @@ export class Accounts {
   protectedWeapon(id: number, weapon: WeaponId) { return this.db.prepare('SELECT skin FROM protected WHERE account = ? AND weapon = ? AND until > ?').get(id, weapon, this.now()) as { skin: WeaponSkin } | undefined; }
 
   /** Saves what happened in one life. `tokens` is what reached the cloud. */
-  record(id: number, { life, ending, tokens }: Outcome) {
-    transaction(this.db, () => {
-      if (!this.nameOf(id)) return;
-      this.settle(id);
-      if (tokens > 0) this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id);
-      this.touch(id);
-      for (const item of life.held) this.discover(id, item);
-      const weapon = this.db.prepare('INSERT INTO weapon_stats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET seconds = seconds + excluded.seconds, kills = kills + excluded.kills, deaths = deaths + excluded.deaths');
-      for (const [w, s] of Object.entries(life.weapons)) weapon.run(id, w, s.seconds, s.kills, s.deaths);
-      const add = this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = value + excluded.value');
-      const sums: Record<string, number> = { matches: 1, seconds: life.seconds, kills: life.kills, metres: Math.round(life.metres), pacts: life.pacts, deaths: ending === 'deleted' ? 1 : 0, uploads: ending === 'uploaded' ? 1 : 0, tokens_uploaded: tokens };
-      for (const [bug, n] of Object.entries(life.bugs)) sums[`bug_${bug}`] = n;
-      for (const [k, v] of Object.entries(sums)) if (v) add.run(id, k, v);
-      this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
-    });
+  record(id: number, outcome: Outcome) { transaction(this.db, () => this.write(id, outcome)); }
+  private write(id: number, { life, ending, tokens }: Outcome) {
+    if (!this.nameOf(id)) return;
+    this.settle(id);
+    if (tokens > 0) this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id);
+    this.touch(id);
+    for (const item of life.held) this.discover(id, item);
+    const weapon = this.db.prepare('INSERT INTO weapon_stats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET seconds = seconds + excluded.seconds, kills = kills + excluded.kills, deaths = deaths + excluded.deaths');
+    for (const [w, s] of Object.entries(life.weapons)) weapon.run(id, w, s.seconds, s.kills, s.deaths);
+    const add = this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = value + excluded.value');
+    const sums: Record<string, number> = { matches: 1, seconds: life.seconds, kills: life.kills, metres: Math.round(life.metres), pacts: life.pacts, deaths: ending === 'deleted' ? 1 : 0, uploads: ending === 'uploaded' ? 1 : 0, tokens_uploaded: tokens };
+    for (const [bug, n] of Object.entries(life.bugs)) sums[`bug_${bug}`] = n;
+    for (const [k, v] of Object.entries(sums)) if (v) add.run(id, k, v);
+    this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
   }
 
   setLook(id: number, look: unknown) { this.db.prepare('UPDATE accounts SET look = ? WHERE id = ?').run(JSON.stringify(cleanLook(look)), id); }

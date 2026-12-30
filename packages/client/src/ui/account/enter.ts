@@ -1,3 +1,4 @@
+import { CLAIM_MINUTES } from '@bitlets/shared';
 import { days, fill, number, t } from '../../i18n/index.ts';
 import { api } from '../../net/api.ts';
 import { h, legal } from '../dom.ts';
@@ -45,7 +46,7 @@ export function signUp(a: AccountForms): HTMLElement[] {
     title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password)], button: x.signUp,
     note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
       h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? fill(y.claimLate, { n: number(claim.tokens), m: CLAIM_MINUTES }) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }

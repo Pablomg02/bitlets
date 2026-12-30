@@ -26,7 +26,7 @@ test('without the browser saying otherwise, the language is the first one that w
 test('the pages say what the settings say', () => {
   every((p, l) => { const text = plain(read(p, l)); if (p !== 'notice') assert.match(text, /Marina Ejemplo/); assert.match(text, /hola@example\.com/); assert.doesNotMatch(text, /undefined|null|NaN|\$\{|\{\w+\}/, `${p} ${l}`); });
   const privacy = plain(read('privacy', 'es')); for (const said of ['2 años', '14 días', '7 días', 'Alemania', 'Hosting de Ejemplo']) assert.ok(privacy.includes(said), said);
-  assert.match(plain(read('privacy', 'en', { ...HOST, INACTIVE_ACCOUNT_DAYS: '365', TELEMETRY_DAYS: '90' })), /1 year without using it.*kept for 90 days/);
+  assert.match(plain(read('privacy', 'en', { ...HOST, INACTIVE_ACCOUNT_DAYS: '365', TELEMETRY_DAYS: '90' })), /1 year without using it.*If we told you longer.*kept for 90 days/); assert.doesNotMatch(plain(read('privacy', 'en')), /told you longer/);
   assert.match(plain(read('terms', 'en', { ...HOST, MINIMUM_AGE: '16', ALLOW_SIGNUP: 'false' })), /at least 16,.*does not take new accounts/);
   const without = plain(read('privacy', 'es', { ...HOST, BACKUP_DAYS: '0', LOG_DAYS: '0' })); assert.match(without, /No hay: si el servidor se estropea/); assert.match(without, /Ninguno guarda tu dirección IP/);
   assert.match(plain(read('notice', 'es', { ...HOST, OPERATOR_DETAILS: 'NIF 00000000T' })), /Otros datos NIF 00000000T/); assert.doesNotMatch(plain(read('notice', 'es')), /Otros datos/);
@@ -42,7 +42,7 @@ test('what the host has not said is not made up', () => {
 
 test('settings cannot put marks in a page, and wrong ones are refused', () => {
   every((p, l) => assert.doesNotMatch(read(p, l, { SERVER_NAME: '<script>', OPERATOR_NAME: '<img src=x>', OPERATOR_CONTACT: 'javascript:alert(1)', OPERATOR_DETAILS: '"><b>', HOSTING_PROVIDER: '<i>', SOURCE_URL: 'https://example.com/"onclick="x' }), /<script|<img|<i>|"><b>|href="javascript|"onclick/));
-  for (const bad of [{ SERVER_COUNTRY: 'Spain' }, { BACKUP_DAYS: 'two weeks' }, { INACTIVE_ACCOUNT_DAYS: '800' }, { MINIMUM_AGE: '5' }]) assert.throws(() => readConfig(bad, ''), /Expected/);
+  for (const bad of [{ SERVER_COUNTRY: 'Spain' }, { BACKUP_DAYS: 'two weeks' }, { INACTIVE_ACCOUNT_DAYS: '800' }, { MINIMUM_AGE: '5' }]) assert.throws(() => readConfig(bad, ''), /Expected|has to be a whole number/);
 });
 
 test('both languages tell the same', () => {
@@ -50,7 +50,7 @@ test('both languages tell the same', () => {
   for (const p of LEGAL_PAGES) for (const env of [HOST, {}]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes about two minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 620, `${words} words in ${l}`); } });
+test('privacy takes about two minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 650, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {

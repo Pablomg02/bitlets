@@ -6,12 +6,13 @@ import { mix } from '../../../client/src/render/geometry.ts';
 import { Island } from '../../../client/src/render/island.ts';
 import { MOODS, type Mood } from '../../../client/src/render/palette.ts';
 import { emptyScene, type BitView, type SceneState } from '../../../client/src/render/scene.ts';
-import { STOPS, type Stop } from './stops.ts';
+import { STOPS, type Cast, type Stop } from './stops.ts';
 
-const FOV = 38, blend = (a: Mood, b: Mood, k: number): Mood => ({
+export const blend = (a: Mood, b: Mood, k: number): Mood => ({
   sky: mix(a.sky, b.sky, k), sun: mix(a.sun, b.sun, k), above: mix(a.above, b.above, k), below: mix(a.below, b.below, k), windows: mix(a.windows, b.windows, k), lamps: mix(a.lamps, b.lamps, k),
   sunPower: lerp(a.sunPower, b.sunPower, k), fill: lerp(a.fill, b.fill, k), lampPower: lerp(a.lampPower, b.lampPower, k), glow: lerp(a.glow, b.glow, k), sunFrom: [0, 1, 2].map((q) => lerp(a.sunFrom[q]!, b.sunFrom[q]!, k)) as unknown as Mood['sunFrom'],
 });
+const FOV = 38;
 const DUSK: Mood = { ...blend(MOODS.sunset, MOODS.night, 0.6), sky: '#4b4a92', glow: 0.34 };
 const TIMES = [MOODS.morning, MOODS.sunset, DUSK, MOODS.morning];
 
@@ -62,17 +63,18 @@ export class Journey {
     const th = (p.tilt * Math.PI) / 180, cam = this.cam; cam.position.set(p.x, p.up + p.dist * Math.sin(th), p.y + p.dist * Math.cos(th)); cam.lookAt(p.x, p.up, p.y); cam.setViewOffset(this.W, this.H, -p.sx * this.W, -p.sy * this.H, this.W, this.H);
     const s = emptyScene(); s.machines = getWorld().machines;
     getWorld().vehicles.forEach((v, n) => s.vehicles.push({ id: 900 + n, kind: v.kind, x: v.x, y: v.y, a: Math.PI / 2, battery: 0.8, driver: -1, passenger: -1 }));
-    this.cast(s, STOPS[i]!, i, t); if (j !== i && at - i > 0.02) this.cast(s, STOPS[j]!, j, t);
+    enact(s, STOPS[i]!.cast(t), i); if (j !== i && at - i > 0.02) enact(s, STOPS[j]!.cast(t), j);
     this.actors.glow = Math.max(isl.glow, 0.05); this.actors.draw(s, t); this.renderer.render(isl.scene, cam);
   }
-  private cast(s: SceneState, stop: Stop, n: number, t: number) {
-    const c = stop.cast(t);
-    (c.bits ?? []).forEach(({ ride, ...b }, i) => {
-      const id = n * 40 + i, bit: BitView = { id, name: '', bot: false, look: { shape: 'pill', color: 0, hat: 'none', eyes: 'dots' }, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ride: null, ...b };
-      if (ride) { bit.ride = { id: 2000 + id, kind: ride, x: b.x, y: b.y, a: b.a, battery: 1, driver: id, passenger: -1 }; s.vehicles.push(bit.ride); }
-      s.bits.push(bit);
-    });
-    for (const b of c.bugs ?? []) s.bugs.push({ hp: 1, windup: 0, chasing: false, speed: 0, phase: 0, flash: 0, squash: 1, ...b });
-    (c.loot ?? []).forEach((l, i) => s.loot.push({ id: n * 100 + i, age: 1, ...l })); s.bullets.push(...((c.bullets ?? []).map((b) => ({ mine: true, ...b }))));
-  }
+}
+
+/** Puts the actors of a stop in the scene. `n` keeps the ids of different casts apart. */
+export function enact(s: SceneState, c: Cast, n = 0) {
+  (c.bits ?? []).forEach(({ ride, ...b }, i) => {
+    const id = n * 40 + i, bit: BitView = { id, name: '', bot: false, look: { shape: 'pill', color: 0, hat: 'none', eyes: 'dots' }, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ride: null, ...b };
+    if (ride) { bit.ride = { id: 2000 + id, kind: ride, x: b.x, y: b.y, a: b.a, battery: 1, driver: id, passenger: -1 }; s.vehicles.push(bit.ride); }
+    s.bits.push(bit);
+  });
+  for (const b of c.bugs ?? []) s.bugs.push({ hp: 1, windup: 0, chasing: false, speed: 0, phase: 0, flash: 0, squash: 1, ...b });
+  (c.loot ?? []).forEach((l, i) => s.loot.push({ id: n * 100 + i, age: 1, ...l })); s.bullets.push(...((c.bullets ?? []).map((b) => ({ mine: true, ...b }))));
 }

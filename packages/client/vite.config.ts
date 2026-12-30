@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { compress } from './compress.ts';
 
 /** In development the client runs on its own port and passes everything else on to the game server. */
 const target = `http://localhost:${process.env.PORT ?? 8080}`;
@@ -10,4 +11,5 @@ export default defineConfig({
     // The pages at /legal are written by the server, which looks for this stylesheet among the assets.
     rolldownOptions: { input: { index: 'index.html', legal: 'src/legal.css' } },
   },
+  plugins: [{ name: 'compress', apply: 'build', writeBundle: ({ dir }) => compress(dir!) }],
 });

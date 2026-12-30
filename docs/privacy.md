@@ -33,12 +33,13 @@ A server that only you and your friends can reach may be a "purely personal or h
    | `LOG_DAYS` | `0` | How long logs with addresses last. `0` if no log has them, as with the proxy that comes with the game |
    | `MINIMUM_AGE` | `14` | Age to create an account without asking a parent. 14 is right for Spain |
    | `OPERATOR_DETAILS` | tax number and address | Only if you [earn something](#what-the-law-says) with the server |
-   | `INACTIVE_ACCOUNT_DAYS`, `TELEMETRY_DAYS` | `730` | You can shorten both |
+   | `INACTIVE_ACCOUNT_DAYS`, `TELEMETRY_DAYS` | `730` | You can shorten them, to 90 and 30 days at least. Whoever was told a longer period [keeps it](architecture.md#how-long-things-are-kept) |
 
 2. **Accept your provider's data processing agreement.** Most have one ready in their control panel (GDPR, article 28).
 3. **Use HTTPS**, as [Run your own server](self-hosting.md) explains. Without it, passwords travel in the open.
 4. **Make the settings true.** The game does not delete your backups or your logs: you do. See [backups and logs](#backups-and-logs).
-5. **Close the folder with the data** to other users of the computer: `chmod 700` on `DATA_DIR`. In the container it already is.
+5. **If the folder with the data was there before the server,** close it to other users of the computer: `chmod 700` on `DATA_DIR`. The
+   server creates it closed, and always closes its own files. In the container it already is.
 6. **If you change the game,** set `SOURCE_URL`, and correct the pages if you store anything else. They are in `packages/server/src/legal`.
 7. **Update often.** Security is also a duty (GDPR, article 32).
 
@@ -57,8 +58,8 @@ Whoever can read the file sees everything in it. What other people see is in [th
 
 | Table | What it has | Until |
 |---|---|---|
-| `accounts` | `id`, `name`, `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use |
-| `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, and `browser` and `system`, one word each. Never an address | Signing out, closing it, or 60 days |
+| `accounts` | `id`, `name`, `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
+| `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, and `browser` and `system`, one word each. Never an address | Signing out, closing it, or 60 days and a couple more to finish what was going on |
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
 | `collection` | Each `item` ever held and `since` when | Starting over, or with the account |
@@ -68,12 +69,18 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, `until` it is free | 30 days |
+| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
+| `retention_job` | Nothing about anyone: when the daily job last ran (`at`) and until when it leaves accounts alone (`wait`), in one row (`id`) | For ever |
 
-Every table but the first points to its `account` and goes with it. SQLite also counts how many accounts there have ever been, in
+Every table but `accounts` and the last three points to its `account` and goes with it. What has expired stops counting at once, and its row
+goes within a day. SQLite also counts how many accounts there have ever been, in
 `sqlite_sequence`.
 
-**What is deleted stays on the disk for a while.** SQLite writes changes in a second file, `bitlets.sqlite-wal`, where old versions remain
-until it is emptied, once a day or when the server stops. A disk or a snapshot of your provider can keep older ones.
+**What is deleted stays on the disk for a moment.** It is overwritten in the database, but SQLite writes changes in a second file,
+`bitlets.sqlite-wal`, where old versions remain until it is emptied, about a minute later. Now and then a copy of a row is left in the
+database until it is written again from the start, once a day when nobody is playing. A disk or a snapshot of your provider can keep
+older ones.
 
 `secret.key`, in the same folder unless you set `SECRET_KEY`, opens the secrets of two-step verification.
 
@@ -98,7 +105,6 @@ Gone when the server stops, and never written to the disk.
 |---|---|
 | Addresses, to limit tries, sign-ups, private rooms and connections. An IPv6 address loses its second half | The connection or the private room closes, or an hour after the last try |
 | The match: name, look, position, what each player presses | It ends for that player, or 20 seconds after the connection drops |
-| What a guest uploaded, waiting for an account. It has no name | 15 minutes |
 | Proof of a correct password while the code is typed | 5 minutes |
 | A new secret of two-step verification until it is confirmed | 10 minutes |
 
@@ -117,9 +123,9 @@ only saved if the player asks for them.
 - **Backups** have the accounts as they were that day, also those deleted since. Counters and the key are not in them. Keep them private and
   delete them on time.
 - **Restoring** one leaves the accounts that were there in a folder called `before-restore-` and the date, next to the database. Delete it
-  when everything is fine.
-- **The game's log** says that it has started, and the errors. No names or addresses: we looked for them after playing with a guest and an
-  account.
+  when everything is fine. It also brings back accounts deleted since that copy: delete again those that their owners asked for.
+- **The game's log** says that it has started, how many unused accounts it deletes, and the errors. No names or addresses: we looked for
+  them after playing with a guest and an account.
 - **The proxy** sees every address. The one that comes with the game keeps no list of visits, and leaves addresses and browsers out of the
   failures it writes down. Others, such as nginx, usually note every visit: then say how long in `LOG_DAYS`.
 - **The computer** deletes logs by size and not by age, until you [tell it otherwise](self-hosting.md#day-to-day).
