@@ -13,7 +13,7 @@ export const en: GuideTexts = {
     start: {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
-<p>You are a <strong>bit</strong>, one of the first conscious AIs. Root has dropped you on an island with ${p.roomSize - 1} other bits, some of them people and some bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
+<p>You are a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up.` },
@@ -275,7 +275,7 @@ ${p.figure('betrayal', 'A bomb vest blows up away from the boss')}
 ${p.tip('<strong>Bots betray too.</strong> If you are low on health and carrying a lot of tokens, do not trust your ally.')}`,
     },
     island: {
-      title: 'The island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes a minute; on a motorbike, a lot less.`, alt: '',
+      title: 'Cache Island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes a minute; on a motorbike, a lot less.`, alt: '',
       body: (p, to) => `
 ${p.map('Map of the island from above, with its areas and machines')}
 <h2>Where to go</h2>
