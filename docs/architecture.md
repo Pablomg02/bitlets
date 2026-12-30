@@ -25,10 +25,22 @@ browser ──HTTP──> /            static client
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
 
+## Bots
+
+`packages/shared/src/sim/bots.ts` decides and acts, and `tactics.ts` does the sums: who would win, from how far to fight, where to run. A level is a
+row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
+
+- They think every 0.15 to 0.7 seconds, depending on the level, and only aim and move on every tick. They cost the server about a tenth more than the simpler ones they replaced, and a fifth if
+  all of them are hard.
+- `npm run arena` compares levels, or a level with something changed: `npm run arena -- hard hard:dodge=0`. Each change to how they think went through it,
+  and many that sounded good did not pass. Run it again when the balance changes.
+- The duels say who fights better, and the matches who does better on the island. Look at both, and at how often bits are deleted: bots that are
+  too eager win more duels and ruin the match for people.
+
 ## Rooms
 
 - **Play** joins the fullest public room with space, or opens one.
-- **Create match** opens a private room with a six-character code. Private rooms never write tokens, collection or telemetry, so
+- **Create match** opens a private room with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
 - Empty rooms close after a minute. One address may have two private rooms open at once.
 
@@ -135,11 +147,11 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - The host can take a name away. Its owner does not know the new one, so the old one still lets them in, with their password. They read it in the
   menu and in **Account**, and can choose another at once, but not that one. It stays reserved until 30 days after they have read it, and
   recovering the account does not bring it back.
-- Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics and weapons of that life,
+- Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics, weapons and ability of that life,
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
-- A stored weapon (`stored`) leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
+- What is stored (`stored`), a weapon or an ability, leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
   So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
 - What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.

@@ -38,9 +38,9 @@ test('rarity follows the price of weapons, and the big bugs carry the legendary 
 });
 
 test('bugs drop the rare abilities less often', () => {
-  const sim = new Sim({ seed: 5, bugs: false }), seen = Object.fromEntries(ABILITY_IDS.map((a) => [a, 0])) as Record<AbilityId, number>, me = sim.spawn({ name: 'me' }), total = 6000;
-  const bug = { type: 'firewall', x: 3000, y: 5000, tokens: 0 };
-  for (let i = 0; i < total; i++) { (sim as unknown as { deleteBug(b: object, by: object): void }).deleteBug({ ...bug }, me); for (const l of sim.loot) if (l.kind === 'ability') seen[l.ability]++; sim.loot = []; sim.fx = []; }
-  const weight = ABILITY_IDS.reduce((n, a) => n + ABILITY_ODDS[ABILITIES[a].rarity], 0);
+  const sim = new Sim({ seed: 5, bugs: false }), seen = Object.fromEntries(ABILITY_IDS.map((a) => [a, 0])) as Record<AbilityId, number>, me = sim.spawn({ name: 'me' });
+  const bug = { type: 'daemon', owner: null, x: 3000, y: 5000, tokens: 0 };
+  for (let i = 0; i < 30_000; i++) { (sim as unknown as { deleteBug(b: object, by: object): void }).deleteBug({ ...bug }, me); for (const l of sim.loot) if (l.kind === 'ability') seen[l.ability]++; sim.loot = []; sim.fx = []; }
+  const total = Object.values(seen).reduce((n, v) => n + v, 0), weight = ABILITY_IDS.reduce((n, a) => n + ABILITY_ODDS[ABILITIES[a].rarity], 0);
   for (const a of ABILITY_IDS) { const share = ABILITY_ODDS[ABILITIES[a].rarity] / weight; assert.ok(Math.abs(seen[a] / total - share) < 0.025, `${a}: ${seen[a]}`); }
 });

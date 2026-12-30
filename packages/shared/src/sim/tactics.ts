@@ -1,0 +1,90 @@
+/** What a bot works out before it acts. Pure calculations, with nothing a person on the island could not see too. */
+import { BUGS, PATCHES, VESTS, WEAPONS, WEAPON_IDS, type Weapon, type WeaponId } from '../content.ts';
+import { dropOnDeletion } from '../economy.ts';
+import { TAU, clamp } from '../math.ts';
+import { BIT_RADIUS, walkSpeed } from '../movement.ts';
+import type { Sim } from './sim.ts';
+import type { Bit, Bug } from './types.ts';
+
+export type Foe = Bit | Bug;
+type Point = { x: number; y: number };
+export const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+export const facing = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
+/** Nobody can fight what it cannot see. */
+export const hidden = (o: Foe) => o.kind === 'bit' && o.cloak > 0;
+
+/** Damage per second that a weapon does on average at that distance to somebody who moves. */
+export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
+  const w: Weapon = WEAPONS[id], most = (w.damage * (w.pellets ?? 1)) / w.cooldown;
+  if (w.kind === 'melee') return d < w.range + r ? most * 0.9 : 0;
+  if (d > w.range) return 0;
+  if (w.kind === 'beam') return most * 0.85;
+  return (most * Math.min(1, (r + 4) / Math.max(1, d * w.spread!))) / (1 + (d / w.speed!) * 1.5);
+}
+/** The same for whoever suffers it, who also fears a blade that is about to arrive. */
+function dangerAt(id: WeaponId, d: number): number {
+  const w: Weapon = WEAPONS[id]; if (w.kind !== 'melee') return dpsAt(id, d);
+  return (w.damage / w.cooldown) * clamp(1 - (d - w.range - BIT_RADIUS) / 150, 0, 1);
+}
+
+const spots = new Map<string, number>();
+/** The distance at which `mine` has the greatest advantage over `theirs`. */
+export function bestDistance(mine: WeaponId, theirs: WeaponId): number {
+  const key = `${mine} ${theirs}`, known = spots.get(key); if (known !== undefined) return known;
+  let best = 0, most = -Infinity;
+  for (let d = 40; d <= 560; d += 10) { const v = dpsAt(mine, d) * 1.05 - dangerAt(theirs, d); if (dpsAt(mine, d) > 0 && v > most) { most = v; best = d; } }
+  // Blades need to be well inside their reach, because the other one moves too.
+  if (WEAPONS[mine].kind === 'melee') best = WEAPONS[mine].range * 0.75;
+  spots.set(key, best);
+  return best;
+}
+/** The most damage per second each weapon does at the distance it likes. */
+const PEAK = Object.fromEntries(WEAPON_IDS.map((w) => [w, Math.max(...[40, 80, 120, 160, 200, 240].map((d) => dpsAt(w, d)))])) as Record<WeaponId, number>;
+export const peak = (w: WeaponId) => PEAK[w];
+
+/** Damage it takes to delete a bit. The patches only count for oneself: nobody else can see them. */
+export function toughness(b: Bit, own: boolean): number {
+  let hp = Math.max(1, b.hp) + (own ? b.patches.filter((p) => p === 'patch').length * PATCHES.patch.heal * 0.8 : 0);
+  if (b.vest) hp /= b.vest === 2 ? VESTS.bomb.damageTaken : VESTS.vest.damageTaken;
+  if (b.encrypt > 0) hp /= PATCHES.encrypt.damageTaken;
+  return hp;
+}
+
+/** How a fight between two bits would go: 1 is even, 2 is twice as good for `b`. */
+export function edge(b: Bit, o: Bit): number {
+  const d = clamp(gap(b, o), 40, 400), rate = (x: Bit, y: Bit) => {
+    // Halfway between where they are and where whoever attacks would like to be.
+    const like = bestDistance(x.weapon.id, y.weapon.id); return (dpsAt(x.weapon.id, d) + dpsAt(x.weapon.id, like) * 2) / 3 + 1;
+  };
+  return (toughness(b, true) / rate(o, b)) / (toughness(o, false) / rate(b, o));
+}
+export const oddsOf = (e: number) => (e * e) / (1 + e * e);
+
+/** Seconds of shooting that a bug takes, and the damage it does meanwhile to somebody who does not dodge. */
+export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
+  const w: Weapon = WEAPONS[b.weapon.id], seconds = m.hp / Math.max(1, peak(b.weapon.id)), spec = BUGS[m.type], big = m.r > 30;
+  const free = w.kind === 'melee' ? 0 : big ? 6 : 1.6;
+  return { seconds, damage: Math.max(0, seconds - free) * (spec.damage / (big ? 1.9 : 1)) };
+}
+
+/** What deleting a bit would leave. */
+export function prizeOf(b: Bit, o: Bit): number {
+  const theirs: Weapon = WEAPONS[o.weapon.id], gun = theirs.tier > WEAPONS[b.weapon.id].tier ? (theirs.price ?? 0) * 0.5 : 0;
+  return 22 + dropOnDeletion(o.tokens) + gun;
+}
+
+/** The best direction to run from everybody in `from`: far from them, with something in between if possible, and never into a dead end. */
+export function escape(sim: Sim, b: Bit, from: readonly Point[], last: number): number {
+  let best = last, most = -Infinity;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU, room = Math.min(260, sim.world.cast(b.x, b.y, a, 260)); if (room < 70) continue;
+    const at = { x: b.x + Math.cos(a) * (room - 24), y: b.y + Math.sin(a) * (room - 24) };
+    if (!sim.world.free(at.x, at.y, BIT_RADIUS) || !sim.world.free(b.x + Math.cos(a) * 60, b.y + Math.sin(a) * 60, BIT_RADIUS)) continue;
+    let v = Math.cos(a - last) * 25;
+    for (const o of from) v += (gap(at, o) - gap(b, o)) * (300 / Math.max(120, gap(b, o))) + (gap(b, o) < 600 && !sim.world.sees(at, o) ? 90 : 0);
+    if (v > most) { most = v; best = a; }
+  }
+  return best;
+}
+
+export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0);

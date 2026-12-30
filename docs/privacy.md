@@ -71,7 +71,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, `until` it is free, and whether it was the host who changed it (`by_host`) | 30 days. One that the host took away, 30 days after its owner has read about it, because until then it is the only name they know. Four years at most, or with the account |
-| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the one it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the weapon and the ability it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `host_actions` | Nothing about anyone: `what` the host has done with [the tool](#the-tool) and when (`at`), in one numbered row (`id`) for each thing | The server writes it in its log, within a second or when it starts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
 | `deleted_accounts` | The number (`id`) of each account that somebody asked to delete, and the `day`, counted from 1970. Nothing else. Without it, restoring a backup would bring the account back | No backup has the account: `BACKUP_DAYS` after the deletion, and a day or two more. While new backups fail the old ones stay, and so does this. Two years if `BACKUP_DAYS` is empty, a day at most if it is `0` |
@@ -164,6 +164,7 @@ authority, or a player.
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names | The provider | `TELEMETRY_DAYS` |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts, and the numbers of the deleted ones | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
+| Other messages | Look at a name, a mistake or a fault that somebody reports. No law makes you answer these | Legitimate interest, 6.1.f | Whoever writes: address and message | Your email provider | When it is settled, three years at most |
 
 **Security measures:** passwords with scrypt; app secrets encrypted with a key kept apart; HTTPS; optional two-step verification; limits on
 tries; no address in the database; data that only the user of the service can read; copies that are private and expire.
@@ -171,7 +172,8 @@ tries; no address in the database; data that only the user of the service can re
 ## When someone asks for their data
 
 You have **one month**, and two more if it is complicated and you say so within the first (GDPR, article 12.3). It is free. Keep the
-message and your answer: proving that you answered is up to you (LOPDGDD, article 12.4).
+message and your answer: proving that you answered is up to you (LOPDGDD, article 12.4). Delete them after three years at most, because the
+page promises it. The same goes for any other message.
 
 **1. Send them to the game first.** Whoever can sign in has it all under **Account**, and does not need to prove anything to you.
 

@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 4;
+export const BALANCE_VERSION = 6;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -24,7 +24,7 @@ export interface Weapon {
   speed?: number;
   spread?: number;
   pellets?: number;
-  /** Distance bots like to keep. */
+  /** A good distance to show it from. Bots work out their own: see sim/tactics.ts. */
   prefer: number;
   /** Price in the hardware machine. Base weapons have none. */
   price?: number;
@@ -58,10 +58,25 @@ export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon =
 /** What only one bug in the whole island drops is legendary. Everything else goes by the weapon. */
 export const rarityOf = (w: WeaponId, skin: WeaponSkin = 'stock'): Rarity => (skin === 'firewall' || skin === 'goose' ? 'legendary' : RARITIES[WEAPONS[w].tier]!);
 
-/** When a bug drops an ability, how many times likelier each one is than the rarest. */
-export const ABILITY_ODDS = { common: 4, rare: 2, ultra: 1 } as const;
-export interface Ability { cooldown: number; rarity: keyof typeof ABILITY_ODDS; /** How long it lasts. */ seconds?: number; damage?: number; /** World units. */ reach?: number }
-/** Anyone can choose any of them before a match. The rarity is how seldom bugs drop them. */
+/** When a bug drops an ability, how many times likelier each one is than the rarest. The legendary ones only come from the two big bugs, which always drop one. */
+export const ABILITY_ODDS = { common: 4, rare: 2, ultra: 1, legendary: 0 } as const;
+export interface Ability {
+  cooldown: number; rarity: keyof typeof ABILITY_ODDS;
+  /** It has to be found on the island: it cannot be chosen before a match unless it is stored. What it is worth, on the scale of the weapons. */
+  price?: number;
+  /** How long it lasts. */
+  seconds?: number;
+  damage?: number;
+  /** World units. */
+  reach?: number;
+  /** Health recovered in all. */
+  heal?: number;
+  /** Seconds between two cuts to the same victim. */
+  every?: number;
+  /** How many fall, how wide each one hits and how far apart they land. */
+  count?: number; radius?: number; spread?: number;
+  hp?: number; speed?: number;
+}
 export const ABILITIES = {
   dash: { cooldown: 3, rarity: 'common' },
   blink: { cooldown: 7, rarity: 'rare', reach: 200 },
@@ -69,9 +84,19 @@ export const ABILITIES = {
   pulse: { cooldown: 8, rarity: 'common', damage: 10, reach: 170 },
   hook: { cooldown: 9, rarity: 'rare', damage: 8, reach: 380 },
   cloak: { cooldown: 12, rarity: 'ultra', seconds: 2.6 },
+  repair: { cooldown: 14, rarity: 'rare', price: 90, seconds: 3, heal: 45 },
+  blades: { cooldown: 13, rarity: 'ultra', price: 180, seconds: 4, damage: 13, reach: 82, every: 0.45 },
+  meteors: { cooldown: 15, rarity: 'legendary', price: 320, damage: 30, reach: 300, count: 6, radius: 62, spread: 125 },
+  helper: { cooldown: 26, rarity: 'legendary', price: 320, seconds: 15, damage: 10, hp: 60, speed: 235 },
 } as const satisfies Record<string, Ability>;
 export type AbilityId = keyof typeof ABILITIES;
+/** The ones that have to be found. */
+export type FoundAbility = { [K in AbilityId]: (typeof ABILITIES)[K] extends { price: number } ? K : never }[AbilityId];
 export const ABILITY_IDS = Object.keys(ABILITIES) as AbilityId[];
+/** Anyone can choose any of these before a match, whatever their rarity. */
+export const isFree = (id: AbilityId): id is Exclude<AbilityId, FoundAbility> => !('price' in ABILITIES[id]);
+export const FREE_ABILITIES: readonly AbilityId[] = ABILITY_IDS.filter(isFree);
+export const FOUND_ABILITIES = ABILITY_IDS.filter((id): id is FoundAbility => !isFree(id));
 
 /** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. */
 export const PATCHES = {
@@ -101,6 +126,48 @@ export const BUGS = {
   goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1 },
 } as const;
 export type BugId = keyof typeof BUGS;
+
+/** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
+export interface BotSkill {
+  /** Seconds it takes to notice things and to change its mind. */
+  react: number;
+  /** How far from where it wants to shoot it tends to aim, in radians. */
+  aim: number;
+  /** How much of what the other one moves it allows for when shooting, from 0 to 1. */
+  lead: number;
+  /** How often it steps aside from what is about to hit it, from 0 to 1. */
+  dodge: number;
+  /** How often it sees the right moment for an ability or a patch, from 0 to 1. */
+  craft: number;
+  /** How well it judges a fight before getting into it and while it lasts, from 0 to 1. */
+  judgement: number;
+  /** From how far away it looks for something to do, in world units. */
+  sight: number;
+  /** Part of its speed that it uses when nobody is after it. */
+  pace: number;
+  /** Tokens from which it wants to upload. */
+  bank: number;
+  /** Patches it likes to carry. */
+  stock: number;
+}
+export const BOT_LEVEL_IDS = ['easy', 'normal', 'hard'] as const;
+export type BotLevel = (typeof BOT_LEVEL_IDS)[number];
+export const BOT_LEVELS: Record<BotLevel, BotSkill> = {
+  easy: { react: 0.5, aim: 0.15, lead: 0.3, dodge: 0, craft: 0.3, judgement: 0.3, sight: 420, pace: 0.75, bank: 500, stock: 0 },
+  normal: { react: 0.32, aim: 0.09, lead: 0.7, dodge: 0.35, craft: 0.6, judgement: 0.7, sight: 560, pace: 0.85, bank: 350, stock: 1 },
+  hard: { react: 0.18, aim: 0.045, lead: 1, dodge: 0.85, craft: 0.95, judgement: 1, sight: 800, pace: 1, bank: 230, stock: 3 },
+};
+/**
+ * How sure a bot wants to be of winning before it starts a fight, from 0 to 1: less if it looks for trouble, and less if the other one is rich. Above 1
+ * it never starts one. It sets the pace of the whole island: with these numbers a bit is deleted as often as with the first bots, and lower ones
+ * turn it into a slaughter.
+ */
+export const BOT_CALM = { sure: 1.25, temper: 0.6, rich: 0.25 } as const;
+/** Bots of each level in a match that mixes them, out of ten. */
+export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
+/** What whoever creates a match can choose. */
+export const BOT_CHOICES = ['mixed', ...BOT_LEVEL_IDS] as const;
+export type BotChoice = (typeof BOT_CHOICES)[number];
 
 export const VEHICLES = {
   /** `battery` is seconds of driving on a full charge. */

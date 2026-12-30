@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { PROTOCOL } from '@bitlets/shared';
+import { BOT_CHOICES, PROTOCOL } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
@@ -90,7 +90,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/rooms': {
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
         if (!opened.ok(address)) return refused(res, 'slow_down');
-        const room = rooms.open(true, address); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
+        const room = rooms.open(true, address, BOT_CHOICES.find((c) => c === body.bots)); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
       }
     }
 

@@ -1,4 +1,5 @@
 /** What the game sounds like: corks, wood, rubber and a kalimba. Soft and round, like the pastel world. */
+import { METEOR_SECONDS } from '@bitlets/shared';
 import { GLASS, KALIMBA, MARIMBA, WOOD, type Partial, type Synth, TAU, decay, env, gate, glide, note, pentatonic, ramp } from './synth.ts';
 import type { Recipe, SoundName } from './sounds.ts';
 
@@ -45,6 +46,11 @@ export const RECIPES: Record<SoundName, Recipe> = {
   pulse(s) {
     const body = thump(s, 210, 68, 0.09, 0.22), a = air(s), o = s.sine();
     return s.room(s.make(0.55, (t) => 1.3 * body(t) + 1.2 * a(glide(t, 300, 1900, 0.15), 0.8) * Math.sin(Math.PI * ramp(t, 0, 0.4)) + 0.35 * o(glide(t, 260, 640, 0.12)) * env(t, 0.02, 0.12)), 2.5, 0.35, 0.3);
+  },
+  meteor(s) {
+    // A whistle that comes down and a soft thud when it lands.
+    const o = s.sine(), a = air(s), body = thump(s, 150, 46, 0.08, 0.2), b = s.low(), n = s.noise(), L = METEOR_SECONDS;
+    return s.room(s.make(L + 0.55, (t) => 0.32 * o(glide(t, 1500, 330, 0.5)) * Math.sin(Math.PI * ramp(t, 0, L)) ** 1.4 + 0.5 * a(1500 - 900 * ramp(t, 0, L), 1.4) * ramp(t, 0.1, L) * (t < L ? 1 : 0) + (t < L ? 0 : 1.2 * body(t - L) + 1.5 * b(n(), glide(t - L, 1900, 170, 0.1)) * env(t - L, 0.003, 0.14))), 2.5, 0.35, 0.3);
   },
   guard(s) {
     const ding = s.struck(note(22), GLASS), tock = s.struck(900, WOOD);

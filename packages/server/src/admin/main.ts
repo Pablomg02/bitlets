@@ -79,7 +79,7 @@ if (what === 'sign-out') { act('signed out', () => accounts.closeSessions(id)); 
 if (what === 'delete') {
   say(`${name}: created on ${day(found.created)}, last used on ${day(found.used)}. There is no way back, not even for you`);
   if (!isSame(await ask('Type the name again to delete it: '), name)) stop('That is not the name. Nothing has been deleted');
-  act('deleted', () => accounts.remove(id));
+  act('deleted', () => accounts.removeAccount(id));
   say(`Deleted. ${backupDays === null ? 'It is still in the copies you have made. BACKUP_DAYS does not say how long you keep them' : backupDays ? `It is still in the copies of the accounts. The last one with it goes on ${day(Date.now() + backupDays * DAY)}, unless new ones are failing. Restoring one does not bring it back` : 'BACKUP_DAYS is 0, so there are no copies with it'}. If you have taken copies somewhere else, they have it too`);
 }
 

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, idleCost, isDone, isUnlock, saleValue, statsOf, wearable, type Held, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, idleCost, isDone, isFree, isUnlock, saleValue, statsOf, wearable, type AbilityId, type Held, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
@@ -17,11 +17,12 @@ const NAME_DAYS = 30;
 /** Days a name that the host took away is kept while its owner does not know. Longer than an account can go unused, so it is the account that ends first. */
 const UNREAD_NAME_DAYS = 2 * MOST_DAYS;
 export type Ending = 'deleted' | 'uploaded' | 'left';
-export interface Outcome { life: Life; ending: Ending; tokens: number; /** The weapon that goes to the inventory, when uploading. */ weapon?: Held | null }
-/** What a finished life left. `sold` is what the weapon was sold for because there was no room for it. */
-export interface Saved { unlocked: Unlock[]; sold: number }
+export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null }
+/** What a finished life left. `sold` and `abilitySold` are what the weapon and the ability were sold for because there was no room for them. */
+export interface Saved { unlocked: Unlock[]; sold: number; abilitySold: number }
 
 export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin }
+export interface StoredAbility { id: number; ability: AbilityId }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number;
   /** Tokens spent on idle compute since the last time the profile was read. */
@@ -32,7 +33,7 @@ export interface Profile {
   totals: Record<string, number>;
   protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
   /** What is kept between matches. */
-  stored: Stored[];
+  stored: Stored[]; storedAbilities: StoredAbility[];
   twoFactor: boolean; backupLeft: number;
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
@@ -266,13 +267,13 @@ export class Accounts {
 
   /** Deletes the account and everything about it. `playing` is asked after the wait: a match may have started meanwhile. */
   async erase(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
-    return this.proven(who, proof, () => { this.remove(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
+    return this.proven(who, proof, () => { this.removeAccount(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
   }
   /**
    * Deletes an account without asking its owner for anything. Its number stays for a while, with the day and nothing else: without it, restoring a backup would bring the
    * account back (see retention.ts).
    */
-  remove(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); }
+  removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); }
   /** Statistics, totals and collection as in a new account. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;
@@ -322,7 +323,7 @@ export class Accounts {
   /* ---------- What the host can do ---------- */
   /*
    * For the tool in src/admin, which decides nothing about passwords: whoever runs it can already read the database. It puts each of these in a transaction, together with
-   * the line for the log. `remove`, `exportAll` and `setInRanking` are the ones of the game.
+   * the line for the log. `removeAccount`, `exportAll` and `setInRanking` are the ones of the game.
    */
   /** The account with that name, or the one that had it until recently, and no more than what it takes to know that it is the one. */
   find(name: string) {
@@ -397,11 +398,11 @@ export class Accounts {
   private stats(id: number): Stats { return statsOf(this.totals(id), this.db.prepare('SELECT weapon AS id, kills FROM weapon_stats WHERE account = ?').all(id) as { id: string; kills: number }[]); }
 
   /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
-  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const sold = this.write(id, outcome); return { sold, unlocked: this.nameOf(id) ? this.award(id) : [] }; }); }
-  /** Returns what the weapon was sold for. */
-  private write(id: number, { life, ending, tokens: carried, weapon: gun }: Outcome): number {
-    if (!this.nameOf(id)) return 0;
-    const sold = gun && !this.store(id, gun) ? saleValue(gun.id) : 0, tokens = carried + sold;
+  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const sold = this.write(id, outcome); return { ...sold, unlocked: this.nameOf(id) ? this.award(id) : [] }; }); }
+  /** Returns what did not fit was sold for. */
+  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability }: Outcome): Omit<Saved, 'unlocked'> {
+    if (!this.nameOf(id)) return { sold: 0, abilitySold: 0 };
+    const sold = gun && !this.store(id, 'weapon', gun.id, gun.skin) ? saleValue(gun.id) : 0, abilitySold = ability && !this.store(id, 'ability', ability) ? abilitySale(ability) : 0, tokens = carried + sold + abilitySold;
     this.settle(id);
     if (tokens > 0) this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id);
     this.touch(id);
@@ -413,27 +414,30 @@ export class Accounts {
     for (const [bug, n] of Object.entries(life.bugs)) sums[`bug_${bug}`] = n;
     for (const [k, v] of Object.entries(sums)) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
-    return sold;
+    return { sold, abilitySold };
   }
 
   /* ---------- What is kept between matches ---------- */
-  /** False when there is no room. */
-  private store(id: number, w: Held): boolean {
-    const { n } = this.db.prepare("SELECT count(*) AS n FROM stored WHERE account = ? AND kind = 'weapon'").get(id) as { n: number }; if (n >= MAX_STORED) return false;
-    this.db.prepare("INSERT INTO stored (account, kind, item, skin, since) VALUES (?, 'weapon', ?, ?, ?)").run(id, w.id, w.skin, this.now()); return true;
+  /** False when there is no room. Weapons and abilities have their own places. */
+  private store(id: number, kind: 'weapon' | 'ability', item: WeaponId | AbilityId, skin: WeaponSkin = 'stock'): boolean {
+    const { n } = this.db.prepare('SELECT count(*) AS n FROM stored WHERE account = ? AND kind = ?').get(id, kind) as { n: number }; if (n >= MAX_STORED) return false;
+    this.db.prepare('INSERT INTO stored (account, kind, item, skin, since) VALUES (?, ?, ?, ?, ?)').run(id, kind, item, skin, this.now()); return true;
   }
   stored(id: number): Stored[] { return (this.db.prepare("SELECT id, item AS weapon, skin FROM stored WHERE account = ? AND kind = 'weapon' ORDER BY id").all(id) as unknown as Stored[]).filter((s) => s.weapon in WEAPONS).map((s) => ({ ...s })); }
-  /** A weapon to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts. */
+  storedAbilities(id: number): StoredAbility[] { return (this.db.prepare("SELECT id, item AS ability FROM stored WHERE account = ? AND kind = 'ability' ORDER BY id").all(id) as unknown as StoredAbility[]).filter((s) => Object.hasOwn(ABILITIES, s.ability) && !isFree(s.ability)).map((s) => ({ ...s })); }
+  /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts. */
   takeOut(id: number, which: unknown, copy = false): Held | null {
-    const found = this.stored(id).find((s) => s.id === which); if (!found) return null;
-    if (!copy && this.db.prepare('DELETE FROM stored WHERE id = ? AND account = ?').run(found.id, id).changes !== 1) return null;
-    return { id: found.weapon, skin: found.skin };
+    const found = this.stored(id).find((s) => s.id === which); return found && (copy || this.remove(id, found.id)) ? { id: found.weapon, skin: found.skin } : null;
   }
+  takeOutAbility(id: number, which: unknown, copy = false): AbilityId | null {
+    const found = this.storedAbilities(id).find((s) => s.id === which); return found && (copy || this.remove(id, found.id)) ? found.ability : null;
+  }
+  private remove(id: number, which: number) { return this.db.prepare('DELETE FROM stored WHERE id = ? AND account = ?').run(which, id).changes === 1; }
   /** Sells something stored. False when it is no longer there. */
   sell(id: number, which: unknown): boolean {
     return transaction(this.db, () => {
-      this.settle(id); const w = this.takeOut(id, which); if (!w) return false;
-      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(saleValue(w.id), id); return true;
+      this.settle(id); const w = this.takeOut(id, which), a = w ? null : this.takeOutAbility(id, which); if (!w && !a) return false;
+      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(w ? saleValue(w.id) : abilitySale(a!), id); return true;
     });
   }
 
@@ -452,7 +456,7 @@ export class Accounts {
       name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), collection), rank: n + 1, created: a.created, idle,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
-      totals: this.totals(id), stored: this.stored(id),
+      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
       twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, inRanking: !!a.shown,
     };
