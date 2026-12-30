@@ -3,7 +3,7 @@
 `packages/site` builds the public pages as plain files: no framework, no server and nothing to install beyond the repository.
 
 ```bash
-npx tsx packages/site/build.ts
+npm run site
 ```
 
 The result is in `packages/site/dist`. Links are relative, so any static host works.
