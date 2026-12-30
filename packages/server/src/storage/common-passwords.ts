@@ -56,12 +56,27 @@ const isWord = (s: string) => {
   return [s, spell('i'), spell('l')].some((w) => WORDS.has(w) || (w.length % 2 === 0 && w.slice(0, w.length / 2) === w.slice(w.length / 2) && WORDS.has(w.slice(w.length / 2))));
 };
 
+const LETTER = /\p{L}/u, DIGIT = /\d/;
+/**
+ * The digits before a word, the word up to its last letter, and the digits after it, or null if there is more than one number there. A plain scan and not a
+ * pattern: this runs on the thread of the matches with text from anyone, and a pattern that hesitates over where a word ends can take seconds.
+ */
+function parts(s: string): [before: string, word: string, after: string] | null {
+  const all = [...s]; let start = 0, end = all.length;
+  while (start < end && DIGIT.test(all[start]!)) start++;
+  while (end > start && !LETTER.test(all[end - 1]!)) end--;
+  const numbers = all.slice(end).join('').match(/\d+/g) ?? [];
+  return start === end || numbers.length > 1 ? null : [all.slice(0, start).join(''), all.slice(start, end).join(''), numbers[0] ?? ''];
+}
+
+/** Every step looks at each character a fixed number of times. Keep it that way, and call it only with a limited length. */
 export function isCommon(password: string): boolean {
   const s = password.normalize('NFKC').toLowerCase(); if (repeats(s)) return true;
   // Spaces, dots and dashes between the parts fool nobody.
   const plain = s.replace(/[\s._-]+/g, ''); if (!plain || walks(plain) || repeats(plain) || isWord(plain)) return true;
   // A few digits before the word, and digits and symbols after it. A long number is fine unless it is predictable as well.
-  const [, before = '', word = '', digits = ''] = /^(\d*)(.*\p{L})[^\p{L}\d]*(\d*)[^\p{L}\d]*$/u.exec(plain) ?? [], easy = (n: string) => n.length <= 4 || walks(n) || repeats(n);
+  const found = parts(plain); if (!found) return false;
+  const [before, word, digits] = found, easy = (n: string) => n.length <= 4 || walks(n) || repeats(n);
   // Three letters or fewer add little to a predictable number: "123456789a".
   return easy(before) && easy(digits) && (isWord(word) || (word.length <= 3 && Math.max(before.length, digits.length) > 4));
 }

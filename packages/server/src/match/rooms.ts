@@ -114,8 +114,12 @@ export class Rooms implements RoomHost {
     };
   }
 
-  /** Ends the connections of sessions that have been closed. The bits stay for a while, as when any connection drops, so their owner can come back. */
-  disconnect(sessions: string[]) { for (const s of sessions) for (const cut of this.cuts.get(s) ?? []) cut(); }
+  /** Sessions that have been closed: their bits leave the match, just as with the button, and then their connections end. */
+  disconnect(sessions: string[]) {
+    if (!sessions.length) return;
+    for (const room of this.rooms.values()) for (const p of room.players) if (p.session !== null && sessions.includes(p.session)) room.receive(p, { t: 'leave' });
+    for (const s of sessions) for (const cut of this.cuts.get(s) ?? []) cut();
+  }
 
   connect(ws: WebSocket, req: IncomingMessage, address: string, session: Session | null) {
     // First of all: an error without a listener would take the whole server down.
@@ -128,9 +132,7 @@ export class Rooms implements RoomHost {
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, budget = MESSAGES_PER_SECOND, refill = Date.now();
     let account = session?.account ?? null;
     const deadline = setTimeout(() => { if (!seat) refuse('bad_join'); }, JOIN_DEADLINE_MS);
-    const letGo = () => { if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws); };
-    // Letting go first: closing waits for the other side to agree, and until then it would keep the bit.
-    const cut = () => { letGo(); refuse('kicked'); }, cuts = session ? this.cuts.get(session.id) ?? new Set() : null;
+    const cut = () => refuse('kicked'), cuts = session ? this.cuts.get(session.id) ?? new Set() : null;
     if (session && cuts) this.cuts.set(session.id, cuts.add(cut));
 
     const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => {
@@ -143,7 +145,7 @@ export class Rooms implements RoomHost {
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
       if (back) {
-        chosen = m; seat = back; back.room.attach(back.player, ws);
+        chosen = m; seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
         const { bit, unseen } = back.player; if (!bit.gone) return;
         // Either the life ended while nobody was connected, or another tab was looking at the final screen: then start a new one here.
         if (unseen) { back.room.send(back.player, unseen); back.player.unseen = null; } else restart(back, m, m.entry);
@@ -153,7 +155,7 @@ export class Rooms implements RoomHost {
       if (typeof room === 'string') { refuse(room); return; }
       const paid = entry > 0 && account !== null && this.accounts.bring(account, entry) ? entry : 0;
       chosen = m;
-      seat = { room, player: room.join(ws, { account, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, { ...this.spawnOptions(account, m), tokens: paid }) };
+      seat = { room, player: room.join(ws, { account, session: account !== null ? session!.id : null, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, { ...this.spawnOptions(account, m), tokens: paid }) };
     };
 
     const receive = (m: ClientMessage) => {
@@ -177,7 +179,7 @@ export class Rooms implements RoomHost {
       clearTimeout(deadline);
       const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
       cuts?.delete(cut); if (session && !cuts?.size) this.cuts.delete(session.id);
-      letGo();
+      if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws);
     });
   }
 
