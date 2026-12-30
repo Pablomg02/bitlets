@@ -1,4 +1,4 @@
-import { ABILITIES, BASE_WEAPONS, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeText, duration, fill, number, t, unlockName, weaponName } from '../i18n/index.ts';
 import type { Profile, Stored, StoredAbility } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
@@ -91,6 +91,8 @@ export class Inventory {
         return h('section', { class: 'weapon' }, h('div', { class: 'title' }, h('h3', null, known ? x.weapon[w] : '???'), rarityTag(rarityOf(w)), s ? h('small', null, fill(x.weaponStats, { kills: number(s.kills), time: duration(s.seconds) })) : null),
           h('div', { class: 'skins' }, skinsOf(w).map((k) => { const mine = have.has(`${w}:${k}`); return h('figure', { class: mine ? '' : 'unknown' }, this.gun(w, k, mine), h('figcaption', null, mine ? x.skin[k] : how(w, k), rarityOf(w, k) === 'legendary' ? rarityTag('legendary') : null)); })));
       }),
+      // Always in sight, so everybody knows what there is to look for. The card says where.
+      this.section(x.inventory.toFind, x.inventory.toFindHelp, ...FOUND_ABILITIES.map((a) => this.card.on(h('button', { type: 'button', class: 'thing' }, abilityIcon(a), h('b', null, x.ability[a]), rarityTag(ABILITIES[a].rarity)), { ability: a }))),
     ];
   }
   private pitch(text: string) { return h('div', { class: 'pitch' }, h('p', null, text), h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp)); }
