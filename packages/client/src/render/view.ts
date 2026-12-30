@@ -24,7 +24,7 @@ export class GameView {
   private actors: Actors;
   private x: number; private y: number; private zoom = 1; private width = 1; private height = 1;
   private v = new THREE.Vector3();
-  private level = 0; private pace: Pace | null = null; private frames = 0; private before = 0;
+  private level = 0; private pace: Pace | null = null; private before = 0;
   /** Told when the picture has adapted by itself, to start from there next time. */
   onAdapt: (level: number) => void = () => {};
 
@@ -43,13 +43,13 @@ export class GameView {
   }
   private use(level: number) {
     if (level === this.level) return;
-    this.level = level; this.frames = 0; const { shadows, soft } = LEVELS[level]!; this.island.setShadows(this.renderer, shadows, soft); this.resize(this.width, this.height);
+    this.level = level; this.island.setShadows(LEVELS[level]!.shadows); this.resize(this.width, this.height);
   }
 
   draw(scene: SceneState, focus: Focus | null, day: number, o: ViewOptions, t: number, dt: number) {
     this.ready ||= !this.actors.rehearse();
     if (!this.island.ready) { const end = performance.now() + BUILDING; do this.island.buildNext(); while (!this.island.ready && performance.now() < end); }
-    else if (!this.map) { this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = !hidden; }); this.frames = 0; }
+    else if (!this.map) this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = !hidden; });
     // Building takes time that says nothing about how the picture will run afterwards.
     else if (this.pace?.frame(t - this.before)) { this.use(this.pace.level); this.onAdapt(this.level); }
     this.before = t;
@@ -66,8 +66,6 @@ export class GameView {
     if (o.aside) c.setViewOffset(aspect * 1000, 1000, -o.aside * aspect * 1000, 0, aspect * 1000, 1000); else c.clearViewOffset();
     c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.island.setDay(day); this.island.follow(this.x, this.y, t, D); this.actors.glow = this.island.glow;
-    // Always on the first frame after a change, when there is no shadow map or it is not of this place.
-    const { every } = LEVELS[this.level]!; this.renderer.shadowMap.autoUpdate = every === 1; this.renderer.shadowMap.needsUpdate = this.frames++ % every === 0;
     this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
   }
 

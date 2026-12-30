@@ -3,16 +3,12 @@ export const QUALITIES = ['auto', 'high', 'medium', 'low'] as const;
 export type Quality = (typeof QUALITIES)[number];
 
 export interface Level {
-  /** Dots drawn for each dot of the screen, and the most there can be for each CSS pixel. By far what costs a graphics card the most. */
+  /** Dots drawn for each dot of the screen, and the most there can be for each CSS pixel. This is what costs a graphics card the most, by far. */
   sharpness: number; most: number;
-  /** Side of the shadow map, whether its edges are soft, and every how many frames it is drawn. */
-  shadows: number; soft: boolean; every: number;
+  /** Side of the shadow map. */
+  shadows: number;
 }
-export const LEVELS: readonly Level[] = [
-  { sharpness: 1, most: 2, shadows: 2048, soft: true, every: 1 },
-  { sharpness: 0.75, most: 1.25, shadows: 1024, soft: true, every: 1 },
-  { sharpness: 0.5, most: 0.8, shadows: 1024, soft: false, every: 2 },
-];
+export const LEVELS: readonly Level[] = [{ sharpness: 1, most: 2, shadows: 2048 }, { sharpness: 0.75, most: 1.25, shadows: 1024 }, { sharpness: 0.5, most: 0.8, shadows: 1024 }];
 
 /** Seconds per frame. Between both nothing changes, so that the picture does not hesitate. */
 const SLOW = 1 / 46, FAST = 1 / 54;

@@ -6,6 +6,8 @@ import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 const TAU = Math.PI * 2, CELL = 100;
 /** Each tile is cut in this many pieces across and down, so that less of what is off the screen gets drawn. Not worth it for small things. */
 const CUT_X = 2, CUT_Y = 2, SMALL = 1000;
+/** Side of the best shadow map, and how far from surfaces its shadows start. */
+const SHADOWS = 2048, NORMAL_BIAS = 2.4;
 /** Same number for the same place, so neighbouring pieces fit without talking to each other. */
 const noise = (i: number, j: number, s = 0) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -28,7 +30,7 @@ export class Island {
   private fog = new THREE.Fog('#fff', 1800, 3600);
 
   constructor(x: number, y: number) {
-    const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -1150, right: 1150, top: 1150, bottom: -1150, near: 100, far: 3600 }); s.bias = -0.0006; s.normalBias = 2.4; s.radius = 3;
+    const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(SHADOWS, SHADOWS); Object.assign(s.camera, { left: -1150, right: 1150, top: 1150, bottom: -1150, near: 100, far: 3600 }); s.bias = -0.0006; s.normalBias = NORMAL_BIAS; s.radius = 3;
     this.lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffa850', 0, 300, 1.4));
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps); this.scene.fog = this.fog; this.scene.background = new THREE.Color();
     this.light(MOODS.morning);
@@ -38,11 +40,10 @@ export class Island {
   }
   get ready() { return this.pending.length === 0; }
   buildNext() { this.pending.shift()?.(); }
-  setShadows(renderer: THREE.WebGLRenderer, size: number, soft: boolean) {
-    const s = this.sun.shadow, type = soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
-    if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null as unknown as THREE.WebGLRenderTarget; }
-    // The kind of shadow is part of every shader, so they have to be written again.
-    if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).needsUpdate = true; }); }
+  setShadows(size: number) {
+    const s = this.sun.shadow; if (s.mapSize.x === size) return;
+    // Coarser shadows need more room to not fall on the very surface that casts them.
+    s.mapSize.set(size, size); s.normalBias = (NORMAL_BIAS * SHADOWS) / size; s.map?.dispose(); s.map = null as unknown as THREE.WebGLRenderTarget;
   }
 
   /* ---------- Light ---------- */
@@ -83,7 +84,7 @@ export class Island {
     // Out of reach instead of removed: without fog every shader would have to be written again just for this.
     this.fog.near = 1e6; this.fog.far = 2e6; Object.assign(s, { left: -7400, right: 7400, top: 7400, bottom: -7400, far: 24000 }); s.updateProjectionMatrix();
     const k = 11000 / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
-    renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.shadowMap.needsUpdate = true; renderer.render(this.scene, cam);
+    renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.render(this.scene, cam);
     const out = document.createElement('canvas'); out.width = width; out.height = height; out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
     renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
     return out;
@@ -92,9 +93,8 @@ export class Island {
   /* ---------- Building ---------- */
   private add(m: Mesher, material: THREE.Material, shadow: boolean, x0: number, y0: number) {
     if (!m.triangles) return;
-    // The camera is always well above everything, so nobody sees what looks down. Shadows are cast by the faces turned away from the sun, which
-    // include those: where there are shadows, only what rests on the ground can go.
-    const keep = (up: number, top: number) => (shadow ? up > -0.99 || top > 2 : up > -0.96), [nx, ny] = m.triangles < SMALL ? [1, 1] : [CUT_X, CUT_Y];
+    // The camera is always well above everything, so nobody sees what looks down. It still casts shadows, though.
+    const keep = (up: number) => shadow || up > -0.96, [nx, ny] = m.triangles < SMALL ? [1, 1] : [CUT_X, CUT_Y];
     const piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * nx), 0, nx - 1) + nx * clamp(Math.floor(((y - y0) / TILE_H) * ny), 0, ny - 1);
     for (const g of m.split(nx * ny, piece, keep)) {
       if (!g.attributes.position!.count) continue;

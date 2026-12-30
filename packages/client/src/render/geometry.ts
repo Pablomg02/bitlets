@@ -23,7 +23,7 @@ export function primitive(k: Primitive): THREE.BufferGeometry {
 export interface Placement { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; s?: number; sx?: number; sy?: number; sz?: number; /** How much each face varies in brightness. */ jitter?: number }
 export type Point = readonly [number, number, number];
 
-/** Bytes of a normal and of a colour: small enough for memory, fine enough that the picture does not change. */
+/** Directions are kept in two bytes and colours in one, instead of four: half the memory, and the picture does not change. These stand for 1. */
 const NORMAL = 32767, COLOR = 255;
 const M = new THREE.Matrix4(), NM = new THREE.Matrix3(), POSITION = new THREE.Vector3(), SCALE = new THREE.Vector3(), TURN = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3();
 
@@ -43,9 +43,6 @@ export function ripple(g: THREE.BufferGeometry, height: (x: number, z: number) =
 }
 
 type Floats = Float32Array<ArrayBuffer>;
-/** Decides whether a triangle is worth keeping, from how much it looks up (1) or down (-1) and its highest point. */
-export type Keep = (up: number, top: number) => boolean;
-
 /** Collects triangles in plain arrays of numbers: an island has half a million, and one object for each would freeze the page. */
 export class Mesher {
   private points: Floats = new Float32Array(2304); private normals: Floats | null; /** One colour per triangle. */ private colors: Floats = new Float32Array(768);
@@ -103,11 +100,14 @@ export class Mesher {
     return this;
   }
   build(): THREE.BufferGeometry { return this.split(1, () => 0)[0]!; }
-  /** Builds `n` geometries. `piece` says which one a triangle belongs to, from the middle of it. Triangles without area are dropped. */
-  split(n: number, piece: (x: number, z: number) => number, keep: Keep = () => true): THREE.BufferGeometry[] {
+  /**
+   * Builds `n` geometries. `piece` says which one a triangle belongs to, from the middle of it, and `keep` whether it is worth having, from how
+   * much it looks up (1) or down (-1). Triangles without area are dropped.
+   */
+  split(n: number, piece: (x: number, z: number) => number, keep: (up: number) => boolean = () => true): THREE.BufferGeometry[] {
     const p = this.points, { colors, normals } = this, home = new Int16Array(this.count).fill(-1), sizes = new Array<number>(n).fill(0), faces = normals ?? new Float32Array(this.count * 3);
     for (let t = 0, i = 0; t < this.count; t++, i += 9) {
-      if (!facing(p, i) || !keep(V.y, Math.max(p[i + 1]!, p[i + 4]!, p[i + 7]!))) continue;
+      if (!facing(p, i) || !keep(V.y)) continue;
       if (!normals) { faces[t * 3] = V.x; faces[t * 3 + 1] = V.y; faces[t * 3 + 2] = V.z; }
       sizes[home[t] = piece((p[i]! + p[i + 3]! + p[i + 6]!) / 3, (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3)]!++;
     }
