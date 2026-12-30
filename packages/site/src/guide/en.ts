@@ -122,7 +122,7 @@ ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul 
       body: (p, to) => `
 <h2>Winning and losing them</h2>
 ${p.table(['What you do', 'What happens to the tokens'], [
-  ['Delete a bug', 'They drop, and whoever walks over them keeps them'], ['Delete a bit', `${p.percent(p.DROP_SHARE)} of theirs drop and the rest disappear`], ['Buy from a machine', 'You pay with the ones you carry, so your score goes down'], ['Upload', 'They all go to your account'], ['Sell a stored weapon', 'You get half of what it costs'], ['Get deleted', 'You lose the ones you carried; saved ones are not touched'], ['Leave through the menu', 'You lose the ones you carried'],
+  ['Delete a bug', 'They drop, and whoever walks over them keeps them'], ['Delete a bit', `${p.percent(p.DROP_SHARE)} of theirs drop and the rest disappear`], ['Buy from a machine', 'You pay with the ones you carry, so your score goes down'], ['Upload', 'They all go to your account'], ['Sell something from the inventory', 'You get half of what it is worth'], ['Get deleted', 'You lose the ones you carried; saved ones are not touched'], ['Leave through the menu', 'You lose the ones you carried'],
 ])}
 <p>Tokens stay on the ground for a while and then disappear. Do not leave them for later.</p>
 <h2>Spend or save?</h2>
@@ -130,7 +130,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>Starting with saved tokens</h2>
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
-<p>If you go in with a stored weapon, its price counts towards the limit: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens.</p>
+<p>If you go in with a stored weapon, its price counts towards the limit: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one.</p>
 <h2>What existing costs</h2>
 <p>The first ${p.tokens(p.IDLE.safe)} in your account are always safe. Of anything above that, ${p.percent(p.IDLE.daily)} goes for every day you do not play. It starts on the second day and never takes more than ${p.percent(p.IDLE.maxShare)} in one absence. Enjoy your holidays.</p>
 <h2>They are not money</h2>
@@ -203,8 +203,8 @@ ${p.quickest()}
       title: 'Abilities', lead: 'You carry two, on Q and E. They recharge by themselves.', alt: 'A blue bit withstands the shots of another one inside a bubble',
       body: (p, to) => `
 <p>You choose two before going in. During the match you can swap <strong>the second one</strong>, on <kbd>E</kbd>, for any you find: some bugs and every bit drop them. You cannot use them on a vehicle.</p>
-<p>The label says how hard each one is to find on the island: bugs drop the ${p.t.rarity.common.toLowerCase()} ones most and the ${p.t.rarity.ultra.toLowerCase()} ones least. Before going in you can choose any of them.</p>
-<h2>All six</h2>
+<p>The label says how hard each one is to find on the island: bugs drop the ${p.t.rarity.common.toLowerCase()} ones most and the ${p.t.rarity.ultra.toLowerCase()} ones least. Six can always be chosen before going in, and another four have to be found.</p>
+<h2>The ones you always have</h2>
 ${p.abilities({
   dash: { alt: 'A blue bit speeds up and leaves its outline behind', text: `A burst of about ${p.facts.dashMetres} metres the way you are walking. If you are standing still, the way you aim. It is the quickest to come back.` },
   blink: { alt: 'A green bit vanishes from one spot and appears in another', text: `Teleports you ${p.facts.blinkMetres} metres the way you aim. It goes through walls if there is room on the other side.` },
@@ -213,9 +213,19 @@ ${p.abilities({
   hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The Firewall is too heavy to pull: it only loses the health.` },
   cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs and bots stop chasing you. Shooting gives you away.` },
 })}
+<h2>The ones you have to find</h2>
+<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'The Firewall and The Goose')}. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
+${p.foundAbilities({
+  repair: { alt: 'A bit heals, surrounded by green crosses', text: `You recover ${p.ABILITIES.repair.heal} health in ${p.s(p.ABILITIES.repair.seconds)}. Any hit stops it, so hide first or put up a shield.` },
+  blades: { alt: 'Three katanas spin around a bit and reach another one', text: `Three katanas spin around you for ${p.s(p.ABILITIES.blades.seconds)}. Each cut takes ${p.ABILITIES.blades.damage} health. They do not go through walls.` },
+  meteors: { alt: 'Meteors falling on red circles next to a bit that runs away', text: `${p.ABILITIES.meteors.count} of them fall around the place you aim at, ${p.metres(p.ABILITIES.meteors.reach)} away. Each one takes ${p.ABILITIES.meteors.damage} health, but the ground turns red first.` },
+  helper: { alt: 'A small bug with a red headband attacks a bit', text: `A tame leak goes with you for ${p.s(p.ABILITIES.helper.seconds)} and attacks whoever you are fighting. It has ${p.ABILITIES.helper.hp} health and can be deleted.` },
+})}
 <h2>Pairs that work</h2>
 <ul class="plain">
 <li><strong>${p.t.ability.hook} with a knife or a shotgun:</strong> you decide the distance.</li>
+<li><strong>${p.t.ability.hook} and ${p.t.ability.blades}:</strong> whatever you pull in stays inside the ring.</li>
+<li><strong>${p.t.ability.shield} and ${p.t.ability.repair}:</strong> nobody can stop the healing while the bubble lasts.</li>
 <li><strong>${p.t.ability.cloak} and ${p.t.ability.dash}:</strong> for those who would rather not fight.</li>
 <li><strong>${p.t.ability.shield} and ${p.t.ability.pulse}:</strong> to hold out while you ${to('upload', 'upload')}.</li>
 </ul>
@@ -331,11 +341,11 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
 </ul>
-<h2>Stored weapons</h2>
-<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons: the ones you had in your hands when you uploaded.</p>
+<h2>Stored weapons and abilities</h2>
+<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had in your hands when you uploaded and ${to('abilities', 'the ability you had found')}.</p>
 <ul class="plain">
-<li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it in your hands, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
-<li><strong>Sell the ones you do not want</strong> for half of what they cost.</li>
+<li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
+<li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>
 <h2>Challenges</h2>

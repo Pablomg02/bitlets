@@ -1,4 +1,4 @@
-import { ABILITY_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
+import { ABILITIES, ABILITY_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
 import { angleTo } from './math.ts';
 import { FLAG, VIEW_RADIUS, type BitInfo, type BitRow, type BugRow, type FxEvent, type LootRow, type Self, type Snapshot, type VehicleRow } from './protocol.ts';
 import type { Sim } from './sim/sim.ts';
@@ -9,14 +9,14 @@ export const BUG_IDS = Object.keys(BUGS) as BugId[];
 const cents = (a: number) => Math.round(angleTo(0, a) * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (b.cloak > 0 ? FLAG.cloak : 0) | (b.vest === 1 ? FLAG.vest : 0) | (b.vest === 2 ? FLAG.bomb : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
-  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0);
+  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0);
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot });
 const bitRow = (b: Bit): BitRow => [
   b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), WEAPON_SKINS.indexOf(b.weapon.skin), flagsOf(b), Math.floor(b.tokens),
   b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0,
 ];
-const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / BUGS[m.type].hp) * 1000), Math.round(Math.max(0, m.windup) * 100), m.target ? 1 : 0];
+const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : BUGS[m.type].hp)) * 1000), Math.round(Math.max(0, m.windup) * 100), m.target || m.prey ? 1 : 0, m.owner?.id ?? -1];
 const vehicleRow = (v: Vehicle): VehicleRow => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1, VEHICLE_IDS.indexOf(v.kind)];
 const lootRow = (l: Loot): LootRow => {
   const x = Math.round(l.x), y = Math.round(l.y);

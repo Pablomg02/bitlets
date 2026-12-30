@@ -21,7 +21,7 @@ dropped them on Cache Island: whoever proves strongest keeps the resources.
 
 ## A match
 
-1. **Prepare.** Choose a basic or stored weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with a short shield.
 3. **Hunt bugs** for tokens and the odd ability.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -37,8 +37,8 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account. The weapon in your hands goes to your inventory |
-| You sell a stored weapon | You get half its price |
+| You upload | All of them go to your account. The weapon in your hands and the ability you have found go to your inventory |
+| You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's patches and choose **one** thing: their weapon or one of their abilities.
@@ -46,7 +46,7 @@ You also take the victim's patches and choose **one** thing: their weapon or one
 ### Bringing tokens in
 
 Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you, or bring a weapon you have stored. The amount is capped at 500 because it buys power, and the price of the weapon counts. Simulated over 8 rooms of one hour with bots:
+stop you, or bring a weapon and an ability you have stored. The amount is capped at 500 because it buys power, and the price of both counts. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -106,8 +106,24 @@ Bots aim worse with a pistol than people do, so compare the katana with the knif
 Basic, common, rare, ultra rare and legendary. It says how hard something is to come by, not how strong it is.
 
 - **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry is legendary.
-- **Abilities:** all six can be chosen before a match, whatever their rarity. Bugs drop a common one four times as often as an ultra rare one, and a rare
-  one twice as often.
+- **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. The legendary ones only come from The Firewall
+  and The Goose, which always drop one.
+
+### Abilities
+
+Six can always be chosen before a match, whatever their rarity: dash, blink, shield, pulse, hook and cloak. Four have to be found, and can be stored:
+
+| Ability | Rarity | Value | What it does |
+|---|---|---|---|
+| Repair | Rare | 90 | Heals 45 in 3 s. Any hit stops it |
+| Blade ring | Ultra rare | 180 | Three katanas spin around you for 4 s and cut for 13. It ends the cloak, and the cloak ends it |
+| Meteor shower | Legendary | 320 | Six fall around the place you aim at. The ground warns 0.9 s before each one, which takes 30 |
+| Helper | Legendary | 320 | A tame leak attacks whoever you are fighting for 15 s. It can be deleted, and is worth nothing |
+
+- They are meant to be combined: the hook brings someone into the ring, a shield keeps the healing going.
+- They always go on the second key, so nobody carries two of them.
+- Nothing they do hurts the team, nor whoever used them.
+- The helper never starts a fight with a bit.
 
 ## Challenges
 
@@ -127,24 +143,23 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 What is yours, in one place: the basic, stored and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
 challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
 
-### Stored weapons
+### Stored weapons and abilities
 
-An account keeps up to 10 weapons between matches. Skins come with them.
+An account keeps up to 10 weapons and 10 abilities between matches. Skins come with the weapons.
 
 | Moment | What happens |
 |---|---|
-| You upload with a weapon that is not basic | It is stored. If there is no room, it is sold for half its price |
+| You upload with a weapon that is not basic, or an ability that has to be found | It is stored. If there is no room, it is sold for half its price |
 | You start a match with a stored one | It leaves the inventory and is yours to lose |
 | You upload again | It comes back |
-| You are deleted or leave | It is lost. Whoever deleted you can take it |
-| You swap it for another | You drop it, and only what is in your hands is uploaded |
+| You are deleted or leave | It is lost. Whoever deleted you may take it |
+| You swap it for another | It is lost: only what you carry at the end is uploaded |
 | The server stops | It comes back |
 
-- Its price counts towards the 500 tokens that can be brought in.
-- Basic and protected weapons take up no room, because they cannot be lost.
+- Their prices count together towards the 500 tokens that can be brought in, so two legendary things do not fit.
+- What can always be chosen, and protected weapons, take up no room, because they cannot be lost.
 - Private matches lend a copy. Nothing comes in or goes out.
-- A guest who creates an account in time gets the weapon too.
-- Abilities will work the same way once there are some that have to be found: the present six are always there, so there is nothing to store.
+- A guest who creates an account in time gets what it carried too.
 
 ## Pacts
 

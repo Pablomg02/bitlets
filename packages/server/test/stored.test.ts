@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { MAX_ENTRY, MAX_STORED, PROTOCOL, entryWith, newLife, saleValue, type ClientMessage, type Held, type ServerMessage, type WeaponId } from '@bitlets/shared';
+import { ABILITY_IDS, MAX_ENTRY, MAX_STORED, PROTOCOL, abilitySale, entryWith, isFree, newLife, saleValue, type AbilityId, type ClientMessage, type Held, type ServerMessage, type WeaponId } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -111,4 +111,43 @@ test('a weapon chosen while the last life was still ending waits for the next on
 
 test('the code of a public match is not an invitation', async () => {
   const a = await someone([RAY]), p = await play(), q = await play(a.cookie, { stored: a.first() }, p.welcome!.room); assert.equal((await q.wait('error')).code, 'no_room'); await q.closed; assert.equal(a.has().length, 1); await p.leave();
+});
+
+/** The same with abilities. */
+async function finder(abilities: AbilityId[] = [], weapons: Held[] = [], tokens = 0, claim?: string) {
+  const a = await someone(weapons, tokens, claim); for (const ability of abilities) server.accounts.record(a.id, { life: newLife(), ending: 'uploaded', tokens: 0, ability });
+  return { ...a, found: () => server.accounts.storedAbilities(a.id).map((s) => s.ability), which: (n = 0) => server.accounts.storedAbilities(a.id)[n]!.id };
+}
+
+test('an ability that has to be found is kept when uploading, goes on the second key and comes back', async () => {
+  const a = await finder(), p = await play(a.cookie); p.bit!.abilities = ['dash', 'blades']; const end = await upload(p); await p.leave(); assert.deepEqual([end.ability, end.weapon, a.found()], [{ id: 'blades', sold: 0 }, undefined, ['blades']]);
+  const q = await play(a.cookie, { storedAbility: a.which() }); assert.deepEqual([q.bit!.abilities, a.found()], [['dash', 'blades'], []]); await upload(q); await q.leave(); assert.deepEqual(a.found(), ['blades']);
+  const r = await play(a.cookie, { storedAbility: a.which() }); r.bit!.shield = 0; r.sim!.hurt(r.bit!, 999, r.sim!.spawn({ name: 'Foe' })); await r.wait('end'); r.send({ t: 'again', entry: 0 }); await r.wait('resume'); assert.deepEqual([r.bit!.abilities, a.found()], [['dash', 'hook'], []]); await r.leave();
+  const free = await play(a.cookie); assert.equal((await upload(free)).ability, undefined, 'the ones that are always there take up no room'); await free.leave();
+});
+
+test('nobody starts with an ability they have not found', async () => {
+  const a = await finder([], [RAY]), b = await finder(['helper']);
+  for (const id of ABILITY_IDS.filter((x) => !isFree(x))) for (const abilities of [[id, 'dash'], ['dash', id]] as [AbilityId, AbilityId][]) { const p = await play(a.cookie, { abilities }); assert.ok(p.bit!.abilities.every(isFree), id); await p.leave(); }
+  for (const odd of [b.which(), a.first(), -1, '1', null, {}]) { const p = await play(a.cookie, { storedAbility: odd as number }); assert.ok(p.bit!.abilities.every(isFree), JSON.stringify(odd)); await p.leave(); }
+  const w = await play(b.cookie, { stored: b.which() }); assert.equal(w.bit!.weapon.id, 'knife', 'nor holds an ability as a weapon'); await w.leave(); assert.deepEqual([a.has(), b.found()], [['raygun:mint'], ['helper']]);
+});
+
+test('weapon, ability and tokens share the same limit', async () => {
+  const a = await finder(['helper', 'repair'], [RAY], 1000), p = await play(a.cookie, { stored: a.first(), storedAbility: a.which(), entry: 100 });
+  assert.deepEqual([p.bit!.weapon.id, p.bit!.abilities[1], p.bit!.tokens, a.found()], ['raygun', 'hook', 100, ['helper', 'repair']], 'two legendary things do not fit'); await p.leave();
+  const b = await finder(['repair'], [RAY], 1000), left = entryWith('raygun', 'repair'); assert.ok(left >= 0 && left < 100); const q = await play(b.cookie, { stored: b.first(), storedAbility: b.which(), entry: 100 });
+  assert.deepEqual([q.bit!.weapon.id, q.bit!.abilities[1], q.bit!.tokens, b.tokens()], ['raygun', 'repair', 0, 1000]); await q.leave();
+});
+
+test('abilities have their own ten places, and what does not fit is sold', async () => {
+  const a = await finder(Array<AbilityId>(MAX_STORED).fill('repair'), [RAY]), p = await play(a.cookie); p.bit!.abilities[1] = 'meteors'; const end = await upload(p), price = abilitySale('meteors'); await p.leave();
+  assert.deepEqual([end.ability, end.balance, a.found().length, a.has().length], [{ id: 'meteors', sold: price }, price, MAX_STORED, 1]);
+  const id = a.which(), sell = () => call('POST', '/api/me/stored/sell', { id }, a.cookie), all = await Promise.all([sell(), sell()]); assert.deepEqual(all.map((r) => r.status).sort(), [200, 404]); assert.deepEqual([a.tokens(), a.found().length], [price + abilitySale('repair'), MAX_STORED - 1]);
+});
+
+test('abilities in private matches, for guests and when the server stops', async () => {
+  const a = await finder(['blades']), { code } = (await call('POST', '/api/rooms', {}, a.cookie)).body, p = await play(a.cookie, { storedAbility: a.which() }, code); assert.deepEqual([p.bit!.abilities[1], a.found()], ['blades', ['blades']]); assert.equal((await upload(p)).ability, undefined); await p.leave(); assert.deepEqual(a.found(), ['blades']);
+  const g = await play(); g.bit!.abilities[1] = 'helper'; const end = await upload(g); assert.deepEqual(end.ability, { id: 'helper', sold: 0 }); assert.deepEqual((await finder([], [], 0, end.claim)).found(), ['helper']); g.ws.close();
+  const q = await play(a.cookie, { storedAbility: a.which() }); assert.deepEqual(a.found(), []); await server.close(); await q.wait('end'); await start(); assert.deepEqual(a.found(), ['blades']);
 });

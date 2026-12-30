@@ -19,7 +19,7 @@ All rows are grouped by `day` (UTC) and `version` (the balance version).
 |---|---|---|
 | `t_weapon` | weapon, bot | `seconds` held, `shots`, `hits`, `damage`, `kills`, `deaths` while holding it |
 | `t_duel` | weapon, victim weapon, bot | `kills` |
-| `t_ability` | ability, bot | `uses`, `kills` within 3 s of using it |
+| `t_ability` | ability, bot | `uses`, `kills` within 3 s of using it. The ones that last longer, like the helper, delete more than that |
 | `t_zone` | zone, bot | `seconds`, `kills`, `deaths` |
 | `t_heat` | cell x, cell y (10 m cells), bot | `seconds`, `deaths` |
 | `t_buy` | item, bot | `count`, `tokens` |

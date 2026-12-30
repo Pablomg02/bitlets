@@ -13,6 +13,8 @@ interface Scene {
   me: [number, number]; rivals: [number, number][];
   /** Second in which the ability is used. */
   cast?: number;
+  /** Part of its health with which it starts. */
+  hurt?: number;
   /** What everybody does, each tick. They look at each other unless told otherwise. */
   play(t: number, me: Bit, rivals: Bit[]): void;
 }
@@ -24,6 +26,10 @@ const ABILITY: Record<AbilityId, Scene> = {
   pulse: { seconds: 2.4, me: [0, 10], rivals: [[-150, -30], [140, -50], [70, 110]], cast: 0.8, play: (t, me, rivals) => { me.a = 1.2; for (const r of rivals) if (t < 0.8) walk(r, Math.cos(r.a) * 0.45, Math.sin(r.a) * 0.45); else walk(r, 0); } },
   hook: { seconds: 2.5, me: [-150, 0], rivals: [[110, 0]], cast: 0.8, play: (t, _me, [r]) => { if (t < 0.8) { r!.a = 0; walk(r!, 0.3); } else walk(r!, 0); } },
   cloak: { seconds: 3.6, me: [-60, 40], rivals: [[130, 40]], cast: 0.7, play: (t, me, [r]) => { r!.firing = t > 0.2 && t < 0.7; if (t > 0.7) { r!.a = Math.PI + Math.sin((t - 0.7) * 3) * 0.9; walk(me, t < 2.4 ? 0.5 : 0, t < 1.4 ? -0.75 : 0); } } },
+  repair: { seconds: 4.2, me: [-40, 0], rivals: [[150, -20]], cast: 0.9, hurt: 0.7, play: (t, me, [r]) => { me.a = t < 0.8 ? 0 : 1.2; if (t > 0.3) { r!.a = 0.2; walk(r!, t < 1.6 ? 0.8 : 0); } } },
+  blades: { seconds: 3.6, me: [-120, 0], rivals: [[40, -45], [90, 55]], cast: 0.6, play: (t, me, rivals) => { walk(me, t > 0.7 && t < 1.8 ? 0.62 : 0); for (const r of rivals) if (t > 2) walk(r, Math.cos(r.a) * -0.7, Math.sin(r.a) * -0.7); } },
+  meteors: { seconds: 3.6, me: [-190, 30], rivals: [[95, 25], [150, -50]], cast: 0.6, play: (t, me, [, r]) => { me.a = 0; if (t > 1) walk(r!, t < 2 ? 0.5 : 0, t < 2 ? -0.4 : 0); } },
+  helper: { seconds: 4.4, me: [-150, 10], rivals: [[110, -10]], cast: 0.6, play: (t, me, [r]) => { me.firing = t > 1.1 && t < 1.4; r!.firing = t > 1.6 && t < 3.6; } },
 };
 function weapon(id: WeaponId): Scene {
   const w: Weapon = WEAPONS[id];
@@ -44,7 +50,7 @@ export class Demo {
     const { shown, scene } = this, sim = (this.sim = new Sim({ seed: 4, bugs: false })); sim.vehicles = [];
     const put = (look: Look, [x, y]: [number, number], id: WeaponId) => { const b = sim.spawn({ name: '', look, weapon: { id, skin: 'stock' }, ...('ability' in shown ? { abilities: [shown.ability, shown.ability] } : {}) }); Object.assign(b, { x: PLACE.x + x, y: PLACE.y + y, shield: 0 }); return b; };
     this.me = put(this.look, scene.me, 'weapon' in shown ? shown.weapon : 'pistol'); this.rivals = scene.rivals.map((p, i) => put(RIVALS[i]!, p, 'pistol'));
-    sim.fx = []; this.known.clear(); this.ticks = 0; this.time = 0; this.done = false; this.match = new Match(this.me.id, false);
+    if (scene.hurt) { this.me.hp = 100 * (1 - scene.hurt); this.me.calm = 0; } sim.fx = []; this.known.clear(); this.ticks = 0; this.time = 0; this.done = false; this.match = new Match(this.me.id, false);
     // What is drawn is always a little in the past, so let the beginning reach it.
     for (let i = 0; i < 12; i++) this.tick(false);
   }
@@ -52,7 +58,7 @@ export class Demo {
     const { sim, me, rivals, scene } = this;
     if (rivals[0]) me.a = Math.atan2(rivals[0].y - me.y, rivals[0].x - me.x); for (const r of rivals) r.a = Math.atan2(me.y - r.y, me.x - r.x);
     if (acting) { this.time += STEP; scene.play(this.time, me, rivals); if (!this.done && scene.cast !== undefined && this.time >= scene.cast) { this.done = true; sim.ability(me, 0); } }
-    sim.step(STEP); for (const b of [me, ...rivals]) b.hp = Math.max(b.hp, 70);
+    sim.step(STEP); for (const b of [me, ...rivals]) b.hp = Math.max(b.hp, b === me && scene.hurt ? 1 : 70);
     if (++this.ticks % (TICK_RATE / SNAPSHOT_RATE) === 0) this.match.receive(new Lens(sim).snapshot(me, me, this.ticks, 0, this.known, false), this.ticks * STEP);
     this.match.update(this.ticks * STEP, STEP, 1);
   }
