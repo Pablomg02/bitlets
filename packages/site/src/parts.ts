@@ -1,0 +1,62 @@
+/** Pieces of a chapter that take their numbers and names from the game. */
+import {
+  ABILITIES, ABILITY_IDS, BUGS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, WORLD_H, WORLD_W,
+  bombPrice, getWorld, priceOf, saleValue, skinsOf, uploadSeconds, walkSpeed, type AbilityId, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
+} from '@bitlets/shared';
+import { en } from '../../client/src/i18n/en.ts';
+import { es } from '../../client/src/i18n/es.ts';
+import { FACTS } from './facts.ts';
+import { sizeOf } from './pictures.ts';
+import type { Language } from './site.ts';
+
+/** Words of the tables. Names of weapons, bugs and so on come from the game itself. */
+export interface Words {
+  price: string; free: string; damage: string; rate: string; reach: string; walking: string; hits: string; health: string; drops: string; speed: string; recharge: string; seconds: string; metres: string; perSecond: string; perShot: string;
+  same: string; faster: string; slower: string; carried: string; time: string; battery: string; ability: string; effect: string; keyMouse: string; patchesHere: string; hardwareHere: string; pellets: string; sold: string; zoom: string; bugNames: Record<BugId, string>;
+}
+const GAME = { en, es };
+/** Where each name goes on the map. */
+export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 1000, 720], ['ruins', 5900, 420], ['autumn', 9900, 620], ['node', 3000, 2480], ['farm', 1500, 3560], ['firewall', 6700, 3480], ['power', 9250, 3920], ['motherboard', 3150, 5400], ['lakes', 5950, 5280]];
+
+export function partsFor(language: Language, words: Words, image: (name: string) => string) {
+  const t = GAME[language], n = (v: number, digits = 0) => new Intl.NumberFormat(language, { maximumFractionDigits: digits, useGrouping: 'always' } as Intl.NumberFormatOptions).format(v), percent = (k: number) => (language === 'es' ? `${n(Math.round(k * 100))} %` : `${n(Math.round(k * 100))}%`);
+  const fill = (text: string, v: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in v ? String(v[k]) : all));
+  const metres = (units: number, digits = 1) => `${n(units / METRE, digits)} m`, s = (v: number, digits = 1) => `${n(v, digits)} s`;
+  const coin = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 1.5h8L22.5 8v8L16 22.5H8L1.5 16V8z" fill="#ffcf4a" stroke="#2b2350" stroke-width="2.4"/><path d="M9.4 6.4h5.2l3 3v5.2l-3 3H9.4l-3-3V9.4z" fill="#ffe48a"/></svg>';
+  const tokens = (v: number) => `<span class="tk">${coin}${n(v)}</span>`;
+  const img = (name: string, alt: string, cls = '') => { const [w, h] = sizeOf(name); return `<img src="${image(name)}" width="${w}" height="${h}" alt="${alt}" loading="lazy" decoding="async"${cls ? ` class="${cls}"` : ''}>`; };
+  const table = (head: string[], rows: string[][], cls = '') => `<div class="scroll" tabindex="0"><table${cls ? ` class="${cls}"` : ''}><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const pace = (k: number) => (Math.abs(k - 1) < 0.005 ? words.same : `${percent(Math.abs(k - 1))} ${k > 1 ? words.faster : words.slower}`);
+  const cards = (list: { picture: string; alt: string; title: string; text: string; note?: string }[], cls = '') => `<div class="cards ${cls}">${list.map((c) => `<div>${img(c.picture, c.alt)}<h3>${c.title}</h3><p>${c.text}</p>${c.note ? `<p class="n">${c.note}</p>` : ''}</div>`).join('')}</div>`;
+  const patchText = (id: PatchId) => fill(t.patchInfo[id], { heal: PATCHES.patch.heal, speed: Math.round((PATCHES.overclock.speed - 1) * 100), less: Math.round((1 - PATCHES.encrypt.damageTaken) * 100), seconds: id === 'encrypt' ? PATCHES.encrypt.seconds : PATCHES.overclock.seconds });
+
+  return {
+    t, words, n, percent, metres, s, tokens, img, table, cards, facts: FACTS,
+    ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, VESTS, uploadSeconds, saleValue, bombPrice, priceOf,
+    metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
+    islandSize: [WORLD_W / METRE, WORLD_H / METRE] as const,
+    figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
+    tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,
+    steps: (list: { picture: string; alt: string; title: string; text: string }[]) => `<ol class="steps">${list.map((x) => `<li>${img(x.picture, x.alt)}<div><h3>${x.title}</h3><p>${x.text}</p></div></li>`).join('')}</ol>`,
+    keys: () => `<dl class="keys">${([[['W', 'A', 'S', 'D'], t.moveKeys], [[words.keyMouse], t.aimKeys], [['Q', 'E'], t.abilityKeys], [['F'], t.useKey], [['1', '2', '3'], t.patchKeys], [['T'], t.uploadKey]] as [string[], string][]).map(([k, v]) => `<div><dt>${k.map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
+    /** A screenshot with numbered points, explained in the list below it. */
+    tour: (name: string, alt: string, points: { x: number; y: number; title: string; text: string }[]) => `<figure class="tour"><div>${img(name, alt)}${points.map((p, i) => `<b aria-hidden="true" style="left:${p.x}%;top:${p.y}%">${i + 1}</b>`).join('')}</div></figure><ol class="points">${points.map((p) => `<li><strong>${p.title}.</strong> ${p.text}</li>`).join('')}</ol>`,
+    weapons: () => table([t.baseWeapon.split(/[ ,]/)[0]!, words.price, words.damage, words.rate, words.reach, words.walking], WEAPON_IDS.map((id) => {
+      const w: Weapon = WEAPONS[id], price = priceOf(id);
+      return [`<span class="gun">${img(`gun-${id}-stock`, '')}${t.weapon[id]}</span>`, price ? tokens(price) : words.free, w.pellets ? `${w.damage} × ${w.pellets}` : n(w.damage), `${n(1 / w.cooldown, 1)} ${words.perSecond}`, metres(w.range, 1), pace(w.weight)];
+    }), 'wide'),
+    /** The least time each weapon needs to delete an unprotected bit, hitting every shot. */
+    quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: (shots - 1) * w.cooldown }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
+    guns: () => WEAPON_IDS.map((id) => `<h3>${t.weapon[id]}</h3><ul class="skins">${skinsOf(id).map((k) => `<li>${img(`gun-${id}-${k}`, '')}<span>${t.skin[k]}</span></li>`).join('')}</ul>`).join(''),
+    skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
+    bugs: () => table([t.bugsKilled, words.health, words.damage, words.speed, words.drops, words.ability], (Object.keys(BUGS) as BugId[]).map((id) => { const b = BUGS[id]; return [words.bugNames[id], n(b.hp), n(b.damage), `${n(b.speed / METRE, 1)} m/s`, tokens(b.tokens), percent(b.abilityDrop)]; }), 'wide'),
+    abilities: (more: Record<AbilityId, { alt: string; text: string }>) => cards(ABILITY_IDS.map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
+    patches: () => `<ul class="items">${PATCH_IDS.map((id) => `<li>${img(`patch-${id}`, '')}<div><h3>${t.patch[id]}</h3><p>${patchText(id)}</p></div>${tokens(PATCHES[id].price)}</li>`).join('')}</ul>`,
+    hardware: (text: Partial<Record<ItemId, string>>) => `<ul class="items">${MACHINES.hardware.map((id) => { const vest = id === 'vest' || id === 'bomb'; return `<li>${img(vest ? id : `gun-${id}-stock`, '')}<div><h3>${vest ? t.vestName[id] : t.weapon[id as WeaponId]}</h3><p>${text[id] ?? ''}</p></div>${tokens(priceOf(id)!)}</li>`; }).join('')}</ul>`,
+    uploads: () => `<ul class="bars">${[0, 100, 300, 500, 1000].map((v) => `<li><span>${tokens(v)}</span><i style="width:${((uploadSeconds(v) / uploadSeconds(1000)) * 100).toFixed(1)}%"></i><span>${s(uploadSeconds(v))}</span></li>`).join('')}</ul>`,
+    speeds: (you: string) => { const list: [string, number][] = [[you, walkSpeed('pistol', false)], [t.vehicle.scooter, VEHICLES.scooter.speed], [t.vehicle.moto, VEHICLES.moto.speed]]; return `<ul class="bars">${list.map(([k, v]) => `<li><span>${k}</span><i style="width:${((v / VEHICLES.moto.speed) * 100).toFixed(1)}%"></i><span>${n(v / METRE, 1)} m/s</span></li>`).join('')}</ul>`; },
+    vehicles: (rows: Record<keyof typeof VEHICLES, string>) => table([t.vehicle.scooter + ' / ' + t.vehicle.moto.toLowerCase(), words.speed, words.battery, words.carried], (Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]).map((id) => [t.vehicle[id], `${n(VEHICLES[id].speed / METRE, 1)} m/s`, s(VEHICLES[id].battery), rows[id]])),
+    map: (alt: string) => { const at = (x: number, y: number) => `left:${((x / WORLD_W) * 100).toFixed(1)}%;top:${((y / WORLD_H) * 100).toFixed(1)}%`; return `<figure class="map"><div>${img('map', alt)}${PLACES.map(([z, x, y]) => `<span style="${at(x, y)}">${t.zone[z]}</span>`).join('')}${getWorld().machines.map((m) => `<i class="${m.kind}" style="${at(m.x, m.y)}"></i>`).join('')}</div><figcaption><i class="patches"></i> ${words.patchesHere} <i class="hardware"></i> ${words.hardwareHere}</figcaption></figure>`; },
+  };
+}
+export type Parts = ReturnType<typeof partsFor>;
