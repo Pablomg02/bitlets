@@ -66,6 +66,10 @@ one server and never move between servers.
 second each. Telemetry
 costs under 1 ms of work per second, too little to notice in those figures.
 
+To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
+simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
+the options. It only accepts servers on the same computer unless you say the server is yours.
+
 ## Settings
 
 | Variable | Default | Meaning |
