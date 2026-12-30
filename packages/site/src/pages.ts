@@ -64,6 +64,14 @@ ${sections(x, p, { source: REPOSITORY, docs: link(folder(l, 'developers')) })}</
 </body></html>` };
 }
 
+/** What people see at an address that does not exist, in both languages. It can appear anywhere, so its addresses start from the root. */
+export function lost(): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitlets</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/styles.css"></head><body>
+<header class="top"><a class="brand" href="/">Bitlets</a></header>
+<main class="lost">${LANGUAGES.map((l) => `<div lang="${l}"><h1>${TEXTS[l].site.lost[0]}</h1><p>${TEXTS[l].site.lost[1]}</p><p><a href="/${folder(l) ? `${folder(l)}/` : ''}">${TEXTS[l].site.home}</a> · <a href="/${folder(l, 'guide')}/">${TEXTS[l].site.guide}</a></p></div>`).join('')}</main></body></html>`;
+}
+
 function chapter(l: Language, book: Book, index: number, viewer: boolean): Page {
   const texts = TEXTS[l], { site } = texts, all = book.groups.flatMap((g) => g.chapters.map((q) => ({ id: q, colour: g.colour }))), { id, colour } = all[index]!, path = folder(l, book.id, slug(id)), c = book.chapter(l, id), other = LANGUAGES.find((q) => q !== l)!;
   const link = (to: string) => relative(path, to) + (viewer ? 'index.html' : ''), asset = (name: string) => relative(path, 'assets') + name, to = (q: string) => link(folder(l, book.id, slug(q))), front = (b: Book['id']) => link(folder(l, b));
@@ -82,6 +90,6 @@ function chapter(l: Language, book: Book, index: number, viewer: boolean): Page 
 <div class="cols"><div class="text" id="text">${body}<nav class="pager" aria-label="${site.previous} / ${site.next}">${step(before, 'from', site.previous)}${step(after, 'to', site.next)}</nav></div>
 ${headings.length > 1 ? `<nav class="toc" aria-label="${site.onThisPage}"><b>${site.onThisPage}</b><ul>${headings.map(([a, h]) => `<li><a href="#${a}">${h}</a></li>`).join('')}</ul></nav>` : ''}</div></article></main></div>
 <footer><p>${site.licence}</p><a href="${front('guide')}">${site.guide}</a><a href="${front('developers')}">${site.developers}</a><a href="${REPOSITORY}">GitHub</a><a href="${PLAY}">${site.play}</a></footer>
-<script>{const d=document.querySelector('.side'),m=matchMedia('(max-width:900px)'),f=()=>{d.open=!m.matches};f();m.addEventListener('change',f);d.querySelector('summary').addEventListener('click',(e)=>{if(!m.matches)e.preventDefault()})}</script>
+<script src="${asset('menu.js')}"></script>
 </body></html>` };
 }

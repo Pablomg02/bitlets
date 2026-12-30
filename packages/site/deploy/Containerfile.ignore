@@ -1,0 +1,10 @@
+# Only what the website needs. Everything else, databases and keys included, stays out.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+**/node_modules
+**/dist
+**/test
+**/*.test.ts

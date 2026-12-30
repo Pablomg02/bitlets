@@ -20,6 +20,46 @@ The result is in `packages/site/dist`. Links are relative, so any static host wo
 
 The site is not in the server's container: people who host a server get the game and nothing else.
 
+## Put it online
+
+The website goes on the same server as the official game, served by the same proxy. This is for that server: nobody else needs it. First
+follow [self-hosting.md](self-hosting.md) with `DOMAIN=play.bitlets.io`, until the game answers. The commands start from `~/bitlets`.
+
+Point three names to the server: `bitlets.io`, `www.bitlets.io` and `play.bitlets.io`.
+
+**1. Build the website and publish it.** It is copied to a volume, `bitlets-site`, from where the proxy reads it.
+
+```bash
+cd ~/bitlets
+podman build -t localhost/bitlets-site -f packages/site/deploy/Containerfile --ignorefile packages/site/deploy/Containerfile.ignore .
+podman run --rm --network none -v bitlets-site:/srv/site localhost/bitlets-site
+```
+
+**2. Say what the domain of the website is.** Without this the proxy would not start, and the game would be out too.
+
+```bash
+echo 'SITE_DOMAIN=bitlets.io' >> ~/.config/containers/systemd/bitlets/bitlets.env
+```
+
+**3. Add it to the proxy,** which asks for the certificates by itself. Only this step interrupts the game, for a few seconds: matches go
+on, and players come back to theirs.
+
+```bash
+cp -r packages/site/deploy/bitlets-proxy.container.d packages/site/deploy/site.caddy ~/.config/containers/systemd/bitlets/
+systemctl --user daemon-reload
+systemctl --user restart bitlets-proxy
+```
+
+Open `https://bitlets.io`. If something is wrong, `journalctl --user -u bitlets-proxy -n 50` says what.
+
+| To | Run |
+|---|---|
+| Publish a new version | `git pull` and step 1. Nobody notices, not even whoever is playing |
+| Go back to the last one | `podman run --rm -v bitlets-site:/srv/site localhost/bitlets-site sh -c 'cd /srv/site && mv current new && mv previous current && mv new previous'` |
+| Take the website down | Delete `site.caddy` and the folder `bitlets-proxy.container.d`, and repeat the last two commands of step 3 |
+
+Updating the game as its guide says leaves the website as it is. The proxy keeps no record of who visits either of them.
+
 ## Keeping the guide true
 
 - Names of weapons, bugs, places and keys come from the game's own translations in `packages/client/src/i18n`.
