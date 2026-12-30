@@ -1,9 +1,34 @@
 # Contributing
 
-1. Pick an issue, or open one before a large change. Issues labelled `ready` do not depend on unmerged work.
-2. Branch from `main`: `feat/…`, `fix/…` or `docs/…`.
-3. Run `npm run check`. Continuous integration only runs by hand, so nothing else will catch a mistake.
-4. Open a pull request that says what changes for the player and how you checked it, with the result of `npm run check`.
+Bitlets is being built in the open and there is no playable game yet, so things move quickly and some issues wait for others.
+
+## Find something to do
+
+- **Take an issue.** Those labelled `ready` do not depend on unmerged work. Comment that you want it and wait for a reply, so two
+  people do not build the same thing. An issue labelled `in progress` already has someone on it.
+- **Report a bug or suggest an idea** with the issue forms. Security problems go through [SECURITY.md](SECURITY.md) instead.
+- **Ask before a large change.** Open an issue first: a pull request nobody expected may be turned down however good it is. Typos and
+  small fixes need no issue.
+
+If you take an issue and cannot finish it, say so. Someone else can pick it up from where you left it.
+
+## Send a change
+
+1. Fork the repository and branch from `main`: `feat/…`, `fix/…` or `docs/…`.
+2. Stay inside the paths the issue owns. Read [the design](docs/design.md) and [the architecture](docs/architecture.md) first.
+3. Run `npm run check`. It needs Node.js 22.13 or newer.
+4. Open a pull request that says what changes for the player and how you checked it. Open it as a draft if you want early comments.
+
+GitHub runs the same checks on every pull request. If you are new here, they start once a maintainer approves them. The maintainer
+decides what is merged.
+
+## Code
+
+- TypeScript with erasable syntax only: no `enum`, no parameter properties. Imports carry the `.ts` extension.
+- `packages/shared` uses neither DOM nor Node APIs.
+- Balance numbers live in `packages/shared/src/content.ts` and `economy.ts`. A change to one says why, with data if there is any.
+- Add a test when you change a rule or fix a bug.
+- Explain any new dependency in the pull request.
 
 ## Language
 
@@ -18,3 +43,15 @@ These are design decisions, not defaults. Do not change them in passing:
 - Challenge rewards are different, never stronger.
 - Every body shape has the same hitbox. Skins give no advantage.
 - The server decides movement, damage and tokens. The client never tells the server what happened, only what the player pressed.
+
+## Using AI
+
+You may use AI tools; much of this project is built with them. You answer for what you send: read it, run it and be able to explain
+it. Coding agents must follow [AGENTS.md](AGENTS.md).
+
+## License of your work
+
+You keep the copyright of what you contribute and license it under the project's terms: [AGPL-3.0](LICENSE) for code and
+[CC BY-SA 4.0](LICENSE-ASSETS.md) for assets. Only send work that is yours or whose license allows it, and say where it comes from.
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
