@@ -42,7 +42,7 @@ export function createMusic(bank: Bank, output: () => { ctx: AudioContext; out: 
     const o = output();
     if (!o || o.ctx.state !== 'running') return;
     const { ctx } = o, now = ctx.currentTime;
-    const wanted = LEVEL[place] * volume ** 2;
+    const wanted = LEVEL[place] * volume;
     if (!master) { master = ctx.createGain(); master.gain.value = 0; master.connect(o.out); }
     if (wanted !== level) { level = wanted; master.gain.setTargetAtTime(level, now, 0.4); }
     if (player && (place === 'off' || player.song !== song)) leave(ctx);
@@ -57,13 +57,16 @@ export function createMusic(bank: Bank, output: () => { ctx: AudioContext; out: 
     if (player.nextAt < now) player.nextAt = now + 0.05;
     while (player.nextAt < now + AHEAD) {
       const bar = player.next();
-      for (const note of bar.notes) strike(ctx, player, note, player.nextAt + note.at);
+      // Turned off, it only keeps count, so that it comes back where it would have been.
+      if (level) for (const note of bar.notes) strike(ctx, player, note, player.nextAt + note.at);
       player.nextAt += bar.seconds;
     }
   }
 
   return {
     play(where: MusicPlace, which: SongName) { place = where; song = which; timer ??= setInterval(look, LOOK_EVERY); look(); },
+    /** To be called when the audio context wakes up. */
+    woken() { if (timer) look(); },
     setVolume(v: number) { volume = Math.min(1, Math.max(0, v)); if (timer) look(); },
   };
 }

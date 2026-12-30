@@ -3,8 +3,8 @@
  * but the key, the instruments, the answers and the solos change. No Web Audio in here: it also runs in Node.
  */
 export type SongName = 'normal' | 'christmas';
-export type Drum = 'cork' | 'tock' | 'tick' | 'snap' | 'shaker' | 'sleigh';
-export type Tuned = 'kalimba' | 'marimba' | 'ocarina' | 'bells' | 'bass';
+export type Drum = 'cork' | 'tock' | 'tick' | 'snap' | 'shaker' | 'sleigh' | 'jingles' | 'hoof';
+export type Tuned = 'kalimba' | 'marimba' | 'ocarina' | 'bells' | 'chime' | 'bass';
 export interface Note {
   /** Seconds from the start of the bar. */
   at: number;
@@ -15,7 +15,8 @@ export interface Note {
   /** Seconds. Only the ocarina holds its notes: the others ring and fade by themselves. */
   length: number;
 }
-export interface Bar { seconds: number; notes: Note[]; section: SectionName }
+/** `key` is in semitones from C. */
+export interface Bar { seconds: number; notes: Note[]; section: SectionName; key: number }
 
 /** December, and until the Three Kings have been. */
 export const songFor = (date: Date): SongName => (date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6) ? 'christmas' : 'normal');
@@ -160,7 +161,14 @@ export function createSong(name: SongName, rnd: () => number = Math.random): () 
     }
 
     // And the drums, which are whatever was in the box.
-    if (xmas) for (let step = 0; step < 8; step++) add('sleigh', step, 0, calm ? (step % 2 ? 0 : 0.4) : step % 2 ? 0.4 : 0.8);
+    if (xmas) {
+      // A horse trots in front of a sleigh, and its harness rings at every step.
+      for (let step = 0; step < 8; step++) if (!calm || step % 2 === 0) add('sleigh', step, 0, calm ? 0.45 : step % 4 === 2 ? 1 : step % 2 ? 0.42 : 0.8);
+      if (section === 'jingle' || section === 'bridge') for (let step = 0; step < 8; step++) add('hoof', step, step % 2 ? 69 : 72, step % 4 === 0 ? 0.8 : 0.5);
+      // Far away, the bells of a church.
+      if (bar === 0 || (full && bar % 2 === 0) || (calm && bar % 2 === 0)) add('chime', 0, voicing(chordAt(0), 60)[0], bar === 0 ? 1 : 0.6);
+      if (final || (section === 'jingle' && bar === 3)) add('jingles', 4, 0, 0.9);
+    }
     else if (!calm) for (let step = 0; step < 8; step++) add('shaker', step, 0, step % 2 ? 0.75 : 0.4);
     if (calm) { if (section === 'bridge') { add('tick', 2, 0, 0.35); add('tick', 6, 0, 0.35); } }
     else {
@@ -170,9 +178,9 @@ export function createSong(name: SongName, rnd: () => number = Math.random): () 
       if (rnd() < 0.3) add('tick', 3.5, 0, 0.35);
     }
     // A knock on the box before something new.
-    if (final && section !== 'intro') for (const [i, step] of [5, 6, 6.5, 7, 7.5].entries()) add('tock', step, 0, 0.35 + i * 0.1);
+    if (final && section !== 'intro' && !xmas) for (const [i, step] of [5, 6, 6.5, 7, 7.5].entries()) add('tock', step, 0, 0.35 + i * 0.1);
 
     bar++;
-    return { seconds: beat * 4, notes: notes.filter((n) => n.level > 0), section };
+    return { seconds: beat * 4, notes, section, key: home };
   };
 }

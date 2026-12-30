@@ -22,13 +22,14 @@ export const gainAt = (distance: number) => 1 / (1 + (Math.max(0, distance) / 38
 export const cutoffAt = (distance: number) => 500 + 19500 * Math.exp(-Math.max(0, distance) / 420);
 
 /** Plays sounds by name. There is no audio context, and so no sound, until `unlock` is called from a user gesture. */
-export function createEngine(bank: Bank) {
+export function createEngine(bank: Bank, woken: () => void) {
   let ctx: AudioContext | null = null, bus: GainNode, master: GainNode, volume = 0.8, waking = false, wokenAt = -Infinity;
   const voices = new Set<Voice>();
 
   function unlock() {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: 'interactive' });
+      ctx.addEventListener('statechange', woken);
       bus = ctx.createGain(); bus.gain.value = 0.8;
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -12; limiter.knee.value = 8; limiter.ratio.value = 14; limiter.attack.value = 0.002; limiter.release.value = 0.14;

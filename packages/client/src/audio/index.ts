@@ -35,7 +35,7 @@ const SHOCKWAVE = 125;
 const GOOSE_WARNING = 100;
 
 export function createAudio(): Audio {
-  const bank = createBank(), engine = createEngine(bank), song = createMusic(bank, engine.output), last = new Map<string, number>();
+  const bank = createBank(), engine = createEngine(bank, () => song.woken()), song = createMusic(bank, engine.output), last = new Map<string, number>();
   let streak = 0, lastCoin = -Infinity, cloaks: { x: number; y: number; at: number }[] = [];
 
   /** False when the same thing happened less than `seconds` ago. A trail that keeps coming, even late, stays one sound. */

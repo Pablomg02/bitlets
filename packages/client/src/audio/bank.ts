@@ -5,11 +5,15 @@ export function createBank() {
   const rendered = new Map<string, Rendered>(), buffers = new Map<string, AudioBuffer>();
   let worker: Worker | null = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }: MessageEvent<Rendered>) => { rendered.set(data.key, data); };
-  // Without a worker each one is computed the first time it is needed.
+  // Without a worker, sounds are computed the first time they are needed and the band little by little, in `ready`.
   worker.onerror = () => { worker = null; };
 
   return {
-    ready: (keys: readonly string[]) => !worker || keys.every((key) => buffers.has(key) || rendered.has(key)),
+    ready(keys: readonly string[]) {
+      const missing = keys.filter((key) => !buffers.has(key) && !rendered.has(key)), until = performance.now() + 5;
+      while (!worker && missing.length && performance.now() < until) { const key = missing.shift()!; rendered.set(key, render(key)); }
+      return !missing.length;
+    },
     /** Null while the worker is still on its way to it. */
     get(ctx: AudioContext, key: string): AudioBuffer | null {
       const ready = buffers.get(key);
