@@ -1,6 +1,7 @@
 export * from './content.ts';
 export * from './economy.ts';
 export * from './unlocks.ts';
+export * from './challenges.ts';
 export * from './math.ts';
 export * from './gun.ts';
 export * from './movement.ts';

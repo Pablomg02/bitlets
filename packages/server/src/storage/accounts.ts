@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { ABILITIES, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, idleCost, isDone, isFree, isUnlock, saleValue, statsOf, wearable, type AbilityId, type Held, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, COLORS, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, partsOf, rewardFor, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, idleCost, isDone, isFree, isUnlock, saleValue, statsOf, wearable, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
@@ -19,10 +19,14 @@ const UNREAD_NAME_DAYS = 2 * MOST_DAYS;
 export type Ending = 'deleted' | 'uploaded' | 'left';
 export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null }
 /** What a finished life left. `sold` and `abilitySold` are what the weapon and the ability were sold for because there was no room for them. */
-export interface Saved { unlocked: Unlock[]; sold: number; abilitySold: number }
+export interface Saved { unlocked: Unlock[]; won: Won[]; sold: number; abilitySold: number }
+export interface Won { id: TimedId; reward: Reward }
 
-export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin }
-export interface StoredAbility { id: number; ability: AbilityId }
+/** Until `until` it is protected: it cannot be lost or sold, and it takes up no room. */
+export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin; until: number }
+export interface StoredAbility { id: number; ability: AbilityId; until: number }
+/** A challenge of this week or this month, as this account sees it. */
+export interface Pending { id: TimedId; span: Span; ends: number; stat: TimedStat; goal: number; value: number; reward: Reward; done: boolean }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number;
   /** Tokens spent on idle compute since the last time the profile was read. */
@@ -31,7 +35,7 @@ export interface Profile {
   /** Everything ever held, as "weapon:skin", and what challenges have unlocked, as in unlocks.ts. */
   collection: string[];
   totals: Record<string, number>;
-  protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
+  challenges: Pending[];
   /** What is kept between matches. */
   stored: Stored[]; storedAbilities: StoredAbility[];
   twoFactor: boolean; backupLeft: number;
@@ -281,9 +285,11 @@ export class Accounts {
     const id = who.session.account;
     return this.proven(who, proof, () => {
       // What challenges gave is for ever. The ones still to do start from zero.
-      const kept = [...this.collection(id)].filter(isUnlock);
+      const kept = [...this.collection(id)].filter((i) => isUnlock(i) || i.startsWith('skin:'));
       for (const table of ['weapon_stats', 'totals', 'collection']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
-      this.discoverBasics(id); for (const u of kept) this.unlock(id, u); return {};
+      // What has been won stays won, or it could be won again.
+      this.db.prepare('DELETE FROM challenges WHERE account = ? AND won IS NULL').run(id);
+      this.discoverBasics(id); for (const u of kept) if (isUnlock(u)) this.unlock(id, u); else this.discover(id, u); return {};
     }, { refuse: () => (playing() ? 'playing' : null) });
   }
 
@@ -297,7 +303,7 @@ export class Accounts {
     const counts = [
       closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
       some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
-      some('DELETE FROM protected WHERE (account, weapon) IN (SELECT account, weapon FROM protected WHERE until <= ? LIMIT ?)'),
+      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'),
     ];
     return { closed, more: counts.includes(most) };
   }
@@ -313,7 +319,7 @@ export class Accounts {
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), protected: all('SELECT weapon, skin, until FROM protected WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until FROM stored WHERE account = ?'),
     };
   }
 
@@ -385,7 +391,6 @@ export class Accounts {
   private discoverBasics(id: number) { for (const w of BASE_WEAPONS) if (canStartWith(w)) this.discover(id, `${w}:stock`); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }
   collection(id: number): Set<string> { return new Set((this.db.prepare('SELECT item FROM collection WHERE account = ? ORDER BY since').all(id) as { item: string }[]).map((r) => r.item)); }
-  protectedWeapon(id: number, weapon: WeaponId) { return this.db.prepare('SELECT skin FROM protected WHERE account = ? AND weapon = ? AND until > ?').get(id, weapon, this.now()) as { skin: WeaponSkin } | undefined; }
 
   /** A weapon that can be chosen counts as discovered too. */
   private unlock(id: number, u: Unlock) { this.discover(id, u); if (u.startsWith('weapon:')) this.discover(id, `${u.slice('weapon:'.length)}:stock`); }
@@ -400,10 +405,10 @@ export class Accounts {
   private stats(id: number): Stats { return statsOf(this.totals(id), this.db.prepare('SELECT weapon AS id, kills FROM weapon_stats WHERE account = ?').all(id) as { id: string; kills: number }[]); }
 
   /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
-  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const sold = this.write(id, outcome); return { ...sold, unlocked: this.nameOf(id) ? this.award(id) : [] }; }); }
+  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const saved = this.write(id, outcome); return { ...saved, unlocked: this.nameOf(id) ? this.award(id) : [] }; }); }
   /** Returns what did not fit was sold for. */
   private write(id: number, { life, ending, tokens: carried, weapon: gun, ability }: Outcome): Omit<Saved, 'unlocked'> {
-    if (!this.nameOf(id)) return { sold: 0, abilitySold: 0 };
+    if (!this.nameOf(id)) return { won: [], sold: 0, abilitySold: 0 };
     const sold = gun && !this.store(id, 'weapon', gun.id, gun.skin) ? saleValue(gun.id) : 0, abilitySold = ability && !this.store(id, 'ability', ability) ? abilitySale(ability) : 0, tokens = carried + sold + abilitySold;
     this.settle(id);
     if (tokens > 0) this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id);
@@ -416,30 +421,56 @@ export class Accounts {
     for (const [bug, n] of Object.entries(life.bugs)) sums[`bug_${bug}`] = n;
     for (const [k, v] of Object.entries(sums)) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
-    return { sold, abilitySold };
+    // Only what was won in the match: bringing tokens in and taking them out again is not a challenge.
+    const gained = Math.max(0, tokens - life.brought - life.gear);
+    return { won: this.push(id, { ...sums, tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) }), sold, abilitySold };
+  }
+
+  /* ---------- Challenges with a deadline ---------- */
+  /** Counts what a life did for the challenges of this week and this month, and gives the reward of those it completes. A life counts for the week in which it ends. */
+  private push(id: number, life: Stats): Won[] {
+    const won: Won[] = [], now = this.now(), read = this.db.prepare('SELECT value, won FROM challenges WHERE account = ? AND id = ? AND ends = ?'), save = this.db.prepare('INSERT OR REPLACE INTO challenges VALUES (?, ?, ?, ?, ?)');
+    for (const c of activeChallenges(now)) {
+      const old = read.get(id, c.id, c.ends) as { value: number; won: string | null } | undefined; if (old?.won) continue;
+      const value = Math.min(c.goal, advance(c.stat, old?.value ?? 0, life)); if (!value) continue;
+      const reward = value >= c.goal ? rewardFor(c, this.collection(id)) : null; save.run(id, c.id, c.ends, value, reward);
+      if (reward) { this.give(id, reward); won.push({ id: c.id, reward }); }
+    }
+    return won;
+  }
+  private give(id: number, reward: Reward) {
+    const p = partsOf(reward); if (p.kind === 'skin') { this.discover(id, reward); return; }
+    this.insert(id, p.kind, p.kind === 'ability' ? p.ability : p.weapon, p.kind === 'ability' ? 'stock' : p.skin, this.now() + PROTECTED_DAYS * DAY);
+  }
+  private pending(id: number, owned: ReadonlySet<string>): Pending[] {
+    const read = this.db.prepare('SELECT value, won FROM challenges WHERE account = ? AND id = ? AND ends = ?');
+    return activeChallenges(this.now()).map((c) => { const mine = read.get(id, c.id, c.ends) as { value: number; won: Reward | null } | undefined; return { id: c.id, span: c.span, ends: c.ends, stat: c.stat, goal: c.goal, value: mine?.value ?? 0, reward: mine?.won ?? rewardFor(c, owned), done: !!mine?.won }; });
   }
 
   /* ---------- What is kept between matches ---------- */
-  /** False when there is no room. Weapons and abilities have their own places. */
+  /** False when there is no room. Weapons and abilities have their own places, and what is protected needs none. When it stops being protected it stays even if there is no room left. */
   private store(id: number, kind: 'weapon' | 'ability', item: WeaponId | AbilityId, skin: WeaponSkin = 'stock'): boolean {
-    const { n } = this.db.prepare('SELECT count(*) AS n FROM stored WHERE account = ? AND kind = ?').get(id, kind) as { n: number }; if (n >= MAX_STORED) return false;
-    this.db.prepare('INSERT INTO stored (account, kind, item, skin, since) VALUES (?, ?, ?, ?, ?)').run(id, kind, item, skin, this.now()); return true;
+    const { n } = this.db.prepare('SELECT count(*) AS n FROM stored WHERE account = ? AND kind = ? AND until <= ?').get(id, kind, this.now()) as { n: number }; if (n >= MAX_STORED) return false;
+    this.insert(id, kind, item, skin); return true;
   }
-  stored(id: number): Stored[] { return (this.db.prepare("SELECT id, item AS weapon, skin FROM stored WHERE account = ? AND kind = 'weapon' ORDER BY id").all(id) as unknown as Stored[]).filter((s) => s.weapon in WEAPONS).map((s) => ({ ...s })); }
-  storedAbilities(id: number): StoredAbility[] { return (this.db.prepare("SELECT id, item AS ability FROM stored WHERE account = ? AND kind = 'ability' ORDER BY id").all(id) as unknown as StoredAbility[]).filter((s) => Object.hasOwn(ABILITIES, s.ability) && !isFree(s.ability)).map((s) => ({ ...s })); }
-  /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts. */
-  takeOut(id: number, which: unknown, copy = false): Held | null {
-    const found = this.stored(id).find((s) => s.id === which); return found && (copy || this.remove(id, found.id)) ? { id: found.weapon, skin: found.skin } : null;
+  private insert(id: number, kind: 'weapon' | 'ability', item: WeaponId | AbilityId, skin: WeaponSkin, until = 0) { this.db.prepare('INSERT INTO stored (account, kind, item, skin, since, until) VALUES (?, ?, ?, ?, ?, ?)').run(id, kind, item, skin, this.now(), until); }
+  stored(id: number): Stored[] { return (this.db.prepare("SELECT id, item AS weapon, skin, until FROM stored WHERE account = ? AND kind = 'weapon' ORDER BY id").all(id) as unknown as Stored[]).filter((s) => s.weapon in WEAPONS).map((s) => ({ ...s })); }
+  storedAbilities(id: number): StoredAbility[] { return (this.db.prepare("SELECT id, item AS ability, until FROM stored WHERE account = ? AND kind = 'ability' ORDER BY id").all(id) as unknown as StoredAbility[]).filter((s) => Object.hasOwn(ABILITIES, s.ability) && !isFree(s.ability)).map((s) => ({ ...s })); }
+  isProtected(s: { until: number }) { return s.until > this.now(); }
+  /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts, and so does what is protected, which is `safe` for the whole life. */
+  takeOut(id: number, which: unknown, copy = false): { weapon: Held; safe: boolean } | null {
+    const found = this.stored(id).find((s) => s.id === which), safe = !!found && this.isProtected(found); return found && (copy || safe || this.remove(id, found.id)) ? { weapon: { id: found.weapon, skin: found.skin }, safe } : null;
   }
-  takeOutAbility(id: number, which: unknown, copy = false): AbilityId | null {
-    const found = this.storedAbilities(id).find((s) => s.id === which); return found && (copy || this.remove(id, found.id)) ? found.ability : null;
+  takeOutAbility(id: number, which: unknown, copy = false): { ability: AbilityId; safe: boolean } | null {
+    const found = this.storedAbilities(id).find((s) => s.id === which), safe = !!found && this.isProtected(found); return found && (copy || safe || this.remove(id, found.id)) ? { ability: found.ability, safe } : null;
   }
   private remove(id: number, which: number) { return this.db.prepare('DELETE FROM stored WHERE id = ? AND account = ?').run(which, id).changes === 1; }
-  /** Sells something stored. False when it is no longer there. */
+  /** Sells something stored. False when it is no longer there, or it is protected. */
   sell(id: number, which: unknown): boolean {
     return transaction(this.db, () => {
+      if ([...this.stored(id), ...this.storedAbilities(id)].some((s) => s.id === which && this.isProtected(s))) return false;
       this.settle(id); const w = this.takeOut(id, which), a = w ? null : this.takeOutAbility(id, which); if (!w && !a) return false;
-      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(w ? saleValue(w.id) : abilitySale(a!), id); return true;
+      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(w ? saleValue(w.weapon.id) : abilitySale(a!.ability), id); return true;
     });
   }
 
@@ -459,7 +490,7 @@ export class Accounts {
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
       totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id),
-      protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
+      challenges: this.pending(id, collection),
       twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, inRanking: !!a.shown,
     };
   }

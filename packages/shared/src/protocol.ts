@@ -4,6 +4,7 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { AbilityId, AmmoId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { Reward, TimedId } from './challenges.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
@@ -28,7 +29,9 @@ export type ClientMessage =
       /** The id of a stored weapon, to start with it instead of `weapon`. */
       stored?: number;
       /** The id of a stored ability, to start with it instead of the second one of `abilities`. */
-      storedAbility?: number }
+      storedAbility?: number;
+      /** The skin of a basic `weapon`, when a challenge has given it. */
+      skin?: WeaponSkin }
   /**
    * What the player pressed on each of the last ticks (1/60 s each). `s` is the number of the last one. Each entry is
    * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
@@ -135,7 +138,9 @@ export type ServerMessage =
       weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
       /** The same for the ability, when it is one that has to be found. */
       ability?: { id: AbilityId; sold: number };
-      /** Challenges completed with this match. */
+      /** Challenges with a deadline completed with this match, and what each one gave. */
+      won?: { id: TimedId; reward: Reward }[];
+      /** Permanent challenges completed with this match. */
       unlocked?: Unlock[];
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */
       cut?: 1;

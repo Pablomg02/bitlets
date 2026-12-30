@@ -1,4 +1,4 @@
-import { CHALLENGES, COLORS, PARTS, isOpen, isUnlock, progress, type Look, type Part, type Stats, type Unlock, type WeaponId } from '@bitlets/shared';
+import { CHALLENGES, COLORS, PARTS, isOpen, isUnlock, progress, type Look, type Part, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeCount, challengeText, t } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, h, tabs } from './dom.ts';
@@ -6,8 +6,9 @@ import { lock } from './icons.ts';
 import { picture, withPart } from './reward.ts';
 
 /** What the sheets need to know about the player. */
-export interface Player { look: Look; weapon: WeaponId; /** What the account has unlocked and discovered. */ owned: ReadonlySet<string>; stats: Stats; guest: boolean }
-export const meter = (id: Unlock, stats: Stats) => { const n = progress(id, stats); return h('div', { class: 'progress' }, h('div', { class: 'meter' }, h('b', { style: `width:${(n / CHALLENGES[id].goal) * 100}%` })), h('small', null, challengeCount(id, n))); };
+export interface Player { look: Look; weapon: WeaponId; /** Of the basic weapon. */ skin: WeaponSkin; /** What the account has unlocked and discovered. */ owned: ReadonlySet<string>; stats: Stats; guest: boolean }
+export const bar = (part: number, text: string) => h('div', { class: 'progress' }, h('div', { class: 'meter' }, h('b', { style: `width:${part * 100}%` })), h('small', null, text));
+export const meter = (id: Unlock, stats: Stats) => { const n = progress(id, stats); return bar(n / CHALLENGES[id].goal, challengeCount(id, n)); };
 
 type Tab = 'shape' | 'color' | 'eyes' | 'hat';
 /** The sheet where you dress your bit. What is locked can be tried on, but not worn. */

@@ -80,6 +80,14 @@ const MIGRATIONS = [
   `ALTER TABLE accounts ADD COLUMN name_removed INTEGER;
    ALTER TABLE reserved_names ADD COLUMN by_host INTEGER NOT NULL DEFAULT 0;
    CREATE TABLE host_actions (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, what TEXT NOT NULL) STRICT;`,
+  // Challenges with a deadline. What they give is stored like the rest, and `until` is when it stops being protected.
+  `ALTER TABLE stored ADD COLUMN until INTEGER NOT NULL DEFAULT 0;
+   INSERT INTO stored (account, kind, item, skin, since, until) SELECT account, 'weapon', weapon, skin, 0, until FROM protected;
+   DROP TABLE protected;
+   CREATE TABLE challenges (
+     account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, ends INTEGER NOT NULL, value INTEGER NOT NULL, won TEXT, PRIMARY KEY (account, id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX challenges_by_end ON challenges (ends);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

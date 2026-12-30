@@ -209,7 +209,7 @@ ${p.magazines()}
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
-<p>La katana es tuya para siempre cuando la ganas. Los desafíos semanales y mensuales todavía no están en el juego. Darán armas protegidas: durante ${p.PROTECTED_DAYS} días nadie te las podrá quitar, y después serán como las demás.</p>`,
+<p>La katana es tuya para siempre cuando la ganas. Los ${to('collection', 'desafíos semanales y mensuales')} dan armas protegidas: durante ${p.PROTECTED_DAYS} días nadie te las puede quitar, y después son como las demás.</p>`,
     },
     abilities: {
       title: 'Habilidades', lead: 'Llevas dos, en Q y E. Se recargan solas.', alt: 'Un bit azul aguanta los disparos de otro dentro de una burbuja',
@@ -226,7 +226,7 @@ ${p.abilities({
   cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
 })}
 <h2>Las que hay que encontrar</h2>
-<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'El Cortafuegos y El Ganso')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
+<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'El Cortafuegos y El Ganso')}. También las dan algunos ${to('collection', 'desafíos')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
 ${p.foundAbilities({
   repair: { alt: 'Un bit se cura rodeado de cruces verdes', text: `Recuperas ${p.ABILITIES.repair.heal} de vida en ${p.s(p.ABILITIES.repair.seconds)}. Cualquier golpe la corta, así que escóndete antes o ponte un escudo.` },
   blades: { alt: 'Tres katanas giran alrededor de un bit y alcanzan a otro', text: `Tres katanas giran a tu alrededor durante ${p.s(p.ABILITIES.blades.seconds)}. Cada corte quita ${p.ABILITIES.blades.damage} de vida. No atraviesan paredes.` },
@@ -357,7 +357,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
-<li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y solo las sueltan ${to('bugs', 'los dos bugs grandes')}.</li>
+<li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y las sueltan ${to('bugs', 'los dos bugs grandes')}. A veces también las da un desafío del mes.</li>
 </ul>
 <h2>Armas y habilidades guardadas</h2>
 <p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas y ${p.MAX_STORED} habilidades: el arma que hubieras encontrado al subir a la nube, la lleves en la mano o a la espalda, y ${to('abilities', 'la habilidad que hubieras encontrado')}.</p>
@@ -366,8 +366,15 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>Vende las que no quieras</strong> por la mitad de su valor.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>
-<h2>Desafíos</h2>
-<p>Con una cuenta, los desafíos de tu inventario desbloquean cuerpos, ojos y skins para tu bit, y también la katana. No tienen fecha límite y lo que dan es tuyo para siempre:</p>
+<h2>Desafíos de la semana y del mes</h2>
+<p>Cada lunes salen tres nuevos, y el día 1 de cada mes, otros dos. Están en tu inventario, con lo que te falta y lo que da cada uno. Hace falta una cuenta.</p>
+<ul class="plain">
+<li><strong>Las skins de las armas básicas</strong> son tuyas para siempre.</li>
+<li><strong>Las demás armas y las habilidades</strong> están protegidas ${p.PROTECTED_DAYS} días. Puedes llevarlas a todas las partidas sin perderlas, y no ocupan hueco. Después son como cualquier otra. Su valor cuenta para lo que puedes ${to('tokens', 'meter en la partida')}.</li>
+<li><strong>Las partidas privadas</strong> no cuentan.</li>
+</ul>
+<h2>Desafíos sin fecha límite</h2>
+<p>Desbloquean cuerpos, ojos y skins para tu bit, y también la katana. Lo que dan es tuyo para siempre:</p>
 ${p.challenges()}
 <h2>Todas las skins</h2>
 ${p.guns()}

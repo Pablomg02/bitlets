@@ -19,11 +19,13 @@ async function call(method: string, path: string, body?: object, cookie = '') {
   return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? cookie };
 }
 const RAY: Held = { id: 'raygun', skin: 'mint' };
+/** Without what the challenges of the week may have given. */
+const loose = <T extends { until: number }>(list: T[]) => list.filter((s) => !s.until);
 /** Someone with weapons in the inventory and tokens in the account. */
 async function someone(weapons: Held[] = [], tokens = 0, claim?: string) {
   const { cookie, body } = await call('POST', '/api/signup', { name: `keeper_${++n}`, password: 'correct horse', claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account;
   for (const weapon of weapons) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon }); if (tokens) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens });
-  return { cookie, id, claimed: body.claimed, has: () => server.accounts.stored(id).map((s) => `${s.weapon}:${s.skin}`), first: () => server.accounts.stored(id)[0]!.id, tokens: () => server.accounts.profile(id)!.tokens };
+  return { cookie, id, claimed: body.claimed, has: () => loose(server.accounts.stored(id)).map((s) => `${s.weapon}:${s.skin}`), first: () => loose(server.accounts.stored(id))[0]!.id, tokens: () => server.accounts.profile(id)!.tokens };
 }
 async function play(cookie = '', o: Partial<Extract<ClientMessage, { t: 'join' }>> = {}, room = '') {
   const ws = new WebSocket(`ws://localhost:${server.port}/ws${room ? `?room=${room}` : ''}`, { headers: { cookie } }), log: ServerMessage[] = [], closed = new Promise<void>((ok) => ws.on('close', () => ok()));
@@ -116,7 +118,7 @@ test('the code of a public match is not an invitation', async () => {
 /** The same with abilities. */
 async function finder(abilities: AbilityId[] = [], weapons: Held[] = [], tokens = 0, claim?: string) {
   const a = await someone(weapons, tokens, claim); for (const ability of abilities) server.accounts.record(a.id, { life: newLife(), ending: 'uploaded', tokens: 0, ability });
-  return { ...a, found: () => server.accounts.storedAbilities(a.id).map((s) => s.ability), which: (n = 0) => server.accounts.storedAbilities(a.id)[n]!.id };
+  return { ...a, found: () => loose(server.accounts.storedAbilities(a.id)).map((s) => s.ability), which: (n = 0) => loose(server.accounts.storedAbilities(a.id))[n]!.id };
 }
 
 test('an ability that has to be found is kept when uploading, goes on the second key and comes back', async () => {

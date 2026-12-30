@@ -56,6 +56,8 @@ export interface Bit extends Gunner {
   hp: number; tokens: number;
   /** The weapon that is not basic comes from a challenge: it is never dropped. */
   protected: boolean;
+  /** The same with its second ability. */
+  protectedAbility: boolean;
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number];
   patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
   boss: Bit | null; traitor: boolean; strayed: number;

@@ -30,7 +30,7 @@ const silent: SimEvents = {
 };
 
 export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; bot?: BotLevel }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; bot?: BotLevel }
 
 export const newLife = (brought = 0, gear = 0): Life => ({ seconds: 0, kills: 0, brought, gear, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
@@ -83,7 +83,7 @@ export class Sim {
     const b: Bit = {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
-      weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
+      weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
       patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
@@ -253,7 +253,7 @@ export class Sim {
     if (!blast) {
       this.spill(b.x, b.y, dropped, b.bot);
       const gun = leaves(b); if (gun) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: gun }, group);
-      this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
+      this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
       AMMO_IDS.forEach((ammo, i) => { const value = Math.floor(b.ammo[ammo] / 2); if (value) this.drop(b.x - 24 + i * 16, b.y - 30, { kind: 'ammo', ammo, value }); });
     }
@@ -295,7 +295,7 @@ export class Sim {
     if (l.kind !== 'weapon' && l.kind !== 'ability') return;
     this.loot = this.loot.filter((o) => o !== l && !(l.group && o.group === l.group));
     if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin }); }
-    else { b.abilities[1] = l.ability; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
+    else { b.abilities[1] = l.ability; b.protectedAbility = false; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
     this.ring(b.x, b.y, 44, '#ffcf5a');
   }
 
@@ -544,8 +544,8 @@ export class Sim {
 
 /** Stock base weapons are not worth picking up: everybody has them. With a special skin, they are. */
 const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock';
-/** The weapon that whoever deletes it can take. */
-const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : isWorth(b.base) ? b.base : null; };
+/** The weapon that whoever deletes it can take. The basic one of a player is never lost, whatever its skin. */
+const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   return list.filter((e) => !e.gone && Math.abs(e.x - x) < r && Math.abs(e.y - y) < r && Math.hypot(e.x - x, e.y - y) < r);

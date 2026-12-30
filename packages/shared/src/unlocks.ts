@@ -29,7 +29,8 @@ export const UNLOCK_IDS = Object.keys(CHALLENGES) as Unlock[];
 export const isUnlock = (id: string): id is Unlock => Object.hasOwn(CHALLENGES, id);
 
 /** What people count in: kilometres and hours instead of metres and seconds. */
-export const unitOf = (id: Unlock) => ({ metres: 1000, seconds: 3600 })[CHALLENGES[id].stat as string] ?? 1;
+export const unitOfStat = (stat: string) => ({ metres: 1000, seconds: 3600 })[stat] ?? 1;
+export const unitOf = (id: Unlock) => unitOfStat(CHALLENGES[id].stat);
 export const statsOf = (totals: Stats, weapons: readonly { id: string; kills: number }[]): Stats => ({ ...totals, ...Object.fromEntries(weapons.map((w) => [`kills_${w.id}`, w.kills])) });
 /** How much of a challenge is done, up to its goal. */
 export const progress = (id: Unlock, stats: Stats) => Math.min(CHALLENGES[id].goal, Math.max(0, Math.floor(stats[CHALLENGES[id].stat] ?? 0)));

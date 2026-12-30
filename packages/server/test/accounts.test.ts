@@ -169,7 +169,7 @@ test('a database from the first version keeps everything, and its passwords get 
   old.exec(`INSERT INTO weapon_stats VALUES (1, 'pistol', 100, 7, 3); INSERT INTO collection VALUES (1, 'raygun:mint', 5); INSERT INTO totals VALUES (1, 'kills', 7); INSERT INTO protected VALUES (1, 'raygun', 'mint', ${time + DAY})`); old.close();
 
   const db = openDatabase(at), acc = new Accounts(db, () => time, new Vault('a'.repeat(32))), p = acc.profile(1)!, stored = () => (db.prepare('SELECT password FROM accounts WHERE id = 1').get() as { password: string }).password;
-  assert.deepEqual([p.name, p.tokens, p.look.color, p.created, p.weapons[0]!.kills, p.collection, p.totals.kills, p.protected[0]!.skin, p.twoFactor, p.nameChange], ['Veteran', 640, 2, time - 90 * DAY, 7, ['raygun:mint'], 7, 'mint', false, null]);
+  assert.deepEqual([p.name, p.tokens, p.look.color, p.created, p.weapons[0]!.kills, p.collection, p.totals.kills, p.stored.map((s) => [s.weapon, s.skin, s.until]), p.twoFactor, p.nameChange], ['Veteran', 640, 2, time - 90 * DAY, 7, ['raygun:mint'], 7, [['raygun', 'mint', time + DAY]], false, null]);
   assert.deepEqual((db.prepare('SELECT used FROM accounts ORDER BY id').all() as { used: number }[]).map((a) => a.used), [time - 10 * DAY, time - 70 * DAY], 'last used: the last sign-in for one, the last match for the other');
   const s = acc.session(token)!; assert.equal(s.account, 1, 'still signed in'); assert.deepEqual(acc.listSessions(s).map(({ id: _, ...rest }) => rest), [{ created: time - 10 * DAY, seen: time, device: null, kept: true, current: true }]);
   assert.deepEqual((db.prepare('SELECT kept, expires FROM sessions').all() as object[]).map((r) => ({ ...r })), [{ kept: 1, expires: time + 50 * DAY }], 'until the day it was going to end, and not one more'); assert.equal(p.inRanking, true); assert.deepEqual(acc.richest(), [{ name: 'Veteran', tokens: 640 }]);
@@ -633,7 +633,7 @@ test('the download has every table with something about the account, and no secr
   // A table added later has to be added to the download too.
   const tables = rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name as string).filter((t) => t !== 'accounts' && !NOBODYS.includes(t)); assert.deepEqual(Object.keys(r.body).filter((k) => k !== 'account').sort(), tables.sort());
   const columns = (t: string) => rows('SELECT name FROM pragma_table_info(?)', t).map((c) => c.name as string).filter((c) => !['account', 'password', 'recovery', 'secret', 'step', 'token', 'hash'].includes(c)).sort();
-  assert.deepEqual(Object.keys(r.body.account).sort(), columns('accounts')); for (const t of tables) if (t !== 'backup_codes' && t !== 'protected') assert.deepEqual(Object.keys([r.body[t]].flat()[0]).sort(), columns(t), t);
+  assert.deepEqual(Object.keys(r.body.account).sort(), columns('accounts')); for (const t of tables) if (t !== 'backup_codes') assert.deepEqual(Object.keys([r.body[t]].flat()[0]).sort(), columns(t), t);
   assert.equal(r.body.account.name, 'exported'); assert.equal(r.body.reserved_names[0].name, old); assert.equal(r.body.weapon_stats[0].kills, 3); assert.equal(r.body.backup_codes.left, 10); assert.equal(r.body.notices[0].kind, 'end_requested'); assert.equal(r.body.two_factor.since > 0, true);
   const text = JSON.stringify(r.body); assert.ok(!text.includes('scrypt') && !text.includes(other.name) && !text.includes(base32(a.secret)) && !text.includes(digest(a.cookie.split('=')[1]!)));
 });
@@ -660,11 +660,11 @@ test('what protects an account is never stored as it is', async () => {
 
 test('progress can start over without losing anything else', async () => {
   const a = await (await someone()).protect(), id = a.id; server.accounts.record(id, { life: life(), ending: 'uploaded', tokens: 90 }); await a.call('PUT', '/api/me/look', { shape: 'pill', color: 3, eyes: 'dots', hat: 'none' });
-  const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(id, 'raygun', 'mint', time + 90 * DAY); db.close();
+  const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare("INSERT INTO stored (account, kind, item, skin, since, until) VALUES (?, 'weapon', 'raygun', 'mint', 0, ?)").run(id, time + 90 * DAY); db.close();
   const before = await a.me(); assert.deepEqual([before.totals.kills, before.weapons.length, before.collection.length], [3, 1, 3]); const clear = (p = a, code = p.fresh()) => p.call('DELETE', '/api/me/progress', { password: p.password, code });
   const m = await play(a), code = a.fresh(); assert.equal((await clear(a, code)).body.error, 'playing'); m.ws.send('{"t":"leave"}'); await m.closed; server.accounts.record(id, { life: life(0), ending: 'left', tokens: 0 });
   const r = await clear(a, code); assert.equal(r.status, 200, 'the refusal did not use the code up'); const p = r.body.profile; assert.deepEqual([p.totals, p.weapons, p.collection.sort()], [{}, [], ['knife:stock', 'pistol:stock']]);
-  assert.deepEqual([p.tokens, p.name, p.look, p.protected, p.twoFactor, p.backupLeft, p.created], [before.tokens, before.name, before.look, before.protected, true, 10, before.created]);
+  assert.deepEqual([p.tokens, p.name, p.look, p.stored, p.twoFactor, p.backupLeft, p.created], [before.tokens, before.name, before.look, before.stored, true, 10, before.created]);
   // A match that starts while the password is being checked counts as playing.
   const b = await someone(), late = await play(b, false); slowly(); const answer = b.call('DELETE', '/api/me/progress', { password: b.password }); await late.enter(); assert.equal((await answer).body.error, 'playing'); late.ws.close();
 });

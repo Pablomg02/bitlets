@@ -3,7 +3,7 @@ import {
   Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, clamp, foundOf, isStorable, saleValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
 } from '@bitlets/shared';
-import type { Ending } from '../storage/accounts.ts';
+import type { Ending, Won } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 
@@ -47,7 +47,7 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 /** What a room needs from the rest of the server. */
 export interface RoomHost {
   /** Saves a finished life, and what goes to the inventory when it was uploaded, and returns what to tell the player. */
-  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string; unlocked?: Unlock[]; weapon?: { id: WeaponId; skin: WeaponSkin; sold: number }; ability?: { id: AbilityId; sold: number } };
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string; unlocked?: Unlock[]; weapon?: { id: WeaponId; skin: WeaponSkin; sold: number }; ability?: { id: AbilityId; sold: number }; won?: Won[] };
 }
 
 export class Room {
@@ -148,7 +148,7 @@ export class Room {
   /** Back on the island after being deleted. The caller has checked the weapon, the abilities and the tokens. */
   again(p: Player, spawn: SpawnOptions) {
     const b = p.bit; if (!b.gone) return;
-    b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
+    b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base);
     p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
     // The one of the life before may have a haul waiting under it.

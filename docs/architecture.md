@@ -62,7 +62,7 @@ not what is in them.
 |---|---|
 | Accounts, with everything about them | `INACTIVE_ACCOUNT_DAYS` without signing in, playing or coming back with an open session. A month more if the server has been stopped for over a week |
 | Sessions | A day after they expire, so that someone who is playing can finish and still close them |
-| Previous names, previous recovery codes, protected weapons | They expire. A name that the host took away, 30 days after its owner has read about it |
+| Previous names, previous recovery codes, progress in weekly and monthly challenges | They expire. A name that the host took away, 30 days after its owner has read about it |
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
@@ -156,6 +156,10 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - One life at a time per account: opening a second tab moves the match there.
 - What is stored (`stored`), a weapon or an ability, leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
   So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
+- Weekly and monthly challenges (`packages/shared/src/challenges.ts`) are drawn from the date alone, so there is nothing to schedule and the browser of a guest
+  can show them too. `challenges` keeps how far each account is and what it won, until the week or the month ends.
+- A row of `stored` whose `until` has not come is protected: it stays there when the match starts and nothing comes back. After that it is a row like the rest,
+  without any job having to change it.
 - What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.

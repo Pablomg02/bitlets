@@ -1,0 +1,86 @@
+/**
+ * Challenges with a deadline: three every week and two every month, with a reward each. Both are drawn from the date alone, so every server has the same ones without
+ * asking anybody. What they give is known before starting: chance decides which challenge comes out, never what someone gets for doing it.
+ */
+import { ABILITIES, isBase, rarityOf, type AbilityId, type BaseWeapon, type Rarity, type WeaponId, type WeaponSkin } from './content.ts';
+import { Rng } from './math.ts';
+import type { Stat, Stats } from './unlocks.ts';
+
+const DAY = 86_400_000;
+/** A skin of a basic weapon is for ever. The rest is protected for PROTECTED_DAYS, and then can be lost like anything else. */
+export type Reward = `skin:${BaseWeapon}:${WeaponSkin}` | `weapon:${WeaponId}:${WeaponSkin}` | `ability:${AbilityId}`;
+export type Span = 'week' | 'month';
+export type TimedStat = Stat | 'uploads' | 'tokens_uploaded';
+/** An upload only counts for a challenge when it takes home at least this much more than what was brought in. */
+export const LEAST_HAUL = 50;
+interface Asked { stat: TimedStat; goal: number }
+export interface TimedChallenge extends Asked { id: TimedId; span: Span; /** The first moment in which it no longer counts. */ ends: number; reward: Reward; /** For whoever already has the skin. */ instead: Reward | null }
+
+/** Each group fills one place, so the challenges of a week always ask for different ways to play. None needs playing every day. */
+const WEEKLY = [
+  { w_kills: { stat: 'kills', goal: 12 }, w_pistol: { stat: 'kills_pistol', goal: 6 }, w_knife: { stat: 'kills_knife', goal: 8 }, w_shotgun: { stat: 'kills_shotgun', goal: 6 }, w_rifle: { stat: 'kills_rifle', goal: 6 } },
+  { w_leaks: { stat: 'bug_leak', goal: 100 }, w_daemons: { stat: 'bug_daemon', goal: 50 }, w_firewall: { stat: 'bug_firewall', goal: 1 }, w_goose: { stat: 'bug_goose', goal: 1 }, w_haul: { stat: 'best_upload', goal: 300 } },
+  { w_metres: { stat: 'metres', goal: 2000 }, w_pacts: { stat: 'pacts', goal: 2 }, w_seconds: { stat: 'seconds', goal: 3600 }, w_uploads: { stat: 'uploads', goal: 4 }, w_tokens: { stat: 'tokens_uploaded', goal: 800 } },
+] as const satisfies Record<string, Asked>[];
+const MONTHLY = [
+  { m_kills: { stat: 'kills', goal: 60 }, m_raygun: { stat: 'kills_raygun', goal: 12 }, m_firewall: { stat: 'bug_firewall', goal: 4 }, m_goose: { stat: 'bug_goose', goal: 4 } },
+  { m_metres: { stat: 'metres', goal: 10_000 }, m_pacts: { stat: 'pacts', goal: 8 }, m_seconds: { stat: 'seconds', goal: 5 * 3600 }, m_haul: { stat: 'best_upload', goal: 1000 }, m_tokens: { stat: 'tokens_uploaded', goal: 5000 } },
+] as const satisfies Record<string, Asked>[];
+type Keys<T> = T extends unknown ? keyof T : never;
+export type TimedId = Keys<(typeof WEEKLY)[number]> | Keys<(typeof MONTHLY)[number]>;
+export const POOLS = { week: WEEKLY, month: MONTHLY } as const;
+export const TIMED: Readonly<Record<TimedId, Asked>> = Object.assign({}, ...WEEKLY, ...MONTHLY);
+
+/** One list for each place, from the easiest to come by to the hardest. */
+export const REWARDS: Readonly<Record<Span, readonly (readonly Reward[])[]>> = {
+  week: [
+    ['skin:pistol:mint', 'skin:pistol:sunset', 'skin:pistol:glitch', 'skin:knife:mint', 'skin:knife:sunset', 'skin:knife:glitch'],
+    ['weapon:shotgun:mint', 'weapon:shotgun:sunset', 'weapon:shotgun:glitch'],
+    ['weapon:rifle:mint', 'ability:repair', 'weapon:rifle:sunset', 'weapon:rifle:glitch'],
+  ],
+  month: [
+    ['weapon:raygun:mint', 'ability:blades', 'weapon:raygun:sunset', 'weapon:raygun:glitch'],
+    ['weapon:raygun:firewall', 'ability:meteors', 'weapon:raygun:goose', 'ability:helper'],
+  ],
+};
+
+/* ---------- What a reward is ---------- */
+export type RewardParts = { kind: 'skin'; weapon: BaseWeapon; skin: WeaponSkin } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId };
+export function partsOf(r: Reward): RewardParts {
+  const [kind, id, skin] = r.split(':') as [string, string, WeaponSkin];
+  return kind === 'ability' ? { kind, ability: id as AbilityId } : kind === 'skin' ? { kind, weapon: id as BaseWeapon, skin } : { kind: 'weapon', weapon: id as WeaponId, skin };
+}
+export const rewardRarity = (r: Reward): Rarity => { const p = partsOf(r); return p.kind === 'ability' ? ABILITIES[p.ability].rarity : rarityOf(p.weapon, p.skin); };
+/** Whether someone may start with this skin on a basic weapon. The one it comes with is always there. */
+export const hasSkin = (w: WeaponId, skin: unknown, owned: ReadonlySet<string>): skin is WeaponSkin => skin === 'stock' || (isBase(w) && typeof skin === 'string' && owned.has(`skin:${w}:${skin}`));
+
+/* ---------- The draw ---------- */
+const shuffled = (n: number, seed: number) => { const { next } = new Rng(seed), list = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [list[i], list[j]] = [list[j]!, list[i]!]; } return list; };
+/**
+ * Which of `n` things comes out in a turn. They are dealt like cards: all come out once before any comes out again, and never the same twice in a row, not even when
+ * the deck is shuffled again. `n` has to be at least three.
+ */
+export function dealt(n: number, turn: number, seed: number): number {
+  const round = Math.floor(turn / n), of = (r: number) => shuffled(n, Math.imul(seed, 7919) + Math.imul(r, 104_729)), deck = of(round);
+  // Only the first two change places, so the last one of every deck is known without looking at the ones before.
+  if (deck[0] === of(round - 1)[n - 1]) [deck[0], deck[1]] = [deck[1]!, deck[0]!];
+  return deck[turn - round * n]!;
+}
+/** The first day of 1970 was a Thursday: weeks start on Mondays, at midnight UTC. */
+const weekOf = (now: number) => Math.floor((now / DAY + 3) / 7), monthOf = (now: number) => { const d = new Date(now); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+
+export function activeChallenges(now: number): TimedChallenge[] {
+  // Whoever has the skin gets a shotgun, but not the one that another challenge of the week already gives.
+  const shotguns = REWARDS.week[1]!, other = (skin: WeaponSkin, given: Reward) => shotguns.find((r) => r !== given && r.endsWith(`:${skin}`)) ?? shotguns.find((r) => r !== given)!;
+  const draw = (span: Span, turn: number, ends: number) => POOLS[span].map((group, i): TimedChallenge => {
+    const ids = Object.keys(group) as TimedId[], id = ids[dealt(ids.length, turn, i + (span === 'week' ? 1 : 11))]!, prize = (place: number) => { const list = REWARDS[span][place]!; return list[dealt(list.length, turn, place + (span === 'week' ? 21 : 31))]!; }, reward = prize(i), p = partsOf(reward);
+    return { id, span, ends, ...TIMED[id], reward, instead: p.kind === 'skin' ? other(p.skin, prize(1)) : null };
+  });
+  const week = weekOf(now), month = monthOf(now);
+  return [...draw('week', week, ((week + 1) * 7 - 3) * DAY), ...draw('month', month, Date.UTC(Math.floor((month + 1) / 12), (month + 1) % 12))];
+}
+/** What doing it gives to someone: another thing when they already have the skin. */
+export const rewardFor = (c: TimedChallenge, owned: ReadonlySet<string>): Reward => (c.instead && owned.has(c.reward) ? c.instead : c.reward);
+
+/** What a life adds to a challenge that had `before`. The best haul is not a sum. */
+export const advance = (stat: TimedStat, before: number, life: Stats) => { const n = Math.max(0, Math.floor(life[stat] ?? 0)); return stat === 'best_upload' ? Math.max(before, n) : before + n; };
