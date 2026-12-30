@@ -69,6 +69,7 @@ export class Synth {
     };
   }
   low() { return this.svf((l) => l); }
+  high() { return this.svf((_, __, h) => h); }
   band() { return this.svf((_, b) => b); }
 
   /** A struck object: each partial rings and dies on its own. */

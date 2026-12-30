@@ -20,6 +20,9 @@ export function steer(sim: Sim, e: { x: number; y: number; r: number }, dir: num
   return dir;
 }
 
+/** Nobody can fight what it cannot see. */
+const hidden = (o: Bit | Bug) => o.kind === 'bit' && o.cloak > 0;
+
 export function think(sim: Sim, b: Bit, brain: Brain, dt: number) {
   brain.wait -= dt; brain.foeFor -= dt;
   if (brain.wait <= 0) { brain.wait = sim.rng.range(0.25, 0.5); plan(sim, b, brain); }
@@ -30,7 +33,7 @@ export function think(sim: Sim, b: Bit, brain: Brain, dt: number) {
 function plan(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, tier = WEAPONS[b.weapon.id].tier, boss = b.boss;
   const far = (o: { x: number; y: number }) => Math.hypot(o.x - b.x, o.y - b.y);
-  if (brain.foeFor <= 0 || (brain.foe && (brain.foe.gone || far(brain.foe) > 700))) brain.foe = null;
+  if (brain.foeFor <= 0 || (brain.foe && (brain.foe.gone || hidden(brain.foe) || far(brain.foe) > 700))) brain.foe = null;
   if (rng.chance(0.25)) brain.side = brain.side === 1 ? -1 : 1;
   brain.detour = null;
   // Tempting: a rich boss who is about to fall.
@@ -80,7 +83,7 @@ function shop(sim: Sim, b: Bit, brain: Brain) {
 }
 
 function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
-  const w = WEAPONS[b.weapon.id], t = brain.target && !brain.target.gone ? brain.target : null, turn = (to: number, k: number) => { const d = angleTo(b.a, to); b.a += d * Math.min(1, k * dt); return Math.abs(d); };
+  const w = WEAPONS[b.weapon.id], t = brain.target && !brain.target.gone && !hidden(brain.target) ? brain.target : null, turn = (to: number, k: number) => { const d = angleTo(b.a, to); b.a += d * Math.min(1, k * dt); return Math.abs(d); };
   let dir: number, speed = 0.72;
   b.firing = false;
   if (t && !brain.fleeing) {
