@@ -1,6 +1,6 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Days without use after which an account is deleted. */ inactiveDays: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];

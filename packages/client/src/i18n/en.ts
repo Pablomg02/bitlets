@@ -10,12 +10,12 @@ export const en = {
   protectedDays: 'protected, {n} days left', protectedDay: 'protected, last day',
   shape: 'Body', color: 'Colour', eyes: 'Eyes', hat: 'Skin', close: 'Close', back: 'Back',
   camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', quality: 'Picture quality', qualities: { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' }, sound: 'Sound', music: 'Music', soundLow: 'Low', soundMedium: 'Medium', soundHigh: 'High', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
-  privacy: 'Privacy', source: 'Source code',
+  privacy: 'Privacy', terms: 'Terms', legalNotice: 'Legal notice', source: 'Source code', optionsKept: 'These options are kept in this browser.',
 
   signIn: 'Sign in', signUp: 'Create account', password: 'Password', copy: 'Copy',
   account: {
     signOut: 'Sign out', noAccount: 'I have no account', haveAccount: 'I already have an account', forgot: 'I forgot my password',
-    why: 'Keep your tokens, statistics and collection. As a guest you lose everything when you leave. No email needed.', unused: 'An account nobody uses for {time} is deleted.', claimTitle: 'Keep your {n} tokens',
+    why: 'Keep your tokens, statistics and collection. As a guest you lose everything when you leave. No email needed.', unused: 'An account nobody uses for {time} is deleted.', age: 'You have to be at least {n}, or have permission from your mother, father or guardian.', accept: 'By creating the account you accept the {terms}.', keptBy: '{operator} keeps your data, only for the game. You can download it or delete it whenever you like.', keptHere: 'Your data is kept only for the game. You can download it or delete it whenever you like.', claimTitle: 'Keep your {n} tokens',
     passwordHelp: 'At least 10 characters', newPassword: 'New password', show: 'Show', hide: 'Hide',
     appCode: 'Code from the app', backupCode: 'Backup code', backupCodes: 'Backup codes', useBackup: 'Use a backup code', useApp: 'Use the app',
     secondTitle: 'One more step', secondText: 'Type the code your authenticator app shows right now.', secondBackup: 'Type one of the backup codes you saved. Each one works once.', backupSpent: 'You used up a backup code. Codes left: {n}.', paused: 'Too many wrong codes. The app will work again {when}. Meanwhile, a backup code does.',

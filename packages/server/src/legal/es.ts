@@ -1,7 +1,7 @@
 import { list, rows } from './html.ts';
 import type { Facts, LegalTexts } from './index.ts';
 
-const age = (f: Facts) => `Para crear una cuenta hay que tener ${f.minimumAge} años, o el permiso de tu madre, tu padre o tu tutor.${f.signup ? '' : ' Ahora mismo este servidor no admite cuentas nuevas.'}`;
+const age = (f: Facts) => `Para crear una cuenta hay que tener al menos ${f.minimumAge} años, o el permiso de tu madre, tu padre o tu tutor.${f.signup ? '' : ' Ahora mismo este servidor no admite cuentas nuevas.'}`;
 const operator = (f: Facts) => (f.operator ? `<b>${f.operator}</b>` : 'quien lleva el servidor');
 
 export const es: LegalTexts = {
@@ -9,47 +9,43 @@ export const es: LegalTexts = {
 
   privacy: (f) => `<h1>Privacidad</h1>
 ${list([
-    'Puedes jugar sin cuenta. Al salir no queda guardado nada con tu nombre.',
-    'Con una cuenta guardamos el nombre que elijas, tu contraseña de forma que nadie puede leerla y lo que consigues jugando.',
-    'No pedimos correo, no hay anuncios ni rastreadores y no vendemos datos.',
-    'Tu nombre lo ven los demás. No uses el de verdad.',
-    'Puedes descargar o borrar todo cuando quieras, en <b>Cuenta</b>.',
+    'Puedes jugar sin cuenta. Al salir no queda nada con tu nombre.',
+    'Con una cuenta guardamos tu nombre, tu progreso y tu contraseña, de forma que nadie puede leerla.',
+    'Ni correo, ni anuncios, ni rastreadores. No vendemos datos.',
+    'Los demás ven tu nombre: no uses el de verdad.',
+    'En <b>Cuenta</b> puedes descargar o borrar todo.',
   ])}
 <h2>Quién responde de tus datos</h2>
-${f.operator && f.contact ? `<p><b>${f.operator}</b> lleva este servidor y decide sobre tus datos. Para lo que necesites, escribe a ${f.contact}. Cada servidor de Bitlets va por su cuenta: lo que guarda este no llega a ningún otro.</p>`
+${f.operator && f.contact ? `<p><b>${f.operator}</b> lleva este servidor y decide sobre tus datos. Escríbele a ${f.contact}. Lo que guarda este servidor no llega a ningún otro.</p>`
     : `<p class="missing">${f.operator ? `<b>${f.operator}</b> lleva este servidor, pero no ha dicho cómo escribirle` : f.contact ? `Quien lleva este servidor no ha dicho cómo se llama. Su contacto es ${f.contact}` : 'Quien lleva este servidor no ha dicho cómo se llama ni cómo escribirle'}. La ley le pide las dos cosas. Mientras falten, es mejor que no crees una cuenta aquí.</p>`}
 <h2>Qué guardamos, para qué y hasta cuándo</h2>
 ${rows([
-    ['Tu cuenta', `Nombre, aspecto, contraseña, código de recuperación y cuándo la creaste y la usaste por última vez. También tus tokens, armas, colección y estadísticas. Es lo que hace falta para que sigas donde lo dejaste. Hasta que la borres o pases <b>${f.inactive}</b> sin usarla.`],
-    ['Tus sesiones', 'Navegador y sistema, como Firefox en Linux, cuándo entraste y la última vez que la usaste. Así puedes ver si alguna no es tuya. Hasta que la cierres o pasen <b>60 días</b>.'],
-    ['Verificación en dos pasos', 'Si la activas, la clave de tu aplicación, cifrada, y tus códigos de reserva. Hasta que la desactives.'],
-    ['Cambios recientes', 'Tu nombre anterior, <b>30 días</b>, para que nadie se haga pasar por ti. Tu código de recuperación anterior, <b>7 días</b>, por si lo cambió un intruso. Los avisos de seguridad, hasta que los cierres.'],
-    ['Tu dirección IP', 'Solo en la memoria del servidor y <b>unas horas</b> como mucho, para frenar a quien prueba contraseñas o intenta saturarlo.'],
-    ['Las partidas', 'En la memoria mientras duran. Nadie las graba. Si juegas sin cuenta y subes tokens, te esperan <b>15 minutos</b> por si creas una.'],
-    ['Contadores', `Totales de cada día para equilibrar el juego: qué armas se usan, por dónde se mueve la gente. No llevan nombres, aunque si un día juega una sola persona son los suyos. <b>${f.telemetry}</b>.`],
-    ['Copias de seguridad', f.noBackups ? 'No se hacen: si el servidor se estropea, las cuentas se pierden.' : `De las cuentas, por si algo se rompe. Lo que borres sigue en ellas hasta que caducan: ${f.backups ? `<b>${f.backups}</b>` : 'quien lleva el servidor no ha dicho cuándo'}.`],
-    ['Registros', f.noLogs ? 'Ninguno guarda tu dirección IP.' : `El programa que recibe las conexiones puede anotar tu dirección IP, para encontrar fallos y ataques. ${f.logs ? `<b>${f.logs}</b>` : 'Quien lleva el servidor no ha dicho cuánto tiempo'}.`],
+    ['Tu cuenta', `Nombre, contraseña, código de recuperación, aspecto, tokens, armas, estadísticas y colección, y cuándo la creaste y la usaste por última vez. Para que sigas donde lo dejaste. Hasta que la borres o pases <b>${f.inactive}</b> sin usarla.`],
+    ['Tus sesiones', 'Navegador y sistema, como Firefox en Linux, y cuándo entraste y la usaste por última vez. Para que veas si alguna no es tuya. Hasta que la cierres, o <b>60 días</b>.'],
+    ['Su protección', 'Con la verificación en dos pasos, la clave de tu aplicación, cifrada, y tus códigos de reserva, hasta que la desactives. Tu código de recuperación anterior, <b>7 días</b>. Tu nombre anterior, <b>30 días</b>. Los avisos de seguridad, hasta que los cierres.'],
+    ['Tu dirección IP', 'Para frenar a quien prueba contraseñas o satura el servidor. Solo en memoria, mientras juegas y <b>una hora</b> más como mucho.'],
+    ['Las partidas', 'En la memoria mientras duran; nadie las graba. Los tokens que subas sin cuenta te esperan <b>15 minutos</b> por si creas una.'],
+    ['Contadores', `Totales de cada día sin nombres, para equilibrar el juego: qué armas se usan, por dónde va la gente. Si un día juega una sola persona, son los suyos. Se guardan <b>${f.telemetry}</b>.`],
+    ['Copias de seguridad', f.noBackups ? 'No hay: si el servidor se estropea, las cuentas se pierden.' : `De las cuentas, por si algo se rompe. Lo que borras sigue en ellas ${f.backups ? `<b>${f.backups}</b>` : 'un tiempo que quien lleva el servidor no ha dicho'}.`],
+    ['Registros', f.noLogs ? 'Ninguno guarda tu dirección IP.' : `El programa que recibe las conexiones puede anotar tu dirección IP para encontrar fallos. ${f.logs ? `Se guardan <b>${f.logs}</b>` : 'Quien lleva el servidor no ha dicho cuánto tiempo'}.`],
   ])}
 ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda algo más, tiene que decírtelo quien lo lleva.</p>' : ''}
 <h2>Por qué nos lo permite la ley</h2>
-<p>Lo de tu cuenta, porque sin ello no podemos darte lo que pides al crearla (artículo 6.1.b del RGPD, la ley europea de datos). El resto, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, tener una clasificación, equilibrar el juego y no perder datos.</p>
+<p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, la clasificación, un juego equilibrado y no perder datos.</p>
 <h2>Quién más los ve</h2>
-<p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 que más tienen. No damos datos a nadie más, salvo que una ley nos obligue.</p>
-<p>${where(f)}</p>
+<p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros. Nadie más recibe nada, salvo que una ley obligue. ${where(f)}</p>
 <h2>Qué queda en tu navegador</h2>
-<p>Si entras en una cuenta, la cookie <code>bitlets_session</code>, para no pedirte la contraseña cada vez. Dura 60 días o hasta que cierres sesión. Cuando cambias algo en el menú, <code>bitlets</code>: tus opciones, tu nombre de invitado y tu aspecto, hasta que borres los datos de esta web. No sirven para seguirte, así que no hay ningún aviso que aceptar.</p>
+<p>Si inicias sesión, la cookie <code>bitlets_session</code> te mantiene dentro 60 días o hasta que salgas. Si cambias algo en el menú, <code>bitlets</code> guarda tus opciones, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. No sirven para seguirte, y por eso no hay aviso de cookies.</p>
 <h2>Tus derechos y dónde usarlos</h2>
 ${rows([
-    ['Ver y llevarte tus datos', '<b>Cuenta</b>, Tus datos, <b>Descargar</b>. Está todo menos las claves que protegen tu cuenta.'],
+    ['Ver y llevarte tus datos', '<b>Cuenta</b>, Tus datos, <b>Descargar</b>. Todo menos las claves que protegen la cuenta.'],
     ['Corregirlos', '<b>Cuenta</b>, Nombre, <b>Cambiar</b>. El aspecto, en <b>Tu bit</b>.'],
     ['Borrar lo jugado', '<b>Cuenta</b>, Estadísticas y colección, <b>Poner a cero</b>.'],
-    ['Borrarlo todo', '<b>Cuenta</b>, Borrar cuenta, <b>Borrar</b>. Es al momento y para siempre.'],
-    ['Oponerte o limitarlos', `Puedes pedir que dejemos de usar algo, por ejemplo tu nombre en la clasificación. ${f.contact ? `Escribe a ${f.contact}` : 'Para eso hace falta un contacto, y este servidor no lo da'}.`],
-    ['Reclamar', 'Ante la autoridad de protección de datos de tu país. En España es la <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">Las demás de Europa</a>.'],
+    ['Borrarlo todo', '<b>Cuenta</b>, Borrar cuenta, <b>Borrar</b>. Al momento y para siempre.'],
+    ['Oponerte o limitarlos', f.contact ? `Escribe a ${f.contact} para que dejemos de usar algo, como tu nombre en la clasificación.` : 'Hace falta un contacto, y este servidor no lo da.'],
+    ['Reclamar', 'Ante la autoridad de protección de datos de tu país. En España, la <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">Otras de Europa</a>.'],
   ])}
-<p>Es gratis y la respuesta llega en un mes como mucho. Nunca te pediremos la contraseña ni tus códigos.</p>
-<h2>Edad</h2>
-<p>${age(f)}</p>`,
+<p>Es gratis y tarda un mes como mucho. Nadie te pedirá la contraseña ni los códigos.</p>`,
 
   terms: (f) => `<h1>Condiciones de uso</h1>
 <p>Son las reglas de <b>${f.server}</b>. Al jugar aquí las aceptas. Otros servidores de Bitlets pueden tener otras.</p>

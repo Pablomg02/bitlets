@@ -1,7 +1,7 @@
 import { list, rows } from './html.ts';
 import type { Facts, LegalTexts } from './index.ts';
 
-const age = (f: Facts) => `To create an account you have to be ${f.minimumAge}, or have permission from your mother, father or guardian.${f.signup ? '' : ' Right now this server does not take new accounts.'}`;
+const age = (f: Facts) => `To create an account you have to be at least ${f.minimumAge}, or have permission from your mother, father or guardian.${f.signup ? '' : ' Right now this server does not take new accounts.'}`;
 const operator = (f: Facts) => (f.operator ? `<b>${f.operator}</b>` : 'whoever runs the server');
 
 export const en: LegalTexts = {
@@ -10,53 +10,49 @@ export const en: LegalTexts = {
   privacy: (f) => `<h1>Privacy</h1>
 ${list([
     'You can play without an account. Nothing with your name stays when you leave.',
-    'With an account we keep the name you choose, your password in a form nobody can read and what you earn by playing.',
-    'We ask for no email, there are no ads or trackers, and we sell no data.',
-    'Other people see your name. Do not use your real one.',
-    'You can download or delete everything whenever you like, in <b>Account</b>.',
+    'With an account we keep your name, your progress and your password, in a form nobody can read.',
+    'No email, no ads, no trackers. We sell no data.',
+    'Others see your name: do not use your real one.',
+    'In <b>Account</b> you can download or delete everything.',
   ])}
 <h2>Who answers for your data</h2>
-${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decides about your data. For anything you need, write to ${f.contact}. Every Bitlets server is on its own: what this one keeps goes to no other.</p>`
+${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decides about your data. Write to ${f.contact}. What this server keeps goes to no other.</p>`
     : `<p class="missing">${f.operator ? `<b>${f.operator}</b> runs this server, but has not said how to write to them` : f.contact ? `Whoever runs this server has not said their name. Their contact is ${f.contact}` : 'Whoever runs this server has not said their name or how to write to them'}. The law asks for both. While they are missing, you had better not create an account here.</p>`}
 <h2>What we keep, why, and for how long</h2>
 ${rows([
-    ['Your account', `Name, look, password, recovery code, and when you created it and last used it. Also your tokens, weapons, collection and statistics. It is what it takes for you to carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it.`],
-    ['Your sessions', 'Browser and system, such as Firefox on Linux, when you signed in and when you last used it. That way you can see if one is not yours. Until you close it or <b>60 days</b> pass.'],
-    ['Two-step verification', 'If you turn it on, the key of your app, encrypted, and your backup codes. Until you turn it off.'],
-    ['Recent changes', 'Your previous name, <b>30 days</b>, so nobody can pass for you. Your previous recovery code, <b>7 days</b>, in case an intruder changed it. Security notices, until you close them.'],
-    ['Your IP address', 'Only in the memory of the server and for <b>a few hours</b> at most, to slow down anyone who tries passwords or floods it.'],
-    ['Matches', 'In memory while they last. Nobody records them. If you play without an account and upload tokens, they wait <b>15 minutes</b> in case you create one.'],
-    ['Counters', `Totals for each day, to balance the game: which weapons are used, where people go. They carry no names, though if only one person plays that day they are theirs. <b>${f.telemetry}</b>.`],
-    ['Backups', f.noBackups ? 'There are none: if the server breaks, the accounts are lost.' : `Of the accounts, in case something breaks. What you delete stays in them until they expire: ${f.backups ? `<b>${f.backups}</b>` : 'whoever runs the server has not said when'}.`],
-    ['Logs', f.noLogs ? 'None of them keeps your IP address.' : `The program that takes the connections may write down your IP address, to find faults and attacks. ${f.logs ? `<b>${f.logs}</b>` : 'Whoever runs the server has not said for how long'}.`],
+    ['Your account', `Name, password, recovery code, look, tokens, weapons, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it.`],
+    ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>60 days</b>.'],
+    ['Its protection', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b>. Security notices, until you close them.'],
+    ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
+    ['Matches', 'In memory while they last; nobody records them. Tokens uploaded without an account wait <b>15 minutes</b> for you to create one.'],
+    ['Counters', `Daily totals without names, to balance the game: which weapons are used, where people go. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>.`],
+    ['Backups', f.noBackups ? 'There are none: if the server breaks, the accounts are lost.' : `Of the accounts, in case something breaks. What you delete stays in them for ${f.backups ? `<b>${f.backups}</b>` : 'a time that whoever runs the server has not said'}.`],
+    ['Logs', f.noLogs ? 'None of them keeps your IP address.' : `The program that takes the connections may note your IP address to find faults. ${f.logs ? `They are kept for <b>${f.logs}</b>` : 'Whoever runs the server has not said for how long'}.`],
   ])}
 ${f.changed ? '<p>This server uses a changed version of the game. If it keeps anything else, whoever runs it has to tell you.</p>' : ''}
 <h2>Why the law lets us</h2>
-<p>What belongs to your account, because without it we cannot give you what you ask for when you create it (article 6.1.b of the GDPR, the European data law). The rest, for a legitimate interest (6.1.f): protecting the accounts and the server, having a ranking, balancing the game and not losing data.</p>
+<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game and not losing data.</p>
 <h2>Who else sees it</h2>
-<p>In a match, others see your name and your look. The ranking shows anyone the name and tokens of the 20 who have most. We give data to nobody else, unless a law makes us.</p>
-<p>${where(f)}</p>
+<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20. Nobody else gets anything unless a law requires it. ${where(f)}</p>
 <h2>What stays in your browser</h2>
-<p>If you sign in to an account, the cookie <code>bitlets_session</code>, so we do not ask for your password every time. It lasts 60 days or until you sign out. When you change something in the menu, <code>bitlets</code>: your options, your guest name and your look, until you clear the data of this site. Neither is used to follow you, so there is no notice to accept.</p>
+<p>If you sign in, the cookie <code>bitlets_session</code> keeps you in for 60 days or until you sign out. If you change something in the menu, <code>bitlets</code> keeps your options, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
 ${rows([
-    ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. It has everything except the keys that protect your account.'],
+    ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect the account.'],
     ['Correct it', '<b>Account</b>, Name, <b>Change</b>. Your look, in <b>Your bit</b>.'],
     ['Delete what you played', '<b>Account</b>, Statistics and collection, <b>Start over</b>.'],
-    ['Delete everything', '<b>Account</b>, Delete account, <b>Delete</b>. It is immediate and for good.'],
-    ['Object or limit it', `You can ask us to stop using something, such as your name in the ranking. ${f.contact ? `Write to ${f.contact}` : 'That takes a contact, and this server gives none'}.`],
-    ['Complain', 'To the data protection authority of your country. In Spain it is the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">The others in Europe</a>.'],
+    ['Delete everything', '<b>Account</b>, Delete account, <b>Delete</b>. At once and for good.'],
+    ['Object or limit it', f.contact ? `Write to ${f.contact} for us to stop using something, such as your name in the ranking.` : 'It takes a contact, and this server gives none.'],
+    ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">Others in Europe</a>.'],
   ])}
-<p>It is free and the answer takes a month at most. We will never ask for your password or your codes.</p>
-<h2>Age</h2>
-<p>${age(f)}</p>`,
+<p>It is free and takes a month at most. Nobody will ask for your password or your codes.</p>`,
 
   terms: (f) => `<h1>Terms of use</h1>
 <p>These are the rules of <b>${f.server}</b>. By playing here you accept them. Other Bitlets servers may have others.</p>
 <h2>Who can play</h2>
 <p>Without an account, anyone. ${age(f)}</p>
 <h2>Names</h2>
-<p>Choose one you could say in class. Names that insult or attack someone, sexual ones, those that pass for another person and those that give away anyone's personal details are not allowed. ${f.contact ? `If you see one, write to ${f.contact} and say which.` : ''}</p>
+<p>Choose one you could say in class. Names that insult or attack someone, sexual ones, those that pass for another person and those that give away anyone’s personal details are not allowed. ${f.contact ? `If you see one, write to ${f.contact} and say which.` : ''}</p>
 <h2>Fair play</h2>
 ${list([
     'Tricking and betraying other bits is allowed. That is what the game is about.',

@@ -1,6 +1,6 @@
 import { days, fill, number, t } from '../../i18n/index.ts';
 import { api } from '../../net/api.ts';
-import { h } from '../dom.ts';
+import { h, legal } from '../dom.ts';
 import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
@@ -40,10 +40,11 @@ export function waiting(a: AccountForms): HTMLElement[] {
 }
 
 export function signUp(a: AccountForms): HTMLElement[] {
-  const x = t(), y = x.account, v = a.typed, { claim } = a.session;
+  const x = t(), y = x.account, v = a.typed, { claim, info } = a.session, [before, after] = y.accept.split('{terms}');
   return form(a, {
     title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password)], button: x.signUp,
-    note: h('p', { class: 'note' }, a.session.info?.inactiveDays ? `${fill(y.unused, { time: days(a.session.info.inactiveDays) })} ` : null, h('a', { href: '/legal/privacy', target: '_blank', rel: 'noopener' }, x.privacy)),
+    note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
+      h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
     submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
