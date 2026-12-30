@@ -106,7 +106,7 @@ test('sending inputs faster than time passes does not make anyone faster', async
 });
 
 test('tokens brought in are taken from the account, and uploading brings them back with the haul', async () => {
-  const a = await signUp(), id = server.accounts.session(a.cookie.split('=')[1]!)!;
+  const a = await signUp(), id = server.accounts.session(a.cookie.split('=')[1]!)!.account;
   const poor = new Client(a.cookie), pw = await poor.join({ entry: 250 });
   assert.equal(playerOf(pw).p.bit.tokens, 0, 'cannot bring what it does not have');
   poor.send({ t: 'leave' }); await poor.closed;
@@ -194,8 +194,8 @@ test('deleting an account never leaves someone else paying for it', async () => 
   const a = await signUp(), c = new Client(a.cookie); await new Promise((ok) => c.ws.once('open', ok));
   const gone = api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie); c.send({ t: 'join', v: PROTOCOL, name: 'late', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 });
   await c.wait('welcome'); assert.equal((await gone).status, 409); c.send({ t: 'leave' }); await c.closed;
-  const id = server.accounts.session(a.cookie.split('=')[1]!)!, d = new Client(a.cookie); await new Promise((ok) => d.ws.once('open', ok));
-  assert.equal((await api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie)).status, 200); assert.ok(server.accounts.session((await signUp()).cookie.split('=')[1]!)! > id, 'numbers are not reused');
+  const id = server.accounts.session(a.cookie.split('=')[1]!)!.account, d = new Client(a.cookie); await new Promise((ok) => d.ws.once('open', ok));
+  assert.equal((await api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie)).status, 200); assert.ok(server.accounts.session((await signUp()).cookie.split('=')[1]!)!.account > id, 'numbers are not reused');
   d.send({ t: 'join', v: PROTOCOL, name: 'ghost', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 }); assert.equal((await d.wait('welcome')).guest, true); d.ws.close();
 });
 
@@ -207,20 +207,20 @@ test('a haul that arrives while the connection is down is not lost', async () =>
 });
 
 test('nothing counts after leaving', async () => {
-  const a = await signUp(), id = server.accounts.session(a.cookie.split('=')[1]!)!; server.accounts.refund(id, 600);
+  const a = await signUp(), id = server.accounts.session(a.cookie.split('=')[1]!)!.account; server.accounts.refund(id, 600);
   const c = new Client(a.cookie), w = await c.join(), { room } = calm(w); c.send({ t: 'leave' }); for (let i = 0; i < 5; i++) c.send({ t: 'again', entry: 500 }); await c.closed;
   assert.equal(server.accounts.profile(id)!.tokens, 600); assert.ok(![...room.players].some((p) => p.account === id));
 });
 
 test('idle compute is charged once, however often the profile is read', async () => {
   const { Accounts } = await import('../src/storage/accounts.ts'), { openDatabase } = await import('../src/storage/database.ts');
-  let now = 0; const DAY = 86_400_000, acc = new Accounts(openDatabase(':memory:'), () => now), r = await acc.signUp('saver', 'correct horse', {}); assert.ok(typeof r === 'object');
-  acc.refund(r.id, 11_000); now = 3 * DAY;
-  assert.equal(acc.profile(r.id)!.idle, 199); assert.equal(acc.profile(r.id)!.idle, 0); assert.equal(acc.profile(r.id)!.tokens, 10_801);
-  const v = await acc.signUp('careless', 'correct horse', {}); assert.ok(typeof v === 'object'); acc.refund(v.id, 11_000); const start = now; now += 30 * DAY;
-  acc.record(v.id, { life: { seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'left', tokens: 0 }); assert.equal(acc.profile(v.id)!.tokens, 8_472, 'playing without looking at the profile does not skip it'); now = start;
-  now = 900 * DAY; assert.equal(acc.profile(r.id)!.tokens, 8_000, 'never more than 30% of what is over 1000');
-  assert.ok(acc.bring(r.id, 500)); assert.equal(acc.profile(r.id)!.tokens, 7_500);
+  let now = 0; const DAY = 86_400_000, browser = { device: null, session: null }, acc = new Accounts(openDatabase(':memory:'), () => now), r = await acc.signUp('saver', 'correct horse', {}, browser); assert.ok(typeof r === 'object');
+  acc.refund(r.account, 11_000); now = 3 * DAY;
+  assert.equal(acc.profile(r.account)!.idle, 199); assert.equal(acc.profile(r.account)!.idle, 0); assert.equal(acc.profile(r.account)!.tokens, 10_801);
+  const v = await acc.signUp('careless', 'correct horse', {}, browser); assert.ok(typeof v === 'object'); acc.refund(v.account, 11_000); const start = now; now += 30 * DAY;
+  acc.record(v.account, { life: { seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'left', tokens: 0 }); assert.equal(acc.profile(v.account)!.tokens, 8_472, 'playing without looking at the profile does not skip it'); now = start;
+  now = 900 * DAY; assert.equal(acc.profile(r.account)!.tokens, 8_000, 'never more than 30% of what is over 1000');
+  assert.ok(acc.bring(r.account, 500)); assert.equal(acc.profile(r.account)!.tokens, 7_500);
 });
 
 test('telemetry reaches the disk without names, and closing gives back what players carried', async () => {

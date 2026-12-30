@@ -7,16 +7,18 @@ import { addressOf, createHandler, sameOrigin, sessionOf } from './http.ts';
 import { Rooms } from './match/rooms.ts';
 import { Accounts } from './storage/accounts.ts';
 import { openDatabase } from './storage/database.ts';
+import { Vault, readKey } from './storage/vault.ts';
 import { Telemetry } from './telemetry/telemetry.ts';
 
 export interface RunningServer { port: number; rooms: Rooms; accounts: Accounts; telemetry: Telemetry; close(): Promise<void> }
 
-export async function startServer(config: Config): Promise<RunningServer> {
+/** `now` is the clock of the accounts and their limits, so tests can move it. Matches keep the real one. */
+export async function startServer(config: Config, now: () => number = Date.now): Promise<RunningServer> {
   getWorld();
-  const db = openDatabase(config.dataDir), accounts = new Accounts(db);
+  const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)));
   const telemetry = new Telemetry(config.dataDir, new URL(import.meta.url.endsWith('.ts') ? './telemetry/writer.ts' : './telemetry/writer.js', import.meta.url));
   accounts.onIdle = (n) => telemetry.flow('idle', n);
-  const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms));
+  const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms, now));
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
 
   http.on('upgrade', (req, socket, head) => {

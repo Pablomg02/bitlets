@@ -8,6 +8,7 @@ import {
 import type { Config } from '../config.ts';
 import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
 import { newToken, readable } from '../storage/passwords.ts';
+import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 import { Room, type Player, type RoomHost } from './room.ts';
 
@@ -25,6 +26,8 @@ export class Rooms implements RoomHost {
   private telemetry: Telemetry | null;
   private claims = new Map<string, { life: Life; tokens: number; expires: number }>();
   private connections = new Map<string, number>();
+  /** How to cut every connection opened with a session, by session. */
+  private cuts = new Map<string, Set<() => void>>();
   private timer: NodeJS.Timeout;
   private last = performance.now();
   private debt = 0;
@@ -111,7 +114,10 @@ export class Rooms implements RoomHost {
     };
   }
 
-  connect(ws: WebSocket, req: IncomingMessage, address: string, account: number | null) {
+  /** Ends the connections of sessions that have been closed. The bits stay for a while, as when any connection drops, so their owner can come back. */
+  disconnect(sessions: string[]) { for (const s of sessions) for (const cut of this.cuts.get(s) ?? []) cut(); }
+
+  connect(ws: WebSocket, req: IncomingMessage, address: string, session: Session | null) {
     // First of all: an error without a listener would take the whole server down.
     ws.on('error', () => ws.terminate());
     const refuse = (code: Refused) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'error', code } satisfies ServerMessage)); ws.close(4000); };
@@ -120,7 +126,12 @@ export class Rooms implements RoomHost {
     this.connections.set(address, open + 1);
     const code = new URL(req.url ?? '/', 'http://x').searchParams.get('room');
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, budget = MESSAGES_PER_SECOND, refill = Date.now();
+    let account = session?.account ?? null;
     const deadline = setTimeout(() => { if (!seat) refuse('bad_join'); }, JOIN_DEADLINE_MS);
+    const letGo = () => { if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws); };
+    // Letting go first: closing waits for the other side to agree, and until then it would keep the bit.
+    const cut = () => { letGo(); refuse('kicked'); }, cuts = session ? this.cuts.get(session.id) ?? new Set() : null;
+    if (session && cuts) this.cuts.set(session.id, cuts.add(cut));
 
     const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => {
       const entry = isEntry(wanted) && this.bring(player, wanted) ? wanted : 0;
@@ -154,7 +165,8 @@ export class Rooms implements RoomHost {
     };
     ws.on('message', (raw, binary) => {
       const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
-      if (this.closed) return;
+      // Messages still arrive while a connection is being closed. They no longer count.
+      if (this.closed || ws.readyState !== 1) return;
       if (binary || --budget < 0) { if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return; }
       let m: unknown; try { m = JSON.parse(String(raw)); } catch { return; }
       if (!m || typeof m !== 'object') return;
@@ -164,7 +176,8 @@ export class Rooms implements RoomHost {
     ws.on('close', () => {
       clearTimeout(deadline);
       const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
-      if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws);
+      cuts?.delete(cut); if (session && !cuts?.size) this.cuts.delete(session.id);
+      letGo();
     });
   }
 
