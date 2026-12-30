@@ -1,7 +1,7 @@
 name: CI
+# Manual on purpose: the repository has no Actions minutes to spare. Run `npm run check` locally before pushing.
 on:
-  push: { branches: [main] }
-  pull_request:
+  workflow_dispatch:
 permissions: { contents: read }
 jobs:
   check:

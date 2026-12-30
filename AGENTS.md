@@ -9,7 +9,8 @@ Read `docs/design.md` for the rules of the game and `docs/architecture.md` for h
 - Balance numbers live in `packages/shared/src/content.ts` and `economy.ts`. Never hard-code one elsewhere.
 - Anything the server says to a player is a message code plus parameters, translated in the client.
 - Simulation randomness goes through the room's seeded generator so tests can replay a match.
-- Check with `npm test` and `npm run typecheck` before you push.
+- Run `npm run check` before you push and paste the result in the pull request. GitHub Actions only runs by hand: do not add workflows
+  that start on push, on pull requests or on a schedule.
 
 ## Working in parallel
 

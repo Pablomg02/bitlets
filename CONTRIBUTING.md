@@ -2,8 +2,8 @@
 
 1. Pick an issue, or open one before a large change. Issues labelled `ready` do not depend on unmerged work.
 2. Branch from `main`: `feat/…`, `fix/…` or `docs/…`.
-3. Run `npm test` and `npm run typecheck`.
-4. Open a pull request that says what changes for the player and how you checked it.
+3. Run `npm run check`. Continuous integration only runs by hand, so nothing else will catch a mistake.
+4. Open a pull request that says what changes for the player and how you checked it, with the result of `npm run check`.
 
 ## Language
 

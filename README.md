@@ -28,6 +28,7 @@ npm run dev
 | `npm start` | Runs the build: client, API and matches on port 8080 |
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
+| `npm run check` | All of the above, before pushing |
 
 ## Layout
 
