@@ -158,6 +158,7 @@ authority, or a player.
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names | The provider | `TELEMETRY_DAYS` |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
+| Other messages | Look at a name, a mistake or a fault that somebody reports. No law makes you answer these | Legitimate interest, 6.1.f | Whoever writes: address and message | Your email provider | When it is settled, three years at most |
 
 **Security measures:** passwords with scrypt; app secrets encrypted with a key kept apart; HTTPS; optional two-step verification; limits on
 tries; no address in the database; data that only the user of the service can read; copies that are private and expire.
@@ -165,7 +166,8 @@ tries; no address in the database; data that only the user of the service can re
 ## When someone asks for their data
 
 You have **one month**, and two more if it is complicated and you say so within the first (GDPR, article 12.3). It is free. Keep the
-message and your answer: proving that you answered is up to you (LOPDGDD, article 12.4).
+message and your answer: proving that you answered is up to you (LOPDGDD, article 12.4). Delete them after three years at most, because the
+page promises it. The same goes for any other message.
 
 **1. Send them to the game first.** Whoever can sign in has it all under **Account**, and does not need to prove anything to you.
 

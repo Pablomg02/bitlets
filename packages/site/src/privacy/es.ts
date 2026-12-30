@@ -20,7 +20,7 @@ ${f.operator && f.contact ? `<p><strong>${f.operator}</strong> lleva la web y de
 <h2>Tus derechos</h2>
 <p><strong>Puedes oponerte</strong> en cualquier momento a que se usen tus datos, por motivos de tu situación particular.</p>
 <p>También puedes preguntar qué datos tuyos hay, pedir una copia, corregirlos, borrarlos o limitar su uso.${f.noLogs ? ' Como la web no apunta quién la visita, lo normal es que no haya nada.' : ''}</p>
-<p>Es gratis y la respuesta tarda un mes como mucho. Si es complicado puede tardar dos más, y se te avisará dentro del primero. Tu mensaje se guarda tres años como mucho, para contestarte y porque la ley pide poder demostrarlo (artículo 6.1.c).</p>
+<p>Es gratis y la respuesta tarda un mes como mucho. Si es complicado puede tardar dos más, y se te avisará dentro del primero. Tu mensaje se guarda tres años como mucho, para contestarte y porque la ley pide poder demostrarlo (artículo 6.1.c).${f.byEmail ? ' También pasa por el proveedor de correo de quien lleva la web.' : ''}</p>
 <p>Si algo no te convence, puedes reclamar ante la autoridad de protección de datos de tu país. En España es la <a href="https://www.aepd.es">AEPD</a>. Aquí están <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">las del resto de Europa</a>.</p>
 <h2>Si sales de aquí</h2>
 <p>El botón <strong>Jugar</strong> lleva al servidor del juego. Ese sí guarda datos, sobre todo si creas una cuenta, y los explica en <a href="${play}">su página de privacidad</a>.</p>
