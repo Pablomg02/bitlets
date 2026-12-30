@@ -90,12 +90,23 @@ Open `https://your-domain`. The certificate arrives a few seconds after the firs
 | Apply a change in the settings | `systemctl --user restart bitlets-pod bitlets` |
 | Stop everything | `systemctl --user stop bitlets-pod` |
 | See how many people are playing | `curl https://your-domain/healthz` |
+| See how [balanced](telemetry.md#the-balance-report) the matches are | `podman exec bitlets node packages/server/dist/reports/main.js` |
 
 When the game stops, everybody with an account keeps what they were carrying. Guests lose it, so prefer a quiet moment.
 
 The game may use up to 512 MB of memory and two processors. With the 320 players that fit by default, it took under 100 MB and less than
 half of one core of a laptop, and the proxy a little less. [Measure yours](architecture.md#load) before you raise `MAX_ROOMS`. The limits
 are in `bitlets.container`.
+
+The game writes no names or addresses of players in its logs, and the proxy leaves addresses and browsers out of the failures it notes
+down. The computer deletes logs by size and not by age, so they may stay for years, until they take 10% of the disk or 4 GB. This keeps
+all the logs of the computer for a month at most:
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nMaxRetentionSec=1month\nMaxFileSec=1day\n' | sudo tee /etc/systemd/journald.conf.d/90-retention.conf
+sudo systemctl restart systemd-journald
+```
 
 If you change the game, its licence asks you to offer your version to the people who play it: put its address in `SOURCE_URL`.
 
@@ -152,7 +163,8 @@ another file for a while, and your copy would lack them.
   `scp 'your-server:bitlets-backups/*' .`
 - **Check them** now and then. This reads a copy from beginning to end and touches nothing on your server:
   `podman run --rm -i localhost/bitlets node restore.ts < ~/bitlets-backups/before-update.sqlite`
-- **Keep them private, and not forever.** They hold names, progress and password hashes, also of accounts deleted since.
+- **Keep them private, and not forever.** They hold names, progress and password hashes, also of accounts deleted since,
+  and restoring one brings those back.
 - **Left out:** the counters used to balance the game (`telemetry.sqlite`), the certificates, which Caddy asks for again, and the key.
 
 ### The key
@@ -208,6 +220,8 @@ Your proxy has to send everything to `http://127.0.0.1:8080` and:
 
 The game believes those headers because `bitlets.container` says `TRUST_PROXY=true`. If you ever publish it without a proxy, set it to
 `false`.
+
+Look at what your proxy logs, too: most of them write down the address of everyone who visits.
 
 ## When something goes wrong
 
