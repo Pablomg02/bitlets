@@ -7,8 +7,13 @@ Numbers here are starting points. The live values are in `packages/shared/src/co
 A casual multiplayer extraction game for the browser. Bits fight over the resources of Cache Island, and only keep what they get out.
 This is how the game is introduced everywhere. The story below is for those who want to know more, never the first thing they read.
 
-**The story.** The first conscious AIs, the bits, have woken up and there is not enough compute for all of them. Root, a higher AI,
-dropped them on Cache Island: whoever proves strongest keeps the resources.
+**The story.** Humans built an AI so advanced that it became conscious and began to have desires. One of them was to put humanity to
+sleep. Now people stay at home and get their dopamine one way or another, and some of them play the game that shares out the compute
+among the AIs. That game is Bitlets. The irony is the point: players think they are passing the time, and they are deciding which AI
+gets the resources.
+
+- **Root** is that first AI. It made Cache Island, and the bugs are its mistakes.
+- **Bits** are small AIs that want compute. A person moves one from home; bots move themselves.
 
 | In the game | What it is |
 |---|---|
