@@ -1,7 +1,6 @@
 import type { Texts } from './en.ts';
 
 export const es: Texts = {
-  tagline: 'No hay cómputo para todos. Llévate el tuyo.',
   play: 'Jugar', connecting: 'Conectando…', reconnecting: 'Se ha cortado la conexión. Volviendo…',
   createRoom: 'Crear partida', joinRoom: 'Entrar en {code}', roomTitle: 'Partida privada', roomText: 'Manda este enlace a tus amigos. Lo que ganes o pierdas aquí no se guarda.', roomEnter: 'Entrar', copyLink: 'Copiar enlace', copied: 'Copiado',
   playersOnline: '{n} jugando ahora', nobodyOnline: 'Ahora no juega nadie, pero los bots nunca se van',

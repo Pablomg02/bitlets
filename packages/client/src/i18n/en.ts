@@ -1,6 +1,5 @@
 /** Every text of the game. English is the reference: other languages must have the same keys. */
 export const en = {
-  tagline: 'Not enough compute for everyone. Take yours.',
   play: 'Play', connecting: 'Connecting…', reconnecting: 'Connection lost. Getting you back…',
   createRoom: 'Create match', joinRoom: 'Join {code}', roomTitle: 'Private match', roomText: 'Send this link to your friends. Nothing you win or lose in here is saved.', roomEnter: 'Enter', copyLink: 'Copy link', copied: 'Copied',
   playersOnline: '{n} playing now', nobodyOnline: 'Nobody playing now, but the bots never leave',
