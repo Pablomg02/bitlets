@@ -207,6 +207,18 @@ test('no message can bring the server down', async () => {
   assert.equal((await fetch(`http://localhost:${small.port}/healthz`)).status, 200); first.close(); raw.destroy(); await small.close(); c.ws.close(); d.ws.close();
 });
 
+test('whoever creates a match chooses how good its bots are', async () => {
+  const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'levels'), TRUST_PROXY: '1', ROOM_SIZE: '10' }, dir), { passwords });
+  const levels = async (ip: string, body: object) => {
+    const r = await fetch(`http://localhost:${other.port}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) }), { code } = (await r.json()) as { code: string };
+    return [...new Set(other.rooms.rooms.get(code)!.sim.bits.map((b) => b.brain!.level))].sort();
+  };
+  assert.deepEqual(await levels('1.1.1.1', { bots: 'hard' }), ['hard']);
+  // Anything else is what public matches have.
+  for (const [i, body] of [{}, { bots: 'constructor' }, { bots: { toString: 1 } }].entries()) assert.deepEqual(await levels(`2.2.2.${i}`, body), ['easy', 'hard', 'normal']);
+  await other.close();
+});
+
 test('one address cannot fill the server, lock others out or multiply over IPv6', async () => {
   const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'other'), TRUST_PROXY: '1', MAX_ROOMS: '4' }, dir), { passwords });
   const from = async (ip: string, path: string, body: object) => (await fetch(`http://localhost:${other.port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) })).status;

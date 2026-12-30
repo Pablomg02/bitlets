@@ -85,11 +85,11 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
       body: (p, to) => `
 <h2>Una partida privada</h2>
 <ol class="plain">
-<li>En el menú, pulsa <strong>${p.t.createRoom}</strong>.</li>
+<li>En el menú, pulsa <strong>${p.t.createRoom}</strong> y elige cómo de bien juegan los bots.</li>
 <li>Copia el enlace y mándaselo a tus amigos.</li>
 <li>Entra tú también: una partida vacía se cierra al minuto. Quien abra el enlace solo tiene que pulsar <strong>Entrar</strong>.</li>
 </ol>
-<p>La isla es la misma y tiene los mismos bugs. Los huecos se llenan con bots, igual que en las partidas públicas.</p>
+<p>La isla es la misma y tiene los mismos bugs. Los huecos se llenan con bots. Pueden ser una mezcla, como en las partidas públicas, o todos fáciles, normales o difíciles.</p>
 ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los tokens, ni las armas que descubras, ni las estadísticas. Si no fuera así, dos amigos podrían dejarse ganar por turnos para hacerse ricos. Si metes tokens de tu cuenta, los recuperas al salir.')}
 <h2>En la misma partida pública</h2>
 <p>Al pulsar Jugar entras en la partida pública con más gente que tenga sitio, así que es fácil coincidir. Lo que ganes ahí sí cuenta, pero todos los bits son rivales hasta que ${to('pacts', 'hacéis un pacto')}.</p>
@@ -299,7 +299,13 @@ ${p.table(['Zona', 'Qué encuentras'], [
 <li><strong>Las carreteras</strong> no cambian nada a pie, pero ${to('vehicles', 'los vehículos')} corren más por ellas.</li>
 </ul>
 <h2>Bots</h2>
-<p>En cada isla hay ${p.roomSize} bits. Cuando faltan personas, los huecos los ocupan bots, que juegan con las mismas reglas que tú. Los reconoces por el icono junto al nombre.</p>`,
+<p>En cada isla hay ${p.roomSize} bits. Cuando faltan personas, los huecos los ocupan bots, que juegan con las mismas reglas que tú. Los reconoces por la carita junto al nombre, que además dice cómo de buenos son:</p>
+<ul class="plain">
+<li><strong>Ojos bien abiertos:</strong> fácil. Juega con sentido, pero reacciona tarde.</li>
+<li><strong>Ojos entornados:</strong> normal. Esquiva de vez en cuando y sabe cuándo huir.</li>
+<li><strong>Ceño fruncido:</strong> difícil. Pelea bien, usa sus habilidades y se va a tiempo con sus tokens.</li>
+</ul>
+<p>En las partidas públicas hay de los tres. En una privada elige quien la crea.</p>`,
     },
     vehicles: {
       title: 'Vehículos', lead: 'Patinetes y motos eléctricos. Son de quien los coge.', alt: 'Un bit en patinete y otro en moto por la carretera del pueblo',

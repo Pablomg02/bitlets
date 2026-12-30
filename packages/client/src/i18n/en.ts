@@ -2,7 +2,7 @@
 export const en = {
   tagline: 'Not enough compute for everyone. Take yours.',
   play: 'Play', connecting: 'Connecting…', reconnecting: 'Connection lost. Getting you back…',
-  createRoom: 'Create match', joinRoom: 'Join {code}', roomTitle: 'Private match', roomText: 'Send this link to your friends. Nothing you win or lose in here is saved.', roomEnter: 'Enter', copyLink: 'Copy link', copied: 'Copied',
+  createRoom: 'Create match', roomBots: 'Bots take the empty places.', botLevel: 'How well they play', botLevels: { mixed: 'Mixed', easy: 'Easy', normal: 'Normal', hard: 'Hard' }, botLevelHelp: 'Public matches have a mix. The face next to its name tells how good each bot is.', joinRoom: 'Join {code}', roomTitle: 'Private match', roomText: 'Send this link to your friends. Nothing you win or lose in here is saved.', roomEnter: 'Enter', copyLink: 'Copy link', copied: 'Copied',
   playersOnline: '{n} playing now', nobodyOnline: 'Nobody playing now, but the bots never leave',
   guest: 'Guest', name: 'Name', namePlaceholder: 'Your name', saved: 'saved tokens', rank: '#{n} on this server',
   tabKit: 'Kit', tabBit: 'Your bit', tabInventory: 'Inventory', tabCollection: 'Collection', tabRanking: 'Ranking', tabOptions: 'Options', tabAccount: 'Account',

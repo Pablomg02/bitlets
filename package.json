@@ -20,6 +20,7 @@
     "check": "npm run typecheck && npm test && npm run build && npm run site",
     "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p packages/server && tsc --noEmit -p packages/client && tsc --noEmit -p packages/site && tsc --noEmit -p tools",
     "loadtest": "tsx tools/loadtest/main.ts",
+    "arena": "tsx tools/arena/main.ts",
     "report": "tsx --no-warnings packages/server/src/reports/main.ts",
     "image": "podman build -t localhost/bitlets ."
   },

@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
   ABILITIES, canStartWith, isBase, PROTOCOL, TICK_RATE, isEntry,
-  type AbilityId, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
+  type AbilityId, type BotChoice, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
@@ -61,7 +61,7 @@ export class Rooms implements RoomHost {
   }
 
   /* ---------- Rooms ---------- */
-  open(isPrivate: boolean, owner = ''): Room | null {
+  open(isPrivate: boolean, owner = '', bots: BotChoice = 'mixed'): Room | null {
     const { maxRooms } = this.config; if (this.closed || this.rooms.size >= maxRooms) return null;
     if (isPrivate) {
       // Some room is always left for public matches, so nobody can close the server by opening private ones.
@@ -69,7 +69,7 @@ export class Rooms implements RoomHost {
       if (all.length >= maxRooms - kept || all.filter((r) => r.owner === owner).length >= ROOMS_PER_ADDRESS) return null;
     }
     let code = readable(6); while (this.rooms.has(code)) code = readable(6);
-    const room = new Room(code, isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry);
+    const room = new Room(code, isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry, bots);
     this.rooms.set(code, room);
     return room;
   }

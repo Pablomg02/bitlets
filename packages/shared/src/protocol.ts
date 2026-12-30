@@ -3,7 +3,7 @@
  * wire.ts. The server ignores binary messages, so nothing a client sends reaches that code.
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
-import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
@@ -42,7 +42,7 @@ export type ClientMessage =
 
 /* ---------- Server to client ---------- */
 /** Sent once per bit, when it first comes into view or among the richest. */
-export interface BitInfo { id: number; name: string; look: Look; bot: boolean }
+export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel }
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0 */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number];

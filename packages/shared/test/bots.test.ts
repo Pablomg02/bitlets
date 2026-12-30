@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BOT_LEVEL_IDS, BOT_MIX, Lens, Sim, type Bit, type BotLevel } from '../src/index.ts';
+
+const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(1 / 60); each?.(); } };
+const at = (b: Bit, x: number, more: Partial<Bit> = {}) => Object.assign(b, { x, y: 5060, shield: 0, a: 0, ...more });
+const levels = (sim: Sim) => Object.fromEntries(BOT_LEVEL_IDS.map((l) => [l, sim.bits.filter((b) => b.brain?.level === l).length]));
+
+test('a match mixes bots of every level, and keeps the mix when people come and go', () => {
+  const sim = new Sim({ seed: 3 }), parts = Object.values(BOT_MIX).reduce((a, b) => a + b), mix = (n: number) => Object.fromEntries(BOT_LEVEL_IDS.map((l) => [l, (BOT_MIX[l] / parts) * n]));
+  sim.fillWithBots(40, true); assert.deepEqual(levels(sim), mix(40));
+  for (const b of sim.bits.filter((o) => o.brain!.level === 'hard')) sim.remove(b);
+  sim.fillWithBots(40); assert.deepEqual(levels(sim), mix(40));
+});
+
+test('a match can have bots of one level only, and everybody can see which one', () => {
+  const sim = new Sim({ seed: 3, bots: 'hard' }); sim.fillWithBots(10, true);
+  assert.deepEqual(levels(sim), { easy: 0, normal: 0, hard: 10 });
+  const me = sim.spawn({ name: 'me' }); for (const b of sim.bits) at(b, 2820);
+  const { info } = new Lens(sim).snapshot(me, me, 1, 0, new Set(), false);
+  assert.deepEqual(info!.map((i) => i.level), [...Array<BotLevel>(10).fill('hard'), undefined]);
+});
+
+/** How many of those duels each one wins. In the rest somebody gets away. */
+function duels(a: BotLevel, b: BotLevel, many: number): [number, number] {
+  let won = 0, lost = 0;
+  for (let seed = 0; seed < many; seed++) {
+    const sim = new Sim({ seed, bugs: false }), weapon = { id: (['pistol', 'knife', 'katana'] as const)[seed % 3]!, skin: 'stock' as const }; let over = false;
+    const put = (bot: BotLevel, x: number) => at(sim.spawn({ name: bot, bot, weapon, abilities: ['dash', 'shield'] }), x), [one, two] = seed % 2 ? [put(a, 2700), put(b, 2980)] : [put(a, 2980), put(b, 2700)];
+    one.brain!.foe = two; two.brain!.foe = one; one.brain!.foeFor = two.brain!.foeFor = 9;
+    sim.events.deleted = (dead) => { if (!over) { if (dead === two) won++; else lost++; } over = true; };
+    for (let i = 0; i < 40 * 60 && !over; i++) sim.step(1 / 60);
+  }
+  return [won, lost];
+}
+test('each level beats the one below', () => {
+  // By far more in the tournament (tools/arena). This only notices when something breaks.
+  for (const [a, b] of [['normal', 'easy'], ['hard', 'normal']] as const) { const [won, lost] = duels(a, b, 90); assert.ok(won > lost * 1.6, `${a} beat ${b} ${won} times and lost ${lost}`); }
+});
+
+test('a hard bot heals, and buys what it needs', () => {
+  const sim = new Sim({ seed: 5, bugs: false }), b = sim.spawn({ name: 'b', bot: 'hard' }), m = sim.world.machines.find((o) => o.kind === 'patches')!;
+  Object.assign(b, { x: m.x, y: m.y + 60, shield: 0, tokens: 80, hp: 40 }); run(sim, 4);
+  assert.ok(b.hp >= 90, `${b.hp} health`); assert.ok(b.patches.length >= 1);
+});
+
+test('nobody starts uploading with someone in front, and a bot that is hit defends itself', () => {
+  const sim = new Sim({ seed: 5, bugs: false }), b = at(sim.spawn({ name: 'b', bot: 'hard' }), 2820, { tokens: 2000, vest: 1 }), foe = at(sim.spawn({ name: 'foe' }), 3200);
+  b.brain!.temper = 0; run(sim, 2, () => { Object.assign(foe, { x: b.x + 300, y: b.y }); }); assert.equal(b.upload, null);
+  sim.hurt(b, 5, foe); assert.equal(b.brain!.foe, foe);
+});
+
+test('the bots of a team defend a boss who is a person', () => {
+  const sim = new Sim({ seed: 5, bugs: false }), boss = at(sim.spawn({ name: 'boss' }), 2820), ally = at(sim.spawn({ name: 'ally', bot: 'hard' }), 2900), foe = at(sim.spawn({ name: 'foe' }), 3150);
+  boss.bombs = 1; sim.offerPact(boss, ally); assert.equal(ally.boss, boss);
+  sim.hurt(boss, 10, foe); assert.equal(ally.brain!.foe, foe);
+  run(sim, 6); assert.ok(foe.hp < 100); assert.equal(boss.hp > 80, true);
+});

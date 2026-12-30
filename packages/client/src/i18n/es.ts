@@ -3,7 +3,7 @@ import type { Texts } from './en.ts';
 export const es: Texts = {
   tagline: 'No hay cómputo para todos. Llévate el tuyo.',
   play: 'Jugar', connecting: 'Conectando…', reconnecting: 'Se ha cortado la conexión. Volviendo…',
-  createRoom: 'Crear partida', joinRoom: 'Entrar en {code}', roomTitle: 'Partida privada', roomText: 'Manda este enlace a tus amigos. Lo que ganes o pierdas aquí no se guarda.', roomEnter: 'Entrar', copyLink: 'Copiar enlace', copied: 'Copiado',
+  createRoom: 'Crear partida', roomBots: 'Los bots ocupan los huecos.', botLevel: 'Cómo de bien juegan', botLevels: { mixed: 'Mezcla', easy: 'Fácil', normal: 'Normal', hard: 'Difícil' }, botLevelHelp: 'En las partidas públicas hay de todo. La cara junto al nombre dice cómo de bueno es cada bot.', joinRoom: 'Entrar en {code}', roomTitle: 'Partida privada', roomText: 'Manda este enlace a tus amigos. Lo que ganes o pierdas aquí no se guarda.', roomEnter: 'Entrar', copyLink: 'Copiar enlace', copied: 'Copiado',
   playersOnline: '{n} jugando ahora', nobodyOnline: 'Ahora no juega nadie, pero los bots nunca se van',
   guest: 'Invitado', name: 'Nombre', namePlaceholder: 'Tu nombre', saved: 'tokens guardados', rank: 'n.º {n} en este servidor',
   tabKit: 'Equipo', tabBit: 'Tu bit', tabInventory: 'Inventario', tabCollection: 'Colección', tabRanking: 'Clasificación', tabOptions: 'Opciones', tabAccount: 'Cuenta',

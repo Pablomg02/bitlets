@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
   Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, clamp,
-  type Bit, type ClientMessage, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
+  type Bit, type BotChoice, type ClientMessage, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -60,11 +60,11 @@ export class Room {
   private size: number;
   private ticks = 0;
 
-  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null) {
+  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null, bots: BotChoice = 'mixed') {
     this.code = code; this.isPrivate = isPrivate; this.owner = owner; this.size = size; this.host = host; this.emptySince = Date.now();
     const t = isPrivate ? null : telemetry;
     this.sim = new Sim({
-      seed,
+      seed, bots,
       events: {
         notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
         deleted: (b, by, lost) => {

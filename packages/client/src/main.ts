@@ -47,7 +47,7 @@ function start() {
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
@@ -96,7 +96,7 @@ function start() {
     menu.show(error);
   }
   async function createRoom() {
-    menu.working(true); const r = await api.createRoom(); menu.working(false);
+    dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots); menu.working(false);
     if (r.ok) dialog.room(r.value.code, () => void play(r.value.code)); else menu.show(t().error[r.error]);
   }
 

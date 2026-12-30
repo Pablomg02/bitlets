@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 3;
+export const BALANCE_VERSION = 4;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -101,6 +101,42 @@ export const BUGS = {
   goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1 },
 } as const;
 export type BugId = keyof typeof BUGS;
+
+/** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
+export interface BotSkill {
+  /** Seconds it takes to notice things and to change its mind. */
+  react: number;
+  /** How far from where it wants to shoot it tends to aim, in radians. */
+  aim: number;
+  /** How much of what the other one moves it allows for when shooting, from 0 to 1. */
+  lead: number;
+  /** How often it steps aside from what is about to hit it, from 0 to 1. */
+  dodge: number;
+  /** How often it sees the right moment for an ability or a patch, from 0 to 1. */
+  craft: number;
+  /** How well it judges a fight before getting into it and while it lasts, from 0 to 1. */
+  judgement: number;
+  /** From how far away it looks for something to do, in world units. */
+  sight: number;
+  /** Part of its speed that it uses when nobody is after it. */
+  pace: number;
+  /** Tokens from which it wants to upload. */
+  bank: number;
+  /** Patches it likes to carry. */
+  stock: number;
+}
+export const BOT_LEVEL_IDS = ['easy', 'normal', 'hard'] as const;
+export type BotLevel = (typeof BOT_LEVEL_IDS)[number];
+export const BOT_LEVELS: Record<BotLevel, BotSkill> = {
+  easy: { react: 0.5, aim: 0.15, lead: 0.3, dodge: 0, craft: 0.3, judgement: 0.3, sight: 420, pace: 0.75, bank: 500, stock: 0 },
+  normal: { react: 0.32, aim: 0.09, lead: 0.7, dodge: 0.35, craft: 0.6, judgement: 0.7, sight: 560, pace: 0.85, bank: 350, stock: 1 },
+  hard: { react: 0.18, aim: 0.045, lead: 1, dodge: 0.85, craft: 0.95, judgement: 1, sight: 800, pace: 1, bank: 230, stock: 3 },
+};
+/** Bots of each level in a match that mixes them, out of ten. */
+export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
+/** What whoever creates a match can choose. */
+export const BOT_CHOICES = ['mixed', ...BOT_LEVEL_IDS] as const;
+export type BotChoice = (typeof BOT_CHOICES)[number];
 
 export const VEHICLES = {
   /** `battery` is seconds of driving on a full charge. */

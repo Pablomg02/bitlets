@@ -84,5 +84,5 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
   leaves the island than enters it.
 - **How each weapon was obtained**, and what deleted those who held it. Whoever has a raygun has already survived long enough to pay for it.
 
-Bots help to find gross mistakes, but they are not small people. They aim equally well with everything and avoid whoever carries a better
+Bots help to find gross mistakes, but they are not small people. Those of all levels are added together. They aim equally well with everything and avoid whoever carries a better
 weapon, so dear weapons look safer than they are.
