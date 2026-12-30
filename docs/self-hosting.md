@@ -92,7 +92,8 @@ Open `https://your-domain`. The certificate arrives a few seconds after the firs
 | See how many people are playing | `curl https://your-domain/healthz` |
 | See how [balanced](telemetry.md#the-balance-report) the matches are | `podman exec bitlets node packages/server/dist/reports/main.js` |
 
-When the game stops, everybody with an account keeps what they were carrying. Guests lose it, so prefer a quiet moment.
+When the game stops, everybody with an account keeps what they were carrying. Guests keep it if they create an account within 15 minutes
+of its return. Still, it ends every match, so prefer a quiet moment.
 
 The game may use up to 512 MB of memory and two processors. With the 320 players that fit by default, it took under 100 MB and less than
 half of one core of a laptop, and the proxy a little less. [Measure yours](architecture.md#load) before you raise `MAX_ROOMS`. The limits
@@ -220,6 +221,8 @@ Your proxy has to send everything to `http://127.0.0.1:8080` and:
 
 The game believes those headers because `bitlets.container` says `TRUST_PROXY=true`. If you ever publish it without a proxy, set it to
 `false`.
+
+It does not have to compress: the files of the game already are.
 
 Look at what your proxy logs, too: most of them write down the address of everyone who visits.
 

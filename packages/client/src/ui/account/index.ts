@@ -68,9 +68,9 @@ export class AccountForms {
     this.refresh();
   }
 
-  entered({ profile, recovery: code }: Entered, next: View, said = '') {
+  entered({ profile, recovery: code }: Entered, next: View, said = '', note = '') {
     this.session.profile = profile; this.session.idle = profile.idle; this.session.claim = null; this.settings.look = profile.look;
-    if (code) this.showRecovery(code, next, said); else this.to(next, said);
+    if (code) this.showRecovery(code, next, said, note); else this.to(next, said);
   }
   showRecovery(code: string, next: View, said = '', note = '') { this.show({ what: 'recovery', codes: [code], next, said, note }); }
   left(said = '') { this.session.profile = null; this.session.idle = 0; this.to('signIn', said); }
