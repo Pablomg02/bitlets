@@ -4,9 +4,10 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -114,6 +115,8 @@ export type ServerMessage =
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId; vest?: 1 }; saved: boolean; balance: number | null; summary: MatchSummary;
+      /** Challenges completed with this match. */
+      unlocked?: Unlock[];
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */
       cut?: 1;
       /** For guests who upload: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */

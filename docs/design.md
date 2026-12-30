@@ -17,14 +17,14 @@ on an island: whoever proves strongest keeps the resources.
 
 ## A match
 
-1. **Prepare.** Choose a base weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with a short shield.
 3. **Hunt bugs** for tokens and the odd ability.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
 5. **Meet other bits.** Fight, run, or offer a pact.
 6. **Upload.** Stand still for 8 seconds, plus 1 for every 100 tokens you carry. A beam gives you away. Moving or being hit cancels.
 
-If you are deleted you lose everything you carry and come back with your base weapon and abilities.
+If you are deleted you lose everything you carry and come back with your basic weapon and abilities.
 
 ## Tokens
 
@@ -63,12 +63,48 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 
 | Class | How you get it | If you are deleted |
 |---|---|---|
-| Base: pistol or knife | Always yours, never improves | Kept |
-| Protected | Weekly and monthly challenges | Kept for 7 days, and nobody can steal it; then it becomes normal |
+| Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
+| Protected | Weekly and monthly challenges (not built yet) | Kept for 7 days, and nobody can steal it; then it becomes normal |
 | Normal | Bought in a machine or taken from someone | Lost |
 
 Better weapons weigh more and slow you down. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
+
+Basic weapons are different, never better. Simulated over 10 rooms of half an hour, with bots choosing one of the three at random:
+
+| Basic weapon | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Pistol | 2.9 | 6.5 |
+| Knife | 6.0 | 5.7 |
+| Katana | 6.4 | 6.6 |
+
+Bots aim worse with a pistol than people do, so compare the katana with the knife.
+
+### Rarity
+
+Basic, common, rare, ultra rare and legendary. It says how hard something is to come by, not how strong it is.
+
+- **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry is legendary.
+- **Abilities:** all six can be chosen before a match, whatever their rarity. Bugs drop a common one four times as often as an ultra rare one, and a rare
+  one twice as often.
+
+## Challenges
+
+| Challenge | What it gives | How long |
+|---|---|---|
+| Permanent | Bodies, eyes and skins for your bit, and basic weapons | For ever, with no deadline |
+| Weekly and monthly (not built yet) | Protected weapons and their skins | Protected for 7 days, then they can be lost |
+
+- Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
+- What is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
+- Everything a guest needs to look good is free: four bodies, two kinds of eyes, two skins and every colour. The rest needs an account.
+- Rewards are never stronger, and nothing random is ever paid for.
+- Starting your statistics over keeps what you have unlocked.
+
+## Inventory
+
+What is yours, in one place: the basic and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
+challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
 
 ## Pacts
 
@@ -103,5 +139,5 @@ have no boxes: an icon and an outlined number.
 ## Accounts and guests
 
 Guests can play straight away and lose everything when they leave. When a guest uploads, the exit screen offers to create an account
-and keep that haul. Accounts keep tokens, protected weapons, skins, statistics and the collection. The collection shows what you have
+and keep that haul. Accounts keep tokens, protected weapons, what challenges unlock, statistics and the collection. The collection shows what you have
 never held as a dark silhouette.

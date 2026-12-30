@@ -1,6 +1,9 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 import type { Portraits } from './portraits.ts';
+import type { SceneState } from './scene.ts';
 
+/** A moment in which a portrait looks a little to the side with its eyes open. */
+const STILL = 0.4;
 /** Small portraits for the menus: your bit, and weapons for the collection. Many visits never see one, so everything they need waits for the first. */
 export class Studio {
   private portraits: Portraits | null = null; private loading: Promise<void> | null = null;
@@ -10,6 +13,10 @@ export class Studio {
   }
   /** Meant to be called every frame: until everything is here, it draws nothing. */
   bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number) { if (this.portraits) this.portraits.bit(canvas, look, weapon, t); else void this.load(); }
+  /** A frame of a demonstration. Meant to be called every frame too. */
+  demo(canvas: HTMLCanvasElement, state: SceneState, at: { x: number; y: number }, t: number) { if (this.portraits) this.portraits.demo(canvas, state, at, t); else void this.load(); }
+  /** Your bit standing still. Draws once, as soon as it can. */
+  still(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId) { const draw = () => this.portraits?.bit(canvas, look, weapon, STILL); if (this.portraits) draw(); else void this.load().then(draw); }
   /** Draws once, as soon as it can. Undiscovered weapons are a dark shape. */
   gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin, known: boolean) { if (this.portraits) this.portraits.gun(canvas, id, skin, known); else void this.load().then(() => this.portraits?.gun(canvas, id, skin, known)); }
 }

@@ -54,7 +54,7 @@ function start() {
   function play(code: string | null) {
     menu.working(true); dialog.close(); room = code;
     if (!view) { waiting = () => play(code); if (lost) location.reload(); return; }
-    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
+    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
@@ -80,7 +80,7 @@ function start() {
     if (m.how === 'uploaded') hud.say('', 0);
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
-      studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else play(room); },
+      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
       isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
     });

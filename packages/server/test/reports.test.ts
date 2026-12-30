@@ -29,11 +29,11 @@ test('a weapon nobody has held is unknown, not weak', (t) => {
   const db = memory(t);
   for (const w of ['pistol', 'knife', 'shotgun'] as const) hold(db, w, PERSON, 50, 1500, 1000);
   put(db, 't_duel', { weapon: 'pistol', victim: 'raygun', bot: PERSON, kills: 300 });
-  assert.equal(people(db), 'Nothing is out of place between the knife, the pistol and the shotgun. Nobody has been deleted with the rifle and the raygun.');
+  assert.equal(people(db), 'Nothing is out of place between the knife, the pistol and the shotgun. Nobody has been deleted with the rifle, the raygun and the katana.');
 });
 
 test('a weapon is pointed out for beating one of its price or dearer, not for beating a cheaper one', (t) => {
-  const db = memory(t), fair = { pistol: 1000, knife: 1050, shotgun: 1300, rifle: 1700, raygun: 2600 };
+  const db = memory(t), fair = { pistol: 1000, knife: 1050, katana: 1050, shotgun: 1300, rifle: 1700, raygun: 2600 };
   for (const [w, kills] of Object.entries(fair)) hold(db, w as WeaponId, PERSON, 50, kills, 1000);
   assert.equal(people(db), 'No weapon is out of place for its price.');
   hold(db, 'shotgun', PERSON, 0, 4200, 0);
@@ -49,7 +49,7 @@ test('winning more but dying more is a trade, not an advantage', (t) => {
 
 test('a dear weapon that does nothing better is pointed out too', (t) => {
   const db = memory(t);
-  for (const [w, k] of [['pistol', 1], ['knife', 1], ['shotgun', 1.7], ['rifle', 1.7], ['raygun', 3]] as const) hold(db, w, BOT, 500, 10_000 * k, 10_000);
+  for (const [w, k] of [['pistol', 1], ['knife', 1], ['katana', 1], ['shotgun', 1.7], ['rifle', 1.7], ['raygun', 3]] as const) hold(db, w, BOT, 500, 10_000 * k, 10_000);
   for (const a of ['shotgun', 'rifle']) for (const b of ['shotgun', 'rifle']) put(db, 't_duel', { weapon: a, victim: b, bot: BOT, kills: 4000 });
   assert.equal(buildReport(db, 30).weapons.bots.answer, 'The rifle costs more than the shotgun and does no better.');
   put(db, 't_duel', { weapon: 'rifle', victim: 'shotgun', bot: BOT, kills: 4000 });

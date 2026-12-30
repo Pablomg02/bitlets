@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUGS, COLORS } from '@bitlets/shared';
+import { BUGS, COLORS, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
 import { BODY, armsModel, bodyModel, bugModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
 import { PATCH_COLORS } from './palette.ts';
@@ -29,7 +29,7 @@ export class Actors {
   /** One of each kind of thing that needs a shader of its own, still to be prepared. */
   private rehearsal: THREE.Mesh[];
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Object3D) {
     scene.add(this.root); this.root.matrixAutoUpdate = false;
     // The colours must exist, and be white, before the first frame: three decides only once whether a mesh has them.
     const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
@@ -116,7 +116,7 @@ export class Actors {
     p.led.visible = b.vest === 2 && Math.sin(t * (b.traitor ? 42 : 12)) > 0; p.led.scale.setScalar(0.17); p.led.position.set(0, -0.2, 1.16);
     p.weapon.visible = visible && !(ride && ride.driver === b.id);
     if (p.weapon.visible) {
-      const melee = b.weapon === 'knife', r = b.recoil;
+      const melee = WEAPONS[b.weapon].kind === 'melee', r = b.recoil;
       p.weapon.geometry = weaponModel(b.weapon, b.skin); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34)); p.weapon.rotation.set(melee ? 0 : -r * 0.22, melee ? r * 1.5 - 0.15 : 0.08, 0);
     }
     p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
@@ -173,7 +173,7 @@ export class Actors {
         case 'flash': chunk(e.x + Math.cos(e.a) * 6, 20, e.y + Math.sin(e.a) * 6, 9, '#fff2b0', seed); break;
         case 'ring': this.flat(e.wide ? this.wideRing : this.ringShape, e.x, 5, e.y, e.r * (1 - o ** 3) + 1, e.c, o * 0.9); break;
         case 'warn': this.flat(this.disc, e.x, 4, e.y, e.r * (0.25 + 0.75 * k), e.c, 0.42); this.flat(this.ringShape, e.x, 4.5, e.y, e.r, e.c, 0.9); break;
-        case 'slash': this.flat(this.arc, e.x, 22, e.y, 68, '#ffffff', o * 0.85).rotation.y = -e.a - (k - 0.5) * 0.9; break;
+        case 'slash': this.flat(this.arc, e.x, 22, e.y, WEAPONS[s.bits.find((q) => q.id === e.o)?.weapon ?? 'knife'].range, '#ffffff', o * 0.85).rotation.y = -e.a - (k - 0.5) * 0.9; break;
         case 'beam': case 'hook': {
           const len = Math.hypot(e.x2 - e.x, e.y2 - e.y) || 1, w = e.k === 'beam' ? 12 * o + 0.5 : 4, m = this.flat(primitive('box'), (e.x + e.x2) / 2, 21, (e.y + e.y2) / 2, 1, e.k === 'hook' ? '#8d7fc0' : k < 0.3 ? '#ffffff' : '#74ecff', e.k === 'hook' ? 1 : Math.min(1, o * 1.6));
           m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - Math.atan2(e.y2 - e.y, e.x2 - e.x); if (e.k === 'hook') chunk(e.x2, 21, e.y2, 9, '#ffcf5a'); break;

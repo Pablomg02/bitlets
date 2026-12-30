@@ -28,6 +28,8 @@ export const tokens = (n: number, className = '') => h('span', { class: `tokens 
 export const plate = (props: Props<'div'>, ...children: (Child | Child[])[]) => { const e = h('div', props, h('div', { class: 'face' }, ...children)); e.classList.add('plate'); return e; };
 export const faceOf = (p: HTMLElement) => p.firstElementChild as HTMLElement;
 
+/** The sections of a sheet. */
+export const tabs = <T extends string>(label: string, options: readonly { value: T; label: Child | Child[] }[], chosen: T, pick: (v: T) => void) => choice(label, options, chosen, pick, 'tabs');
 /** A row of buttons where one is chosen. */
 export function choice<T extends string | number>(label: string, options: readonly { value: T; label: Child | Child[]; disabled?: boolean; title?: string }[], chosen: T | readonly T[], pick: (v: T) => void, className = ''): HTMLElement {
   const on = (v: T) => (Array.isArray(chosen) ? chosen.includes(v) : chosen === v);

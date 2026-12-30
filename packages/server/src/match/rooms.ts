@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, BASE_WEAPONS, PROTOCOL, TICK_RATE, isEntry,
+  ABILITIES, canStartWith, isBase, PROTOCOL, TICK_RATE, isEntry,
   type AbilityId, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
@@ -89,7 +89,7 @@ export class Rooms implements RoomHost {
   finish(p: Player, ending: Ending, tokens: number, counts: boolean) {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
-    if (p.account !== null) { this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null }; }
+    if (p.account !== null) { const unlocked = this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(unlocked.length ? { unlocked } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing.
     if (ending !== 'uploaded' || tokens < 1 || !this.config.allowSignup) return { saved: false, balance: null };
     // Someone whose connection is down may never get a new token, and when the server stops that can be anyone: a proxy that stops with it cuts them off first. But every
@@ -102,12 +102,12 @@ export class Rooms implements RoomHost {
   /* ---------- Connections ---------- */
   /** Checks what the player chose. Anything missing or not allowed falls back to the basics. */
   private spawnOptions(account: number | null, m: Pick<Join, 'weapon' | 'abilities' | 'look' | 'name'>): SpawnOptions {
-    const base = (BASE_WEAPONS as readonly string[]).includes(m.weapon), kept = account !== null && !base && typeof m.weapon === 'string' ? this.accounts.protectedWeapon(account, m.weapon) : undefined;
+    const owned = account !== null ? this.accounts.collection(account) : undefined, base = canStartWith(m.weapon, owned), kept = account !== null && !isBase(m.weapon) && typeof m.weapon === 'string' ? this.accounts.protectedWeapon(account, m.weapon) : undefined;
     const [a, b] = Array.isArray(m.abilities) ? m.abilities : [], ok = (x: unknown): x is AbilityId => typeof x === 'string' && Object.hasOwn(ABILITIES, x);
     let name = account !== null ? this.accounts.nameOf(account)! : isName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
     if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
     return {
-      name, look: cleanLook(m.look), weapon: { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, protected: !!kept,
+      name, look: cleanLook(m.look, owned), weapon: { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, protected: !!kept,
       abilities: ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'],
     };
   }

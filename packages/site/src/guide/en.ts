@@ -56,7 +56,7 @@ ${p.keys()}
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
 <p>In the menu you choose what you take to the island:</p>
 <ul class="plain">
-<li><strong>A base weapon:</strong> pistol or knife. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them.</li>
+<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them.</li>
 <li><strong>Two abilities</strong> out of six. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
@@ -173,7 +173,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Weapons', lead: 'There are five. The best ones weigh more, and you can lose all but the basic ones.', alt: 'Five bits in a row, each with a different weapon',
+      title: 'Weapons', lead: 'There are six. The best ones weigh more, and you can lose all but the basic ones.', alt: 'Five bits in a row, each with a different weapon',
       body: (p, to) => `
 ${p.weapons()}
 <p>Every bit has ${p.facts.health} health, and the body you choose changes nothing. The range of the shotgun is misleading: its pellets spread, and from afar only one or two will hit.</p>
@@ -185,22 +185,24 @@ ${p.quickest()}
 <ul class="plain">
 <li><strong>${p.t.weapon.pistol}:</strong> good for everything and great at nothing. A fine way to start.</li>
 <li><strong>${p.t.weapon.knife}:</strong> for those who would rather run. Works very well with ${p.t.ability.hook} or ${p.t.ability.blink}.</li>
+<li><strong>${p.t.weapon.katana}:</strong> two cuts are enough and it reaches further than the knife, but a miss costs you dearly. You win it in ${to('collection', 'a challenge')}.</li>
 <li><strong>${p.t.weapon.shotgun}:</strong> the best cheap buy. Use it right next to someone or around a corner.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal against big bugs. It slows you down, so do not count on getting away.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>
 </ul>
 <h2>Swapping weapons</h2>
-<p>You carry only one. When you pick up another one or buy it, you drop the one you had. The stock pistol and knife never drop: everybody has them, and they are what you get back when you are deleted.</p>
+<p>You carry only one. When you pick up another one or buy it, you drop the one you had. Basic weapons never drop unless they have a special skin: the one you chose is what you get back when you are deleted.</p>
 <p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'The Firewall or The Goose')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
-<p>They are not in the game yet. Weekly and monthly challenges will give protected weapons: for ${p.PROTECTED_DAYS} days nobody will be able to take them from you, and after that they will be like any other.</p>`,
+<p>The katana is yours for ever once you win it. Weekly and monthly challenges are not in the game yet. They will give protected weapons: for ${p.PROTECTED_DAYS} days nobody will be able to take them from you, and after that they will be like any other.</p>`,
     },
     abilities: {
       title: 'Abilities', lead: 'You carry two, on Q and E. They recharge by themselves.', alt: 'A blue bit withstands the shots of another one inside a bubble',
       body: (p, to) => `
 <p>You choose two before going in. During the match you can swap <strong>the second one</strong>, on <kbd>E</kbd>, for any you find: some bugs and every bit drop them. You cannot use them on a vehicle.</p>
+<p>The label says how hard each one is to find on the island: bugs drop the ${p.t.rarity.common.toLowerCase()} ones most and the ${p.t.rarity.ultra.toLowerCase()} ones least. Before going in you can choose any of them.</p>
 <h2>All six</h2>
 ${p.abilities({
   dash: { alt: 'A blue bit speeds up and leaves its outline behind', text: `A burst of about ${p.facts.dashMetres} metres the way you are walking. If you are standing still, the way you aim. It is the quickest to come back.` },
@@ -325,9 +327,12 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon. Delete them and take theirs, or take it from whoever took it first.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
 </ul>
+<h2>Challenges</h2>
+<p>With an account, the challenges in your inventory unlock bodies, eyes and skins for your bit, and the katana. They have no deadline and what they give is yours for ever:</p>
+${p.challenges()}
 <h2>Every skin</h2>
 ${p.guns()}
 <h2>Your bit</h2>

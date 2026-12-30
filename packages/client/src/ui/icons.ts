@@ -1,0 +1,32 @@
+import type { AbilityId, WeaponId } from '@bitlets/shared';
+import { PALETTE } from '../render/palette.ts';
+
+/** Icons cut in flat faces, like the world. They are constant drawings, so writing them as markup is safe. */
+const INK = PALETTE.ink;
+type Face = readonly [color: string, path: string];
+/** The first path is the silhouette, drawn with a thick border so it reads on any background. */
+const draw = (size: string, shape: string, faces: readonly Face[]): SVGElement => {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg class="icon" viewBox="0 0 ${size}" aria-hidden="true"><path fill="${INK}" stroke="${INK}" stroke-width="3" stroke-linejoin="round" d="${shape}"/>${faces.map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('')}</svg>`;
+  return t.content.firstElementChild as SVGElement;
+};
+
+const ABILITY: Record<AbilityId, readonly [string, readonly Face[]]> = {
+  dash: ['M4 8h7l7 8-7 8H4l6-8ZM16 8h7l7 8-7 8h-7l6-8Z', [['#ffb25e', 'M4 8h7l7 8h-8Z'], ['#ff8a4c', 'M10 16h8l-7 8H4Z'], ['#ffe08a', 'M16 8h7l7 8h-8Z'], ['#ffb93f', 'M22 16h8l-7 8h-7Z']]],
+  blink: ['M9 11l5 7-5 7-5-7ZM21 3l8 11-8 13-8-13Z', [['#c9b8f7', 'M9 11l5 7H4Z'], ['#a78ee9', 'M4 18h10l-5 7Z'], ['#f0e9ff', 'M21 3v11h-8Z'], ['#c7b2ff', 'M21 3l8 11h-8Z'], ['#a184f2', 'M13 14h8v13Z'], ['#7f5fe0', 'M21 14h8l-8 13Z']]],
+  shield: ['M16 3l11 4v9l-4 8-7 5-7-5-4-8V7Z', [['#d8f6ff', 'M16 3v13H5V7Z'], ['#9fe3fb', 'M16 3l11 4v9H16Z'], ['#7fd0f2', 'M5 16h11v13l-7-5Z'], ['#4fb2e2', 'M16 16h11l-4 8-7 5Z']]],
+  pulse: ['M16 3l9 4 4 9-4 9-9 4-9-4-4-9 4-9Z', [['#ffd1e2', 'M16 3l9 4 4 9H16Z'], ['#ffb0cd', 'M16 3v13H3l4-9Z'], ['#ff7fae', 'M3 16h13v13l-9-4Z'], ['#ff94bb', 'M16 16h13l-4 9-9 4Z'], [INK, 'M16 8l6 2 2 6-2 6-6 2-6-2-2-6 2-6Z'], ['#fff4e2', 'M16 11l4 5-4 5-4-5Z']]],
+  hook: ['M13 2h6v5h-1v11h1l1-2-2-1 8-3 1 9-2-1c-1 5-5 9-9 10-4-1-8-5-9-10l-2 1 1-9 8 3-2 1 1 2h1V7h-1Z', [['#ffe08a', 'M13 2h6v5h-6Z'], ['#d5c8fa', 'M14 7h2v18h-2v-7Z'], ['#8d7fc0', 'M16 7h2v11l-2 7Z'], ['#b7a4ee', 'M6 12l8 3-2 1 4 5v9c-4-1-8-5-9-10l-2 1Z'], ['#8d7fc0', 'M26 12l1 9-2-1c-1 5-5 9-9 10v-9l4-5-2-1Z']]],
+  cloak: ['M10 24l-6-2-1-5 4-4 1-5 6-4 6 2 3 4 5 1 2 6-3 5-6 1-4 3Z', [['#f4f5ff', 'M14 4l-6 4-1 5 9 3Z'], ['#d9deff', 'M14 4l6 2 3 4-7 6Z'], ['#c3caf6', 'M23 10l5 1 2 6-14-1Z'], ['#dfe3ff', 'M7 13l-4 4 1 5 12-6Z'], ['#a9b2ea', 'M4 22l6 2 7 3-1-11Z'], ['#8f9adf', 'M16 16l14 1-3 5-6 1-4 3Z']]],
+};
+const WEAPON: Record<WeaponId, readonly [string, readonly Face[]]> = {
+  knife: ['M4 9h9v-2h3v2h19l9 5-9 3H16v2h-3v-2H4Z', [['#c98c66', 'M4 9h9v4H4Z'], ['#a8776a', 'M4 13h9v4H4Z'], ['#f6cf7a', 'M13 7h3v12h-3Z'], ['#f5f9ff', 'M16 9h19l9 5H16Z'], ['#c4d4ee', 'M16 14h28l-9 3H16Z']]],
+  pistol: ['M8 5h32v8H20l-1 4h-5l-2 6H5l3-11Z', [['#a7a4cf', 'M8 5h32v3H8Z'], ['#7d7aa6', 'M8 8h32v5H8Z'], ['#ee8d79', 'M8 13h7l-3 10H5Z'], ['#6a6796', 'M15 13h5l-1 4h-5Z']]],
+  shotgun: ['M3 13l9-6h32v7H30v3H20v-3h-7l-7 6H3Z', [['#e6b283', 'M3 13l9-6v5l-6 8H3Z'], ['#c98c66', 'M12 12v2l-6 6Z'], ['#a7a4cf', 'M12 7h32v3H12Z'], ['#6a6796', 'M12 10h32v4H12Z'], ['#e6b283', 'M20 12h10v5H20Z']]],
+  rifle: ['M3 8h7V5h16v3h18v5H26v2h-3v6h-8v-6h-5v-1H3Z', [['#5f8cc4', 'M3 8h7v6H3Z'], ['#9cc6f2', 'M10 5h16v4H10Z'], ['#7fb0e8', 'M10 9h16v6H10Z'], ['#a7a4cf', 'M26 8h18v2H26Z'], ['#6a6796', 'M26 10h18v3H26Z'], ['#f7cd74', 'M15 15h8v6h-8Z']]],
+  raygun: ['M6 7h18V5h3v2h4V5h3v2h4l5 5-5 5h-4v2h-3v-2h-4v2h-3v-2H15l-2 6H6l2-8Z', [['#cdb8f2', 'M6 7h32v4H7Z'], ['#a38ad8', 'M7 11h31v6H8Z'], ['#7a6aa8', 'M8 17h7l-2 6H6Z'], ['#fff4e2', 'M24 5h3v14h-3ZM31 5h3v14h-3Z'], ['#7df3ff', 'M38 7l5 5-5 5Z']]],
+  katana: ['M3 19l10-4-1-3 3-1 1 3c10-3 19-6 28-11-6 8-16 13-27 15l1 3-3 1-1-4-10 4Z', [['#e86a5e', 'M3 19l10-4 1 3-10 4Z'], ['#f6cf7a', 'M12 12l3-1 3 10-3 1Z'], ['#f5f9ff', 'M16 14c10-3 19-6 28-11C36 10 27 14 16.6 16Z'], ['#b9cbea', 'M16.6 16C27 14 36 10 44 3c-6 8-16 13-27 15Z']]],
+};
+export const abilityIcon = (id: AbilityId) => draw('32 32', ...ABILITY[id]);
+export const weaponIcon = (id: WeaponId) => draw('47 26', ...WEAPON[id]);
+export const lock = () => draw('24 24', 'M5 11h2V8l3-4h4l3 4v3h2v10H5Z', [['#ffe08a', 'M5 11h14v5H5Z'], ['#f2b53f', 'M5 16h14v5H5Z'], ['#fff4e2', 'M7 11V8l3-4h4l3 4v3h-3V9l-1-2h-2l-1 2v2Z'], [INK, 'M11 14h2v4h-2Z']]);

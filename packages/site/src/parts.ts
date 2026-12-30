@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  ABILITIES, ABILITY_IDS, BUGS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, WORLD_H, WORLD_W,
-  bombPrice, getWorld, priceOf, saleValue, skinsOf, uploadSeconds, walkSpeed, type AbilityId, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
+  ABILITIES, ABILITY_IDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, WORLD_H, WORLD_W,
+  bombPrice, getWorld, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type Unlock, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -35,6 +35,8 @@ export function partsFor(language: Language, words: Words, image: (name: string)
   const cards = (list: { picture: string; alt: string; title: string; text: string; note?: string }[], cls = '') => `<div class="cards ${cls}">${list.map((c) => `<div>${img(c.picture, c.alt)}<h3>${c.title}</h3><p>${c.text}</p>${c.note ? `<p class="n">${c.note}</p>` : ''}</div>`).join('')}</div>`;
   const patchText = (id: PatchId) => fill(t.patchInfo[id], { heal: PATCHES.patch.heal, speed: Math.round((PATCHES.overclock.speed - 1) * 100), less: Math.round((1 - PATCHES.encrypt.damageTaken) * 100), seconds: id === 'encrypt' ? PATCHES.encrypt.seconds : PATCHES.overclock.seconds });
 
+  const gives = (id: Unlock) => { const [kind, name] = id.split(':') as [string, string]; return ({ shape: t.shapes, eyes: t.eyeKinds, hat: t.hats, weapon: t.weapon } as Record<string, Record<string, string>>)[kind]![name]!; };
+
   return {
     t, words, n, percent, metres, s, tokens, img, table, cards, facts: FACTS,
     roomSize: SERVER.roomSize, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, VESTS, uploadSeconds, saleValue, bombPrice, priceOf,
@@ -52,6 +54,8 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** The least time each weapon needs to delete an unprotected bit, hitting every shot. */
     quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: (shots - 1) * w.cooldown }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
     guns: () => WEAPON_IDS.map((id) => `<h3>${t.weapon[id]}</h3><ul class="skins">${skinsOf(id).map((k) => `<li>${img(`gun-${id}-${k}`, '')}<span>${t.skin[k]}</span></li>`).join('')}</ul>`).join(''),
+    /** What each permanent challenge asks for and gives. */
+    challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
     bugs: () => table([t.bugsKilled, words.health, words.damage, words.speed, words.drops, words.ability], (Object.keys(BUGS) as BugId[]).map((id) => { const b = BUGS[id]; return [words.bugNames[id], n(b.hp), n(b.damage), `${n(b.speed / METRE, 1)} m/s`, tokens(b.tokens), percent(b.abilityDrop)]; }), 'wide'),
     abilities: (more: Record<AbilityId, { alt: string; text: string }>) => cards(ABILITY_IDS.map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),

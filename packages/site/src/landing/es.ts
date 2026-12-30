@@ -11,7 +11,7 @@ export const es = (p: Parts): LandingTexts => ({
   cast: { leak: 'Lenta y casi inofensiva. Perfecta para empezar.', daemon: 'Caza en manada y de noche te detecta desde más lejos.', firewall: 'Solo hay uno, en las ruinas. Pinta el suelo de rojo antes de golpear.', goose: 'Se pasea por toda la isla y corre más que tú. Nadie sabe quién lo programó.' },
   tokens: ['Un token es cómputo', 'Existir gasta, y los tokens te mantienen encendido. También son tu dinero y tu puntuación: si los gastas te haces más fuerte, si los guardas subes en la clasificación.', 'Son puntos del juego. Ni son una criptomoneda ni se compran con dinero.'],
   match: ['Así es una partida', 'Las partidas no acaban y nadie gana. Entras en una que ya está en marcha, juegas lo que quieras y te vas con lo que consigas salvar.'],
-  prepare: ['Prepárate', `Elige pistola o cuchillo y dos habilidades. Con cuenta, puedes meter hasta ${p.n(Math.max(...p.ENTRY))} de tus tokens guardados.`],
+  prepare: ['Prepárate', `Elige un arma básica y dos habilidades. Con cuenta, puedes meter hasta ${p.n(Math.max(...p.ENTRY))} de tus tokens guardados.`],
   hunt: ['Caza bugs', 'Sueltan tokens y, a veces, una habilidad nueva. Quedan en el suelo y cualquiera puede cogerlos.'],
   machines: ['Gasta o ahorra', 'En las máquinas hay parches, armas y chalecos. Lo que compras sale de tu puntuación.'],
   pacts: ['Trata con otros bits', 'Dispara, huye o propón un pacto. Tu aliado lleva un chaleco bomba que explota si te traiciona.'],

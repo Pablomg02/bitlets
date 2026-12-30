@@ -1,5 +1,6 @@
 export * from './content.ts';
 export * from './economy.ts';
+export * from './unlocks.ts';
 export * from './math.ts';
 export * from './movement.ts';
 export * from './protocol.ts';

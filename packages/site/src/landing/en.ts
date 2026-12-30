@@ -11,7 +11,7 @@ export const en = (p: Parts): LandingTexts => ({
   cast: { leak: 'Slow and nearly harmless. Perfect to start with.', daemon: 'Hunts in packs, and at night it senses you from further away.', firewall: 'There is only one, in the ruins. It paints the ground red before it strikes.', goose: 'Wanders all over the island and runs faster than you. Nobody knows who programmed it.' },
   tokens: ['A token is compute', 'Existing uses it up, and tokens keep you running. They are also your money and your score: spend them and you get stronger, save them and you climb the ranking.', 'They are points in a game. They are not a cryptocurrency, and you cannot buy them.'],
   match: ['How a match goes', 'Matches never end and nobody wins. You join one that is already going, play for as long as you like and leave with whatever you manage to save.'],
-  prepare: ['Get ready', `Choose pistol or knife and two abilities. With an account, you can bring up to ${p.n(Math.max(...p.ENTRY))} of your saved tokens.`],
+  prepare: ['Get ready', `Choose a basic weapon and two abilities. With an account, you can bring up to ${p.n(Math.max(...p.ENTRY))} of your saved tokens.`],
   hunt: ['Hunt bugs', 'They drop tokens and, sometimes, a new ability. It all stays on the ground, and anyone can take it.'],
   machines: ['Spend or save', 'The machines sell patches, weapons and vests. Whatever you buy comes out of your score.'],
   pacts: ['Deal with other bits', 'Shoot, run or offer a pact. Your ally wears a bomb vest that goes off if they betray you.'],

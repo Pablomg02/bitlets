@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_IDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
   type AbilityId, type BugId, type ItemId, type Look, type PatchId, type Weapon, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
@@ -17,6 +17,9 @@ const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SH
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
 /** A stray bullet is forgiven: only an ally who keeps hitting its boss, this long after being warned, is a traitor. */
 const WARNED_SECONDS = 0.6, FORGIVEN_SECONDS = 4;
+
+/** Each ability as many times as its rarity says, to draw from. */
+const ABILITY_BAG = ABILITY_IDS.flatMap((id) => Array<AbilityId>(ABILITY_ODDS[ABILITIES[id].rarity]).fill(id));
 
 const silent: SimEvents = {
   notice() {}, deleted() {}, uploaded() {}, shot() {}, hit() {}, ability() {}, bought() {}, flow() {}, sample() {},
@@ -203,7 +206,7 @@ export class Sim {
     bug.gone = true; bug.respawn = big ? 90 : 22; bug.target = null;
     this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff' }[bug.type] });
     this.events.flow('bug', spec.tokens); this.spill(bug.x, bug.y, spec.tokens);
-    if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(ABILITY_IDS) });
+    if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(ABILITY_BAG) });
     if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
     if (by) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
   }
@@ -410,17 +413,17 @@ export class Sim {
       blink(this.world, b, b.a);
       this.ring(b.x, b.y, 60, '#ffffff');
     }
-    if (id === 'shield') b.shield = 1.6;
-    if (id === 'cloak') { b.cloak = 2.6; for (let j = 0; j < 7; j++) this.emit(b.x, b.y, { k: 'puff', x: b.x + this.rng.range(-22, 22), y: b.y + this.rng.range(-22, 22) }); }
+    if (id === 'shield') b.shield = ABILITIES.shield.seconds;
+    if (id === 'cloak') { b.cloak = ABILITIES.cloak.seconds; for (let j = 0; j < 7; j++) this.emit(b.x, b.y, { k: 'puff', x: b.x + this.rng.range(-22, 22), y: b.y + this.rng.range(-22, 22) }); }
     if (id === 'pulse') {
-      this.ring(b.x, b.y, 170, '#ffffff', true);
-      for (const o of this.targets(b, 170)) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1, push = o.r > 40 ? 120 : 620; this.hurt(o, 10, b); o.kx += (dx / d) * push; o.ky += (dy / d) * push; }
+      const { reach, damage } = ABILITIES.pulse; this.ring(b.x, b.y, reach, '#ffffff', true);
+      for (const o of this.targets(b, reach)) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1, push = o.r > 40 ? 120 : 620; this.hurt(o, damage, b); o.kx += (dx / d) * push; o.ky += (dy / d) * push; }
     }
     if (id === 'hook') {
-      let len = this.world.cast(b.x, b.y, b.a, 380), caught: Bit | Bug | null = null;
-      for (const o of this.targets(b, 400)) { const d = onRay(b, o, ca, sa, len, 14); if (d !== null) { len = d; caught = o; } }
+      const { reach, damage } = ABILITIES.hook; let len = this.world.cast(b.x, b.y, b.a, reach), caught: Bit | Bug | null = null;
+      for (const o of this.targets(b, reach + 20)) { const d = onRay(b, o, ca, sa, len, 14); if (d !== null) { len = d; caught = o; } }
       this.emit(b.x, b.y, { k: 'hook', x: b.x, y: b.y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
-      if (caught) { this.hurt(caught, 8, b); if (caught.r < 40) caught.pull = { by: b, left: 0.28 }; }
+      if (caught) { this.hurt(caught, damage, b); if (caught.r < 40) caught.pull = { by: b, left: 0.28 }; }
     }
     return true;
   }

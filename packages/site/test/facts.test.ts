@@ -42,7 +42,7 @@ test('uploading: moving and damage cancel it, a shield does not, and shooting is
 });
 
 test('loot: one thing from each bit, and stock base weapons never drop', () => {
-  for (const [weapon, things] of [['shotgun', 2], ['knife', 1], ['pistol', 2]] as const) {
+  for (const [weapon, things] of [['shotgun', 2], ['knife', 1], ['katana', 1], ['pistol', 2]] as const) {
     const { sim, me, other } = duel(); other.weapon = { id: weapon, skin: weapon === 'pistol' ? 'mint' : 'stock' }; other.patches = ['patch']; sim.hurt(other, 999, me);
     const left = () => sim.loot.filter((l) => l.kind === 'weapon' || l.kind === 'ability'); assert.equal(left().length, things); assert.equal(sim.loot.filter((l) => l.kind === 'patch').length, 1);
     sim.take(me, left()[0]!); assert.equal(left().length, 0, 'the other one disappears');
@@ -84,7 +84,7 @@ test('bugs and places the texts talk about', () => {
   const w = getWorld(), stops = (x: number, y: number) => w.insideWall(x, y);
   const house = w.houses[0]!, tree = w.trees[0]!, car = w.cars[0]!, crate = w.crates[0]!;
   assert.deepEqual({ house: stops(house.x + 20, house.y + 20), tree: stops(tree.x, tree.y), car: stops(car.x, car.y), crate: stops(crate[0] + crate[2] / 2, crate[1] + crate[2] / 2) }, { house: true, tree: false, car: true, crate: true });
-  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 5);
+  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 6);
 });
 
 /** A bug of a kind, awake and alone, at a distance from the player. */
