@@ -54,9 +54,18 @@ one server and never move between servers.
 
 ## Load
 
-200 people in 5 rooms take between a quarter and a third of one core of a laptop (2.6 to 3.8 ms of every 16.7 ms tick) and 18 kB per
-second each. Telemetry
-costs under 1 ms of work per second, too little to notice in those figures.
+Measured with `npm run loadtest` on a laptop (Ryzen AI 7 350, Node 22), everything on one core except telemetry. A tick has 16.7 ms.
+
+| Players | Time per tick | One core | Received per player | Gap between snapshots, p95 / p99 |
+|---|---|---|---|---|
+| 200 | 2.6 ms | 26% | 16.8 kB/s | 57 / 58 ms |
+| 400 | 4.9 ms | 48% | 17.1 kB/s | 57 / 58 ms |
+| 800 | 9.1 ms | 86% | 16.9 kB/s | 57 / 66 ms |
+| 1,200 | 11.9 ms | 107% | 17.0 kB/s | 59 / 68 ms |
+
+With 200 players, a third of the work is simulating, a little more is building and sending snapshots, and a seventh is reading what players press. A
+snapshot takes 900 bytes: 33% is the player's own state, 21% bits, 17% bugs, 18% loot and vehicles, of which 94% to 100% repeats what the
+previous one said. Telemetry costs under 1 ms of work per second, too little to notice in those figures.
 
 To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
