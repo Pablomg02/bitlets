@@ -17,8 +17,11 @@ export function offer(a: AccountForms): HTMLElement[] {
 export function twoStep(a: AccountForms): HTMLElement[] {
   const x = t().account;
   return [
-    title(x.twoStep), h('p', null, fill(x.twoOnText, { n: a.session.profile!.backupLeft })),
-    h('div', { class: 'rows' }, row('twoStart', x.twoAgain, x.twoAgainHelp, x.change, () => a.go('twoStart')), row('twoStop', x.twoStop, '', x.turnOff, () => a.go('twoStop'))),
+    title(x.twoStep), h('p', null, x.twoOnText),
+    h('div', { class: 'rows' },
+      row('newBackup', x.backupCodes, fill(x.backupLeft, { n: a.session.profile!.backupLeft }), x.renewAll, () => a.go('newBackup')),
+      row('twoStart', x.twoAgain, x.twoAgainHelp, x.change, () => a.go('twoStart')),
+      row('twoStop', x.twoStop, '', x.turnOff, () => a.go('twoStop'))),
     back(a),
   ];
 }
@@ -41,11 +44,17 @@ export function twoScan(a: AccountForms): HTMLElement[] {
     title: x.scanTitle, text: x.scanText, button: x.turnOn,
     before: [h('div', { class: 'scan' }, picture, h('div', null, uri.startsWith('otpauth://') ? h('a', { class: 'touch', href: uri }, x.openApp) : null, h('p', null, x.scanKey), key, copyButton(secret, key)))],
     fields: [codeField(a, true)],
-    submit: () => void a.run(() => api.finishTwoStep(codeOf(a) ?? ''), ({ backup }) => {
-      Object.assign(a.session.profile!, { twoFactor: true, backupLeft: backup.length });
-      a.show({ what: 'backup', codes: backup, next: 'home', said: x.twoDone });
-    }),
+    submit: () => void a.run(() => api.finishTwoStep(codeOf(a) ?? ''), ({ backup }) => a.show({ what: 'backup', codes: backup, next: 'home', said: x.twoDone })),
     links: back(a, 'twoStart'),
+  });
+}
+
+export function newBackup(a: AccountForms): HTMLElement[] {
+  const x = t().account;
+  return form(a, {
+    title: x.backupNewTitle, text: x.backupNewText, fields: proof(a), button: x.backupNewDo,
+    submit: () => void a.run(() => api.newBackup(a.typed.password, codeOf(a)), ({ backup }) => a.show({ what: 'backup', codes: backup, next: 'twoStep', said: '' })),
+    links: back(a, 'twoStep'),
   });
 }
 
@@ -53,7 +62,7 @@ export function twoStop(a: AccountForms): HTMLElement[] {
   const x = t().account;
   return form(a, {
     title: x.twoStop, text: x.twoStopText, fields: proof(a), button: x.turnOff,
-    submit: () => void a.run(() => api.stopTwoStep(a.typed.password, codeOf(a)), () => { Object.assign(a.session.profile!, { twoFactor: false, backupLeft: 0 }); a.to('home', x.twoStopped); }),
+    submit: () => void a.run(() => api.stopTwoStep(a.typed.password, codeOf(a)), () => a.to('home', x.twoStopped)),
     links: back(a, 'twoStep'),
   });
 }

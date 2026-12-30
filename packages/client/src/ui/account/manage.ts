@@ -4,11 +4,12 @@ import { h } from '../dom.ts';
 import { back, codeOf, date, field, form, newPasswordField, outcome, proof, row, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 import { saveFile } from './keep.ts';
+import { notice } from './notice.ts';
 
 export function home(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, p = a.session.profile!, waiting = !!p.nameChange && p.nameChange > Date.now(), said = outcome(a);
   return [
-    title(p.name), h('p', { class: 'note' }, `${fill(y.since, { date: date(p.created) })} ${p.twoFactor ? y.guardedTwice : y.guarded}`), ...(said ? [said] : []),
+    title(p.name), ...(said ? [said] : []), ...notice(a), h('p', { class: 'note' }, `${fill(y.since, { date: date(p.created) })} ${p.twoFactor ? y.guardedTwice : y.guarded}`),
     h('div', { class: 'rows' },
       row('rename', x.name, waiting ? fill(y.nameLater, { date: date(p.nameChange!) }) : '', y.change, () => a.go('rename'), waiting),
       row('password', x.password, '', y.change, () => a.go('password')),
@@ -26,32 +27,42 @@ export function rename(a: AccountForms): HTMLElement[] {
   const x = t().account, v = a.typed;
   return form(a, {
     title: x.renameTitle, text: x.renameText, fields: [field(a, 'name', x.newName, { autocomplete: 'off', max: 16, typing: { autocapitalize: 'none' } }), ...proof(a)], button: x.renameDo,
-    submit: () => void a.run(() => api.rename(v.name, v.password, codeOf(a)), ({ profile }) => { a.session.profile = profile; a.to('home', fill(x.renamed, { name: profile.name })); }),
+    submit: () => void a.run(() => api.rename(v.name, v.password, codeOf(a)), ({ profile }) => a.to('home', fill(x.renamed, { name: profile.name }))),
     links: back(a),
   });
 }
 
+/** Someone knew both the password and the recovery code, so whoever changes one is taken to the other. The server says when both are new. */
+const warned = (a: AccountForms) => !!a.session.profile!.notice;
+const secured = (a: AccountForms) => { const x = t().account; return a.session.profile!.twoFactor ? x.secured : `${x.secured} ${x.securedTwo}`; };
+
 export function password(a: AccountForms): HTMLElement[] {
-  const x = t().account, v = a.typed;
+  const x = t().account, v = a.typed, alarm = warned(a);
   return form(a, {
-    title: x.passwordTitle, text: x.closesOthers, fields: proof(a, newPasswordField(a, x.newPassword)), button: x.changePassword,
-    submit: () => void a.run(() => api.changePassword(v.password, v.next, codeOf(a)), () => a.to('home', x.passwordChanged)),
+    title: x.passwordTitle, text: alarm ? `${x.passwordKnown} ${x.closesOthers}` : x.closesOthers, fields: proof(a, newPasswordField(a, x.newPassword)), button: x.changePassword,
+    submit: () => void a.run(() => api.changePassword(v.password, v.next, codeOf(a)), () => { if (warned(a)) a.to('recovery', x.passwordChanged); else a.to('home', alarm ? secured(a) : x.passwordChanged); }),
     links: back(a),
   });
 }
 
 export function recovery(a: AccountForms): HTMLElement[] {
-  const x = t().account;
-  return form(a, { title: x.renewTitle, text: x.renewText, fields: proof(a), button: x.renewDo, submit: () => void a.run(() => api.newRecovery(a.typed.password, codeOf(a)), (r) => a.showRecovery(r.recovery, 'home')), links: back(a) });
+  const x = t().account, alarm = warned(a);
+  return form(a, {
+    title: x.renewTitle, text: alarm ? `${x.recoveryKnown} ${x.renewText}` : x.renewText, fields: proof(a), button: x.renewDo,
+    submit: () => void a.run(() => api.newRecovery(a.typed.password, codeOf(a)), (r) => { if (warned(a)) a.showRecovery(r.recovery, 'password'); else a.showRecovery(r.recovery, 'home', alarm ? secured(a) : ''); }),
+    links: back(a),
+  });
 }
 
 export function sessions(a: AccountForms): HTMLElement[] {
   const x = t().account, others = a.open.some((s) => !s.current), said = outcome(a);
-  const close = (id: (typeof a.open)[number]['id']) => void a.run(() => api.closeSession(id), () => { a.to('sessions', x.sessionClosed); a.open = a.open.filter((s) => s.id !== id); });
+  // One that is already closed counts as closed.
+  const shut = async (id: string) => { const r = await api.closeSession(id); return r.ok || r.error !== 'not_found' ? r : { ok: true as const, value: {} }; };
+  const close = (id: string) => void a.run(() => shut(id), () => { a.to('sessions', x.sessionClosed); a.open = a.open.filter((s) => s.id !== id); });
   return [
     title(x.sessions), h('p', null, others ? x.sessionsText : x.sessionsOne), ...(said ? [said] : []),
     h('div', { class: 'rows' }, [...a.open].sort((p, q) => Number(q.current) - Number(p.current) || q.seen - p.seen).map((s, i) =>
-      row(`session-${i}`, s.device, s.current ? x.sessionThis : fill(x.sessionUsed, { ago: ago(s.seen), date: date(s.created, 'medium') }), s.current ? '' : x.sessionClose, () => close(s.id)))),
+      row(`session-${i}`, s.device ? fill(x.device, s.device) : x.deviceUnknown, s.current ? x.sessionThis : fill(x.sessionUsed, { ago: ago(s.seen), date: date(s.created, 'medium') }), s.current ? '' : x.sessionClose, () => close(s.id)))),
     ...(others ? [h('button', { type: 'button', onclick: () => void a.run(api.closeOthers, () => { a.to('sessions', x.othersClosed); a.open = a.open.filter((s) => s.current); }) }, x.closeOthers)] : []),
     back(a),
   ];
@@ -59,7 +70,7 @@ export function sessions(a: AccountForms): HTMLElement[] {
 
 export function progress(a: AccountForms): HTMLElement[] {
   const x = t().account;
-  return form(a, { title: x.progressTitle, text: x.progressText, fields: proof(a), button: x.startOver, submit: () => void a.run(() => api.startOver(a.typed.password, codeOf(a)), ({ profile }) => { a.session.profile = profile; a.to('home', x.progressDone); }), links: back(a) });
+  return form(a, { title: x.progressTitle, text: x.progressText, fields: proof(a), button: x.startOver, submit: () => void a.run(() => api.startOver(a.typed.password, codeOf(a)), () => a.to('home', x.progressDone)), links: back(a) });
 }
 
 export function remove(a: AccountForms): HTMLElement[] {

@@ -12,6 +12,8 @@ export const title = (text: string) => h('h2', { tabIndex: -1 }, text);
 export const link = (text: string, onclick: () => void) => h('button', { type: 'button', class: 'plain', onclick }, text);
 export const back = (a: AccountForms, to: View = 'home') => h('div', { class: 'links' }, link(t().back, () => a.go(to)));
 export const date = (time: number, dateStyle: 'long' | 'medium' = 'long') => new Intl.DateTimeFormat(language(), { dateStyle }).format(time);
+/** For something that happens at an hour, not just on a day. */
+export const moment = (time: number) => new Intl.DateTimeFormat(language(), { dateStyle: 'long', timeStyle: 'short' }).format(time);
 /** How the last thing went, on screens without a form. */
 export const outcome = (a: AccountForms) => (a.error ? h('p', { class: 'error', role: 'alert' }, a.complaint) : a.said ? h('p', { class: 'said', role: 'status' }, a.said) : null);
 const clean = <T>(list: (T | null)[]) => list.filter((e): e is T => e !== null);

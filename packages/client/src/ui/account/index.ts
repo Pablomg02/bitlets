@@ -1,17 +1,17 @@
 import { t } from '../../i18n/index.ts';
-import type { ApiError, Entered, OpenSession, Result } from '../../net/api.ts';
+import { api, type ApiError, type Entered, type OpenSession, type Result } from '../../net/api.ts';
 import type { Settings } from '../../settings.ts';
 import { h } from '../dom.ts';
 import type { Session } from '../menu.ts';
-import { recover, secondStep, signIn, signUp } from './enter.ts';
+import { lost, recover, secondStep, signIn, signUp, waiting } from './enter.ts';
 import { idOf, rowOf, type Key } from './form.ts';
 import { keep, type Kept } from './keep.ts';
 import { home, password, progress, recovery, remove, rename, sessions } from './manage.ts';
-import { offer, twoScan, twoStart, twoStep, twoStop, type Pending } from './two-step.ts';
+import { newBackup, offer, twoScan, twoStart, twoStep, twoStop, type Pending } from './two-step.ts';
 
 /** Screens for someone who has not signed in. */
-const OUTSIDE = { signIn, secondStep, signUp, recover };
-const INSIDE = { home, rename, password, recovery, sessions, progress, remove, twoStep, twoStart, twoScan, twoStop, offer };
+const OUTSIDE = { signIn, secondStep, signUp, recover, lost, waiting };
+const INSIDE = { home, rename, password, recovery, sessions, progress, remove, twoStep, twoStart, twoScan, twoStop, newBackup, offer };
 export type View = keyof typeof OUTSIDE | keyof typeof INSIDE;
 
 /** The account sheet: getting in, and everything about your account once inside. One screen at a time. */
@@ -31,6 +31,8 @@ export class AccountForms {
   /** Recovering an account that turned out to have two-step verification. */
   needsCode = false;
   ticket = ''; pending: Pending | null = null; open: OpenSession[] = [];
+  /** When two-step verification will end, for whoever has just asked for it. */
+  until = 0;
   private root = h('div', { class: 'account' }); private refresh: () => void; private busy = false; private visit = 0;
   /** The element that takes the focus after drawing. `first` is wherever the player starts on this screen. */
   private aim: string | null = null; private from: View = 'home';
@@ -50,11 +52,12 @@ export class AccountForms {
   private forget() { this.typed.password = this.typed.next = this.typed.recovery = this.typed.code = ''; }
   show(kept: Kept) { this.to(this.view); this.pending = null; this.kept = kept; }
 
-  /** Asks the server for something. Screens stay as they are until it answers. */
+  /** Asks the server for something. Screens stay as they are until it answers. Nearly everything changes the profile, so it is read again before going on. */
   async run<T>(ask: () => Promise<Result<T>>, done: (v: T) => void) {
     if (this.busy) return;
     this.busy = true; this.root.setAttribute('aria-busy', 'true');
-    const { visit } = this, r = await ask();
+    const { visit } = this, inside = !!this.session.profile, r = await ask();
+    if (r.ok && inside) { const me = await api.me(); if (me.ok && me.value) this.session.profile = me.value; }
     this.busy = false; this.root.removeAttribute('aria-busy');
     if (r.ok) { this.error = this.blamed = null; done(r.value); }
     // Leaving a screen also leaves its errors behind.
@@ -76,14 +79,17 @@ export class AccountForms {
     if (e === 'need_code') { if (profile) profile.twoFactor = true; else this.needsCode = true; }
     this.error = e; this.blamed = null; this.said = '';
     if (view !== this.view) return;
-    const key: Key | null = e === 'wrong' ? (view === 'recover' ? 'recovery' : 'password') : e === 'bad_code' || e === 'need_code' ? 'code' : e === 'bad_name' || e === 'name_taken' ? 'name' : e === 'bad_password' || e === 'common_password' ? 'next' : null;
+    const key: Key | null = e === 'slow_down' && typed.code ? 'code' : e === 'wrong' ? (view === 'recover' ? 'recovery' : 'password') : e === 'bad_code' || e === 'need_code' ? 'code' : e === 'bad_name' || e === 'name_taken' ? 'name' : e === 'bad_password' || e === 'common_password' ? 'next' : null;
     // Hidden text and codes that change every 30 seconds are typed again. Anything the player can see and correct stays.
     if (key === 'password' || (key === 'code' && /^[\d\s]*$/.test(typed.code))) typed[key] = '';
     if (key) { if (e !== 'need_code') this.blamed = key; this.aim = idOf(key); }
   }
   get complaint() {
     const x = t(), e = this.error; if (!e) return '';
-    if (e === 'wrong' && this.view !== 'signIn') return this.view === 'recover' ? x.account.wrongRecovery : x.account.wrongPassword;
+    if (e === 'wrong' && this.view !== 'signIn') return this.view === 'recover' ? x.account.wrongRecovery : this.view === 'lost' ? x.account.wrongLost : x.account.wrongPassword;
+    if (e === 'not_found' && this.view === 'lost') return x.account.lostOff;
+    // After several wrong codes from the app, they stop working for a while. Backup codes never do.
+    if (e === 'slow_down' && this.blamed === 'code' && !this.backup) return x.account.slowCode;
     return x.error[e] ?? x.error.server;
   }
   /** Draws the screen again with the code field changed to the other kind. */

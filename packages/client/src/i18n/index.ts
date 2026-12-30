@@ -25,6 +25,8 @@ export function ago(time: number): string {
   const s = Math.max(0, (Date.now() - time) / 1000), f = new Intl.RelativeTimeFormat(current, { numeric: 'auto' });
   return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86_400 ? f.format(-Math.floor(s / 3600), 'hour') : f.format(-Math.floor(s / 86_400), 'day');
 }
+/** A period in whole years when it can be, such as 730 days. */
+export const days = (n: number) => { const years = n % 365 === 0; return new Intl.NumberFormat(current, { style: 'unit', unit: years ? 'year' : 'day', unitDisplay: 'long' }).format(years ? n / 365 : n); };
 
 const percent = (k: number) => Math.round(k * 100);
 export function itemName(id: ItemId): string {

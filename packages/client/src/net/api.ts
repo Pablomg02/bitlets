@@ -1,18 +1,22 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Days without use after which an account is deleted. */ inactiveDays: number }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
   collection: string[]; totals: Record<string, number>; protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
   twoFactor: boolean; backupLeft: number;
+  /** Someone asked to end two-step verification: when a sign-in with only the password will do it. It may be in the past. */
+  twoFactorEnds: number | null;
+  /** Someone knew both the password and the recovery code. It stays until the owner answers or replaces the two. */
+  notice: { kind: 'end_requested' | 'ended'; at: number } | null;
   /** When the name may change again. Null if it may change now. */
   nameChange: number | null;
 }
-export interface OpenSession { id: string | number; created: number; seen: number; device: string; current: boolean }
+export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; current: boolean }
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
-  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired';
+  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found';
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError };
 
 /** How long to wait for an answer. */
@@ -34,8 +38,10 @@ export const api = {
   leaderboard: () => call<{ name: string; tokens: number }[]>('GET', '/api/leaderboard'),
   signUp: (name: string, password: string, look: Look, claim?: string) => call<Entered>('POST', '/api/signup', { name, password, look, claim }),
   signIn: (name: string, password: string) => call<Entered | SecondStep>('POST', '/api/login', { name, password }),
-  secondStep: (ticket: string, code: string) => call<Entered & { backupLeft: number }>('POST', '/api/login/code', { ticket, code }),
+  secondStep: (ticket: string, code: string) => call<Entered>('POST', '/api/login/code', { ticket, code }),
   recover: (name: string, code: string, password: string, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, second }),
+  /** For someone without the phone or the backup codes. `code` is the recovery code. */
+  askToEndTwoStep: (name: string, password: string, code: string) => call<{ until: number }>('POST', '/api/recover/2fa', { name, password, code }),
   signOut: () => call<object>('POST', '/api/logout', {}),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   // In all of these, `code` is only needed when two-step verification is on.
@@ -45,6 +51,9 @@ export const api = {
   startTwoStep: (password: string, code?: string) => call<{ secret: string; uri: string }>('POST', '/api/me/2fa', { password, code }),
   finishTwoStep: (code: string) => call<{ backup: string[] }>('PUT', '/api/me/2fa', { code }),
   stopTwoStep: (password: string, code?: string) => call<object>('DELETE', '/api/me/2fa', { password, code }),
+  newBackup: (password: string, code?: string) => call<{ backup: string[] }>('POST', '/api/me/2fa/backup', { password, code }),
+  keepTwoStep: () => call<object>('DELETE', '/api/me/2fa/ending', {}),
+  dismissNotice: () => call<object>('DELETE', '/api/me/notice', {}),
   startOver: (password: string, code?: string) => call<{ profile: Profile }>('DELETE', '/api/me/progress', { password, code }),
   remove: (password: string, code?: string) => call<object>('DELETE', '/api/me', { password, code }),
   sessions: () => call<OpenSession[]>('GET', '/api/me/sessions'),
