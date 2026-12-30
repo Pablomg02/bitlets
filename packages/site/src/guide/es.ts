@@ -59,7 +59,7 @@ ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades 
 <li><strong>Dos habilidades</strong> de las seis que hay. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
-<p>En <strong>Opciones</strong> puedes inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
+<p>En <strong>Opciones</strong> puedes cambiar el volumen, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
     },
     account: {
       title: 'Invitado o con cuenta', lead: 'Puedes jugar sin registrarte. Con una cuenta, lo que subas a la nube se queda contigo.', alt: 'Un bit astronauta delante de un montón de tokens, al atardecer',
@@ -155,7 +155,7 @@ ${p.tip('<strong>Los patinetes y las motos se recargan junto a las máquinas.</s
 <h2>Cómo se hace</h2>
 <p>Pulsa <kbd>T</kbd> y quédate quieto. Tarda ${p.uploadSeconds(0)} segundos, y uno más por cada 100 tokens que lleves. Un rayo de luz sube hasta el cielo y le dice a toda la isla dónde estás.</p>
 ${p.uploads()}
-<p>Se cancela si te mueves o si te hacen daño, y hay que empezar de nuevo. Puedes girarte y disparar mientras subes.</p>
+<p>Se cancela si te mueves, si usas ${p.t.ability.dash} o ${p.t.ability.blink} o si te hacen daño, y hay que empezar de nuevo. Puedes girarte y disparar mientras subes.</p>
 <h2>Qué te llevas</h2>
 <ul class="plain">
 <li><strong>Todos los tokens</strong> que llevas encima.</li>
@@ -167,7 +167,7 @@ ${p.uploads()}
 <li>Aléjate de las carreteras y de las máquinas. El rayo se ve de lejos, pero hay que llegar hasta ti.</li>
 <li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, como un punto amarillo.</li>
 <li>Borra primero los bugs que tengas cerca. Una fuga despistada también interrumpe la subida.</li>
-<li>Guarda el escudo o el dash para los últimos segundos. El escudo para todo el daño, y con él la subida no se corta.</li>
+<li>Guarda el escudo para los últimos segundos. Para todo el daño, y con él la subida no se corta.</li>
 <li>Si has hecho un pacto, que te cubran. Subir por turnos es de lo mejor que tiene ir en grupo.</li>
 </ul>`,
     },
@@ -206,7 +206,7 @@ ${p.abilities({
   shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
   pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },
   hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. Con los bugs grandes no funciona: no hay quien los mueva.` },
-  cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Nadie te ve durante ${p.s(p.facts.cloak)}, ni siquiera los bugs, que dejan de perseguirte. Si disparas, reapareces.` },
+  cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Nadie te ve durante ${p.s(p.facts.cloak)}, ni siquiera los bugs, que dejan de perseguirte. Tampoco sales en el mapa. Si disparas, reapareces.` },
 })}
 <h2>Parejas que funcionan</h2>
 <ul class="plain">
@@ -263,10 +263,10 @@ ${p.table(['Aliado', 'Precio del chaleco'], [0, 1, 2, 3].map((i) => [`${i + 1}.�
 ${p.figure('betrayal', 'Un chaleco bomba explota lejos del jefe')}
 <p>El chaleco explota y borra al aliado en dos casos:</p>
 <ul class="plain">
-<li>Ataca a su jefe.</li>
-<li>Se aleja más de ${p.facts.strayMetres} metros durante ${p.facts.straySeconds} segundos mientras alguien está atacando al jefe.</li>
+<li>Dispara a su jefe. El primer impacto solo da un aviso, por si se ha escapado una bala; si sigue, explota.</li>
+<li>Huye a más de ${p.facts.strayMetres} metros mientras alguien está atacando al jefe, y sigue alejándose ${p.facts.straySeconds} segundos. Si es el jefe quien se va, no pasa nada.</li>
 </ul>
-<p>La explosión también hiere a los que estén cerca, menos al jefe. El jefe no puede activarla: el chaleco solo castiga las traiciones.</p>
+<p>La explosión también hiere a los que estén cerca, menos al jefe, y destruye todo lo que llevaba el aliado. El jefe no puede activarla ni gana nada con ella: el chaleco solo castiga las traiciones.</p>
 <p>El pacto se acaba cuando borran a uno de los dos o cuando se va a la nube. Si el jefe se va, los aliados quedan libres.</p>
 ${p.tip('<strong>Los bots también traicionan.</strong> Si vas con poca vida y muchos tokens, no te fíes de tu aliado.')}`,
     },

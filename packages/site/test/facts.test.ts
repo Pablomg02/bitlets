@@ -36,6 +36,7 @@ test('uploading: moving and damage cancel it, a shield does not, and shooting is
   me.shield = 1; sim.hurt(me, 10, other); assert.ok(me.upload, 'the shield keeps it going');
   me.shield = 0; sim.hurt(me, 1, other); assert.equal(me.upload, null, 'damage stops it');
   sim.toggleUpload(me); me.mx = 1; run(sim, 0.05); assert.equal(me.upload, null, 'moving stops it');
+  me.mx = 0; me.abilities = ['dash', 'blink']; for (const i of [0, 1] as const) { sim.toggleUpload(me); assert.ok(me.upload); sim.ability(me, i); assert.equal(me.upload, null, 'dash and blink stop it'); }
 });
 
 test('loot: one thing from each bit, and base weapons never drop', () => {
@@ -49,11 +50,18 @@ test('loot: one thing from each bit, and base weapons never drop', () => {
 test('pacts: time to answer, running away and the blast', () => {
   const { sim, me: boss, other } = duel(); boss.bombs = 1; sim.offerPact(boss, other); assert.equal(other.offer!.left, FACTS.offerSeconds); sim.use(other); assert.equal(other.boss, boss);
   const foe = sim.spawn({ name: 'Foe' }); Object.assign(foe, { x: SPOT.x + 60, y: SPOT.y + 200, shield: 0 });
-  const attacked = (away: number, seconds: number) => run(sim, seconds, () => { boss.calm = 0; boss.hp = 100; Object.assign(boss, SPOT); Object.assign(other, { x: SPOT.x + away * METRE, y: SPOT.y }); });
+  const attacked = (away: number, seconds: number, walks = 1) => run(sim, seconds, () => { boss.calm = 0; boss.hp = 100; Object.assign(boss, SPOT); Object.assign(other, { x: SPOT.x + away * METRE, y: SPOT.y, mx: walks }); });
   attacked(FACTS.strayMetres - 1, FACTS.straySeconds + 1); assert.equal(other.gone, false, 'close enough');
+  attacked(FACTS.strayMetres + 5, FACTS.straySeconds + 1, 0); assert.equal(other.gone, false, 'the boss is the one who left');
   attacked(FACTS.strayMetres + 1, FACTS.straySeconds - 0.3); assert.equal(other.gone, false, 'still has time');
   Object.assign(foe, { x: SPOT.x + (FACTS.strayMetres + 1) * METRE + 60, y: SPOT.y, hp: 100, shield: 0 }); attacked(FACTS.strayMetres + 1, 0.5); assert.equal(other.gone, true, 'the vest blows up');
   assert.equal(100 - foe.hp, FACTS.blastDamage);
+});
+
+test('betrayal by shooting: one warning, then the vest takes everything with it', () => {
+  const { sim, me: boss, other } = duel(); boss.bombs = 1; sim.offerPact(boss, other); sim.use(other); other.tokens = 100; other.patches = ['patch'];
+  sim.hurt(boss, 10, other); assert.equal(boss.hp, FACTS.health); assert.equal(other.gone, false, 'the first hit is forgiven');
+  run(sim, 1); sim.hurt(boss, 10, other); assert.equal(other.gone, true); assert.equal(boss.hp, FACTS.health); assert.equal(sim.loot.length, 0, 'nothing is left of what the ally carried');
 });
 
 test('water, roads, batteries and running people over', () => {

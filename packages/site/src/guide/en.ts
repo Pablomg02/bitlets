@@ -59,7 +59,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 <li><strong>Two abilities</strong> out of six. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
-<p>In <strong>Options</strong> you can tilt the camera further, turn off the shake or hide the names.</p>`,
+<p>In <strong>Options</strong> you can change the volume, tilt the camera further, turn off the shake or hide the names.</p>`,
     },
     account: {
       title: 'Guest or account', lead: 'You can play without signing up. With an account, whatever you upload stays with you.', alt: 'An astronaut bit in front of a pile of tokens, at sunset',
@@ -155,7 +155,7 @@ ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong>
 <h2>How it works</h2>
 <p>Press <kbd>T</kbd> and stay still. It takes ${p.uploadSeconds(0)} seconds, plus one for every 100 tokens you carry. A beam of light rises to the sky and tells the whole island where you are.</p>
 ${p.uploads()}
-<p>It is cancelled if you move or take damage, and you have to start again. You can turn around and shoot while you upload.</p>
+<p>It is cancelled if you move, use ${p.t.ability.dash} or ${p.t.ability.blink}, or take damage, and you have to start again. You can turn around and shoot while you upload.</p>
 <h2>What you take with you</h2>
 <ul class="plain">
 <li><strong>All the tokens</strong> you carry.</li>
@@ -167,7 +167,7 @@ ${p.uploads()}
 <li>Get away from roads and machines. The beam can be seen from afar, but they still have to reach you.</li>
 <li>Do not wait until you are in the lead. Everybody can see whoever carries the most tokens on the map, as a yellow dot.</li>
 <li>Delete the bugs nearby first. A stray leak interrupts the upload too.</li>
-<li>Save your shield or your dash for the last seconds. The shield stops all damage, and with it the upload goes on.</li>
+<li>Save your shield for the last seconds. It stops all damage, and with it the upload goes on.</li>
 <li>If you have made a pact, get them to cover you. Taking turns to upload is one of the best things about being in a group.</li>
 </ul>`,
     },
@@ -206,7 +206,7 @@ ${p.abilities({
   shield: { alt: 'A bubble stops the bullets going towards a bit', text: `A bubble that stops all damage for ${p.s(p.facts.shield)}. It breaks if you shoot.` },
   pulse: { alt: 'A wave pushes a bit and two bugs away', text: `Pushes everyone around you away and takes ${p.facts.pulseDamage} health from them. Perfect when a pack surrounds you.` },
   hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. It does not work on the big bugs: nothing moves them.` },
-  cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Nobody can see you for ${p.s(p.facts.cloak)}, not even bugs, which stop chasing you. Shooting gives you away.` },
+  cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Nobody can see you for ${p.s(p.facts.cloak)}, not even bugs, which stop chasing you. You are off the map too. Shooting gives you away.` },
 })}
 <h2>Pairs that work</h2>
 <ul class="plain">
@@ -263,10 +263,10 @@ ${p.table(['Ally', 'Price of the vest'], [0, 1, 2, 3].map((i) => [['1st', '2nd',
 ${p.figure('betrayal', 'A bomb vest blows up away from the boss')}
 <p>The vest blows up and deletes the ally in two cases:</p>
 <ul class="plain">
-<li>They attack their boss.</li>
-<li>They get more than ${p.facts.strayMetres} metres away for ${p.facts.straySeconds} seconds while someone is attacking the boss.</li>
+<li>They shoot their boss. The first hit only brings a warning, in case it was a stray bullet; if they go on, it blows up.</li>
+<li>They run more than ${p.facts.strayMetres} metres away while someone is attacking the boss, and keep going for ${p.facts.straySeconds} seconds. If it is the boss who leaves, nothing happens.</li>
 </ul>
-<p>The blast also hurts anyone nearby, except the boss. The boss cannot set it off: the vest only punishes betrayal.</p>
+<p>The blast also hurts anyone nearby, except the boss, and destroys everything the ally carried. The boss cannot set it off and gains nothing from it: the vest only punishes betrayal.</p>
 <p>The pact ends when one of you gets deleted or uploads. If the boss leaves, the allies go free.</p>
 ${p.tip('<strong>Bots betray too.</strong> If you are low on health and carrying a lot of tokens, do not trust your ally.')}`,
     },
