@@ -1,7 +1,7 @@
 import { days, fill, number, t } from '../../i18n/index.ts';
 import { api } from '../../net/api.ts';
 import { h } from '../dom.ts';
-import { back, codeField, codeOf, field, form, link, nameField, moment, newPasswordField, passwordField, title } from './form.ts';
+import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
 export function signIn(a: AccountForms): HTMLElement[] {
@@ -25,18 +25,18 @@ export function secondStep(a: AccountForms): HTMLElement[] {
   });
 }
 
-/** Without the phone or the backup codes, two-step verification can end after a wait long enough for the owner to notice. */
+/** Without the phone or the backup codes, two-step verification can end after a wait long enough for the owner to notice. The same form asks for it and, once the wait is over, does it. */
 export function lost(a: AccountForms): HTMLElement[] {
   const y = t().account, v = a.typed;
   return form(a, {
-    title: y.lostTitle, text: y.lostText, fields: [nameField(a), passwordField(a), recoveryField(a)], button: y.lostDo,
-    submit: () => void a.run(() => api.askToEndTwoStep(v.name, v.password, v.recovery), ({ until }) => { a.to('waiting'); a.until = until; }),
+    title: y.lostTitle, text: y.lostText, fields: [nameField(a), passwordField(a), recoveryField(a)], button: y.next,
+    submit: () => void a.run(() => api.endTwoStep(v.name, v.password, v.recovery), (r) => { if ('until' in r) { a.to('waiting'); a.wait = r; } else a.entered(r, 'home'); }),
     links: back(a, 'signIn'),
   });
 }
 export function waiting(a: AccountForms): HTMLElement[] {
-  const y = t().account;
-  return [title(y.waitTitle), h('p', null, fill(y.waitText, { date: moment(a.until) })), h('p', null, y.waitCode), h('button', { type: 'button', class: 'main', onclick: () => a.go('signIn') }, y.waitDone)];
+  const y = t().account, { until, expires } = a.wait!;
+  return [title(y.waitTitle), h('p', null, fill(y.waitText, { from: moment(until), to: date(expires) })), h('p', null, y.waitCode), h('button', { type: 'button', class: 'main', onclick: () => a.go('signIn') }, y.waitDone)];
 }
 
 export function signUp(a: AccountForms): HTMLElement[] {

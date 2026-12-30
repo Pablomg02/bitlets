@@ -23,11 +23,14 @@ export function home(a: AccountForms): HTMLElement[] {
   ];
 }
 
+/** The server compares them like this too. It would only say that the name will not do. */
+const same = (a: string, b: string) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
+
 export function rename(a: AccountForms): HTMLElement[] {
   const x = t().account, v = a.typed;
   return form(a, {
     title: x.renameTitle, text: x.renameText, fields: [field(a, 'name', x.newName, { autocomplete: 'off', max: 16, typing: { autocapitalize: 'none' } }), ...proof(a)], button: x.renameDo,
-    submit: () => void a.run(() => api.rename(v.name, v.password, codeOf(a)), ({ profile }) => a.to('home', fill(x.renamed, { name: profile.name }))),
+    submit: () => void (same(v.name, v.password) ? a.refuse('bad_name', x.nameIsPassword) : a.run(() => api.rename(v.name, v.password, codeOf(a)), ({ profile }) => a.to('home', fill(x.renamed, { name: profile.name })))),
     links: back(a),
   });
 }

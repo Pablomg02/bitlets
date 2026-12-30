@@ -1,5 +1,5 @@
-import { t } from '../../i18n/index.ts';
-import { api, type ApiError, type Entered, type OpenSession, type Result } from '../../net/api.ts';
+import { fill, soon, t } from '../../i18n/index.ts';
+import { api, type ApiError, type Entered, type OpenSession, type Result, type Wait } from '../../net/api.ts';
 import type { Settings } from '../../settings.ts';
 import { h } from '../dom.ts';
 import type { Session } from '../menu.ts';
@@ -31,8 +31,10 @@ export class AccountForms {
   /** Recovering an account that turned out to have two-step verification. */
   needsCode = false;
   ticket = ''; pending: Pending | null = null; open: OpenSession[] = [];
-  /** When two-step verification will end, for whoever has just asked for it. */
-  until = 0;
+  /** For whoever has just asked for two-step verification to end. */
+  wait: Wait | null = null;
+  /** What is wrong, when there is something better to say than the usual text for the error. */
+  private own = '';
   private root = h('div', { class: 'account' }); private refresh: () => void; private busy = false; private visit = 0;
   /** The element that takes the focus after drawing. `first` is wherever the player starts on this screen. */
   private aim: string | null = null; private from: View = 'home';
@@ -45,7 +47,7 @@ export class AccountForms {
 
   /** Moves to another screen without drawing it yet. */
   to(v: View, said = '') {
-    this.visit++; this.from = this.view; this.view = v; this.said = said; this.error = this.blamed = null; this.aim = 'first'; this.kept = null; this.needsCode = false; this.backup = false; this.forget();
+    this.visit++; this.from = this.view; this.view = v; this.said = said; this.error = this.blamed = null; this.own = ''; this.aim = 'first'; this.kept = null; this.needsCode = false; this.backup = false; this.forget();
     if (v === 'home') this.typed.name = ''; if (v in OUTSIDE) this.typed.name ||= this.settings.name;
     if (v !== 'secondStep') this.ticket = ''; if (v !== 'twoScan') this.pending = null;
   }
@@ -59,9 +61,9 @@ export class AccountForms {
     const { visit } = this, inside = !!this.session.profile, r = await ask();
     if (r.ok && inside) { const me = await api.me(); if (me.ok && me.value) this.session.profile = me.value; }
     this.busy = false; this.root.removeAttribute('aria-busy');
-    if (r.ok) { this.error = this.blamed = null; done(r.value); }
+    if (r.ok) { this.error = this.blamed = null; this.own = ''; done(r.value); }
     // Leaving a screen also leaves its errors behind.
-    else if (visit === this.visit) this.fail(r.error);
+    else if (visit === this.visit) this.fail(r.error, r.until);
     this.refresh();
   }
 
@@ -72,28 +74,30 @@ export class AccountForms {
   showRecovery(code: string, next: View, said = '') { this.show({ what: 'recovery', codes: [code], next, said }); }
   left(said = '') { this.session.profile = null; this.session.idle = 0; this.to('signIn', said); }
 
-  private fail(e: ApiError) {
+  /** Refuses something without asking the server. */
+  refuse(e: ApiError, why: string) { this.fail(e); this.own = why; this.refresh(); }
+  private fail(e: ApiError, until?: number) {
     const { profile } = this.session, { view, typed } = this;
     if (e === 'signed_out') this.left();
     if (e === 'ticket_expired') this.to(profile ? 'twoStart' : 'signIn');
     if (e === 'need_code') { if (profile) profile.twoFactor = true; else this.needsCode = true; }
+    // After several wrong codes the app stops working for a while. Backup codes never do.
+    this.own = until ? fill(t().account.paused, { when: soon(until) }) : '';
     this.error = e; this.blamed = null; this.said = '';
     if (view !== this.view) return;
-    const key: Key | null = e === 'slow_down' && typed.code ? 'code' : e === 'wrong' ? (view === 'recover' ? 'recovery' : 'password') : e === 'bad_code' || e === 'need_code' ? 'code' : e === 'bad_name' || e === 'name_taken' ? 'name' : e === 'bad_password' || e === 'common_password' ? 'next' : null;
+    const key: Key | null = until ? 'code' : e === 'wrong' ? (view === 'recover' ? 'recovery' : 'password') : e === 'bad_code' || e === 'need_code' ? 'code' : e === 'bad_name' || e === 'name_taken' ? 'name' : e === 'bad_password' || e === 'common_password' ? 'next' : null;
     // Hidden text and codes that change every 30 seconds are typed again. Anything the player can see and correct stays.
     if (key === 'password' || (key === 'code' && /^[\d\s]*$/.test(typed.code))) typed[key] = '';
     if (key) { if (e !== 'need_code') this.blamed = key; this.aim = idOf(key); }
   }
   get complaint() {
-    const x = t(), e = this.error; if (!e) return '';
+    const x = t(), e = this.error; if (!e || this.own) return this.own;
     if (e === 'wrong' && this.view !== 'signIn') return this.view === 'recover' ? x.account.wrongRecovery : this.view === 'lost' ? x.account.wrongLost : x.account.wrongPassword;
     if (e === 'not_found' && this.view === 'lost') return x.account.lostOff;
-    // After several wrong codes from the app, they stop working for a while. Backup codes never do.
-    if (e === 'slow_down' && this.blamed === 'code' && !this.backup) return x.account.slowCode;
     return x.error[e] ?? x.error.server;
   }
   /** Draws the screen again with the code field changed to the other kind. */
-  swapCode() { this.backup = !this.backup; this.typed.code = ''; this.error = this.blamed = null; this.aim = idOf('code'); this.refresh(); }
+  swapCode() { this.backup = !this.backup; this.typed.code = ''; this.error = this.blamed = null; this.own = ''; this.aim = idOf('code'); this.refresh(); }
 
   render(): HTMLElement[] {
     const { root } = this, held = root.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null, range = held instanceof HTMLInputElement ? ([held.selectionStart, held.selectionEnd] as const) : null;

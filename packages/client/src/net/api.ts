@@ -6,7 +6,7 @@ export interface Profile {
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
   collection: string[]; totals: Record<string, number>; protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
   twoFactor: boolean; backupLeft: number;
-  /** Someone asked to end two-step verification: when a sign-in with only the password will do it. It may be in the past. */
+  /** Someone asked to end two-step verification: from when whoever has the password and the recovery code can do it. It may be in the past. */
   twoFactorEnds: number | null;
   /** Someone knew both the password and the recovery code. It stays until the owner answers or replaces the two. */
   notice: { kind: 'end_requested' | 'ended'; at: number } | null;
@@ -17,7 +17,8 @@ export interface OpenSession { id: string; created: number; seen: number; device
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
   | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found';
-export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError };
+/** `until` comes with `slow_down` when the pause is on the codes from the app. */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError; until?: number };
 
 /** How long to wait for an answer. */
 const PATIENCE = 20_000;
@@ -25,13 +26,15 @@ async function call<T>(method: string, path: string, body?: object): Promise<Res
   try {
     const r = await fetch(path, { method, signal: AbortSignal.timeout(PATIENCE), ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     const value = await r.json();
-    return r.ok ? { ok: true, value } : { ok: false, error: value.error ?? 'offline' };
+    return r.ok ? { ok: true, value } : { ok: false, error: value.error ?? 'offline', until: value.until };
   } catch { return { ok: false, error: 'offline' }; }
 }
 
 export type Entered = { profile: Profile; recovery?: string };
 /** The password was right, but the account also asks for a code. */
 export type SecondStep = { step: 'code'; ticket: string };
+/** Two-step verification can end from `until` and before `expires`. */
+export type Wait = { until: number; expires: number };
 export const api = {
   info: () => call<ServerInfo>('GET', '/api/config'),
   me: () => call<Profile | null>('GET', '/api/me'),
@@ -40,8 +43,8 @@ export const api = {
   signIn: (name: string, password: string) => call<Entered | SecondStep>('POST', '/api/login', { name, password }),
   secondStep: (ticket: string, code: string) => call<Entered>('POST', '/api/login/code', { ticket, code }),
   recover: (name: string, code: string, password: string, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, second }),
-  /** For someone without the phone or the backup codes. `code` is the recovery code. */
-  askToEndTwoStep: (name: string, password: string, code: string) => call<{ until: number }>('POST', '/api/recover/2fa', { name, password, code }),
+  /** For someone without the phone or the backup codes. `code` is the recovery code. The first time starts a wait; the same again after it signs in. */
+  endTwoStep: (name: string, password: string, code: string) => call<Wait | Entered>('POST', '/api/recover/2fa', { name, password, code }),
   signOut: () => call<object>('POST', '/api/logout', {}),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   // In all of these, `code` is only needed when two-step verification is on.

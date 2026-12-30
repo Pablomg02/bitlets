@@ -30,7 +30,7 @@ export function twoStep(a: AccountForms): HTMLElement[] {
 export function twoStart(a: AccountForms): HTMLElement[] {
   const x = t().account, on = a.session.profile!.twoFactor;
   return form(a, {
-    title: on ? x.twoAgain : x.twoStep, text: on ? x.twoAgainText : x.twoText, fields: proof(a), button: x.next,
+    title: on ? x.twoAgain : x.twoStep, text: on ? x.twoAgainText : x.twoText, fields: proof(a), note: h('p', { class: 'note' }, x.closesOthers), button: x.next,
     submit: () => void a.run(() => api.startTwoStep(a.typed.password, codeOf(a)), (r) => { a.to('twoScan'); a.pending = r; }),
     links: back(a, on ? 'twoStep' : 'home'),
   });
@@ -61,7 +61,7 @@ export function newBackup(a: AccountForms): HTMLElement[] {
 export function twoStop(a: AccountForms): HTMLElement[] {
   const x = t().account;
   return form(a, {
-    title: x.twoStop, text: x.twoStopText, fields: proof(a), button: x.turnOff,
+    title: x.twoStop, text: `${x.twoStopText} ${x.closesOthers}`, fields: proof(a), button: x.turnOff,
     submit: () => void a.run(() => api.stopTwoStep(a.typed.password, codeOf(a)), () => a.to('home', x.twoStopped)),
     links: back(a, 'twoStep'),
   });
