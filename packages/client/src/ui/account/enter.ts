@@ -2,14 +2,14 @@ import { CLAIM_MINUTES } from '@bitlets/shared';
 import { days, fill, number, t } from '../../i18n/index.ts';
 import { api } from '../../net/api.ts';
 import { h, legal } from '../dom.ts';
-import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, title } from './form.ts';
+import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, stayBox, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
 export function signIn(a: AccountForms): HTMLElement[] {
   const x = t(), v = a.typed;
   return form(a, {
-    title: x.signIn, fields: [nameField(a), passwordField(a)], button: x.signIn,
-    submit: () => void a.run(() => api.signIn(v.name, v.password), (r) => { if ('step' in r) { a.to('secondStep'); a.ticket = r.ticket; } else a.entered(r, 'home'); }),
+    title: x.signIn, fields: [nameField(a), passwordField(a), stayBox(a)], button: x.signIn,
+    submit: () => void a.run(() => api.signIn(v.name, v.password, a.stay), (r) => { if ('step' in r) { a.to('secondStep'); a.ticket = r.ticket; } else a.entered(r, 'home'); }),
     links: h('div', { class: 'links' }, a.session.info?.signup === false ? null : link(x.account.noAccount, () => a.go('signUp')), link(x.account.forgot, () => a.go('recover'))),
   });
 }
@@ -26,12 +26,15 @@ export function secondStep(a: AccountForms): HTMLElement[] {
   });
 }
 
-/** Without the phone or the backup codes, two-step verification can end after a wait long enough for the owner to notice. The same form asks for it and, once the wait is over, does it. */
+/**
+ * Without the phone or the backup codes, two-step verification can end after a wait long enough for the owner to notice. The same form asks for it and, once the wait is
+ * over, does it. Nobody gets here without having seen the box to stay signed in, next to the password, and most of the times it would mean nothing.
+ */
 export function lost(a: AccountForms): HTMLElement[] {
   const y = t().account, v = a.typed;
   return form(a, {
     title: y.lostTitle, text: y.lostText, fields: [nameField(a), passwordField(a), recoveryField(a)], button: y.next,
-    submit: () => void a.run(() => api.endTwoStep(v.name, v.password, v.recovery), (r) => { if ('until' in r) { a.to('waiting'); a.wait = r; } else a.entered(r, 'home'); }),
+    submit: () => void a.run(() => api.endTwoStep(v.name, v.password, v.recovery, a.stay), (r) => { if ('until' in r) { a.to('waiting'); a.wait = r; } else a.entered(r, 'home'); }),
     links: back(a, 'signIn'),
   });
 }
@@ -43,10 +46,10 @@ export function waiting(a: AccountForms): HTMLElement[] {
 export function signUp(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, v = a.typed, { claim, info } = a.session, [before, after] = y.accept.split('{terms}');
   return form(a, {
-    title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password)], button: x.signUp,
+    title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
     note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
       h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? fill(y.claimLate, { n: number(claim.tokens), m: CLAIM_MINUTES }) : '')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? fill(y.claimLate, { n: number(claim.tokens), m: CLAIM_MINUTES }) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }
@@ -56,8 +59,8 @@ const recoveryField = (a: AccountForms) => field(a, 'recovery', t().account.reco
 export function recover(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, v = a.typed;
   return form(a, {
-    title: y.recoverTitle, fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : [])], button: y.changePassword,
-    submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, codeOf(a)), (r) => {
+    title: y.recoverTitle, fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : []), stayBox(a)], button: y.changePassword,
+    submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, a.stay, codeOf(a)), (r) => {
       // The name may be another by now, unless an earlier code has brought the old one back. That also turns two-step verification off.
       const { name, twoFactor } = r.profile, renamed = name.toLowerCase() !== v.name.trim().toLowerCase();
       a.entered(r, 'home', [y.passwordChanged, renamed ? fill(y.nowCalled, { name }) : '', twoFactor ? '' : y.twoIsOff].filter(Boolean).join(' '));

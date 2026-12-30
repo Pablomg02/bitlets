@@ -1,6 +1,6 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 export interface Profile {
@@ -19,8 +19,10 @@ export interface Profile {
   previousRecoveryUntil: number | null;
   /** When the name may change again. Null if it may change now. */
   nameChange: number | null;
+  /** Whether everybody can see this account in the ranking. */
+  inRanking: boolean;
 }
-export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; current: boolean }
+export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; /** Whether it stays open after closing the browser. */ kept: boolean; current: boolean }
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
   | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found';
@@ -47,14 +49,16 @@ export const api = {
   info: () => call<ServerInfo>('GET', '/api/config'),
   me: () => call<Profile | null>('GET', '/api/me'),
   leaderboard: () => call<{ name: string; tokens: number }[]>('GET', '/api/leaderboard'),
-  signUp: (name: string, password: string, look: Look, claim?: string) => call<Entered>('POST', '/api/signup', { name, password, look, claim }),
-  signIn: (name: string, password: string) => call<Entered | SecondStep>('POST', '/api/login', { name, password }),
+  // In every way in, `keep` is whether to stay signed in after closing the browser. The second step goes by what was said with the password.
+  signUp: (name: string, password: string, keep: boolean, look: Look, claim?: string) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim }),
+  signIn: (name: string, password: string, keep: boolean) => call<Entered | SecondStep>('POST', '/api/login', { name, password, keep }),
   secondStep: (ticket: string, code: string) => call<Entered>('POST', '/api/login/code', { ticket, code }),
-  recover: (name: string, code: string, password: string, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, second }),
+  recover: (name: string, code: string, password: string, keep: boolean, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, keep, second }),
   /** For someone without the phone or the backup codes. `code` is the recovery code. The first time starts a wait; the same again after it signs in. */
-  endTwoStep: (name: string, password: string, code: string) => call<Wait | Entered>('POST', '/api/recover/2fa', { name, password, code }),
+  endTwoStep: (name: string, password: string, code: string, keep: boolean) => call<Wait | Entered>('POST', '/api/recover/2fa', { name, password, code, keep }),
   signOut: () => call<object>('POST', '/api/logout', {}),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
+  showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.
   rename: (name: string, password: string, code?: string) => call<{ profile: Profile }>('PUT', '/api/me/name', { name, password, code }),
   changePassword: (password: string, next: string, code?: string) => call<object>('PUT', '/api/me/password', { password, next, code }),

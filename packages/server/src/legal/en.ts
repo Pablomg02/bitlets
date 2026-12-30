@@ -21,7 +21,7 @@ ${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decide
 <h2>What we keep, why, and for how long</h2>
 ${rows([
     ['Your account', `Name, password, recovery code, look, tokens, weapons, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
-    ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>60 days</b>.'],
+    ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>3 days</b> without using it. If you asked to stay signed in, <b>60 days</b>.'],
     ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b>. Security notices, until you close them.'],
     ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
     ['Matches', 'In memory while they last; nobody records them. What you upload without an account waits <b>15 minutes</b>, without your name, for you to create one.'],
@@ -33,16 +33,16 @@ ${f.changed ? '<p>This server uses a changed version of the game. If it keeps an
 <h2>Why the law lets us</h2>
 <p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game and not losing data.</p>
 <h2>Who else sees it</h2>
-<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20. Nobody else gets anything unless a law requires it. ${where(f)}</p>
+<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. Nobody else gets anything unless a law requires it. ${where(f)}</p>
 <h2>What stays in your browser</h2>
-<p>If you sign in, the cookie <code>bitlets_session</code> keeps you in for 60 days or until you sign out. If you change something in the menu, <code>bitlets</code> keeps your options, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
+<p>If you sign in, the cookie <code>bitlets_session</code> keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. If you change something in the menu, <code>bitlets</code> keeps your options, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
 ${rows([
     ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect the account.'],
     ['Correct it', '<b>Account</b>, Name, <b>Change</b>. Your look, in <b>Your bit</b>.'],
     ['Delete what you played', '<b>Account</b>, Statistics and collection, <b>Start over</b>.'],
     ['Delete everything', `<b>Account</b>, Delete account, <b>Delete</b>. At once, and there is no way back${f.noBackups ? '' : '. From the backups, when they expire'}.`],
-    ['Object or limit it', f.contact ? `Write to ${f.contact} for us to stop using something, such as your name in the ranking.` : 'It takes a contact, and this server gives none.'],
+    ['Object or limit it', `To leave the ranking, <b>Account</b>, Ranking, <b>Hide me</b>. ${f.contact ? `For anything else, write to ${f.contact}.` : 'Anything else takes a contact, and this server gives none.'}`],
     ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Others in Europe</a>.'],
   ])}
 <p>It is free. ${f.contact ? 'If you write, the answer takes a month at most, and your message is kept only to answer you and to prove it. ' : ''}Nobody will ask for your password or your codes.</p>`,

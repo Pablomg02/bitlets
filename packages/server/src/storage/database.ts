@@ -59,6 +59,13 @@ const MIGRATIONS = [
    -- When the job last ran, and until when it leaves unused accounts alone. Only one row.
    CREATE TABLE retention_job (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL, wait INTEGER NOT NULL) STRICT;
    INSERT INTO retention_job VALUES (1, 0, 0);`,
+  // Whether a session outlives the browser, and whether an account is in the public ranking. The sessions from before were given a cookie of 60 days, so they are what
+  // `kept` says. The index of the ranking only has who is in it: it is read whenever someone asks for their place.
+  `ALTER TABLE sessions ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;
+   UPDATE sessions SET kept = 1;
+   ALTER TABLE accounts ADD COLUMN in_ranking INTEGER NOT NULL DEFAULT 1;
+   DROP INDEX accounts_by_tokens;
+   CREATE INDEX accounts_by_tokens ON accounts (tokens DESC) WHERE in_ranking = 1;`,
 ];
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;

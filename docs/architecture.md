@@ -123,11 +123,26 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 
 ### Sessions
 
-- The session is an HTTP-only cookie that lasts 60 days. The database only stores its hash, when it was created and last used, and a
-  coarse device such as Firefox and Linux. Never an address.
+- The session is an HTTP-only cookie that ends with the browser, unless the player ticks "Keep me signed in": then it lasts 60 days. The
+  box starts empty when signing in, signing up and recovering. With two-step verification it is next to the password, and the ticket
+  remembers the answer.
+- The server never hears that a browser was closed, and some bring these cookies back when they open again. So a session nobody asked to
+  keep is good for a day after its last use, and for 60 days at most however much it is used. Playing counts as use.
+- The database only stores a hash of the cookie, when it was created and last used, whether it outlives the browser and a coarse device such
+  as Firefox and Linux. Never an address.
 - Closing a session also ends its match, exactly as leaving it does: what the bit carried is lost.
 - A new password, a change of the second step or a recovery closes every session and gives this browser a new cookie, so a stolen
-  copy of the old one stops working too. That also ends a match open in another tab.
+  copy of the old one stops working too. That also ends a match open in another tab. A change from inside does not ask again: the new cookie
+  outlives the browser if the old one did, and ends the same day.
+- A page can stay open longer than its session. Before a match the client asks whether it is still signed in, so nobody plays as a guest
+  without knowing it.
+
+### Ranking
+
+- `/api/leaderboard` shows anyone the name and tokens of the 20 richest accounts. Players are in it unless they leave, in **Account** and
+  without a password (`PUT /api/me/ranking`).
+- Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
+  see the place they would have. The richest of a match, which only those in it see, are another list and stay.
 
 ### Two-step verification
 

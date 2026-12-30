@@ -18,7 +18,7 @@ import { base32, matchingStep, stepAt, totp, totpUri } from '../src/storage/totp
 import { Vault, readKey } from '../src/storage/vault.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
-const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 1440 * MINUTE, PASSWORD = 'correct horse';
+const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PASSWORD = 'correct horse';
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-accounts-'));
 /** The server's clock. It only moves when a test says so. */
 let time = Date.UTC(2027, 0, 1);
@@ -37,8 +37,11 @@ let people = 0;
 class Person {
   name: string; password = PASSWORD; cookie = ''; recovery = ''; backup: string[] = []; secret = Buffer.alloc(0); private n = ++people;
   agent = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+  /** Whether they tick the box to stay signed in. Most of these tests are about people who come back weeks later. */
+  keep = true;
   constructor(name?: string) { this.name = name ?? `person_${this.n}`; }
-  async call(method: string, path: string, body?: object, cookie = this.cookie) {
+  async call(method: string, path: string, sent?: object, cookie = this.cookie) {
+    const body = /^\/api\/(signup|login|recover)\b/.test(path) ? { keep: this.keep, ...sent } : sent;
     const r = await fetch(`http://localhost:${server.port}${path}`, {
       method, headers: { cookie, 'user-agent': this.agent, 'x-forwarded-for': `10.0.${this.n >> 8}.${this.n & 255}`, ...(body || method !== 'GET' ? { 'content-type': 'application/json' } : {}) }, ...(method !== 'GET' ? { body: JSON.stringify(body ?? {}) } : {}),
     });
@@ -168,7 +171,8 @@ test('a database from the first version keeps everything, and its passwords get 
   const db = openDatabase(at), acc = new Accounts(db, () => time, new Vault('a'.repeat(32))), p = acc.profile(1)!, stored = () => (db.prepare('SELECT password FROM accounts WHERE id = 1').get() as { password: string }).password;
   assert.deepEqual([p.name, p.tokens, p.look.color, p.created, p.weapons[0]!.kills, p.collection, p.totals.kills, p.protected[0]!.skin, p.twoFactor, p.nameChange], ['Veteran', 640, 2, time - 90 * DAY, 7, ['raygun:mint'], 7, 'mint', false, null]);
   assert.deepEqual((db.prepare('SELECT used FROM accounts ORDER BY id').all() as { used: number }[]).map((a) => a.used), [time - 10 * DAY, time - 70 * DAY], 'last used: the last sign-in for one, the last match for the other');
-  const s = acc.session(token)!; assert.equal(s.account, 1, 'still signed in'); assert.deepEqual(acc.listSessions(s).map(({ id: _, ...rest }) => rest), [{ created: time - 10 * DAY, seen: time, device: null, current: true }]);
+  const s = acc.session(token)!; assert.equal(s.account, 1, 'still signed in'); assert.deepEqual(acc.listSessions(s).map(({ id: _, ...rest }) => rest), [{ created: time - 10 * DAY, seen: time, device: null, kept: true, current: true }]);
+  assert.deepEqual((db.prepare('SELECT kept, expires FROM sessions').all() as object[]).map((r) => ({ ...r })), [{ kept: 1, expires: time + 50 * DAY }], 'until the day it was going to end, and not one more'); assert.equal(p.inRanking, true); assert.deepEqual(acc.richest(), [{ name: 'Veteran', tokens: 640 }]);
   assert.equal(await acc.signIn('Veteran', 'not this one', browser), 'wrong'); assert.equal(stored(), hash);
   const two = await Promise.all([acc.signIn('Veteran', '8 chars!', browser), acc.signIn('veteran', '8 chars!', browser)]); assert.ok(two.every((r) => typeof r === 'object'), 'both, although one replaces the hash the other was checking');
   assert.match(stored(), /^scrypt\$32768,8,3\$/); assert.ok(await new Passwords().check('8 chars!', stored())); assert.ok(typeof (await acc.signIn('Veteran', '8 chars!', browser)) === 'object');
@@ -490,9 +494,9 @@ test('two-step verification moves to another phone, and turns off', async () => 
 
 /* ---------- Sessions ---------- */
 test('sessions can be seen and closed, but only your own', async () => {
-  const a = await someone(), b = a.elsewhere(), born = time; b.agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1'; time += MINUTE; await b.login();
-  const list = async (p: Person) => (await p.call('GET', '/api/me/sessions')).body as { id: string; created: number; seen: number; device: string; current: boolean }[];
-  time += 20 * MINUTE; const seen = await list(a); assert.deepEqual(seen.map(({ id: _, ...s }) => s), [{ created: born, seen: time, device: { browser: 'Firefox', system: 'Linux' }, current: true }, { created: born + MINUTE, seen: born + MINUTE, device: { browser: 'Safari', system: 'iOS' }, current: false }]);
+  const a = await someone(), b = a.elsewhere(), born = time; b.agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1'; b.keep = false; time += MINUTE; await b.login();
+  const list = async (p: Person) => (await p.call('GET', '/api/me/sessions')).body as { id: string; created: number; seen: number; device: string; kept: boolean; current: boolean }[];
+  time += 20 * MINUTE; const seen = await list(a); assert.deepEqual(seen.map(({ id: _, ...s }) => s), [{ created: born, seen: time, device: { browser: 'Firefox', system: 'Linux' }, kept: true, current: true }, { created: born + MINUTE, seen: born + MINUTE, device: { browser: 'Safari', system: 'iOS' }, kept: false, current: false }]);
   assert.ok(seen.every((s) => !a.cookie.includes(s.id) && !b.cookie.includes(s.id)));
   const stranger = await someone(); assert.equal(await stranger.error('DELETE', `/api/me/sessions/${seen[1]!.id}`), 'not_found'); assert.equal(await stranger.error('DELETE', '/api/me/sessions/made_up'), 'not_found', 'looks the same'); assert.ok(await b.me()); assert.equal((await list(stranger)).length, 1);
   assert.equal(await a.error('DELETE', `/api/me/sessions/${seen[1]!.id}`), null); assert.equal(await b.me(), null); assert.equal((await list(a)).length, 1);
@@ -501,6 +505,59 @@ test('sessions can be seen and closed, but only your own', async () => {
   await a.login(); assert.equal((await list(a)).length, 1); const other = (await list(a))[0]!; assert.equal(await a.error('DELETE', `/api/me/sessions/${other.id}`), null, 'closing this one is signing out'); assert.equal(a.cookie, 'bitlets_session='); assert.equal(await a.error('GET', '/api/me/sessions'), 'signed_out');
   await a.login(); const cookie = a.cookie; time += 60 * DAY; assert.equal(await a.me(cookie), null, 'they end by themselves');
   assert.ok(!('ip' in rows('SELECT * FROM sessions')[0]!)); assert.ok(!JSON.stringify(rows('SELECT * FROM sessions')).includes('10.0.'));
+});
+
+/** What the browser is told to do with the cookie: how many seconds to keep it, or null to forget it when it closes. */
+const lasts = (r: { status: number; headers: Headers }) => { assert.equal(r.status, 200); const set = r.headers.get('set-cookie')!; assert.match(set, /^bitlets_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax(; Max-Age=\d+)?$/); return /Max-Age=(\d+)/.exec(set) ? Number(/Max-Age=(\d+)/.exec(set)![1]) : null; };
+const enterWith = async (p: Person, code: string, more: object = {}) => { const { ticket } = (await p.login()).body; return p.call('POST', '/api/login/code', { ticket, code, ...more }); };
+
+test('nobody stays signed in after closing the browser without asking for it, whatever the way in', async () => {
+  for (const [keep, seconds] of [[true, 60 * 86_400], [false, null], [undefined, null], ['true', null], [1, null], [{}, null], [null, null]] as const) {
+    const a = new Person(), at = (p: Person) => Object.assign(p, { keep }), said = JSON.stringify(keep); at(a); const made = await a.call('POST', '/api/signup', { name: a.name, password: a.password }); assert.equal(lasts(made), seconds, `signing up with ${said}`); a.recovery = made.body.recovery;
+    assert.equal(lasts(await at(a.elsewhere()).login()), seconds, `signing in with ${said}`); const back = at(a.elsewhere()), again = await recover(back, a.recovery, { password: PASSWORD }); assert.equal(lasts(again), seconds, `recovering with ${said}`); back.recovery = again.body.recovery;
+    await back.protect(); assert.equal(lasts(await enterWith(at(back.elsewhere()), back.fresh())), seconds, `with a second step and ${said}`);
+    const lost = () => at(back.elsewhere()).call('POST', '/api/recover/2fa', { name: back.name, password: back.password, code: back.recovery }); assert.equal((await lost()).headers.get('set-cookie'), null); time += WEEK; assert.equal(lasts(await lost()), seconds, `without the phone and with ${said}`);
+  }
+});
+
+test('with a second step, what counts is what was answered next to the password', async () => {
+  const a = await (await someone()).protect(), b = a.elsewhere();
+  b.keep = false; assert.equal(lasts(await enterWith(b, a.fresh(), { keep: true })), null, 'asking later is too late'); const [last] = (await b.call('GET', '/api/me/sessions')).body.filter((s: { current: boolean }) => s.current); assert.equal(last.kept, false);
+  b.keep = true; assert.equal(lasts(await enterWith(b, a.fresh(), { keep: false })), 60 * 86_400);
+});
+
+test('a session that ends with the browser is good for a day after its last use, and never for more than sixty', async () => {
+  const a = new Person(); a.keep = false; await a.signUp(); const { cookie } = a;
+  time += DAY - 1; assert.ok(await a.me(), 'playing at the same time tomorrow'); time += DAY - 1; assert.ok(await a.me(), 'each use gives another day'); time += DAY; assert.equal(await a.me(), null); assert.equal(await a.error('GET', '/api/me/sessions'), 'signed_out'); assert.equal(await a.me(cookie), null, 'and coming back late does not revive it');
+  // Whoever copied the cookie, or never closes the browser, cannot make it last by using it.
+  const b = new Person(); b.keep = false; await b.signUp(); const from = time; while (time < from + 60 * DAY - 12 * HOUR) { assert.ok(await b.me(), `after ${(time - from) / DAY} days`); time += 12 * HOUR; } assert.ok(await b.me()); time = from + 60 * DAY; assert.equal(await b.me(), null);
+  // The one of whoever asked does not need to be used, and using it does not move the date.
+  const c = await someone(), since = time; time += 30 * DAY; assert.ok(await c.me()); time = since + 60 * DAY - 1; assert.ok(await c.me()); time++; assert.equal(await c.me(), null);
+});
+
+test('what was chosen when signing in survives changes made from inside, until the same day', async () => {
+  for (const keep of [true, false]) {
+    const a = new Person(); a.keep = keep; await a.signUp(); let end = time + 60 * DAY; const kept = async () => (await a.call('GET', '/api/me/sessions')).body.map((s: { kept: boolean }) => s.kept);
+    const wait = async (ms: number) => { for (const until = time + ms; time < until; ) { time += 12 * HOUR; assert.ok(await a.me()); } };
+    // Nobody gets more by asking for it here, where there is no box.
+    const change: Record<string, () => ReturnType<Person['call']>> = {
+      'a new password': () => a.call('PUT', '/api/me/password', { password: a.password, next: 'brand new one', keep: !keep }),
+      'turning the second step on': async () => { a.password = 'brand new one'; const r = await a.call('POST', '/api/me/2fa', { password: a.password }); a.secret = unbase32(r.body.secret); return a.call('PUT', '/api/me/2fa', { code: a.fresh(), keep: !keep }); },
+      'turning it off': () => a.call('DELETE', '/api/me/2fa', { password: a.password, code: a.fresh(), keep: !keep }),
+    };
+    for (const [what, make] of Object.entries(change)) { await wait(5 * DAY); const seconds = lasts(await make()); assert.equal(seconds, keep ? Math.ceil((end - time) / 1000) : null, what); assert.deepEqual(await kept(), [keep], what); }
+    if (!keep) end = time + DAY; time = end - 1; assert.ok(await a.me()); if (!keep) end = time + DAY; time = end; assert.equal(await a.me(), null, 'it ends when it was going to');
+  }
+  // Signing in again does ask, so the last answer counts, both ways.
+  const b = await someone(); b.keep = false; assert.equal(lasts(await b.login()), null); b.keep = true; assert.equal(lasts(await b.login()), 60 * 86_400);
+});
+
+test('playing is using the session, so a long match neither ends it nor is cut by it', async () => {
+  const a = new Person(); a.keep = false; await a.signUp(); const m = await play(a), { id } = a, say = async () => { const n = Math.random(); m.ws.send(JSON.stringify({ t: 'ping', n })); while (!m.log.some((x) => x.t === 'pong' && x.n === n)) await new Promise((ok) => setTimeout(ok, 5)); };
+  // Nothing goes over HTTP meanwhile.
+  for (let i = 0; i < 6; i++) { time += 20 * HOUR; await say(); } await someone(); assert.equal(m.ws.readyState, 1); assert.ok(inMatch(id)); const [s] = (await a.call('GET', '/api/me/sessions')).body; assert.equal(s.seen, time, 'and the list says so');
+  // It is the player who keeps it, not the open connection.
+  time += DAY; assert.equal(await a.me(), null); await say(); assert.equal(await a.me(), null, 'nor does it come back'); await someone(); assert.equal(m.ws.readyState, 1, 'whoever is inside can finish'); m.ws.close();
 });
 
 test('closing a session ends its match at once, as leaving does', async () => {
@@ -579,6 +636,21 @@ test('the download has every table with something about the account, and no secr
   assert.deepEqual(Object.keys(r.body.account).sort(), columns('accounts')); for (const t of tables) if (t !== 'backup_codes' && t !== 'protected') assert.deepEqual(Object.keys([r.body[t]].flat()[0]).sort(), columns(t), t);
   assert.equal(r.body.account.name, 'exported'); assert.equal(r.body.reserved_names[0].name, old); assert.equal(r.body.weapon_stats[0].kills, 3); assert.equal(r.body.backup_codes.left, 10); assert.equal(r.body.notices[0].kind, 'end_requested'); assert.equal(r.body.two_factor.since > 0, true);
   const text = JSON.stringify(r.body); assert.ok(!text.includes('scrypt') && !text.includes(other.name) && !text.includes(base32(a.secret)) && !text.includes(digest(a.cookie.split('=')[1]!)));
+});
+
+test('whoever leaves the ranking is in nobody else’s, and leaves no gap', async () => {
+  // They are richer than anybody in the other tests, and each has a different fortune.
+  const [first, hidden, third, fourth] = [await someone(), await someone(), await someone(), await someone()], rich = (p: Person, n: number) => { const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare('UPDATE accounts SET tokens = ?, last_match = ?, idle_base = 0 WHERE id = ?').run(n, time, p.id); db.close(); };
+  [first, hidden, third, fourth].forEach((p, i) => rich(p, 9_000_000 - i)); const stranger = new Person(), list = async (p = stranger) => (await p.call('GET', '/api/leaderboard')).body as { name: string; tokens: number }[], place = async (p: Person) => (await p.me()).rank as number, show = (p: Person, v: unknown) => p.error('PUT', '/api/me/ranking', { show: v });
+  assert.equal((await hidden.me()).inRanking, true, 'you are in it unless you say otherwise'); assert.deepEqual((await list()).slice(0, 4).map((a) => a.name), [first, hidden, third, fourth].map((p) => p.name)); assert.deepEqual(await Promise.all([first, hidden, third, fourth].map(place)), [1, 2, 3, 4]);
+  assert.equal(await show(stranger, false), 'signed_out'); for (const odd of [undefined, null, 0, 'false', {}]) assert.equal(await show(hidden, odd), 'bad_request'); assert.equal((await hidden.me()).inRanking, true);
+  // Without a password, and at once.
+  assert.equal(await show(hidden, false), null); for (const p of [stranger, first, third, hidden]) assert.deepEqual((await list(p)).slice(0, 3), [first, third, fourth].map((q, i) => ({ name: q.name, tokens: 9_000_000 - [0, 2, 3][i]! })), 'the same for everybody');
+  assert.deepEqual(await Promise.all([first, third, fourth].map(place)), [1, 2, 3], 'the place of each is the one they have in the list'); assert.equal(await place(hidden), 2, 'and whoever left sees the one they would have'); assert.equal((await hidden.me()).inRanking, false);
+  // Somebody else who left finds out nothing either.
+  assert.equal(await show(fourth, false), null); assert.equal(await place(fourth), 3); assert.equal((await hidden.call('GET', '/api/me/export')).body.account.in_ranking, 0); assert.equal((await list()).length <= 20, true);
+  assert.equal(await show(hidden, true), null); assert.deepEqual((await list()).slice(0, 3).map((a) => a.name), [first, hidden, third].map((p) => p.name)); assert.equal(await place(fourth), 4); assert.equal((await hidden.call('GET', '/api/me/export')).body.account.in_ranking, 1);
+  for (const p of [first, hidden, third, fourth]) rich(p, 0);
 });
 
 test('what protects an account is never stored as it is', async () => {

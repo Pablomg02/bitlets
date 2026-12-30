@@ -112,9 +112,9 @@ export class Menu {
   private inventory(): HTMLElement[] { return this.bag.render(this.player, this.session.profile, this.settings.abilities); }
 
   private ranking(): HTMLElement[] {
-    const x = t(), list = h('ol', { class: 'rich' });
-    void api.leaderboard().then((r) => { if (!r.ok) { list.replaceChildren(h('p', { class: 'error' }, x.error[r.error])); return; } list.replaceChildren(...(r.value.length ? r.value.map((a, i) => h('li', { class: a.name === this.session.profile?.name ? 'mine' : '' }, h('b', null, i + 1), h('span', null, a.name), tokens(a.tokens))) : [h('p', null, x.rankingEmpty)])); });
-    return [h('h2', null, x.tabRanking), h('p', { class: 'note' }, x.rankingHelp), list];
+    const x = t(), list = h('ol', { class: 'rich' }), p = this.session.profile;
+    void api.leaderboard().then((r) => { if (!r.ok) { list.replaceChildren(h('p', { class: 'error' }, x.error[r.error])); return; } list.replaceChildren(...(r.value.length ? r.value.map((a, i) => h('li', { class: a.name === p?.name ? 'mine' : '' }, h('b', null, i + 1), h('span', null, a.name), tokens(a.tokens))) : [h('p', null, x.rankingEmpty)])); });
+    return [h('h2', null, x.tabRanking), h('p', { class: 'note' }, x.rankingHelp), ...(p && !p.inRanking ? [h('p', null, fill(x.rankingAway, { n: p.rank }))] : []), list];
   }
 
   private options(): HTMLElement[] {
