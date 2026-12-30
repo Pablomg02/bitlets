@@ -4,7 +4,7 @@ export const en = {
   createRoom: 'Create match', roomBots: 'Bots take the empty places.', botLevel: 'How well they play', botLevels: { mixed: 'Mixed', easy: 'Easy', normal: 'Normal', hard: 'Hard' }, botLevelHelp: 'Public matches have a mix. The face next to its name tells how good each bot is.', joinRoom: 'Join {code}', roomTitle: 'Private match', roomText: 'Send this link to your friends. Nothing you win or lose in here is saved.', roomEnter: 'Enter', copyLink: 'Copy link', copied: 'Copied',
   playersOnline: '{n} playing now', nobodyOnline: 'Nobody playing now, but the bots never leave',
   guest: 'Guest', name: 'Name', namePlaceholder: 'Your name', saved: 'saved tokens', rank: '#{n} on this server',
-  tabKit: 'Kit', tabBit: 'Your bit', tabInventory: 'Inventory', tabCollection: 'Collection', tabRanking: 'Ranking', tabOptions: 'Options', tabAccount: 'Account',
+  tabKit: 'Kit', tabBit: 'Your bit', tabInventory: 'Inventory', tabCollection: 'Collection', tabRanking: 'Ranking', tabOptions: 'Options', guide: 'Guide', tabAccount: 'Account',
   baseWeapon: 'Weapon you start with', twoAbilities: 'Two abilities', bring: 'Tokens to bring in', bringHelp: 'Spend them at a machine once inside. You can lose them.', bringGuest: 'Guests start with none. With an account you can save them.', bringNone: 'None',
   protectedDays: 'protected, {n} days left', protectedDay: 'protected, last day',
   shape: 'Body', color: 'Colour', eyes: 'Eyes', hat: 'Skin', close: 'Close', back: 'Back',

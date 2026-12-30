@@ -336,6 +336,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `LOG_DAYS` | not said | Days that logs with addresses are kept. `0` means that there are none |
 | `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
+| `GUIDE_URL` | none | Website with the guide of the game, such as `https://bitlets.io`. The menu links to `/guide/` there, or to `/es/guide/` in Spanish |
 
 From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say. [Privacy](privacy.md) explains each one.
 
