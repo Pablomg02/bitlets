@@ -1,6 +1,7 @@
 import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon } from '../content.ts';
 import { addBullets, ammoOf, foundOf, isArmed, loadedOf, magazineOf, pull, startReload, swap } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
+import { onRay } from './abilities.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Held } from './types.ts';
 
@@ -62,10 +63,4 @@ export function handle(sim: Sim, b: Bit, calm: boolean) {
   const other = foundOf(b), best: Held = other && isArmed(b, other) ? other : b.base;
   if (best !== b.weapon && isArmed(b, best)) change(sim, b);
   if (calm && loadedOf(b.weapon) < magazineOf(b.weapon.id) * 0.6) reload(sim, b);
-}
-
-/** Distance along a ray to a round body it touches, or null. */
-export function onRay(from: { x: number; y: number }, o: { x: number; y: number; r: number }, ca: number, sa: number, len: number, slack: number): number | null {
-  const px = o.x - from.x, py = o.y - from.y, along = px * ca + py * sa;
-  return along > 0 && along < len && Math.abs(-px * sa + py * ca) < o.r + slack ? along : null;
 }

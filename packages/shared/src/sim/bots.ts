@@ -43,7 +43,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   if (boss && !b.traitor && boss.hp < 38 && boss.tokens > 120 && b.hp > 50 && rng.chance(0.02)) { b.traitor = true; brain.foe = boss; brain.foeFor = 9; }
 
   let foe: Bit | Bug | null = brain.foe;
-  if (!foe && boss) foe = boss.brain?.foe ?? sim.bugsNear(boss.x, boss.y, 420).find((m) => m.target === boss || m.target === b) ?? null;
+  if (!foe && boss) foe = boss.brain?.foe ?? sim.bugsNear(boss.x, boss.y, 420).find((m) => !m.owner && m.target === boss || m.target === b) ?? null;
   if (!foe) {
     let d = 380;
     for (const o of sim.bitsNear(b.x, b.y, d)) {
@@ -55,7 +55,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   }
   if (!foe) {
     let d = 520;
-    for (const m of sim.bugsNear(b.x, b.y, d)) { const big = m.r > 30; if (big && (tier < 2 || !m.target)) continue; if (far(m) < d && sim.world.sees(b, m)) { foe = m; d = far(m); } }
+    for (const m of sim.bugsNear(b.x, b.y, d)) { const big = m.r > 30; if (sim.friendly(m, b) || (big && (tier < 2 || !m.target))) continue; if (far(m) < d && sim.world.sees(b, m)) { foe = m; d = far(m); } }
   }
   brain.fleeing = !!foe && !b.traitor && (b.hp < 34 || !isArmed(b, b.weapon) || (foe.kind === 'bug' && foe.r > 30 && tier < 2));
   if (brain.fleeing && b.patches.includes('patch')) sim.usePatch(b, b.patches.indexOf('patch'));
@@ -106,6 +106,9 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     }
     dir = Math.atan2(y - b.y, x - b.x); turn(dir, 5);
   }
+  // Out of the way of what is falling, once it has had time to notice.
+  const rock = sim.meteors.length ? sim.meteors.find((m) => m.by !== b && m.left < 0.65 && Math.hypot(m.x - b.x, m.y - b.y) < m.r + 12) : undefined;
+  if (rock) { dir = Math.atan2(b.y - rock.y, b.x - rock.x); speed = 1; }
   dir = steer(sim, b, dir, brain.side);
   b.mx = Math.cos(dir) * speed; b.my = Math.sin(dir) * speed;
 }

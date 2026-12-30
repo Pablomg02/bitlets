@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 5;
+export const BALANCE_VERSION = 6;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -79,10 +79,25 @@ export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon =
 /** What only one bug in the whole island drops is legendary. Everything else goes by the weapon. */
 export const rarityOf = (w: WeaponId, skin: WeaponSkin = 'stock'): Rarity => (skin === 'firewall' || skin === 'goose' ? 'legendary' : RARITIES[WEAPONS[w].tier]!);
 
-/** When a bug drops an ability, how many times likelier each one is than the rarest. */
-export const ABILITY_ODDS = { common: 4, rare: 2, ultra: 1 } as const;
-export interface Ability { cooldown: number; rarity: keyof typeof ABILITY_ODDS; /** How long it lasts. */ seconds?: number; damage?: number; /** World units. */ reach?: number }
-/** Anyone can choose any of them before a match. The rarity is how seldom bugs drop them. */
+/** When a bug drops an ability, how many times likelier each one is than the rarest. The legendary ones only come from the two big bugs, which always drop one. */
+export const ABILITY_ODDS = { common: 4, rare: 2, ultra: 1, legendary: 0 } as const;
+export interface Ability {
+  cooldown: number; rarity: keyof typeof ABILITY_ODDS;
+  /** It has to be found on the island: it cannot be chosen before a match unless it is stored. What it is worth, on the scale of the weapons. */
+  price?: number;
+  /** How long it lasts. */
+  seconds?: number;
+  damage?: number;
+  /** World units. */
+  reach?: number;
+  /** Health recovered in all. */
+  heal?: number;
+  /** Seconds between two cuts to the same victim. */
+  every?: number;
+  /** How many fall, how wide each one hits and how far apart they land. */
+  count?: number; radius?: number; spread?: number;
+  hp?: number; speed?: number;
+}
 export const ABILITIES = {
   dash: { cooldown: 3, rarity: 'common' },
   blink: { cooldown: 7, rarity: 'rare', reach: 200 },
@@ -90,9 +105,19 @@ export const ABILITIES = {
   pulse: { cooldown: 8, rarity: 'common', damage: 10, reach: 170 },
   hook: { cooldown: 9, rarity: 'rare', damage: 8, reach: 380 },
   cloak: { cooldown: 12, rarity: 'ultra', seconds: 2.6 },
+  repair: { cooldown: 14, rarity: 'rare', price: 90, seconds: 3, heal: 45 },
+  blades: { cooldown: 13, rarity: 'ultra', price: 180, seconds: 4, damage: 13, reach: 82, every: 0.45 },
+  meteors: { cooldown: 15, rarity: 'legendary', price: 320, damage: 30, reach: 300, count: 6, radius: 62, spread: 125 },
+  helper: { cooldown: 26, rarity: 'legendary', price: 320, seconds: 15, damage: 10, hp: 60, speed: 235 },
 } as const satisfies Record<string, Ability>;
 export type AbilityId = keyof typeof ABILITIES;
+/** The ones that have to be found. */
+export type FoundAbility = { [K in AbilityId]: (typeof ABILITIES)[K] extends { price: number } ? K : never }[AbilityId];
 export const ABILITY_IDS = Object.keys(ABILITIES) as AbilityId[];
+/** Anyone can choose any of these before a match, whatever their rarity. */
+export const isFree = (id: AbilityId): id is Exclude<AbilityId, FoundAbility> => !('price' in ABILITIES[id]);
+export const FREE_ABILITIES: readonly AbilityId[] = ABILITY_IDS.filter(isFree);
+export const FOUND_ABILITIES = ABILITY_IDS.filter((id): id is FoundAbility => !isFree(id));
 
 /** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. */
 export const PATCHES = {

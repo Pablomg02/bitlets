@@ -48,6 +48,10 @@ export interface Bit extends Gunner {
   warned: number;
   /** Somebody is waiting for this player to join their team. */
   offer: { from: Bit; left: number } | null;
+  /** Seconds left of the abilities that last. `cuts` is when the katanas last cut each one. */
+  repair: number; blades: number; cuts: Map<number, number>;
+  /** The last one it hurt or was hurt by. */
+  quarrel: { with: Bit | Bug; at: number } | null;
   shield: number; cloak: number; overclock: number; encrypt: number;
   dash: number; dashX: number; dashY: number;
   pull: { by: Bit; left: number } | null;
@@ -69,6 +73,8 @@ export interface Bug {
   homeX: number; homeY: number; goalX: number; goalY: number;
   hp: number; gone: boolean; respawn: number;
   target: Bit | null; wait: number; windup: number; recover: number; chase: number; rest: number;
+  /** Only for helpers: who they help, what they are after and the seconds they have left. */
+  owner: Bit | null; prey: Bit | Bug | null; left: number;
   pull: { by: Bit; left: number } | null;
 }
 
@@ -79,6 +85,8 @@ export interface Vehicle {
   speed: number; driver: Bit | null; passenger: Bit | null;
 }
 
+/** One that is about to fall. `wait` is what is left until it is announced. */
+export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (

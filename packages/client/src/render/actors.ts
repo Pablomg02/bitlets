@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { BUGS, COLORS, WEAPONS } from '@bitlets/shared';
+import { ABILITIES, BUGS, COLORS, METEOR_SECONDS, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
 import { BODY, ammoModel, armsModel, bodyModel, bugModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
-import { AMMO_COLORS, PATCH_COLORS } from './palette.ts';
+import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
 import type { BitView, BugView, SceneState } from './scene.ts';
 
 const TAU = Math.PI * 2;
@@ -123,6 +123,13 @@ export class Actors {
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;
     p.bubble.visible = b.shield; if (b.shield) { p.bubble.scale.setScalar(1.66 + Math.sin(t * 9) * 0.03); p.bubble.position.y = 1; p.bubble.rotation.y = t * 0.8; }
     if (b.overclock) { const k = (t * 40) % 14; this.flat(this.ringShape, b.x, 4, b.y, 26 + k, '#ffcf5a', 0.7 - k / 22); }
+    if (b.blades) for (let i = 0; i < 3; i++) {
+      const a = t * 7 + (i * TAU) / 3, d = ABILITIES.blades.reach * 0.72, m = this.solid('blade'); m.geometry = weaponModel('katana', 'stock', false); m.position.set(b.x + Math.cos(a) * d, 26 + Math.sin(t * 5 + i) * 3, b.y + Math.sin(a) * d);
+      // Lying flat, with the edge towards where it goes.
+      m.rotation.order = 'YXZ'; m.rotation.set(0, -a, Math.PI / 2); m.scale.setScalar(23);
+      this.flat(this.arc, b.x, 23, b.y, ABILITIES.blades.reach, '#ffffff', 0.2).rotation.y = -a + 0.9;
+    }
+    if (b.repair) for (let i = 0; i < 5; i++) { const k = (t * 0.9 + i / 5) % 1, a = i * 2.4 + b.id, r = 3.4 * Math.sin(k * Math.PI) + 0.5, x = b.x + Math.cos(a) * 25, y = b.y + Math.sin(a) * 25, z = 8 + k * 62; this.put(this.shots, x, z, y, r * 3, r, r, '#7ef0b0'); this.put(this.shots, x, z, y, r, r * 3, r, '#7ef0b0'); }
     if (b.upload > 0) {
       const column = this.flat(this.beam, b.x, 450, b.y, 1, '#fff3c4', 0.16 + b.upload * 0.3); column.scale.set(26 + b.upload * 14, 900, 26 + b.upload * 14);
       this.flat(this.ringShape, b.x, 4, b.y, 90 * (1 - b.upload) + 26, '#fff3c4', 0.95);
@@ -137,6 +144,7 @@ export class Actors {
     if (b.type === 'leak') { const s = size * 1.15, w = 1 - hop * 0.12 + (winding ? 0.15 : 0); place(body, g, s, hop * 7, 0).scale.set(s * w, s * (0.95 + hop * 0.3 - (winding ? 0.3 : 0)) * b.squash, s * w); }
     if (b.type === 'daemon') { const s = size * 0.92, y = 9 + hop * 5; place(body, g, s, y, winding ? 0.22 : Math.sin(b.phase * 2) * 0.07 * pace); for (const i of [0, 1] as const) place(this.solid('bug'), legsModel(i), s, y + 0.19 * size, Math.sin(b.phase * 2 + i * Math.PI) * 0.42 * pace); }
     if (b.type === 'firewall') { const s = size * 1.12; place(body, g, s, hop * 4, 0); place(this.solid('bug'), armsModel(), s, size * 1.35 + hop * 4, winding ? -2.1 * Math.min(1, (0.9 - b.windup) * 2.2) : Math.sin(b.phase) * 0.25); }
+    if (b.helper) { this.flat(this.ringShape, b.x, 4, b.y, 26, b.helper === 'ours' ? '#7ef0b0' : '#ff8f7a', 0.9); const s = size * 1.1, hat = place(this.solid('bug'), hatModel('headband'), s, size * 0.92 + hop * 7, 0); hat.scale.set(s * 1.02, s, s * 1.02); }
     if (b.type === 'goose') place(body, g, size * 1.05, hop * 8, winding ? 0.4 : b.chasing ? 0.12 : 0).rotation.z = Math.sin(b.phase) * 0.12 * pace;
   }
 
@@ -153,7 +161,7 @@ export class Actors {
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
       const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
       if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
-      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : '#b99bff', 0.75);
+      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
     }
   }
 
@@ -177,6 +185,19 @@ export class Actors {
         case 'beam': case 'hook': {
           const len = Math.hypot(e.x2 - e.x, e.y2 - e.y) || 1, w = e.k === 'beam' ? 12 * o + 0.5 : 4, m = this.flat(primitive('box'), (e.x + e.x2) / 2, 21, (e.y + e.y2) / 2, 1, e.k === 'hook' ? '#8d7fc0' : k < 0.3 ? '#ffffff' : '#74ecff', e.k === 'hook' ? 1 : Math.min(1, o * 1.6));
           m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - Math.atan2(e.y2 - e.y, e.x2 - e.x); if (e.k === 'hook') chunk(e.x2, 21, e.y2, 9, '#ffcf5a'); break;
+        }
+        case 'meteor': {
+          const fall = age / METEOR_SECONDS, hit = (age - METEOR_SECONDS) / (life - METEOR_SECONDS);
+          if (fall < 1) {
+            this.flat(this.disc, e.x, 4, e.y, e.r * (0.25 + 0.75 * fall), '#ff6a5a', 0.4); this.flat(this.ringShape, e.x, 4.5, e.y, e.r, '#ff6a5a', 0.9);
+            // It comes from one side, faster and faster.
+            const up = 1 - fall ** 2; for (let i = 0; i < 4; i++) { const q = up + i * 0.06; chunk(e.x + q * 170, 16 + q * 640, e.y - q * 90, (i ? 15 - i * 3 : 21), i ? (i % 2 ? '#ffb25e' : '#ff8a4c') : '#7a5a6c', seed + age * 6, age * 5); }
+          } else {
+            if (hit < 0.5) chunk(e.x, 14, e.y, e.r * (0.5 + hit) * (1 - hit * 1.6), hit < 0.15 ? '#ffffff' : '#ffb25e', hit * 3, hit * 2);
+            this.flat(this.wideRing, e.x, 5, e.y, e.r * (0.4 + hit * 0.8), '#ffd27a', (1 - hit) * 0.8);
+            for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + seed, d = e.r * (0.25 + hit * 0.9); chunk(e.x + Math.cos(a) * d, 8 + Math.sin(hit * Math.PI) * 34, e.y + Math.sin(a) * d, 9 * (1 - hit), i % 2 ? '#7a5a6c' : '#ff9d7a', a, hit * 4); }
+          }
+          break;
         }
         case 'ghost': { const b = s.bits.find((q) => q.id === e.o); if (b) { const m = this.flat(bodyModel(b.look.shape), e.x, 21, e.y, 23 * (1 - k * 0.25), COLORS[b.look.color] ?? COLORS[0], o * 0.4); m.rotation.y = Math.PI / 2 - b.a; } break; }
         default: break;

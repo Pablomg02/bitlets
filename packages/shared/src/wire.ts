@@ -16,7 +16,7 @@ type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4 } as const;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 25, gear: 15, bits: 12, bugs: 8, vehicles: 8, loot: 6, top: 4 } as const;
+const COLUMNS = { me: 25, gear: 15, bits: 12, bugs: 9, vehicles: 8, loot: 6, top: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const USES = ['take', 'ride', 'dismount', 'pact', 'accept', 'machine'] as const satisfies UseHint['k'][];
@@ -51,7 +51,7 @@ function selfOfRow(r: Row, gear: Row): Self {
 /* ---------- Effects ---------- */
 const FX = {
   shot: ['x', 'y', 'a', 'w', 'o'], beam: ['x', 'y', 'x2', 'y2', 'o'], hook: ['x', 'y', 'x2', 'y2', 'o'], slash: ['x', 'y', 'a', 'o'], flash: ['x', 'y', 'a', 'o'], spark: ['x', 'y'], guard: ['x', 'y'], puff: ['x', 'y'],
-  boom: ['x', 'y', 'r', 'c'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v'],
+  boom: ['x', 'y', 'r', 'c'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v'], meteor: ['x', 'y', 'r'],
 } as const satisfies Record<FxEvent['k'], readonly string[]>;
 const FX_KINDS = Object.keys(FX) as FxEvent['k'][];
 /** Angles go in milliradians and colours as numbers. An absent colour is -1. */

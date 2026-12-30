@@ -1,5 +1,5 @@
 /** Token rules. Pure functions, so the server, the client and the tests agree on every number. */
-import { AMMO, VESTS, WEAPONS, PATCHES, isBase, type AmmoId, type ItemId, type WeaponId } from './content.ts';
+import { ABILITIES, AMMO, VESTS, WEAPONS, PATCHES, isBase, type Ability, type AbilityId, type AmmoId, type ItemId, type WeaponId } from './content.ts';
 
 /** Saved tokens a player may bring into a match. See "Bringing tokens in" in docs/design.md for why it stops at 500. */
 export const ENTRY_OPTIONS = [0, 100, 250, 500] as const;
@@ -9,14 +9,15 @@ export const DROP_SHARE = 0.5;
 export const MIN_DROP = 5;
 export const PROTECTED_DAYS = 7;
 
-/** What a bit may be worth when it starts: tokens, plus the price of a stored weapon. */
+/** What a bit may be worth when it starts: tokens, plus the price of what it takes from the inventory. */
 export const MAX_ENTRY = Math.max(...ENTRY_OPTIONS);
-/** Weapons an account can keep between matches. */
+/** Weapons an account can keep between matches, and abilities apart. */
 export const MAX_STORED = 10;
 /** Basic weapons are always there, so there is nothing to keep. */
 export const isStorable = (w: WeaponId) => !isBase(w);
-/** The most tokens that can come along with a stored weapon. */
-export const entryWith = (stored: WeaponId | null) => MAX_ENTRY - (stored ? priceOf(stored) ?? 0 : 0);
+export const abilityPrice = (id: AbilityId): number => { const a: Ability = ABILITIES[id]; return a.price ?? 0; };
+/** The most tokens that can come along with what is taken from the inventory. Below zero, both things do not fit together. */
+export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = null) => MAX_ENTRY - (weapon ? priceOf(weapon) ?? 0 : 0) - (ability ? abilityPrice(ability) : 0);
 export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
 export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
 /** Seconds standing still to upload. */
@@ -28,6 +29,8 @@ export const bombPrice = (held: number) => VESTS.bomb.price * 2 ** held;
  * What a stored weapon sells for, and also one that is uploaded when there is no room left. Protected weapons are never sold.
  */
 export const saleValue = (w: WeaponId) => Math.floor((priceOf(w) ?? 0) / 2);
+
+export const abilitySale = (id: AbilityId) => Math.floor(abilityPrice(id) / 2);
 
 /** Bullets have a price for each class: without one there is nothing to sell. */
 export function priceOf(item: ItemId, bombsHeld = 0, bullets: AmmoId | null = null): number | null {

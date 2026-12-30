@@ -13,7 +13,7 @@ export const es: GuideTexts = {
     start: {
       title: 'Guía rápida', lead: 'Lo que necesitas para tu primera partida, en dos minutos. El resto lo irás viendo en los demás capítulos.', alt: 'Siete bits junto al lago del pueblo, con unos cuantos tokens en el suelo',
       body: (p, to) => `
-<p>Eres un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
+<p>Juegas con un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
 <h2>Tu primera partida</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Tres fugas de colores en la hierba', title: 'Caza fugas', text: `Son las bolas lentas de colores. Hacen poco daño y sueltan ${p.tokens(p.BUGS.leak.tokens)} cada una. Pasa por encima de los tokens para recogerlos.` },
@@ -57,7 +57,7 @@ ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades 
 <p>En el menú eliges con qué sales a la isla:</p>
 <ul class="plain">
 <li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}.</li>
-<li><strong>Dos habilidades</strong> de las seis que hay. Están todas en ${to('abilities', 'Habilidades')}.</li>
+<li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
 <p>En <strong>Opciones</strong> puedes cambiar el volumen del sonido y de la música, bajar la calidad de imagen si el juego va a tirones, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
@@ -97,7 +97,7 @@ ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los token
 <p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'Son los fallos de la isla, andan sueltos y llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
+      title: 'Bugs', lead: 'Son IA que aparecen en la isla igual que los bichos en el mundo real. Llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
       body: (p, to) => `
 ${p.bugs()}
 <p>Los tokens caen al suelo al borrar el bug, y se los queda quien primero pase por encima. Aunque lo hayas borrado tú.</p>
@@ -122,7 +122,7 @@ ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${
       body: (p, to) => `
 <h2>Ganarlos y perderlos</h2>
 ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
-  ['Borras un bug', 'Caen al suelo y se los queda quien pase por encima'], ['Borras a un bit', `Cae el ${p.percent(p.DROP_SHARE)} de los suyos y el resto desaparece`], ['Compras en una máquina', 'Pagas con los que llevas, así que baja tu puntuación'], ['Subes a la nube', 'Van todos a tu cuenta'], ['Vendes un arma guardada', 'Te dan la mitad de lo que cuesta'], ['Te borran', 'Pierdes los que llevabas; los guardados no se tocan'], ['Sales por el menú', 'Pierdes los que llevabas'],
+  ['Borras un bug', 'Caen al suelo y se los queda quien pase por encima'], ['Borras a un bit', `Cae el ${p.percent(p.DROP_SHARE)} de los suyos y el resto desaparece`], ['Compras en una máquina', 'Pagas con los que llevas, así que baja tu puntuación'], ['Subes a la nube', 'Van todos a tu cuenta'], ['Vendes algo del inventario', 'Te dan la mitad de su valor'], ['Te borran', 'Pierdes los que llevabas; los guardados no se tocan'], ['Sales por el menú', 'Pierdes los que llevabas'],
 ])}
 <p>Los tokens del suelo duran un rato y después desaparecen. No los dejes para luego.</p>
 <h2>¿Gastar o ahorrar?</h2>
@@ -130,7 +130,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>Empezar con tokens guardados</h2>
 <p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
 <p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
-<p>Si entras con un arma guardada, su precio cuenta para ese máximo: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens.</p>
+<p>Si entras con un arma guardada, su precio cuenta para ese máximo: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. Las habilidades que hay que encontrar cuentan igual: ${p.n(p.ABILITIES.repair.price)} una de tipo «${p.t.rarity.rare.toLowerCase()}», ${p.n(p.ABILITIES.blades.price)} una de tipo «${p.t.rarity.ultra.toLowerCase()}» y ${p.n(p.ABILITIES.meteors.price)} una de tipo «${p.t.rarity.legendary.toLowerCase()}».</p>
 <h2>Lo que cuesta existir</h2>
 <p>Los primeros ${p.tokens(p.IDLE.safe)} de tu cuenta están siempre a salvo. De lo que tengas por encima, cada día sin jugar se va un ${p.percent(p.IDLE.daily)}. Empieza a contar al segundo día y nunca pasa del ${p.percent(p.IDLE.maxShare)} en una misma ausencia. Puedes irte de vacaciones tranquilo.</p>
 <h2>No son dinero</h2>
@@ -203,8 +203,8 @@ ${p.quickest()}
       title: 'Habilidades', lead: 'Llevas dos, en Q y E. Se recargan solas.', alt: 'Un bit azul aguanta los disparos de otro dentro de una burbuja',
       body: (p, to) => `
 <p>Eliges dos antes de entrar. Durante la partida puedes cambiar <strong>la segunda</strong>, la de <kbd>E</kbd>, por la que encuentres: las sueltan algunos bugs y todos los bits. Montado en un vehículo no puedes usarlas.</p>
-<p>La etiqueta dice lo que cuesta encontrar cada una en la isla: los bugs sueltan más las de tipo «${p.t.rarity.common.toLowerCase()}» y menos las de tipo «${p.t.rarity.ultra.toLowerCase()}». Antes de entrar puedes elegir cualquiera.</p>
-<h2>Las seis</h2>
+<p>La etiqueta dice lo que cuesta encontrar cada una en la isla: los bugs sueltan más las de tipo «${p.t.rarity.common.toLowerCase()}» y menos las de tipo «${p.t.rarity.ultra.toLowerCase()}». Hay seis que puedes elegir siempre antes de entrar, y otras cuatro que hay que encontrar.</p>
+<h2>Las que tienes siempre</h2>
 ${p.abilities({
   dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde andas. Si estás quieto, hacia donde apuntas. Es la que menos tarda en volver.` },
   blink: { alt: 'Un bit verde desaparece de un sitio y aparece en otro', text: `Te teletransportas ${p.facts.blinkMetres} metros hacia donde apuntas. Cruza paredes, si al otro lado hay sitio.` },
@@ -213,9 +213,19 @@ ${p.abilities({
   hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A El Cortafuegos no lo mueve: solo le quita la vida.` },
   cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
 })}
+<h2>Las que hay que encontrar</h2>
+<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'El Cortafuegos y El Ganso')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
+${p.foundAbilities({
+  repair: { alt: 'Un bit se cura rodeado de cruces verdes', text: `Recuperas ${p.ABILITIES.repair.heal} de vida en ${p.s(p.ABILITIES.repair.seconds)}. Cualquier golpe la corta, así que escóndete antes o ponte un escudo.` },
+  blades: { alt: 'Tres katanas giran alrededor de un bit y alcanzan a otro', text: `Tres katanas giran a tu alrededor durante ${p.s(p.ABILITIES.blades.seconds)}. Cada corte quita ${p.ABILITIES.blades.damage} de vida. No atraviesan paredes.` },
+  meteors: { alt: 'Meteoritos cayendo sobre círculos rojos junto a un bit que huye', text: `Caen ${p.ABILITIES.meteors.count} alrededor del sitio al que apuntas, a ${p.metres(p.ABILITIES.meteors.reach)}. Cada uno quita ${p.ABILITIES.meteors.damage} de vida, pero el suelo avisa antes en rojo.` },
+  helper: { alt: 'Un bug pequeño con una cinta roja ataca a un bit', text: `Una fuga domesticada va contigo ${p.s(p.ABILITIES.helper.seconds)} y ataca a quien esté peleando contigo. Tiene ${p.ABILITIES.helper.hp} de vida y se la puede borrar.` },
+})}
 <h2>Parejas que funcionan</h2>
 <ul class="plain">
 <li><strong>${p.t.ability.hook} y cuchillo o escopeta:</strong> tú decides la distancia.</li>
+<li><strong>${p.t.ability.hook} y ${p.t.ability.blades}:</strong> lo que traigas se queda dentro del torbellino.</li>
+<li><strong>${p.t.ability.shield} y ${p.t.ability.repair}:</strong> nadie te corta la cura mientras dura la burbuja.</li>
 <li><strong>${p.t.ability.cloak} y ${p.t.ability.dash}:</strong> para quien prefiere no pelear.</li>
 <li><strong>${p.t.ability.shield} y ${p.t.ability.pulse}:</strong> para aguantar mientras ${to('upload', 'subes a la nube')}.</li>
 </ul>
@@ -331,11 +341,11 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y solo las sueltan ${to('bugs', 'los dos bugs grandes')}.</li>
 </ul>
-<h2>Armas guardadas</h2>
-<p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas: las que tenías en la mano al subir a la nube.</p>
+<h2>Armas y habilidades guardadas</h2>
+<p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas y ${p.MAX_STORED} habilidades: el arma que tenías en la mano al subir a la nube y ${to('abilities', 'la habilidad que hubieras encontrado')}.</p>
 <ul class="plain">
-<li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella en la mano, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
-<li><strong>Vende las que no quieras</strong> por la mitad de lo que cuestan.</li>
+<li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
+<li><strong>Vende las que no quieras</strong> por la mitad de su valor.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>
 <h2>Desafíos</h2>

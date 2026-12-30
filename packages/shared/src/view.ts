@@ -1,4 +1,4 @@
-import { ABILITY_IDS, AMMO_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
 import { backOf, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BugRow, type FxEvent, type LootRow, type Self, type Snapshot, type VehicleRow } from './protocol.ts';
@@ -10,14 +10,14 @@ export const BUG_IDS = Object.keys(BUGS) as BugId[];
 const cents = (a: number) => Math.round(angleTo(0, a) * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (b.cloak > 0 ? FLAG.cloak : 0) | (b.vest === 1 ? FLAG.vest : 0) | (b.vest === 2 ? FLAG.bomb : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
-  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0);
+  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0);
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot });
 const bitRow = (b: Bit): BitRow => [
   b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), WEAPON_SKINS.indexOf(b.weapon.skin), flagsOf(b), Math.floor(b.tokens),
   b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0,
 ];
-const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / BUGS[m.type].hp) * 1000), Math.round(Math.max(0, m.windup) * 100), m.target ? 1 : 0];
+const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : BUGS[m.type].hp)) * 1000), Math.round(Math.max(0, m.windup) * 100), m.target || m.prey ? 1 : 0, m.owner?.id ?? -1];
 const vehicleRow = (v: Vehicle): VehicleRow => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1, VEHICLE_IDS.indexOf(v.kind)];
 const lootRow = (l: Loot): LootRow => {
   const x = Math.round(l.x), y = Math.round(l.y);
@@ -43,7 +43,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
 export class Lens {
   private sim: Sim;
   private bits: { b: Bit; row: BitRow }[];
-  private bugs: { x: number; y: number; row: BugRow }[]; private vehicles: { x: number; y: number; row: VehicleRow }[]; private loot: { x: number; y: number; row: LootRow }[];
+  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow }[]; private loot: { x: number; y: number; row: LootRow }[];
   private top: [number, string, number, number, number][];
   private order: Bit[];
   readonly fx: { x: number; y: number; e: FxEvent }[];
@@ -55,7 +55,7 @@ export class Lens {
     const sorted = <T extends { id: number }>(list: T[]) => [...list].sort((a, b) => a.id - b.id);
     const rows = <T extends { id: number; x: number; y: number }, R>(list: T[], row: (e: T) => R) => sorted(list).map((e) => ({ x: e.x, y: e.y, row: row(e) }));
     this.bits = sorted(on).map((b) => ({ b, row: bitRow(b) }));
-    this.bugs = rows(sim.bugs.filter((m) => !m.gone), bugRow); this.vehicles = rows(sim.vehicles, vehicleRow); this.loot = rows(sim.loot, lootRow);
+    this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: bugRow(m), owner: m.owner })); this.vehicles = rows(sim.vehicles, vehicleRow); this.loot = rows(sim.loot, lootRow);
     this.order = on.sort((a, b) => b.tokens - a.tokens);
     this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), b.cloak > 0 ? -1 : Math.round(b.x), b.cloak > 0 ? -1 : Math.round(b.y)]);
   }
@@ -63,15 +63,15 @@ export class Lens {
   /** `known` holds the bits whose name and look this player already has. */
   snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean): Snapshot {
     const { sim } = this, inView = (e: { x: number; y: number }) => Math.abs(e.x - at.x) < VIEW_RADIUS && Math.abs(e.y - at.y) < VIEW_RADIUS;
-    // A cloaked bit is not sent at all, so a modified client cannot reveal it.
-    const seen = this.bits.filter(({ b }) => b === me || (inView(b) && (b.cloak <= 0.15 || sim.sameTeam(b, me))));
+    // A cloaked bit is not sent at all, so a modified client cannot reveal it. Nor is its helper, which is always close.
+    const shows = (b: Bit) => b === me || b.cloak <= 0.15 || sim.sameTeam(b, me), seen = this.bits.filter(({ b }) => b === me || (inView(b) && shows(b)));
     const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b)); } };
     for (const { b } of seen) meet(b);
     if (withTop) for (const b of this.order.slice(0, this.top.length)) meet(b);
     const visible = <R>(list: { x: number; y: number; row: R }[]) => list.filter(inView).map((e) => e.row);
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
-      bits: seen.map((s) => s.row), bugs: visible(this.bugs), vehicles: visible(this.vehicles), loot: visible(this.loot), fx: this.fx.filter(inView).map((f) => f.e),
+      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: visible(this.vehicles), loot: visible(this.loot), fx: this.fx.filter(inView).map((f) => f.e),
       ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1 } : {}),
     };
   }
