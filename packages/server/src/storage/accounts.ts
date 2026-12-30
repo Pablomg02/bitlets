@@ -254,7 +254,7 @@ export class Accounts {
       // What challenges gave is for ever. The ones still to do start from zero.
       const kept = [...this.collection(id)].filter(isUnlock);
       for (const table of ['weapon_stats', 'totals', 'collection']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
-      this.discoverBasics(id); for (const u of kept) this.discover(id, u); return {};
+      this.discoverBasics(id); for (const u of kept) this.unlock(id, u); return {};
     }, { refuse: () => (playing() ? 'playing' : null) });
   }
 
@@ -330,11 +330,13 @@ export class Accounts {
   collection(id: number): Set<string> { return new Set((this.db.prepare('SELECT item FROM collection WHERE account = ? ORDER BY since').all(id) as { item: string }[]).map((r) => r.item)); }
   protectedWeapon(id: number, weapon: WeaponId) { return this.db.prepare('SELECT skin FROM protected WHERE account = ? AND weapon = ? AND until > ?').get(id, weapon, this.now()) as { skin: WeaponSkin } | undefined; }
 
+  /** A weapon that can be chosen counts as discovered too. */
+  private unlock(id: number, u: Unlock) { this.discover(id, u); if (u.startsWith('weapon:')) this.discover(id, `${u.slice('weapon:'.length)}:stock`); }
   /** Gives whatever the totals of an account have earned and it does not have yet. */
   private award(id: number): Unlock[] {
     const owned = this.collection(id), left = UNLOCK_IDS.filter((u) => !owned.has(u)); if (!left.length) return [];
     const stats = this.stats(id), won = left.filter((u) => isDone(u, stats));
-    for (const u of won) { this.discover(id, u); if (u.startsWith('weapon:')) this.discover(id, `${u.slice('weapon:'.length)}:stock`); }
+    for (const u of won) this.unlock(id, u);
     return won;
   }
   private totals(id: number): Record<string, number> { return Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])); }

@@ -33,7 +33,7 @@ export class Inventory {
     const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
     const basic = BASE_WEAPONS.map((w) => {
       const id = `weapon:${w}`; if (canStartWith(w, me.owned)) return this.card.on(thing(me.weapon === w, () => this.act.weapon(w), this.gun(w, 'stock', true), x.weapon[w], me.weapon === w ? h('small', null, y.equipped) : rarityTag(rarityOf(w))), { weapon: w });
-      return this.card.on(h('button', { type: 'button', class: 'thing closed', onclick: () => { this.tab = 'challenges'; this.card.hide(); this.act.redraw(); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
+      return this.card.on(h('button', { type: 'button', class: 'thing closed', 'aria-label': `${x.weapon[w]}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: (e) => { const sheet = (e.currentTarget as HTMLElement).closest('.plate'); this.tab = 'challenges'; this.card.hide(); this.act.redraw(); sheet?.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
     });
     return [
       this.section(y.basics, y.basicsHelp, ...basic),

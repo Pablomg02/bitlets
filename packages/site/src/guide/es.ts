@@ -185,7 +185,7 @@ ${p.quickest()}
 <ul class="plain">
 <li><strong>${p.t.weapon.pistol}:</strong> sirve para todo y no destaca en nada. Buena para empezar.</li>
 <li><strong>${p.t.weapon.knife}:</strong> para quien prefiere correr. Va muy bien con ${p.t.ability.hook} o ${p.t.ability.blink}.</li>
-<li><strong>${p.t.weapon.katana}:</strong> con dos cortes basta y llega más lejos que el cuchillo, pero fallar sale caro. Se gana en ${to('collection', 'un desafío')}.</li>
+<li><strong>${p.t.weapon.katana}:</strong> con ${p.hits('katana')} cortes basta y llega más lejos que el cuchillo, pero fallar sale caro. Se gana en ${to('collection', 'un desafío')}.</li>
 <li><strong>${p.t.weapon.shotgun}:</strong> la mejor compra barata. Úsala pegado a alguien o al doblar una esquina.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>

@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_HP, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
   type AbilityId, type BugId, type ItemId, type Look, type PatchId, type Weapon, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
@@ -11,7 +11,6 @@ import { botName, newBrain, think } from './bots.ts';
 import { newBug, updateBug } from './bugs.ts';
 import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, PlacedFx, SimEvents, Vehicle } from './types.ts';
 
-const MAX_HP = 100;
 const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;

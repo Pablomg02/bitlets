@@ -1,4 +1,4 @@
-import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, unitOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type WeaponId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -49,7 +49,7 @@ const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionD
 export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0 }); }
-export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], { pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
+export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], { hits: hitsOf(id), pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
 
 /* ---------- Challenges ---------- */
 export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });

@@ -9,6 +9,8 @@ export const BALANCE_VERSION = 3;
 export const RARITIES = ['basic', 'common', 'rare', 'ultra', 'legendary'] as const;
 export type Rarity = (typeof RARITIES)[number];
 
+export const MAX_HP = 100;
+
 export interface Weapon {
   damage: number;
   /** Seconds between shots. */
@@ -51,6 +53,8 @@ export const WEAPON_SKINS = ['stock', 'mint', 'sunset', 'glitch', 'firewall', 'g
 export type WeaponSkin = (typeof WEAPON_SKINS)[number];
 /** Skins that exist for a weapon. The two big bugs only drop rayguns, and nobody on the island carries a katana with another skin. */
 export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, w === 'katana' ? 1 : 4));
+/** Times it has to hit to delete someone unprotected. */
+export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon = WEAPONS[w]; return Math.ceil(MAX_HP / (damage * pellets)); };
 /** What only one bug in the whole island drops is legendary. Everything else goes by the weapon. */
 export const rarityOf = (w: WeaponId, skin: WeaponSkin = 'stock'): Rarity => (skin === 'firewall' || skin === 'goose' ? 'legendary' : RARITIES[WEAPONS[w].tier]!);
 
@@ -60,7 +64,7 @@ export interface Ability { cooldown: number; rarity: keyof typeof ABILITY_ODDS; 
 /** Anyone can choose any of them before a match. The rarity is how seldom bugs drop them. */
 export const ABILITIES = {
   dash: { cooldown: 3, rarity: 'common' },
-  blink: { cooldown: 7, rarity: 'rare' },
+  blink: { cooldown: 7, rarity: 'rare', reach: 200 },
   shield: { cooldown: 10, rarity: 'common', seconds: 1.6 },
   pulse: { cooldown: 8, rarity: 'common', damage: 10, reach: 170 },
   hook: { cooldown: 9, rarity: 'rare', damage: 8, reach: 380 },

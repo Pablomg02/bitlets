@@ -29,8 +29,8 @@ export class Menu {
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
     this.settings = settings; this.act = act;
-    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; this.changed(); this.render(); });
-    this.card = new Card(studio, () => this.settings.look); const redraw = () => this.render();
+    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); this.render(); });
+    this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
     this.wardrobe = new Wardrobe(studio, (look) => this.wear(look), redraw);
     this.bag = new Inventory(studio, this.card, { redraw, weapon: (w) => this.set('weapon', w), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
@@ -43,7 +43,7 @@ export class Menu {
     if (this.session.profile !== before) { this.render(); return; }
     if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
     // Without an account there is nothing unlocked, whatever this browser remembers.
-    if (me.ok && !me.value) { this.settings.look = wearable(this.settings.look); this.changed(); }
+    if (me.ok && !me.value) { this.signedOut(); this.changed(); }
     if (me.ok && me.value) { this.session.profile = me.value; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }
@@ -59,6 +59,8 @@ export class Menu {
   entryOptions() { const saved = this.session.profile?.tokens ?? 0; return ENTRY_OPTIONS.map((n) => ({ value: n, label: n ? number(n) : t().bringNone, disabled: n > saved })); }
   setEntry(n: number) { this.settings.entry = n; saveSettings(this.settings); }
 
+  /** What had been unlocked stays with the account. */
+  signedOut() { this.session.profile = null; this.settings.look = wearable(this.settings.look); }
   private get owned(): ReadonlySet<string> { return new Set(this.session.profile?.collection ?? []); }
   /** The chosen weapon, or the pistol when it is no longer available. */
   get weapon(): WeaponId { const w = this.settings.weapon; return canStartWith(w, this.owned) || protectedFor(this.session.profile).some((k) => k.weapon === w) ? w : BASE_WEAPONS[0]; }

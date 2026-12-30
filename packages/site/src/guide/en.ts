@@ -185,7 +185,7 @@ ${p.quickest()}
 <ul class="plain">
 <li><strong>${p.t.weapon.pistol}:</strong> good for everything and great at nothing. A fine way to start.</li>
 <li><strong>${p.t.weapon.knife}:</strong> for those who would rather run. Works very well with ${p.t.ability.hook} or ${p.t.ability.blink}.</li>
-<li><strong>${p.t.weapon.katana}:</strong> two cuts are enough and it reaches further than the knife, but a miss costs you dearly. You win it in ${to('collection', 'a challenge')}.</li>
+<li><strong>${p.t.weapon.katana}:</strong> ${p.hits('katana')} cuts are enough and it reaches further than the knife, but a miss costs you dearly. You win it in ${to('collection', 'a challenge')}.</li>
 <li><strong>${p.t.weapon.shotgun}:</strong> the best cheap buy. Use it right next to someone or around a corner.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal against big bugs. It slows you down, so do not count on getting away.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>

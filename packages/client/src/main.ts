@@ -54,7 +54,7 @@ function start() {
   function play(code: string | null) {
     menu.working(true); dialog.close(); room = code;
     if (!view) { waiting = () => play(code); if (lost) location.reload(); return; }
-    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.weapon, abilities: settings.abilities, entry: menu.entry }, {
+    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
@@ -66,7 +66,7 @@ function start() {
   function receive(m: ServerMessage) {
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
-      if (m.guest) menu.session.profile = null;
+      if (m.guest) menu.signedOut();
       isPrivate = m.private;
       const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
