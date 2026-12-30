@@ -1,0 +1,34 @@
+name: Showcase
+# Publishes the game as it is in `main`, without a server. Never run this for pull requests: it can write to the public page.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run showcase
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: packages/client/dist-showcase }
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job can publish, and it runs nothing from the repository.
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.publish.outputs.page_url }}' }
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

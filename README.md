@@ -16,6 +16,8 @@ wins: you join a running room, play for as long as you like and leave with whate
 
 > **Status:** early development. You can play online with accounts, bots and private matches. Challenges and touch controls are
 > still to come.
+>
+> [**Try it as it is today**](https://pablomg02.github.io/bitlets/): a match against bots, in your browser. Nothing is saved.
 
 ## Run it
 
@@ -34,6 +36,7 @@ npm run dev
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
 | `npm run image` | Builds the image to [run a server](docs/self-hosting.md) with Podman |
+| `npm run showcase` | Builds the page that plays without a server |
 | `npm run check` | Type checks, tests and builds, before pushing |
 
 ## Layout
