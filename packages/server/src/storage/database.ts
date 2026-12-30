@@ -1,6 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { openFile, rewrite } from './file.ts';
 
 /** Each entry upgrades the database by one version. Never edit one that has been released: add another. */
 const MIGRATIONS = [
@@ -47,14 +46,25 @@ const MIGRATIONS = [
    ) STRICT;
    CREATE TABLE reserved_names (name TEXT PRIMARY KEY COLLATE NOCASE, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, until INTEGER NOT NULL) STRICT, WITHOUT ROWID;
    CREATE INDEX reserved_names_by_account ON reserved_names (account);`,
+  // What the daily job needs: to find what has expired without looking at everything, and how many days without use the server has said that it waits (see retention.ts).
+  // Every server said two years until now.
+  `CREATE INDEX reserved_names_by_end ON reserved_names (until);
+   CREATE INDEX previous_recovery_by_end ON previous_recovery (until);
+   CREATE INDEX protected_by_end ON protected (until);
+   CREATE INDEX two_factor_by_request ON two_factor (ending) WHERE ending IS NOT NULL;
+   CREATE TABLE inactive_periods (since INTEGER PRIMARY KEY, days INTEGER NOT NULL) STRICT;
+   INSERT INTO inactive_periods VALUES (0, 730);`,
 ];
+/** From this version on, deleted data is overwritten. Files from before still have it. */
+const OVERWRITES = 3;
 
 export function openDatabase(dir: string): DatabaseSync {
-  if (dir !== ':memory:') mkdirSync(dir, { recursive: true });
-  const db = new DatabaseSync(dir === ':memory:' ? dir : join(dir, 'bitlets.sqlite'));
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;');
+  const db = dir === ':memory:' ? new DatabaseSync(dir) : openFile(dir, 'bitlets.sqlite');
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;');
   const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   if (version > MIGRATIONS.length) throw new Error('This database belongs to a newer version of Bitlets');
+  // Once, and before the version changes: if it is interrupted, the next start does it. Nobody is playing yet.
+  if (version > 0 && version < OVERWRITES) try { rewrite(db); } catch (e) { console.error('What was deleted before this version is still in the database file. It needs as much free space as the file takes:', e); }
   for (let v = version; v < MIGRATIONS.length; v++) transaction(db, () => db.exec(`${MIGRATIONS[v]!}\nPRAGMA user_version = ${v + 1};`));
   return db;
 }

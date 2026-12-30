@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { Fleeting } from '../fleeting.ts';
 import { bare, newBackupCode } from './passwords.ts';
 import type { Session } from './sessions.ts';
 import { base32, matchingStep } from './totp.ts';
@@ -21,11 +22,11 @@ export type Paused = `paused until ${number}`;
 /** Two-step verification: codes from an authenticator app, and backup codes for when there is no phone. */
 export class SecondStep {
   private db: DatabaseSync; private now: () => number; private vault: Vault | null;
-  /** Secrets shown to someone who has not proved yet that the app has them. Kept in memory: a restart only means scanning again. */
-  private pending = new Map<number, { session: string; secret: Buffer; expires: number; failures: number }>();
+  /** Secrets shown to someone who has not proved yet that the app has them, by account. Kept in memory: a restart only means scanning again. */
+  private pending: Fleeting<number, { session: string; secret: Buffer; failures: number }>;
 
   constructor(db: DatabaseSync, now: () => number, vault: Vault | null) {
-    this.db = db; this.now = now; this.vault = vault;
+    this.db = db; this.now = now; this.vault = vault; this.pending = new Fleeting(PENDING_MS, now);
     const one = db.prepare('SELECT account, secret FROM two_factor LIMIT 1').get() as { account: number; secret: Uint8Array } | undefined;
     // Better not to start than to refuse every code, and to seal the new secrets with a second key.
     if (one && vault) try { vault.open(one.secret, one.account); } catch { throw new Error('SECRET_KEY (or secret.key in DATA_DIR) is not the one this database was used with. Restore it before starting'); }
@@ -70,20 +71,22 @@ export class SecondStep {
     return at !== null && this.now() <= at + REQUEST_LASTS ? { until: at + ENDS_AFTER, expires: at + REQUEST_LASTS } : null;
   }
   askToEnd(account: number) { this.db.prepare('UPDATE two_factor SET ending = ? WHERE account = ?').run(this.now(), account); }
+  /** Forgets some of the requests that nobody carried out in time, and says how many. */
+  forgetExpired(most: number): number {
+    return Number(this.db.prepare('UPDATE two_factor SET ending = NULL WHERE account IN (SELECT account FROM two_factor WHERE ending < ? LIMIT ?)').run(this.now() - REQUEST_LASTS, most).changes);
+  }
   /** Two-step verification stays, whatever was asked. */
   keep(account: number) { this.db.prepare('UPDATE two_factor SET ending = NULL WHERE account = ?').run(account); }
 
   /** A new secret, which does nothing until `confirm`. Whatever the account used before keeps working meanwhile. */
   begin({ id, account }: Session): string {
-    const now = this.now(), secret = randomBytes(20);
-    for (const [k, p] of this.pending) if (p.expires <= now) this.pending.delete(k);
-    this.pending.set(account, { session: id, secret, expires: now + PENDING_MS, failures: 0 });
+    const secret = randomBytes(20); this.pending.set(account, { session: id, secret, failures: 0 });
     return base32(secret);
   }
   /** Checks that the app has the secret, and only then puts it to use. Returns new backup codes; the old ones stop working. */
   confirm({ id, account }: Session, code: unknown): string[] | 'need_code' | 'bad_code' | 'ticket_expired' {
     const p = this.pending.get(account), now = this.now();
-    if (!p || p.session !== id || p.expires <= now) return 'ticket_expired';
+    if (!p || p.session !== id) return 'ticket_expired';
     if (isBlank(code)) return 'need_code';
     const step = matchingStep(p.secret, bare(code as string), now, 0);
     if (step === null) { if (++p.failures >= ROUND) this.pending.delete(account); return 'bad_code'; }

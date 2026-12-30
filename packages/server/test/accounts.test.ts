@@ -29,6 +29,8 @@ before(async () => { server = await start(); });
 beforeEach(() => { passwords.delay = 0; });
 after(async () => { await server.close(); rmSync(dir, { recursive: true }); });
 
+/** Tables that say nothing about anyone. */
+const IMPERSONAL = ['inactive_periods'];
 const rows = (sql: string, ...v: (string | number)[]) => { const db = new DatabaseSync(join(dir, 'bitlets.sqlite'), { readOnly: true }); try { return db.prepare(sql).all(...v) as Record<string, any>[]; } finally { db.close(); } };
 const unbase32 = (s: string) => Buffer.from([...s].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('').match(/.{8}/g)!.map((b) => parseInt(b, 2)));
 
@@ -571,7 +573,7 @@ test('the download has every table with something about the account, and no secr
   const a = await (await someone()).protect(), old = a.name, other = await someone(); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 90 });
   await a.call('PUT', '/api/me/name', { name: 'exported', password: a.password, code: a.fresh() }); await giveUp(Object.assign(a, { name: 'exported' })); { const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare('INSERT OR REPLACE INTO previous_recovery VALUES (?, ?, ?, ?)').run(a.id, 'scrypt', time, time + DAY); db.close(); } const r = await a.call('GET', '/api/me/export'); assert.match(r.headers.get('content-disposition')!, /^attachment; filename="[\w-]+\.json"$/); assert.equal(r.headers.get('cache-control'), 'no-store');
   // A table added later has to be added to the download too.
-  const tables = rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name as string).filter((t) => t !== 'accounts'); assert.deepEqual(Object.keys(r.body).filter((k) => k !== 'account').sort(), tables.sort());
+  const tables = rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name as string).filter((t) => t !== 'accounts' && !IMPERSONAL.includes(t)); assert.deepEqual(Object.keys(r.body).filter((k) => k !== 'account').sort(), tables.sort());
   const columns = (t: string) => rows('SELECT name FROM pragma_table_info(?)', t).map((c) => c.name as string).filter((c) => !['account', 'password', 'recovery', 'secret', 'step', 'token', 'hash'].includes(c)).sort();
   assert.deepEqual(Object.keys(r.body.account).sort(), columns('accounts')); for (const t of tables) if (t !== 'backup_codes' && t !== 'protected') assert.deepEqual(Object.keys([r.body[t]].flat()[0]).sort(), columns(t), t);
   assert.equal(r.body.account.name, 'exported'); assert.equal(r.body.reserved_names[0].name, old); assert.equal(r.body.weapon_stats[0].kills, 3); assert.equal(r.body.backup_codes.left, 10); assert.equal(r.body.notices[0].kind, 'end_requested'); assert.equal(r.body.two_factor.since > 0, true);
@@ -600,7 +602,7 @@ test('deleting an account leaves nothing behind, not even in a request that was 
   // Changing the password takes two slow hashes and deleting takes one, so the account is gone halfway through the change.
   const other = a.elsewhere(); other.cookie = a.cookie; slowly(); const gone = a.error('DELETE', '/api/me', { password: a.password, code }); await soon();
   assert.equal(await other.error('PUT', '/api/me/password', { password: a.password, next: 'brand new one', code: a.backup[0] }), 'signed_out'); assert.equal(await gone, null); passwords.delay = 0;
-  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, id)[0]!.n, 0, name);
+  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").filter((t) => !IMPERSONAL.includes(t.name))) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, id)[0]!.n, 0, name);
   assert.equal(await b.error('POST', '/api/login/code', { ticket, code: a.backup[2] }), 'ticket_expired'); assert.equal(server.accounts.exists(old), false);
 });
 

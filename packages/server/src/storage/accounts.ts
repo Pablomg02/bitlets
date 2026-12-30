@@ -251,6 +251,23 @@ export class Accounts {
     }, { refuse: () => (playing() ? 'playing' : null) });
   }
 
+  /* ---------- What has had its time ---------- */
+  /**
+   * Deletes some of the rows that no longer count, at most `most` of each kind. Returns the sessions it closed, whose matches have to be cut, and whether there may be
+   * more. Notices are not here: they never expire, because the owner has to see them however late it is.
+   */
+  forgetExpired(most: number): { closed: string[]; more: boolean } {
+    const now = this.now(), closed = this.sessions.forgetExpired(most), some = (sql: string) => Number(this.db.prepare(sql).run(now, most).changes);
+    const counts = [
+      closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
+      some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
+      some('DELETE FROM protected WHERE (account, weapon) IN (SELECT account, weapon FROM protected WHERE until <= ? LIMIT ?)'),
+    ];
+    return { closed, more: counts.includes(most) };
+  }
+  /** Whether someone has proved who they are and only has to wait or to type a code. They have not used the account yet, but they are about to. */
+  isReturning(id: number) { return this.tickets.has(id) || this.second.request(id) !== null; }
+
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Session) {
     const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, look, last_match, idle_base, idle_charged FROM accounts WHERE id = ?') as { look: string }[];
