@@ -55,7 +55,11 @@ export function recover(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, v = a.typed;
   return form(a, {
     title: y.recoverTitle, fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : [])], button: y.changePassword,
-    submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, codeOf(a)), (r) => a.entered(r, 'home', y.passwordChanged)),
+    submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, codeOf(a)), (r) => {
+      // The name may have changed since the player last saw it, and an earlier code turns two-step verification off.
+      const { name, twoFactor } = r.profile, renamed = name.toLowerCase() !== v.name.trim().toLowerCase();
+      a.entered(r, 'home', [y.passwordChanged, renamed ? fill(y.nowCalled, { name }) : '', twoFactor ? '' : y.twoIsOff].filter(Boolean).join(' '));
+    }),
     links: back(a, 'signIn'),
   });
 }
