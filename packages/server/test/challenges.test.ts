@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { MAX_STORED, PROTECTED_DAYS, PROTOCOL, activeChallenges, newLife, partsOf, type Life, type ServerMessage, type TimedChallenge } from '@bitlets/shared';
+import { MAX_STORED, PROTECTED_DAYS, PROTOCOL, LEAST_HAUL, activeChallenges, newLife, partsOf, rewardFor, type Life, type ServerMessage, type TimedChallenge } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -24,7 +24,7 @@ async function call(method: string, path: string, body?: object, cookie = '') {
 function doing(c: { stat: string }, amount: number): { life: Life; tokens: number; ending: 'uploaded' | 'left' } {
   const life = newLife(), [kind, of] = c.stat.split(/_(.*)/) as [string, string]; let tokens = 0;
   if (kind === 'bug') life.bugs[of as 'leak'] = amount; else if (kind === 'kills' && of) life.weapons[of as 'knife'] = { seconds: 0, kills: amount, deaths: 0 };
-  else if (c.stat === 'best_upload' || c.stat === 'tokens_uploaded') tokens = amount; else Object.assign(life, { [c.stat]: amount });
+  else if (c.stat === 'best_upload' || c.stat === 'tokens_uploaded') tokens = amount; else if (c.stat === 'uploads') { assert.equal(amount, 1); tokens = LEAST_HAUL; } else Object.assign(life, { [c.stat]: amount });
   return { life, tokens, ending: c.stat === 'uploads' || tokens ? 'uploaded' : 'left' };
 }
 async function someone() {
@@ -54,7 +54,7 @@ test('a skin is for ever, never drops, and whoever has it gets something else', 
   const q = await play(a.cookie, { weapon: p.weapon, skin: p.skin }); assert.deepEqual([q.bit.weapon, q.bit.protected], [{ id: p.weapon, skin: p.skin }, true]); q.bit.shield = 0; q.sim.hurt(q.bit, 999, q.sim.spawn({ name: 'Foe' })); await q.wait('end'); assert.ok(!q.sim.loot.some((l) => l.kind === 'weapon'));
   q.send({ t: 'again', entry: 0 }); await q.wait('resume'); assert.equal(q.bit.weapon.skin, p.skin, 'also in the next life'); await q.leave();
   await call('DELETE', '/api/me/progress', { password: 'correct horse' }, a.cookie); assert.ok(a.profile().collection.includes(c.reward)); assert.ok(a.of(c).done, 'starting over does not let anybody win it again');
-  time += 7 * DAY; const d = until((l) => l.some((x) => x.reward === c.reward)); assert.match(a.of(d).reward, /^weapon:shotgun:/); a.does(d, d.goal); assert.equal(a.profile().stored.filter((s) => s.weapon === 'shotgun' && s.skin === p.skin).length, 1);
+  time += 7 * DAY; const d = until((l) => l.some((x) => x.reward === c.reward)); assert.match(a.of(d).reward, /^weapon:shotgun:/); a.does(d, d.goal); assert.equal(a.profile().stored.filter((s) => `weapon:${s.weapon}:${s.skin}` === rewardFor(d, new Set([c.reward]))).length, 1);
 });
 
 for (const kind of ['weapon', 'ability'] as const) test(`${kind}: seven days without being able to lose or sell it, and then like the rest`, async () => {
@@ -84,4 +84,16 @@ test('private matches do not count, guests win when they create the account, and
   const hidden = await go(a.cookie, code); assert.equal(hidden.end.won, undefined); await hidden.q.leave(); assert.equal(a.of(c).value, 0);
   const open = await go(a.cookie); assert.ok(open.end.won!.some((w) => w.id === c.id && w.reward === a.of(c).reward)); await open.q.leave();
   const guest = await go(''); assert.equal(guest.end.won, undefined); const { body, cookie } = await call('POST', '/api/signup', { name: `rival_${++n}`, password: 'correct horse', claim: guest.end.claim }); assert.equal(body.claimed, true); assert.ok((await call('GET', '/api/me', undefined, cookie)).body.challenges.find((x: { id: string }) => x.id === c.id).done);
+});
+
+test('taking your own tokens in and out is not a challenge', async () => {
+  for (const stat of ['best_upload', 'tokens_uploaded', 'uploads']) {
+    const c = until((l) => l.some((x) => x.stat === stat)), a = await someone(), end = (tokens: number, brought: number, gear = 0) => server.accounts.record(a.id, { life: newLife(brought, gear), ending: 'uploaded', tokens });
+    for (let i = 0; i < 12; i++) end(500, 500); end(400, 500); end(160, 0, 160); assert.equal(a.of(c).value, 0, stat); end(500 + LEAST_HAUL - 1, 500); assert.equal(a.of(c).value, stat === 'uploads' ? 0 : LEAST_HAUL - 1); end(500 + LEAST_HAUL, 500); assert.ok(a.of(c).value > (stat === 'uploads' ? 0 : LEAST_HAUL - 1));
+  }
+});
+
+test('what stops being protected during a match is not risked in the next life without asking', async () => {
+  const c = weekly('weapon'), a = await someone(); a.does(c, c.goal); const { id, weapon } = a.profile().stored[0]!, q = await play(a.cookie, { stored: id }); assert.deepEqual([q.bit.weapon.id, q.bit.life.gear], [weapon, 0], 'it does not count as leaving the account');
+  time += PROTECTED_DAYS * DAY; q.bit.shield = 0; q.sim.hurt(q.bit, 999, q.sim.spawn({ name: 'Foe' })); await q.wait('end'); q.send({ t: 'again', entry: 0 }); await q.wait('resume'); assert.equal(q.bit.weapon.id, 'knife'); await q.leave(); assert.equal(a.profile().stored.length, 1);
 });

@@ -11,13 +11,15 @@ const DAY = 86_400_000;
 export type Reward = `skin:${BaseWeapon}:${WeaponSkin}` | `weapon:${WeaponId}:${WeaponSkin}` | `ability:${AbilityId}`;
 export type Span = 'week' | 'month';
 export type TimedStat = Stat | 'uploads' | 'tokens_uploaded';
+/** An upload only counts for a challenge when it takes home at least this much more than what was brought in. */
+export const LEAST_HAUL = 50;
 interface Asked { stat: TimedStat; goal: number }
 export interface TimedChallenge extends Asked { id: TimedId; span: Span; /** The first moment in which it no longer counts. */ ends: number; reward: Reward; /** For whoever already has the skin. */ instead: Reward | null }
 
 /** Each group fills one place, so the challenges of a week always ask for different ways to play. None needs playing every day. */
 const WEEKLY = [
   { w_kills: { stat: 'kills', goal: 12 }, w_pistol: { stat: 'kills_pistol', goal: 6 }, w_knife: { stat: 'kills_knife', goal: 8 }, w_shotgun: { stat: 'kills_shotgun', goal: 6 }, w_rifle: { stat: 'kills_rifle', goal: 6 } },
-  { w_leaks: { stat: 'bug_leak', goal: 40 }, w_daemons: { stat: 'bug_daemon', goal: 15 }, w_firewall: { stat: 'bug_firewall', goal: 1 }, w_goose: { stat: 'bug_goose', goal: 1 }, w_haul: { stat: 'best_upload', goal: 300 } },
+  { w_leaks: { stat: 'bug_leak', goal: 100 }, w_daemons: { stat: 'bug_daemon', goal: 50 }, w_firewall: { stat: 'bug_firewall', goal: 1 }, w_goose: { stat: 'bug_goose', goal: 1 }, w_haul: { stat: 'best_upload', goal: 300 } },
   { w_metres: { stat: 'metres', goal: 2000 }, w_pacts: { stat: 'pacts', goal: 2 }, w_seconds: { stat: 'seconds', goal: 3600 }, w_uploads: { stat: 'uploads', goal: 4 }, w_tokens: { stat: 'tokens_uploaded', goal: 800 } },
 ] as const satisfies Record<string, Asked>[];
 const MONTHLY = [
@@ -68,9 +70,11 @@ export function dealt(n: number, turn: number, seed: number): number {
 const weekOf = (now: number) => Math.floor((now / DAY + 3) / 7), monthOf = (now: number) => { const d = new Date(now); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
 
 export function activeChallenges(now: number): TimedChallenge[] {
+  // Whoever has the skin gets a shotgun, but not the one that another challenge of the week already gives.
+  const shotguns = REWARDS.week[1]!, other = (skin: WeaponSkin, given: Reward) => shotguns.find((r) => r !== given && r.endsWith(`:${skin}`)) ?? shotguns.find((r) => r !== given)!;
   const draw = (span: Span, turn: number, ends: number) => POOLS[span].map((group, i): TimedChallenge => {
-    const ids = Object.keys(group) as TimedId[], id = ids[dealt(ids.length, turn, i + (span === 'week' ? 1 : 11))]!, list = REWARDS[span][i]!, reward = list[dealt(list.length, turn, i + (span === 'week' ? 21 : 31))]!, p = partsOf(reward);
-    return { id, span, ends, ...TIMED[id], reward, instead: p.kind === 'skin' ? `weapon:shotgun:${p.skin}` : null };
+    const ids = Object.keys(group) as TimedId[], id = ids[dealt(ids.length, turn, i + (span === 'week' ? 1 : 11))]!, prize = (place: number) => { const list = REWARDS[span][place]!; return list[dealt(list.length, turn, place + (span === 'week' ? 21 : 31))]!; }, reward = prize(i), p = partsOf(reward);
+    return { id, span, ends, ...TIMED[id], reward, instead: p.kind === 'skin' ? other(p.skin, prize(1)) : null };
   });
   const week = weekOf(now), month = monthOf(now);
   return [...draw('week', week, ((week + 1) * 7 - 3) * DAY), ...draw('month', month, Date.UTC(Math.floor((month + 1) / 12), (month + 1) % 12))];

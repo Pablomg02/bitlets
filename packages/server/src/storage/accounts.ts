@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { ABILITIES, COLORS, PROTECTED_DAYS, activeChallenges, advance, partsOf, rewardFor, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, idleCost, isDone, isFree, isUnlock, saleValue, statsOf, wearable, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, COLORS, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, partsOf, rewardFor, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, idleCost, isDone, isFree, isUnlock, saleValue, statsOf, wearable, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
 import { Notices, type Notice } from './notices.ts';
@@ -374,7 +374,9 @@ export class Accounts {
     for (const [bug, n] of Object.entries(life.bugs)) sums[`bug_${bug}`] = n;
     for (const [k, v] of Object.entries(sums)) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
-    return { won: this.push(id, { ...sums, best_upload: tokens, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) }), sold, abilitySold };
+    // Only what was won in the match: bringing tokens in and taking them out again is not a challenge.
+    const gained = Math.max(0, tokens - life.brought - life.gear);
+    return { won: this.push(id, { ...sums, tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) }), sold, abilitySold };
   }
 
   /* ---------- Challenges with a deadline ---------- */
@@ -408,12 +410,12 @@ export class Accounts {
   stored(id: number): Stored[] { return (this.db.prepare("SELECT id, item AS weapon, skin, until FROM stored WHERE account = ? AND kind = 'weapon' ORDER BY id").all(id) as unknown as Stored[]).filter((s) => s.weapon in WEAPONS).map((s) => ({ ...s })); }
   storedAbilities(id: number): StoredAbility[] { return (this.db.prepare("SELECT id, item AS ability, until FROM stored WHERE account = ? AND kind = 'ability' ORDER BY id").all(id) as unknown as StoredAbility[]).filter((s) => Object.hasOwn(ABILITIES, s.ability) && !isFree(s.ability)).map((s) => ({ ...s })); }
   isProtected(s: { until: number }) { return s.until > this.now(); }
-  /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts, and so does what is protected. */
-  takeOut(id: number, which: unknown, copy = false): Held | null {
-    const found = this.stored(id).find((s) => s.id === which); return found && (copy || this.isProtected(found) || this.remove(id, found.id)) ? { id: found.weapon, skin: found.skin } : null;
+  /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts, and so does what is protected, which is `safe` for the whole life. */
+  takeOut(id: number, which: unknown, copy = false): { weapon: Held; safe: boolean } | null {
+    const found = this.stored(id).find((s) => s.id === which), safe = !!found && this.isProtected(found); return found && (copy || safe || this.remove(id, found.id)) ? { weapon: { id: found.weapon, skin: found.skin }, safe } : null;
   }
-  takeOutAbility(id: number, which: unknown, copy = false): AbilityId | null {
-    const found = this.storedAbilities(id).find((s) => s.id === which); return found && (copy || this.isProtected(found) || this.remove(id, found.id)) ? found.ability : null;
+  takeOutAbility(id: number, which: unknown, copy = false): { ability: AbilityId; safe: boolean } | null {
+    const found = this.storedAbilities(id).find((s) => s.id === which), safe = !!found && this.isProtected(found); return found && (copy || safe || this.remove(id, found.id)) ? { ability: found.ability, safe } : null;
   }
   private remove(id: number, which: number) { return this.db.prepare('DELETE FROM stored WHERE id = ? AND account = ?').run(which, id).changes === 1; }
   /** Sells something stored. False when it is no longer there, or it is protected. */
@@ -421,7 +423,7 @@ export class Accounts {
     return transaction(this.db, () => {
       if ([...this.stored(id), ...this.storedAbilities(id)].some((s) => s.id === which && this.isProtected(s))) return false;
       this.settle(id); const w = this.takeOut(id, which), a = w ? null : this.takeOutAbility(id, which); if (!w && !a) return false;
-      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(w ? saleValue(w.id) : abilitySale(a!), id); return true;
+      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(w ? saleValue(w.weapon.id) : abilitySale(a!.ability), id); return true;
     });
   }
 

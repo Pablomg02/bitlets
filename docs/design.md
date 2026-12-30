@@ -196,9 +196,10 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 - The reward is shown before starting. Chance decides which challenge comes out, never what someone gets for doing it.
 - They are dealt like cards: none comes out twice in a row, and all of them come out before any does again.
 - None needs playing every day.
-- Whoever already has the skin gets a shotgun with it instead.
+- Only the tokens won in the match count, not the ones that were brought in, and an upload has to take home at least 50 more. Otherwise going in and out would do.
+- Whoever already has the skin gets a shotgun with a skin instead.
 - A match counts for the week and the month in which it ends. Private matches do not count.
-- What is protected does not leave the inventory when it is taken into a match, is never dropped, cannot be sold and takes up no room. When the 7 days end it is
+- What is protected does not leave the inventory when it is taken into a match, is never dropped, cannot be sold and takes up no room. If that ends during a match, it has to be chosen again for the next one. When the 7 days end it is
   like anything else that is stored. If there is no room left it stays, but nothing else comes in.
 - Its price counts towards the 500 tokens that can be brought in. Nobody can take it away for a week, so without that it would be free power in every match.
 - When there are weapons that are never sold, they can be added to the rewards.

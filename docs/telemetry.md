@@ -83,7 +83,8 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
 - **Two small sources of tokens:** what bots carry when a room opens, and the weapon and the ability that are uploaded, which count as what they would
   sell for. That is why a little more leaves the island than enters it.
 - **Stored weapons and abilities,** which count for the same when they are brought into a match: `brought` in `t_life` is the tokens plus that value, so there are more
-  values than the ones of the menu. In `t_flow` they are apart, as `gear`, because it says nothing about where they end.
+  values than the ones of the menu. In `t_flow` they are apart, as `gear`, because it says nothing about where they end. What is
+  protected does not count: it never leaves the account.
 - **How each weapon was obtained**, and what deleted those who held it. Most of those who have a raygun have already survived long enough to pay for it, and the rest brought it from their inventory.
 
 Bots help to find gross mistakes, but they are not small people. They aim equally well with everything and avoid whoever carries a better

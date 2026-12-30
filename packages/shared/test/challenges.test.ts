@@ -31,6 +31,7 @@ test('every reward exists, can be brought into a match and is as rare as it says
 });
 
 test('whoever has the skin gets something else', () => {
+  for (let w = 0; w < 60; w++) { const [first, second] = activeChallenges(at('2027-01-06T00:00:00') + w * 7 * DAY); assert.notEqual(first!.instead, second!.reward, 'not the same twice in a week'); assert.ok(all.includes(first!.instead!)); }
   const c = activeChallenges(at('2027-01-06T00:00:00'))[0]!; assert.match(c.reward, /^skin:/); assert.equal(rewardFor(c, new Set()), c.reward); assert.match(rewardFor(c, new Set([c.reward])), /^weapon:shotgun:/);
   assert.ok(hasSkin('pistol', 'stock', new Set()) && !hasSkin('pistol', 'mint', new Set(['pistol:mint'])) && hasSkin('pistol', 'mint', new Set(['skin:pistol:mint'])) && !hasSkin('raygun', 'mint', new Set(['skin:raygun:mint']))); for (const odd of [null, 7, {}, undefined]) assert.equal(hasSkin('knife', odd, new Set()), false);
 });

@@ -44,7 +44,7 @@ export class Menu {
     if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
     // Without an account there is nothing unlocked, whatever this browser remembers.
     if (me.ok && !me.value) { this.signedOut(); this.changed(); }
-    if (me.ok && me.value) { this.session.profile = me.value; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
+    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }
   show(error = '') { this.error = error; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
@@ -58,14 +58,21 @@ export class Menu {
   private chosen: number | null = null; private chosenAbility: number | null = null;
   get stored(): Stored | null { return this.session.profile?.stored.find((s) => s.id === this.chosen) ?? null; }
   get found(): StoredAbility | null { return this.session.profile?.storedAbilities.find((s) => s.id === this.chosenAbility) ?? null; }
-  /** Takes in a newer profile. False when something chosen is no longer there. */
-  refresh(p: Profile): boolean {
-    const gun = this.chosen === null || p.stored.some((s) => s.id === this.chosen), ability = this.chosenAbility === null || p.storedAbilities.some((s) => s.id === this.chosenAbility);
-    this.session.profile = p; if (!gun) this.chosen = null; if (!ability) this.chosenAbility = null; return gun && ability;
+  /** What was protected when it was chosen. When that ends it can be lost, so it has to be chosen again. */
+  private safe = new Set<number>();
+  /** Takes in a newer profile. Says so when something chosen is no longer there or no longer protected. */
+  refresh(p: Profile): string | null {
+    this.session.profile = p; let problem: string | null = null;
+    for (const [what, list] of [['chosen', p.stored], ['chosenAbility', p.storedAbilities]] as const) {
+      const id = this[what], thing = (list as { id: number; until: number }[]).find((s) => s.id === id); if (id === null || (thing && (isProtected(thing) || !this.safe.has(id)))) continue;
+      this[what] = null; problem = thing ? t().inventory.ended : t().inventory.gone;
+    }
+    return problem;
   }
   /** What was chosen last goes in. If the other thing does not fit with it, it stays, and the menu says so. */
   private take(what: 'chosen' | 'chosenAbility', id: number | null) {
     this[what] = id; this.error = ''; const { stored, found } = this;
+    for (const s of [stored, found]) if (s && s.id === id) { if (isProtected(s)) this.safe.add(s.id); else this.safe.delete(s.id); }
     if (stored && found && entryWith(stored.weapon, found.ability) < 0) {
       const names = [weaponName(stored.weapon, stored.skin), t().ability[found.ability]], [a, b] = what === 'chosen' ? names : names.reverse();
       this[what === 'chosen' ? 'chosenAbility' : 'chosen'] = null; this.error = fill(t().inventory.tooMuch, { a: a!, b: b!, max: MAX_ENTRY });

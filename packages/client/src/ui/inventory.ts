@@ -1,4 +1,4 @@
-import { PROTECTED_DAYS, activeChallenges, hasSkin, partsOf, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { PROTECTED_DAYS, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeText, duration, fill, number, rewardName, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
 import type { Pending, Profile, Stored, StoredAbility } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
@@ -112,8 +112,8 @@ export class Inventory {
   }
   private challenges(me: Player, profile: Profile | null): HTMLElement[] {
     const x = t(), y = x.inventory, look = me.look, row = (id: Unlock) => { const done = me.owned.has(id); return h('li', { class: done ? 'done' : '' }, reward(this.studio, id, look), h('div', null, h('b', null, unlockName(id)), h('p', null, challengeText(id)), done ? h('small', { class: 'won' }, y.done) : me.guest ? null : meter(id, me.stats))); };
-    // Everybody has the same ones, so a guest can see them without asking the server.
-    const pending: Pending[] = profile?.challenges.filter((c) => c.ends > Date.now()) ?? activeChallenges(Date.now()).map((c) => ({ ...c, value: 0, done: false })), of = (span: Span) => pending.filter((c) => c.span === span), block = (title: string, span: Span) => (of(span).length ? [this.timed(title, of(span), me.guest)] : []);
+    // Everybody has the same ones, so there is no need to ask the server: neither for a guest, nor when the week changes with the page open.
+    const known = new Map(profile?.challenges.map((c) => [`${c.id} ${c.ends}`, c])), of = (span: Span) => activeChallenges(Date.now()).filter((c) => c.span === span).map((c): Pending => known.get(`${c.id} ${c.ends}`) ?? { ...c, reward: rewardFor(c, me.owned), value: 0, done: false }), block = (title: string, span: Span) => (of(span).length ? [this.timed(title, of(span), me.guest)] : []);
     return [...(me.guest ? [this.pitch(y.guest)] : []), ...block(y.week, 'week'), ...block(y.month, 'month'), h('p', { class: 'note' }, fill(y.timedHelp, { n: PROTECTED_DAYS })),
       h('section', { class: 'shelf' }, h('h3', null, y.always), h('p', { class: 'note' }, y.challengesHelp), h('ul', { class: 'challenges' }, [...UNLOCK_IDS].sort((a, b) => Number(me.owned.has(a)) - Number(me.owned.has(b))).map(row)))];
   }

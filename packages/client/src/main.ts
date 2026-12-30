@@ -59,7 +59,7 @@ function start() {
       const me = await api.me();
       if (me.ok && !me.value) { menu.signedOut(); if (match) toMenu(); menu.show(t().error.signed_out); return; }
       // What is known here may be from before the last match. It is better to stop than to start with another weapon without a word.
-      if (me.ok && me.value && !menu.refresh(me.value)) { if (match) toMenu(); menu.working(false); menu.say(t().inventory.gone); return; }
+      const problem = me.ok && me.value ? menu.refresh(me.value) : null; if (problem) { if (match) toMenu(); menu.working(false); menu.say(problem); return; }
     }
     connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}) }, {
       message: (m) => receive(m),
