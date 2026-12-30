@@ -55,6 +55,15 @@ one server and never move between servers.
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 
+- The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
+  (`src/render/view.ts`), the bots behind the menu come out once it is prepared, and portraits load when a sheet asks for one
+  (`src/render/studio.ts`).
+- The page never stops for long. The island is built a few milliseconds per frame, and `Actors.rehearse` lets the browser write one shader
+  per frame before anything moves. A new kind of material needs its sample there, or its first appearance will stop a match.
+- Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
+  the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
+- `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
+
 ## Load
 
 Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, Node 22), in rooms of 40. A tick has 16.7 ms.
@@ -76,6 +85,10 @@ One core can go over 100% because the garbage collector and telemetry have threa
   network and a seventh is reading what players press.
 - **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
 - Telemetry costs under 1 ms of work per second, too little to notice in those figures.
+
+To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
+simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
+the options. It only accepts servers on the same computer unless you say the server is yours.
 
 To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
