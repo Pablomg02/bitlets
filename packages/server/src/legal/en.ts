@@ -22,7 +22,7 @@ ${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decide
 ${rows([
     ['Your account', `Name, password, recovery code, look, tokens, weapons, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it.`],
     ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>60 days</b>.'],
-    ['Its protection', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b>. Security notices, until you close them.'],
+    ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b>. Security notices, until you close them.'],
     ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
     ['Matches', 'In memory while they last; nobody records them. Tokens uploaded without an account wait <b>15 minutes</b> for you to create one.'],
     ['Counters', `Daily totals without names, to balance the game: which weapons are used, where people go. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>.`],
@@ -41,11 +41,11 @@ ${rows([
     ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect the account.'],
     ['Correct it', '<b>Account</b>, Name, <b>Change</b>. Your look, in <b>Your bit</b>.'],
     ['Delete what you played', '<b>Account</b>, Statistics and collection, <b>Start over</b>.'],
-    ['Delete everything', '<b>Account</b>, Delete account, <b>Delete</b>. At once and for good.'],
+    ['Delete everything', `<b>Account</b>, Delete account, <b>Delete</b>. At once, and there is no way back${f.noBackups ? '' : '. From the backups, when they expire'}.`],
     ['Object or limit it', f.contact ? `Write to ${f.contact} for us to stop using something, such as your name in the ranking.` : 'It takes a contact, and this server gives none.'],
-    ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">Others in Europe</a>.'],
+    ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Others in Europe</a>.'],
   ])}
-<p>It is free and takes a month at most. Nobody will ask for your password or your codes.</p>`,
+<p>It is free and takes a month at most. If you write, your message is kept only to answer you and to prove it. Nobody will ask for your password or your codes.</p>`,
 
   terms: (f) => `<h1>Terms of use</h1>
 <p>These are the rules of <b>${f.server}</b>. By playing here you accept them. Other Bitlets servers may have others.</p>
@@ -87,7 +87,7 @@ ${f.operator && f.contact ? '' : '<p>The game writes this page with what each se
 };
 
 function where(f: Facts): string {
-  if (f.country && f.hosting) return `The server is in ${f.country}, on a machine from ${f.hosting}.`;
-  if (f.country) return `The server is in ${f.country}.`;
+  const outside = f.outside ? ' That country is outside the European Economic Area.' : '';
+  if (f.country) return `The server is in ${f.country}${f.hosting ? `, on a machine from ${f.hosting}` : ''}.${outside}`;
   return f.hosting ? `The server is on a machine from ${f.hosting}. They have not said in which country.` : 'Whoever runs the server has not said which country it is in or whose machine it is.';
 }

@@ -14,6 +14,8 @@ export type LegalLanguage = (typeof LEGAL_LANGUAGES)[number];
 /** What the texts take from the settings of the server, ready to be put in a page. What the host has not said is null. */
 export interface Facts {
   server: string; operator: string | null; contact: string | null; details: string | null; hosting: string | null; country: string | null;
+  /** Whether that country is outside the European Economic Area, where the GDPR is law. */
+  outside: boolean;
   /** Periods, such as "2 years" or "90 days". No days at all means that there is nothing to keep. */
   inactive: string; telemetry: string; backups: string | null; logs: string | null; noBackups: boolean; noLogs: boolean;
   minimumAge: number; signup: boolean; source: string; /** Whether the host says that the game is not the original. */ changed: boolean; safeTokens: string;
@@ -25,6 +27,8 @@ export interface LegalTexts {
 /** Change it together with the texts: the pages show it. */
 export const REVISED = '2026-12-30';
 const TEXTS: Record<LegalLanguage, LegalTexts> = { en, es };
+
+const EEA = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ');
 
 /** As in the game: the first language of the browser that we have, or English. */
 export function languageOf(accepted = ''): LegalLanguage {
@@ -38,7 +42,7 @@ export function factsOf(c: Config, l: LegalLanguage): Facts {
   return {
     server: escape(c.serverName), operator: said(c.operatorName), contact: c.operatorContact ? reach(c.operatorContact) : null, details: said(c.operatorDetails), hosting: said(c.hostingProvider),
     country: c.serverCountry ? new Intl.DisplayNames(l, { type: 'region' }).of(c.serverCountry) ?? null : null,
-    inactive: days(c.inactiveDays), telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
+    outside: !!c.serverCountry && !EEA.includes(c.serverCountry), inactive: days(c.inactiveDays), telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
     minimumAge: c.minimumAge, signup: c.allowSignup, source: link(c.sourceUrl, escape(c.sourceUrl.replace(/^https?:\/\//, ''))), changed: c.sourceUrl !== REPOSITORY,
     safeTokens: new Intl.NumberFormat(l, { useGrouping: 'always' } as Intl.NumberFormatOptions).format(IDLE.safe),
   };
@@ -67,7 +71,7 @@ ${LEGAL_LANGUAGES.map((q) => `<link rel="alternate" hreflang="${q}" href="/legal
 <header><nav aria-label="${x.pages}"><a href="/">Bitlets</a>${LEGAL_PAGES.map((p) => `<a href="${to(p)}"${p === page ? ' aria-current="page"' : ''}>${x.tabs[p]}</a>`).join('')}</nav><a href="/legal/${page}?lang=${other}" lang="${other}" hreflang="${other}">${x.other}</a></header>
 <div class="plate"><main id="text">
 ${x[page](factsOf(config, l))}
-<p class="note">${x.revised} <time datetime="${REVISED}">${new Intl.DateTimeFormat(l, { dateStyle: 'long', timeZone: 'UTC' }).format(day)}</time>.</p>
+<p class="note">${server}. ${x.revised} <time datetime="${REVISED}">${new Intl.DateTimeFormat(l, { dateStyle: 'long', timeZone: 'UTC' }).format(day)}</time>.</p>
 </main></div></body></html>`;
   }
 

@@ -22,7 +22,7 @@ ${f.operator && f.contact ? `<p><b>${f.operator}</b> lleva este servidor y decid
 ${rows([
     ['Tu cuenta', `Nombre, contraseña, código de recuperación, aspecto, tokens, armas, estadísticas y colección, y cuándo la creaste y la usaste por última vez. Para que sigas donde lo dejaste. Hasta que la borres o pases <b>${f.inactive}</b> sin usarla.`],
     ['Tus sesiones', 'Navegador y sistema, como Firefox en Linux, y cuándo entraste y la usaste por última vez. Para que veas si alguna no es tuya. Hasta que la cierres, o <b>60 días</b>.'],
-    ['Su protección', 'Con la verificación en dos pasos, la clave de tu aplicación, cifrada, y tus códigos de reserva, hasta que la desactives. Tu código de recuperación anterior, <b>7 días</b>. Tu nombre anterior, <b>30 días</b>. Los avisos de seguridad, hasta que los cierres.'],
+    ['Seguridad', 'Con la verificación en dos pasos, la clave de tu aplicación, cifrada, y tus códigos de reserva, hasta que la desactives. Tu código de recuperación anterior, <b>7 días</b>. Tu nombre anterior, <b>30 días</b>. Los avisos de seguridad, hasta que los cierres.'],
     ['Tu dirección IP', 'Para frenar a quien prueba contraseñas o satura el servidor. Solo en memoria, mientras juegas y <b>una hora</b> más como mucho.'],
     ['Las partidas', 'En la memoria mientras duran; nadie las graba. Los tokens que subas sin cuenta te esperan <b>15 minutos</b> por si creas una.'],
     ['Contadores', `Totales de cada día sin nombres, para equilibrar el juego: qué armas se usan, por dónde va la gente. Si un día juega una sola persona, son los suyos. Se guardan <b>${f.telemetry}</b>.`],
@@ -41,11 +41,11 @@ ${rows([
     ['Ver y llevarte tus datos', '<b>Cuenta</b>, Tus datos, <b>Descargar</b>. Todo menos las claves que protegen la cuenta.'],
     ['Corregirlos', '<b>Cuenta</b>, Nombre, <b>Cambiar</b>. El aspecto, en <b>Tu bit</b>.'],
     ['Borrar lo jugado', '<b>Cuenta</b>, Estadísticas y colección, <b>Poner a cero</b>.'],
-    ['Borrarlo todo', '<b>Cuenta</b>, Borrar cuenta, <b>Borrar</b>. Al momento y para siempre.'],
+    ['Borrarlo todo', `<b>Cuenta</b>, Borrar cuenta, <b>Borrar</b>. Al momento y sin vuelta atrás${f.noBackups ? '' : '. De las copias, cuando caducan'}.`],
     ['Oponerte o limitarlos', f.contact ? `Escribe a ${f.contact} para que dejemos de usar algo, como tu nombre en la clasificación.` : 'Hace falta un contacto, y este servidor no lo da.'],
-    ['Reclamar', 'Ante la autoridad de protección de datos de tu país. En España, la <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">Otras de Europa</a>.'],
+    ['Reclamar', 'Ante la autoridad de protección de datos de tu país. En España, la <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Otras de Europa</a>.'],
   ])}
-<p>Es gratis y tarda un mes como mucho. Nadie te pedirá la contraseña ni los códigos.</p>`,
+<p>Es gratis y tarda un mes como mucho. Si escribes, tu mensaje se guarda solo para contestarte y poder demostrarlo. Nadie te pedirá la contraseña ni los códigos.</p>`,
 
   terms: (f) => `<h1>Condiciones de uso</h1>
 <p>Son las reglas de <b>${f.server}</b>. Al jugar aquí las aceptas. Otros servidores de Bitlets pueden tener otras.</p>
@@ -87,7 +87,7 @@ ${f.operator && f.contact ? '' : '<p>Esta página la escribe el juego con lo que
 };
 
 function where(f: Facts): string {
-  if (f.country && f.hosting) return `El servidor está en ${f.country}, en una máquina de ${f.hosting}.`;
-  if (f.country) return `El servidor está en ${f.country}.`;
+  const outside = f.outside ? ' Ese país está fuera del Espacio Económico Europeo.' : '';
+  if (f.country) return `El servidor está en ${f.country}${f.hosting ? `, en una máquina de ${f.hosting}` : ''}.${outside}`;
   return f.hosting ? `El servidor está en una máquina de ${f.hosting}. No ha dicho en qué país.` : 'Quien lleva el servidor no ha dicho en qué país está ni de quién es la máquina.';
 }

@@ -1,0 +1,296 @@
+# Privacy, for whoever runs a server
+
+The game writes three pages with the settings of your server: `/legal/privacy`, `/legal/terms` and `/legal/notice`, in English and
+Spanish. They speak in your name, so read them. This guide says what is behind them, what is left for you to do and where the rules come
+from.
+
+It is not legal advice. The law was read in its official sources on 30 December 2026, for a server in Spain. In other countries of the
+European Union most of it is the same, but not all.
+
+- [Before you open](#before-you-open)
+- [What the game stores](#what-the-game-stores)
+- [Your record of processing activities](#your-record-of-processing-activities)
+- [When someone asks for their data](#when-someone-asks-for-their-data)
+- [If data leaks](#if-data-leaks)
+- [What the law says](#what-the-law-says)
+- [To keep an eye on](#to-keep-an-eye-on)
+
+A server that only you and your friends can reach may be a "purely personal or household activity", which the GDPR leaves out
+(article 2.2.c). One that anybody can open in a browser should not count on it.
+
+## Before you open
+
+1. **Say who you are.** It is the law's first demand (GDPR, article 13.1.a), and a nickname is not enough. What you leave out, the pages say
+   that you have not said.
+
+   | Setting | Example | Why |
+   |---|---|---|
+   | `OPERATOR_NAME` | `Marina Ejemplo` | Who answers for the data |
+   | `OPERATOR_CONTACT` | `hello@example.com` or a web page | Where to use a right or report a name. Read it often: you have a month to answer |
+   | `HOSTING_PROVIDER` | `Example Hosting` | Whoever rents you the machine also handles the data. Leave it out if the computer is yours |
+   | `SERVER_COUNTRY` | `DE` | Two letters. Outside the European Economic Area you need more than this page (GDPR, articles 44 to 49) |
+   | `BACKUP_DAYS` | `14` | How long you keep each copy. `0` if you make none |
+   | `LOG_DAYS` | `7` | How long logs with addresses last. `0` if no log has them |
+   | `MINIMUM_AGE` | `14` | Age to create an account without asking a parent. 14 is right for Spain |
+   | `OPERATOR_DETAILS` | tax number and address | Only if you [earn something](#what-the-law-says) with the server |
+   | `INACTIVE_ACCOUNT_DAYS`, `TELEMETRY_DAYS` | `730` | You can shorten both |
+
+2. **Accept your provider's data processing agreement.** Most have one ready in their control panel (GDPR, article 28).
+3. **Use HTTPS**, as [Run your own server](self-hosting.md) explains. Without it, passwords travel in the open.
+4. **Make the settings true.** The game does not delete your backups or your logs: you do. See [backups and logs](#backups-and-logs).
+5. **Close the folder with the data** to other users of the computer: `chmod 700` on `DATA_DIR`. In the container it already is.
+6. **If you change the game,** set `SOURCE_URL`, and correct the pages if you store anything else. They are in `packages/server/src/legal`.
+7. **Update often.** Security is also a duty (GDPR, article 32).
+
+You probably do not need an impact assessment. The AEPD asks for one in most cases that meet two or more of the criteria of
+[its list](https://www.aepd.es/documento/listas-dpia-es-35-4.pdf). A small server may meet one, "vulnerable people", if children under 14
+play. That is our reading, so go through the list yourself.
+
+## What the game stores
+
+Taken from the code and checked on a running server, as a guest and with an account. A test fails if the database gets a table or a
+column that is not here.
+
+### Accounts: `bitlets.sqlite`
+
+Whoever can read the file sees everything in it. What other people see is in [the next section](#what-is-public).
+
+| Table | What it has | Until |
+|---|---|---|
+| `accounts` | `id`, `name`, `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use |
+| `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, and `browser` and `system`, one word each. Never an address | Signing out, closing it, or 60 days |
+| `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
+| `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
+| `collection` | Each `item` ever held and `since` when | Starting over, or with the account |
+| `protected` | Each `weapon` won in a challenge, its `skin` and `until` when it is protected | It expires, or with the account |
+| `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
+| `backup_codes` | A `hash` of each unused backup code | Using it, asking for others, or turning two-step verification off |
+| `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
+| `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
+| `reserved_names` | The previous `name` of an `account`, `until` it is free | 30 days |
+
+Every table but the first points to its `account` and goes with it. SQLite also counts how many accounts there have ever been, in
+`sqlite_sequence`.
+
+**What is deleted stays on the disk for a while.** SQLite writes changes in a second file, `bitlets.sqlite-wal`, where old versions remain
+until it is emptied, once a day or when the server stops. A disk or a snapshot of your provider can keep older ones.
+
+`secret.key`, in the same folder unless you set `SECRET_KEY`, opens the secrets of two-step verification.
+
+### Match counters: `telemetry.sqlite`
+
+Totals per day, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. They are not always anonymous for you. If
+only one person played on a day, the totals are theirs, and `sessions.seen` may tell you who. Do not cross them. They are deleted after
+`TELEMETRY_DAYS`.
+
+### What is public
+
+- **The ranking**, `/api/leaderboard`: name and tokens of the 20 accounts with most. No account is needed to see it.
+- **In a match**, for those who play it: name, look, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
+  place on the map of the first five. The final screen says who deleted you.
+- **How many people play**, in `/api/config` and `/healthz`.
+
+### Only in memory
+
+Gone when the server stops, and never written to the disk.
+
+| What | Until |
+|---|---|
+| Addresses, to limit tries, sign-ups, private rooms and connections. An IPv6 address loses its second half | The connection or the private room closes, or an hour after the last try |
+| The match: name, look, position, what each player presses | It ends for that player, or 20 seconds after the connection drops |
+| What a guest uploaded, waiting for an account. It has no name | 15 minutes |
+| Proof of a correct password while the code is typed | 5 minutes |
+| A new secret of two-step verification until it is confirmed | 10 minutes |
+
+### In the player's browser
+
+| What | When it appears | Until |
+|---|---|---|
+| Cookie `bitlets_session`: a random key, out of reach of scripts, `SameSite=Lax` and `Secure` behind HTTPS | Signing in or creating an account | 60 days or signing out |
+| Local storage, `bitlets`: guest name, look, weapon, abilities, tokens to bring, camera, picture quality, names, shake, volume, music and language | Changing something in the menu, or when the game lowers the picture quality by itself | The player clears it |
+
+Nothing else: no session storage, no other databases, no service worker, and no request to any other site. The files with codes or data are
+only saved if the player asks for them.
+
+### Backups and logs
+
+- **Backups** have the accounts as they were that day, also those deleted since. Counters and the key are not in them. Keep them private and
+  delete them on time.
+- **The game's log** says that it has started, and the errors. No names or addresses: we looked for them after playing with a guest and an
+  account.
+- **The proxy** sees every address. The Caddy of [Run your own server](self-hosting.md) keeps no list of visits, though it writes down
+  requests that fail. Others, such as nginx, usually note every visit.
+- **The system's journal** deletes by size, not by date. For a week, put `MaxRetentionSec=1week` in `/etc/systemd/journald.conf` and run
+  `sudo systemctl restart systemd-journald`.
+
+### What the download leaves out
+
+"Your data" gives everything in `bitlets.sqlite` about that account except what protects it: the hashes of the password, the recovery codes, the
+backup codes and the cookies, the secret of the app and the `step` of its last code. The counters are not there because nothing says whose
+they are.
+
+## Your record of processing activities
+
+Fill in the first two lines and keep it with your papers. You only show it to the authority.
+
+**Until 17 January 2027** the GDPR asks for this record even from small organisations when what they do is not occasional (article 30.5).
+**From 18 January 2027** those with fewer than 1,000 employees only need it for processing likely to be a high risk
+([Regulation (EU) 2026/2835](https://eur-lex.europa.eu/eli/reg/2026/2835/oj), article 1). It is still the quickest way to answer the
+authority, or a player.
+
+- **Controller:** your name, address, email and phone.
+- **Machine:** the provider, its country and the date you accepted its agreement.
+
+| Activity | Purpose | Legal basis | People and data | Who receives it | Until |
+|---|---|---|---|---|---|
+| Accounts | Keep the progress of each player | Contract, 6.1.b | Players: name, password hash, look, progress, dates | The provider of the machine | Deletion, or `INACTIVE_ACCOUNT_DAYS` |
+| Account security | Keep others out and give accounts back | Legitimate interest, 6.1.f | Players: sessions, browser and system, second step, previous name and codes | The same | From 7 to 60 days, or turning it off |
+| Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
+| Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20 |
+| Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names | The provider | `TELEMETRY_DAYS` |
+| Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts | The provider, and where you keep them | `BACKUP_DAYS` |
+| Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
+
+**Security measures:** passwords with scrypt; app secrets encrypted with a key kept apart; HTTPS; optional two-step verification; limits on
+tries; no address in the database; data that only the user of the service can read; copies that are private and expire.
+
+## When someone asks for their data
+
+You have **one month**, and two more if it is complicated and you say so within the first (GDPR, article 12.3). It is free. Keep the
+message and your answer: proving that you answered is up to you (LOPDGDD, article 12.4).
+
+**1. Send them to the game first.** Whoever can sign in has it all under **Account**, and does not need to prove anything to you.
+
+| They want to | In the game | If they cannot sign in |
+|---|---|---|
+| See or take their data | Your data, Download | [Show an account](#commands) |
+| Correct it | Name, Change | Change the name |
+| Delete everything | Delete account | Delete the account |
+| Stop appearing in the ranking | Not possible yet. A new name separates them from it | Change the name, or delete the account |
+
+**2. Make sure it is theirs.** With no email, this is hard, and giving an account to a stranger is a leak.
+
+- If they have the recovery code, they can get in by themselves, with "I forgot my password". **Never ask for the code or the password.**
+- If they have neither, you cannot know who they are. Say so, ask if they can add something that proves it, and otherwise refuse, saying why and
+  that they can complain to the authority (articles 11.2, 12.2 and 12.4). The name and the tokens prove nothing: they are public. Do not ask
+  for identity documents, which would be more data than you have. The account will go by itself when its time comes.
+- To remove a name that insults someone or is somebody's real name, you do not need to know who asks.
+- For children under 14, their parents can ask (LOPDGDD, article 12.6).
+
+**3. Do it, and answer.** Say what you did and when the last backup with that data will be gone.
+
+### Commands
+
+There is no tool for this yet. In each one, change `NAME`. They work while people play. Without the container, use
+`DATA_DIR=/your/folder node --no-warnings - NAME` instead of the first line.
+
+**Show an account**, without its secrets:
+
+```bash
+podman exec -i bitlets node --no-warnings - NAME <<'END'
+const db = new (require('node:sqlite').DatabaseSync)(`${process.env.DATA_DIR}/bitlets.sqlite`, { readOnly: true });
+const { password, recovery, ...account } = db.prepare('SELECT * FROM accounts WHERE name = ?').get(process.argv[2]) ?? {};
+if (!account.id) { console.error('No account has that name'); process.exit(1); }
+const all = { account }, tables = ['sessions', 'two_factor', 'previous_recovery', 'notices', 'reserved_names', 'weapon_stats', 'totals', 'collection', 'protected'];
+for (const t of tables) all[t] = db.prepare(`SELECT * FROM ${t} WHERE account = ?`).all(account.id).map(({ token, secret, hash, ...row }) => row);
+console.log(JSON.stringify(all, null, 2));
+END
+```
+
+**Delete an account.** There is no way back. Write down the number it gives you:
+
+```bash
+podman exec -i bitlets node --no-warnings - NAME <<'END'
+const db = new (require('node:sqlite').DatabaseSync)(`${process.env.DATA_DIR}/bitlets.sqlite`);
+db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON');
+const gone = db.prepare('DELETE FROM accounts WHERE name = ? RETURNING id').get(process.argv[2]);
+db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+console.log(gone ? `Deleted. Its number was ${gone.id}` : 'No account has that name');
+END
+```
+
+**Change a name.** The new one goes after it, with 3 to 16 letters, numbers, `-` or `_`. They cannot change it back for 30 days:
+
+```bash
+podman exec -i bitlets node --no-warnings - NAME NEW_NAME <<'END'
+const db = new (require('node:sqlite').DatabaseSync)(`${process.env.DATA_DIR}/bitlets.sqlite`), [, , from, to] = process.argv;
+db.exec('PRAGMA busy_timeout = 5000');
+console.log(db.prepare('UPDATE accounts SET name = ?, renamed = ? WHERE name = ?').run(to, Date.now(), from).changes ? 'Changed' : 'No account has that name');
+END
+```
+
+### Backups
+
+You do not have to open every copy to take one person out, as long as you never use the copy for anything else and it expires on time. If you
+restore one, delete again every account deleted since. Keep their numbers next to the copies, not their names. This is our reading: we found
+no text of the AEPD about it.
+
+### In Spain: blocking before destroying
+
+**This one is in doubt, and you should ask about it.** [LOPDGDD, article 32](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4) says
+that whoever deletes data must first block it: set it aside, out of everyone's reach, only for judges and authorities, while someone could still
+claim, and then destroy it.
+
+- The AEPD wrote that blocking "excluye el borrado material de los datos" (rules out destroying them), also when a period ends, and that
+  the limit for data protection claims is three years ([report 0148/2019](https://www.aepd.es/documento/2019-0148.pdf)). Not doing it when it
+  is enforceable is a very serious infringement (article 72.1.n).
+- The game does not block: it destroys at once, which protects the player more.
+- The AEPD may make exceptions (article 32.5). We found none for small free services, and no decision about an account like these.
+
+## If data leaks
+
+A leak is also losing the data or someone changing it. The clock starts when you know, not when it happened.
+
+1. **Stop it, and save the evidence.** Take the server off the network if somebody is inside. Copy the logs before they are deleted.
+2. **Work out what they have.**
+
+   | They got | What it means |
+   |---|---|
+   | The database or a copy | Names, progress, and browser and system of each session. Weak passwords can be guessed from their hashes, slowly. Cookies and recovery codes cannot |
+   | The key as well | Also the codes of two-step verification |
+   | The proxy's log | Addresses and times |
+   | The running server | All of it, and the passwords of whoever signs in meanwhile |
+
+3. **Within 72 hours, tell the authority,** unless a risk to people is unlikely (GDPR, article 33). In Spain it is the AEPD, through
+   [its electronic office](https://sedeaepd.gob.es/). [Asesora Brecha](https://www.aepd.es/guias-y-herramientas/herramientas/asesora-brecha)
+   helps to decide. If you do not know everything yet, tell what you know and complete it later. If you are late, say why.
+4. **If the risk is high, tell the players,** in plain words: what happened, what can come of it, what you have done and what they should do
+   (article 34). [Comunica-Brecha](https://www.aepd.es/guias-y-herramientas/herramientas/comunica-brecha-rgpd) helps to decide. The game has
+   no email and cannot message everyone, so make it public where they will see it (article 34.3.c).
+5. **Close the door.** Sign everyone out, ask for new passwords, above all where they used the same one, and change the key if they have it, as
+   [Run your own server](self-hosting.md) explains.
+
+   ```bash
+   podman exec bitlets node --no-warnings -e "new (require('node:sqlite').DatabaseSync)(process.env.DATA_DIR + '/bitlets.sqlite').exec('PRAGMA busy_timeout = 5000; DELETE FROM sessions')"
+   ```
+
+6. **Write it down,** even if you told nobody: what happened, its effects and what you did (article 33.5).
+
+## What the law says
+
+| Question | Answer | Source | How sure |
+|---|---|---|---|
+| From what age can a child consent in Spain? | **14.** The bill to raise it to 16 lapsed when Parliament was dissolved in October 2026. The pages do not rely on consent, so 14 is a sensible rule here rather than a demand | [LOPDGDD, article 7](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a7), [Royal Decree 806/2026](https://www.boe.es/boe/dias/2026/10/06/pdfs/BOE-A-2026-20742.pdf), [list of lapsed bills](https://www.congreso.es/public_oficiales/L15/CONG/BOCG/D/BOCG-15-D-610.PDF), 121/000052 | Sure |
+| Can a minor have an account? | They can make everyday contracts proper of their age. That a free game is one of them is our reading | [Civil Code, article 1263](https://www.boe.es/buscar/act.php?id=BOE-A-1889-4763) | Fairly |
+| Are two years a fair limit for unused accounts? | The French authority recommends two years from the last action, and warning people first. It is guidance, not law. The game cannot warn anyone, so it says so at sign-up. We found no figure from the AEPD | [CNIL, 2022](https://www.cnil.fr/fr/questions-reponses-sur-les-referentiels-relatifs-la-gestion-des-activites-commerciales-et-des) and [2025](https://www.cnil.fr/fr/achat-de-contenus-numeriques-quelle-duree-de-conservation-des-comptes-inactifs) | Sure of what it says |
+| Must a personal project publish name, address and tax number? | Not if it is no economic activity. It is one as soon as there is income, direct or from advertising or sponsors, even if it does not cover the costs. **Donations are not mentioned anywhere we looked.** If you take them, being on the safe side means filling in `OPERATOR_DETAILS` | [LSSI, article 10 and annex](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758), [the ministry's answers](https://lssi.digital.gob.es/lssi/la-ley/preguntas-frecuentes) | Sure without income, in doubt with donations |
+| Is a cookie banner needed? | No. Options that the player chooses need no consent, even if they last. Neither do sign-in cookies that end with the browser. **Ours lasts 60 days,** and those are not exempt: the usual answer is a "keep me signed in" box, not a banner. The game does not have it yet | [LSSI, article 22.2](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758#a22), [AEPD's guide, May 2024](https://www.aepd.es/guias/guia-cookies.pdf), pages 9 to 13, [Opinion 4/2012](https://ec.europa.eu/justice/article-29/documentation/opinion-recommendation/files/2012/wp194_en.pdf), 3.2 | Sure |
+| Does the Digital Services Act apply? | It covers services "normally provided for remuneration", so probably not to a server without income. If it did, names chosen by players would make you a small host: a contact, clear rules, a way to report and reasons when you remove something (articles 11 to 18). The pages already do that. The rest leaves out small companies (article 19) | [Regulation (EU) 2022/2065](https://eur-lex.europa.eu/eli/reg/2022/2065/oj), [Directive (EU) 2015/1535](https://eur-lex.europa.eu/eli/dir/2015/1535/oj), article 1.1.b | Fairly |
+| Are there rules for online games? | We found none in force that ask anything of a free game with nothing for sale. See what is coming below | | Fairly |
+
+The GDPR is [Regulation (EU) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj). LOPDGDD and LSSI are the Spanish laws on data and on
+Internet services.
+
+## To keep an eye on
+
+None of these is law on 30 December 2026.
+
+- **EU KIDS Act,** [COM(2026) 681](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52026PC0681), proposed on 17 September 2026
+  and still to be debated by Parliament and Council. It would cover online games that minors can use, small ones included, though only
+  services "normally provided for remuneration". It would forbid penalties for not playing regularly and ask for tools for parents
+  (articles 9, 15 and 20).
+- **Digital Omnibus,** COM(2025) 837. It would give 96 hours instead of 72 to notify a leak, and only ask for it when the risk is high
+  ([opinion of the European authorities](https://www.edpb.europa.eu/system/files/2026-02/edpb_edps_jointopinion_202602_digitalomnibus_en.pdf)).
+- **The age in Spain.** A new Parliament met on 23 December 2026 and the bill may come back. `MINIMUM_AGE` is there for that.
+
+When you change what the game stores, change the pages, this guide and the date in `packages/server/src/legal/index.ts` in the same pull request.

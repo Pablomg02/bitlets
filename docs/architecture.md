@@ -124,6 +124,8 @@ last: a refused request never costs one.
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 
+- The pages at `/legal` are the exception: they need the settings of the server and no JavaScript, so the server writes them
+  (`packages/server/src/legal`), texts included. The build of the client only gives them `src/legal.css`.
 - The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
   (`src/render/view.ts`), the bots behind the menu come out once it is prepared, and portraits load when a sheet asks for one
   (`src/render/studio.ts`).
@@ -178,6 +180,15 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
 | `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
 | `SECRET_KEY` | made on first start | At least 32 random characters that seal two-step verification, such as the output of `openssl rand -base64 32`. To move from the file to the variable, use what `secret.key` contains |
+| `INACTIVE_ACCOUNT_DAYS` | `730` | Days without use after which an account is deleted, from 30 to 730 |
+| `TELEMETRY_DAYS` | `730` | Days that the match counters are kept, 730 at most |
+| `OPERATOR_NAME`, `OPERATOR_CONTACT` | not said | Who answers for the server, and an email or web page to write to |
+| `OPERATOR_DETAILS` | not said | Anything else the law asks of them, such as a tax number and an address |
+| `HOSTING_PROVIDER`, `SERVER_COUNTRY` | not said | Who rents out the machine, and its country in two letters |
+| `BACKUP_DAYS`, `LOG_DAYS` | not said | Days that backups, and logs with addresses, are kept. `0` means that there are none |
+| `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
+
+From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say. [Privacy](privacy.md) explains each one.
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.

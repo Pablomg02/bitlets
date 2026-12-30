@@ -39,7 +39,7 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
     if (path.startsWith('/api/')) { void api(req, res, path); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY).end(); return; }
     const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);
-    if (page) { res.writeHead(page.status, { ...page.headers, ...SECURITY }).end(req.method === 'HEAD' ? undefined : page.body); return; }
+    if (page) { res.writeHead(page.status, { ...page.headers, ...SECURITY }).end(page.body); return; }
     file(req, res, path);
   };
 }
