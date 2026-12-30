@@ -1,4 +1,4 @@
-import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -50,6 +50,9 @@ export const metres = (units: number) => fill(t().card.metres, { n: decimal(unit
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0 }); }
 export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], { hits: hitsOf(id), pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
+
+/** With its skin, when it has a special one. */
+export const weaponName = (id: WeaponId, skin: WeaponSkin) => `${t().weapon[id]}${skin === 'stock' ? '' : `, ${t().skin[skin]}`}`;
 
 /* ---------- Challenges ---------- */
 export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });

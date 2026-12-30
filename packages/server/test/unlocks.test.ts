@@ -40,7 +40,7 @@ test('nobody plays with what they have not unlocked, whatever their browser says
 });
 
 test('a challenge is won in the match that completes it, only once and for ever', async () => {
-  const a = await someone(), { goal } = CHALLENGES['weapon:katana'], play = (o: Partial<Life>) => server.accounts.record(a.id, { life: life(o), ending: 'left', tokens: 0 });
+  const a = await someone(), { goal } = CHALLENGES['weapon:katana'], play = (o: Partial<Life>) => server.accounts.record(a.id, { life: life(o), ending: 'left', tokens: 0 }).unlocked;
   assert.deepEqual(play({ weapons: knife(goal - 1) }), []); assert.deepEqual(play({ weapons: knife(1), bugs: { goose: 1 } }).sort(), ['hat:duck', 'weapon:katana']); assert.deepEqual(play({ weapons: knife(5), bugs: { goose: 1 } }), []);
   assert.ok((await a.me()).collection.includes('katana:stock'), 'it counts as discovered');
   assert.deepEqual(await enter(a.cookie, DUCK, 'katana'), { look: { shape: 'pill', color: 2, eyes: 'dots', hat: 'duck' }, weapon: 'katana' });
@@ -50,6 +50,6 @@ test('a challenge is won in the match that completes it, only once and for ever'
 });
 
 test('what a guest did counts when the account comes later', async () => {
-  const token = 'a'.repeat(43); server.accounts.claims.keep(token, { tokens: 20, life: life({ bugs: { goose: 1 } }) });
+  const token = 'a'.repeat(43); server.accounts.claims.keep(token, { tokens: 20, weapon: null, life: life({ bugs: { goose: 1 } }) });
   assert.ok((await someone({ claim: token })).profile.collection.includes('hat:duck'));
 });

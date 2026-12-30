@@ -5,6 +5,11 @@ import { h, legal } from '../dom.ts';
 import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, stayBox, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
+type Claim = NonNullable<AccountForms['session']['claim']>;
+/** What is waiting for an account: tokens, a weapon or both. */
+const claimTitle = (c: Claim) => { const y = t().account; return fill(!c.weapon ? y.claimTitle : c.tokens ? y.claimBoth : y.claimWeapon, { n: number(c.tokens) }); };
+const claimLate = (c: Claim) => { const y = t().account; return fill(c.weapon ? y.claimLateAll : y.claimLate, { n: number(c.tokens), m: CLAIM_MINUTES }); };
+
 export function signIn(a: AccountForms): HTMLElement[] {
   const x = t(), v = a.typed;
   return form(a, {
@@ -46,10 +51,10 @@ export function waiting(a: AccountForms): HTMLElement[] {
 export function signUp(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, v = a.typed, { claim, info } = a.session, [before, after] = y.accept.split('{terms}');
   return form(a, {
-    title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
+    title: claim ? claimTitle(claim) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
     note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
       h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? fill(y.claimLate, { n: number(claim.tokens), m: CLAIM_MINUTES }) : '')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? claimLate(claim) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }

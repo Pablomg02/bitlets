@@ -56,7 +56,7 @@ ${p.keys()}
 ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades y tokens que metes en la partida.')}
 <p>En el menú eliges con qué sales a la isla:</p>
 <ul class="plain">
-<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}.</li>
+<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}.</li>
 <li><strong>Dos habilidades</strong> de las seis que hay. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
@@ -97,7 +97,7 @@ ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los token
 <p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'La isla salió con fallos y algunos cobraron vida. Llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
+      title: 'Bugs', lead: 'Son los fallos de la isla, andan sueltos y llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
       body: (p, to) => `
 ${p.bugs()}
 <p>Los tokens caen al suelo al borrar el bug, y se los queda quien primero pase por encima. Aunque lo hayas borrado tú.</p>
@@ -122,7 +122,7 @@ ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${
       body: (p, to) => `
 <h2>Ganarlos y perderlos</h2>
 ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
-  ['Borras un bug', 'Caen al suelo y se los queda quien pase por encima'], ['Borras a un bit', `Cae el ${p.percent(p.DROP_SHARE)} de los suyos y el resto desaparece`], ['Compras en una máquina', 'Pagas con los que llevas, así que baja tu puntuación'], ['Subes a la nube', 'Van todos a tu cuenta'], ['Te borran', 'Pierdes los que llevabas; los guardados no se tocan'], ['Sales por el menú', 'Pierdes los que llevabas'],
+  ['Borras un bug', 'Caen al suelo y se los queda quien pase por encima'], ['Borras a un bit', `Cae el ${p.percent(p.DROP_SHARE)} de los suyos y el resto desaparece`], ['Compras en una máquina', 'Pagas con los que llevas, así que baja tu puntuación'], ['Subes a la nube', 'Van todos a tu cuenta'], ['Vendes un arma guardada', 'Te dan la mitad de lo que cuesta'], ['Te borran', 'Pierdes los que llevabas; los guardados no se tocan'], ['Sales por el menú', 'Pierdes los que llevabas'],
 ])}
 <p>Los tokens del suelo duran un rato y después desaparecen. No los dejes para luego.</p>
 <h2>¿Gastar o ahorrar?</h2>
@@ -130,6 +130,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>Empezar con tokens guardados</h2>
 <p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
 <p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
+<p>Si entras con un arma guardada, su precio cuenta para ese máximo: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens.</p>
 <h2>Lo que cuesta existir</h2>
 <p>Los primeros ${p.tokens(p.IDLE.safe)} de tu cuenta están siempre a salvo. De lo que tengas por encima, cada día sin jugar se va un ${p.percent(p.IDLE.daily)}. Empieza a contar al segundo día y nunca pasa del ${p.percent(p.IDLE.maxShare)} en una misma ausencia. Puedes irte de vacaciones tranquilo.</p>
 <h2>No son dinero</h2>
@@ -160,7 +161,7 @@ ${p.uploads()}
 <h2>Qué te llevas</h2>
 <ul class="plain">
 <li><strong>Todos los tokens</strong> que llevas encima.</li>
-<li><strong>La mitad del precio de tu arma.</strong> Una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}. Las armas no se guardan de una partida a otra.</li>
+<li><strong>El arma que tengas en la mano,</strong> si no es una básica. Se queda en ${to('collection', 'tu inventario')}. Si está lleno, se vende por la mitad de su precio: una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}.</li>
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
 <h2>Que no te pillen</h2>
@@ -329,6 +330,13 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y solo las sueltan ${to('bugs', 'los dos bugs grandes')}.</li>
+</ul>
+<h2>Armas guardadas</h2>
+<p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas: las que tenías en la mano al subir a la nube.</p>
+<ul class="plain">
+<li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella en la mano, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
+<li><strong>Vende las que no quieras</strong> por la mitad de lo que cuestan.</li>
+<li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>
 <h2>Desafíos</h2>
 <p>Con una cuenta, los desafíos de tu inventario desbloquean cuerpos, ojos y skins para tu bit, y también la katana. No tienen fecha límite y lo que dan es tuyo para siempre:</p>
