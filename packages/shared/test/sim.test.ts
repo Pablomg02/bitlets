@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, Rng, Sim, WEAPONS, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+import { Lens, Rng, Sim, WEAPONS, World, coast, saleValue, uploadSeconds, type Bit, type BotLevel, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
@@ -42,19 +42,25 @@ test('two rooms with the same seed play out identically', () => {
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
-  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, machine: 0, vanished: 0, upload: 0, idle: 0, gear: 0 };
+  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, idle: 0, gear: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
   sim.fillWithBots(40, true);
-  // The minimum drop and weapon sales create a few tokens on purpose, so they are counted apart.
   const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
-  let created = 0; const deleted = sim.events.deleted, uploaded = sim.events.uploaded;
-  sim.events.deleted = (...a) => { deleted(...a); }; sim.events.uploaded = (b, n) => { created += b.life.sold; uploaded(b, n); };
-  const before = total();
+  const adds = (when: string) => { const off = total() - (flow.bug + flow.entry + flow.start + flow.sale - flow.machine - flow.vanished - flow.removed - flow.upload); assert.ok(Math.abs(off) < 1e-6, `${when}: off by ${off}`); };
+  assert.ok(flow.start > 1000); adds('at the start');
+  // Bots seldom upload in two minutes. Selling a weapon and sharing in a team, which leaves fractions, are here on purpose.
+  const rich = sim.bits[3]!; Object.assign(rich, { tokens: rich.tokens + 100 / 3, weapon: { id: 'raygun', skin: 'stock' }, protected: false, upload: { done: 1e9, total: 0 } }); flow.start += 100 / 3; sim.step(DT);
+  assert.equal(flow.sale, saleValue('raygun')); assert.ok(flow.upload > 0 && flow.vanished % 1 > 0); adds('after uploading');
   run(sim, 120);
   for (const e of [...sim.bits, ...sim.bugs]) assert.ok(Number.isFinite(e.x + e.y + e.hp), 'positions stay finite');
-  const expected = before + flow.bug + flow.entry + created - flow.machine - flow.vanished - flow.upload;
-  // Uploads round down, one token at most each time.
-  assert.ok(Math.abs(total() - expected) < 40, `off by ${total() - expected}`);
+  assert.ok(flow.bug > 0 && flow.machine > 0); adds('two minutes later');
+  sim.fillWithBots(30); assert.ok(flow.removed > 0); adds('with ten bots less'); sim.empty(); assert.equal(total(), 0); adds('at the end');
+});
+
+test('tokens on the ground are of whoever left them there', () => {
+  const flows: [TokenFlow, number, boolean][] = [], { sim, a, b } = duel({ flow: (...f) => void flows.push(f) }); a.x -= 1500; b.bot = true; b.tokens = 80.5; const c = sim.spawn({ name: 'c' }); c.tokens = 50; sim.forfeit(b); sim.forfeit(c);
+  assert.deepEqual(flows, [['vanished', 40.5, true], ['vanished', 25, false]]); flows.length = 0; run(sim, 41);
+  const left = (bot: boolean) => flows.filter((f) => f[2] === bot).reduce((n, f) => n + f[1], 0); assert.deepEqual([left(true), left(false)], [40, 25]);
 });
 
 test('deleting a rich bit drops half of its tokens and lets you take only one thing', () => {
@@ -89,8 +95,11 @@ test('every weapon fires at the rate its data says', () => {
   }
 });
 
+/** What a bot of that level has in mind when it arrives. */
+const brain = (level: BotLevel) => new Sim({ seed: 1, bugs: false }).spawn({ name: '', bot: level }).brain!;
+
 test('a bot loses whoever cloaks, even in the middle of a fight', () => {
-  const { sim, a, b } = duel(); b.brain = { wait: 0, side: 1, goalX: 2900, goalY: 5060, detour: null, target: a, foe: a, foeFor: 9, fleeing: false, temper: 1 }; b.weapon = { id: 'rifle', skin: 'stock' };
+  const { sim, a, b } = duel(); b.brain = { ...brain('normal'), target: a, foe: a, foeFor: 9 }; b.weapon = { id: 'rifle', skin: 'stock' };
   run(sim, 1); assert.ok(a.hp < 100, 'it was fighting'); a.hp = 100; sim.bullets = []; a.cloak = 2.5; a.x = 2820; a.y = 5300; const at = a.hp;
   run(sim, 2.4, () => { assert.equal(b.firing, false); }); assert.equal(a.hp, at);
 });
@@ -152,7 +161,7 @@ for (const weapon of ['pistol', 'rifle', 'shotgun', 'knife', 'raygun'] as const)
 }
 
 test('the shots of a bot ally go past its boss', () => {
-  const { sim, a: boss, b } = duel(); ally(sim, boss, b); b.brain = { wait: 99, side: 1, goalX: 1, goalY: 1, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: 0 };
+  const { sim, a: boss, b } = duel(); ally(sim, boss, b); b.brain = { ...brain('normal'), wait: 99, goalX: 1, goalY: 1 };
   b.x = 2870; b.a = Math.PI; for (let i = 0; i < 5; i++) { b.fireWait = 0; sim.shoot(b); run(sim, 0.3); }
   assert.ok(!b.gone); assert.equal(boss.hp, 100);
 });

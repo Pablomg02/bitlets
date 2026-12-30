@@ -20,7 +20,7 @@ LABEL org.opencontainers.image.title="Bitlets" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV NODE_ENV=production DATA_DIR=/data
 WORKDIR /app
-COPY LICENSE LICENSE-ASSETS.md tools/backup/backup.ts tools/backup/restore.ts ./
+COPY LICENSE LICENSE-ASSETS.md tools/backup/backup.ts tools/backup/daily.ts tools/backup/restore.ts ./
 COPY packages/server/package.json packages/server/
 # The only dependency that is not in the bundle: see the build script of the server.
 COPY --from=build /app/node_modules/ws node_modules/ws

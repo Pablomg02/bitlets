@@ -71,6 +71,15 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, item TEXT NOT NULL, skin TEXT NOT NULL, since INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX stored_by_account ON stored (account);`,
+  // The numbers of the accounts that somebody asked to delete, so that restoring a backup does not bring them back (tools/backup/restore.ts), and the day, to know when no
+  // backup has them any more. `copied` is when the last good one was made, or null if nobody has said.
+  `CREATE TABLE deleted_accounts (id INTEGER PRIMARY KEY, day INTEGER NOT NULL) STRICT;
+   ALTER TABLE retention_job ADD COLUMN copied INTEGER;`,
+  // Names that the host took away (`by_host`). `name_removed` is since when there is something to tell the owner. `host_actions` is what the host did with the tool, without saying
+  // to whom, until the server writes it in its log (see src/admin).
+  `ALTER TABLE accounts ADD COLUMN name_removed INTEGER;
+   ALTER TABLE reserved_names ADD COLUMN by_host INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE host_actions (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, what TEXT NOT NULL) STRICT;`,
   // Challenges with a deadline. What they give is stored like the rest, and `until` is when it stops being protected.
   `ALTER TABLE stored ADD COLUMN until INTEGER NOT NULL DEFAULT 0;
    INSERT INTO stored (account, kind, item, skin, since, until) SELECT account, 'weapon', weapon, skin, 0, until FROM protected;
@@ -80,6 +89,7 @@ const MIGRATIONS = [
    ) STRICT, WITHOUT ROWID;
    CREATE INDEX challenges_by_end ON challenges (ends);`,
 ];
+export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;
 

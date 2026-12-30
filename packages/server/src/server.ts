@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { getWorld } from '@bitlets/shared';
+import { listenToHost } from './admin/actions.ts';
 import type { Config } from './config.ts';
 import { addressOf, createHandler, sameOrigin, sessionOf } from './http.ts';
 import { Rooms } from './match/rooms.ts';
@@ -26,11 +27,12 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   getWorld();
   const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)), passwords);
   const telemetry = new Telemetry(config.dataDir, script('telemetry/writer'));
-  accounts.onIdle = (n) => telemetry.flow('idle', n);
+  accounts.onIdle = (n) => telemetry.flow('idle', n, false);
+  accounts.onDeleted = (id) => telemetry.forgetWho(id);
   accounts.claims.startOver();
   const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms, now));
   const retention = new Retention(db, accounts, {
-    now, days: config.inactiveDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
+    now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
     forgetTelemetry: () => telemetry.forget(new Date(now() - config.telemetryDays * DAY).toISOString().slice(0, 10)), file: join(config.dataDir, 'bitlets.sqlite'), emptier: script('storage/empty-wal'),
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
@@ -42,10 +44,11 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   });
   await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });
   retention.start();
+  const deaf = listenToHost(db, rooms);
 
   let closing: Promise<void> | null = null;
   const close = async () => {
-    rooms.close();
+    deaf(); rooms.close();
     for (const ws of sockets.clients) setTimeout(() => ws.terminate(), 500).unref();
     await new Promise<void>((done) => { http.close(() => done()); http.closeAllConnections(); });
     await retention.stop(); await telemetry.close(); db.close();

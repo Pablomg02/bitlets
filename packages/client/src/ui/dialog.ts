@@ -1,4 +1,4 @@
-import { CLAIM_MINUTES, PROTECTED_DAYS, partsOf, type Look, type ServerMessage } from '@bitlets/shared';
+import { BOT_CHOICES, CLAIM_MINUTES, PROTECTED_DAYS, partsOf, type BotChoice, type Look, type ServerMessage } from '@bitlets/shared';
 import { duration, fill, number, rewardName, t, unlockName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
@@ -39,6 +39,13 @@ export class Dialog {
   private kept(studio: Studio, { weapon: w, ability: a }: Ending, waits: boolean) {
     const x = t(), things = [w && !w.sold ? h('figure', null, picture('gun', (c) => studio.gun(c, w.id, w.skin, true)), h('figcaption', null, weaponName(w.id, w.skin))) : null, a && !a.sold ? h('figure', null, abilityIcon(a.id), h('figcaption', null, x.ability[a.id])) : null].filter((f) => f !== null);
     return things.length ? h('div', { class: 'found' }, h('h3', null, waits ? x.weaponWaits : x.weaponKept), h('div', null, things)) : null;
+  }
+
+  /** What the match to create will be like. */
+  create(bots: BotChoice, pick: (bots: BotChoice) => void, go: () => void) {
+    const x = t(), box = h('div', { class: 'field' }), draw = (value: BotChoice) => box.replaceChildren(h('small', null, x.botLevel), choice(x.botLevel, BOT_CHOICES.map((b) => ({ value: b, label: x.botLevels[b] })), value, (b) => { pick(b); draw(b); box.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); }), h('p', { class: 'note' }, x.botLevelHelp));
+    draw(bots);
+    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomBots), box, h('button', { class: 'main', type: 'button', onclick: go }, x.createRoom), h('button', { type: 'button', onclick: () => this.close() }, x.back));
   }
 
   room(code: string, enter: () => void) {

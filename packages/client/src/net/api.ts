@@ -1,4 +1,4 @@
-import type { AbilityId, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AbilityId, BotChoice, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -26,13 +26,15 @@ export interface Profile {
   previousRecoveryUntil: number | null;
   /** When the name may change again. Null if it may change now. */
   nameChange: number | null;
+  /** When whoever runs the server took the name away and gave the account this one. Null once the owner has read it. */
+  nameRemoved: number | null;
   /** Whether everybody can see this account in the ranking. */
   inRanking: boolean;
 }
 export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; /** Whether it stays open after closing the browser. */ kept: boolean; current: boolean }
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
-  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found';
+  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed';
 /** `until` comes with `slow_down` when the pause is on the codes from the app. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError; until?: number };
 
@@ -77,11 +79,12 @@ export const api = {
   newBackup: (password: string, code?: string) => call<{ backup: string[] }>('POST', '/api/me/2fa/backup', { password, code }),
   keepTwoStep: () => call<object>('DELETE', '/api/me/2fa/ending', {}),
   dismissNotice: () => call<object>('DELETE', '/api/me/notice', {}),
+  dismissNewName: () => call<object>('DELETE', '/api/me/name/notice', {}),
   startOver: (password: string, code?: string) => call<{ profile: Profile }>('DELETE', '/api/me/progress', { password, code }),
   remove: (password: string, code?: string) => call<object>('DELETE', '/api/me', { password, code }),
   sessions: () => call<OpenSession[]>('GET', '/api/me/sessions'),
   closeSession: (id: OpenSession['id']) => call<object>('DELETE', `/api/me/sessions/${encodeURIComponent(id)}`, {}),
   closeOthers: () => call<object>('DELETE', '/api/me/sessions', {}),
   exportData: () => call<unknown>('GET', '/api/me/export'),
-  createRoom: () => call<{ code: string }>('POST', '/api/rooms', {}),
+  createRoom: (bots: BotChoice) => call<{ code: string }>('POST', '/api/rooms', { bots }),
 };

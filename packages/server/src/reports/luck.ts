@@ -8,18 +8,24 @@ const Z = 2.576;
  */
 export const STREAK = 4;
 /**
- * However much people play, a figure never counts as more independent deletions than this. Telemetry does not know how many people are behind
- * it, and a few regulars who love one weapon would end up looking like the weapon. Bots have no favourites, so they have no limit.
+ * However much people play, a figure never counts as more independent deletions than the different people behind it: a few regulars who love one weapon would end up
+ * looking like the weapon. How many they are is only known day by day, so it is the most of one day. Adding the days up would count the regulars again in each, and
+ * with ten of them equal weapons would be called different more often than with no count at all. Bots have no favourites, so they have no limit.
+ *
+ * With none, or when nobody counted them, the least there can be is one.
  */
-export const MOST = { people: 100, bots: Infinity };
+export const limitOf = (people: number | null) => Math.max(1, people ?? 1);
+/** The same for what is not counted by people, such as zones: no more than this, even if more people played. */
+export const MOST_UNCOUNTED = 100;
 /** Differences below this are not worth touching the balance for, however sure they are. */
 export const CLEAR = 1.25;
 
-/** Independent deletions for the ranges of two weapons to separate when one is twice as strong as the other. */
-const TO_COMPARE = (2 * Z / Math.LN2) ** 2;
-/** The same to tell a figure from half of it. */
-const TO_HALVE = (Z / Math.LN2) ** 2;
-export const needed = (what: 'compare' | 'halve', streak: number, most: number) => streak / (1 / (what === 'compare' ? TO_COMPARE : TO_HALVE) - 1 / most);
+/** Independent deletions for the ranges of two weapons to separate when one is twice as strong as the other, and to tell a figure from half of it. */
+const INDEPENDENT = { compare: (2 * Z / Math.LN2) ** 2, halve: (Z / Math.LN2) ** 2 };
+/** Deletions for that. Infinite with so few people that no amount of play is enough. */
+export const needed = (what: keyof typeof INDEPENDENT, streak: number, most: number) => (most > INDEPENDENT[what] ? streak / (1 / INDEPENDENT[what] - 1 / most) : Infinity);
+/** The fewest people with whom some amount of play is enough. */
+export const enough = (what: keyof typeof INDEPENDENT) => Math.floor(INDEPENDENT[what]) + 1;
 
 /** A figure and where the true one may be. `high` is infinite, `null` in JSON, when nothing limits it. */
 export interface Range { value: number; low: number; high: number }

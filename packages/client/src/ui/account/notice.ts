@@ -1,13 +1,13 @@
 import { fill, t } from '../../i18n/index.ts';
 import { api, type Profile } from '../../net/api.ts';
-import { h } from '../dom.ts';
+import { h, legal } from '../dom.ts';
 import { date, moment, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
 /** What the menu says without anyone opening the account, or nothing. */
 export function warning(p: Profile | null): string {
   const x = t().account;
-  return p?.twoFactorEnds ? x.warnEnds : p?.notice ? (p.notice.kind === 'ended' ? x.warnEnded : x.warnAsked) : '';
+  return p?.twoFactorEnds ? x.warnEnds : p?.notice ? (p.notice.kind === 'ended' ? x.warnEnded : x.warnAsked) : p?.nameRemoved ? x.warnName : '';
 }
 
 /** Someone had both the password and the recovery code. First the way to stop it, while it can be stopped, and then the question of who it was. */
@@ -26,4 +26,12 @@ export function notice(a: AccountForms): HTMLElement[] {
 export function renewOffer(a: AccountForms): HTMLElement[] {
   const x = t().account;
   return [title(x.recoveryCode), h('p', null, x.renewOffer), h('div', { class: 'pair' }, h('button', { type: 'button', onclick: () => a.go('recovery') }, x.renew), h('button', { type: 'button', onclick: () => a.go('home') }, x.notNow))];
+}
+
+/** Whoever runs the server took the name away. What happened, where the rules and the way to complain are, and the way out: another name, or this one. */
+export function newName(a: AccountForms): HTMLElement[] {
+  const x = t().account, { name, nameRemoved: at } = a.session.profile!; if (!at) return [];
+  const [before, after] = x.newNameWhy.split('{terms}');
+  return [h('section', { class: 'warning' }, h('h3', null, x.warnName), h('p', null, fill(x.newNameText, { date: date(at), name })), h('p', null, before, legal('terms', t().terms.toLowerCase()), after),
+    h('div', { class: 'pair' }, h('button', { type: 'button', class: 'main', onclick: () => a.go('rename') }, x.newNameChoose), h('button', { type: 'button', onclick: () => void a.run(api.dismissNewName, () => a.to('home')) }, x.newNameKeep)))];
 }

@@ -74,6 +74,8 @@ export class Sessions {
   }
   /** Whether it is still open. Asked again after every wait: it may have been closed from somewhere else. */
   isOpen({ id, account }: Session) { return !!this.db.prepare('SELECT 1 FROM sessions WHERE id = ? AND account = ? AND expires > ?').get(id, account, this.now()); }
+  /** Whether it is still there, also if it has expired. */
+  has(id: string) { return !!this.db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(id); }
   list({ id, account }: Session): SessionInfo[] {
     return (this.db.prepare('SELECT id, created, seen, kept, browser, system FROM sessions WHERE account = ? AND expires > ? ORDER BY seen DESC, created DESC').all(account, this.now()) as { id: string; created: number; seen: number; kept: number; browser: string | null; system: string | null }[])
       .map(({ browser, system, kept, ...s }) => ({ ...s, kept: !!kept, device: browser && system ? { browser, system } : null, current: s.id === id }));

@@ -1,6 +1,10 @@
+import { readdirSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as pause } from 'node:timers/promises';
 import type { Worker } from 'node:worker_threads';
+import { MOST_DAYS } from '../config.ts';
 import { ask, startWorker } from '../worker.ts';
 import type { Accounts } from './accounts.ts';
 import { transaction } from './database.ts';
@@ -23,6 +27,8 @@ export interface Surroundings {
   now: () => number;
   /** Days without use after which an account goes. */
   days: number;
+  /** Days that each backup is kept, or null if the host has not said. */
+  backupDays: number | null;
   /** Whether someone is in a match with this account, or about to get in. */
   isBusy(account: number): boolean;
   /** Whether nobody is playing. */
@@ -75,13 +81,13 @@ export class Retention {
     return this.inTurn(async () => {
       // Moving the changes to the main file waits for the disk, so meanwhile that is for the other thread too.
       this.db.exec('PRAGMA wal_autocheckpoint = 0');
-      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); if (this.mayForgetAccounts()) await this.forgetUnused(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
+      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); if (this.mayForgetAccounts()) await this.forgetUnused(); this.forgetNumbers(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
       if (this.stopped) return;
       await this.around.forgetTelemetry();
       // Also when it was a player who deleted something, or another program. If nothing has changed there is nothing to clean.
       this.lookForChanges(); const now = `${this.seen.wal} ${(this.db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version}`;
       if (now !== this.seen.file) { this.seen.file = now; this.untidy.file = true; }
-      await this.tidy();
+      await this.tidy(); await this.forgetSetAside();
     });
   }
   private inTurn(work: () => Promise<void>): Promise<void> {
@@ -143,6 +149,27 @@ export class Retention {
   private periods(): (used: number) => number {
     const all = this.db.prepare('SELECT since, days FROM inactive_periods ORDER BY since DESC').all() as { since: number; days: number }[];
     return (used) => Math.max(this.around.days, all.find((p) => p.since <= used)?.days ?? 0);
+  }
+
+  /* ---------- What backups leave ---------- */
+  /**
+   * The number of a deleted account goes when no backup has the account any more. When a new backup fails the old ones stay, so the days count until the last good one and not
+   * until today. A host who has not said how long backups last may have one from long ago, so then the numbers stay for as long as anything does.
+   */
+  private forgetNumbers() {
+    const { now, backupDays } = this.around, { copied } = this.db.prepare('SELECT copied FROM retention_job').get() as { copied: number | null };
+    // One from the future is a clock that was wrong, and one from years ago is a host who makes them in another way now.
+    const last = copied === null || backupDays === 0 ? now() : Math.min(now(), Math.max(copied, now() - MOST_DAYS * DAY)), oldest = last - (backupDays ?? MOST_DAYS) * DAY;
+    // A backup can be from any moment of the day of the deletion, so that day has to be over.
+    this.db.prepare('DELETE FROM deleted_accounts WHERE day < ?').run(Math.floor(oldest / DAY) + (backupDays === 0 ? 1 : 0));
+  }
+  /** What was here before restoring a backup is one more backup. It always gets a day, for whoever restored the wrong one. */
+  private async forgetSetAside() {
+    const { now, backupDays, file } = this.around; if (backupDays === null) return;
+    for (const name of readdirSync(dirname(file))) {
+      const [, day, time] = /^before-restore-(\d{4}-\d\d-\d\d)T(\d\d-\d\d-\d\d)(?:\.\d+)?$/.exec(name) ?? []; if (!day || !time || Date.parse(`${day}T${time.replaceAll('-', ':')}Z`) > now() - Math.max(1, backupDays) * DAY) continue;
+      await rm(join(dirname(file), name), { recursive: true, force: true }); console.log(`Deleted the accounts from before the restore of ${day}`);
+    }
   }
 
   /* ---------- Files ---------- */

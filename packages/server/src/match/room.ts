@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
   Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, clamp, isStorable, saleValue,
-  type AbilityId, type Bit, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
+  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
 } from '@bitlets/shared';
 import type { Ending, Won } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -33,6 +33,8 @@ export interface Player {
 
 /** The weapon that goes with a bit when it uploads. A protected one is already in the account. */
 export const weaponOut = (b: Bit): Held | null => (!b.protected && isStorable(b.weapon.id) ? { ...b.weapon } : null);
+/** What that weapon and that ability would sell for, which counts as taken home. Bots have already sold their weapon. */
+const gearWorth = (b: Bit) => { const w = b.bot ? null : weaponOut(b), a = b.bot ? null : abilityOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0); };
 /** What the player reads about a life that has ended. */
 export function summaryOf(life: Life, tokens: number, lost = 0, discovered: MatchSummary['discovered'] = []): MatchSummary {
   const best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
@@ -59,12 +61,13 @@ export class Room {
   private host: RoomHost;
   private size: number;
   private ticks = 0;
+  private telemetry: Telemetry | null;
 
-  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null) {
+  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null, bots: BotChoice = 'mixed') {
     this.code = code; this.isPrivate = isPrivate; this.owner = owner; this.size = size; this.host = host; this.emptySince = Date.now();
-    const t = isPrivate ? null : telemetry;
+    const t = this.telemetry = isPrivate ? null : telemetry;
     this.sim = new Sim({
-      seed,
+      seed, bots,
       events: {
         notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
         deleted: (b, by, lost) => {
@@ -72,8 +75,9 @@ export class Room {
           const pl = this.playerOf(b);
           if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by?.kind === 'bug' ? { bug: by.bug } : by ? { vest: 1 } : undefined);
         },
-        uploaded: (b, tokens) => { const w = weaponOut(b), a = abilityOut(b); t?.life(b, 'uploaded', tokens + (b.bot ? 0 : (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0))); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
-        shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n) => t?.flow(s, n), sample: (b, z) => t?.sample(b, z),
+        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens + gearWorth(b)); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
+        shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n, bot) => t?.flow(s, n, bot),
+        sample: (b, z) => t?.sample(b, z, this.playerOf(b)?.account ?? null),
       },
     });
     this.sim.fillWithBots(size, true);
@@ -151,6 +155,9 @@ export class Room {
     p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume });
   }
 
+  /** Everybody hears the new name with the next snapshot, as if they had just met. */
+  rename({ bit }: Player, name: string) { bit.name = name; for (const p of this.players) p.known.delete(bit.id); }
+
   private discover(p: Player) {
     const { id, skin } = p.bit.weapon, item = `${id}:${skin}`;
     if (p.collection.has(item)) return;
@@ -197,12 +204,13 @@ export class Room {
     }
   }
 
-  /** The server is stopping, or this room has failed: nobody loses what they were carrying, and whoever is connected is told. */
+  /** The server is stopping, this room has failed or nobody is left. Nobody loses what they were carrying, and whoever is connected is told. */
   close() {
     for (const p of this.players) {
-      if (!p.bit.gone) this.end(p, 'uploaded', Math.floor(p.bit.tokens), 0, undefined, true);
+      const tokens = Math.floor(p.bit.tokens);
+      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit)); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
       p.ws?.close(1012);
     }
-    this.players.clear();
+    this.players.clear(); this.sim.empty();
   }
 }

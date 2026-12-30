@@ -18,6 +18,9 @@ NoNewPrivileges=true
 DropCapability=all
 PodmanArgs=--memory=512m --cpus=2
 PidsLimit=100
+# If the game crashes, the computer must not write its memory to the disk: it has addresses and who is playing. One byte is how to say it. With 0,
+# programs that collect the failures of the computer can still get a copy.
+Ulimit=core=1
 
 # While it starts it is asked every second, and the service counts as started once it answers.
 HealthStartupCmd=wget -q -O /dev/null http://127.0.0.1:8080/healthz

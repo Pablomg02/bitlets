@@ -25,10 +25,22 @@ browser ──HTTP──> /            static client
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
 
+## Bots
+
+`packages/shared/src/sim/bots.ts` decides and acts, and `tactics.ts` does the sums: who would win, from how far to fight, where to run. A level is a
+row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
+
+- They think every 0.15 to 0.7 seconds, depending on the level, and only aim and move on every tick. They cost the server about a tenth more than the simpler ones they replaced, and a fifth if
+  all of them are hard.
+- `npm run arena` compares levels, or a level with something changed: `npm run arena -- hard hard:dodge=0`. Each change to how they think went through it,
+  and many that sounded good did not pass. Run it again when the balance changes.
+- The duels say who fights better, and the matches who does better on the island. Look at both, and at how often bits are deleted: bots that are
+  too eager win more duels and ruin the match for people.
+
 ## Rooms
 
 - **Play** joins the fullest public room with space, or opens one.
-- **Create match** opens a private room with a six-character code. Private rooms never write tokens, collection or telemetry, so
+- **Create match** opens a private room with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
 - Empty rooms close after a minute. One address may have two private rooms open at once.
 
@@ -48,12 +60,15 @@ not what is in them.
 |---|---|
 | Accounts, with everything about them | `INACTIVE_ACCOUNT_DAYS` without signing in, playing or coming back with an open session. A month more if the server has been stopped for over a week |
 | Sessions | A day after they expire, so that someone who is playing can finish and still close them |
-| Previous names, previous recovery codes, progress in weekly and monthly challenges | They expire |
+| Previous names, previous recovery codes, progress in weekly and monthly challenges | They expire. A name that the host took away, 30 days after its owner has read about it |
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
 | Match counters | `TELEMETRY_DAYS` |
+| Backups, and what was here before restoring one | `BACKUP_DAYS` |
+| Numbers of deleted accounts, without anything else | No backup has the account |
 | In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
+| In memory: which weapons each account has held today, to [count people](telemetry.md#counting-people) | Midnight (UTC), or the account is deleted |
 
 `src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
 expired stops counting at that moment, and its row goes the next time.
@@ -68,6 +83,25 @@ expired stops counting at that moment, and its row goes the next time.
   backup was restored, unused accounts are left alone for 30 days more. The same happens when the clock of the computer jumps: one that is
   years ahead would delete everybody, so there is a month, and a warning in the log, to put it right. Everything else in the table trusts the
   clock.
+
+#### Backups
+
+`deploy/bitlets-backup.timer` starts `tools/backup/daily.ts` every day, in a container of its own. The game never sees the copies, so whoever
+breaks into it cannot delete them.
+
+- **One number.** `BACKUP_DAYS` is what the privacy page says and what the job obeys. Empty means that nobody has said, so there is no copy and the
+  job fails. `0` means none, and the ones there were go.
+- **The old ones go last.** A copy is written under another name, saved to the disk and read whole. Only then does it get its name and the
+  expired ones are deleted. If anything fails, nothing else changes. A copy without accounts does not cost the others either.
+- **Two users in one container.** The process that writes is the user of the computer, so the copies are theirs, and it has no permission to read
+  the volume. It starts `backup.ts` as the owner of the volume, who cannot reach the copies.
+- **What is deleted stays deleted.** The database keeps the number of every account that somebody asked to delete (`deleted_accounts`), and so
+  does each copy. `restore.ts` takes them out before the server sees them. Accounts that went for lack of use are not on the list:
+  retention finds them again.
+- **How long the numbers stay.** As long as a copy has the account. While copies fail the old ones stay, so the days count until the last good
+  one, which the job writes down in `retention_job.copied` the next time it runs.
+- **No number is given twice.** Restoring also brings the counter of the accounts up to date. Otherwise somebody new could get a number of
+  the list, and lose the account with the next restore.
 
 #### What stays on the disk
 
@@ -111,6 +145,9 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.
+- The host can take a name away. Its owner does not know the new one, so the old one still lets them in, with their password. They read it in the
+  menu and in **Account**, and can choose another at once, but not that one. It stays reserved until 30 days after they have read it, and
+  recovering the account does not bring it back.
 - Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics, weapons and ability of that life,
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
@@ -142,6 +179,19 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   outlives the browser if the old one did, and ends the same day.
 - A page can stay open longer than its session. Before a match the client asks whether it is still signed in, so nobody plays as a guest
   without knowing it.
+
+### The tool for hosts
+
+`src/admin/main.ts` is another program in the same container: `podman exec` starts it, and nothing of it can be reached from the network.
+[Privacy](privacy.md#the-tool) says how to use it.
+
+- **Two programs, one database.** SQLite lets one write at a time. The tool does each thing in one short transaction, so the matches do not
+  notice.
+- **The server finds out by itself.** The tool leaves what it has done in `host_actions`, in the same transaction. The server looks there every
+  second, writes a line in its log and looks at who is playing: whoever has lost the session leaves the match, and a new name goes out with the
+  next snapshot. If the server is stopped, it does so when it starts.
+- **The rules are the ones of the game.** It calls `Accounts`, and has no SQL about accounts.
+- **It only opens a database of its own version.** Otherwise a newer tool would change it under a server that is running.
 
 ### Ranking
 
@@ -250,7 +300,7 @@ One core can go over 100% because the garbage collector and telemetry have threa
 - **Where the time goes:** a third is simulating, a little under a quarter is building the snapshots, a fifth is handing them to the
   network and a seventh is reading what players press.
 - **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
-- Telemetry costs under 1 ms of work per second, too little to notice in those figures.
+- Telemetry costs about 0.1 ms of work per second for each room of 40, too little to notice in those figures.
 
 To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
@@ -280,7 +330,8 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | none | Who is responsible for the server and how to reach them, in 200 characters each. Without them the server warns when it starts, unless nobody can sign up |
 | `OPERATOR_DETAILS` | not said | Anything else the law asks of them, such as a tax number and an address |
 | `HOSTING_PROVIDER`, `SERVER_COUNTRY` | not said | Who rents out the machine, and its country in two letters |
-| `BACKUP_DAYS`, `LOG_DAYS` | not said | Days that backups, and logs with addresses, are kept. `0` means that there are none |
+| `BACKUP_DAYS` | not said, `14` in the container | Days that each copy of the accounts is kept, up to 3,650. [The daily copy](self-hosting.md#back-up) deletes the older ones. `0` means that there are none |
+| `LOG_DAYS` | not said | Days that logs with addresses are kept. `0` means that there are none |
 | `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 
