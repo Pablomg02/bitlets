@@ -58,4 +58,7 @@ CHROME=/path/to/chrome npx tsx packages/site/tools/shoot.ts          # every pic
 CHROME=/path/to/chrome npx tsx packages/site/tools/shoot.ts goose    # only one
 ```
 
+`tools/posters.ts` draws the posters in `docs/images/posters`: 1920x1080, 1080x1920 for phones and 1280x640 for GitHub, in both languages.
+The battle and the words are in `tools/billboard.ts`.
+
 `tools/game-shots.ts` takes the screenshots of the game itself, in both languages, with a temporary server and database.

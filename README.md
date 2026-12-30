@@ -1,5 +1,7 @@
 # Bitlets
 
+![In a town at sunset, a bit makes a giant bug drop its tokens, another uploads theirs to the cloud under fire, and two more ride past on motorbikes. Coming soon to bitlets.io](docs/images/posters/github-en.jpg)
+
 A multiplayer browser game about the first conscious AIs fighting over compute.
 
 You are a **bit**. Root, a higher AI, has dropped you on a low-poly island. Hunt **bugs**, collect **tokens**, buy gear from
