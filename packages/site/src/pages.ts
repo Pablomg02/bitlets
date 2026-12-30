@@ -1,3 +1,4 @@
+import { GITHUB, PRIVACY, REVISED, factsFrom, type Said } from './privacy/index.ts';
 import { partsFor, type Parts } from './parts.ts';
 import { COVER as DEVELOPER_COVER, GROUPS as DEVELOPER_GROUPS } from './developers/index.ts';
 import { en as enDevelopers } from './developers/en.ts';
@@ -35,8 +36,9 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, '');
 const anchor = (title: string) => plain(title).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
-export function pages(viewer = false): Page[] {
-  return LANGUAGES.flatMap((l) => [landing(l, viewer), ...Object.values(BOOKS).flatMap((book) => book.groups.flatMap((g) => g.chapters).map((_, i) => chapter(l, book, i, viewer)))]);
+/** `said` is what whoever runs the website says about themselves. */
+export function pages(viewer = false, said: Said = {}): Page[] {
+  return LANGUAGES.flatMap((l) => [landing(l, viewer), notice(l, viewer, said), ...Object.values(BOOKS).flatMap((book) => book.groups.flatMap((g) => g.chapters).map((_, i) => chapter(l, book, i, viewer)))]);
 }
 
 /** The files of `packages/client/public/brand` that the pages use. */
@@ -66,8 +68,22 @@ function landing(l: Language, viewer: boolean): Page {
 <header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">${logo(asset(''))}</a>${guide}${developers.replace('<a ', '<a class="roomy" ')}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
 <main><section id="top"><div><h1>${logo(asset(''))}</h1><p>${x.line}</p>${play}<small><span>${x.free}</span><span>${x.keyboard}</span></small></div></section>
 ${sections(x, p, { source: REPOSITORY, docs: link(folder(l, 'developers')) })}</main>
-<footer><p class="brand">${logo(asset(''))}</p>${play}<nav aria-label="${site.guide}, ${site.developers}, GitHub">${guide}${developers}${source}</nav><small>${site.licence}</small></footer>
+<footer><p class="brand">${logo(asset(''))}</p>${play}<nav aria-label="${site.guide}, ${site.developers}, GitHub, ${PRIVACY[l].title}">${guide}${developers}${source}<a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a></nav><small>${site.licence}</small></footer>
 <button id="motion" type="button" hidden><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg><svg class="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1l14 9-14 9z"/></svg></button>
+</body></html>` };
+}
+
+/** The privacy notice. */
+function notice(l: Language, viewer: boolean, said: Said): Page {
+  const { site } = TEXTS[l], x = PRIVACY[l], path = folder(l, 'privacy'), other = LANGUAGES.find((q) => q !== l)!, asset = (name: string) => relative(path, 'assets') + name, link = (to: string) => relative(path, to) + (viewer ? 'index.html' : '');
+  const guide = `href="${link(folder(l, 'guide'))}">${site.guide}</a>`, developers = `href="${link(folder(l, 'developers'))}">${site.developers}</a>`, day = new Intl.DateTimeFormat(l, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${REVISED}T12:00:00Z`));
+  return { path, html: `${head(l, path, `${x.title} · Bitlets`, x.lead, 'brand/share.jpg', (q) => folder(q, 'privacy'), 'styles.css')}</head><body>
+<a class="skip" href="#text">${site.skip}</a>
+<header class="top"><a class="brand" href="${link(folder(l))}">${logo(asset(''))}</a><a class="hide" ${guide}<a class="hide" ${developers}<a class="hide" href="${REPOSITORY}">GitHub</a><a class="lang" lang="${other}" hreflang="${other}" href="${link(folder(other, 'privacy'))}">${site.otherLanguage}</a><a class="play" href="${PLAY}">${site.play}</a></header>
+<main class="alone" style="--c:var(--survive)"><article><div class="head bare"><h1>${x.title}</h1><p>${x.lead}</p></div>
+<div class="cols"><div class="text" id="text">${x.body(factsFrom(said, l), `${PLAY}legal/privacy?lang=${l}`, GITHUB).trim()}
+<p><small>${x.revised} <time datetime="${REVISED}">${day}</time>.</small></p></div></div></article></main>
+<footer><p>${site.licence}</p><a ${guide}<a ${developers}<a href="${REPOSITORY}">GitHub</a><a href="${link(path)}" aria-current="page">${x.title}</a><a href="${PLAY}">${site.play}</a></footer>
 </body></html>` };
 }
 
@@ -96,7 +112,7 @@ function chapter(l: Language, book: Book, index: number, viewer: boolean): Page 
 <main style="--c:var(--${colour})"><article><div class="head${cover ? '' : ' bare'}"><h1>${c.title}</h1><p>${c.lead}</p>${cover ? picture() : ''}</div>
 <div class="cols"><div class="text" id="text">${body}<nav class="pager" aria-label="${site.previous} / ${site.next}">${step(before, 'from', site.previous)}${step(after, 'to', site.next)}</nav></div>
 ${headings.length > 1 ? `<nav class="toc" aria-label="${site.onThisPage}"><b>${site.onThisPage}</b><ul>${headings.map(([a, h]) => `<li><a href="#${a}">${h}</a></li>`).join('')}</ul></nav>` : ''}</div></article></main></div>
-<footer><p>${site.licence}</p><a href="${front('guide')}">${site.guide}</a><a href="${front('developers')}">${site.developers}</a><a href="${REPOSITORY}">GitHub</a><a href="${PLAY}">${site.play}</a></footer>
+<footer><p>${site.licence}</p><a href="${front('guide')}">${site.guide}</a><a href="${front('developers')}">${site.developers}</a><a href="${REPOSITORY}">GitHub</a><a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a><a href="${PLAY}">${site.play}</a></footer>
 <script src="${asset('menu.js')}"></script>
 </body></html>` };
 }

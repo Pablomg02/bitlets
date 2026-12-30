@@ -8,11 +8,12 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
 import { FONTS } from './src/fonts.ts';
+import { SAID } from './src/privacy/index.ts';
 import { BRAND, STYLES, lost, pages } from './src/pages.ts';
 
 const here = import.meta.dirname, out = process.argv.find((a) => a.startsWith('--out='))?.slice(6) ?? join(here, 'dist'), viewer = process.argv.includes('--viewer');
 rmSync(out, { recursive: true, force: true }); mkdirSync(join(out, 'assets/fonts'), { recursive: true });
-for (const { path, html } of pages(viewer)) { mkdirSync(join(out, path), { recursive: true }); writeFileSync(join(out, path, 'index.html'), html); }
+for (const { path, html } of pages(viewer, process.env)) { mkdirSync(join(out, path), { recursive: true }); writeFileSync(join(out, path, 'index.html'), html); }
 writeFileSync(join(out, '404.html'), lost());
 cpSync(join(here, 'public'), join(out, 'assets'), { recursive: true });
 for (const name of BRAND) cpSync(join(here, '../client/public/brand', name), join(out, 'assets/brand', name));
@@ -23,4 +24,6 @@ await build({ entryPoints: { page: join(here, 'src/landing/page.ts') }, outdir: 
 // The fonts are the ones the game already uses.
 const client = createRequire(join(here, '../client/package.json'));
 for (const [pack, name, file] of FONTS) cpSync(join(dirname(client.resolve(`${pack}/package.json`)), 'files', file), join(out, 'assets/fonts', name));
+const missing = SAID.filter((k) => !process.env[k] && !(k === 'HOSTING_PROVIDER' && process.env.SERVER_COUNTRY));
+if (missing.length) console.warn(`The privacy page says that these are not known: ${missing.join(', ')}. docs/site.md says where they come from`);
 console.log(`Site built in ${out}`);
