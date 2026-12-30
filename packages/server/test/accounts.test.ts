@@ -1,4 +1,4 @@
-import { after, before, test } from 'node:test';
+import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -13,17 +13,20 @@ import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
 import { isCommon } from '../src/storage/common-passwords.ts';
 import { openDatabase } from '../src/storage/database.ts';
-import { Busy, checkSecret, digest, passwordProblem, queue } from '../src/storage/passwords.ts';
+import { Busy, Passwords, digest, passwordProblem, queue } from '../src/storage/passwords.ts';
 import { base32, matchingStep, stepAt, totp, totpUri } from '../src/storage/totp.ts';
 import { Vault, readKey } from '../src/storage/vault.ts';
+import { QuickPasswords } from './quick-passwords.ts';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 1440 * MINUTE, PASSWORD = 'correct horse';
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-accounts-'));
 /** The server's clock. It only moves when a test says so. */
 let time = Date.UTC(2027, 0, 1);
 let server: RunningServer;
-const start = (at = dir, env: Record<string, string> = {}) => startServer(readConfig({ PORT: '0', DATA_DIR: at, ROOM_SIZE: '12', MAX_PER_ADDRESS: '50', TRUST_PROXY: '1', ...env }, dir), () => time);
+const passwords = new QuickPasswords();
+const start = (at = dir, env: Record<string, string> = {}) => startServer(readConfig({ PORT: '0', DATA_DIR: at, ROOM_SIZE: '12', MAX_PER_ADDRESS: '50', TRUST_PROXY: '1', ...env }, dir), { now: () => time, passwords });
 before(async () => { server = await start(); });
+beforeEach(() => { passwords.delay = 0; });
 after(async () => { await server.close(); rmSync(dir, { recursive: true }); });
 
 const rows = (sql: string, ...v: (string | number)[]) => { const db = new DatabaseSync(join(dir, 'bitlets.sqlite'), { readOnly: true }); try { return db.prepare(sql).all(...v) as Record<string, any>[]; } finally { db.close(); } };
@@ -63,7 +66,9 @@ class Person {
   }
 }
 const someone = () => new Person().signUp();
-/** Lets a request get ahead of the next one, but not finish: checking a password takes longer. */
+/** Makes every password take a while from here to the end of the test. */
+const slowly = () => { passwords.delay = 150; };
+/** Lets a request get ahead of the next one, but not finish if passwords are slow. */
 const soon = () => new Promise((ok) => setTimeout(ok, 40));
 /** Opens a match and waits until the server lets it in. */
 const play = async (p: Person, join = true) => {
@@ -113,7 +118,7 @@ test('sealed secrets need the key, belong to one account and cannot be altered',
 });
 
 test('the server does not start with a key that is not the one of its database', async () => {
-  const at = join(dir, 'other-key'), db = openDatabase(at), one = new Accounts(db, () => time, new Vault('a'.repeat(32))), browser = { device: null, session: null };
+  const at = join(dir, 'other-key'), db = openDatabase(at), one = new Accounts(db, () => time, new Vault('a'.repeat(32)), passwords), browser = { device: null, session: null };
   const e = await one.signUp('keeper', PASSWORD, {}, browser); assert.ok(typeof e === 'object'); const who = { device: null, session: one.session(e.token)! }, b = await one.beginTwoFactor(who, { password: PASSWORD }); assert.ok(typeof b === 'object');
   assert.ok(typeof one.confirmTwoFactor(who, totp(unbase32(b.secret), stepAt(time))) === 'object');
   assert.throws(() => new Accounts(db, () => time, new Vault('b'.repeat(32))), /SECRET_KEY/); new Accounts(db, () => time, new Vault('a'.repeat(32))); db.close();
@@ -150,6 +155,7 @@ const VERSION_1 = `CREATE TABLE accounts (
    PRAGMA user_version = 1;`;
 
 test('a database from the first version keeps everything, and its passwords get stronger at the next sign-in', async () => {
+  // The one test with the real cost.
   const at = join(dir, 'old'); mkdirSync(at); const old = new DatabaseSync(join(at, 'bitlets.sqlite')), salt = randomBytes(16), browser = { device: null, session: null };
   // Eight characters were enough then, and scrypt ran with a third of today's work.
   const old1 = (secret: string) => `scrypt$32768$${salt.toString('base64url')}$${scryptSync(secret, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString('base64url')}`, hash = old1('8 chars!'), code = old1('ABCDE-FGHJK-LMNPQ-RSTUV');
@@ -165,7 +171,7 @@ test('a database from the first version keeps everything, and its passwords get 
   const s = acc.session(token)!; assert.equal(s.account, 1, 'still signed in'); assert.deepEqual(acc.listSessions(s).map(({ id: _, ...rest }) => rest), [{ created: time - 10 * DAY, seen: time, device: null, current: true }]);
   assert.equal(await acc.signIn('Veteran', 'not this one', browser), 'wrong'); assert.equal(stored(), hash);
   const two = await Promise.all([acc.signIn('Veteran', '8 chars!', browser), acc.signIn('veteran', '8 chars!', browser)]); assert.ok(two.every((r) => typeof r === 'object'), 'both, although one replaces the hash the other was checking');
-  assert.match(stored(), /^scrypt\$32768,8,3\$/); assert.ok(await checkSecret('8 chars!', stored())); assert.ok(typeof (await acc.signIn('Veteran', '8 chars!', browser)) === 'object');
+  assert.match(stored(), /^scrypt\$32768,8,3\$/); assert.ok(await new Passwords().check('8 chars!', stored())); assert.ok(typeof (await acc.signIn('Veteran', '8 chars!', browser)) === 'object');
   assert.ok(typeof (await acc.recover('Veteran', ' abcde fghjklmnpq-RSTUV', 'a longer one', undefined, browser)) === 'object', 'and so does the recovery code written down then'); db.close(); openDatabase(at).close();
 });
 
@@ -255,13 +261,19 @@ const recover = (p: Person, code: string, more: object = {}) => p.call('POST', '
 test('whoever only has the password cannot keep the account from its owner', async () => {
   const owner = await someone(), { name, recovery: written } = owner, thief = owner.elsewhere(); await thief.login(); const from = time;
   // Everything a thief can think of, in the worst order.
-  assert.equal(await renew(thief), from + WEEK); time += DAY; assert.equal(await renew(thief), from + WEEK, 'renewing twice neither replaces the kept code nor gives it more time');
+  assert.equal(await renew(thief), from + WEEK); time += DAY; for (let i = 0; i < 5; i++) await renew(thief); assert.equal((await thief.me()).previousRecoveryUntil, time + WEEK); assert.equal(rows('SELECT count(*) AS n FROM previous_recovery WHERE account = ?', thief.id)[0]!.n, 3, 'renewing again and again fills the places, but never takes the one of the owner');
   assert.equal(await thief.error('PUT', '/api/me/name', { name: 'all_mine_now', password: thief.password }), null); thief.name = 'all_mine_now'; assert.equal(await thief.error('PUT', '/api/me/password', { password: thief.password, next: 'stolen for good' }), null); thief.password = 'stolen for good';
-  const again = await recover(thief, thief.recovery, { password: 'stolen once more' }); assert.equal(again.status, 200); thief.password = 'stolen once more'; thief.recovery = again.body.recovery; assert.equal(again.body.profile.previousRecoveryUntil, from + WEEK, 'recovering with the present code does not drop it');
-  await thief.protect(false); await renew(thief, thief.fresh()); await giveUp(thief); assert.ok((await thief.me()).notice); await renew(thief, thief.fresh()); assert.equal((await thief.me()).previousRecoveryUntil, from + WEEK, 'nor does a notice about a code of the thief');
-  const m = await play(thief), back = await recover(owner, written.toLowerCase()); assert.equal(back.status, 200, 'with the old name, the old code and no second step'); const { profile } = back.body; assert.deepEqual([profile.name, profile.twoFactor, profile.previousRecoveryUntil, profile.notice], ['all_mine_now', false, null, null]);
-  assert.equal(await thief.me(), null); assert.equal(await m.closed, 4000); assert.equal((await thief.login()).status, 401); assert.equal((await recover(thief, thief.recovery)).status, 401); assert.equal((await recover(owner, written)).status, 401, 'each works once'); assert.equal((await owner.me()).name, 'all_mine_now');
-  owner.name = name; owner.password = 'mine once again'; assert.equal((await owner.login()).status, 401, 'the old name is only good for recovering'); assert.equal((await recover(owner, back.body.recovery)).status, 200);
+  const again = await recover(thief, thief.recovery, { password: 'stolen once more' }); assert.equal(again.status, 200); thief.password = 'stolen once more'; thief.recovery = again.body.recovery; assert.equal(again.body.profile.previousRecoveryUntil, time + WEEK, 'recovering with the present code does not drop them'); time = from + WEEK - DAY;
+  await thief.protect(false); await renew(thief, thief.fresh()); await giveUp(thief); assert.ok((await thief.me()).notice); await renew(thief, thief.fresh()); 
+  const m = await play(thief), back = await recover(owner, written.toLowerCase()); assert.equal(back.status, 200, 'with the old name, the old code and no second step'); const { profile } = back.body; assert.deepEqual([profile.name, profile.twoFactor, profile.previousRecoveryUntil, profile.notice], [name, false, null, null], 'the name comes back, and nothing else is kept');
+  assert.equal(await thief.me(), null); assert.equal(await m.closed, 4000); assert.equal((await thief.login()).status, 401); assert.equal((await recover(thief, thief.recovery)).status, 401); assert.equal((await recover(owner, written)).status, 401, 'each works once'); assert.equal((await owner.me()).name, name); owner.password = 'mine once again'; assert.equal((await owner.login()).status, 200); assert.equal(server.accounts.exists('all_mine_now'), false, 'and the other one is free');
+});
+
+test('every replaced code works for a week, up to three of them', async () => {
+  // Whoever renews theirs because it is wise must not be worse off if a thief comes the day after.
+  const a = await someone(), { id } = a, codes = [a.recovery], left = () => rows('SELECT until FROM previous_recovery WHERE account = ? ORDER BY until', id).map((r) => r.until); await renew(a); codes.push(a.recovery); time += DAY; const thief = a.elsewhere(); await thief.login(); assert.equal(await renew(thief), time + WEEK); assert.deepEqual(left(), [time - DAY + WEEK, time + WEEK]);
+  codes.push(thief.recovery); time += DAY; await renew(thief); codes.push(thief.recovery); time += DAY; const until = time - DAY + WEEK; assert.equal(await renew(thief), until, 'the fourth is not kept, and none makes room for it'); assert.equal((await recover(a.elsewhere(), codes[3]!)).status, 401);
+  time += 4 * DAY; assert.equal((await recover(a.elsewhere(), codes[0]!)).status, 401, 'the first has had its week'); assert.equal((await recover(a.elsewhere(), codes[1]!)).status, 200, 'the one the owner had'); assert.equal((await recover(a.elsewhere(), codes[2]!)).status, 401, 'and that drops the others'); assert.deepEqual(left(), []);
 });
 
 test('the code from before works for seven days, and not a moment longer', async () => {
@@ -288,13 +300,16 @@ test('a code that a notice gives away dies as soon as it is replaced', async () 
 test('recovering takes a name the account had until recently, without telling strangers', async () => {
   const a = await someone(), old = a.name, stranger = new Person(); await a.call('PUT', '/api/me/name', { name: 'fresh_name', password: a.password });
   const answers = []; for (const name of [old, 'fresh_name', 'nobody_at_all']) { const r = await stranger.call('POST', '/api/recover', { name, code: 'AAAAA-AAAAA-AAAAA-AAAAA', password: 'brand new one' }); answers.push([r.status, r.body]); } assert.deepEqual(answers, Array(3).fill([401, { error: 'wrong' }]));
-  const as = (name: string) => Object.assign(a.elsewhere(), { name }); assert.equal((await recover(as(old), a.recovery, { password: 'fresh_name' })).body.error, 'bad_password', 'not the present name either'); const r = await recover(as(old.toUpperCase()), a.recovery); assert.equal(r.body.profile.name, 'fresh_name');
+  const as = (name: string) => Object.assign(a.elsewhere(), { name }); assert.equal((await recover(as(old), a.recovery, { password: 'fresh_name' })).body.error, 'bad_password', 'not the present name either'); const r = await recover(as(old.toUpperCase()), a.recovery); assert.equal(r.body.profile.name, 'fresh_name', 'with the present code nothing has to be undone');
   time += 30 * DAY; assert.equal((await recover(as(old), r.body.recovery)).status, 401, 'it is free again'); assert.equal((await recover(as('fresh_name'), r.body.recovery)).status, 200);
+  // Taking the name back is not a change: it cannot be used to hold one name after another.
+  const b = await someone(), first = b.name; await b.call('PUT', '/api/me/name', { name: 'Holding_1', password: b.password }); const changes = (await b.me()).nameChange, code = b.recovery; await renew(b); const back = await recover(Object.assign(b.elsewhere(), { name: first.toUpperCase() }), code); assert.deepEqual([back.body.profile.name, back.body.profile.nameChange], [first, changes]);
+  assert.equal(server.accounts.exists('Holding_1'), false); const c = await someone(), kept = c.recovery; await c.call('PUT', '/api/me/name', { name: 'Holding_2', password: c.password }); await renew(c); assert.equal((await recover(Object.assign(c.elsewhere(), { name: 'Holding_2' }), kept)).body.profile.name, 'Holding_2', 'and only for whoever asks with it');
 });
 
 test('renewing the code while its owner is recovering does not stop them', async () => {
   // The code stops being the present one between the check and the change, and becomes the previous one.
-  const a = await someone(), thief = a.elsewhere(); await thief.login(); const renewing = thief.error('POST', '/api/me/recovery', { password: a.password }); await soon(); const r = await recover(a, a.recovery); assert.equal(r.status, 200); assert.ok([null, 'signed_out'].includes(await renewing)); assert.equal(await thief.me(), null);
+  const a = await someone(), thief = a.elsewhere(); await thief.login(); slowly(); const renewing = thief.error('POST', '/api/me/recovery', { password: a.password }); await soon(); const r = await recover(a, a.recovery); assert.equal(r.status, 200); assert.ok([null, 'signed_out'].includes(await renewing)); assert.equal(await thief.me(), null);
   // The same with an account that disappears.
   const b = await someone(), gone = b.error('DELETE', '/api/me', { password: b.password }); await soon(); assert.equal((await recover(b.elsewhere(), b.recovery)).status, 401); assert.equal(await gone, null);
 });
@@ -347,13 +362,14 @@ test('the owner can stop it in any way that shows they are still there', async (
 
 test('on the last day, whoever comes first decides', async () => {
   // Stopping it while the secrets of whoever comes to finish it are still being checked: then it is a new request, and a new wait.
-  const a = await (await someone()).protect(); await giveUp(a); time += WEEK; const late = giveUp(a); await soon(); assert.equal(await a.error('DELETE', '/api/me/2fa/ending'), null); assert.equal((await late).body.until, time + WEEK); assert.equal((await a.me()).twoFactor, true);
+  const a = await (await someone()).protect(); await giveUp(a); time += WEEK; slowly(); const late = giveUp(a); await soon(); assert.equal(await a.error('DELETE', '/api/me/2fa/ending'), null); assert.equal((await late).body.until, time + WEEK); assert.equal((await a.me()).twoFactor, true);
+  passwords.delay = 0;
   // The other way round: once it has ended, the session that could have stopped it is closed.
   time += WEEK; assert.equal((await giveUp(a)).body.profile.twoFactor, false); assert.equal(await a.error('DELETE', '/api/me/2fa/ending'), 'signed_out');
   // Twice at once: it ends once, and for the second one there is nothing left to end.
   const c = await (await someone()).protect(); await giveUp(c); time += WEEK; assert.deepEqual((await Promise.all([giveUp(c), giveUp(c)])).map((r) => r.status).sort(), [200, 404]);
   // Asking while the owner changes the password: the old one no longer starts anything.
-  const d = await (await someone()).protect(), change = d.error('PUT', '/api/me/password', { password: d.password, next: 'brand new one', code: d.fresh() }); await soon(); await giveUp(d); assert.equal(await change, null); assert.equal(await ends(d), null);
+  const d = await (await someone()).protect(); slowly(); const change = d.error('PUT', '/api/me/password', { password: d.password, next: 'brand new one', code: d.fresh() }); await soon(); await giveUp(d); assert.equal(await change, null); assert.equal(await ends(d), null);
 });
 
 test('a notice stays until the owner dismisses it or changes both secrets', async () => {
@@ -424,10 +440,11 @@ test('a new password closes every other session, and a copy of this one', async 
 });
 
 test('nobody stays in with the old password, however well they time it', async () => {
-  const acc = new Accounts(openDatabase(':memory:'), () => time), browser = { device: null, session: null }, e = await acc.signUp('racer', PASSWORD, {}, browser); assert.ok(typeof e === 'object');
+  const slow = new QuickPasswords(), acc = new Accounts(openDatabase(':memory:'), () => time, null, slow), browser = { device: null, session: null }, e = await acc.signUp('racer', PASSWORD, {}, browser); assert.ok(typeof e === 'object');
+  slow.delay = 60;
   // Sign-ins all along the change, so that some check the old password before it and finish after. Three at a time: more would fill the queue on a slow machine.
   let done = false, running = 0; const change = acc.changePassword({ device: null, session: acc.session(e.token)! }, 'brand new one', { password: PASSWORD }).finally(() => { done = true; }), tries: ReturnType<Accounts['signIn']>[] = [];
-  while (!done) { if (running < 3) { running++; tries.push(acc.signIn('racer', PASSWORD, browser).finally(() => { running--; })); } await new Promise((ok) => setTimeout(ok, 25)); }
+  while (!done) { if (running < 3) { running++; tries.push(acc.signIn('racer', PASSWORD, browser).finally(() => { running--; })); } await new Promise((ok) => setTimeout(ok, 10)); }
   const now = await change; assert.ok(typeof now === 'object'); for (const r of await Promise.all(tries)) assert.ok(typeof r === 'string' || !('token' in r) || acc.session(r.token) === null);
   assert.ok(acc.session(now.token));
 });
@@ -520,7 +537,7 @@ test('no password can keep the server thinking', () => {
 
 test('one address cannot fill the queue, however fast it sends', async () => {
   const crowd = new Person(), victim = await someone(), at = (path: string, body: object, n: number) => Promise.all(Array.from({ length: n }, () => crowd.call('POST', path, body))), count = (all: { status: number }[], status: number) => all.filter((r) => r.status === status).length;
-  const [flood, inside] = await Promise.all([at('/api/login', { name: victim.name, password: 'guess number' }, 30), soon().then(() => victim.elsewhere().login())]); assert.equal(inside.status, 200, 'everybody else gets in');
+  slowly(); const [flood, inside] = await Promise.all([at('/api/login', { name: victim.name, password: 'guess number' }, 30), soon().then(() => victim.elsewhere().login())]); assert.equal(inside.status, 200, 'everybody else gets in');
   assert.ok(count(flood, 401) >= 4 && count(flood, 401) < 10, `${count(flood, 401)} were checked`); assert.equal(count(flood, 401) + count(flood, 429), 30);
   crowd.name = 'someone_else'; const double = await at('/api/recover/2fa', { name: 'nobody_here', password: 'guess number', code: 'x' }, 3); assert.deepEqual([count(double, 401), count(double, 429)], [2, 1], 'each of these takes two places'); assert.equal((await crowd.login()).status, 401, 'and afterwards it can go on');
 });
@@ -559,15 +576,15 @@ test('progress can start over without losing anything else', async () => {
   const r = await clear(a, code); assert.equal(r.status, 200, 'the refusal did not use the code up'); const p = r.body.profile; assert.deepEqual([p.totals, p.weapons, p.collection.sort()], [{}, [], ['knife:stock', 'pistol:stock']]);
   assert.deepEqual([p.tokens, p.name, p.look, p.protected, p.twoFactor, p.backupLeft, p.created], [before.tokens, before.name, before.look, before.protected, true, 10, before.created]);
   // A match that starts while the password is being checked counts as playing.
-  const b = await someone(), late = await play(b, false), answer = b.call('DELETE', '/api/me/progress', { password: b.password }); await late.enter(); assert.equal((await answer).body.error, 'playing'); late.ws.close();
+  const b = await someone(), late = await play(b, false); slowly(); const answer = b.call('DELETE', '/api/me/progress', { password: b.password }); await late.enter(); assert.equal((await answer).body.error, 'playing'); late.ws.close();
 });
 
 test('deleting an account leaves nothing behind, not even in a request that was on its way', async () => {
   const a = await (await someone()).protect(), id = a.id, old = a.name, b = a.elsewhere(), ticket = (await b.login()).body.ticket; server.accounts.record(id, { life: life(), ending: 'left', tokens: 5 }); await a.call('PUT', '/api/me/name', { name: 'goner', password: a.password, code: a.fresh() });
   const m = await play(a), code = a.fresh(); assert.equal(await a.error('DELETE', '/api/me', { password: a.password, code }), 'playing'); m.ws.send('{"t":"leave"}'); await m.closed;
   // Changing the password takes two slow hashes and deleting takes one, so the account is gone halfway through the change.
-  const other = a.elsewhere(); other.cookie = a.cookie; const gone = a.error('DELETE', '/api/me', { password: a.password, code }); await soon();
-  assert.equal(await other.error('PUT', '/api/me/password', { password: a.password, next: 'brand new one', code: a.backup[0] }), 'signed_out'); assert.equal(await gone, null);
+  const other = a.elsewhere(); other.cookie = a.cookie; slowly(); const gone = a.error('DELETE', '/api/me', { password: a.password, code }); await soon();
+  assert.equal(await other.error('PUT', '/api/me/password', { password: a.password, next: 'brand new one', code: a.backup[0] }), 'signed_out'); assert.equal(await gone, null); passwords.delay = 0;
   for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, id)[0]!.n, 0, name);
   assert.equal(await b.error('POST', '/api/login/code', { ticket, code: a.backup[2] }), 'ticket_expired'); assert.equal(server.accounts.exists(old), false);
 });

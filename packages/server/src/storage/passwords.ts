@@ -6,7 +6,7 @@ import { isCommon } from './common-passwords.ts';
  * One of the settings OWASP lists as its minimum for scrypt (Password Storage Cheat Sheet, read in December 2026). All of them cost an attacker about the same. This
  * one needs 32 MiB per password instead of 128, so a burst of sign-ins fits in a small container.
  */
-const COST = { N: 32768, r: 8, p: 3 }, SETTINGS = `${COST.N},${COST.r},${COST.p}`;
+const COST = { N: 32768, r: 8, p: 3 };
 const MIN_LENGTH = 10, MAX_LENGTH = 200;
 
 /** Too many passwords are being checked: try again in a moment. */
@@ -21,32 +21,47 @@ export function queue(atOnce: number, maxWaiting: number) {
     try { return await job(); } finally { const next = waiting.shift(); if (next) next(); else running--; }
   };
 }
-/** scrypt uses the four threads that also read the game's files, and a whole core each. The matches need theirs. */
-const turn = queue(availableParallelism() > 2 ? 2 : 1, 40);
 
-const derive = (secret: string, salt: Buffer, [N, r = 8, p = 1]: number[]) =>
-  new Promise<Buffer>((ok, fail) => scrypt(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : ok(key))));
-/** Several of the same request take one place in the queue, one after another. With a place each, a request could be let in halfway and its work thrown away. */
-const eachInTurn = <T, R>(all: T[], one: (t: T) => Promise<R>) => turn(async () => { const done: R[] = []; for (const t of all) done.push(await one(t)); return done; });
+type Pair = [secret: string, stored: string];
+/** Hashes and checks secrets with scrypt, which runs in other threads, so signing in never pauses a match. */
+export class Passwords {
+  private cost: typeof COST; private settings: string;
+  /** scrypt uses the four threads that also read the game's files, and a whole core each. The matches need theirs. */
+  private turn = queue(availableParallelism() > 2 ? 2 : 1, 40);
+  /** Checked when there is nothing to compare with, so a wrong name takes as long as a wrong password. */
+  readonly decoy: string;
 
-/** scrypt runs in a separate thread, so signing in never pauses a match. */
-const hash = async (secret: string) => {
-  const salt = randomBytes(16);
-  return `scrypt$${SETTINGS}$${salt.toString('base64url')}$${(await derive(secret, salt, [COST.N, COST.r, COST.p])).toString('base64url')}`;
-};
-const matches = async ([secret, stored]: [secret: string, stored: string]) => {
-  const [, settings, salt, key] = stored.split('$');
-  return timingSafeEqual(Buffer.from(key!, 'base64url'), await derive(secret, Buffer.from(salt!, 'base64url'), settings!.split(',').map(Number)));
-};
-export const hashSecret = async (secret: string): Promise<string> => (await eachInTurn([secret], hash))[0]!;
-export const hashBoth = (a: string, b: string) => eachInTurn([a, b], hash) as Promise<[string, string]>;
-export const checkSecret = async (secret: string, stored: string): Promise<boolean> => (await eachInTurn([[secret, stored]], matches)).every(Boolean);
-/** Checks both even when the first one is wrong, so the time it takes does not tell which it was. */
-export const checkBoth = (a: [secret: string, stored: string], b: [secret: string, stored: string]) => eachInTurn([a, b], matches) as Promise<[boolean, boolean]>;
-/** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
-export const isOutdated = (stored: string) => stored.split('$')[1] !== SETTINGS;
-/** Checked when the name does not exist, so a wrong name takes as long as a wrong password. */
-export const DECOY = `scrypt$${SETTINGS}$${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
+  /** Another cost is for the tests and can only be given in code: as a setting, someone could weaken a server without knowing. */
+  constructor(cost: typeof COST = COST) {
+    this.cost = cost; this.settings = `${cost.N},${cost.r},${cost.p}`;
+    this.decoy = `scrypt$${this.settings}$${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
+  }
+
+  protected derive(secret: string, salt: Buffer, [N, r = 8, p = 1]: number[]) {
+    return new Promise<Buffer>((ok, fail) => scrypt(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : ok(key))));
+  }
+  private async make(secret: string) {
+    const salt = randomBytes(16), { N, r, p } = this.cost;
+    return `scrypt$${this.settings}$${salt.toString('base64url')}$${(await this.derive(secret, salt, [N, r, p])).toString('base64url')}`;
+  }
+  private async matches([secret, stored]: Pair) {
+    const [, settings, salt, key] = stored.split('$');
+    return timingSafeEqual(Buffer.from(key!, 'base64url'), await this.derive(secret, Buffer.from(salt!, 'base64url'), settings!.split(',').map(Number)));
+  }
+
+  // Several of the same request take one place in the queue. With a place each, a request could be let in halfway and its work thrown away.
+  hash(secret: string): Promise<string> { return this.turn(() => this.make(secret)); }
+  hashBoth(a: string, b: string): Promise<[string, string]> { return this.turn(async () => [await this.make(a), await this.make(b)]); }
+  check(secret: string, stored: string): Promise<boolean> { return this.turn(() => this.matches([secret, stored])); }
+  /** Checks both even when the first one is wrong, so the time it takes does not tell which it was. */
+  checkBoth(a: Pair, b: Pair): Promise<[boolean, boolean]> { return this.turn(async () => [await this.matches(a), await this.matches(b)]); }
+  /** Which of these hashes a secret belongs to, or null. When it is none of them it always takes as long as checking `looks`, however many there are. */
+  find(secret: string, stored: string[], looks: number): Promise<string | null> {
+    return this.turn(async () => { for (let i = 0; i < Math.max(looks, stored.length); i++) if (await this.matches([secret, stored[i] ?? this.decoy])) return stored[i] ?? null; return null; });
+  }
+  /** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
+  isOutdated(stored: string) { return stored.split('$')[1] !== this.settings; }
+}
 
 /** Something worth checking against a hash. Old passwords may be shorter than new ones have to be. */
 export const isSecret = (p: unknown): p is string => typeof p === 'string' && p.length <= MAX_LENGTH;
