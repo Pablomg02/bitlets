@@ -8,7 +8,7 @@ wins: you join a running room, play for as long as you like and leave with whate
 
 - Plays in the browser. No install and no sign-up needed.
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.
-- Free software. Anyone can host their own server.
+- Free software. Anyone can [host their own server](docs/self-hosting.md).
 
 ![Two bits meet next to a hardware machine](docs/images/match.jpg)
 
@@ -31,6 +31,7 @@ npm run dev
 | `npm start` | Runs the build: client, API and matches on port 8080 |
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
+| `npm run image` | Builds the image to [run a server](docs/self-hosting.md) with Podman |
 | `npm run check` | Type checks, tests and builds, before pushing |
 
 ## Layout
