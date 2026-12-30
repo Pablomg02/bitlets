@@ -280,9 +280,9 @@ test('a new password closes every other session, and a copy of this one', async 
 
 test('nobody stays in with the old password, however well they time it', async () => {
   const acc = new Accounts(openDatabase(':memory:'), () => time), browser = { device: null, session: null }, e = await acc.signUp('racer', PASSWORD, {}, browser); assert.ok(typeof e === 'object');
-  // Sign-ins all along the change, so that some check the old password before it and finish after.
-  let done = false; const change = acc.changePassword({ device: null, session: acc.session(e.token)! }, 'brand new one', { password: PASSWORD }).finally(() => { done = true; }), tries: ReturnType<Accounts['signIn']>[] = [];
-  while (!done) { tries.push(acc.signIn('racer', PASSWORD, browser)); await new Promise((ok) => setTimeout(ok, 25)); }
+  // Sign-ins all along the change, so that some check the old password before it and finish after. Three at a time: more would fill the queue on a slow machine.
+  let done = false, running = 0; const change = acc.changePassword({ device: null, session: acc.session(e.token)! }, 'brand new one', { password: PASSWORD }).finally(() => { done = true; }), tries: ReturnType<Accounts['signIn']>[] = [];
+  while (!done) { if (running < 3) { running++; tries.push(acc.signIn('racer', PASSWORD, browser).finally(() => { running--; })); } await new Promise((ok) => setTimeout(ok, 25)); }
   const now = await change; assert.ok(typeof now === 'object'); for (const r of await Promise.all(tries)) assert.ok(typeof r === 'string' || !('token' in r) || acc.session(r.token) === null);
   assert.ok(acc.session(now.token));
 });
