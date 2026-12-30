@@ -1,0 +1,111 @@
+/** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
+
+/** Bump when a balance number changes, so telemetry from different versions is never mixed. */
+export const BALANCE_VERSION = 1;
+
+export interface Weapon {
+  damage: number;
+  /** Seconds between shots. */
+  cooldown: number;
+  /** World units; 40 units are one metre. */
+  range: number;
+  /** Walking speed multiplier while holding it. */
+  weight: number;
+  tier: 0 | 1 | 2 | 3;
+  kind: 'melee' | 'bullet' | 'beam';
+  speed?: number;
+  spread?: number;
+  pellets?: number;
+  /** Distance bots like to keep. */
+  prefer: number;
+  /** Price in the hardware machine. Base weapons have none. */
+  price?: number;
+}
+
+export const WEAPONS = {
+  knife: { damage: 38, cooldown: 0.45, range: 68, weight: 1.12, tier: 0, kind: 'melee', prefer: 40 },
+  pistol: { damage: 15, cooldown: 0.36, range: 480, weight: 1, tier: 0, kind: 'bullet', speed: 820, spread: 0.04, prefer: 230 },
+  shotgun: { damage: 10, cooldown: 0.9, range: 290, weight: 0.92, tier: 1, kind: 'bullet', speed: 780, spread: 0.3, pellets: 6, prefer: 130, price: 90 },
+  rifle: { damage: 7, cooldown: 0.085, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, price: 180 },
+  raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, price: 320 },
+} as const satisfies Record<string, Weapon>;
+export type WeaponId = keyof typeof WEAPONS;
+export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
+export const BASE_WEAPONS = ['pistol', 'knife'] as const satisfies WeaponId[];
+
+/**
+ * Skins of every weapon. `stock` is what machines sell and everybody starts with. The others are carried by bits you meet, except
+ * `firewall` and `goose`, which only those bugs drop.
+ */
+export const WEAPON_SKINS = ['stock', 'mint', 'sunset', 'glitch', 'firewall', 'goose'] as const;
+export type WeaponSkin = (typeof WEAPON_SKINS)[number];
+/** Skins that exist for a weapon. The two big bugs only drop rayguns. */
+export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, 4));
+
+export const ABILITIES = {
+  dash: { cooldown: 3 },
+  blink: { cooldown: 7 },
+  shield: { cooldown: 10 },
+  pulse: { cooldown: 8 },
+  hook: { cooldown: 9 },
+  cloak: { cooldown: 12 },
+} as const;
+export type AbilityId = keyof typeof ABILITIES;
+export const ABILITY_IDS = Object.keys(ABILITIES) as AbilityId[];
+
+/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. */
+export const PATCHES = {
+  patch: { price: 25, heal: 50 },
+  overclock: { price: 30, seconds: 10, speed: 1.4 },
+  encrypt: { price: 45, seconds: 12, damageTaken: 0.6 },
+  reboot: { price: 35 },
+} as const;
+export type PatchId = keyof typeof PATCHES;
+export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
+export const MAX_PATCHES = 3;
+
+export const VESTS = { vest: { price: 120, damageTaken: 0.6 }, bomb: { price: 100, damageTaken: 0.75 } } as const;
+export type VestId = keyof typeof VESTS;
+
+export type ItemId = WeaponId | PatchId | VestId;
+export const MACHINES = {
+  patches: ['patch', 'overclock', 'encrypt', 'reboot'],
+  hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb'],
+} as const satisfies Record<string, readonly ItemId[]>;
+export type MachineId = keyof typeof MACHINES;
+
+export const BUGS = {
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1 },
+} as const;
+export type BugId = keyof typeof BUGS;
+
+export const VEHICLES = {
+  /** `battery` is seconds of driving on a full charge. */
+  scooter: { speed: 470, battery: 26, acceleration: 2.6 },
+  moto: { speed: 640, battery: 42, acceleration: 1.9 },
+} as const;
+export type VehicleId = keyof typeof VEHICLES;
+
+export const ZONES = ['forest', 'autumn', 'farm', 'lakes', 'ruins', 'firewall', 'node', 'motherboard', 'power', 'sea'] as const;
+export type ZoneId = (typeof ZONES)[number];
+
+export const COLORS = ['#ff5a4e', '#2f8bff', '#ffb61e', '#14b88a', '#9a5cff', '#ff6fb1', '#ff8a1f', '#3ec7e6', '#8bd13f'] as const;
+export const SHAPES = ['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri'] as const;
+export const HATS = ['none', 'headband', 'cowboy', 'pirate', 'astronaut', 'duck', 'chef'] as const;
+export const EYES = ['dots', 'round', 'visor'] as const;
+export type Shape = (typeof SHAPES)[number];
+export type Hat = (typeof HATS)[number];
+export type Eyes = (typeof EYES)[number];
+
+/** How a bit looks. Never affects the simulation. */
+export interface Look {
+  shape: Shape;
+  /** Index into COLORS. */
+  color: number;
+  eyes: Eyes;
+  hat: Hat;
+}
+export const DEFAULT_LOOK: Look = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };

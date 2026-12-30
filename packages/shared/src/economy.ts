@@ -1,0 +1,39 @@
+/** Token rules. Pure functions, so the server, the client and the tests agree on every number. */
+import { VESTS, WEAPONS, PATCHES, type ItemId } from './content.ts';
+
+/** Saved tokens a player may bring into a match. See "Bringing tokens in" in docs/design.md for why it stops at 500. */
+export const ENTRY_OPTIONS = [0, 100, 250, 500] as const;
+export const MAX_TEAM = 5;
+/** Share of a deleted bit's tokens that drops on the ground. The rest disappears. */
+export const DROP_SHARE = 0.5;
+export const MIN_DROP = 5;
+export const PROTECTED_DAYS = 7;
+
+export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
+export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
+/** Seconds standing still to upload. */
+export const uploadSeconds = (tokens: number) => 8 + Math.floor(Math.max(0, tokens) / 100);
+/** Each bomb vest costs twice the previous one. `held` counts allies plus unused vests. */
+export const bombPrice = (held: number) => VESTS.bomb.price * 2 ** held;
+
+export function priceOf(item: ItemId, bombsHeld = 0): number | null {
+  if (item === 'bomb') return bombPrice(bombsHeld);
+  if (item === 'vest') return VESTS.vest.price;
+  if (item in PATCHES) return PATCHES[item as keyof typeof PATCHES].price;
+  const w = WEAPONS[item as keyof typeof WEAPONS];
+  return w && 'price' in w ? w.price : null;
+}
+
+const DAY = 86_400_000;
+export const IDLE = { safe: 1000, daily: 0.01, graceDays: 1, maxShare: 0.3 } as const;
+
+/**
+ * Tokens left after being away: existing costs compute. Computed when the account is next read, so it needs no background job.
+ * `since` is the end of the last match and `settled` the share already charged for this same absence.
+ */
+export function idleCost(tokens: number, since: number, now: number): number {
+  const days = Math.floor((now - since) / DAY) - IDLE.graceDays;
+  const exposed = tokens - IDLE.safe;
+  if (days <= 0 || exposed <= 0) return 0;
+  return Math.floor(exposed * Math.min(IDLE.maxShare, 1 - (1 - IDLE.daily) ** days));
+}

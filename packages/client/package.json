@@ -1,0 +1,20 @@
+{
+  "name": "@bitlets/client",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@bitlets/shared": "*",
+    "three": "^0.149.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@types/three": "^0.149.0",
+    "vite": "^8.4.6"
+  }
+}
