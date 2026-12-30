@@ -9,6 +9,7 @@ We record what is needed to balance the game, not what each person did.
 - **No personal data.** No names, account ids or addresses.
 - **People and bots apart.** Bots would drown out how people really play.
 - **Public rooms only.**
+- **Not for ever.** Days older than `TELEMETRY_DAYS`, two years unless the host chooses less, are deleted once a day.
 
 ## Tables
 

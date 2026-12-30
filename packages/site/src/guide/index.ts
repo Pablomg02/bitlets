@@ -9,14 +9,11 @@ export const GROUPS = [
 ] as const;
 export type GroupId = (typeof GROUPS)[number]['id'];
 export type ChapterId = (typeof GROUPS)[number]['chapters'][number];
-export const CHAPTERS = GROUPS.flatMap((g) => g.chapters.map((id) => ({ id: id as ChapterId, group: g.id as GroupId })));
-/** Address of a chapter inside the guide. */
-export const slug = (id: ChapterId) => (id === 'start' ? '' : id);
 /** Picture at the top of each chapter. */
 export const COVER: Record<ChapterId, string> = { start: 'start', screen: 'screen', account: 'account', friends: 'friends', bugs: 'bugs', tokens: 'tokens', machines: 'machines', upload: 'upload', weapons: 'weapons', abilities: 'abilities', fights: 'fights', pacts: 'pacts', island: '', vehicles: 'vehicles', collection: 'collection' };
 
 export interface Chapter { title: string; /** One or two sentences under the title, also used by search engines. */ lead: string; /** Describes the cover picture. */ alt: string; body(p: Parts, to: (id: ChapterId, text: string) => string): string }
 export interface GuideTexts {
-  site: { guide: string; developers: string; play: string; otherLanguage: string; menu: string; chapters: string; onThisPage: string; previous: string; next: string; skip: string; title: string; licence: string };
+  site: { guide: string; developers: string; play: string; otherLanguage: string; menu: string; chapters: string; onThisPage: string; previous: string; next: string; skip: string; title: string; licence: string; home: string; /** Title and text of the page for wrong addresses. */ lost: [string, string] };
   groups: Record<GroupId, string>; words: Words; chapters: Record<ChapterId, Chapter>;
 }

@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream';
 import { createApi } from './api/api.ts';
 import { SECURITY, json } from './api/request.ts';
 import type { Config } from './config.ts';
+import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
 import type { Accounts } from './storage/accounts.ts';
 
@@ -24,7 +25,7 @@ function takes(accepted: string, encoding: string): boolean {
 }
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now) {
-  const api = createApi(config, accounts, rooms, now);
+  const api = createApi(config, accounts, rooms, now), legal = createLegal(config);
 
   function file(req: IncomingMessage, res: ServerResponse, path: string) {
     const root = normalize(config.clientDir);
@@ -51,6 +52,8 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
     if (path === '/healthz') { json(res, 200, { ok: true, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
     if (path.startsWith('/api/')) { void api(req, res, path); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY).end(); return; }
+    const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);
+    if (page) { res.writeHead(page.status, { ...page.headers, ...SECURITY }).end(page.body); return; }
     file(req, res, path);
   };
 }

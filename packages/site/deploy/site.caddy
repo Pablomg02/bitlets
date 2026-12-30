@@ -1,0 +1,32 @@
+# The website, next to the game. SITE_DOMAIN is in bitlets.env.
+{$SITE_DOMAIN} {
+	root * /srv/site/current
+	encode zstd gzip
+	file_server
+
+	# Browsers ask every time whether a page has changed. The name of the 3D code changes with its contents, so it can be kept.
+	header ?Cache-Control "no-cache"
+	header /assets/landing/live-*.js Cache-Control "public, max-age=31536000, immutable"
+	header /assets/fonts/* Cache-Control "public, max-age=2592000"
+	header {
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# Not with handle_errors: in any site, it stops the proxy from writing down the failures of the game. And what is missing must not be
+	# remembered as missing.
+	@lost not file {path} {path}/index.html
+	handle @lost {
+		header Cache-Control "no-cache"
+		rewrite * /404.html
+		file_server {
+			status 404
+		}
+	}
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

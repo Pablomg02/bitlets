@@ -31,3 +31,6 @@
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8080
 }
+
+# Other sites that this computer serves, if there are any: one file each.
+import /etc/caddy/sites/*.caddy

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { getWorld } from '@bitlets/shared';
 import type { Config } from './config.ts';
@@ -8,23 +9,30 @@ import { Rooms } from './match/rooms.ts';
 import { Accounts } from './storage/accounts.ts';
 import { openDatabase } from './storage/database.ts';
 import { Passwords } from './storage/passwords.ts';
+import { Retention } from './storage/retention.ts';
 import { Vault, readKey } from './storage/vault.ts';
 import { Telemetry } from './telemetry/telemetry.ts';
 
-export interface RunningServer { port: number; rooms: Rooms; accounts: Accounts; telemetry: Telemetry; close(): Promise<void> }
+export interface RunningServer { port: number; rooms: Rooms; accounts: Accounts; telemetry: Telemetry; retention: Retention; close(): Promise<void> }
 
 /** What tests replace: the clock of the accounts and their limits, so they can move it (matches keep the real one), and how passwords are checked, so it is quick. */
 export interface Inside { now?: () => number; passwords?: Passwords }
 
+const DAY = 86_400_000;
+/** A script for another thread. Once built they are JavaScript, in the same folders. */
+const script = (name: string) => new URL(import.meta.url.endsWith('.ts') ? `./${name}.ts` : `./${name}.js`, import.meta.url);
+
 export async function startServer(config: Config, { now = Date.now, passwords = new Passwords() }: Inside = {}): Promise<RunningServer> {
   getWorld();
   const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)), passwords);
-  const telemetry = new Telemetry(config.dataDir, new URL(import.meta.url.endsWith('.ts') ? './telemetry/writer.ts' : './telemetry/writer.js', import.meta.url));
+  const telemetry = new Telemetry(config.dataDir, script('telemetry/writer'));
   accounts.onIdle = (n) => telemetry.flow('idle', n);
   accounts.claims.startOver();
-  // A failure here, such as a full disk, is no reason to end the matches: the next minute tries again.
-  const forget = setInterval(() => { try { accounts.claims.forgetExpired(); } catch (e) { console.error('Expired hauls of guests could not be deleted:', e); } }, 60_000).unref();
   const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms, now));
+  const retention = new Retention(db, accounts, {
+    now, days: config.inactiveDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
+    forgetTelemetry: () => telemetry.forget(new Date(now() - config.telemetryDays * DAY).toISOString().slice(0, 10)), file: join(config.dataDir, 'bitlets.sqlite'), emptier: script('storage/empty-wal'),
+  });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
 
   http.on('upgrade', (req, socket, head) => {
@@ -33,13 +41,14 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
     sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, addressOf(req, config.trustProxy), accounts.session(sessionOf(req))));
   });
   await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });
+  retention.start();
 
   let closing: Promise<void> | null = null;
   const close = async () => {
-    clearInterval(forget); rooms.close();
+    rooms.close();
     for (const ws of sockets.clients) setTimeout(() => ws.terminate(), 500).unref();
     await new Promise<void>((done) => { http.close(() => done()); http.closeAllConnections(); });
-    await telemetry.close(); db.close();
+    await retention.stop(); await telemetry.close(); db.close();
   };
-  return { port: (http.address() as AddressInfo).port, rooms, accounts, telemetry, close: () => (closing ??= close()) };
+  return { port: (http.address() as AddressInfo).port, rooms, accounts, telemetry, retention, close: () => (closing ??= close()) };
 }

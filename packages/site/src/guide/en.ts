@@ -2,7 +2,7 @@ import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const en: GuideTexts = {
-  site: { guide: 'Player guide', developers: 'Developers', play: 'Play', otherLanguage: 'Español', menu: 'Chapters', chapters: 'Chapters of the guide', onThisPage: 'On this page', previous: 'Previous', next: 'Next', skip: 'Skip to the text', title: 'Bitlets guide', licence: 'Texts and pictures under the CC BY-SA 4.0 licence.' },
+  site: { guide: 'Player guide', developers: 'Developers', play: 'Play', otherLanguage: 'Español', menu: 'Chapters', chapters: 'Chapters of the guide', onThisPage: 'On this page', previous: 'Previous', next: 'Next', skip: 'Skip to the text', title: 'Bitlets guide', licence: 'Texts and pictures under the CC BY-SA 4.0 licence.', home: 'Go to the start', lost: ['There is nothing here', 'This page does not exist, or somebody has deleted it.'] },
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
     weapon: 'Weapon', price: 'Price', free: 'Free', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
@@ -77,7 +77,7 @@ ${p.table(['', 'Guest', 'Account'], [
 <p>Your account and your tokens belong to the server you play on. If you join somebody else's tomorrow, you start from zero there.</p>
 <h2>If the connection drops</h2>
 <p>Your bit stays on the island for ${p.RESUME_SECONDS} seconds, still and defenceless. Come back in time and you carry on where you were. Otherwise you lose everything, so disconnecting is no way out of a fight.</p>
-<p>If it is the server that shuts down and you have an account, you lose nothing: what you were carrying goes straight to it.</p>
+<p>If it is the server that stops, the tokens you were carrying go straight to your account, but not the weapon. As a guest, keep the page open: you have ${p.CLAIM_MINUTES} minutes from when it comes back to create one and keep them.</p>
 <p>Next you will want to know ${to('tokens', 'what to do with saved tokens')}.</p>`,
     },
     friends: {

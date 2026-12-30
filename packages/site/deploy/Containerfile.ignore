@@ -1,0 +1,14 @@
+# Only what the website needs. Everything in packages/site/public ends up on the website.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+**/node_modules
+**/dist
+**/data
+**/.env*
+**/*.sqlite*
+**/*.key
+**/test
+**/*.test.ts

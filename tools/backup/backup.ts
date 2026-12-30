@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pipeline } from 'node:stream/promises';
 
+// Only for whoever runs this: it has everybody's accounts.
+process.umask(0o077);
 const dir = process.env.DATA_DIR || './data', copy = join(dir, 'backup.tmp');
 if (process.stdout.isTTY) { console.error('Send the copy to a file: add "> copy.sqlite" to the command'); process.exit(1); }
 

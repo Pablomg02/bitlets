@@ -7,7 +7,7 @@ import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
 import { AccountForms } from './account/index.ts';
 import { warning } from './account/notice.ts';
 import { Card } from './card.ts';
-import { choice, faceOf, h, plate, tokens } from './dom.ts';
+import { choice, faceOf, h, legal, plate, tokens } from './dom.ts';
 import { abilityIcon, weaponIcon } from './icons.ts';
 import { Inventory, protectedFor } from './inventory.ts';
 import { Wardrobe, type Player } from './wardrobe.ts';
@@ -124,7 +124,8 @@ export class Menu {
       row(x.sound, choice<number>(x.sound, levels, s.volume, (v) => this.set('volume', v))),
       row(x.music, choice<number>(x.music, levels, s.music, (v) => this.set('music', v))),
       row(x.names, choice(x.names, yes, Number(s.names), (v) => this.set('names', !!v))), row(x.shake, choice(x.shake, yes, Number(s.shake), (v) => this.set('shake', !!v))),
-      ...(this.session.info ? [h('p', { class: 'note links' }, h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source))] : [])];
+      h('p', { class: 'note' }, x.optionsKept),
+      h('p', { class: 'note links' }, legal('privacy', x.privacy), legal('terms', x.terms), legal('notice', x.legalNotice), this.session.info ? h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source) : null)];
   }
   private account(): HTMLElement[] { return this.forms.render(); }
 

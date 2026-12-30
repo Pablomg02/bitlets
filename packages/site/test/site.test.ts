@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
-import { CHAPTERS } from '../src/guide/index.ts';
-import { STYLES, TEXTS, pages } from '../src/pages.ts';
+import { BOOKS, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
 import { FONTS } from '../src/fonts.ts';
 import { LANGUAGES, relative } from '../src/site.ts';
 
-const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`)]);
+const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', 'assets/menu.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`)]);
 const all = pages(), known = new Set(all.map((p) => p.path));
 
 test('every link and picture leads somewhere', () => {
@@ -22,20 +23,37 @@ test('every link and picture leads somewhere', () => {
   }
 });
 
+test('no page has a script inside, because the security policy of the server would stop it', () => { for (const html of [...all.map((p) => p.html), lost()]) assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son\w+="/); });
+
+test('the page for wrong addresses works from anywhere', () => { for (const [, url] of lost().matchAll(/(?:href|src)="([^"]+)"/g)) { const target = url!.slice(1).replace(/\/$/, ''); assert.ok(url!.startsWith('/') && (known.has(target) || FILES.has(target)), url); } });
+
+test('the build leaves every file the pages ask for', () => {
+  const out = mkdtempSync(join(tmpdir(), 'bitlets-site-'));
+  try {
+    execFileSync(process.execPath, ['--import', 'tsx', join(import.meta.dirname, '../build.ts'), `--out=${out}`]);
+    for (const file of [...FILES, '404.html', ...all.map((p) => join(p.path, 'index.html'))]) assert.ok(existsSync(join(out, file)), file);
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
 test('the stylesheet only asks for files the build copies', () => { for (const name of ['base.css', ...STYLES]) for (const [, url] of readFileSync(join(import.meta.dirname, '../src', name), 'utf8').matchAll(/url\(([^)]+)\)/g)) assert.ok(FILES.has(`assets/${url}`), url); });
 
 test('the landing page has a picture for every stop, on wide and narrow screens', () => { for (const name of pictures) assert.ok(existsSync(join(import.meta.dirname, `../public/landing/${name}.webp`)), name); });
 
 test('both languages tell the same story', () => {
   const shape = (html: string) => ({ headings: html.match(/<h[23]/g)?.length, items: html.match(/<li/g)?.length, pictures: html.match(/<img/g)?.length, rows: html.match(/<tr/g)?.length, paragraphs: html.match(/<p/g)?.length });
-  for (const page of ['', ...CHAPTERS.map(({ id }) => (id === 'start' ? 'guide' : `guide/${id}`))]) { const [a, b] = LANGUAGES.map((l) => shape(all.find((p) => p.path === [l === 'en' ? '' : l, page].filter(Boolean).join('/'))!.html)); assert.deepEqual(a, b, page); }
+  for (const page of ['', ...Object.values(BOOKS).flatMap((b) => b.groups.flatMap((g) => g.chapters).map((id) => (id === 'start' ? b.id : `${b.id}/${id}`)))]) { const [a, b] = LANGUAGES.map((l) => shape(all.find((p) => p.path === [l === 'en' ? '' : l, page].filter(Boolean).join('/'))!.html)); assert.deepEqual(a, b, page); }
 });
 
 test('no placeholder is left in the text, and every picture is described or marked as decoration', () => {
   for (const { path, html } of all) { assert.doesNotMatch(html, /undefined|NaN|\[object|\{\w+\}(?![;}])/, path); for (const [img] of html.matchAll(/<img[^>]*>/g)) assert.match(img, / alt="/, path); }
-  for (const l of LANGUAGES) for (const [id, c] of Object.entries(TEXTS[l].chapters)) assert.ok(c.title && c.lead, `${l} ${id}`);
+  for (const l of LANGUAGES) for (const b of Object.values(BOOKS)) for (const id of b.groups.flatMap((g) => g.chapters)) { const c = b.chapter(l, id); assert.ok(c.title && c.lead, `${l} ${b.id} ${id}`); }
 });
 
 test('relative links between folders', () => {
   assert.equal(relative('guide', 'guide/bugs'), 'bugs/'); assert.equal(relative('es/guide/bugs', 'guide/bugs'), '../../../guide/bugs/'); assert.equal(relative('guide', 'guide'), './'); assert.equal(relative('guide/bugs', ''), '../../');
+});
+
+test('the image that builds the website is the one of the game', () => {
+  const from = (file: string) => /^FROM (\S+@sha256:\w+)/m.exec(readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8'))![1];
+  assert.equal(from('packages/site/deploy/Containerfile'), from('Containerfile'));
 });

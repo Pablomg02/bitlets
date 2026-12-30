@@ -7,7 +7,7 @@ import {
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
-import { newToken, readable } from '../storage/passwords.ts';
+import { readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 import { Room, summaryOf, type Player, type RoomHost } from './room.ts';
@@ -92,11 +92,10 @@ export class Rooms implements RoomHost {
     if (p.account !== null) { const unlocked = this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(unlocked.length ? { unlocked } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing.
     if (ending !== 'uploaded' || tokens < 1 || !this.config.allowSignup) return { saved: false, balance: null };
-    // Someone whose connection is down may never get a new token, and when the server stops that can be anyone: a proxy that stops with it cuts them off first. But every
-    // browser has the one to return to its match, and tries it for a while. It finds the haul too, as `join` does below. A connection only finishes once with it.
-    const claim = this.closed || !p.ws ? p.resume : newToken();
-    this.accounts.claims.keep(claim, { tokens, life: p.bit.life });
-    return { saved: false, balance: null, claim };
+    // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
+    // connection can be down for a while before anyone notices. The browser tries to return, and finds the haul, as `join` does below. Each life has its own token.
+    this.accounts.claims.keep(p.resume, { tokens, life: p.bit.life });
+    return { saved: false, balance: null, claim: p.resume };
   }
 
   /* ---------- Connections ---------- */
@@ -142,19 +141,20 @@ export class Rooms implements RoomHost {
       // The account may have been deleted since the connection was opened.
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
+      // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
+      const kept = account === null ? this.accounts.claims.find(m.resume) : null;
+      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens) };
       if (back) {
         chosen = m; seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
         const { bit, unseen } = back.player; if (!bit.gone) return;
-        // Either the life ended while nobody was connected, or another tab was looking at the final screen: then start a new one here.
-        if (unseen) { back.room.send(back.player, unseen); back.player.unseen = null; } else restart(back, m, m.entry);
+        // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
+        // last case start a new one here.
+        const end = unseen ?? haul;
+        if (end) { back.room.send(back.player, end); back.player.unseen = null; } else restart(back, m, m.entry);
         return;
       }
-      // The match of this guest ended while it was away, perhaps because the server stopped. What it carried is waiting.
-      const haul = account === null ? this.accounts.claims.find(m.resume) : null;
-      if (haul) {
-        ws.send(JSON.stringify({ t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(haul.life, haul.tokens) } satisfies ServerMessage)); ws.close(1000);
-        return;
-      }
+      // The match of this guest ended while it was away, perhaps because the server stopped.
+      if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
       const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);
       if (typeof room === 'string') { refuse(room); return; }
       const paid = entry > 0 && account !== null && this.accounts.bring(account, entry) ? entry : 0;

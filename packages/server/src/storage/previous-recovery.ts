@@ -31,6 +31,10 @@ export class PreviousRecovery {
   drop(account: number, used: string) {
     this.db.prepare('DELETE FROM previous_recovery WHERE account = ?1 AND since >= (SELECT since FROM previous_recovery WHERE account = ?1 AND hash = ?2) OR until <= ?3').run(account, used, this.now());
   }
+  /** Deletes some of the ones that no longer work, and says how many. */
+  forgetExpired(most: number): number {
+    return Number(this.db.prepare('DELETE FROM previous_recovery WHERE (account, hash) IN (SELECT account, hash FROM previous_recovery WHERE until <= ? LIMIT ?)').run(this.now(), most).changes);
+  }
   /** Only the present one, which is there after turning two-step verification on. */
   dropPresent(account: number) { this.db.prepare('DELETE FROM previous_recovery WHERE account = ? AND hash = (SELECT recovery FROM accounts WHERE id = ?)').run(account, account); }
 }

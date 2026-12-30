@@ -2,7 +2,7 @@ import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const es: GuideTexts = {
-  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia CC BY-SA 4.0.' },
+  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia CC BY-SA 4.0.', home: 'Ir al inicio', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
   groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
@@ -77,7 +77,7 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>Tu cuenta y tus tokens son del servidor en el que juegas. Si mañana entras en el de otra persona, allí empiezas de cero.</p>
 <h2>Si se corta la conexión</h2>
 <p>Tu bit se queda en la isla ${p.RESUME_SECONDS} segundos, quieto y sin defenderse. Si vuelves antes, sigues donde estabas. Si no, lo pierdes todo, así que desconectarse no sirve para escapar de una pelea.</p>
-<p>Si es el servidor el que se apaga y tienes cuenta, no pierdes nada: lo que llevabas va directo a ella.</p>
+<p>Si quien para es el servidor, los tokens que llevabas van directos a tu cuenta, pero el arma no. Si juegas como invitado, no cierres la página: tienes ${p.CLAIM_MINUTES} minutos desde que vuelva para crear una y quedártelos.</p>
 <p>Lo siguiente que querrás saber es ${to('tokens', 'qué hacer con los tokens guardados')}.</p>`,
     },
     friends: {

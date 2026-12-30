@@ -42,6 +42,8 @@ async function play(o: { resume?: string; cookie?: string; room?: string } = {})
 }
 /** Carries that much, after an eventful life. */
 const rich = (p: Awaited<ReturnType<typeof play>>, tokens: number) => { p.bit!.tokens = tokens; Object.assign(p.bit!.life, { seconds: 60, kills: 3, metres: 120.5, pacts: 1, bugs: { daemon: 2 }, weapons: { raygun: { seconds: 50, kills: 3, deaths: 0 } } }); p.bit!.life.held.add('raygun:mint'); return p; };
+/** Waits for the life to end, whoever gets to know. */
+const ended = async (p: Awaited<ReturnType<typeof play>>) => { for (let i = 0; i < 1000 && !p.bit!.gone; i++) await sleep(10); assert.ok(p.bit!.gone); };
 const upload = async (p: Awaited<ReturnType<typeof play>>) => { p.send({ t: 'upload' }); for (let i = 0; i < 100 && !p.bit!.upload; i++) await sleep(10); p.bit!.upload!.done = p.bit!.upload!.total; };
 
 test('a guest who is playing when the server stops is told so, and keeps everything once it is back', async () => {
@@ -61,8 +63,25 @@ test('a guest whose connection fell before the server did finds the haul on the 
   assert.equal((await signUp(end.claim)).body.profile.tokens, 90); assert.ok((await play({ resume: p.welcome!.resume })).welcome, 'afterwards it is one more guest');
 });
 
+test('an upload that ends when the connection is dead and nobody has noticed is not lost', async () => {
+  // The end of the match is sent, and nobody gets it. The guest comes back after the server finds out.
+  const p = rich(await play(), 40); await upload(p); await ended(p); await p.drop(); const back = await play({ resume: p.welcome!.resume }), { claim, summary } = await back.wait('end');
+  assert.deepEqual([back.welcome, summary.tokens], [undefined, 40]); assert.equal((await signUp(claim)).body.profile.tokens, 40);
+  // Or before, as when a phone changes networks. From that final screen it can play again.
+  const q = rich(await play(), 50); await upload(q); await ended(q); const again = await play({ resume: q.welcome!.resume }), end = await again.wait('end'); assert.ok(again.welcome); assert.equal(end.summary.tokens, 50); assert.equal(again.bit!.gone, true);
+  again.send({ t: 'again', entry: 0 }); await again.wait('resume'); assert.equal(again.bit!.gone, false); assert.equal((await signUp(end.claim)).body.profile.tokens, 50);
+});
+
+test('two uploads in the same connection are two hauls, and each life is found with its own token', async () => {
+  const p = rich(await play(), 40); await upload(p); const first = await p.wait('end'); p.send({ t: 'again', entry: 0 }); const { resume } = await p.wait('resume'); assert.notEqual(resume, first.claim); p.log.length = 0;
+  rich(p, 60); await upload(p); await ended(p); await p.drop(); const second = await (await play({ resume })).wait('end'); assert.equal(second.summary.tokens, 60);
+  assert.deepEqual([(await signUp(first.claim)).body.profile.tokens, (await signUp(second.claim)).body.profile.tokens], [40, 60]);
+  // While the second life goes on, its token leads to it and not to the haul of the first.
+  const q = rich(await play(), 70); await upload(q); await q.wait('end'); q.send({ t: 'again', entry: 0 }); const now = (await q.wait('resume')).resume; await q.drop(); assert.equal((await play({ resume: now })).welcome?.id, q.welcome!.id);
+});
+
 test('an upload that ends while the guest is away survives a restart too', async () => {
-  const p = rich(await play(), 40); await upload(p); p.ws.terminate(); await p.closed; for (let i = 0; i < 100 && !p.bit!.gone; i++) await sleep(10);
+  const p = rich(await play(), 40); await upload(p); p.ws.terminate(); await p.closed; await ended(p);
   await stop(); await start(); assert.equal((await signUp((await (await play({ resume: p.welcome!.resume })).wait('end')).claim)).body.profile.tokens, 40);
 });
 
@@ -106,9 +125,9 @@ test('nothing is kept when there is nobody to give it to or nothing to give', as
 
 test('a database from version 2 keeps everything', async () => {
   const a = await signUp(); server!.accounts.record(1, { life: { seconds: 60, kills: 3, brought: 0, metres: 100, pacts: 1, sold: 0, bugs: { daemon: 2 }, weapons: { raygun: { seconds: 60, kills: 3, deaths: 1 } }, held: new Set(['raygun:mint']) }, ending: 'uploaded', tokens: 90 }); await stop();
-  const tables = () => Object.fromEntries(rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'claims'").map((t) => [t.name, rows(`SELECT * FROM ${t.name}`)])), old = new DatabaseSync(join(dir, 'bitlets.sqlite'));
-  // Version 3 only added this table.
-  old.exec('DROP TABLE claims; PRAGMA user_version = 2'); old.close(); const before = tables(); assert.ok(before.accounts!.length && before.sessions!.length && before.weapon_stats!.length && before.totals!.length && before.collection!.length);
-  openDatabase(dir).close(); assert.deepEqual(tables(), before); assert.equal(rows('PRAGMA user_version')[0]!.user_version, 3); await start();
+  const tables = () => Object.fromEntries(rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('claims', 'inactive_periods', 'retention_job')").map((t) => [t.name, rows(`SELECT * FROM ${t.name}`)])), old = new DatabaseSync(join(dir, 'bitlets.sqlite'));
+  // Version 3 only added this table. The rest is from version 4.
+  old.exec('DROP TABLE claims; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP INDEX reserved_names_by_end; DROP INDEX previous_recovery_by_end; DROP INDEX protected_by_end; DROP INDEX two_factor_by_request; PRAGMA user_version = 2'); old.close(); const before = tables(); assert.ok(before.accounts!.length && before.sessions!.length && before.weapon_stats!.length && before.totals!.length && before.collection!.length);
+  openDatabase(dir).close(); assert.deepEqual(tables(), before); assert.equal(rows('PRAGMA user_version')[0]!.user_version, 4); await start();
   const me = await (await fetch(`http://localhost:${server!.port}/api/me`, { headers: { cookie: a.cookie } })).json() as any; assert.deepEqual([me.tokens, me.totals.kills], [90, 3]);
 });

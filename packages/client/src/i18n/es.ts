@@ -11,12 +11,12 @@ export const es: Texts = {
   protectedDays: 'protegida, quedan {n} días', protectedDay: 'protegida, último día',
   shape: 'Cuerpo', color: 'Color', eyes: 'Ojos', hat: 'Skin', close: 'Cerrar', back: 'Volver',
   camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', quality: 'Calidad de imagen', qualities: { auto: 'Auto', high: 'Alta', medium: 'Media', low: 'Baja' }, sound: 'Sonido', music: 'Música', soundLow: 'Bajo', soundMedium: 'Medio', soundHigh: 'Alto', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
-  privacy: 'Privacidad', source: 'Código fuente',
+  privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
 
   signIn: 'Iniciar sesión', signUp: 'Crear cuenta', password: 'Contraseña', copy: 'Copiar',
   account: {
     signOut: 'Cerrar sesión', noAccount: 'No tengo cuenta', haveAccount: 'Ya tengo cuenta', forgot: 'He olvidado la contraseña',
-    why: 'Guarda tus tokens, estadísticas y colección. Como invitado lo pierdes todo al salir. No hace falta correo.', unused: 'Si pasas {time} sin usar la cuenta, se borra.', claimTitle: 'Quédate tus {n} tokens',
+    why: 'Guarda tus tokens, estadísticas y colección. Como invitado lo pierdes todo al salir. No hace falta correo.', unused: 'Si pasas {time} sin usar la cuenta, se borra.', age: 'Hay que tener al menos {n} años, o el permiso de tu madre, tu padre o tu tutor.', accept: 'Al crear la cuenta aceptas las {terms}.', keptBy: 'Tus datos los guarda {operator} solo para el juego. Puedes descargarlos o borrarlos cuando quieras.', keptHere: 'Tus datos se guardan solo para el juego. Puedes descargarlos o borrarlos cuando quieras.', claimTitle: 'Quédate tus {n} tokens',
     claimLate: 'Tus {n} tokens han esperado {m} minutos a que tuvieras cuenta y ya no están.',
     passwordHelp: 'Al menos 10 caracteres', newPassword: 'Contraseña nueva', show: 'Ver', hide: 'Ocultar',
     appCode: 'Código de la aplicación', backupCode: 'Código de reserva', backupCodes: 'Códigos de reserva', useBackup: 'Usar uno de reserva', useApp: 'Usar la aplicación',
