@@ -43,7 +43,7 @@ npm run dev
 | `packages/shared` | Island, simulation, balance data and network protocol. Runs on both sides |
 | `packages/server` | Rooms, bots, accounts, storage and match telemetry |
 | `packages/client` | Rendering, input, menus and translations (English and Spanish) |
-| `docs` | [Design](docs/design.md), [architecture](docs/architecture.md) and [telemetry](docs/telemetry.md) |
+| `docs` | [Design](docs/design.md), [architecture](docs/architecture.md), [telemetry](docs/telemetry.md) and [privacy](docs/privacy.md) for hosts |
 
 ## Take part
 

@@ -1,8 +1,9 @@
 import { resolve } from 'node:path';
 import { MIN_KEY } from './storage/vault.ts';
 
+export const REPOSITORY = 'https://github.com/Pablomg02/bitlets';
 /** Two years, the longest anything is kept, and what a server does unless its host chooses less. */
-const MOST_DAYS = 730;
+export const MOST_DAYS = 730;
 /** Longer than an open session lasts, and more than what is left of 730 when a digit goes missing. */
 const LEAST_INACTIVE_DAYS = 90;
 /** What the balance report looks at. */
@@ -19,6 +20,9 @@ export interface Config {
   inactiveDays: number; telemetryDays: number;
   /** Who is responsible for this server and how to reach them, or an empty text. It is text, not HTML: escape it before showing it. */
   operatorName: string; operatorContact: string;
+  /** The rest of what the pages at /legal say. An empty text or null means that the host has not said it, and the pages do not hide it. */
+  operatorDetails: string; hostingProvider: string; serverCountry: string;
+  backupDays: number | null; logDays: number | null; minimumAge: number;
 }
 
 const number = (v: string | undefined, fallback: number, lo: number, hi: number) => {
@@ -27,15 +31,20 @@ const number = (v: string | undefined, fallback: number, lo: number, hi: number)
   if (!Number.isInteger(n) || n < lo || n > hi) throw new Error(`Expected a whole number from ${lo} to ${hi}, got "${v}"`);
   return n;
 };
+const daysIfSaid = (v: string | undefined) => (v === undefined || v === '' ? null : number(v, 0, 0, 3650));
+const country = (v = '') => {
+  const code = v.trim().toUpperCase(); if (code && !/^[A-Z]{2}$/.test(code)) throw new Error(`Expected a country in two letters, such as ES, got "${v}"`);
+  return code;
+};
 const days = (env: NodeJS.ProcessEnv, name: string, least: number) => {
   const v = env[name] || String(MOST_DAYS), n = Number(v);
   if (!Number.isInteger(n) || n < least || n > MOST_DAYS) throw new Error(`${name} has to be a whole number of days from ${least} to ${MOST_DAYS}, not "${v}"`);
   return n;
 };
 /** One line of text. If it is too long it is refused, because half an address is worse than none. */
-const line = (env: NodeJS.ProcessEnv, name: string) => {
+const line = (env: NodeJS.ProcessEnv, name: string, most = MOST_TEXT) => {
   const v = (env[name] ?? '').replace(/[\p{Cc}\p{Z}]+/gu, ' ').trim(), { length } = [...v];
-  if (length > MOST_TEXT) throw new Error(`${name} can have ${MOST_TEXT} characters at most, and it has ${length}`);
+  if (length > most) throw new Error(`${name} can have ${most} characters at most, and it has ${length}`);
   return v;
 };
 const flag = (v: string | undefined, fallback: boolean) => (v === undefined || v === '' ? fallback : /^(1|true|yes|on)$/i.test(v));
@@ -50,10 +59,12 @@ export function readConfig(env: NodeJS.ProcessEnv, clientDir: string): Config {
     port: number(env.PORT, 8080, 0, 65535), dataDir: resolve(env.DATA_DIR || './data'), serverName: (env.SERVER_NAME || 'Bitlets').slice(0, 40),
     roomSize: number(env.ROOM_SIZE, 40, 2, 100), maxRooms: number(env.MAX_ROOMS, 8, 1, 200), maxPerAddress: number(env.MAX_PER_ADDRESS, 12, 1, 100_000), signupsPerHour: number(env.SIGNUPS_PER_HOUR, 5, 1, 100_000),
     allowPrivateRooms: flag(env.ALLOW_PRIVATE_ROOMS, true), allowSignup: flag(env.ALLOW_SIGNUP, true), trustProxy: flag(env.TRUST_PROXY, false),
-    sourceUrl: /^https?:\/\//.test(env.SOURCE_URL ?? '') ? env.SOURCE_URL! : 'https://github.com/Pablomg02/bitlets', clientDir,
+    sourceUrl: /^https?:\/\//.test(env.SOURCE_URL ?? '') ? env.SOURCE_URL! : REPOSITORY, clientDir,
     secretKey: secret(env.SECRET_KEY),
     inactiveDays: days(env, 'INACTIVE_ACCOUNT_DAYS', LEAST_INACTIVE_DAYS), telemetryDays: days(env, 'TELEMETRY_DAYS', LEAST_TELEMETRY_DAYS),
     operatorName: line(env, 'OPERATOR_NAME'), operatorContact: line(env, 'OPERATOR_CONTACT'),
+    operatorDetails: line(env, 'OPERATOR_DETAILS', 2 * MOST_TEXT), hostingProvider: line(env, 'HOSTING_PROVIDER'), serverCountry: country(env.SERVER_COUNTRY),
+    backupDays: daysIfSaid(env.BACKUP_DAYS), logDays: daysIfSaid(env.LOG_DAYS), minimumAge: number(env.MINIMUM_AGE, 14, 13, 18),
   };
 }
 

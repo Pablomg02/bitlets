@@ -186,6 +186,8 @@ last: a refused request never costs one.
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 
+- The pages at `/legal` are the exception: they need the settings of the server and no JavaScript, so the server writes them
+  (`packages/server/src/legal`), texts included. The build of the client only gives them `src/legal.css`.
 - The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
   (`src/render/view.ts`), the bots behind the menu come out once it is prepared, and portraits load when a sheet asks for one
   (`src/render/studio.ts`).
@@ -245,6 +247,12 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `INACTIVE_ACCOUNT_DAYS` | `730` | Days without use after which an account is deleted, from 90 to 730. [What happens when you shorten it](#how-long-things-are-kept) |
 | `TELEMETRY_DAYS` | `730` | Days that the match counters are kept, from 30 to 730 |
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | none | Who is responsible for the server and how to reach them, in 200 characters each. Without them the server warns when it starts, unless nobody can sign up |
+| `OPERATOR_DETAILS` | not said | Anything else the law asks of them, such as a tax number and an address |
+| `HOSTING_PROVIDER`, `SERVER_COUNTRY` | not said | Who rents out the machine, and its country in two letters |
+| `BACKUP_DAYS`, `LOG_DAYS` | not said | Days that backups, and logs with addresses, are kept. `0` means that there are none |
+| `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
+
+From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say. [Privacy](privacy.md) explains each one.
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.
