@@ -87,4 +87,7 @@ test('bots know how to use what they find, and step out of the red circles', () 
   assert.equal(used('repair', 3000, { hp: 30 }), 1); assert.equal(used('blades', 90), 1); assert.equal(used('meteors', 300), 1); assert.equal(used('helper', 250), 1);
   const sim = new Sim({ seed: 5, bugs: false }), b = at(sim.spawn({ name: 'b', bot: 'normal' }), 2820), by = at(sim.spawn({ name: 'by' }), 4400);
   run(sim, 0.5); sim.meteors.push({ x: b.x, y: b.y, wait: 0, left: 0.9, r: 62, by, friends: [], off: false }); run(sim, 1.2); assert.equal(b.hp, 100);
+  // Also an ally that waits next to its boss.
+  const boss = at(sim.spawn({ name: 'boss' }), b.x, { y: b.y }); boss.bombs = 1; sim.offerPact(boss, b); assert.equal(b.boss, boss); run(sim, 3);
+  sim.meteors.push({ x: b.x, y: b.y, wait: 0, left: 0.9, r: 62, by, friends: [], off: false }); run(sim, 1.2); assert.equal(b.hp, 100);
 });

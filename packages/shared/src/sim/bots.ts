@@ -225,7 +225,7 @@ function shop(sim: Sim, b: Bit, brain: Brain) {
 function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   const { rng } = sim, { skill } = brain, t = brain.target && !brain.target.gone && !hidden(brain.target) ? brain.target : null;
   const turn = (to: number, k: number) => { b.a += angleTo(b.a, to) * Math.min(1, k * dt); return Math.abs(angleTo(b.a, to)); };
-  let dir: number, speed = skill.pace;
+  const aside = sidestep(sim, b, brain); let dir: number, speed = skill.pace;
   b.firing = false;
   // The hand is never still, and it corrects itself little by little.
   brain.slip += -brain.slip * dt * 3 + skill.aim * Math.sqrt(6 * dt) * (rng.next() + rng.next() + rng.next() - 1.5) * 2;
@@ -252,12 +252,12 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     if (b.boss && !brain.detour) {
       x = b.boss.x + Math.cos(b.id * 1.9) * 95; y = b.boss.y + Math.sin(b.id * 1.9) * 95;
       const d = Math.hypot(x - b.x, y - b.y);
-      if (d < 34) { b.mx = b.my = 0; turn(b.boss.a, 3); return; }
+      if (d < 34 && aside === null) { b.mx = b.my = 0; turn(b.boss.a, 3); return; }
       speed = d > 260 ? 1 : 0.9;
     }
     dir = Math.atan2(y - b.y, x - b.x); turn(dir, 5);
   }
-  const aside = sidestep(sim, b, brain); if (aside !== null) { dir = aside; speed = 1; if (b.dash <= 0 && rng.chance(skill.craft * dt * 20)) { const i = slotOf(b, 'dash'); if (i !== null) { b.mx = Math.cos(dir); b.my = Math.sin(dir); sim.ability(b, i); } } }
+  if (aside !== null) { dir = aside; speed = 1; if (b.dash <= 0 && rng.chance(skill.craft * dt * 20)) { const i = slotOf(b, 'dash'); if (i !== null) { b.mx = Math.cos(dir); b.my = Math.sin(dir); sim.ability(b, i); } } }
   // Stuck against something: go round it by the other side.
   if ((brain.markFor -= dt) <= 0) { if (gap(b, { x: brain.markX, y: brain.markY }) < 30 && (!t || gap(b, t) > 200)) { brain.side = brain.side === 1 ? -1 : 1; if (brain.detour) { brain.detour = null; brain.shy = 10; } roam(sim, b, brain); } brain.markX = b.x; brain.markY = b.y; brain.markFor = 1; }
   dir = steer(sim, b, dir, brain.side);
