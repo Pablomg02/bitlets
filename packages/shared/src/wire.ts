@@ -15,6 +15,8 @@ import type { BitInfo, BitRow, BugRow, FxEvent, LootRow, Self, Snapshot, UseHint
 type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4 } as const;
+/** How many numbers each kind of row has, ids included. */
+const COLUMNS = { me: 30, bits: 12, bugs: 8, vehicles: 8, loot: 6, top: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const USES = ['take', 'ride', 'dismount', 'pact', 'accept', 'machine'] as const satisfies UseHint['k'][];
@@ -63,47 +65,59 @@ function uint(n: number) {
   bytes[at++] = n;
 }
 const int = (n: number) => uint((n << 1) ^ (n >> 31));
-/** A mask with the columns that changed, then how much each one did. */
-function difference(old: Row | undefined, row: Row, first: number) {
-  let mask = 0; for (let i = first; i < row.length; i++) if (row[i] !== (old ? old[i] : 0)) mask |= 1 << (i - first);
-  uint(mask);
-  for (let i = first; i < row.length; i++) if (mask & (1 << (i - first))) int(row[i] - (old ? old[i] : 0));
+/** Which columns of a row are not as they were, as one bit each. The old row is part of a bigger block. */
+function changed(row: Row, first: number, old: Int32Array, from: number): number {
+  let mask = 0; for (let c = first; c < row.length; c++) if (row[c] !== old[from + c]) mask |= 1 << (c - first);
+  return mask;
 }
-const equal = (a: Row, b: Row) => { for (let i = 1; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+/** Those columns, and how much each one changed. */
+function difference(mask: number, row: Row, first: number, old: Int32Array, from: number) {
+  uint(mask); for (let c = first; c < row.length; c++) if (mask & (1 << (c - first))) int(row[c] - old[from + c]);
+}
+const NEW = new Int32Array(32);
 
-/** Writes the snapshots of one connection. */
+/**
+ * Writes the snapshots of one connection. What was sent last is kept as numbers in blocks that live as long as the connection. Keeping
+ * the rows themselves is simpler, but thousands of small arrays that live for one snapshot double the work of the garbage collector.
+ */
 export class SnapshotWriter {
-  private head: Row = [0, 0, 0];
-  private me: Row | undefined;
-  private top: Row[] = [];
-  private tables: (readonly Row[])[] = [[], [], [], []];
+  private head = new Int32Array(3);
+  private me = new Int32Array(COLUMNS.me);
+  private top: Int32Array[] = [];
+  private tables = [COLUMNS.bits, COLUMNS.bugs, COLUMNS.vehicles, COLUMNS.loot].map((width) => ({ width, length: 0, rows: new Int32Array(width * 16), next: new Int32Array(width * 16) }));
 
   write(s: Snapshot): Uint8Array {
     start = at;
     uint((s.me ? HAS.me : 0) | (s.info ? HAS.info : 0) | (s.top ? HAS.top : 0));
-    const head = [s.n, s.ack, to(s.day, 1000)]; difference(this.head, head, 0); this.head = head;
-    if (s.me) { const me = selfRow(s.me); difference(this.me, me, 0); this.me = me; }
+    this.single(this.head, [s.n, s.ack, to(s.day, 1000)]);
+    if (s.me) this.single(this.me, selfRow(s.me));
     if (s.info) { const text = JSON.stringify(s.info); uint(text.length); for (let i = 0; i < text.length; i++) uint(text.charCodeAt(i)); }
     this.table(0, s.bits); this.table(1, s.bugs); this.table(2, s.vehicles); this.table(3, s.loot);
     uint(s.fx.length); for (const e of s.fx) { uint(FX_KINDS.indexOf(e.k)); for (const c of FX[e.k]) int(fxNumber(c, (e as unknown as Record<string, unknown>)[c])); }
     // Names are not repeated: they come in `info`.
-    if (s.top) { uint(s.rank ?? 0); uint(s.top.length); s.top.forEach(([id, , tokens, x, y], i) => { const row = [id, tokens, x, y]; difference(this.top[i], row, 0); this.top[i] = row; }); }
+    if (s.top) { uint(s.rank ?? 0); uint(s.top.length); s.top.forEach(([id, , tokens, x, y], i) => this.single((this.top[i] ??= new Int32Array(COLUMNS.top)), [id, tokens, x, y])); }
     return bytes.subarray(start, at);
   }
+
+  private single(old: Int32Array, row: Row) { difference(changed(row, 0, old, 0), row, 0, old, 0); old.set(row); }
 
   /**
    * What is new or changed, as its id and the difference. No difference at all means that it is gone. A zero instead of an id ends the
    * list. Both the old rows and the new ones are in order of id, so they are compared side by side.
    */
   private table(kind: number, rows: readonly Row[]) {
-    const old = this.tables[kind]; let i = 0, last = 0;
-    const gone = (until: number) => { for (; i < old.length && old[i][0] < until; i++) { int(old[i][0] - last); last = old[i][0]; uint(0); } };
+    const t = this.tables[kind], { width, length, rows: old } = t; let i = 0, last = 0, end = 0;
+    if (rows.length * width > t.next.length) t.next = new Int32Array(rows.length * width * 2);
+    const gone = (until: number) => { for (; i < length && old[i] < until; i += width) { int(old[i] - last); last = old[i]; uint(0); } };
     for (const row of rows) {
       const id = row[0]; gone(id);
-      const before = i < old.length && old[i][0] === id ? old[i++] : undefined; if (before && equal(before, row)) continue;
-      int(id - last); last = id; difference(before, row, 1);
+      const known = i < length && old[i] === id, base = known ? old : NEW, from = known ? i : 0, mask = changed(row, 1, base, from);
+      if (mask || !known) { int(id - last); last = id; difference(mask, row, 1, base, from); }
+      for (let c = 0; c < width; c++) t.next[end++] = row[c];
+      if (known) i += width;
     }
-    gone(Infinity); int(0); this.tables[kind] = rows;
+    gone(Infinity); int(0);
+    t.rows = t.next; t.next = old; t.length = end;
   }
 }
 
@@ -121,9 +135,9 @@ export class SnapshotReader {
     this.bytes = bytes; this.at = 0;
     const has = this.uint(); this.head = this.difference(this.head, 3, 0);
     const [n, ack, day] = this.head as [number, number, number]; let info: BitInfo[] | undefined;
-    if (has & HAS.me) this.me = this.difference(this.me, 30, 0);
+    if (has & HAS.me) this.me = this.difference(this.me, COLUMNS.me, 0);
     if (has & HAS.info) { let text = ''; for (let left = this.uint(); left > 0; left--) text += String.fromCharCode(this.uint()); info = JSON.parse(text) as BitInfo[]; for (const i of info) this.names.set(i.id, i.name); }
-    const bits = this.table(0, 12) as unknown as BitRow[], bugs = this.table(1, 8) as unknown as BugRow[], vehicles = this.table(2, 8) as unknown as VehicleRow[], loot = this.table(3, 6) as unknown as LootRow[], fx: FxEvent[] = [];
+    const bits = this.table(0, COLUMNS.bits) as unknown as BitRow[], bugs = this.table(1, COLUMNS.bugs) as unknown as BugRow[], vehicles = this.table(2, COLUMNS.vehicles) as unknown as VehicleRow[], loot = this.table(3, COLUMNS.loot) as unknown as LootRow[], fx: FxEvent[] = [];
     for (let left = this.uint(); left > 0; left--) {
       const k = FX_KINDS[this.uint()]; if (!k) throw new RangeError('Unknown effect');
       const e: Record<string, unknown> = { k }; for (const c of FX[k]) { const v = fxValue(c, this.int()); if (v !== undefined) e[c] = v; } fx.push(e as unknown as FxEvent);
@@ -131,7 +145,7 @@ export class SnapshotReader {
     const s: Snapshot = { t: 's', n, ack, day: day / 1000, me: has & HAS.me ? selfOfRow(this.me!) : null, ...(info ? { info } : {}), bits, bugs, vehicles, loot, fx };
     if (has & HAS.top) {
       s.rank = this.uint(); s.top = [];
-      for (let i = 0, count = this.uint(); i < count; i++) { const row = (this.top[i] = this.difference(this.top[i], 4, 0)); s.top.push([row[0], this.names.get(row[0]) ?? '', row[1], row[2], row[3]]); }
+      for (let i = 0, count = this.uint(); i < count; i++) { const row = (this.top[i] = this.difference(this.top[i], COLUMNS.top, 0)); s.top.push([row[0], this.names.get(row[0]) ?? '', row[1], row[2], row[3]]); }
     }
     return s;
   }
