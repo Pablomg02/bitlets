@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 7;
+export const BALANCE_VERSION = 8;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -26,12 +26,14 @@ export interface Weapon {
   pellets?: number;
   /** A good distance to show it from. Bots work out their own: see sim/tactics.ts. */
   prefer: number;
-  /** Price in the hardware machine. Base weapons have none. */
+  /** What it is worth, and what it costs if a machine sells it. Base weapons have none. */
   price?: number;
   /** The class of its bullets. Without one it never runs out. */
   ammo?: AmmoId;
   /** Bullets that fit in it, and seconds to reload it. */
   magazine?: number; reload?: number;
+  /** A thin line shows everybody where it aims. It is there for this many seconds before it can shoot: after taking it in the hands and after reloading. */
+  sight?: number;
 }
 
 /** Bullets are shared by every weapon of a class. `max` is what a bit can carry outside the magazine and `pack` what a bug drops; the machine sells two packs for `price`. */
@@ -40,6 +42,7 @@ export const AMMO = {
   shotgun: { max: 20, pack: 5, price: 15 },
   rifle: { max: 120, pack: 30, price: 25 },
   energy: { max: 15, pack: 5, price: 40 },
+  sniper: { max: 16, pack: 4, price: 30 },
 } as const;
 export type AmmoId = keyof typeof AMMO;
 export const AMMO_IDS = Object.keys(AMMO) as AmmoId[];
@@ -58,6 +61,7 @@ export const WEAPONS = {
   rifle: { damage: 8, cooldown: 0.1, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, ammo: 'rifle', magazine: 30, reload: 1.8, price: 180 },
   raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, ammo: 'energy', magazine: 5, reload: 2.4, price: 320 },
   katana: { damage: 50, cooldown: 1.05, range: 90, weight: 1.03, tier: 0, kind: 'melee', prefer: 60 },
+  sniper: { damage: 75, cooldown: 1.5, range: 720, weight: 0.7, tier: 3, kind: 'bullet', speed: 1500, spread: 0, prefer: 480, ammo: 'sniper', magazine: 4, reload: 2.6, sight: 0.6, price: 320 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
@@ -140,12 +144,14 @@ export const MACHINES = {
   hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb', 'ammo'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type MachineId = keyof typeof MACHINES;
+/** Whether a machine has it. The rest is only found on the island or won. */
+export const isSold = (item: ItemId) => Object.values(MACHINES).some((stock) => (stock as readonly ItemId[]).includes(item));
 
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6 },
-  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1 },
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, sniper: 0 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, sniper: 0 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, sniper: 0.4 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, sniper: 0.4 },
 } as const;
 export type BugId = keyof typeof BUGS;
 

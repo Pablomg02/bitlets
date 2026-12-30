@@ -35,6 +35,11 @@ export const isArmed = (g: Gunner, w: Held) => { const kind = ammoOf(w.id); retu
 /** What is carried weighs. On the back, less. */
 export const weightOf = (hand: WeaponId, back: WeaponId | null) => WEAPONS[hand].weight - (back ? Math.max(0, 1 - WEAPONS[back].weight) * BACK_WEIGHT : 0);
 
+/** Whether the line that shows where it aims can be seen. */
+export const isAiming = (g: Gunner) => (WEAPONS[g.weapon.id] as Weapon).sight !== undefined && loadedOf(g.weapon) > 0 && g.reload <= 0;
+/** Nobody shoots with one of those before the line has been in sight for a while. */
+export function takeAim(g: Gunner) { g.fireWait = Math.max(g.fireWait, (WEAPONS[g.weapon.id] as Weapon).sight ?? 0); }
+
 /** At least the bullets that come with a weapon. More are kept. */
 export function supply(g: Gunner, id: WeaponId) { const kind = ammoOf(id); if (kind) g.ammo[kind] = Math.max(g.ammo[kind], magazineOf(id) * START_MAGAZINES); }
 /** Adds what fits and returns what does not. */
@@ -48,14 +53,14 @@ export function startReload(g: Gunner): boolean {
 export function swap(g: Gunner): boolean {
   const next = backOf(g); if (!next) return false;
   if (g.weapon !== g.base) g.found = g.weapon;
-  g.weapon = next; g.reload = 0; g.fireWait = Math.max(g.fireWait, SWAP_SECONDS); return true;
+  g.weapon = next; g.reload = 0; g.fireWait = Math.max(g.fireWait, SWAP_SECONDS); takeAim(g); return true;
 }
 export function stepGun(g: Gunner, dt: number) {
   g.fireWait = Math.max(-1, g.fireWait - dt);
   if (g.reload <= 0 || (g.reload -= dt) > READY) return;
   g.reload = 0; const kind = ammoOf(g.weapon.id); if (!kind) return;
   const n = Math.min(magazineOf(g.weapon.id) - loadedOf(g.weapon), g.ammo[kind]);
-  g.weapon.loaded = loadedOf(g.weapon) + n; g.ammo[kind] -= n;
+  g.weapon.loaded = loadedOf(g.weapon) + n; g.ammo[kind] -= n; takeAim(g);
 }
 
 export type Pull = 'shot' | 'shove' | 'reload' | null;

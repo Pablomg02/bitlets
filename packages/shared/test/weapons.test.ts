@@ -78,7 +78,7 @@ test('bullets are picked up only while they fit, and what does not stays on the 
 });
 
 test('whoever is deleted drops half of its bullets, and a vest destroys them', () => {
-  const { sim, me, put } = alone(), foe = put(2900); foe.ammo = { pistol: 9, shotgun: 0, rifle: 30, energy: 1 }; sim.hurt(foe, 500, me);
+  const { sim, me, put } = alone(), foe = put(2900); foe.ammo = { pistol: 9, shotgun: 0, rifle: 30, energy: 1, sniper: 0 }; sim.hurt(foe, 500, me);
   assert.deepEqual(sim.loot.flatMap((l) => (l.kind === 'ammo' ? [[l.ammo, l.value]] : [])), [['pistol', 4], ['rifle', 15]]);
 });
 
@@ -92,7 +92,7 @@ test('the machine sells bullets for the weapon that needs them', () => {
 
 test('a new life starts with full magazines and nothing from the one before', () => {
   const { sim, me } = alone(); for (const id of AMMO_IDS) me.ammo[id] = AMMO[id].max; me.weapon.loaded = 0; sim.forfeit(me); sim.place(me, 0);
-  assert.deepEqual([loadedOf(me.weapon), me.ammo, foundOf(me)], [magazineOf('pistol'), { pistol: 24, shotgun: 0, rifle: 0, energy: 0 }, null]);
+  assert.deepEqual([loadedOf(me.weapon), me.ammo, foundOf(me)], [magazineOf('pistol'), { pistol: 24, shotgun: 0, rifle: 0, energy: 0, sniper: 0 }, null]);
 });
 
 test('nobody hears a cloaked bit reload: it would say where it is', () => {

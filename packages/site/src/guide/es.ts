@@ -5,7 +5,7 @@ export const es: GuideTexts = {
   site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia CC BY-SA 4.0.', home: 'Ir al inicio', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
   groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
   words: {
-    weapon: 'Arma', price: 'Precio', free: 'Gratis', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
+    weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', patchesHere: 'Máquina de Parches', hardwareHere: 'Máquina de Hardware', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
     bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso' },
   },
@@ -112,11 +112,11 @@ ${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al a
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. De vez en cuando, también un ${p.t.weapon.sniper.toLowerCase()}.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
-<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas el fusil o el rayo.</p>
-<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas el fusil, el rayo o el francotirador.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, su propio ${p.t.weapon.raygun.toLowerCase()} y, de vez en cuando, un ${p.t.weapon.sniper.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
@@ -176,7 +176,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Armas', lead: 'Hay seis. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
+      title: 'Armas', lead: 'Hay siete. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
       body: (p, to) => `
 ${p.weapons()}
 <p>Todos los bits tienen ${p.facts.health} de vida, y el cuerpo que elijas no cambia nada. El alcance de la escopeta engaña: los perdigones se abren, y de lejos solo te dará alguno.</p>
@@ -192,7 +192,11 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.shotgun}:</strong> la mejor compra barata. Úsala pegado a alguien o al doblar una esquina.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
+<li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} disparos desde más lejos que nadie. De cerca no sirve y es la que más pesa: si te alcanzan, cambia al arma básica.</li>
 </ul>
+<h2>La línea del francotirador</h2>
+<p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
+<p>No lo vende ninguna máquina. ${to('bugs', 'El Cortafuegos y El Ganso')} sueltan uno de vez en cuando, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>Balas</h2>
 <p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto.</p>
 ${p.magazines()}

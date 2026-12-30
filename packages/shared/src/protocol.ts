@@ -8,7 +8,7 @@ import type { Reward, TimedId } from './challenges.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 6;
+export const PROTOCOL = 8;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -55,7 +55,7 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0 */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number];
-export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024 } as const;
+export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048 } as const;
 
 /** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, chasing, id of the bit it helps or -1 */
 export type BugRow = [number, number, number, number, number, number, number, 0 | 1, number];

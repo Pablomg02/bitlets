@@ -3,7 +3,7 @@ import {
   type AbilityId, type AmmoId, type BotChoice, type BotLevel, type BugId, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
-import { addBullets, backOf, foundOf, noBullets, stepGun, supply } from '../gun.ts';
+import { addBullets, backOf, foundOf, noBullets, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
@@ -104,6 +104,7 @@ export class Sim {
     });
     // It comes back with the same character and no memory of whoever deleted it.
     if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
+    takeAim(b);
     [b.x, b.y] = this.landing();
     b.a = this.rng.range(0, TAU);
     for (const w of [b.weapon, b.base]) { b.life.held.add(`${w.id}:${w.skin}`); supply(b, w.id); }
@@ -241,6 +242,7 @@ export class Sim {
     if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(big ? LEGENDS : ABILITY_BAG) });
     if (this.rng.chance(spec.bullets)) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...bulletsOf(this.rng, by) });
     if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
+    if (this.rng.chance(spec.sniper)) this.drop(bug.x + 4, bug.y + 34, { kind: 'weapon', weapon: { id: 'sniper', skin: this.botSkin() } });
     if (by) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
   }
 
@@ -274,7 +276,7 @@ export class Sim {
   /** Puts a weapon in its hands. The basic one stays; any other is left on the ground, unless it is protected. */
   private hold(b: Bit, w: Held) {
     const old = foundOf(b); if (old && !b.protected && isWorth(old)) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: old });
-    b.weapon = b.found = w; b.reload = 0; b.protected = false; b.life.held.add(`${w.id}:${w.skin}`);
+    b.weapon = b.found = w; b.reload = 0; takeAim(b); b.protected = false; b.life.held.add(`${w.id}:${w.skin}`);
   }
 
   /* ---------- Loot ---------- */
@@ -361,7 +363,7 @@ export class Sim {
   }
   dismount(b: Bit) {
     const v = b.ride; if (!v) return;
-    b.ride = null;
+    b.ride = null; if (v.driver === b) takeAim(b);
     if (v.passenger === b) v.passenger = null;
     else { v.driver = v.passenger; v.passenger = null; if (v.driver) v.driver.reload = 0; if (!v.driver) { v.speed = 0; v.x = b.x; v.y = b.y; } }
     for (const s of [1, -1]) { const x = b.x + Math.cos(v.a + Math.PI / 2) * 34 * s, y = b.y + Math.sin(v.a + Math.PI / 2) * 34 * s; if (this.world.free(x, y, b.r)) { b.x = x; b.y = y; break; } }

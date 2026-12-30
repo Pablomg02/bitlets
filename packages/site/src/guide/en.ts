@@ -5,7 +5,7 @@ export const en: GuideTexts = {
   site: { guide: 'Player guide', developers: 'Developers', play: 'Play', otherLanguage: 'Español', menu: 'Chapters', chapters: 'Chapters of the guide', onThisPage: 'On this page', previous: 'Previous', next: 'Next', skip: 'Skip to the text', title: 'Bitlets guide', licence: 'Texts and pictures under the CC BY-SA 4.0 licence.', home: 'Go to the start', lost: ['There is nothing here', 'This page does not exist, or somebody has deleted it.'] },
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
-    weapon: 'Weapon', price: 'Price', free: 'Free', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
+    weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', patchesHere: 'Patches machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
     bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose' },
   },
@@ -112,11 +112,11 @@ ${p.figure('daemon', 'Three dog-like daemons run across a field at dusk')}
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
-<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has.</p>
+<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Now and then, a ${p.t.weapon.sniper.toLowerCase()} too.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
-<p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry the rifle or the raygun.</p>
-<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
+<p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry the rifle, the raygun or the sniper rifle.</p>
+<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, its own ${p.t.weapon.raygun.toLowerCase()} and, now and then, a ${p.t.weapon.sniper.toLowerCase()}. Nobody knows who wrote it.</p>
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
     tokens: {
@@ -176,7 +176,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Weapons', lead: 'There are six. The best ones weigh more, and you can lose all but the basic ones.', alt: 'Five bits in a row, each with a different weapon',
+      title: 'Weapons', lead: 'There are seven. The best ones weigh more, and you can lose all but the basic ones.', alt: 'Five bits in a row, each with a different weapon',
       body: (p, to) => `
 ${p.weapons()}
 <p>Every bit has ${p.facts.health} health, and the body you choose changes nothing. The range of the shotgun is misleading: its pellets spread, and from afar only one or two will hit.</p>
@@ -192,7 +192,11 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.shotgun}:</strong> the best cheap buy. Use it right next to someone or around a corner.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal against big bugs. It slows you down, so do not count on getting away.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>
+<li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} shots from further away than anyone else. It is no use up close, and nothing weighs more: change to your basic weapon if they reach you.</li>
 </ul>
+<h2>The line of the sniper rifle</h2>
+<p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot. Get out of the line or put something in between: it cannot go through walls.</p>
+<p>No machine sells it. ${to('bugs', 'The Firewall and The Goose')} drop one now and then, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>Bullets</h2>
 <p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more.</p>
 ${p.magazines()}

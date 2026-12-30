@@ -1,4 +1,4 @@
-import { PROTECTED_DAYS, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeText, duration, fill, number, rewardName, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
 import type { Pending, Profile, Stored, StoredAbility } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
@@ -81,7 +81,7 @@ export class Inventory {
   private collection(p: Profile | null): HTMLElement[] {
     const x = t(), have = new Set(p?.collection ?? BASE_WEAPONS.filter((w) => canStartWith(w)).map((w) => `${w}:stock`)), stats = new Map((p?.weapons ?? []).map((w) => [w.id, w])), top = p?.weapons.find((w) => w.seconds > 0), n = p?.totals ?? {};
     const all = WEAPON_IDS.flatMap((w) => skinsOf(w).map((s) => `${w}:${s}`)), foundWeapons = WEAPON_IDS.filter((w) => skinsOf(w).some((s) => have.has(`${w}:${s}`))), found = all.filter((i) => have.has(i));
-    const how = (w: WeaponId, s: WeaponSkin) => { const id = `weapon:${w}`; return s === 'firewall' ? x.howFirewall : s === 'goose' ? x.howGoose : s !== 'stock' ? '' : isUnlock(id) ? challengeText(id) : x.howStock; };
+    const how = (w: WeaponId, s: WeaponSkin) => { const id = `weapon:${w}`; return s === 'firewall' ? x.howFirewall : s === 'goose' ? x.howGoose : s !== 'stock' ? '' : isUnlock(id) ? challengeText(id) : isSold(w) ? x.howStock : x.howRare; };
     const fact = (k: string, v: string) => h('div', null, h('dt', null, k), h('dd', null, v));
     const bestSkin = (w: WeaponId) => skinsOf(w).filter((s) => have.has(`${w}:${s}`)).at(-1) ?? 'stock';
     return [

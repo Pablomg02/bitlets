@@ -9,6 +9,8 @@ export interface BitView {
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;
   shield: boolean; cloak: boolean; vest: 0 | 1 | 2; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; firing: boolean; traitor: boolean;
+  /** The line that shows where it aims, and whether it points at us. */
+  line?: { length: number; hot: boolean } | null;
   ride: VehicleView | null; upload: number;
   me: boolean; ally: boolean; crown: boolean; mood?: Expression; scale?: number;
 }
