@@ -65,7 +65,8 @@ database.
 - 5 wrong app codes in a row pause them for that account: 5 minutes, then twice as long each time, up to a day. Backup codes always
   work, because they are too long to guess. Otherwise anyone who knew the password could keep the owner out.
 - The secrets of the apps are sealed with AES-256-GCM and backup codes are stored as keyed hashes. The key is `SECRET_KEY` or
-  `secret.key`. The server does not start with a different key from the one its database was used with.
+  `secret.key`. The server does not start with a different key from the one its database was used with. If the key is lost for good,
+  `DELETE FROM backup_codes; DELETE FROM two_factor;` turns two-step verification off for everyone and lets it start.
 - The recovery code replaces the password, not the second step.
 - Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code.
   The account shows it for 7 days, and any open session can stop it without a password. So does using a code for anything, since
