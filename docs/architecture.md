@@ -40,6 +40,7 @@ SQLite through `node:sqlite`, in `DATA_DIR`. Tokens belong to one server and nev
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |
 | `ALLOW_SIGNUP` | `true` | Whether new accounts can be created |
 | `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` |
-| `ADMIN_TOKEN` | unset | Enables `/api/admin/*` |
+| `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
+| `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.

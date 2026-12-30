@@ -24,14 +24,14 @@ test('the island is the same every time and nobody can stand in the sea', () => 
 });
 
 test('two rooms with the same seed play out identically', () => {
-  const play = () => { const s = new Sim({ seed: 42 }); s.fillWithBots(40); run(s, 40); return JSON.stringify([s.bits.map((b) => [b.name, b.x, b.y, b.hp, b.tokens]), s.bugs.map((m) => [m.x, m.y, m.hp])]); };
+  const play = () => { const s = new Sim({ seed: 42 }); s.fillWithBots(40, true); run(s, 40); return JSON.stringify([s.bits.map((b) => [b.name, b.x, b.y, b.hp, b.tokens]), s.bugs.map((m) => [m.x, m.y, m.hp])]); };
   assert.equal(play(), play());
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
   const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, machine: 0, vanished: 0, upload: 0, idle: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
-  sim.fillWithBots(40);
+  sim.fillWithBots(40, true);
   // The minimum drop and weapon sales create a few tokens on purpose, so they are counted apart.
   const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
   let created = 0; const deleted = sim.events.deleted, uploaded = sim.events.uploaded;

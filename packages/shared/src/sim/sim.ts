@@ -89,6 +89,9 @@ export class Sim {
     this.ring(b.x, b.y, 60, COLORS[b.look.color] ?? COLORS[0]);
   }
 
+  /** The player is gone for good: the bit falls on the spot, so leaving is never a way out of a fight. */
+  forfeit(b: Bit) { if (!b.gone) this.deleteBit(b, null); }
+
   remove(b: Bit) { this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
 
   /** Everybody arrives by the coast, away from other bits and from bugs. */
@@ -125,12 +128,13 @@ export class Sim {
     this.bugs.push(newBug(this, 'goose', TILE_W * 3 + 300, TILE_H * 4 + 300));
   }
 
-  /** Adds or removes bots until there are `total` bits. */
-  fillWithBots(total: number) {
+  /** Adds or removes bots until there are `total` bits. New ones land on the coast unless `scatter` spreads them, for a new room. */
+  fillWithBots(total: number, scatter = false) {
     const bots = this.bits.filter((b) => b.bot);
     for (let n = this.bits.length; n > total && bots.length; n--) this.remove(bots.pop()!);
     while (this.bits.length < total) {
       const b = this.spawn({ name: botName(this), bot: true, look: this.randomLook(), abilities: [this.rng.pick(ABILITY_IDS), this.rng.pick(ABILITY_IDS)], weapon: this.botWeapon() });
+      if (!scatter) continue;
       b.tokens = Math.floor(this.rng.next() ** 3 * 300);
       for (let k = 0; k < 60; k++) { b.x = this.rng.range(150, WORLD_W - 150); b.y = this.rng.range(150, WORLD_H - 150); if (this.world.free(b.x, b.y, 40) && !this.world.inPond(b.x, b.y) && !this.bitsNear(b.x, b.y, 300).some((o) => o !== b)) break; }
     }

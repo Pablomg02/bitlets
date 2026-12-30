@@ -32,6 +32,8 @@ export type ClientMessage =
   | { t: 'upload' }
   /** After being deleted. */
   | { t: 'again'; entry: number }
+  /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
+  | { t: 'leave' }
   | { t: 'ping'; n: number };
 
 /* ---------- Server to client ---------- */
@@ -66,6 +68,8 @@ export interface Self {
   hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; abilities: [AbilityId, AbilityId];
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; vest: 0 | 1 | 2; vehicle: number; upload: [number, number] | null;
   overclock: number; encrypt: number; shield: number; cloak: number;
+  /** Allies in the team, needed to work out the price of the next bomb vest. */
+  team: number;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }
