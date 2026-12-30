@@ -1,0 +1,340 @@
+import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
+import type { GuideTexts } from './index.ts';
+
+export const es: GuideTexts = {
+  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia CC BY-SA 4.0.' },
+  groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
+  words: {
+    weapon: 'Arma', price: 'Precio', free: 'Gratis', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
+    same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', patchesHere: 'Máquina de Parches', hardwareHere: 'Máquina de Hardware', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
+    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso' },
+  },
+  chapters: {
+    start: {
+      title: 'Guía rápida', lead: 'Lo que necesitas para tu primera partida, en dos minutos. El resto lo irás viendo en los demás capítulos.', alt: 'Siete bits junto al lago del pueblo, con unos cuantos tokens en el suelo',
+      body: (p, to) => `
+<p>Eres un <strong>bit</strong>, una de las primeras IA conscientes. Root te ha soltado en una isla con otros ${p.roomSize - 1} bits, entre personas y bots. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
+<h2>Tu primera partida</h2>
+${p.steps([
+  { picture: 'leak', alt: 'Tres fugas de colores en la hierba', title: 'Caza fugas', text: `Son las bolas lentas de colores. Hacen poco daño y sueltan ${p.tokens(p.BUGS.leak.tokens)} cada una. Pasa por encima de los tokens para recogerlos.` },
+  { picture: 'scooter', alt: 'Un bit junto a dos máquinas expendedoras y dos patinetes', title: 'Ve a una máquina', text: `Salen en el minimapa. Un ${p.t.patch.patch.toLowerCase()} cuesta ${p.tokens(p.PATCHES.patch.price)} y te devuelve ${p.PATCHES.patch.heal} de vida. Con ${p.tokens(p.WEAPONS.shotgun.price)} ya tienes una escopeta.` },
+  { picture: 'hook', alt: 'Un bit vaquero atrapa a otro con un gancho', title: 'Cuidado con los demás', text: `Encima de un bit ves cuántos tokens lleva, a partir de ${p.facts.shownFrom}. Si borras a uno, la mitad cae al suelo. Si te borran a ti, pasa lo mismo.` },
+  { picture: 'cloak', alt: 'Un bit medio escondido en una nube de humo junto al bosque', title: 'Busca un sitio tranquilo', text: 'Cuando lleves una cantidad que te dolería perder, aléjate de los caminos y de las máquinas.' },
+  { picture: 'uploaded-es', alt: 'Pantalla del juego: a salvo en la nube, con 385 tokens', title: 'Sube a la nube', text: `Pulsa <kbd>T</kbd> y no te muevas durante ${p.uploadSeconds(0)} segundos, y uno más por cada ${p.uploadStep} tokens que lleves. Cuando termine, son tuyos para siempre.` },
+])}
+<h2>Los controles</h2>
+${p.keys()}
+<h2>Cuatro consejos</h2>
+<ul class="plain">
+<li><strong>Sube pronto y a menudo.</strong> Varias subidas pequeñas valen más que una grande que no llega.</li>
+<li><strong>No vayas por la carretera si llevas mucho.</strong> Es por donde pasa todo el mundo.</li>
+<li><strong>Guarda una habilidad para huir.</strong> ${p.t.ability.dash}, ${p.t.ability.blink} o ${p.t.ability.cloak} te sacan de casi cualquier apuro.</li>
+<li><strong>No ataques a El Cortafuegos ni a El Ganso</strong> con la pistola. Vuelve cuando tengas algo mejor.</li>
+</ul>
+<p>¿Quieres saber más? Empieza por ${to('bugs', 'los bugs')}, que es de donde salen los tokens, o por ${to('upload', 'cómo subir a la nube')} sin que te pillen.</p>`,
+    },
+    screen: {
+      title: 'Pantalla y controles', lead: 'Qué es cada cosa que ves mientras juegas y qué hace cada tecla.', alt: 'Dos bits frente a frente junto a un lago',
+      body: (p, to) => `
+<h2>Lo que ves al jugar</h2>
+${p.tour('hud-es', 'Pantalla del juego durante una partida', [
+  { x: 15.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran.' },
+  { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Debajo salen los bits que más tokens llevan ahora mismo.` },
+  { x: 50, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
+  { x: 13.5, y: 19, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
+  { x: 28.5, y: 91, title: 'Arma y vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
+  { x: 51.5, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
+  { x: 65, y: 88, title: 'Parches', text: `Hasta ${p.MAX_PATCHES}. Se usan con los números.` },
+  { x: 86, y: 86, title: 'Subir a la nube y menú', text: 'Subir guarda lo que llevas. Salir por el menú lo pierde.' },
+])}
+<h2>Las teclas</h2>
+${p.keys()}
+<p>También puedes moverte con las flechas y disparar con la barra espaciadora. Las teclas van por su posición, así que funcionan igual en cualquier teclado.</p>
+<h3>La tecla F hace lo que toca</h3>
+<p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, proponer un pacto, subirte a un vehículo y abrir una máquina.</p>
+<h2>Antes de entrar</h2>
+${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades y tokens que metes en la partida.')}
+<p>En el menú eliges con qué sales a la isla:</p>
+<ul class="plain">
+<li><strong>Un arma base:</strong> pistola o cuchillo. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}.</li>
+<li><strong>Dos habilidades</strong> de las seis que hay. Están todas en ${to('abilities', 'Habilidades')}.</li>
+<li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
+</ul>
+<p>En <strong>Opciones</strong> puedes cambiar el volumen del sonido y de la música, bajar la calidad de imagen si el juego va a tirones, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
+    },
+    account: {
+      title: 'Invitado o con cuenta', lead: 'Puedes jugar sin registrarte. Con una cuenta, lo que subas a la nube se queda contigo.', alt: 'Un bit astronauta delante de un montón de tokens, al atardecer',
+      body: (p, to) => `
+<h2>La diferencia</h2>
+${p.table(['', 'Invitado', 'Con cuenta'], [
+  ['Jugar', 'Sí', 'Sí'], ['Guardar los tokens que subes', 'No', 'Sí'], ['Empezar una partida con tokens', 'No', `Hasta ${p.n(p.ENTRY.at(-1)!)}`], ['Colección y estadísticas', 'No', 'Sí'], ['Salir en la clasificación del servidor', 'No', 'Sí'],
+])}
+<p>¿Has jugado de invitado y te ha salido una partida buenísima? Cuando subes a la nube, el juego te ofrece crear una cuenta y quedarte lo que llevabas. Tienes ${p.CLAIM_MINUTES} minutos.</p>
+<h2>Crear una cuenta</h2>
+<p>Solo hacen falta un nombre y una contraseña (${p.t.passwordHelp.toLowerCase()}). No te pedimos el correo.</p>
+<p>A cambio, el juego te da un <strong>código de recuperación</strong>. Es la única forma de volver a entrar si olvidas la contraseña y solo se enseña una vez, así que guárdalo.</p>
+<h2>Cada servidor es un mundo</h2>
+<p>Tu cuenta y tus tokens son del servidor en el que juegas. Si mañana entras en el de otra persona, allí empiezas de cero.</p>
+<h2>Si se corta la conexión</h2>
+<p>Tu bit se queda en la isla ${p.RESUME_SECONDS} segundos, quieto y sin defenderse. Si vuelves antes, sigues donde estabas. Si no, lo pierdes todo, así que desconectarse no sirve para escapar de una pelea.</p>
+<p>Si es el servidor el que se apaga y tienes cuenta, no pierdes nada: lo que llevabas va directo a ella.</p>
+<p>Lo siguiente que querrás saber es ${to('tokens', 'qué hacer con los tokens guardados')}.</p>`,
+    },
+    friends: {
+      title: 'Jugar con amigos', lead: 'Crea una partida privada y manda el enlace. No hace falta montar ningún servidor.', alt: 'Cinco bits de colores en fila, a la orilla de la isla',
+      body: (p, to) => `
+<h2>Una partida privada</h2>
+<ol class="plain">
+<li>En el menú, pulsa <strong>${p.t.createRoom}</strong>.</li>
+<li>Copia el enlace y mándaselo a tus amigos.</li>
+<li>Entra tú también: una partida vacía se cierra al minuto. Quien abra el enlace solo tiene que pulsar <strong>Entrar</strong>.</li>
+</ol>
+<p>La isla es la misma y tiene los mismos bugs. Los huecos se llenan con bots, igual que en las partidas públicas.</p>
+${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los tokens, ni las armas que descubras, ni las estadísticas. Si no fuera así, dos amigos podrían dejarse ganar por turnos para hacerse ricos. Si metes tokens de tu cuenta, los recuperas al salir.')}
+<h2>En la misma partida pública</h2>
+<p>Al pulsar Jugar entras en la partida pública con más gente que tenga sitio, así que es fácil coincidir. Lo que ganes ahí sí cuenta, pero todos los bits son rivales hasta que ${to('pacts', 'hacéis un pacto')}.</p>
+<h2>Vuestro propio servidor</h2>
+<p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
+    },
+    bugs: {
+      title: 'Bugs', lead: 'La isla salió con fallos y algunos cobraron vida. Llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
+      body: (p, to) => `
+${p.bugs()}
+<p>Los tokens caen al suelo al borrar el bug, y se los queda quien primero pase por encima. Aunque lo hayas borrado tú.</p>
+<h2>Fuga</h2>
+${p.figure('leak', 'Tres fugas de colores junto a la carretera')}
+<p>Lenta y casi inofensiva. Está por toda la isla, sobre todo en la ${p.t.zone.farm}. Es la mejor forma de reunir tus primeros tokens.</p>
+<h2>Daemon</h2>
+${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al anochecer')}
+<p>Va en manada y corre tanto como tú con la pistola en la mano. De noche te detecta desde más lejos. Si te persiguen varios, no huyas en línea recta: pon una casa de por medio o métete entre los árboles.</p>
+<h2>El Cortafuegos</h2>
+${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
+<p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él.</p>
+<h2>El Ganso</h2>
+${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
+<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas el fusil o el rayo.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
+${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
+    },
+    tokens: {
+      title: 'Tokens', lead: 'Un token es cómputo, y existir gasta cómputo. Son tu dinero y también tu puntuación.', alt: 'Dos bits se disputan un montón de tokens junto a un campo de trigo',
+      body: (p, to) => `
+<h2>Ganarlos y perderlos</h2>
+${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
+  ['Borras un bug', 'Caen al suelo y se los queda quien pase por encima'], ['Borras a un bit', `Cae el ${p.percent(p.DROP_SHARE)} de los suyos y el resto desaparece`], ['Compras en una máquina', 'Pagas con los que llevas, así que baja tu puntuación'], ['Subes a la nube', 'Van todos a tu cuenta'], ['Te borran', 'Pierdes los que llevabas; los guardados no se tocan'], ['Sales por el menú', 'Pierdes los que llevabas'],
+])}
+<p>Los tokens del suelo duran un rato y después desaparecen. No los dejes para luego.</p>
+<h2>¿Gastar o ahorrar?</h2>
+<p>Cada compra te hace más fuerte y te baja en la clasificación. No hay una respuesta buena: un ${p.t.weapon.rifle.toLowerCase()} de ${p.tokens(p.WEAPONS.rifle.price)} se paga solo si sabes usarlo, y es dinero tirado si te borran al minuto.</p>
+<h2>Empezar con tokens guardados</h2>
+<p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
+<p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
+<h2>Lo que cuesta existir</h2>
+<p>Los primeros ${p.tokens(p.IDLE.safe)} de tu cuenta están siempre a salvo. De lo que tengas por encima, cada día sin jugar se va un ${p.percent(p.IDLE.daily)}. Empieza a contar al segundo día y nunca pasa del ${p.percent(p.IDLE.maxShare)} en una misma ausencia. Puedes irte de vacaciones tranquilo.</p>
+<h2>No son dinero</h2>
+<p>Los tokens no son una criptomoneda y no se compran ni se venden. Tampoco se pueden pasar de un servidor a otro. Lo único que puedes hacer con ellos es ${to('machines', 'gastarlos en las máquinas')} o presumir.</p>`,
+    },
+    machines: {
+      title: 'Máquinas y parches', lead: 'Las únicas tiendas de la isla. Hay pocas y todo el mundo sabe dónde están.', alt: 'Dos bits delante de las máquinas de Parches y de Hardware, al atardecer',
+      body: (p, to) => `
+<p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
+${p.figure('shop-es', 'Pantalla del juego con el catálogo de la máquina de Hardware', 'El catálogo se abre a un lado, sin parar la partida.')}
+<h2>Parches</h2>
+<p>La máquina roja. Puedes llevar ${p.MAX_PATCHES} y los usas con <kbd>1</kbd>, <kbd>2</kbd> y <kbd>3</kbd> cuando quieras, incluso en mitad de una pelea.</p>
+${p.patches()}
+<p>Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos.</p>
+<h2>Hardware</h2>
+<p>La máquina azul. Vende armas y chalecos.</p>
+${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', vest: `Recibes un ${p.percent(1 - p.VESTS.vest.damageTaken)} menos de daño hasta que te borren o aceptes un pacto, que lo cambia por el chaleco bomba.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.' })}
+<p>Al comprar un arma sueltas la que llevabas, salvo que sea la pistola o el cuchillo de serie. Tienes todos los números en ${to('weapons', 'Armas')} y los del chaleco bomba en ${to('pacts', 'Pactos')}.</p>
+${p.tip('<strong>Los patinetes y las motos se recargan junto a las máquinas.</strong> Llega, compra y sal sobre ruedas.')}`,
+    },
+    upload: {
+      title: 'Subir a la nube', lead: 'La única forma de irte con lo que has conseguido. También es cuando más fácil lo tienen para borrarte.', alt: 'Un bit sube a la nube dentro de un rayo de luz, de noche, mientras otro le dispara',
+      body: (p, to) => `
+<h2>Cómo se hace</h2>
+<p>Pulsa <kbd>T</kbd> y quédate quieto. Tarda ${p.uploadSeconds(0)} segundos, y uno más por cada ${p.uploadStep} tokens que lleves. Un rayo de luz sube hasta el cielo y les dice a todos los que estén cerca dónde estás.</p>
+${p.uploads()}
+<p>Se cancela si te mueves, si usas ${p.t.ability.dash} o ${p.t.ability.blink} o si te hacen daño, y hay que empezar de nuevo. Puedes girarte y disparar mientras subes.</p>
+<h2>Qué te llevas</h2>
+<ul class="plain">
+<li><strong>Todos los tokens</strong> que llevas encima.</li>
+<li><strong>La mitad del precio de tu arma.</strong> Una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}. Las armas no se guardan de una partida a otra.</li>
+<li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
+</ul>
+<h2>Que no te pillen</h2>
+<ul class="plain">
+<li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>
+<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, como un punto amarillo.</li>
+<li>Borra primero los bugs que tengas cerca. Una fuga despistada también interrumpe la subida.</li>
+<li>Guarda el escudo para los últimos segundos. Para todo el daño, y con él la subida no se corta.</li>
+<li>Si has hecho un pacto, que te cubran. Subir por turnos es de lo mejor que tiene ir en grupo.</li>
+</ul>`,
+    },
+    weapons: {
+      title: 'Armas', lead: 'Hay cinco. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
+      body: (p, to) => `
+${p.weapons()}
+<p>Todos los bits tienen ${p.facts.health} de vida, y el cuerpo que elijas no cambia nada. El alcance de la escopeta engaña: los perdigones se abren, y de lejos solo te dará alguno.</p>
+<h2>Cuál borra antes</h2>
+<p>El tiempo mínimo para borrar a un bit sin protección, si aciertas todos los disparos:</p>
+${p.quickest()}
+<p>El cuchillo empata con la escopeta en los números, pero antes tienes que llegar. Lo compensa que con él corres más.</p>
+<h2>Elegir bien</h2>
+<ul class="plain">
+<li><strong>${p.t.weapon.pistol}:</strong> sirve para todo y no destaca en nada. Buena para empezar.</li>
+<li><strong>${p.t.weapon.knife}:</strong> para quien prefiere correr. Va muy bien con ${p.t.ability.hook} o ${p.t.ability.blink}.</li>
+<li><strong>${p.t.weapon.shotgun}:</strong> la mejor compra barata. Úsala pegado a alguien o al doblar una esquina.</li>
+<li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
+<li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
+</ul>
+<h2>Cambiar de arma</h2>
+<p>Llevas una sola. Al coger otra del suelo o comprarla, sueltas la que tenías. La pistola y el cuchillo de serie no se sueltan nunca: los tiene todo el mundo y son lo que recuperas cuando te borran.</p>
+<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'El Cortafuegos o El Ganso')}.</p>
+<h2>Skins</h2>
+<p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
+<h2>Armas de los desafíos</h2>
+<p>Todavía no están en el juego. Los desafíos semanales y mensuales darán armas protegidas: durante ${p.PROTECTED_DAYS} días nadie te las podrá quitar, y después serán como las demás.</p>`,
+    },
+    abilities: {
+      title: 'Habilidades', lead: 'Llevas dos, en Q y E. Se recargan solas.', alt: 'Un bit azul aguanta los disparos de otro dentro de una burbuja',
+      body: (p, to) => `
+<p>Eliges dos antes de entrar. Durante la partida puedes cambiar <strong>la segunda</strong>, la de <kbd>E</kbd>, por la que encuentres: las sueltan algunos bugs y todos los bits. Montado en un vehículo no puedes usarlas.</p>
+<h2>Las seis</h2>
+${p.abilities({
+  dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde andas. Si estás quieto, hacia donde apuntas. Es la que menos tarda en volver.` },
+  blink: { alt: 'Un bit verde desaparece de un sitio y aparece en otro', text: `Te teletransportas ${p.facts.blinkMetres} metros hacia donde apuntas. Cruza paredes, si al otro lado hay sitio.` },
+  shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
+  pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },
+  hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A El Cortafuegos no lo mueve: solo le quita la vida.` },
+  cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
+})}
+<h2>Parejas que funcionan</h2>
+<ul class="plain">
+<li><strong>${p.t.ability.hook} y cuchillo o escopeta:</strong> tú decides la distancia.</li>
+<li><strong>${p.t.ability.cloak} y ${p.t.ability.dash}:</strong> para quien prefiere no pelear.</li>
+<li><strong>${p.t.ability.shield} y ${p.t.ability.pulse}:</strong> para aguantar mientras ${to('upload', 'subes a la nube')}.</li>
+</ul>
+${p.tip(`<strong>${p.t.patch.reboot}</strong> es un parche de ${p.tokens(p.PATCHES.reboot.price)} que recarga las dos habilidades al momento.`)}`,
+    },
+    fights: {
+      title: 'Peleas y botín', lead: 'Qué ganas al borrar a otro bit, qué pierdes si te borran y cómo salir vivo.', alt: 'Dos bits se disparan entre las ruinas',
+      body: (p, to) => `
+<h2>Si borras a alguien</h2>
+<p>En el suelo quedan sus parches, el ${p.percent(p.DROP_SHARE)} de sus tokens, su arma y una de sus dos habilidades. Los tokens y los parches los recoges al pasar.</p>
+<p>Del arma y la habilidad <strong>solo puedes quedarte una</strong>. Al coger una con <kbd>F</kbd>, la otra desaparece. Si llevaba una pistola o un cuchillo de serie, solo queda la habilidad.</p>
+${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen a gente, y quien llega el último a una pelea suele ser quien se lleva el botín.')}
+<h2>Si te borran</h2>
+<p>Pierdes los tokens que llevabas, el arma, los parches y el chaleco. Vuelves a la costa con tu arma base y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
+<h2>Curarte</h2>
+<p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
+<h2>Protegerte</h2>
+<p>El ${p.t.vestName.vest.toLowerCase()} quita un ${p.percent(1 - p.VESTS.vest.damageTaken)} del daño y el ${p.t.patch.encrypt.toLowerCase()} otro ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} durante ${p.PATCHES.encrypt.seconds} segundos. Se suman: con los dos recibes poco más de un tercio.</p>
+<h2>Pelear mejor</h2>
+<ul class="plain">
+<li><strong>Usa las paredes.</strong> Las balas y el rayo no atraviesan casas, coches ni cajas. Los árboles sí.</li>
+<li><strong>No te pares.</strong> Las balas tardan en llegar, así que apunta un poco por delante del otro y muévete de lado.</li>
+<li><strong>No pelees en el agua.</strong> Te quedas casi a la mitad de velocidad.</li>
+<li><strong>Fíjate en los ojos.</strong> Un bit con poca vida pone cara de susto.</li>
+<li><strong>Huir también es ganar.</strong> Si llevas ${p.tokens(300)} y el otro lleva ${p.tokens(20)}, tú tienes mucho más que perder.</li>
+</ul>
+<p>Y si no puedes con alguien, siempre puedes ${to('pacts', 'proponerle un pacto')}.</p>`,
+    },
+    pacts: {
+      title: 'Pactos', lead: `Un jefe, hasta ${MAX_TEAM - 1} aliados y un chaleco bomba para que nadie se arrepienta.`, alt: 'Un bit con dos aliados que llevan chaleco bomba, junto al lago, de noche',
+      body: (p, to) => `
+<h2>Hacer un pacto</h2>
+<ol class="plain">
+<li>Compra un <strong>${p.t.vestName.bomb.toLowerCase()}</strong> en una ${to('machines', 'máquina de Hardware')}.</li>
+<li>Acércate a otro bit y pulsa <kbd>F</kbd>.</li>
+<li>Si es una persona, tiene ${p.facts.offerSeconds} segundos para aceptar. Si es un bot, dice que sí salvo que vaya bastante mejor que tú.</li>
+</ol>
+<p>Quien propone el pacto es el jefe. Quien acepta se pone el chaleco.</p>
+<h2>Qué ganáis</h2>
+<ul class="plain">
+<li><strong>Los tokens que recoja uno se reparten</strong> a partes iguales entre los que estéis cerca.</li>
+<li><strong>No os podéis hacer daño,</strong> ni con las balas ni con las habilidades.</li>
+<li><strong>El aliado recibe un ${p.percent(1 - p.VESTS.bomb.damageTaken)} menos de daño</strong> gracias al chaleco bomba. Si ya llevaba uno normal, sale perdiendo: el nuevo lo sustituye.</li>
+<li><strong>Podéis ir dos en una moto,</strong> y el de atrás dispara.</li>
+</ul>
+<h2>Lo que cuesta</h2>
+<p>Un equipo tiene como mucho ${p.MAX_TEAM} bits. Cada chaleco vale el doble que el anterior:</p>
+${p.table(['Aliado', 'Precio del chaleco'], [0, 1, 2, 3].map((i) => [`${i + 1}.º`, p.tokens(p.bombPrice(i))]))}
+<h2>La traición</h2>
+${p.figure('betrayal', 'Un chaleco bomba explota lejos del jefe')}
+<p>El chaleco explota y borra al aliado en dos casos:</p>
+<ul class="plain">
+<li>Dispara a su jefe. El primer impacto solo da un aviso, por si se ha escapado una bala; si sigue, explota.</li>
+<li>Huye a más de ${p.facts.strayMetres} metros mientras alguien está atacando al jefe, y sigue alejándose ${p.facts.straySeconds} segundos. Si es el jefe quien se va, no pasa nada.</li>
+</ul>
+<p>La explosión también hiere a los que estén cerca, menos al jefe y a sus otros aliados, y destruye todo lo que llevaba el traidor. El jefe no puede activarla ni gana nada con ella: el chaleco solo castiga las traiciones.</p>
+<p>El pacto se acaba cuando borran a uno de los dos o cuando se va a la nube. Si el jefe se va, los aliados quedan libres.</p>
+${p.tip('<strong>Los bots también traicionan.</strong> Si vas con poca vida y muchos tokens, no te fíes de tu aliado.')}`,
+    },
+    island: {
+      title: 'La isla', lead: `Mide ${WORLD_W / METRE} por ${WORLD_H / METRE} metros. Cruzarla andando lleva un minuto; en moto, bastante menos.`, alt: '',
+      body: (p, to) => `
+${p.map('Mapa de la isla visto desde arriba, con sus zonas y sus máquinas')}
+<h2>Dónde ir</h2>
+${p.table(['Zona', 'Qué encuentras'], [
+  [p.t.zone.farm, 'Campos abiertos llenos de fugas. El mejor sitio para empezar.'],
+  [p.t.zone.forest, 'Árboles muy juntos y manadas de daemons. Bueno para esconderse.'],
+  [p.t.zone.autumn, 'Fugas y daemons a partes iguales.'],
+  [p.t.zone.lakes, 'Tranquilo, con pocas fugas. El agua te frena.'],
+  [`${p.t.zone.motherboard}, ${p.t.zone.power} y ${p.t.zone.node}`, 'Pueblos y cruces con máquinas y vehículos. Hay de todo, también gente.'],
+  [p.t.zone.ruins, 'Ruinas con daemons y pocos sitios donde cubrirse.'],
+  [p.t.zone.firewall, 'La casa del bug más duro de la isla.'],
+])}
+<p>Siempre apareces cerca de la costa, lejos de otros bits y de los bugs.</p>
+<h2>El día y la noche</h2>
+<div class="trio">${p.figure('day-morning', 'El pueblo por la mañana', 'Mañana')}${p.figure('day-sunset', 'El pueblo al atardecer', 'Atardecer')}${p.figure('day-night', 'El pueblo de noche, con las ventanas encendidas', 'Noche')}</div>
+<p>Un día entero dura ${p.n(p.facts.daySeconds / 60)} minutos. De noche los daemons te detectan desde más lejos, y el rayo de quien sube a la nube destaca todavía más.</p>
+<h2>El terreno</h2>
+<ul class="plain">
+<li><strong>Las casas, los coches y las cajas</strong> paran las balas. Los árboles no: te esconden, pero no te cubren.</li>
+<li><strong>En el agua</strong> vas casi a la mitad de velocidad.</li>
+<li><strong>Las carreteras</strong> no cambian nada a pie, pero ${to('vehicles', 'los vehículos')} corren más por ellas.</li>
+</ul>
+<h2>Bots</h2>
+<p>En cada isla hay ${p.roomSize} bits. Cuando faltan personas, los huecos los ocupan bots, que juegan con las mismas reglas que tú. Los reconoces por el icono junto al nombre.</p>`,
+    },
+    vehicles: {
+      title: 'Vehículos', lead: 'Patinetes y motos eléctricos. Son de quien los coge.', alt: 'Un bit en patinete y otro en moto por la carretera del pueblo',
+      body: (p, to) => `
+${p.vehicles({ scooter: 'Ninguno', moto: 'Uno, de tu equipo' })}
+<h2>Cuánto se nota</h2>
+${p.speeds('A pie')}
+<p>Fuera de la carretera van un ${p.percent(1 - p.facts.offRoad)} más despacio, y en el agua casi no avanzan.</p>
+<h2>Conducir</h2>
+<p>Acércate y pulsa <kbd>F</kbd> para subirte y para bajarte. Conduces con las teclas de moverte. Al volante no puedes disparar ni usar habilidades.</p>
+<p>Si vas deprisa y te llevas a alguien por delante, le quitas ${p.facts.runOver} de vida con cada golpe y lo empujas. Contra El Cortafuegos no lo intentes: el que sale volando eres tú. Un golpe fuerte también te tira del vehículo.</p>
+<h2>Dos en una moto</h2>
+${p.figure('passenger', 'Un bit conduce la moto y su aliada dispara desde atrás')}
+<p>La moto lleva a un pasajero, siempre que sea de tu ${to('pacts', 'equipo')}. El pasajero sí puede disparar.</p>
+<h2>La batería</h2>
+${p.figure('scooter', 'Dos patinetes aparcados junto a las máquinas')}
+<p>La barra verde de encima indica lo que queda. Solo se gasta mientras conduces. Cuando se acaba, el vehículo se para donde esté.</p>
+<p>Para recargarlo, déjalo aparcado junto a una máquina: en ${p.facts.rechargeSeconds} segundos está lleno. Por eso muchos están aparcados ahí. Otros te los encontrarás por las carreteras.</p>`,
+    },
+    collection: {
+      title: 'Colección y skins', lead: 'Cada arma y cada skin que lleves alguna vez queda apuntada en tu cuenta.', alt: 'Cinco bits con el rayo, cada uno con una skin distinta',
+      body: (p, to) => `
+${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descubrir en oscuro', 'Lo que no has llevado nunca sale en oscuro.')}
+<h2>Descubrir</h2>
+<p>Descubres un arma o una skin la primera vez que la tienes en la mano. Da igual si la compras, la recoges del suelo o se la quitas a alguien, y se queda en tu colección aunque te borren un segundo después. Hay ${p.weaponCount} armas y ${p.skinCount} combinaciones.</p>
+<ul class="plain">
+<li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
+<li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y solo las sueltan ${to('bugs', 'los dos bugs grandes')}.</li>
+</ul>
+<h2>Todas las skins</h2>
+${p.guns()}
+<h2>Tu bit</h2>
+${p.figure('shapes', 'Los ocho cuerpos disponibles, cada uno con un complemento distinto')}
+<p>Puedes elegir cuerpo, color, ojos y complemento, y cambiarlos cuando quieras. Todo está disponible desde el principio. El tamaño real es el mismo para todos, así que ningún cuerpo es más difícil de acertar.</p>
+<h2>Sin cajas ni sorteos</h2>
+<p>En Bitlets no hay cajas sorpresa, ruletas ni nada que se compre con dinero real. Las skins se encuentran jugando, y no te dan ninguna ventaja.</p>`,
+    },
+  },
+};
