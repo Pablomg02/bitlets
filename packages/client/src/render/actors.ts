@@ -28,7 +28,8 @@ export class Actors {
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
-    const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
+    // The colours must exist, and be white, before the first frame: three decides only once whether a mesh has them.
+    const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
     this.debris = many(primitive('ico0'), 360, new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.12 }), true);
     this.shots = many(primitive('box'), 240, new THREE.MeshBasicMaterial(), false);
     this.tokens = many(tokenModel(), 400, matte({ emissive: '#ffb52e', emissiveIntensity: 0.3 }), true);
