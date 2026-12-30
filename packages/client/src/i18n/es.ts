@@ -5,7 +5,7 @@ export const es: Texts = {
   createRoom: 'Crear partida', roomBots: 'Los bots ocupan los huecos.', botLevel: 'Cómo de bien juegan', botLevels: { mixed: 'Mezcla', easy: 'Fácil', normal: 'Normal', hard: 'Difícil' }, botLevelHelp: 'En las partidas públicas hay de todo. La cara junto al nombre dice cómo de bueno es cada bot.', joinRoom: 'Entrar en {code}', roomTitle: 'Partida privada', roomText: 'Manda este enlace a tus amigos. Lo que ganes o pierdas aquí no se guarda.', roomEnter: 'Entrar', copyLink: 'Copiar enlace', copied: 'Copiado',
   playersOnline: '{n} jugando ahora', nobodyOnline: 'Ahora no juega nadie, pero los bots nunca se van',
   guest: 'Invitado', name: 'Nombre', namePlaceholder: 'Tu nombre', saved: 'tokens guardados', rank: 'n.º {n} en este servidor',
-  tabKit: 'Equipo', tabBit: 'Tu bit', tabInventory: 'Inventario', tabCollection: 'Colección', tabRanking: 'Clasificación', tabOptions: 'Opciones', tabAccount: 'Cuenta',
+  tabKit: 'Equipo', tabBit: 'Tu bit', tabInventory: 'Inventario', tabCollection: 'Colección', tabRanking: 'Clasificación', tabOptions: 'Opciones', guide: 'Guía', tabAccount: 'Cuenta',
   baseWeapon: 'Arma con la que empiezas', twoAbilities: 'Dos habilidades', bring: 'Tokens que metes en la partida', bringHelp: 'Los gastas en una máquina una vez dentro. Puedes perderlos.', bringGuest: 'Los invitados entran sin nada. Con una cuenta puedes guardarlos.', bringNone: 'Ninguno',
   protectedDays: 'protegida, quedan {n} días', protectedDay: 'protegida, último día',
   shape: 'Cuerpo', color: 'Color', eyes: 'Ojos', hat: 'Skin', close: 'Cerrar', back: 'Volver',

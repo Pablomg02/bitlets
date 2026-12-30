@@ -7,7 +7,8 @@ import { join, posix } from 'node:path';
 import { BOOKS, BRAND, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
 import { FONTS } from '../src/fonts.ts';
-import { LANGUAGES, relative } from '../src/site.ts';
+import { LANGUAGES, folder, relative } from '../src/site.ts';
+import { guideIn, type ServerInfo } from '../../client/src/net/api.ts';
 
 const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', 'assets/menu.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`), ...BRAND.map((name) => `assets/brand/${name}`)]);
 const all = pages(), known = new Set(all.map((p) => p.path));
@@ -22,6 +23,8 @@ test('every link and picture leads somewhere', () => {
     else assert.ok(known.has(target), `${path}: ${kind} ${url}`);
   }
 });
+
+test('the game links to the guide where it is', () => { for (const l of LANGUAGES) { const path = new URL(guideIn({ guide: 'https://example.com' } as ServerInfo, l)!).pathname; assert.equal(path, `/${folder(l, 'guide')}/`); assert.ok(known.has(path.slice(1, -1))); } assert.equal(guideIn({ guide: '' } as ServerInfo, 'es'), null); assert.equal(guideIn(null, 'es'), null); });
 
 test('no page has a script inside, because the security policy of the server would stop it', () => { for (const html of [...all.map((p) => p.html), lost()]) assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son\w+="/); });
 

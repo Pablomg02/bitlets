@@ -13,7 +13,7 @@ const MOST_TEXT = 200;
 
 export interface Config {
   port: number; dataDir: string; serverName: string; roomSize: number; maxRooms: number;
-  allowPrivateRooms: boolean; allowSignup: boolean; trustProxy: boolean; maxPerAddress: number; signupsPerHour: number; sourceUrl: string; clientDir: string;
+  allowPrivateRooms: boolean; allowSignup: boolean; trustProxy: boolean; maxPerAddress: number; signupsPerHour: number; sourceUrl: string; /** Website with the guide of the game, without a slash at the end, or an empty text if there is none. */ guideUrl: string; clientDir: string;
   /** Seals the secrets of two-step verification. Without it, the server makes one and keeps it in `dataDir`. */
   secretKey: string | null;
   /** Days without signing in or playing after which an account is deleted, and days that the counters of each day are kept. */
@@ -54,12 +54,20 @@ const secret = (v = '') => {
   return key || null;
 };
 
+/** A website, whether they give its first page or the one of the guide itself. */
+function website(value = ''): string {
+  if (!value.trim()) return '';
+  const url = URL.canParse(value.trim()) ? new URL(value.trim()) : null;
+  if (!url || !/^https?:$/.test(url.protocol)) throw new Error(`Expected a website such as https://example.com but got "${value}"`);
+  return (url.origin + url.pathname).replace(/\/+$/, '').replace(/(\/es)?\/guide$/, '');
+}
+
 export function readConfig(env: NodeJS.ProcessEnv, clientDir: string): Config {
   return {
     port: number(env.PORT, 8080, 0, 65535), dataDir: resolve(env.DATA_DIR || './data'), serverName: (env.SERVER_NAME || 'Bitlets').slice(0, 40),
     roomSize: number(env.ROOM_SIZE, 40, 2, 100), maxRooms: number(env.MAX_ROOMS, 8, 1, 200), maxPerAddress: number(env.MAX_PER_ADDRESS, 12, 1, 100_000), signupsPerHour: number(env.SIGNUPS_PER_HOUR, 5, 1, 100_000),
     allowPrivateRooms: flag(env.ALLOW_PRIVATE_ROOMS, true), allowSignup: flag(env.ALLOW_SIGNUP, true), trustProxy: flag(env.TRUST_PROXY, false),
-    sourceUrl: /^https?:\/\//.test(env.SOURCE_URL ?? '') ? env.SOURCE_URL! : REPOSITORY, clientDir,
+    sourceUrl: /^https?:\/\//.test(env.SOURCE_URL ?? '') ? env.SOURCE_URL! : REPOSITORY, guideUrl: website(env.GUIDE_URL), clientDir,
     secretKey: secret(env.SECRET_KEY),
     inactiveDays: days(env, 'INACTIVE_ACCOUNT_DAYS', LEAST_INACTIVE_DAYS), telemetryDays: days(env, 'TELEMETRY_DAYS', LEAST_TELEMETRY_DAYS),
     operatorName: line(env, 'OPERATOR_NAME'), operatorContact: line(env, 'OPERATOR_CONTACT'),
