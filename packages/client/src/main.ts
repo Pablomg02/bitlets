@@ -10,8 +10,8 @@ import { api } from './net/api.ts';
 import { Connection } from './net/connection.ts';
 import { Match } from './net/match.ts';
 import { Studio } from './render/studio.ts';
-import { GameView, type Focus } from './render/view.ts';
-import { loadSettings } from './settings.ts';
+import type { Focus, GameView } from './render/view.ts';
+import { loadSettings, saveSettings } from './settings.ts';
 import { Dialog } from './ui/dialog.ts';
 import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
@@ -24,12 +24,19 @@ const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), st
 /** What each notice sounds like. The rest are silent. */
 const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', vest_worn: 'denied', already_yours: 'denied', team_full: 'denied', upload_hit: 'denied', upload_moved: 'denied' };
 
+/** The 3D picture is most of the page. It comes on its own so that the menu does not wait for it. */
+const world = import('./render/view.ts');
+const failed = (e: unknown) => { console.error(e); stage.append(h('div', { class: 'plate dialog' }, h('div', { class: 'face' }, h('h2', null, t().noGraphics), h('p', null, t().noGraphicsText)))); };
+
 function start() {
-  const view = new GameView(picture, 2720, 5000), studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog(), audio = createAudio();
+  let view: GameView | null = null, waiting: (() => void) | null = null, lost = false;
+  const studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog(), audio = createAudio();
   /** A hidden tab keeps quiet, but the song goes on underneath instead of starting over. */
   const levels = () => { audio.setVolume(settings.volume); audio.setMusicVolume(document.hidden ? 0 : settings.music); };
   levels(); audio.music('menu'); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => audio.unlock());
-  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
+  /** An empty island, until the bots of the menu can come out. */
+  let nobody: Match | null = null;
+  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
 
   const act = (a: Action) => {
     if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
@@ -40,12 +47,13 @@ function start() {
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
-  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); levels(); } });
+  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
   function play(code: string | null) {
     menu.working(true); dialog.close(); room = code;
+    if (!view) { waiting = () => play(code); if (lost) location.reload(); return; }
     connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && !connection?.over) toMenu(t().error[error ?? 'offline']); },
@@ -75,7 +83,7 @@ function start() {
     });
   }
   function toMenu(error = '') {
-    connection?.leave(); connection = null; match = null; attract ??= new Attract(settings.look); input.enabled = false; hud.stop(); dialog.close(); audio.music('menu');
+    connection?.leave(); connection = null; match = null; input.enabled = false; hud.stop(); dialog.close(); audio.music('menu');
     if (error && location.pathname !== '/') { menu.session.room = null; history.replaceState(null, '', '/'); }
     menu.show(error);
   }
@@ -84,22 +92,24 @@ function start() {
     if (r.ok) dialog.room(r.value.code, () => play(r.value.code)); else menu.show(t().error[r.error]);
   }
 
-  const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view.resize(w, height); overlay.resize(w, height); };
+  const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); };
   new ResizeObserver(resize).observe(stage); resize();
 
   function frame(ms: number) {
+    if (!view) return;
     requestAnimationFrame(frame);
     const now = ms / 1000, dt = Math.min(0.1, Math.max(0.001, now - last)), step = 1 / TICK_RATE; last = now;
-    const m = match ?? attract!.match; let focus: Focus | null = null;
+    if (!match && view.ready) attract ??= new Attract(settings.look);
+    const m = match ?? attract?.match ?? (nobody ??= new Match(-1, false)); let focus: Focus | null = null;
     if (match) {
       debt = Math.min(debt + dt, step * 8);
       for (; debt >= step; debt -= step) {
         const bit = match.scene.bits.find((b) => b.me), free = dialog.open;
-        const c = input.read((x, y) => { const [gx, gy] = view.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
+        const c = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
         if (out) connection?.send(out);
       }
       match.update(performance.now() / 1000, dt, debt / step);
-    } else attract!.update(performance.now() / 1000, dt);
+    } else attract?.update(performance.now() / 1000, dt);
     const star = m.scene.bits.find((b) => b.id === m.id);
     if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0 };
     const wide = stage.clientWidth > 860;
@@ -108,7 +118,12 @@ function start() {
     if (match) hud.update(match, view.map, dt); else menu.animate(now);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null });
   }
-  void document.fonts.load('20px "Titan One"'); menu.show(); requestAnimationFrame(frame);
+  void document.fonts.load('20px "Titan One"'); menu.show();
+  world.then(({ GameView }) => requestAnimationFrame(() => {
+    // Loading it, starting it and the first frame go apart, so that the page can answer in between.
+    try { view = new GameView(picture, 2720, 5000); } catch (e) { failed(e); return; }
+    view.onAdapt = (level) => { settings.level = level; saveSettings(settings); }; view.setQuality(settings.quality, settings.level); resize(); requestAnimationFrame(frame); waiting?.();
+  }), (e: unknown) => { console.error(e); lost = true; menu.show(t().error.offline); });
 }
 
-try { start(); } catch (e) { console.error(e); stage.append(h('div', { class: 'plate dialog' }, h('div', { class: 'face' }, h('h2', null, t().noGraphics), h('p', null, t().noGraphicsText)))); }
+try { start(); } catch (e) { failed(e); }

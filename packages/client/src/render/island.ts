@@ -4,12 +4,12 @@ import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 
 const TAU = Math.PI * 2, CELL = 100;
-/** Each tile is cut in this many pieces across and down, so that less of what is off the screen gets drawn. */
-const CUT_X = 2, CUT_Y = 2;
+/** Each tile is cut in this many pieces across and down, so that less of what is off the screen gets drawn. Not worth it for small things. */
+const CUT_X = 2, CUT_Y = 2, SMALL = 1000;
 /** Same number for the same place, so neighbouring pieces fit without talking to each other. */
 const noise = (i: number, j: number, s = 0) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
 
-/** The island with its light. Built one tile per frame so the page never freezes. */
+/** The island with its light. Built little by little so the page never freezes. */
 export class Island {
   readonly scene = new THREE.Scene();
   readonly sun = new THREE.DirectionalLight();
@@ -20,7 +20,10 @@ export class Island {
   private ground = matte(); private water = matte({ emissive: P.water, emissiveIntensity: 0.12 });
   private windows = new THREE.MeshBasicMaterial(); private bulbs = new THREE.MeshBasicMaterial();
   private ponds: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; pond: Pond }[] = [];
-  private pending: [number, number][] = [];
+  /** What is left to build, in order. */
+  private pending: (() => void)[] = [];
+  /** Pieces that have not been drawn yet. They are drawn once wherever they are, because that is what sends them to the graphics card: otherwise all would go at once when the map is photographed. */
+  private fresh: THREE.Mesh[] = []; private drawn = 0;
   private from: readonly [number, number, number] = MOODS.morning.sunFrom;
   private fog = new THREE.Fog('#fff', 1800, 3600);
 
@@ -28,13 +31,19 @@ export class Island {
     const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -1150, right: 1150, top: 1150, bottom: -1150, near: 100, far: 3600 }); s.bias = -0.0006; s.normalBias = 2.4; s.radius = 3;
     this.lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffa850', 0, 300, 1.4));
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps); this.scene.fog = this.fog; this.scene.background = new THREE.Color();
-    this.sea(); this.light(MOODS.morning);
-    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) this.pending.push([i, j]);
-    const far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
-    this.pending.sort((a, b) => far(a) - far(b)); this.buildNext(); this.buildNext();
+    this.light(MOODS.morning);
+    const tiles: [number, number][] = [], far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
+    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) tiles.push([i, j]);
+    this.pending.push(() => this.sea(), ...tiles.sort((a, b) => far(a) - far(b)).map((t) => () => this.tile(...t)));
   }
   get ready() { return this.pending.length === 0; }
-  buildNext() { const t = this.pending.shift(); if (t) this.tile(...t); }
+  buildNext() { this.pending.shift()?.(); }
+  setShadows(renderer: THREE.WebGLRenderer, size: number, soft: boolean) {
+    const s = this.sun.shadow, type = soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null as unknown as THREE.WebGLRenderTarget; }
+    // The kind of shadow is part of every shader, so they have to be written again.
+    if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).needsUpdate = true; }); }
+  }
 
   /* ---------- Light ---------- */
   light(m: Mood) {
@@ -54,6 +63,7 @@ export class Island {
   }
   /** Moves the shadows, the lit lamps and the ripples to where the camera is looking. */
   follow(x: number, y: number, t: number, distance: number) {
+    for (const m of this.fresh.splice(0, this.drawn)) m.frustumCulled = true; this.drawn = this.fresh.length;
     this.fog.near = distance * 1.2; this.fog.far = distance * 2.7;
     const k = 1700 / Math.hypot(...this.from), qx = Math.round(x / 20) * 20, qy = Math.round((y - 200) / 20) * 20;
     this.sun.target.position.set(qx, 0, qy); this.sun.position.set(qx + this.from[0] * k, this.from[1] * k, qy + this.from[2] * k);
@@ -69,11 +79,13 @@ export class Island {
   photograph(renderer: THREE.WebGLRenderer, width: number, height: number, hide: (v: boolean) => void): HTMLCanvasElement {
     const h = (WORLD_W * height) / width, cam = new THREE.OrthographicCamera(-WORLD_W / 2, WORLD_W / 2, h / 2, -h / 2, 10, 40000), size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), s = this.sun.shadow.camera, old = { left: s.left, right: s.right, top: s.top, bottom: s.bottom, far: s.far };
     cam.position.set(WORLD_W / 2, 9000, WORLD_H / 2); cam.up.set(0, 0, -1); cam.lookAt(WORLD_W / 2, 0, WORLD_H / 2);
-    this.light(MOODS.morning); this.scene.fog = null; hide(true); Object.assign(s, { left: -7400, right: 7400, top: 7400, bottom: -7400, far: 24000 }); s.updateProjectionMatrix();
+    this.light(MOODS.morning); hide(true);
+    // Out of reach instead of removed: without fog every shader would have to be written again just for this.
+    this.fog.near = 1e6; this.fog.far = 2e6; Object.assign(s, { left: -7400, right: 7400, top: 7400, bottom: -7400, far: 24000 }); s.updateProjectionMatrix();
     const k = 11000 / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
-    renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.render(this.scene, cam);
+    renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.shadowMap.needsUpdate = true; renderer.render(this.scene, cam);
     const out = document.createElement('canvas'); out.width = width; out.height = height; out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); this.scene.fog = this.fog; hide(false); Object.assign(s, old); s.updateProjectionMatrix();
+    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
     return out;
   }
 
@@ -82,10 +94,11 @@ export class Island {
     if (!m.triangles) return;
     // The camera is always well above everything, so nobody sees what looks down. Shadows are cast by the faces turned away from the sun, which
     // include those: where there are shadows, only what rests on the ground can go.
-    const keep = (up: number, top: number) => (shadow ? up > -0.99 || top > 2 : up > -0.96), piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * CUT_X), 0, CUT_X - 1) + CUT_X * clamp(Math.floor(((y - y0) / TILE_H) * CUT_Y), 0, CUT_Y - 1);
-    for (const g of m.split(CUT_X * CUT_Y, piece, keep)) {
+    const keep = (up: number, top: number) => (shadow ? up > -0.99 || top > 2 : up > -0.96), [nx, ny] = m.triangles < SMALL ? [1, 1] : [CUT_X, CUT_Y];
+    const piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * nx), 0, nx - 1) + nx * clamp(Math.floor(((y - y0) / TILE_H) * ny), 0, ny - 1);
+    for (const g of m.split(nx * ny, piece, keep)) {
       if (!g.attributes.position!.count) continue;
-      const x = new THREE.Mesh(g, material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; this.scene.add(x);
+      const x = new THREE.Mesh(g, material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; x.frustumCulled = false; this.fresh.push(x); this.scene.add(x);
     }
   }
   private sea() {

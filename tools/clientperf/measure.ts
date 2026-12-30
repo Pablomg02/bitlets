@@ -24,12 +24,13 @@ const [width, height] = args.size.split('x').map(Number) as [number, number];
 /** Runs in the page before the game: counts what it draws and times every frame. */
 const PROBE = `(() => {
   Math.random = () => 0.42; // The same match behind the menu every time.
-  const P = window.__probe = { menu: 0, uploaded: 0, tasks: [], frames: [], on: false, gpu: [] };
+  const P = window.__probe = { menu: 0, island: 0, tasks: [], frames: [], on: false, gpu: [] };
   let calls = 0, triangles = 0, gl = null, timer = null, open = [];
   const proto = WebGL2RenderingContext.prototype, wrap = (name, f) => { const old = proto[name]; proto[name] = function (...a) { f.call(this, ...a); return old.apply(this, a); }; };
   wrap('drawElements', (m, n) => { calls++; triangles += n / 3; }); wrap('drawArrays', (m, s, n) => { calls++; triangles += n / 3; });
   wrap('drawElementsInstanced', (m, n, t, o, k) => { calls++; triangles += (n * k) / 3; }); wrap('drawArraysInstanced', (m, s, n, k) => { calls++; triangles += (n * k) / 3; });
-  wrap('bufferData', function (t, d) { if ((d.byteLength ?? d) > 200000) P.uploaded = performance.now(); });
+  // The island is photographed for the map as soon as it is complete.
+  const copy = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (from, ...a) { copy.call(this, from, ...a); if (gl && from === gl.canvas) P.island ||= performance.now(); };
   const context = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (k, o) { const c = context.call(this, k, o); if (k === 'webgl2' && !gl && c) { gl = c; timer = c.getExtension('EXT_disjoint_timer_query_webgl2'); } return c; };
   const raf = window.requestAnimationFrame.bind(window); let previous = 0, now = 0, work = 0;
@@ -65,23 +66,21 @@ async function hidden(page: Page): Promise<number> {
 
 async function once(url: string, cpu: number): Promise<Row> {
   return withPage({ software: args.software, width, height }, async (page) => {
-    let script = 0, first = 0; const kinds = new Map<string, boolean>();
-    page.on('Network.responseReceived', (e) => { kinds.set(e.requestId, /javascript/.test(e.response.mimeType)); }); page.on('Network.dataReceived', (e) => { if (kinds.get(e.requestId)) script += e.dataLength; });
     await page.send('Network.enable'); await page.send('Performance.enable'); await page.send('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (args.mbps) await page.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: Number(args.mbps) * 125000, uploadThroughput: 125000 });
     const look = { shape: 'toast', color: 0, eyes: 'dots', hat: 'none' };
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `${PROBE}; localStorage.setItem('bitlets', ${JSON.stringify(JSON.stringify({ name: 'Perf', look, language: 'en', ...(args.quality ? { quality: args.quality } : {}) }))})` });
     await page.send('Page.navigate', { url });
     for (let i = 0; i < 400 && !(await page.run('window.__probe?.menu').catch(() => 0)); i++) await sleep(20);
-    first = script;
-    // Everything is in place when a second goes by without large uploads or freezes.
-    for (let i = 0; i < 60; i++) { await sleep(250); if (await page.run('performance.now() - Math.max(__probe.menu, __probe.uploaded, ...__probe.tasks.map(([t, d]) => t + d)) > 1000')) break; }
+    // Everything is in place when a second goes by without freezes.
+    for (let i = 0; i < 60; i++) { await sleep(250); if (await page.run('performance.now() - Math.max(__probe.menu, __probe.island || Infinity, ...__probe.tasks.map(([t, d]) => t + d)) > 1000')) break; }
     // Freezes are what the browser calls long tasks: over 50 ms without answering. They only count once there is something to click.
-    const start = await page.run<Row>(`(({ menu, uploaded, tasks }) => { const after = tasks.filter(([t, d]) => t + d > menu).map(([, d]) => d); return { 'menu ready': menu, 'island ready': uploaded, 'longest freeze': Math.max(0, ...after), 'frozen in all': after.reduce((s, d) => s + d - 50, 0) }; })(__probe)`);
+    const start = await page.run<Row>(`(({ menu, island, tasks }) => { const after = tasks.filter(([t, d]) => t + d > menu).map(([, d]) => d); return { 'menu ready': menu, 'island ready': island, 'longest freeze': Math.max(0, ...after), 'frozen in all': after.reduce((s, d) => s + d - 50, 0) }; })(__probe)`);
+    const size = await page.run<Row>(`(() => { const all = performance.getEntriesByType('resource').filter((r) => /\\.js/.test(r.name)), first = new Set([...document.querySelectorAll('script[src]')].map((s) => s.src)), sum = (l) => l.reduce((s, r) => s + r.decodedBodySize, 0) / 1000; return { 'first script kB': sum(all.filter((r) => first.has(r.name))), 'all scripts kB': sum(all) }; })()`);
     const menu = await watch(page, 'menu', 2000), menuHidden = await hidden(page);
     await page.run(`document.querySelector('.play').click()`); for (let i = 0; i < 100 && !(await page.run(`!!document.querySelector('.hud:not([hidden]) .ranking div')`)); i++) await sleep(100);
     await sleep(1500); const match = await watch(page, 'match', 3000);
-    return { 'script kB': first / 1000, 'later kB': (script - first) / 1000, ...start, ...menu, ...match, 'menu hidden': menuHidden, 'match hidden': await hidden(page) };
+    return { ...size, ...start, ...menu, ...match, 'menu hidden': menuHidden, 'match hidden': await hidden(page) };
   });
 }
 
