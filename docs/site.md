@@ -30,23 +30,30 @@ Without settings the build makes the official website. These, with the same name
 |---|---|
 | `SITE_DOMAIN` | The domain of the website, such as `example.com`, for search engines and shared links |
 | `DOMAIN` | The domain of the game, such as `play.example.com`. The Play buttons go there |
-| `SOURCE_URL` | The code of the version that is played. If you changed the game, its licence asks for it |
+| `SOURCE_URL` | The code of your version. If you changed the game or this website, their licence asks you to offer it |
 | `ROOM_SIZE` | How many bits the guide says that an island has |
 | `OPERATOR_NAME` and others | [Who answers for the website](#the-privacy-page) |
 
 Prices, damage and the rest of the numbers come from the code, so a changed game gets a guide with its own numbers. The developer guide is
-about the original project and always links to it. What no setting changes is in `src`, for you to edit: if your server takes no sign-ups or
-has no private matches, change the chapters about accounts and playing with friends.
+about the original project and always links to it.
+
+What no setting changes is in `src`, for you to edit:
+
+- **Without sign-ups or private matches,** the landing page and the chapters about accounts, friends, the island and the collection still
+  talk about them.
+- **`SERVER_NAME` does not change the website.** The name is in the texts, and the logo in `packages/client/public/brand`.
+- **The licences.** Every page says that it is based on Bitlets and links to the original and to the licence of its texts and pictures. Keep
+  that, and say what you changed.
 
 ## Put it online
 
 ### Next to the game
 
 The website goes on the same server as the game, served by the same proxy. First follow [self-hosting.md](self-hosting.md) until the game
-answers. The commands start from `~/bitlets`, or from the folder with your version.
+answers. The commands start from the folder with the code of your game: `~/bitlets`, or the one with your version.
 
-The game needs a domain of its own, such as `play.example.com`. Point the two of the website to the same server: `example.com` and
-`www.example.com`.
+The website and the game need different domains. If the game is at `example.com` now, move it first: change `DOMAIN` to `play.example.com`,
+and restart the game and the proxy. Then point the two of the website to the same server: `example.com` and `www.example.com`.
 
 **1. Say what the domain of the website is.** Put your own instead of `example.com`:
 
@@ -57,15 +64,15 @@ echo 'SITE_DOMAIN=example.com' >> ~/.config/containers/systemd/bitlets/bitlets.e
 In that file, `DOMAIN` is already the domain of the game. Fill in who runs it, if you had not yet, and set `GUIDE_URL=https://example.com`
 so that the menu of the game links to the guide. The game reads it when it restarts.
 
-**2. Build the website and publish it.** It is copied to a volume, `bitlets-site`, from where the proxy reads it.
+**2. Build the website and publish it.** Do it with the same code as the game that is running, so that the guide has its numbers. It is
+copied to a volume, `bitlets-site`, from where the proxy reads it.
 
 ```bash
-cd ~/bitlets && git pull
 podman build -t localhost/bitlets-site -f packages/site/deploy/Containerfile --ignorefile packages/site/deploy/Containerfile.ignore --build-arg-file ~/.config/containers/systemd/bitlets/bitlets.env .
 podman run --rm --network none --security-opt label=level:s0 -v bitlets-site:/srv/site localhost/bitlets-site
 ```
 
-The build ends by saying whose website it is. Podman complains that it does not use the other settings, and that is fine.
+The first time with those settings, the build says near the end whose website it is. A setting that makes no sense stops it. Podman complains that it does not use the other settings, and that is fine.
 `label=level:s0` is for systems with SELinux, such as Fedora: it lets the proxy read what this container writes.
 
 **3. Add it to the proxy,** which asks for the certificates by itself. Only this step interrupts the game, for a few seconds: matches go
@@ -78,26 +85,29 @@ systemctl --user restart bitlets-proxy
 ```
 
 Open the website. If something is wrong, `journalctl --user -u bitlets-proxy -n 50` says what. The usual reason is step 1: without
-`SITE_DOMAIN` the proxy does not start, and the game is out too.
+`SITE_DOMAIN`, or with the domain of the game in it, the proxy does not start, and the game is out too.
 
 | To | Do |
 |---|---|
-| Publish a new version, or a change in the settings | Step 2. Nobody is disconnected, though the game may stutter while the image is built. If something in `packages/site/deploy` has changed, also step 3 |
+| Publish a new version, or a change in the settings | [Update the game](self-hosting.md#update) first, and then step 2. Nobody is disconnected, though the game may stutter while the image is built. If something in `packages/site/deploy` has changed, also step 3 |
 | Go back to the last one | `podman run --rm --network none --security-opt label=level:s0 -v bitlets-site:/srv/site localhost/bitlets-site sh /publish.sh back` |
-| Take the website down | In `~/.config/containers/systemd/bitlets`, delete `site.caddy` and the folder `bitlets-proxy.container.d`. Then repeat the last two commands of step 3 |
+| Take the website down | In `~/.config/containers/systemd/bitlets`, delete `site.caddy` and the folder `bitlets-proxy.container.d`. Then repeat the last two commands of step 3, and empty `GUIDE_URL` |
 
 Updating the game as its guide says leaves the website as it is. The proxy keeps no record of who visits either of them.
 
 ### Anywhere else
 
-Any place that serves files will do, at the root of a domain. Build it with your settings in front of the command, and upload what is in
-`packages/site/dist`:
+Any place that serves files will do, at the root of a domain. That includes your own proxy, if you do not use the one of the game. You need
+Node.js 22.13 or newer, and `npm install` once. Build it with your settings in front of the command, because here nobody reads
+`bitlets.env`, and upload what is in `packages/site/dist`:
 
 ```bash
 SITE_DOMAIN=example.com DOMAIN=play.example.com OPERATOR_NAME="Marina Ejemplo" OPERATOR_CONTACT=hello@example.com npm run site
 ```
 
-There, whoever serves the files is another company, and probably writes down the addresses of the visitors. Set `HOSTING_PROVIDER`,
+Add `SOURCE_URL` if you changed anything, and `ROOM_SIZE` if you changed it on the server.
+
+If another company serves the files, it probably writes down the addresses of the visitors. Set `HOSTING_PROVIDER`,
 `SERVER_COUNTRY` and `LOG_DAYS` to what is true of that place, and read [the privacy page](#the-privacy-page) before you open. Show
 `404.html` for wrong addresses, if you can.
 

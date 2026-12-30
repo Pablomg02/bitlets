@@ -14,11 +14,21 @@ export interface Place {
   origin: string; /** The game server. */ play: string; /** Whether that is the official one. */ official: boolean;
   /** The code of the version that is played there. */
   code: string; /** Whether it is on GitHub. */ github: boolean; roomSize: number;
+  /** Whether everything is the official one. Otherwise the pages say where they come from, as their licence asks. */
+  original: boolean;
 }
 export function placeFrom(said: Partial<Record<(typeof PLACE)[number], string>>): Place {
-  const at = (name: 'SITE_DOMAIN' | 'DOMAIN') => { const v = said[name]?.trim(); if (v && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$/i.test(v)) throw new Error(`Expected ${name} to be a domain such as example.com but got "${v}"`); return v ? `https://${v.toLowerCase()}` : null; };
-  const { sourceUrl, roomSize } = readConfig({ SOURCE_URL: said.SOURCE_URL, ROOM_SIZE: said.ROOM_SIZE || undefined }, ''), play = at('DOMAIN') ? `${at('DOMAIN')}/` : PLAY;
-  return { origin: at('SITE_DOMAIN') ?? ORIGIN, play, official: play === PLAY, code: sourceUrl, github: /^https?:\/\/(www\.)?github\.com\//i.test(sourceUrl), roomSize };
+  const label = '[a-z0-9]([a-z0-9-]*[a-z0-9])?', domain = new RegExp(`^${label}(\\.${label})*(:\\d+)?$`, 'i'), given = (name: (typeof PLACE)[number]) => said[name]?.trim() || null;
+  const at = (name: 'SITE_DOMAIN' | 'DOMAIN') => {
+    const v = given(name)?.toLowerCase() ?? null; if (v && !(domain.test(v) && URL.canParse(`https://${v}`))) throw new Error(`Expected ${name} to be a domain such as example.com but got "${v}". With letters such as ñ, use the form that starts with xn--`); return v;
+  };
+  const site = at('SITE_DOMAIN'), game = at('DOMAIN'), source = given('SOURCE_URL');
+  // The proxy cannot serve both at one address, and it would not start, so the game would be out too.
+  if (site && (game === site || game === `www.${site}`)) throw new Error(`The website and the game need different domains, but SITE_DOMAIN is ${site} and DOMAIN is ${game}`);
+  // Better no website than one that says that its code is somewhere else.
+  if (source && !(/^https?:\/\/[^\s/]/i.test(source) && URL.canParse(source))) throw new Error(`Expected SOURCE_URL to be an address such as https://example.com/code but got "${source}"`);
+  const { roomSize } = readConfig({ ROOM_SIZE: given('ROOM_SIZE') ?? undefined }, ''), origin = site ? `https://${site}` : ORIGIN, play = game ? `https://${game}/` : PLAY, code = source ?? REPOSITORY, official = play === PLAY;
+  return { origin, play, official, code, github: /^https?:\/\/(www\.)?github\.com\//i.test(code), roomSize, original: official && origin === ORIGIN && code === REPOSITORY };
 }
 export const LANGUAGES = ['en', 'es'] as const;
 export type Language = (typeof LANGUAGES)[number];

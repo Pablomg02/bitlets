@@ -11,7 +11,7 @@ import { en as enLanding } from './landing/en.ts';
 import { es as esLanding } from './landing/es.ts';
 import { sections } from './landing/index.ts';
 import { sizeOf } from './pictures.ts';
-import { LANGUAGES, PLACE, folder, placeFrom, relative, type Language, type Place } from './site.ts';
+import { LANGUAGES, PLACE, REPOSITORY, folder, placeFrom, relative, type Language, type Place } from './site.ts';
 
 export const TEXTS: Record<Language, GuideTexts> = { en, es };
 /** Style sheets, each one built on top of `base.css`. */
@@ -50,6 +50,8 @@ export const BRAND = ['logo.svg', 'icon.svg', 'icon-192.png', 'apple-touch-icon.
 const logo = (assets: string) => `<img src="${assets}brand/logo.svg" width="3720" height="1222" alt="Bitlets">`;
 const icons = (assets: string) => `<link rel="icon" href="${assets}brand/icon-192.png" sizes="192x192" type="image/png"><link rel="icon" href="${assets}brand/icon.svg" sizes="any" type="image/svg+xml"><link rel="apple-touch-icon" href="${assets}brand/apple-touch-icon.png">`;
 
+/** The licence of the pages and, on the website of somebody else, where they come from. */
+const credit = (l: Language, { original }: Place) => `${original ? '' : `${TEXTS[l].site.basedOn} <a href="${REPOSITORY}">Bitlets</a>. `}${TEXTS[l].site.licence}`;
 /** What the link to the code is called. */
 const codeName = (l: Language, { github }: Place) => (github ? 'GitHub' : TEXTS[l].site.code);
 
@@ -74,7 +76,7 @@ function landing(l: Language, viewer: boolean, place: Place): Page {
 <header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">${logo(asset(''))}</a>${guide}${developers.replace('<a ', '<a class="roomy" ')}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
 <main><section id="top"><div><h1>${logo(asset(''))}</h1><p>${x.line}</p>${play}<small><span>${x.free}</span><span>${x.keyboard}</span></small></div></section>
 ${sections(x, p, { source: attribute(place.code), docs: link(folder(l, 'developers')) })}</main>
-<footer><p class="brand">${logo(asset(''))}</p>${play}<nav aria-label="${site.guide}, ${site.developers}, ${codeName(l, place)}, ${PRIVACY[l].title}">${guide}${developers}${source}<a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a></nav><small>${site.licence}</small></footer>
+<footer><p class="brand">${logo(asset(''))}</p>${play}<nav aria-label="${site.guide}, ${site.developers}, ${codeName(l, place)}, ${PRIVACY[l].title}">${guide}${developers}${source}<a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a></nav><small>${credit(l, place)}</small></footer>
 <button id="motion" type="button" hidden><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg><svg class="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1l14 9-14 9z"/></svg></button>
 </body></html>` };
 }
@@ -89,7 +91,7 @@ function notice(l: Language, viewer: boolean, place: Place, said: Said): Page {
 <main class="alone" style="--c:var(--survive)"><article><div class="head bare"><h1>${x.title}</h1><p>${x.lead}</p></div>
 <div class="cols"><div class="text" id="text">${x.body(factsFrom(said, l), `${place.play}legal/privacy?lang=${l}`, place.github ? null : attribute(new URL(place.code).host)).trim()}
 <p><small>${x.revised} <time datetime="${REVISED}">${day}</time>.</small></p></div></div></article></main>
-<footer><p>${site.licence}</p><a ${guide}<a ${developers}<a href="${attribute(place.code)}">${codeName(l, place)}</a><a href="${link(path)}" aria-current="page">${x.title}</a><a href="${place.play}">${site.play}</a></footer>
+<footer><p>${credit(l, place)}</p><a ${guide}<a ${developers}<a href="${attribute(place.code)}">${codeName(l, place)}</a><a href="${link(path)}" aria-current="page">${x.title}</a><a href="${place.play}">${site.play}</a></footer>
 </body></html>` };
 }
 
@@ -118,7 +120,7 @@ function chapter(l: Language, book: Book, index: number, viewer: boolean, place:
 <main style="--c:var(--${colour})"><article><div class="head${cover ? '' : ' bare'}"><h1>${c.title}</h1><p>${c.lead}</p>${cover ? picture() : ''}</div>
 <div class="cols"><div class="text" id="text">${body}<nav class="pager" aria-label="${site.previous} / ${site.next}">${step(before, 'from', site.previous)}${step(after, 'to', site.next)}</nav></div>
 ${headings.length > 1 ? `<nav class="toc" aria-label="${site.onThisPage}"><b>${site.onThisPage}</b><ul>${headings.map(([a, h]) => `<li><a href="#${a}">${h}</a></li>`).join('')}</ul></nav>` : ''}</div></article></main></div>
-<footer><p>${site.licence}</p><a href="${front('guide')}">${site.guide}</a><a href="${front('developers')}">${site.developers}</a><a href="${attribute(place.code)}">${codeName(l, place)}</a><a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a><a href="${place.play}">${site.play}</a></footer>
+<footer><p>${credit(l, place)}</p><a href="${front('guide')}">${site.guide}</a><a href="${front('developers')}">${site.developers}</a><a href="${attribute(place.code)}">${codeName(l, place)}</a><a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a><a href="${place.play}">${site.play}</a></footer>
 <script src="${asset('menu.js')}"></script>
 </body></html>` };
 }
