@@ -30,7 +30,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.claims.startOver();
   const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms, now));
   const retention = new Retention(db, accounts, {
-    now, days: config.inactiveDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
+    now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
     forgetTelemetry: () => telemetry.forget(new Date(now() - config.telemetryDays * DAY).toISOString().slice(0, 10)), file: join(config.dataDir, 'bitlets.sqlite'), emptier: script('storage/empty-wal'),
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });

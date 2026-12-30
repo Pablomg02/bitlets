@@ -28,7 +28,7 @@ test('the pages say what the settings say', () => {
   const privacy = plain(read('privacy', 'es')); for (const said of ['2 años', '14 días', '7 días', 'Alemania', 'Hosting de Ejemplo']) assert.ok(privacy.includes(said), said);
   assert.match(plain(read('privacy', 'en', { ...HOST, INACTIVE_ACCOUNT_DAYS: '365', TELEMETRY_DAYS: '90' })), /1 year without using it.*If we told you longer.*kept for 90 days/); assert.doesNotMatch(plain(read('privacy', 'en')), /told you longer/);
   assert.match(plain(read('terms', 'en', { ...HOST, MINIMUM_AGE: '16', ALLOW_SIGNUP: 'false' })), /at least 16,.*does not take new accounts/);
-  const without = plain(read('privacy', 'es', { ...HOST, BACKUP_DAYS: '0', LOG_DAYS: '0' })); assert.match(without, /No hay: si el servidor se estropea/); assert.match(without, /Ninguno guarda tu dirección IP/);
+  const without = plain(read('privacy', 'es', { ...HOST, BACKUP_DAYS: '0', LOG_DAYS: '0' })); assert.match(without, /No hay: si el servidor se estropea/); assert.doesNotMatch(without, /número de tu cuenta/); assert.match(privacy, /número de tu cuenta, sin tu nombre, se queda hasta que ninguna la tenga/); assert.match(without, /Ninguno guarda tu dirección IP/);
   assert.match(plain(read('notice', 'es', { ...HOST, OPERATOR_DETAILS: 'NIF 00000000T' })), /Otros datos NIF 00000000T/); assert.doesNotMatch(plain(read('notice', 'es')), /Otros datos/);
   assert.match(plain(read('privacy', 'es', { ...HOST, SERVER_COUNTRY: 'US' })), /Estados Unidos.* fuera del Espacio Económico Europeo/); assert.doesNotMatch(plain(read('privacy', 'es')), /fuera del Espacio/);
   assert.match(plain(read('privacy', 'es', { ...HOST, SOURCE_URL: 'https://example.com/mine' })), /versión cambiada/); assert.doesNotMatch(plain(read('privacy', 'es')), /versión cambiada/);
@@ -87,7 +87,7 @@ test('the periods on the page are the ones of the server', async () => {
 
 test('a server set up with the guide starts with nothing filled in', () => {
   const env = Object.fromEntries(readFileSync(join(import.meta.dirname, '../../../deploy/bitlets.env'), 'utf8').split('\n').filter((l) => /^\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), text = plain(read('privacy', 'en', env));
-  assert.match(text, /has not said their name or how to write to them/); assert.match(text, /None of them keeps your IP address/);
+  assert.match(text, /has not said their name or how to write to them/); assert.match(text, /None of them keeps your IP address/); assert.match(text, /What you delete stays in them for 14 days/);
 });
 
 test('the guide for hosts leaves out no table and no column', () => {

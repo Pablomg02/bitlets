@@ -66,6 +66,10 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN in_ranking INTEGER NOT NULL DEFAULT 1;
    DROP INDEX accounts_by_tokens;
    CREATE INDEX accounts_by_tokens ON accounts (tokens DESC) WHERE in_ranking = 1;`,
+  // The numbers of the accounts that somebody asked to delete, so that restoring a backup does not bring them back (tools/backup/restore.ts), and the day, to know when no
+  // backup has them any more. `copied` is when the last good one was made, or null if nobody has said.
+  `CREATE TABLE deleted_accounts (id INTEGER PRIMARY KEY, day INTEGER NOT NULL) STRICT;
+   ALTER TABLE retention_job ADD COLUMN copied INTEGER;`,
 ];
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;

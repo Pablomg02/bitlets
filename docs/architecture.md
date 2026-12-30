@@ -53,6 +53,8 @@ not what is in them.
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
 | Match counters | `TELEMETRY_DAYS` |
+| Backups, and what was here before restoring one | `BACKUP_DAYS` |
+| Numbers of deleted accounts, without anything else | No backup has the account |
 | In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
 
 `src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
@@ -68,6 +70,25 @@ expired stops counting at that moment, and its row goes the next time.
   backup was restored, unused accounts are left alone for 30 days more. The same happens when the clock of the computer jumps: one that is
   years ahead would delete everybody, so there is a month, and a warning in the log, to put it right. Everything else in the table trusts the
   clock.
+
+#### Backups
+
+`deploy/bitlets-backup.timer` starts `tools/backup/daily.ts` every day, in a container of its own. The game never sees the copies, so whoever
+breaks into it cannot delete them.
+
+- **One number.** `BACKUP_DAYS` is what the privacy page says and what the job obeys. Empty means that nobody has said, so there is no copy and the
+  job fails. `0` means none, and the ones there were go.
+- **The old ones go last.** A copy is written under another name, saved to the disk and read whole. Only then does it get its name and the
+  expired ones are deleted. If anything fails, nothing else changes. A copy without accounts does not cost the others either.
+- **Two users in one container.** The process that writes is the user of the computer, so the copies are theirs, and it has no permission to read
+  the volume. It starts `backup.ts` as the owner of the volume, who cannot reach the copies.
+- **What is deleted stays deleted.** The database keeps the number of every account that somebody asked to delete (`deleted_accounts`), and so
+  does each copy. `restore.ts` takes them out before the server sees them. Accounts that went for lack of use are not on the list:
+  retention finds them again.
+- **How long the numbers stay.** As long as a copy has the account. While copies fail the old ones stay, so the days count until the last good
+  one, which the job writes down in `retention_job.copied` the next time it runs.
+- **No number is given twice.** Restoring also brings the counter of the accounts up to date. Otherwise somebody new could get a number of
+  the list, and lose the account with the next restore.
 
 #### What stays on the disk
 
@@ -267,7 +288,8 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | none | Who is responsible for the server and how to reach them, in 200 characters each. Without them the server warns when it starts, unless nobody can sign up |
 | `OPERATOR_DETAILS` | not said | Anything else the law asks of them, such as a tax number and an address |
 | `HOSTING_PROVIDER`, `SERVER_COUNTRY` | not said | Who rents out the machine, and its country in two letters |
-| `BACKUP_DAYS`, `LOG_DAYS` | not said | Days that backups, and logs with addresses, are kept. `0` means that there are none |
+| `BACKUP_DAYS` | not said, `14` in the container | Days that each copy of the accounts is kept, up to 3,650. [The daily copy](self-hosting.md#back-up) deletes the older ones. `0` means that there are none |
+| `LOG_DAYS` | not said | Days that logs with addresses are kept. `0` means that there are none |
 | `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 

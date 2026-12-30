@@ -29,7 +29,7 @@ A server that only you and your friends can reach may be a "purely personal or h
    | `OPERATOR_CONTACT` | `hello@example.com` or a web page | Where to use a right or report a name. Read it often: you have a month to answer |
    | `HOSTING_PROVIDER` | `Example Hosting` | Whoever rents you the machine also handles the data. Leave it out if the computer is yours |
    | `SERVER_COUNTRY` | `DE` | Two letters. Outside the European Economic Area you need more than this page (GDPR, articles 44 to 49) |
-   | `BACKUP_DAYS` | `14` | How long you keep each copy. `0` if you make none |
+   | `BACKUP_DAYS` | `14` | How long each [copy of the accounts](self-hosting.md#back-up) is kept. The daily copy obeys it. `0` if you want none |
    | `LOG_DAYS` | `0` | How long logs with addresses last. `0` if no log has them, as with the proxy that comes with the game |
    | `MINIMUM_AGE` | `14` | Age to create an account without asking a parent. 14 is right for Spain |
    | `OPERATOR_DETAILS` | tax number and address | Only if you [earn something](#what-the-law-says) with the server |
@@ -37,7 +37,8 @@ A server that only you and your friends can reach may be a "purely personal or h
 
 2. **Accept your provider's data processing agreement.** Most have one ready in their control panel (GDPR, article 28).
 3. **Use HTTPS**, as [Run your own server](self-hosting.md) explains. Without it, passwords travel in the open.
-4. **Make the settings true.** The game does not delete your backups or your logs: you do. See [backups and logs](#backups-and-logs).
+4. **Make the settings true.** The daily copy keeps its word by itself. The copies you take to other places and the logs are up to you. See
+   [backups and logs](#backups-and-logs).
 5. **If the folder with the data was there before the server,** close it to other users of the computer: `chmod 700` on `DATA_DIR`. The
    server creates it closed, and always closes its own files. In the container it already is.
 6. **If you change the game,** set `SOURCE_URL`, and correct the pages if you store anything else. They are in `packages/server/src/legal`.
@@ -71,9 +72,10 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `reserved_names` | The previous `name` of an `account`, `until` it is free | 30 days |
 | `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
-| `retention_job` | Nothing about anyone: when the daily job last ran (`at`) and until when it leaves accounts alone (`wait`), in one row (`id`) | For ever |
+| `deleted_accounts` | The number (`id`) of each account that somebody asked to delete, and the `day`, counted from 1970. Nothing else. Without it, restoring a backup would bring the account back | No backup has the account: `BACKUP_DAYS` after the deletion, and a day or two more. While new backups fail the old ones stay, and so does this. Two years if `BACKUP_DAYS` is empty, a day at most if it is `0` |
+| `retention_job` | Nothing about anyone: when the daily job last ran (`at`), until when it leaves accounts alone (`wait`) and when the last good backup was made (`copied`), in one row (`id`) | For ever |
 
-Every table but `accounts` and the last three points to its `account` and goes with it. What has expired stops counting at once, and its row
+Every table but `accounts` and the last four points to its `account` and goes with it. What has expired stops counting at once, and its row
 goes within a day. SQLite also counts how many accounts there have ever been, in
 `sqlite_sequence`.
 
@@ -120,10 +122,13 @@ only saved if the player asks for them.
 
 ### Backups and logs
 
-- **Backups** have the accounts as they were that day, also those deleted since. Counters and the key are not in them. Keep them private and
-  delete them on time.
-- **Restoring** one leaves the accounts that were there in a folder called `before-restore-` and the date, next to the database. Delete it
-  when everything is fine. It also brings back accounts deleted since that copy: delete again those that their owners asked for.
+- **Backups** have the accounts as they were that day, also those deleted since. Counters and the key are not in them. In the container there
+  is one every day, only you can read them, and they are deleted when they are `BACKUP_DAYS` old. If the computer is off that day, when it
+  starts. If a new one fails, the old ones stay until one goes well: [look at it](self-hosting.md#back-up). What you take to another
+  computer, you have to delete there.
+- **Restoring** one leaves the accounts that were there in a folder called `before-restore-` and the date, next to the database, for as long as
+  another backup. Accounts that somebody asked to delete after that copy do not come back, unless the database is lost as well and no newer
+  copy knows.
 - **The game's log** says that it has started, how many unused accounts it deletes, and the errors. No names or addresses: we looked for
   them after playing with a guest and an account.
 - **The proxy** sees every address. The one that comes with the game keeps no list of visits, and leaves addresses and browsers out of the
@@ -155,7 +160,7 @@ authority, or a player.
 | Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
 | Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names | The provider | `TELEMETRY_DAYS` |
-| Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts | The provider, and where you keep them | `BACKUP_DAYS` |
+| Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts, and the numbers of the deleted ones | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
 
 **Security measures:** passwords with scrypt; app secrets encrypted with a key kept apart; HTTPS; optional two-step verification; limits on
@@ -184,7 +189,7 @@ message and your answer: proving that you answered is up to you (LOPDGDD, articl
 - To remove a name that insults someone or is somebody's real name, you do not need to know who asks.
 - For children under 14, their parents can ask (LOPDGDD, article 12.6).
 
-**3. Do it, and answer.** Say what you did and when the last backup with that data will be gone.
+**3. Do it, and answer.** Say what you did and when the last backup with that data will be gone: in `BACKUP_DAYS`.
 
 ### Commands
 
@@ -204,15 +209,16 @@ console.log(JSON.stringify(all, null, 2));
 END
 ```
 
-**Delete an account.** There is no way back. Write down the number it gives you:
+**Delete an account.** There is no way back. `deleted_accounts` is what keeps it from coming back with a backup:
 
 ```bash
 podman exec -i bitlets node --no-warnings - NAME <<'END'
 const db = new (require('node:sqlite').DatabaseSync)(`${process.env.DATA_DIR}/bitlets.sqlite`);
 db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON');
 const gone = db.prepare('DELETE FROM accounts WHERE name = ? RETURNING id').get(process.argv[2]);
+if (gone) db.prepare('INSERT INTO deleted_accounts VALUES (?, ?)').run(gone.id, Math.floor(Date.now() / 86400000));
 db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-console.log(gone ? `Deleted. Its number was ${gone.id}` : 'No account has that name');
+console.log(gone ? 'Deleted' : 'No account has that name');
 END
 ```
 
@@ -228,9 +234,8 @@ END
 
 ### Backups
 
-You do not have to open every copy to take one person out, as long as you never use the copy for anything else and it expires on time. If you
-restore one, delete again every account deleted since. Keep their numbers next to the copies, not their names. This is our reading: we found
-no text of the AEPD about it.
+You do not have to open every copy to take one person out, as long as you never use the copy for anything else, it expires on time, and
+restoring it does not bring them back. The game takes care of the last two. This is our reading: we found no text of the AEPD about it.
 
 ### In Spain: blocking before destroying
 

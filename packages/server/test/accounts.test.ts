@@ -624,8 +624,8 @@ test('nothing a stranger sends breaks a request, and strange names count as trie
 /* ---------- Data ---------- */
 const life = (kills = 3) => ({ seconds: 60, kills, brought: 0, metres: 100, pacts: 1, sold: 0, bugs: { daemon: 2 }, weapons: { raygun: { seconds: 60, kills, deaths: 1 } }, held: new Set(['raygun:mint']) }) as never;
 
-/** Tables that say nothing about any account. */
-const NOBODYS = ['claims', 'inactive_periods', 'retention_job'];
+/** Tables that say nothing about any account that exists. */
+const NOBODYS = ['claims', 'inactive_periods', 'retention_job', 'deleted_accounts'];
 
 test('the download has every table with something about the account, and no secrets', async () => {
   const a = await (await someone()).protect(), old = a.name, other = await someone(); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 90 });
@@ -676,6 +676,7 @@ test('deleting an account leaves nothing behind, not even in a request that was 
   const other = a.elsewhere(); other.cookie = a.cookie; slowly(); const gone = a.error('DELETE', '/api/me', { password: a.password, code }); await soon();
   assert.equal(await other.error('PUT', '/api/me/password', { password: a.password, next: 'brand new one', code: a.backup[0] }), 'signed_out'); assert.equal(await gone, null); passwords.delay = 0;
   for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!NOBODYS.includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, id)[0]!.n, 0, name);
+  assert.deepEqual({ ...rows('SELECT * FROM deleted_accounts WHERE id = ?', id)[0] }, { id, day: Math.floor(time / DAY) }, 'only what keeps a backup from bringing it back');
   assert.equal(await b.error('POST', '/api/login/code', { ticket, code: a.backup[2] }), 'ticket_expired'); assert.equal(server.accounts.exists(old), false);
 });
 
