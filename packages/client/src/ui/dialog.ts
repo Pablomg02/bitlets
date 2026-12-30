@@ -1,9 +1,9 @@
 import { CLAIM_MINUTES, type Look, type ServerMessage } from '@bitlets/shared';
-import { duration, fill, number, t, unlockName, weaponName } from '../i18n/index.ts';
+import { duration, fill, number, rewardName, t, unlockName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
-import { picture, reward } from './reward.ts';
+import { picture, prize, reward } from './reward.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
 
@@ -22,7 +22,7 @@ export class Dialog {
   ended(m: Ending, o: { entry: { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void } | null; isPrivate: boolean; studio: Studio; look: Look; again(): void; menu(): void; keep(claim: string): void }) {
     const x = t(), s = m.summary, found = s.discovered.filter((d) => !m.weapon || m.weapon.sold || d.weapon !== m.weapon.id || d.skin !== m.weapon.skin).map((d) => { const c = h('canvas', { class: 'gun' }); requestAnimationFrame(() => o.studio.gun(c, d.weapon, d.skin, true)); return h('figure', null, c, h('figcaption', null, `${x.weapon[d.weapon]}${d.skin === 'stock' ? '' : `, ${x.skin[d.skin]}`}`)); });
     const facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
-    const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, unlockName(id))));
+    const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, unlockName(id)))).concat((m.won ?? []).map(({ reward: r }) => h('figure', null, prize(o.studio, r), h('figcaption', null, rewardName(r)))));
     const tail = [won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
     if (m.how === 'uploaded') {
       const claim = m.claim ?? null;

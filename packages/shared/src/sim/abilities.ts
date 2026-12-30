@@ -115,8 +115,8 @@ export function updateHelper(sim: Sim, m: Bug, dt: number) {
   slide(sim.world, m, m.vx + m.kx, m.vy + m.ky, m.r, dt); decayPush(m, dt);
 }
 
-/** The ability that goes with a bit when it uploads. The free ones are always there. */
-export const abilityOut = (b: Bit): AbilityId | null => b.abilities.find((a) => !isFree(a)) ?? null;
+/** The ability that goes with a bit when it uploads. The free ones are always there, and a protected one is already in the account. */
+export const abilityOut = (b: Bit): AbilityId | null => (b.protectedAbility ? null : b.abilities.find((a) => !isFree(a)) ?? null);
 
 /** Distance along a ray to a round body it touches, or null. */
 export function onRay(from: { x: number; y: number }, o: { x: number; y: number; r: number }, ca: number, sa: number, len: number, slack: number): number | null {

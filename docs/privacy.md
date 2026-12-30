@@ -63,8 +63,8 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
 | `collection` | Each `item` ever held or unlocked in a challenge, and `since` when | Starting over, except what was unlocked, or with the account |
-| `protected` | Each `weapon` won in a challenge, its `skin` and `until` when it is protected | It expires, or with the account |
-| `stored` | What they keep between matches: `id`, `kind`, `item`, `skin` and `since` when | Selling it, taking it into a match, or with the account |
+| `challenges` | For each weekly or monthly challenge they have begun: `id`, `ends`, `value` (how far they are) and `won` (what it gave) | The week or the month ends, starting over unless it was won, or with the account |
+| `stored` | What they keep between matches: `id`, `kind`, `item`, `skin`, `since` when, and `until` when it is protected | Selling it, taking it into a match, or with the account |
 | `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
 | `backup_codes` | A `hash` of each unused backup code | Using it, asking for others, or turning two-step verification off |
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
@@ -199,7 +199,7 @@ podman exec -i bitlets node --no-warnings - NAME <<'END'
 const db = new (require('node:sqlite').DatabaseSync)(`${process.env.DATA_DIR}/bitlets.sqlite`, { readOnly: true });
 const { password, recovery, ...account } = db.prepare('SELECT * FROM accounts WHERE name = ?').get(process.argv[2]) ?? {};
 if (!account.id) { console.error('No account has that name'); process.exit(1); }
-const all = { account }, tables = ['sessions', 'two_factor', 'previous_recovery', 'notices', 'reserved_names', 'weapon_stats', 'totals', 'collection', 'protected', 'stored'];
+const all = { account }, tables = ['sessions', 'two_factor', 'previous_recovery', 'notices', 'reserved_names', 'weapon_stats', 'totals', 'collection', 'challenges', 'stored'];
 for (const t of tables) all[t] = db.prepare(`SELECT * FROM ${t} WHERE account = ?`).all(account.id).map(({ token, secret, hash, ...row }) => row);
 console.log(JSON.stringify(all, null, 2));
 END

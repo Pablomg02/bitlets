@@ -1,4 +1,4 @@
-import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, unitOfStat, partsOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -58,6 +58,10 @@ export const weaponName = (id: WeaponId, skin: WeaponSkin) => `${t().weapon[id]}
 export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });
 /** How far along it is. Rounded down, so it never looks finished before it is. */
 export const challengeCount = (id: Unlock, done: number) => { const u = unitOf(id); return fill(t().inventory.count, { n: decimal(Math.floor((done / u) * 10) / 10), total: decimal(CHALLENGES[id].goal / u) }); };
+/** The same for a challenge with a deadline: they are told apart by what they count. */
+export const timedText = ({ stat, goal }: { stat: TimedStat; goal: number }) => { const n = goal / unitOfStat(stat), [one, many] = t().timed[stat as keyof ReturnType<typeof t>['timed']]; return fill(n === 1 ? one! : many!, { n: decimal(n) }); };
+export const timedCount = ({ stat, goal, value }: { stat: TimedStat; goal: number; value: number }) => { const u = unitOfStat(stat); return fill(t().inventory.count, { n: decimal(Math.floor((value / u) * 10) / 10), total: decimal(goal / u) }); };
+export const rewardName = (r: Reward) => { const p = partsOf(r); return p.kind === 'ability' ? t().ability[p.ability] : weaponName(p.weapon, p.skin); };
 export function unlockName(id: Unlock): string {
   const x = t(), [kind, name] = id.split(':') as [string, string];
   return kind === 'shape' ? x.shapes[name as Shape] : kind === 'eyes' ? x.eyeKinds[name as Eyes] : kind === 'hat' ? x.hats[name as Hat] : x.weapon[name as WeaponId];

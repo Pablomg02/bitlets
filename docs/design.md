@@ -92,7 +92,7 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 | Class | How you get it | If you are deleted |
 |---|---|---|
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
-| Protected | Weekly and monthly challenges (not built yet) | Kept for 7 days, and nobody can steal it; then it becomes normal |
+| Protected | Weekly and monthly challenges | Kept for 7 days, and nobody can steal it; then it becomes normal |
 | Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
 | Special (not built yet) | Never sold: see "Where special weapons come from" | Lost |
 
@@ -128,9 +128,9 @@ never sold. The usual way to get one is to delete whoever carries it, and that b
 
 Basic, common, rare, ultra rare and legendary. It says how hard something is to come by, not how strong it is.
 
-- **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry is legendary.
-- **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. The legendary ones only come from The Firewall
-  and The Goose, which always drop one.
+- **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry on the island is legendary.
+- **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. On the island, the legendary ones only come
+  from The Firewall and The Goose, which always drop one.
 
 ### Abilities
 
@@ -172,13 +172,36 @@ watch meteors and blades with real players.
 | Challenge | What it gives | How long |
 |---|---|---|
 | Permanent | Bodies, eyes and skins for your bit, and basic weapons | For ever, with no deadline |
-| Weekly and monthly (not built yet) | Protected weapons and their skins | Protected for 7 days, then they can be lost |
+| Weekly and monthly | Skins of basic weapons | For ever |
+| | Other weapons with their skins, and abilities that have to be found | Protected for 7 days, then they can be lost |
 
 - Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
 - What is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
 - Everything a guest needs to look good is free: four bodies, two kinds of eyes, two skins and every colour. The rest needs an account.
 - Permanent rewards are never stronger. The weapons of weekly and monthly challenges can be, because in the end they are lost. Nothing random is ever paid for.
 - Starting your statistics over keeps what you have unlocked.
+
+### Weekly and monthly
+
+Three new ones every Monday and two on the first of the month, at midnight UTC. They are drawn from the date, so every server has the same ones.
+
+| Place | Asks for | Gives |
+|---|---|---|
+| First of the week | Deletions, sometimes with a certain weapon | A skin of a basic weapon, for ever |
+| Second of the week | Hunting bugs, or a good haul | A shotgun with a skin (common) |
+| Third of the week | Riding, pacts, time, uploads | A rifle with a skin, or repair (rare) |
+| First of the month | A lot of deletions, or the big bugs | A raygun with a skin, or blades (ultra rare) |
+| Second of the month | A lot of anything else | A raygun of The Firewall or The Goose, meteors or a helper (legendary) |
+
+- The reward is shown before starting. Chance decides which challenge comes out, never what someone gets for doing it.
+- They are dealt like cards: none comes out twice in a row, and all of them come out before any does again.
+- None needs playing every day.
+- Whoever already has the skin gets a shotgun with it instead.
+- A match counts for the week and the month in which it ends. Private matches do not count.
+- What is protected does not leave the inventory when it is taken into a match, is never dropped, cannot be sold and takes up no room. When the 7 days end it is
+  like anything else that is stored. If there is no room left it stays, but nothing else comes in.
+- Its price counts towards the 500 tokens that can be brought in. Nobody can take it away for a week, so without that it would be free power in every match.
+- When there are weapons that are never sold, they can be added to the rewards.
 
 ## Inventory
 
@@ -238,5 +261,5 @@ have no boxes: an icon and an outlined number.
 ## Accounts and guests
 
 Guests can play straight away and lose everything when they leave. When a guest uploads, the exit screen offers to create an account
-and keep that haul. Accounts keep tokens, protected weapons, what challenges unlock, statistics and the collection. The collection shows what you have
+and keep that haul. Accounts keep tokens, the inventory, what challenges unlock, statistics and the collection. The collection shows what you have
 never held as a dark silhouette.

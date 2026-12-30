@@ -41,6 +41,8 @@ export interface Bit {
   weapon: Held;
   /** The weapon comes from a challenge: it is never dropped. */
   protected: boolean;
+  /** The same with its second ability. */
+  protectedAbility: boolean;
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number]; fireWait: number;
   patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
   boss: Bit | null; traitor: boolean; strayed: number;

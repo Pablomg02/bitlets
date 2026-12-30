@@ -1,4 +1,4 @@
-import { BASE_WEAPONS, FREE_ABILITIES, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, priceOf, statsOf, wearable, type AbilityId, type WeaponId } from '@bitlets/shared';
+import { BASE_WEAPONS, FREE_ABILITIES, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { LANGUAGES, fill, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
@@ -9,7 +9,7 @@ import { warning } from './account/notice.ts';
 import { Card } from './card.ts';
 import { choice, faceOf, h, legal, plate, tokens } from './dom.ts';
 import { abilityIcon, weaponIcon } from './icons.ts';
-import { Inventory, protectedFor } from './inventory.ts';
+import { Inventory, isProtected } from './inventory.ts';
 import { Wardrobe, type Player } from './wardrobe.ts';
 
 export type Sheet = 'bit' | 'inventory' | 'ranking' | 'options' | 'account';
@@ -32,7 +32,7 @@ export class Menu {
     this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); this.render(); });
     this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
     this.wardrobe = new Wardrobe(studio, (look) => this.wear(look), redraw);
-    this.bag = new Inventory(studio, this.card, { redraw, weapon: (w) => this.arm(w), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
+    this.bag = new Inventory(studio, this.card, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
   }
 
@@ -73,9 +73,9 @@ export class Menu {
     this.render();
   }
   say(error: string) { this.error = error; this.render(); }
-  /** The match has it now. */
-  taken() { this.chosen = this.chosenAbility = null; }
-  private arm(w: WeaponId) { this.chosen = null; this.error = ''; this.set('weapon', w); }
+  /** The match has it now. What is protected stays, and stays chosen. */
+  taken() { if (!isProtected(this.stored)) this.chosen = null; if (!isProtected(this.found)) this.chosenAbility = null; }
+  private arm(w: WeaponId, skin: WeaponSkin = 'stock') { this.chosen = null; this.error = ''; this.settings.skin = skin; this.set('weapon', w); }
   private async sell(id: number) {
     const before = this.session.profile, r = await api.sell(id); this.bag.sold();
     // Signing in or out while the answer was on its way is newer than what it says.
@@ -96,9 +96,10 @@ export class Menu {
   /** What had been unlocked stays with the account. */
   signedOut() { this.session.profile = null; this.settings.look = wearable(this.settings.look); }
   private get owned(): ReadonlySet<string> { return new Set(this.session.profile?.collection ?? []); }
-  /** The chosen weapon, or the pistol when it is no longer available. */
-  get weapon(): WeaponId { const { stored } = this; if (stored) return stored.weapon; const w = this.settings.weapon; return canStartWith(w, this.owned) || protectedFor(this.session.profile).some((k) => k.weapon === w) ? w : BASE_WEAPONS[0]; }
-  private get player(): Player { const p = this.session.profile; return { look: this.settings.look, weapon: this.weapon, owned: this.owned, stats: statsOf(p?.totals ?? {}, p?.weapons ?? []), guest: !p }; }
+  /** The basic weapon to start with when nothing is taken from the inventory: the pistol if the chosen one is no longer available. */
+  get basic(): { weapon: WeaponId; skin: WeaponSkin } { const { weapon, skin } = this.settings, w: WeaponId = canStartWith(weapon, this.owned) ? weapon : BASE_WEAPONS[0]; return { weapon: w, skin: w === weapon && hasSkin(w, skin, this.owned) ? skin : 'stock' }; }
+  get weapon(): WeaponId { return this.stored?.weapon ?? this.basic.weapon; }
+  private get player(): Player { const p = this.session.profile; return { look: this.settings.look, weapon: this.weapon, skin: this.basic.skin, owned: this.owned, stats: statsOf(p?.totals ?? {}, p?.weapons ?? []), guest: !p }; }
 
   private wear(look: Settings['look']) { this.settings.look = look; this.changed(); this.render(); if (this.session.profile) { clearTimeout(this.saving); this.saving = setTimeout(() => void api.saveLook(this.settings.look), 700); } }
   /** The abilities of the next match. One from the inventory takes the place of the second. */
@@ -130,7 +131,7 @@ export class Menu {
   /* ---------- Left panel ---------- */
   private renderStart() {
     const x = t(), { profile: p, info, room } = this.session, s = this.settings;
-    const weapons: WeaponId[] = [...BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), ...protectedFor(p).map((w) => w.weapon)], { stored, found, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, gear = (stored ? priceOf(stored.weapon) ?? 0 : 0) + (found ? abilityPrice(found.ability) : 0), pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
+    const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, gear = (stored ? priceOf(stored.weapon) ?? 0 : 0) + (found ? abilityPrice(found.ability) : 0), pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
     const name = h('input', { value: s.name, maxLength: 16, placeholder: x.namePlaceholder, 'aria-label': x.name, autocomplete: 'off', spellcheck: false, oninput: () => { s.name = name.value.replace(/[^\p{L}\p{N}_-]/gu, ''); if (name.value !== s.name) name.value = s.name; saveSettings(s); } });
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env.BASE_URL}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
@@ -140,13 +141,13 @@ export class Menu {
       h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : x.play),
       this.error ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
       h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, this.entryOptions(), this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)),
-      h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => this.arm(w) }, weaponIcon(w), h('span', null, x.weapon[w])), { weapon: w })),
+      h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
         stored ? this.card.on(h('button', { ...pressed(true), onclick: () => this.showStored() }, weaponIcon(stored.weapon), h('span', null, weaponName(stored.weapon, stored.skin))), { weapon: stored.weapon }) : null),
         !stored && kept ? h('button', { type: 'button', class: 'plain', onclick: () => this.showStored() }, fill(x.inventory.fromInventory, { n: kept })) : null),
       h('div', { class: 'field' }, h('small', null, x.twoAbilities), h('div', { class: 'gears', role: 'group', 'aria-label': x.twoAbilities }, FREE_ABILITIES.map((a) => this.card.on(h('button', { ...pressed(abilities.includes(a)), onclick: () => this.choose(a) }, abilityIcon(a), h('span', null, x.ability[a])), { ability: a })),
         found ? this.card.on(h('button', { ...pressed(true), onclick: () => this.showStored() }, abilityIcon(found.ability), h('span', null, x.ability[found.ability])), { ability: found.ability }) : null),
         !found && waiting ? h('button', { type: 'button', class: 'plain', onclick: () => this.showStored() }, fill(x.inventory.fromInventory, { n: waiting })) : null,
-        gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null),
+        gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : [stored, found].every((s) => !s || isProtected(s)) ? x.inventory.gearSafe : isProtected(stored) || isProtected(found) ? x.inventory.gearSome : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null),
       info?.privateRooms && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.createRoom() }, x.createRoom) : null,
       info ? h('p', { class: 'note' }, info.players ? fill(x.playersOnline, { n: info.players }) : x.nobodyOnline) : null,
     ].filter((c) => c !== null));

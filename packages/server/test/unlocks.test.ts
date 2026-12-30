@@ -46,7 +46,7 @@ test('a challenge is won in the match that completes it, only once and for ever'
   assert.deepEqual(await enter(a.cookie, DUCK, 'katana'), { look: { shape: 'pill', color: 2, eyes: 'dots', hat: 'duck' }, weapon: 'katana' });
   await call('PUT', '/api/me/look', { ...DUCK, shape: 'ball', eyes: 'dots' }, a.cookie);
   await call('DELETE', '/api/me/progress', { password: 'correct horse' }, a.cookie); const p = await a.me();
-  assert.deepEqual([p.totals, p.look.hat, p.collection.sort()], [{}, 'duck', ['hat:duck', 'katana:stock', 'knife:stock', 'pistol:stock', 'weapon:katana']], 'starting over keeps it');
+  assert.deepEqual([p.totals, p.look.hat, p.collection.filter((i: string) => !i.startsWith('skin:')).sort()], [{}, 'duck', ['hat:duck', 'katana:stock', 'knife:stock', 'pistol:stock', 'weapon:katana']], 'starting over keeps it');
 });
 
 test('what a guest did counts when the account comes later', async () => {

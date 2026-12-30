@@ -197,7 +197,7 @@ ${p.quickest()}
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
-<p>The katana is yours for ever once you win it. Weekly and monthly challenges are not in the game yet. They will give protected weapons: for ${p.PROTECTED_DAYS} days nobody will be able to take them from you, and after that they will be like any other.</p>`,
+<p>The katana is yours for ever once you win it. ${to('collection', 'Weekly and monthly challenges')} give protected weapons: for ${p.PROTECTED_DAYS} days nobody can take them from you, and after that they are like any other.</p>`,
     },
     abilities: {
       title: 'Abilities', lead: 'You carry two, on Q and E. They recharge by themselves.', alt: 'A blue bit withstands the shots of another one inside a bubble',
@@ -214,7 +214,7 @@ ${p.abilities({
   cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs and bots stop chasing you. Shooting gives you away.` },
 })}
 <h2>The ones you have to find</h2>
-<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'The Firewall and The Goose')}. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
+<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'The Firewall and The Goose')}. Some ${to('collection', 'challenges')} give them too. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
 ${p.foundAbilities({
   repair: { alt: 'A bit heals, surrounded by green crosses', text: `You recover ${p.ABILITIES.repair.heal} health in ${p.s(p.ABILITIES.repair.seconds)}. Any hit stops it, so hide first or put up a shield.` },
   blades: { alt: 'Three katanas spin around a bit and reach another one', text: `Three katanas spin around you for ${p.s(p.ABILITIES.blades.seconds)}. Each cut takes ${p.ABILITIES.blades.damage} health. They do not go through walls.` },
@@ -339,7 +339,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
-<li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
+<li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the two big bugs')} drop them. Sometimes a monthly challenge gives one too.</li>
 </ul>
 <h2>Stored weapons and abilities</h2>
 <p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had in your hands when you uploaded and ${to('abilities', 'the ability you had found')}.</p>
@@ -348,8 +348,15 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>
-<h2>Challenges</h2>
-<p>With an account, the challenges in your inventory unlock bodies, eyes and skins for your bit, and the katana. They have no deadline and what they give is yours for ever:</p>
+<h2>Weekly and monthly challenges</h2>
+<p>There are three new ones every Monday, and two more on the first of each month. They are in your inventory, with how far you are and what each one gives. You need an account.</p>
+<ul class="plain">
+<li><strong>Skins of basic weapons</strong> are yours for ever.</li>
+<li><strong>Other weapons and abilities</strong> are protected for ${p.PROTECTED_DAYS} days. You can take them to every match without losing them, and they take up no room. After that they are like any other. Their value counts towards what you can ${to('tokens', 'bring into a match')}.</li>
+<li><strong>Private matches</strong> do not count.</li>
+</ul>
+<h2>Challenges with no deadline</h2>
+<p>They unlock bodies, eyes and skins for your bit, and the katana. What they give is yours for ever:</p>
 ${p.challenges()}
 <h2>Every skin</h2>
 ${p.guns()}

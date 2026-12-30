@@ -71,6 +71,14 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, item TEXT NOT NULL, skin TEXT NOT NULL, since INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX stored_by_account ON stored (account);`,
+  // Challenges with a deadline. What they give is stored like the rest, and `until` is when it stops being protected.
+  `ALTER TABLE stored ADD COLUMN until INTEGER NOT NULL DEFAULT 0;
+   INSERT INTO stored (account, kind, item, skin, since, until) SELECT account, 'weapon', weapon, skin, 0, until FROM protected;
+   DROP TABLE protected;
+   CREATE TABLE challenges (
+     account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, ends INTEGER NOT NULL, value INTEGER NOT NULL, won TEXT, PRIMARY KEY (account, id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX challenges_by_end ON challenges (ends);`,
 ];
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;
