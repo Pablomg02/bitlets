@@ -1,6 +1,6 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  ABILITIES, ABILITY_IDS, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
+  ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
   bombPrice, isFree, entryWith, getWorld, hitsOf, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
@@ -13,7 +13,7 @@ import type { Language } from './site.ts';
 /** Words of the tables. Names of weapons, bugs and so on come from the game itself. */
 export interface Words {
   weapon: string; price: string; free: string; damage: string; rate: string; reach: string; walking: string; hits: string; health: string; drops: string; speed: string; recharge: string; seconds: string; metres: string; perSecond: string; perShot: string;
-  same: string; faster: string; slower: string; carried: string; time: string; battery: string; ability: string; effect: string; keyMouse: string; patchesHere: string; hardwareHere: string; pellets: string; sold: string; zoom: string; bugNames: Record<BugId, string>;
+  same: string; faster: string; slower: string; carried: string; time: string; battery: string; ability: string; effect: string; keyMouse: string; most: string; patchesHere: string; hardwareHere: string; pellets: string; sold: string; zoom: string; bugNames: Record<BugId, string>;
 }
 const GAME = { en, es };
 /** What a server does when nobody changes its settings, like the official one. */
@@ -54,7 +54,10 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** The least time each weapon needs to delete an unprotected bit, hitting every shot. */
     quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: (shots - 1) * w.cooldown }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
     guns: () => WEAPON_IDS.map((id) => `<h3>${t.weapon[id]}</h3><ul class="skins">${skinsOf(id).map((k) => `<li>${img(`gun-${id}-${k}`, '')}<span>${t.skin[k]}</span></li>`).join('')}</ul>`).join(''),
-    hits: hitsOf, ABILITIES, MAX_STORED, entryWith,
+    /** What each kind of bullet costs in the machine. */
+    bulletPrices: () => AMMO_IDS.map((id) => `${n(AMMO[id].price)} (${t.ammo[id]})`).join(', '),
+    magazines: () => table([words.weapon, t.card.magazine, t.card.reload, words.most], WEAPON_IDS.filter((id) => magazineOf(id)).map((id) => { const w: Weapon = WEAPONS[id]; return [t.weapon[id], n(w.magazine!), s(w.reload!), n(AMMO[w.ammo!].max)]; })),
+    START_MAGAZINES, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, entryWith,
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
@@ -62,7 +65,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     abilities: (more: Record<Exclude<AbilityId, FoundAbility>, { alt: string; text: string }>) => cards(ABILITY_IDS.filter(isFree).map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
     foundAbilities: (more: Record<FoundAbility, { alt: string; text: string }>) => cards(FOUND_ABILITIES.map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${t.rarity[ABILITIES[id].rarity]}. ${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
     patches: () => `<ul class="items">${PATCH_IDS.map((id) => `<li>${img(`patch-${id}`, '')}<div><h3>${t.patch[id]}</h3><p>${patchText(id)}</p></div>${tokens(PATCHES[id].price)}</li>`).join('')}</ul>`,
-    hardware: (text: Partial<Record<ItemId, string>>) => `<ul class="items">${MACHINES.hardware.map((id) => { const vest = id === 'vest' || id === 'bomb'; return `<li>${img(vest ? id : `gun-${id}-stock`, '')}<div><h3>${vest ? t.vestName[id] : t.weapon[id as WeaponId]}</h3><p>${text[id] ?? ''}</p></div>${tokens(priceOf(id)!)}</li>`; }).join('')}</ul>`,
+    hardware: (text: Partial<Record<ItemId, string>>) => `<ul class="items">${MACHINES.hardware.map((id) => { const vest = id === 'vest' || id === 'bomb', price = priceOf(id); return `<li>${img(vest || id === 'ammo' ? id : `gun-${id}-stock`, '')}<div><h3>${vest ? t.vestName[id] : id === 'ammo' ? t.bullets : t.weapon[id as WeaponId]}</h3><p>${text[id] ?? ''}</p></div>${price ? tokens(price) : ''}</li>`; }).join('')}</ul>`,
     uploads: () => `<ul class="bars">${[0, 100, 300, 500, 1000].map((v) => `<li><span>${tokens(v)}</span><i style="width:${((uploadSeconds(v) / uploadSeconds(1000)) * 100).toFixed(1)}%"></i><span>${s(uploadSeconds(v))}</span></li>`).join('')}</ul>`,
     speeds: (you: string) => { const list: [string, number][] = [[you, walkSpeed('pistol', false)], [t.vehicle.scooter, VEHICLES.scooter.speed], [t.vehicle.moto, VEHICLES.moto.speed]]; return `<ul class="bars">${list.map(([k, v]) => `<li><span>${k}</span><i style="width:${((v / VEHICLES.moto.speed) * 100).toFixed(1)}%"></i><span>${n(v / METRE, 1)} m/s</span></li>`).join('')}</ul>`; },
     vehicles: (rows: Record<keyof typeof VEHICLES, string>) => table([t.vehicle.scooter + ' / ' + t.vehicle.moto.toLowerCase(), words.speed, words.battery, words.carried], (Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]).map((id) => [t.vehicle[id], `${n(VEHICLES[id].speed / METRE, 1)} m/s`, s(VEHICLES[id].battery), rows[id]])),

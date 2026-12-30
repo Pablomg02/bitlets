@@ -17,6 +17,8 @@ browser ──HTTP──> /            static client
 - The client sends what was pressed on each tick, abilities included, two ticks per message. The server applies one per tick, so
   sending faster never makes anyone faster, and says in every snapshot which one it has reached. The client applies the later ones
   again on top: that is why walking, dashing and blinking never wait for the network.
+- Magazines, reloading and changing weapon work the same way (`packages/shared/src/gun.ts`): the browser counts its own bullets and shows its
+  shots at once, and the server decides how many there really are.
 - The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits are left out entirely.
 - Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends
   remember it. A connection that cannot keep up skips snapshots, and the next one starts from what it really got. Everything else is JSON,

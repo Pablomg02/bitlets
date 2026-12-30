@@ -48,7 +48,7 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
-You also take the victim's patches and choose **one** thing: their weapon or one of their abilities.
+You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities.
 
 ### Bringing tokens in
 
@@ -66,20 +66,18 @@ stop you, or bring a weapon and an ability you have stored. The amount is capped
 With 500 you hit harder but are no harder to delete. From 1,000 you would do both. Entering with nothing is the only option that
 came out ahead on average, so newcomers are never forced to bet.
 
-The same for stored weapons, with 8 of the 40 bots starting like that, over 6 rooms of 40 minutes. The balance has changed since the table above, so only
+The same for stored weapons, with 8 of the 40 bots starting like that, over 6 rooms of 24 minutes. The balance has changed since the table above, so only
 compare figures of the same table:
 
 | Brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
-| Nothing | 4.1 | 5.0 |
-| 500 tokens | 6.0 | 3.4 |
-| Shotgun and 250 tokens | 6.4 | 4.6 |
-| Rifle and 250 tokens | 6.6 | 2.9 |
-| Raygun and 100 tokens | 6.7 | 2.1 |
-| Raygun and 500 tokens, which is not allowed | 6.9 | 1.7 |
+| Nothing | 4.7 | 4.9 |
+| 500 tokens | 6.2 | 4.6 |
+| Shotgun and 250 tokens | 6.3 | 5.3 |
+| Rifle and 250 tokens | 5.7 | 4.2 |
+| Raygun and 100 tokens | 5.2 | 3.8 |
 
-- A stored weapon deletes about a tenth more than 500 tokens, because it saves the walk to the machine. In exchange, being deleted costs the weapon.
-- Being deleted less is mostly bots keeping away from better weapons. When they do not, a raygun is deleted 4.8 times and nothing 5.3.
+- No stored weapon does better than 500 tokens. Before weapons could run out of bullets a raygun did: it deleted a tenth more and was deleted much less.
 - Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.
 
 ### Idle compute
@@ -96,18 +94,44 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 | Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
 | Special (not built yet) | Never sold: see "Where special weapons come from" | Lost |
 
-Better weapons weigh more and slow you down. Once a challenge weapon's week is over it starts changing hands, so weapons from past
+Better weapons weigh more and slow you down, half as much on your back as in your hands. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
 
-Basic weapons are different, never better. Simulated over 10 rooms of half an hour, with bots choosing one of the three at random:
+Basic weapons are different, never better. Simulated over 10 rooms of 24 minutes, with bots choosing one of the three at random:
 
 | Basic weapon | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
-| Pistol | 2.9 | 6.5 |
-| Knife | 6.0 | 5.7 |
-| Katana | 6.4 | 6.6 |
+| Pistol | 3.7 | 5.3 |
+| Knife | 5.9 | 4.9 |
+| Katana | 5.5 | 5.4 |
 
 Bots aim worse with a pistol than people do, so compare the katana with the knife.
+
+### Two weapons
+
+The basic weapon always stays with you. Besides it you can carry another one: bought, taken from the ground or stored. Taking a new one drops the one you had
+found before. Changing takes a moment, and both share the wait between shots, so it is never a way to shoot sooner.
+
+### Bullets
+
+Weapons that shoot have a magazine and can run out. Every weapon of a class shares its bullets.
+
+| Class | Weapons | Magazine | Reload | Most outside the magazine |
+|---|---|---|---|---|
+| Pistol | Pistol | 12 | 1 s | 60 |
+| Shotgun | Shotgun | 5 | 2 s | 20 |
+| Rifle | Rifle | 30 | 1.8 s | 120 |
+| Energy | Raygun | 5 | 2.4 s | 15 |
+| None | Knife, katana | They never run out | | |
+
+- **Starting:** a full magazine and two more for each weapon you bring. A weapon from the machine comes with the same. One from the ground has what was left in it.
+- **Reloading:** when you ask for it, or by itself if you shoot with an empty magazine. You can walk meanwhile. Changing weapon, driving and uploading stop it, and
+  nobody reloads while uploading.
+- **Finding more:** most bugs drop a magazine, usually of the class you use. The Hardware machine sells two at a time.
+- **With none left** you can still hit with the weapon, weakly, so nobody is ever defenceless.
+
+Magazines take something away only from the weapons that shoot, so the pistol and the rifle hurt a little more than before. In simulated matches the basic weapons
+keep the distance they had, and bots spend about 2% of their time without bullets.
 
 ### Where special weapons come from
 
@@ -195,7 +219,7 @@ An account keeps up to 10 weapons and 10 abilities between matches. Skins come w
 | You start a match with a stored one | It leaves the inventory and is yours to lose |
 | You upload again | It comes back |
 | You are deleted or leave | It is lost. Whoever deleted you may take it |
-| You swap it for another | It is lost: only what you carry at the end is uploaded |
+| You swap it for another you find | It is lost: only what you carry at the end is uploaded, in your hands or on your back |
 | The server stops | It comes back |
 
 - Their prices count together towards the 500 tokens that can be brought in, so two legendary things do not fit.
