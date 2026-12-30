@@ -292,6 +292,30 @@ test('on the last day, whoever comes first decides', async () => {
   const d = await (await someone()).protect(), change = d.error('PUT', '/api/me/password', { password: d.password, next: 'brand new one', code: d.fresh() }); await soon(); await giveUp(d); assert.equal(await change, null); assert.equal(await ends(d), null);
 });
 
+test('a notice stays until the owner dismisses it or changes both secrets', async () => {
+  const a = await (await someone()).protect(), notice = async (p = a) => (await p.me()).notice as { kind: string; at: number } | null, dismiss = (p = a) => p.error('DELETE', '/api/me/notice'), asked = time, requested = { kind: 'end_requested', at: asked };
+  assert.equal(await notice(), null); assert.equal(await dismiss(), null, 'nothing to dismiss is fine'); await giveUp(a, { password: 'not this one' }); assert.equal(await notice(), null, 'wrong answers leave none'); await giveUp(a); assert.deepEqual(await notice(), requested);
+  time += DAY; await giveUp(a); assert.deepEqual(await notice(), requested, 'asking again does not move the date'); assert.equal(await dismiss(), null); assert.deepEqual(await notice(), requested, 'it cannot be hidden while it is pending'); assert.equal(await ends(a), asked + WEEK);
+  const b = a.elsewhere(), { ticket } = (await b.login()).body, inside = await b.call('POST', '/api/login/code', { ticket, code: a.fresh() }); assert.deepEqual([inside.body.profile.notice, inside.body.profile.twoFactorEnds], [requested, null], 'signing in with a code stops it, but tells');
+  const stranger = await someone(); await dismiss(stranger); assert.equal(await dismiss(new Person()), 'signed_out'); assert.deepEqual(await notice(), requested, 'nobody else can dismiss it'); assert.equal(await dismiss(), null); assert.equal(await notice(), null);
+  await giveUp(a); const again = time; assert.equal(await a.error('DELETE', '/api/me/2fa/ending'), null); assert.deepEqual(await notice(), { kind: 'end_requested', at: again }, 'stopping it keeps it');
+
+  // Both secrets have to be new, in either order, and after the notice.
+  const password = async (p: Person, next: string) => { assert.equal(await p.error('PUT', '/api/me/password', { password: p.password, next, code: p.fresh() }), null); p.password = next; }, recovery = async (p: Person) => { const r = await p.call('POST', '/api/me/recovery', { password: p.password, code: p.fresh() }); assert.equal(r.status, 200); p.recovery = r.body.recovery; };
+  await password(a, 'brand new one'); assert.ok(await notice()); await password(a, 'yet another one'); assert.ok(await notice(), 'twice the same is not both'); await recovery(a); assert.equal(await notice(), null);
+  await giveUp(a); await recovery(a); assert.ok(await notice(), 'the password from before does not count'); await password(a, 'one more of them'); assert.equal(await notice(), null);
+  await giveUp(a); await recovery(a); await giveUp(a); await password(a, 'the last of them'); assert.ok(await notice(), 'a later request knew the new recovery code too');
+  assert.equal((await a.call('POST', '/api/recover', { name: a.name, code: a.recovery, password: 'back once more', second: a.fresh() })).body.profile.notice, null, 'recovering renews both');
+});
+
+test('ending two-step verification leaves its own notice', async () => {
+  const a = await (await someone()).protect(); await giveUp(a); time += WEEK + DAY; const b = a.elsewhere(), ended = { kind: 'ended', at: time }; assert.deepEqual((await b.login()).body.profile.notice, ended, 'instead of the one about the request');
+  time += DAY; const c = a.elsewhere(); assert.deepEqual((await c.login()).body.profile.notice, ended, 'whoever signs in next sees it too'); assert.equal((await giveUp(c)).status, 404); assert.deepEqual((await c.me()).notice, ended);
+  assert.equal(await c.error('DELETE', '/api/me/notice'), null); assert.equal((await b.me()).notice, null);
+  // A request that expired unused can be dismissed as well.
+  const d = await (await someone()).protect(); await giveUp(d); time += 30 * DAY; await d.error('DELETE', '/api/me/notice'); assert.ok((await d.me()).notice); time += 1; assert.ok((await d.me()).notice, 'expiring does not hide it'); await d.error('DELETE', '/api/me/notice'); assert.equal((await d.me()).notice, null);
+});
+
 /* ---------- Changes ---------- */
 test('anything sensitive asks for the password, and for a code with two-step verification', async () => {
   const a = await (await someone()).protect(), changes: [string, string, object][] = [
@@ -408,12 +432,12 @@ const life = (kills = 3) => ({ seconds: 60, kills, brought: 0, metres: 100, pact
 
 test('the download has every table with something about the account, and no secrets', async () => {
   const a = await (await someone()).protect(), old = a.name, other = await someone(); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 90 });
-  await a.call('PUT', '/api/me/name', { name: 'exported', password: a.password, code: a.fresh() }); const r = await a.call('GET', '/api/me/export'); assert.match(r.headers.get('content-disposition')!, /^attachment; filename="[\w-]+\.json"$/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  await a.call('PUT', '/api/me/name', { name: 'exported', password: a.password, code: a.fresh() }); await giveUp(Object.assign(a, { name: 'exported' })); const r = await a.call('GET', '/api/me/export'); assert.match(r.headers.get('content-disposition')!, /^attachment; filename="[\w-]+\.json"$/); assert.equal(r.headers.get('cache-control'), 'no-store');
   // A table added later has to be added to the download too.
   const tables = rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name as string).filter((t) => t !== 'accounts'); assert.deepEqual(Object.keys(r.body).filter((k) => k !== 'account').sort(), tables.sort());
   const columns = (t: string) => rows('SELECT name FROM pragma_table_info(?)', t).map((c) => c.name as string).filter((c) => !['account', 'password', 'recovery', 'secret', 'step', 'token', 'hash'].includes(c)).sort();
   assert.deepEqual(Object.keys(r.body.account).sort(), columns('accounts')); for (const t of tables) if (t !== 'backup_codes' && t !== 'protected') assert.deepEqual(Object.keys([r.body[t]].flat()[0]).sort(), columns(t), t);
-  assert.equal(r.body.account.name, 'exported'); assert.equal(r.body.reserved_names[0].name, old); assert.equal(r.body.weapon_stats[0].kills, 3); assert.equal(r.body.backup_codes.left, 10); assert.equal(r.body.two_factor.since > 0, true);
+  assert.equal(r.body.account.name, 'exported'); assert.equal(r.body.reserved_names[0].name, old); assert.equal(r.body.weapon_stats[0].kills, 3); assert.equal(r.body.backup_codes.left, 10); assert.equal(r.body.notices[0].kind, 'end_requested'); assert.equal(r.body.two_factor.since > 0, true);
   const text = JSON.stringify(r.body); assert.ok(!text.includes('scrypt') && !text.includes(other.name) && !text.includes(base32(a.secret)) && !text.includes(digest(a.cookie.split('=')[1]!)));
 });
 

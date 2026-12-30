@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { BASE_WEAPONS, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, WEAPONS, idleCost, type Look, type Life, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { transaction } from './database.ts';
+import { Notices, type Notice } from './notices.ts';
 import { Busy, DECOY, asHandedOut, checkSecret, hashSecret, isOutdated, isSecret, newRecoveryCode, passwordProblem } from './passwords.ts';
 import { SecondStep, isBlank } from './second-step.ts';
 import { Sessions, type Browser, type Entry, type Session, type SessionInfo } from './sessions.ts';
@@ -25,6 +26,7 @@ export interface Profile {
   twoFactor: boolean; backupLeft: number;
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
+  notice: Notice | null;
   /** When the name may change again, or null if it can change now. */
   nameChange: number | null;
 }
@@ -48,12 +50,12 @@ export function cleanLook(v: unknown): Look {
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets;
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null) {
-    this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now);
+    this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -88,7 +90,7 @@ export class Accounts {
       if (this.changesOf(a.id) !== a.changes) return 'wrong';
       if (!this.second.isOn(a.id)) return this.sessions.open(a.id, browser);
       if (!this.second.hasEnded(a.id)) return { ticket: this.tickets.issue(a.id, a.changes) };
-      this.second.turnOff(a.id); return this.startOver(a.id, browser);
+      this.second.turnOff(a.id); this.notices.leave(a.id, 'ended'); return this.startOver(a.id, browser);
     });
     if (r !== 'wrong' && isOutdated(a.password)) await this.strengthen(a.id, password, a.password);
     return r;
@@ -119,7 +121,7 @@ export class Accounts {
     return transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes || this.credentials(name)?.recovery !== a.recovery) return 'wrong';
       const no = this.second.spend(a.id, second); if (no) return no;
-      this.db.prepare('UPDATE accounts SET recovery = ? WHERE id = ?').run(next, a.id);
+      this.setRecovery(a.id, next);
       return { ...this.setPassword(a.id, hash, browser), recovery };
     });
   }
@@ -134,11 +136,15 @@ export class Accounts {
     if (!a || right.includes(false)) return 'wrong';
     return transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes || this.credentials(name)?.recovery !== a.recovery) return 'wrong';
-      return this.second.isOn(a.id) ? { until: this.second.askToEnd(a.id) } : 'not_found';
+      if (!this.second.isOn(a.id)) return 'not_found';
+      if (this.second.ends(a.id) === null) this.notices.leave(a.id, 'end_requested');
+      return { until: this.second.askToEnd(a.id) };
     });
   }
   /** Stops it. Without a password: staying protected is always the safe side. */
   keepTwoFactor({ account }: Session) { this.second.keep(account); }
+  /** Not while the request is still pending: that has to be stopped, not hidden. */
+  dismissNotice({ account }: Session) { if (this.second.ends(account) === null) this.notices.dismiss(account); }
 
   /* ---------- Managing the account ---------- */
   /**
@@ -158,9 +164,10 @@ export class Accounts {
    */
   private startOver(account: number, browser: Browser): Entry { const closed = this.sessions.closeAll(account), entry = this.sessions.open(account, browser); return { ...entry, closed: [...closed, ...entry.closed] }; }
   private setPassword(id: number, hash: string, browser: Browser): Entry {
-    this.db.prepare('UPDATE accounts SET password = ?, password_changes = password_changes + 1 WHERE id = ?').run(hash, id); this.second.forgive(id);
+    this.db.prepare('UPDATE accounts SET password = ?, password_changes = password_changes + 1 WHERE id = ?').run(hash, id); this.second.forgive(id); this.notices.renewed(id, 'password');
     return this.startOver(id, browser);
   }
+  private setRecovery(id: number, hash: string) { this.db.prepare('UPDATE accounts SET recovery = ? WHERE id = ?').run(hash, id); this.notices.renewed(id, 'recovery'); }
 
   async rename(who: Signed, name: unknown, proof: Proof): Promise<object | Refusal> {
     if (!isName(name)) return 'bad_name';
@@ -182,7 +189,7 @@ export class Accounts {
   }
   async newRecovery(who: Signed, proof: Proof): Promise<{ recovery: string } | Refusal> {
     const recovery = newRecoveryCode();
-    return this.proven(who, proof, (hash) => { this.db.prepare('UPDATE accounts SET recovery = ? WHERE id = ?').run(hash, who.session.account); return { recovery }; }, { hash: recovery });
+    return this.proven(who, proof, (hash) => { this.setRecovery(who.session.account, hash); return { recovery }; }, { hash: recovery });
   }
 
   /** Turns two-step verification on or moves it to another phone. Nothing changes until `confirmTwoFactor`. */
@@ -218,7 +225,7 @@ export class Accounts {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, browser, system FROM sessions WHERE account = ? ORDER BY created'),
       two_factor: all('SELECT since, failures, wait, ending FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
-      reserved_names: all('SELECT name, until FROM reserved_names WHERE account = ?'),
+      notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
       collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), protected: all('SELECT weapon, skin, until FROM protected WHERE account = ?'),
     };
@@ -297,7 +304,7 @@ export class Accounts {
       collection: [...this.collection(id)],
       totals: Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.ends(id), nameChange: this.nameChange(id),
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.ends(id), notice: this.notices.of(id), nameChange: this.nameChange(id),
     };
   }
 

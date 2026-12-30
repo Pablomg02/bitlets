@@ -117,6 +117,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         return typeof r === 'string' ? refused(res, r) : enter(r, {});
       }
       case 'DELETE /api/me/2fa/ending': accounts.keepTwoFactor(session); return json(res, 200, {});
+      case 'DELETE /api/me/notice': accounts.dismissNotice(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });

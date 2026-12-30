@@ -68,10 +68,13 @@ database.
   `secret.key`. The server does not start with a different key from the one its database was used with. If the key is lost for good,
   `DELETE FROM backup_codes; DELETE FROM two_factor;` turns two-step verification off for everyone and lets it start.
 - The recovery code replaces the password, not the second step.
-- Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code.
-  The account shows it for 7 days, and any open session can stop it without a password. So does using a code for anything, since
-  whoever has one has not lost them. After that, the next sign-in with the password turns it off and closes the other sessions. A
-  request nobody uses expires after 30 days.
+- Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code
+  (`POST /api/recover/2fa`). The account shows it for 7 days, and any open session can stop it without a password
+  (`DELETE /api/me/2fa/ending`). So does using a code for anything, since whoever has one has not lost them. After that, the next
+  sign-in with the password turns it off and closes the other sessions. A request nobody uses expires after 30 days.
+- Either way the account keeps a notice, because someone knew both secrets and the owner may not have been there to see it. It goes
+  away when the owner dismisses it (`DELETE /api/me/notice`, which does nothing while the request is pending) or once both the
+  password and the recovery code are new.
 
 ### Checks that take a while
 
