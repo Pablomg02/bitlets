@@ -39,7 +39,7 @@ each('settings are called what the server calls them', (html) => {
 
 each('files with data are called what the server calls them', (html) => {
   const source = join(root, 'packages/server/src'), server = readdirSync(source, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(join(source, f), 'utf8')).join('\n');
-  const real = [...server.matchAll(/join\(\w+, '([\w.]+\.(?:sqlite|key))'\)/g)].map(([, f]) => f!), told = [...html.matchAll(/<th scope="row"><code>([\w.]+\.\w+)<\/code>/g)].map(([, f]) => f!);
+  const real = [...server.matchAll(/(?:join|openFile)\(.+?, '([\w.]+\.(?:sqlite|key))'\)/g)].map(([, f]) => f!), told = [...html.matchAll(/<th scope="row"><code>([\w.]+\.\w+)<\/code>/g)].map(([, f]) => f!);
   assert.deepEqual([...new Set(told)].sort(), [...new Set(real)].sort());
 });
 
