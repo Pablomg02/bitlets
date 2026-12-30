@@ -13,7 +13,7 @@ export const es: GuideTexts = {
     start: {
       title: 'Guía rápida', lead: 'Lo que necesitas para tu primera partida, en dos minutos. El resto lo irás viendo en los demás capítulos.', alt: 'Siete bits junto al lago del pueblo, con unos cuantos tokens en el suelo',
       body: (p, to) => `
-<p>Eres un <strong>bit</strong>, una de las primeras IA conscientes. Root te ha soltado en una isla con otros ${p.roomSize - 1} bits, entre personas y bots. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
+<p>Eres un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
 <h2>Tu primera partida</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Tres fugas de colores en la hierba', title: 'Caza fugas', text: `Son las bolas lentas de colores. Hacen poco daño y sueltan ${p.tokens(p.BUGS.leak.tokens)} cada una. Pasa por encima de los tokens para recogerlos.` },
@@ -275,7 +275,7 @@ ${p.figure('betrayal', 'Un chaleco bomba explota lejos del jefe')}
 ${p.tip('<strong>Los bots también traicionan.</strong> Si vas con poca vida y muchos tokens, no te fíes de tu aliado.')}`,
     },
     island: {
-      title: 'La isla', lead: `Mide ${WORLD_W / METRE} por ${WORLD_H / METRE} metros. Cruzarla andando lleva un minuto; en moto, bastante menos.`, alt: '',
+      title: 'Isla Caché', lead: `Mide ${WORLD_W / METRE} por ${WORLD_H / METRE} metros. Cruzarla andando lleva un minuto; en moto, bastante menos.`, alt: '',
       body: (p, to) => `
 ${p.map('Mapa de la isla visto desde arriba, con sus zonas y sus máquinas')}
 <h2>Dónde ir</h2>
