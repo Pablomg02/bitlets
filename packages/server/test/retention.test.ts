@@ -142,7 +142,7 @@ test('whatever has expired goes, and nothing before its time', async () => {
 
 test('a session forgotten during a match ends it, as signing out does', async () => {
   const a = await signUp(), m = await play(a.cookie); time += 60 * DAY; await server.retention.run(); assert.ok(server.rooms.playing(a.id), 'there is a day to finish'); time += DAY; await server.retention.run();
-  assert.equal(await m.closed, 4000); assert.ok(!server.rooms.playing(a.id)); assert.equal(server.accounts.profile(a.id)!.totals.matches, 1, 'and it is written down');
+  assert.ok(!server.rooms.playing(a.id)); assert.equal(await m.closed, 4000); assert.equal(server.accounts.profile(a.id)!.totals.matches, 1, 'and it is written down');
 });
 
 test('telemetry is kept for as many days as the host says', async (t) => {
@@ -165,7 +165,7 @@ test('-wal does not grow with everything that goes', async (t) => {
 });
 
 test('it happens at start, every day and in the first quiet minute', async (t) => {
-  let quiet = false, times = 0; const s = alone(t, 1, { isQuiet: () => quiet, forgetTelemetry: async () => { times++; } }), rest = async (n: number) => { while (times < n) await new Promise((ok) => setImmediate(ok)); await s.job.idle(); };
+  let quiet = false, times = 0; const s = alone(t, 1, { isQuiet: () => quiet, forgetTelemetry: async () => { times++; } }), rest = async (n: number) => { for (let i = 0; times < n; i++) { assert.ok(i < 1000, `it has only happened ${times} times`); await new Promise((ok) => setImmediate(ok)); } await s.job.idle(); };
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); s.job.start(); await rest(1); assert.deepEqual(s.left(), []);
   const free = () => s.db.prepare('PRAGMA freelist_count').get()!.freelist_count as number;
   s.db.exec("CREATE TABLE big (x TEXT) STRICT"); transaction(s.db, () => { for (let i = 0; i < 500; i++) s.db.prepare('INSERT INTO big VALUES (?)').run('x'.repeat(500)); }); s.db.exec('DROP TABLE big'); assert.ok(free() > 10);
