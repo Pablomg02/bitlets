@@ -63,6 +63,8 @@ stop you, or bring a weapon and an ability you have stored. The amount is capped
 | 1,000 | 6.4 | 3.7 |
 | 2,000 | 5.9 | 3.8 |
 
+These figures, and those of stored weapons, basic weapons and abilities, come from the first bots, before they had levels.
+
 With 500 you hit harder but are no harder to delete. From 1,000 you would do both. Entering with nothing is the only option that
 came out ahead on average, so newcomers are never forced to bet.
 
@@ -215,7 +217,7 @@ A team is one boss and up to four allies. The boss buys a bomb vest and offers i
 
 ## The island
 
-Up to 300 × 210 m for 40 bits, bots included. Rooms fill with bots, marked with a small icon, when people are missing.
+Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) when people are missing.
 
 | Bug | Behaviour |
 |---|---|
@@ -228,6 +230,35 @@ Bugs that carry weapons, some of them big, are not built yet: see "Where special
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.
+
+## Bots
+
+They follow the same rules as people and know nothing that a person could not see: a cloaked bit is lost to them too. All of them think
+alike. What changes is how soon they react, how well they aim, dodge and judge a fight, and how often they see the right moment for an ability.
+
+| Level | How it plays | Face next to its name |
+|---|---|---|
+| Easy | It knows what everything is for, but reacts late, aims so-so and does not dodge | Wide open eyes |
+| Normal | It dodges now and then, carries a patch and keeps out of fights that it would lose | Half closed eyes |
+| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and patches, and uploads before it gets greedy | A frown |
+
+- **Public matches** have 4 easy ones, 4 normal and 2 hard out of every 10, so there is always somebody to beat and somebody to fear.
+- **Whoever creates a match** chooses that mix or a single level.
+- A better bot is not worth more: what it drops is what it carries, as with everybody.
+- Some look for trouble and others leave you alone, whatever their level.
+- They do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
+
+`npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 79% of the time,
+hard beats normal 76% and hard beats easy 91%. In 12 matches of 15 minutes with the mix of the public ones:
+
+| Every 10 minutes | Deletes | Is deleted | Tokens uploaded |
+|---|---|---|---|
+| Easy | 1.8 | 4.8 | 13 |
+| Normal | 4.1 | 4.8 | 97 |
+| Hard | 10.1 | 3.1 | 412 |
+
+On average a bit is deleted as often as with the first bots, 4.5 times against 4.7, so the island is no more violent than before. It is a little
+with hard ones only: 5.9 times. The easy ones are already better than the first bots, which lost 7 out of 10 duels against them.
 
 ## Look
 

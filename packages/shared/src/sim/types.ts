@@ -1,4 +1,4 @@
-import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { AbilityId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
 export interface Held { id: WeaponId; skin: WeaponSkin }
@@ -18,6 +18,7 @@ export interface Life {
 
 /** A bot's plans. */
 export interface Brain {
+  level: BotLevel; skill: BotSkill;
   /** Seconds until it thinks again. */
   wait: number;
   side: 1 | -1;
@@ -29,6 +30,20 @@ export interface Brain {
   fleeing: boolean;
   /** 0 peaceful, 1 looks for trouble. */
   temper: number;
+  /** How far off it aims right now, in radians, and how it thinks that its target moves. */
+  slip: number; seenX: number; seenY: number;
+  /** Seconds it has been looking at its target, and until it changes the way it circles it. */
+  watched: number; swerve: number;
+  /** It has noticed what is flying towards it. */
+  alert: boolean;
+  /** The way out while it flees. */
+  exit: number;
+  /** An ability that needs to look somewhere first. */
+  trick: { slot: 0 | 1; a: number; left: number } | null;
+  /** Where it was a moment ago, to find out that it is stuck. */
+  markX: number; markY: number; markFor: number;
+  /** Seconds in which it does not go to any machine, because it could not get to the last one. */
+  shy: number;
 }
 
 export interface Bit {
