@@ -3,7 +3,7 @@ import { LANGUAGES, duration, fill, number, setLanguage, t, type Language } from
 import { api, type Profile, type ServerInfo } from '../net/api.ts';
 import { outlinePath } from '../render/models.ts';
 import type { Studio } from '../render/studio.ts';
-import { saveSettings, type Settings } from '../settings.ts';
+import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
 import { AccountForms } from './account.ts';
 import { choice, faceOf, h, outline, plate, tokens } from './dom.ts';
 
@@ -126,6 +126,7 @@ export class Menu {
     return [h('h2', null, x.tabOptions),
       row(x.language, choice<Language>(x.language, (Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] })), s.language, (l) => { setLanguage(l); this.set('language', l); })),
       row(x.camera, choice(x.camera, [{ value: 'low' as const, label: x.cameraLow }, { value: 'tilted' as const, label: x.cameraTilted }], s.camera, (v) => this.set('camera', v))),
+      row(x.sound, choice<number>(x.sound, VOLUMES.map((v, i) => ({ value: v, label: [x.off, x.soundLow, x.soundMedium, x.soundHigh][i]! })), s.volume, (v) => this.set('volume', v))),
       row(x.names, choice(x.names, yes, Number(s.names), (v) => this.set('names', !!v))), row(x.shake, choice(x.shake, yes, Number(s.shake), (v) => this.set('shake', !!v))),
       ...(this.session.info ? [h('p', { class: 'note links' }, h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source))] : [])];
   }

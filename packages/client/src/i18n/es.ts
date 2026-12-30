@@ -10,7 +10,7 @@ export const es: Texts = {
   baseWeapon: 'Arma base, siempre tuya', twoAbilities: 'Dos habilidades', bring: 'Tokens que metes en la partida', bringHelp: 'Los gastas en una máquina una vez dentro. Puedes perderlos.', bringGuest: 'Los invitados entran sin nada. Con una cuenta puedes guardarlos.', bringNone: 'Ninguno',
   protectedDays: 'protegida, quedan {n} días', protectedDay: 'protegida, último día',
   shape: 'Cuerpo', color: 'Color', eyes: 'Ojos', hat: 'Skin', close: 'Cerrar', back: 'Volver',
-  camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
+  camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', sound: 'Sonido', soundLow: 'Bajo', soundMedium: 'Medio', soundHigh: 'Alto', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
   privacy: 'Privacidad', source: 'Código fuente',
 
   signIn: 'Iniciar sesión', signUp: 'Crear cuenta', signOut: 'Cerrar sesión', password: 'Contraseña', passwordHelp: 'Al menos 8 caracteres', noEmail: 'No hace falta correo.', haveAccount: 'Ya tengo cuenta', noAccount: 'No tengo cuenta', forgot: 'He olvidado la contraseña',
