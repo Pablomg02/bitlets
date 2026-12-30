@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, PRESS, Sim, clamp, type InputTick } from '@bitlets/shared';
+import { Lens, PRESS, Sim, SnapshotReader, SnapshotWriter, clamp, type InputTick, type Snapshot } from '@bitlets/shared';
 import { Match, type Controls } from '../src/net/match.ts';
 
 const DT = 1 / 60;
@@ -9,7 +9,7 @@ const DT = 1 / 60;
 function connect(latency: number, jitter = 0) {
   const sim = new Sim({ seed: 3, bugs: false }), bit = sim.spawn({ name: 'me', abilities: ['dash', 'blink'] }), other = sim.spawn({ name: 'other' });
   Object.assign(bit, { x: 2820, y: 5060 }); Object.assign(other, { x: 3000, y: 5060 });
-  const match = new Match(bit.id, true), known = new Set<number>(), up: { at: number; m: { s: number; q: InputTick[] } }[] = [], down: { at: number; m: any }[] = [];
+  const match = new Match(bit.id, true), known = new Set<number>(), writer = new SnapshotWriter(), reader = new SnapshotReader(), up: { at: number; m: { s: number; q: InputTick[] } }[] = [], down: { at: number; m: Snapshot }[] = [];
   let queue: InputTick[] = [], seq = 0, last: InputTick = [0, 0, 0, 0], n = 0; const late = () => latency + Math.floor(sim.rng.next() * jitter);
   const frame = (c: Controls) => {
     n++;
@@ -18,7 +18,7 @@ function connect(latency: number, jitter = 0) {
     last = queue.shift() ?? [last[0], last[1], last[2], last[3] & 1];
     bit.mx = clamp(last[0], -100, 100) / 100; bit.my = last[1] / 100; bit.a = last[2] / 100; bit.firing = !!(last[3] & 1); if (last[3] & PRESS.first) sim.ability(bit, 0); if (last[3] & PRESS.second) sim.ability(bit, 1);
     sim.step(DT);
-    if (n % 3 === 0) down.push({ at: n + late(), m: JSON.parse(JSON.stringify(new Lens(sim).snapshot(bit, bit, n, seq - queue.length, known, false))) });
+    if (n % 3 === 0) down.push({ at: n + late(), m: reader.read(writer.write(new Lens(sim).snapshot(bit, bit, n, seq - queue.length, known, false))) });
     while (down[0] && down[0].at <= n) match.receive(down.shift()!.m, n * DT);
     match.update(n * DT, DT, 1);
     return match.scene.bits.find((b) => b.me);

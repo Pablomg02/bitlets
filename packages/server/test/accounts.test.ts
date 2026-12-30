@@ -68,7 +68,7 @@ const soon = () => new Promise((ok) => setTimeout(ok, 40));
 /** Opens a match and waits until the server lets it in. */
 const play = async (p: Person, join = true) => {
   const ws = new WebSocket(`ws://localhost:${server.port}/ws`, { headers: { cookie: p.cookie } }), log: any[] = [], closed = new Promise<number>((ok) => ws.on('close', ok));
-  ws.on('message', (d) => log.push(JSON.parse(String(d)))); await new Promise((ok) => ws.once('open', ok));
+  ws.on('message', (d, binary) => { if (!binary) log.push(JSON.parse(String(d))); }); await new Promise((ok) => ws.once('open', ok));
   const enter = async () => { ws.send(JSON.stringify({ t: 'join', v: PROTOCOL, name: 'x', look: {}, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 })); while (!log.some((m) => m.t === 'welcome')) await new Promise((ok) => setTimeout(ok, 10)); };
   if (join) await enter();
   return { ws, log, closed, enter };

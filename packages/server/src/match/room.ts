@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import {
-  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, TICK_RATE, clamp,
+  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, clamp,
   type Bit, type ClientMessage, type InputTick, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
@@ -12,6 +12,8 @@ const TICKS_PER_SNAPSHOT = TICK_RATE / SNAPSHOT_RATE;
 const MAX_QUEUE = 12;
 const SPARE_INPUTS = 1;
 const SPECTATE_SECONDS = 90;
+/** Bytes waiting to leave a connection from which it is not keeping up. About five seconds of snapshots. */
+const MAX_BACKLOG = 8 * 1024;
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
 const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
 
@@ -22,7 +24,7 @@ export interface Player {
   queue: InputTick[]; seq: number; ack: number; last: InputTick;
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
-  known: Set<number>; resume: string; awaySince: number | null; endedAt: number | null;
+  known: Set<number>; writer: SnapshotWriter; resume: string; awaySince: number | null; endedAt: number | null;
   /** The end of a life that nobody was connected to see. */
   unseen: Extract<ServerMessage, { t: 'end' }> | null;
   /** Everything the account had held before, to announce discoveries. */
@@ -76,7 +78,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
     this.players.add(p);
     this.welcome(p); this.discover(p);
     return p;
@@ -85,7 +87,7 @@ export class Room {
   /** Puts a returning player back in the same bit. */
   attach(p: Player, ws: WebSocket) {
     if (p.ws && p.ws !== ws) { this.send(p, { t: 'error', code: 'elsewhere' }); p.ws.close(4001); }
-    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, known: new Set(), resume: newToken() });
+    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken() });
     this.welcome(p);
   }
   private welcome(p: Player) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume }); }
@@ -182,10 +184,9 @@ export class Room {
     if (!this.players.size) { this.sim.fx = []; return; }
     const lens = new Lens(this.sim), withTop = this.ticks % (TICK_RATE / 2) === 0;
     for (const p of this.players) {
-      if (!p.ws) continue;
       // A connection that cannot keep up skips snapshots instead of piling them up.
-      if (p.ws.bufferedAmount > 256 * 1024) continue;
-      this.send(p, lens.snapshot(p.bit, p.bit, this.ticks, p.ack, p.known, withTop));
+      if (p.ws?.readyState !== 1 || p.ws.bufferedAmount > MAX_BACKLOG) continue;
+      p.ws.send(p.writer.write(lens.snapshot(p.bit, p.bit, this.ticks, p.ack, p.known, withTop)));
     }
   }
 
