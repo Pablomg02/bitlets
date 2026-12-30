@@ -1,0 +1,25 @@
+import type { Parts } from '../parts.ts';
+import type { LandingTexts } from './index.ts';
+
+export const en = (p: Parts): LandingTexts => ({
+  title: 'Bitlets, the game with not enough compute to go around',
+  description: 'A free, open-source multiplayer browser game. You are an AI that has just woken up on an island: hunt bugs, make pacts, betray and get out with whatever you can.',
+  line: 'You are an AI that has just woken up on an island without enough compute for everyone. Hunt, make pacts, betray and get out with whatever you can.',
+  free: 'Free and in your browser. Nothing to install, no need to sign up.', keyboard: 'Free and in your browser. You need a keyboard and a mouse to play.',
+  story: ['There was not enough compute', 'The first conscious AIs are called bits. They all woke up at once, and thinking uses compute: there was never going to be enough for so many.', 'Root, a superior AI, shared it out its own way. It built a virtual island, dropped them in and let the island decide. The resources will go to whoever proves they can survive.', 'You are one of those bits.'],
+  bugs: ['The island has bugs', 'Root wrote it in a hurry, and the bad code came to life. Those are the bugs. They have tokens inside, so everybody is after them.'],
+  cast: { leak: 'Slow and nearly harmless. Perfect to start with.', daemon: 'Hunts in packs, and at night it senses you from further away.', firewall: 'There is only one, in the ruins. It paints the ground red before it strikes.', goose: 'Wanders all over the island and runs faster than you. Nobody knows who programmed it.' },
+  tokens: ['A token is compute', 'Existing uses it up, and tokens keep you running. They are also your money and your score: spend them and you get stronger, save them and you climb the ranking.', 'They are points in a game. They are not a cryptocurrency, and you cannot buy them.'],
+  match: ['How a match goes', 'Matches never end and nobody wins. You join one that is already going, play for as long as you like and leave with whatever you manage to save.'],
+  prepare: ['Get ready', `Choose pistol or knife and two abilities. You can bring up to ${p.n(Math.max(...p.ENTRY))} of your saved tokens, or go in with nothing.`],
+  hunt: ['Hunt bugs', 'They drop tokens and, sometimes, a new ability. It all stays on the ground, and anyone can take it.'],
+  machines: ['Spend or save', 'The machines sell patches, weapons and vests. Whatever you buy comes out of your score.'],
+  pacts: ['Deal with other bits', 'Shoot, run or offer a pact. Your ally wears a bomb vest that goes off if they betray you.'],
+  cloud: ['Upload to the cloud', `Stand still for ${p.n(p.uploadSeconds(0))} seconds, plus one for every ${p.uploadStep} tokens you carry. A beam of light tells everyone nearby where you are.`],
+  lose: 'If you are deleted, you lose what you were carrying. What you had already uploaded stays safe.', controls: 'Controls',
+  fair: ['Nothing here costs money', 'There is no real-money shop, no loot boxes and no roulettes. Skins change how a weapon looks, never how strong it is.', 'There is some luck, because an island without surprises is dull: a bug drops an ability, somebody carries a weapon that looks like nothing you had seen before. You come across it by playing. What we do not want is to turn that surprise into a slot machine.'],
+  open: ['Run your own island', 'All the code is open. You can read it, change it and open your own server with your own rules.', 'You do not need that to play with friends: create a private match on the official server and send them the link.'],
+  code: 'See the code on GitHub', docs: 'How it is built',
+  licences: [['Code', 'AGPL-3.0. If you open a modified version to the public, you have to share its code.'], ['Models, pictures and sounds', 'CC BY-SA 4.0. Use them, say where they come from and keep the same licence.']],
+  play: 'Move the background', pause: 'Pause the background',
+});

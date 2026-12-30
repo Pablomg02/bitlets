@@ -28,6 +28,8 @@ const booth = new THREE.Scene(), sun = new THREE.DirectionalLight('#ffe6c0', 0.6
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 3000 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#2b2350', opacity: 0.2 })); floor.receiveShadow = true;
 booth.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.74), floor); const inside = new Actors(booth);
+// The game prepares these one per frame, and hides them until then.
+for (const a of [outside, inside]) while (a.rehearse());
 
 function cast(s: Shot): SceneState {
   const out = emptyScene(); let id = 1;
