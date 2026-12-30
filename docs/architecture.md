@@ -35,15 +35,84 @@ browser ──HTTP──> /            static client
 ## Storage
 
 SQLite through `node:sqlite`, in `DATA_DIR`: `bitlets.sqlite` for accounts and `telemetry.sqlite` for match counters. Tokens belong to
-one server and never move between servers.
+one server and never move between servers. `secret.key` is there too unless `SECRET_KEY` is set: back it up, but not next to the
+database.
 
 ## Accounts
 
-- A name and a password, hashed with scrypt. There is no email: signing up hands out a recovery code, shown once.
-- The session is an HTTP-only cookie. The database only stores its hash.
+- A name and a password. There is no email: signing up hands out a recovery code, shown once.
+- Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
+  recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time (one on
+  small machines) and 40 can wait, 4 of them from the same address; beyond that the answer is `slow_down`. Recovery codes have a
+  queue of their own, because a wrong one takes four checks. A flood leaves the matches their core, and one address cannot hold up the
+  others. Some dozens of addresses at once can still keep people from recovering an account, and a few hundred from signing in, while
+  it lasts.
+- A wrong name takes as long as a wrong password. The exception is accounts from the first version until they sign in again: their
+  hash takes a third of the time. It only tells that the name exists, which signing up tells anyway.
+- Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
+- The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
+- A name can change every 30 days. The old one stays reserved for as long, also against guests.
 - Guests need nothing. When one uploads, the server keeps the haul for 15 minutes and gives it to the account created with it.
 - One life at a time per account: opening a second tab moves the match there.
+- Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
 - When the server shuts down, everything players were carrying goes to their accounts.
+
+### Sessions
+
+- The session is an HTTP-only cookie that lasts 60 days. The database only stores its hash, when it was created and last used, and a
+  coarse device such as Firefox and Linux. Never an address.
+- Closing a session also ends its match, exactly as leaving it does: what the bit carried is lost.
+- A new password, a change of the second step or a recovery closes every session and gives this browser a new cookie, so a stolen
+  copy of the old one stops working too. That also ends a match open in another tab.
+
+### Two-step verification
+
+- Optional. A code from an authenticator app (TOTP: SHA-1, 6 digits, 30 seconds, one step of tolerance) or one of 10 backup codes.
+  Each works once.
+- A correct password gives a ticket, not a session. The ticket lasts 5 minutes and allows 5 wrong codes.
+- 5 wrong app codes in a row pause them for that account: 5 minutes, then twice as long each time, up to a day. Getting in and
+  open sessions are counted apart, so nobody outside can stop someone who is inside. Backup codes always work, because they are too
+  long to guess: while some are left, knowing the password is not enough to keep the owner out.
+- The secrets of the apps are sealed with AES-256-GCM and backup codes are stored as keyed hashes. The key is `SECRET_KEY` or
+  `secret.key`. The server does not start with a different key from the one its database was used with. If the key is lost for good,
+  `DELETE FROM backup_codes; DELETE FROM two_factor;` turns two-step verification off for everyone and lets it start.
+- The recovery code replaces the password, not the second step. The exception is the first week, as the next section explains.
+- Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code
+  (`POST /api/recover/2fa`). The account shows it for 7 days, and any open session can stop it without a password
+  (`DELETE /api/me/2fa/ending`). So does using a code for anything, since whoever has one has not lost them. After that, asking again
+  with both turns it off, closes the other sessions and signs in. The password alone never does. A request expires after 30 days.
+- Either way the account keeps a notice, because someone knew both secrets and the owner may not have been there to see it. It goes
+  away when the owner dismisses it (`DELETE /api/me/notice`, which does nothing while the request is pending) or once both the
+  password and the recovery code are new.
+
+### Taking an account back
+
+What someone changed with nothing but the password, the owner can undo with a recovery code the account had before.
+
+- When the password was the only proof, a recovery code that is replaced keeps working for 7 days, and so does the present one after
+  turning two-step verification on. Up to three are kept, and none is thrown out for a newer one: otherwise renewing a few times would
+  be enough to void the owner's. Recovering with the present code, a new password and a new name do not void them either.
+- Recovering with one of them needs no second step, turns two-step verification off, closes every session, gives a new code and drops
+  that one and the newer ones. The older ones stay: the owner's always came before a thief's. The name the account had before also works there while it is reserved, and then the account gets it back. That does not
+  count as a change of name.
+- Nothing is kept when a second step was proved, or when a notice says that somebody else has that code: then it stops working as soon
+  as it is replaced.
+
+What this costs, or does not solve:
+
+- A recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification during its first
+  week. The same goes for one that a thief got by renewing it with the password: an owner who only changes things from inside can still
+  lose the account that week. Getting in with the older code is what throws the thief out.
+- Someone who has the password, renews the code quietly and waits a week keeps the account if the owner does not sign in meanwhile.
+  There is no email to warn them, and a notice would not help: whoever is inside could dismiss it.
+- Until the owner dismisses the notice about a request to end two-step verification, or renews the recovery code, that code is not kept.
+- Deleting the account takes only the password, and the code when two-step verification is on. It cannot be undone.
+
+### Checks that take a while
+
+Checking a password takes about a tenth of a second, and anything can happen meanwhile. Whatever was read before is read again
+afterwards, in the same transaction that writes. In `Accounts`, everything sensitive goes through `proven`, which also uses up the code
+last: a refused request never costs one.
 
 ## Client
 
@@ -108,6 +177,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `TRUST_PROXY` | `false` | Read the client address, host and protocol from the `X-Forwarded-*` headers. Turn it on behind a proxy, and only then |
 | `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
 | `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
+| `SECRET_KEY` | made on first start | At least 32 random characters that seal two-step verification, such as the output of `openssl rand -base64 32`. To move from the file to the variable, use what `secret.key` contains |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.
