@@ -13,7 +13,7 @@ export const es = (p: Parts): LandingTexts => ({
   match: ['Así es una partida', 'Las partidas no acaban y nadie gana. Entras en una que ya está en marcha, juegas lo que quieras y te vas con lo que consigas salvar.'],
   prepare: ['Prepárate', `Elige un arma básica y dos habilidades. Con cuenta, puedes meter hasta ${p.n(Math.max(...p.ENTRY))} de tus tokens guardados.`],
   hunt: ['Caza bugs', 'Sueltan tokens y, a veces, una habilidad nueva. Quedan en el suelo y cualquiera puede cogerlos.'],
-  machines: ['Gasta o ahorra', 'En las máquinas hay parches, armas y chalecos. Lo que compras sale de tu puntuación.'],
+  machines: ['Gasta o ahorra', 'En las máquinas hay parches, armas, balas y chalecos. Lo que compras sale de tu puntuación.'],
   pacts: ['Trata con otros bits', 'Dispara, huye o propón un pacto. Tu aliado lleva un chaleco bomba que explota si te traiciona.'],
   cloud: ['Sube a la nube', `Quédate quieto ${p.n(p.uploadSeconds(0))} segundos, y uno más por cada ${p.uploadStep} tokens que lleves. Un rayo de luz les dice a todos los que estén cerca dónde estás.`],
   lose: 'Si te borran, pierdes lo que llevabas encima. Lo que ya habías subido a tu cuenta sigue a salvo.', controls: 'Controles',

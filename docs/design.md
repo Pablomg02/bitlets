@@ -23,7 +23,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Patches / Hardware | The two vending machines: consumables, and weapons and vests |
+| Patches / Hardware | The two vending machines: consumables, and weapons, bullets and vests |
 | Upload to the cloud | Leaving the match with what you carry |
 
 ## A match
@@ -44,7 +44,7 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account. The weapon in your hands and the ability you have found go to your inventory |
+| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
@@ -75,7 +75,7 @@ compare figures of the same table:
 | 500 tokens | 6.2 | 4.6 |
 | Shotgun and 250 tokens | 6.3 | 5.3 |
 | Rifle and 250 tokens | 5.7 | 4.2 |
-| Raygun and 100 tokens | 5.2 | 3.8 |
+| Raygun and 100 tokens | 5.5 | 3.8 |
 
 - No stored weapon does better than 500 tokens. Before weapons could run out of bullets a raygun did: it deleted a tenth more and was deleted much less.
 - Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.

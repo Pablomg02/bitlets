@@ -163,7 +163,7 @@ ${p.uploads()}
 <h2>Qué te llevas</h2>
 <ul class="plain">
 <li><strong>Todos los tokens</strong> que llevas encima.</li>
-<li><strong>El arma que tengas en la mano,</strong> si no es una básica. Se queda en ${to('collection', 'tu inventario')}. Si está lleno, se vende por la mitad de su precio: una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>El arma que hayas encontrado,</strong> la lleves en la mano o a la espalda. Se queda en ${to('collection', 'tu inventario')}. Si está lleno, se vende por la mitad de su precio: una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}.</li>
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
 <h2>Que no te pillen</h2>

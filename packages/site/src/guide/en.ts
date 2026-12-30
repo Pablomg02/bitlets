@@ -148,7 +148,7 @@ ${p.figure('shop-en', 'Game screen with the list of the Hardware machine', 'The 
 ${p.patches()}
 <p>If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs.</p>
 <h2>Hardware</h2>
-<p>The blue machine. It sells weapons and vests.</p>
+<p>The blue machine. It sells weapons, bullets and vests.</p>
 ${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
 <p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
@@ -163,7 +163,7 @@ ${p.uploads()}
 <h2>What you take with you</h2>
 <ul class="plain">
 <li><strong>All the tokens</strong> you carry.</li>
-<li><strong>The weapon in your hands,</strong> unless it is a basic one. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>The weapon you have found,</strong> in your hands or on your back. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
 <h2>Not getting caught</h2>
@@ -247,7 +247,7 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> is a patch that costs ${p.tokens(p
       title: 'Fights and loot', lead: 'What you get for deleting another bit, what you lose if they delete you, and how to come out alive.', alt: 'Two bits shoot at each other among the ruins',
       body: (p, to) => `
 <h2>If you delete someone</h2>
-<p>They leave behind their patches, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens and patches by walking over them.</p>
+<p>They leave behind their patches, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets and patches by walking over them.</p>
 <p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
@@ -354,7 +354,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
 </ul>
 <h2>Stored weapons and abilities</h2>
-<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had in your hands when you uploaded and ${to('abilities', 'the ability you had found')}.</p>
+<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had found when you uploaded, in your hands or on your back, and ${to('abilities', 'the ability you had found')}.</p>
 <ul class="plain">
 <li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
 <li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>

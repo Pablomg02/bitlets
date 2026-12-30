@@ -39,7 +39,7 @@ export const AMMO = {
   pistol: { max: 60, pack: 12, price: 8 },
   shotgun: { max: 20, pack: 5, price: 15 },
   rifle: { max: 120, pack: 30, price: 25 },
-  energy: { max: 15, pack: 4, price: 40 },
+  energy: { max: 15, pack: 5, price: 40 },
 } as const;
 export type AmmoId = keyof typeof AMMO;
 export const AMMO_IDS = Object.keys(AMMO) as AmmoId[];

@@ -89,3 +89,17 @@ test('changing weapon and reloading show at once', () => {
   assert.equal(frame({ ...still, press: PRESS.swap })!.weapon, 'rifle'); assert.equal(bit.weapon.id, 'pistol', 'the server does not know yet'); frame({ ...still, press: PRESS.reload }); assert.ok(match.prediction!.gun.reload > 0);
   for (let i = 0; i < 180; i++) frame(still); assert.deepEqual([bit.weapon.id, loadedOf(bit.weapon), bit.ammo.rifle], ['rifle', 30, 33]); assert.deepEqual([match.me!.loaded, match.me!.ammo.rifle, match.me!.back!.weapon], [30, 33, 'pistol']);
 });
+
+for (const [from, to] of [['pistol', 'raygun'], ['pistol', 'shotgun'], ['rifle', 'katana']] as const) test(`the first shot after changing from ${from} to ${to} is shown too`, () => {
+  const { frame, bit, sim, match } = connect(6), real: string[] = [], shown: string[] = []; bit.weapon = bit.base = { id: from, skin: 'stock' }; bit.found = { id: to, skin: 'stock' }; bit.ammo = { pistol: 60, shotgun: 20, rifle: 120, energy: 15 };
+  for (let i = 0; i < 90; i++) frame(still);
+  sim.events.shot = (_, id) => { real.push(id); }; match.onFx = (e) => { if ('o' in e && e.o === bit.id) { const k = e.k === 'shot' ? e.w : e.k === 'beam' ? 'raygun' : e.k === 'slash' ? 'katana' : ''; if (k && !(k === 'shotgun' && shown.at(-1) === 'shotgun')) shown.push(k); } };
+  frame({ ...still, a: 3, fire: true }); frame({ ...still, a: 3, fire: true, press: PRESS.swap }); for (let i = 0; i < 40; i++) frame({ ...still, a: 3, fire: true }); for (let i = 0; i < 20; i++) frame(still);
+  assert.deepEqual([...new Set(real)], [from, to]); assert.deepEqual(shown, real);
+});
+
+test('a reload that starts for something only the server knew is heard, and only once', () => {
+  const { frame, bit, sim, match } = connect(6); for (let i = 0; i < 90; i++) frame(still); let heard = 0; match.onFx = (e) => { if (e.k === 'reload') heard++; };
+  bit.weapon.loaded = 0; sim.toggleUpload(bit); for (let i = 0; i < 30; i++) frame(still);
+  for (let i = 0; i < 50; i++) frame({ ...still, mx: 1, fire: true }); assert.equal(bit.upload, null); assert.ok(bit.reload > 0 || loadedOf(bit.weapon) > 0); assert.equal(heard, 1);
+});

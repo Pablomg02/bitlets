@@ -1,5 +1,5 @@
 import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon } from '../content.ts';
-import { addBullets, ammoOf, foundOf, isArmed, loadedOf, magazineOf, pull, startReload, swap } from '../gun.ts';
+import { addBullets, ammoOf, backOf, foundOf, isArmed, loadedOf, magazineOf, pull, startReload, swap } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
 import type { Sim } from './sim.ts';
@@ -29,7 +29,7 @@ export function shoot(sim: Sim, b: Bit) {
       sim.emit(b.x, b.y, { k: 'shot', x, y, a, w: b.weapon.id, o: b.id });
     }
   }
-  if (!isArmed(b, b.weapon)) sim.events.notice(b, 'no_bullets');
+  if (!isArmed(b, b.weapon)) { const other = backOf(b); sim.events.notice(b, other && isArmed(b, other) ? 'no_bullets_swap' : 'no_bullets'); }
 }
 
 function swing(sim: Sim, b: Bit, damage: number, range: number) {

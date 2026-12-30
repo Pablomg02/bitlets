@@ -21,7 +21,7 @@ test('a weapon shoots exactly the bullets it has, and then only shoves', () => {
   for (const id of GUNS) {
     const { sim, me, notices, count } = alone(gun(id)), total = everything(me, id), w: Weapon = WEAPONS[id]; assert.equal(total, w.magazine! * (1 + START_MAGAZINES));
     me.firing = true; run(sim, total * w.cooldown + START_MAGAZINES * (w.reload! + 0.1) + 1);
-    assert.equal(count.shots, total, id); assert.equal(everything(me, id), 0); assert.equal(notices.filter((n) => n === 'no_bullets').length, 1, `${id} says it once`);
+    assert.equal(count.shots, total, id); assert.equal(everything(me, id), 0); assert.equal(notices.filter((n) => n.startsWith('no_bullets')).length, 1, `${id} says it once`);
   }
 });
 
@@ -46,6 +46,11 @@ test('the basic weapon always stays, and only the other one changes', () => {
     sim.take(me, sim.loot.at(-1)!); assert.deepEqual(me.weapon, { id: 'raygun', skin: 'mint', loaded: 1 }, 'with what was in it'); assert.deepEqual(sim.loot.map((l) => l.kind === 'weapon' && l.weapon.id), ['shotgun']);
     sim.swap(me); assert.equal(me.weapon.id, base); sim.hurt(me, 500, sim.spawn({ name: 'x' })); assert.ok(sim.loot.some((l) => l.kind === 'weapon' && l.weapon.id === 'raygun'), 'it is lost from the back too');
   }
+});
+
+test('it only suggests changing weapon when there is another one that works', () => {
+  const last = (o: Partial<SpawnOptions>, spoil: (b: Bit) => void = () => {}) => { const { sim, me, notices } = alone(o); me.weapon.loaded = 1; for (const id of AMMO_IDS) me.ammo[id] = 0; spoil(me); sim.shoot(me); return notices.at(-1); };
+  assert.equal(last({}), 'no_bullets'); assert.equal(last(gun('rifle')), 'no_bullets_swap'); assert.equal(last(gun('rifle'), (b) => { b.base.loaded = 0; }), 'no_bullets');
 });
 
 test('changing weapon is never a way to shoot sooner', () => {
