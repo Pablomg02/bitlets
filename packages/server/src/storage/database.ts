@@ -66,6 +66,11 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN in_ranking INTEGER NOT NULL DEFAULT 1;
    DROP INDEX accounts_by_tokens;
    CREATE INDEX accounts_by_tokens ON accounts (tokens DESC) WHERE in_ranking = 1;`,
+  // What is kept between matches. An id is never used twice: a browser may ask for something that is no longer there.
+  `CREATE TABLE stored (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, item TEXT NOT NULL, skin TEXT NOT NULL, since INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX stored_by_account ON stored (account);`,
 ];
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;

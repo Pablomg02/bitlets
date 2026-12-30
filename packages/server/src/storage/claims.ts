@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { CLAIM_MINUTES, type Life } from '@bitlets/shared';
+import { CLAIM_MINUTES, type Held, type Life } from '@bitlets/shared';
 import { digest } from './passwords.ts';
 
 const LIFE_MS = CLAIM_MINUTES * 60_000;
 /** What a guest took to the cloud, and the life in which it did. */
-export interface Haul { tokens: number; life: Life }
+export interface Haul { tokens: number; life: Life; /** The weapon it had in its hands, if it can be stored. */ weapon: Held | null }
 
 /**
  * Hauls of guests, waiting for an account. They are in the database because the server may stop with people inside. Nothing here says whose they are: the only copy of the
@@ -14,14 +14,14 @@ export class Claims {
   private db: DatabaseSync; private now: () => number;
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; }
 
-  /** Keeps only what an account would get. What was brought in is always zero for a guest, and what the weapon sold for is already in the tokens. */
-  keep(token: string, { tokens, life: { seconds, kills, metres, pacts, bugs, weapons, held } }: Haul) {
-    this.db.prepare('INSERT INTO claims (token, expires, haul) VALUES (?, ?, ?)').run(digest(token), this.now() + LIFE_MS, JSON.stringify({ tokens, seconds, kills, metres, pacts, bugs, weapons, held: [...held] }));
+  /** Keeps only what an account would get. What was brought in is always zero for a guest. */
+  keep(token: string, { tokens, weapon, life: { seconds, kills, metres, pacts, bugs, weapons, held } }: Haul) {
+    this.db.prepare('INSERT INTO claims (token, expires, haul) VALUES (?, ?, ?)').run(digest(token), this.now() + LIFE_MS, JSON.stringify({ tokens, seconds, kills, metres, pacts, bugs, weapons, held: [...held], ...(weapon ? { weapon } : {}) }));
   }
   private read(sql: string, token: unknown): Haul | null {
     const row = typeof token === 'string' ? this.db.prepare(sql).get(digest(token), this.now()) as { haul: string } | undefined : undefined; if (!row) return null;
-    const { tokens, held, ...life } = JSON.parse(row.haul) as { tokens: number; held: string[] } & Omit<Life, 'brought' | 'sold' | 'held'>;
-    return { tokens, life: { ...life, brought: 0, sold: 0, held: new Set(held) } };
+    const { tokens, held, weapon, ...life } = JSON.parse(row.haul) as { tokens: number; held: string[]; weapon?: Held } & Omit<Life, 'brought' | 'gear' | 'sold' | 'held'>;
+    return { tokens, weapon: weapon ?? null, life: { ...life, brought: 0, gear: 0, sold: 0, held: new Set(held) } };
   }
   find(token: unknown) { return this.read('SELECT haul FROM claims WHERE token = ? AND expires > ?', token); }
   /** Whoever asks first gets it, and nobody after. Call it in the transaction that gives it to an account, so that it cannot get lost in between. */
