@@ -40,6 +40,12 @@ test('what the host has not said is not made up', () => {
   assert.match(plain(read('privacy', 'es', { OPERATOR_NAME: 'Marina Ejemplo' })), /no ha dicho cómo escribirle/); assert.match(plain(read('privacy', 'es', { OPERATOR_CONTACT: 'hola@example.com' })), /Su contacto es hola@example\.com/);
 });
 
+test('the law gets what it asks for: the right to object apart, the periods to answer and who else has the data', () => {
+  const [a, b] = [read('privacy', 'en'), read('privacy', 'es')]; assert.match(a, /<\/h2>\n<p><b>You can object<\/b>/); assert.match(b, /<\/h2>\n<p><b>Puedes oponerte<\/b>/);
+  assert.match(plain(a), /a month at most.*two more.*within the first.*three years at most/); assert.match(plain(b), /un mes como mucho.*dos más.*dentro del primero.*tres años como mucho/); assert.match(plain(a), /Your messages, because.*6\.1\.c/); assert.match(plain(b), /Tus mensajes, porque.*6\.1\.c/);
+  for (const [l, company] of [['en', /That company handles the data/], ['es', /Esa empresa trata los datos/]] as const) { assert.match(read('privacy', l), company); assert.doesNotMatch(read('privacy', l, { ...HOST, HOSTING_PROVIDER: '' }), company); assert.doesNotMatch(read('privacy', l, {}), /6\.1\.c/); }
+});
+
 test('settings cannot put marks in a page, and wrong ones are refused', () => {
   every((p, l) => assert.doesNotMatch(read(p, l, { SERVER_NAME: '<script>', OPERATOR_NAME: '<img src=x>', OPERATOR_CONTACT: 'javascript:alert(1)', OPERATOR_DETAILS: '"><b>', HOSTING_PROVIDER: '<i>', SOURCE_URL: 'https://example.com/"onclick="x' }), /<script|<img|<i>|"><b>|href="javascript|"onclick/));
   for (const bad of [{ SERVER_COUNTRY: 'Spain' }, { BACKUP_DAYS: 'two weeks' }, { INACTIVE_ACCOUNT_DAYS: '800' }, { MINIMUM_AGE: '5' }]) assert.throws(() => readConfig(bad, ''), /Expected|has to be a whole number/);
@@ -50,7 +56,7 @@ test('both languages tell the same', () => {
   for (const p of LEGAL_PAGES) for (const env of [HOST, {}]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes about two minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 670, `${words} words in ${l}`); } });
+test('privacy takes about three minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 730, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {
