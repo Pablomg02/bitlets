@@ -50,7 +50,9 @@ export class Hud {
   hint(match: Match): { text: string; use: UseHint } | null {
     const use = match.me?.use; if (!use || this.shop !== null) return null; const x = t();
     switch (use.k) {
-      case 'dismount': return { text: x.dismount, use };
+      // Only once it has stopped: while riding it would cover the road.
+      case 'dismount': return match.me && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
+      case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'machine': return { text: x.machine[getWorld().machines[use.machine]!.kind], use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }

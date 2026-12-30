@@ -12,7 +12,7 @@ export class AccountForms {
   private session: Session; private settings: Settings; private refresh: () => void;
   constructor(session: Session, settings: Settings, refresh: () => void) { this.session = session; this.settings = settings; this.refresh = refresh; }
 
-  reset() { if (this.view !== 'code') this.view = this.session.profile ? 'signIn' : this.session.claim ? 'signUp' : 'signIn'; this.error = null; this.typed.password = ''; }
+  reset() { this.typed.name ||= this.settings.name; if (this.view !== 'code') this.view = this.session.profile ? 'signIn' : this.session.claim ? 'signUp' : 'signIn'; this.error = null; this.typed.password = ''; }
   go(v: View) { this.view = v; this.error = null; this.refresh(); }
 
   private async run(work: Promise<Result<unknown>>, done: (v: any) => void) {

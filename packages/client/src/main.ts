@@ -45,7 +45,7 @@ function start() {
     });
   }
   function receive(m: ServerMessage) {
-    if (m.t === 'welcome') { match = new Match(m.id, true); attract = null; debt = 0; menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release(); }
+    if (m.t === 'welcome') { const back = !!match; match = new Match(m.id, true); attract = null; debt = 0; if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release(); }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
     if (m.t === 'notice') hud.notice(m);
     if (m.t === 'end') ended(m);

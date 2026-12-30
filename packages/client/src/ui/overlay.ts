@@ -9,7 +9,7 @@ const COIN: [Shape, string][] = [
   [[[-0.5, -1.12], [0.5, -1.12], [1.12, -0.5], [1.12, 0.5], [0.5, 1.12], [-0.5, 1.12], [-1.12, 0.5], [-1.12, -0.5]], INK], [[[-0.4, -0.9], [0.4, -0.9], [0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [-0.9, 0.4], [-0.9, -0.4]], '#ffcf4a'],
   [[[-0.4, -0.9], [0.4, -0.9], [0.2, -0.4], [-0.3, -0.3], [-0.9, 0.4], [-0.9, -0.4]], '#ffe48a'], [[[0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [0.3, 0.3], [0.4, -0.2]], '#e9a52c'],
 ];
-const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 104, ride: 72, machine: 150 };
+const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 104, accept: 104, ride: 72, machine: 150 };
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125 } as const;
 
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
@@ -25,7 +25,7 @@ export class Overlay {
         const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0));
         if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
         if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? '#7ef0b0' : '#ff8f7a');
-        if (b.me) continue;
+        if (b.me || !b.name) continue;
         c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, y - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, y - 13);
         if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, y - 19);
         if (b.tokens >= 60) this.money(x, y - 32, b.tokens, 16);
@@ -39,7 +39,7 @@ export class Overlay {
   }
   private target(m: Match, u: UseHint): { x: number; y: number } | undefined {
     const s = m.scene;
-    return u.k === 'take' ? s.loot.find((l) => l.id === u.loot) : u.k === 'ride' ? s.vehicles.find((v) => v.id === u.vehicle) : u.k === 'pact' ? s.bits.find((b) => b.id === u.bit) : u.k === 'machine' ? s.machines[u.machine] : undefined;
+    return u.k === 'take' ? s.loot.find((l) => l.id === u.loot) : u.k === 'ride' ? s.vehicles.find((v) => v.id === u.vehicle) : u.k === 'pact' || u.k === 'accept' ? s.bits.find((b) => b.id === u.bit) : u.k === 'machine' ? s.machines[u.machine] : undefined;
   }
 
   private outlined(text: string, x: number, y: number, size: number, fill = '#fff') { const { c } = this; c.font = `${size}px ${TITLE}`; c.lineWidth = size * 0.3; c.strokeStyle = INK; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); }

@@ -25,7 +25,7 @@ export type ClientMessage =
    * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
    */
   | { t: 'in'; s: number; q: InputTick[] }
-  /** Take, ride, leave a vehicle or offer a pact: the server works out which from what is nearby. */
+  /** Take, ride, leave a vehicle, offer a pact or accept one: the server works out which from what is nearby. */
   | { t: 'use' }
   | { t: 'buy'; item: ItemId }
   | { t: 'patch'; i: number }
@@ -82,12 +82,13 @@ export type UseHint =
   | { k: 'ride'; vehicle: number }
   | { k: 'dismount' }
   | { k: 'pact'; bit: number }
+  | { k: 'accept'; bit: number }
   | { k: 'machine'; machine: number };
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'vest_worn' | 'already_yours' | 'team_full'
-  | 'pact_ready' | 'pact_yes' | 'pact_no' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
+  | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered';
 
 export interface MatchSummary {

@@ -95,7 +95,7 @@ export class Menu {
   private collection(): HTMLElement[] {
     const x = t(), p = this.session.profile, have = new Set(p?.collection ?? BASE_WEAPONS.map((w) => `${w}:stock`)), stats = new Map((p?.weapons ?? []).map((w) => [w.id, w])), top = p?.weapons.find((w) => w.seconds > 0), n = p?.totals ?? {};
     const all = WEAPON_IDS.flatMap((w) => skinsOf(w).map((s) => `${w}:${s}`)), foundWeapons = WEAPON_IDS.filter((w) => skinsOf(w).some((s) => have.has(`${w}:${s}`))), found = all.filter((i) => have.has(i));
-    const how = (w: WeaponId, s: WeaponSkin) => (s === 'stock' ? x.howStock : s === 'firewall' ? x.howFirewall : s === 'goose' ? x.howGoose : x.howFound);
+    const how = (s: WeaponSkin) => (s === 'stock' ? x.howStock : s === 'firewall' ? x.howFirewall : s === 'goose' ? x.howGoose : '');
     const fact = (k: string, v: string) => h('div', null, h('dt', null, k), h('dd', null, v));
     const bestSkin = (w: WeaponId) => skinsOf(w).filter((s) => have.has(`${w}:${s}`)).at(-1) ?? 'stock';
     return [
@@ -103,11 +103,11 @@ export class Menu {
       p ? h('div', { class: 'favourite' }, top ? this.gun(top.id, bestSkin(top.id), true, 'gun large') : null, h('div', null, h('small', null, x.mostUsed), h('h3', null, top ? x.weapon[top.id] : x.none), top ? h('p', { class: 'note' }, fill(x.weaponStats, { kills: number(top.kills), time: duration(top.seconds) })) : null),
         h('dl', { class: 'facts' }, fact(x.kills, number(n.kills ?? 0)), fact(x.deaths, number(n.deaths ?? 0)), fact(x.bugsKilled, number(Object.entries(n).reduce((q, [k, v]) => q + (k.startsWith('bug_') ? v : 0), 0))), fact(x.played, duration(n.seconds ?? 0)), fact(x.bestUpload, number(n.best_upload ?? 0)), fact(x.driven, n.metres && n.metres >= 1000 ? `${(n.metres / 1000).toFixed(1)} km` : `${n.metres ?? 0} m`)))
         : h('div', { class: 'pitch' }, h('p', null, x.collectionGuest), h('button', { type: 'button', class: 'main', onclick: () => { this.open('account'); this.forms.go('signUp'); } }, x.signUp)),
-      h('p', { class: 'count' }, h('b', null, `${foundWeapons.length}/${WEAPON_IDS.length}`), ` ${x.weaponsFound}`, h('b', null, `${found.length}/${all.length}`), ` ${x.skinsFound}`),
+      h('p', { class: 'count' }, h('b', null, `${foundWeapons.length}/${WEAPON_IDS.length}`), ` ${x.weaponsFound}`, h('b', null, `${found.length}/${all.length}`), ` ${x.skinsFound}`), h('p', { class: 'note' }, x.howFound),
       ...WEAPON_IDS.map((w) => {
         const s = stats.get(w), known = foundWeapons.includes(w);
         return h('section', { class: 'weapon' }, h('div', { class: 'title' }, h('h3', null, known ? x.weapon[w] : '???'), s ? h('small', null, fill(x.weaponStats, { kills: number(s.kills), time: duration(s.seconds) })) : null),
-          h('div', { class: 'skins' }, skinsOf(w).map((k) => { const mine = have.has(`${w}:${k}`); return h('figure', { class: mine ? '' : 'unknown', title: mine ? '' : how(w, k) }, this.gun(w, k, mine), h('figcaption', null, mine ? x.skin[k] : how(w, k))); })));
+          h('div', { class: 'skins' }, skinsOf(w).map((k) => { const mine = have.has(`${w}:${k}`); return h('figure', { class: mine ? '' : 'unknown' }, this.gun(w, k, mine), h('figcaption', null, mine ? x.skin[k] : how(k))); })));
       }),
     ];
   }

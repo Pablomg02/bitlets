@@ -23,13 +23,13 @@ export class Studio {
     const a = Math.PI / 2 + Math.sin(t * 0.7) * 0.5;
     this.actors.visible = true; this.weapon.visible = false;
     this.actors.draw({ ...emptyScene(), bits: [{ id: 1, name: '', bot: false, look, x: 0, y: 0, a, vx: 0, vy: 0, hp: 100, tokens: 0, weapon, skin: 'stock', phase: 0, recoil: 0, squash: 1 + Math.sin(t * 2.4) * 0.015, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' }] }, t);
-    this.camera.position.set(0, 210, 250); this.camera.lookAt(0, 30, 0); this.shoot(canvas);
+    this.camera.position.set(0, 112, 158); this.camera.lookAt(0, 27, 0); this.shoot(canvas);
   }
 
   /** Undiscovered weapons are drawn as a dark shape. */
   gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin, known: boolean) {
     const m = this.weapon, g = weaponModel(id, skin, false); g.computeBoundingBox();
-    const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), k = 100 / Math.max(size.z, size.y * 1.7);
+    const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), k = 168 / Math.max(size.z, size.y * 2.1);
     this.actors.visible = false; m.visible = true; m.geometry = g; m.material = known ? this.lit : this.dark; m.scale.setScalar(k); m.rotation.set(0, Math.PI / 2 - 0.35, 0.22, 'ZYX');
     m.position.copy(middle).multiplyScalar(-k).applyEuler(m.rotation);
     this.camera.position.set(0, 60, 330); this.camera.lookAt(0, 0, 0); this.shoot(canvas);

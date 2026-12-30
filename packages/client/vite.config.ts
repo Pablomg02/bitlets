@@ -4,5 +4,6 @@ import { defineConfig } from 'vite';
 const target = `http://localhost:${process.env.PORT ?? 8080}`;
 export default defineConfig({
   server: { port: 5173, proxy: { '/api': target, '/ws': { target, ws: true } } },
-  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  // Nothing is inlined: the server's security policy only allows files from its own domain.
+  build: { target: 'es2022', chunkSizeWarningLimit: 900, assetsInlineLimit: 0 },
 });

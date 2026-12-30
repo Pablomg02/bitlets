@@ -14,7 +14,7 @@ import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, PlacedFx, SimEvents
 const MAX_HP = 100;
 const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** An ally further than this from a boss under attack is running away. */
-const STRAY_REACH = 1000, STRAY_SECONDS = 3;
+const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
 
 const silent: SimEvents = {
   notice() {}, deleted() {}, uploaded() {}, shot() {}, hit() {}, ability() {}, bought() {}, flow() {}, sample() {},
@@ -68,7 +68,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: o.bot ?? false,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon: o.weapon ?? { id: 'pistol', skin: 'stock' }, protected: o.protected ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
-      patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, shield: 0, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, offer: null, shield: 0, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -79,7 +79,7 @@ export class Sim {
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. */
   place(b: Bit, tokens: number) {
     Object.assign(b, {
-      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
+      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, offer: null, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens), lastAbility: null,
     });
     [b.x, b.y] = this.landing();
@@ -209,6 +209,7 @@ export class Sim {
   }
 
   private leaveTeam(b: Bit) {
+    b.offer = null;
     for (const o of this.bits) if (o.boss === b) { o.boss = null; o.vest = 0; o.traitor = false; o.strayed = 0; }
     b.boss = null; b.traitor = false; b.vest = 0;
   }
@@ -252,10 +253,11 @@ export class Sim {
   }
   private recruit(b: Bit) {
     if (!b.bombs || b.boss || this.allies(b).length >= MAX_TEAM - 1) return null;
-    return closest(this.bits.filter((o) => o !== b && !o.gone && !o.boss && !o.ride && !this.allies(o).length), b, PACT_REACH);
+    return closest(this.bits.filter((o) => o !== b && !o.gone && !o.boss && !o.offer && !o.ride && !this.allies(o).length), b, PACT_REACH);
   }
   hint(b: Bit): UseHint | null {
     if (b.gone) return null;
+    if (b.offer) return { k: 'accept', bit: b.offer.from.id };
     const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     const pal = this.recruit(b); if (pal) return { k: 'pact', bit: pal.id };
@@ -265,6 +267,7 @@ export class Sim {
   }
   use(b: Bit) {
     const h = this.hint(b);
+    if (h?.k === 'accept') this.join(b, b.offer!.from);
     if (h?.k === 'take') this.take(b, this.loot.find((l) => l.id === h.loot)!);
     if (h?.k === 'dismount') this.dismount(b);
     if (h?.k === 'pact') this.offerPact(b, this.bits.find((o) => o.id === h.bit)!);
@@ -273,8 +276,18 @@ export class Sim {
 
   offerPact(boss: Bit, b: Bit) {
     if (!boss.bombs || b.gone || b.boss || this.sameTeam(boss, b)) return;
-    // People answer through their own client in a later version; for now a person is treated like a bot that is doing worse.
-    if (b.tokens > boss.tokens + 60 || WEAPONS[b.weapon.id].tier > WEAPONS[boss.weapon.id].tier + 1) { this.events.notice(boss, 'pact_no', { name: b.name }); return; }
+    if (!b.brain) {
+      // People decide for themselves: the `use` key accepts, doing nothing refuses.
+      b.offer = { from: boss, left: OFFER_SECONDS };
+      this.events.notice(b, 'pact_offer', { name: boss.name }); this.events.notice(boss, 'pact_asked', { name: b.name });
+    } else if (b.tokens > boss.tokens + 60 || WEAPONS[b.weapon.id].tier > WEAPONS[boss.weapon.id].tier + 1) this.events.notice(boss, 'pact_no', { name: b.name });
+    else this.join(b, boss);
+  }
+
+  /** Puts `b` in the team of `boss`, wearing one of its bomb vests. */
+  private join(b: Bit, boss: Bit) {
+    b.offer = null;
+    if (!boss.bombs || boss.gone || boss.boss || b.boss || this.allies(b).length || this.allies(boss).length >= MAX_TEAM - 1) return;
     boss.bombs--; b.boss = boss; b.vest = 2; b.traitor = false; b.strayed = 0; boss.life.pacts++; b.life.pacts++;
     if (b.brain) b.brain.foe = null;
     this.ring(b.x, b.y, 80, '#ff9a5a');
@@ -412,6 +425,7 @@ export class Sim {
     for (const k of ['fireWait', 'shield', 'cloak', 'overclock', 'encrypt'] as const) b[k] = Math.max(-1, b[k] - dt);
     b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
     b.calm += dt; if (b.calm > 7 && b.hp < MAX_HP) b.hp = Math.min(MAX_HP, b.hp + dt * 5);
+    if (b.offer && ((b.offer.left -= dt) <= 0 || b.offer.from.gone)) { this.events.notice(b.offer.from, 'pact_silence', { name: b.name }); b.offer = null; }
     if (b.boss) {
       const running = b.boss.calm < 4 && Math.hypot(b.x - b.boss.x, b.y - b.boss.y) > STRAY_REACH;
       b.strayed = running ? b.strayed + dt : 0;

@@ -64,7 +64,15 @@ test('a protected weapon is never dropped', () => {
   assert.ok(!sim.loot.some((l) => l.kind === 'weapon'));
 });
 
-const ally = (sim: Sim, boss: Bit, b: Bit) => { boss.bombs = 1; sim.offerPact(boss, b); };
+const ally = (sim: Sim, boss: Bit, b: Bit) => { boss.bombs = 1; sim.offerPact(boss, b); sim.use(b); };
+
+test('nobody joins a team without accepting', () => {
+  const { sim, a, b, notices } = duel();
+  a.bombs = 1; sim.offerPact(a, b);
+  assert.equal(b.boss, null); assert.deepEqual(sim.hint(b), { k: 'accept', bit: a.id });
+  run(sim, 11); assert.equal(b.boss, null); assert.equal(a.bombs, 1); assert.ok(notices.some(([n, c]) => n === 'a' && c === 'pact_silence'));
+  sim.offerPact(a, b); sim.use(b); assert.equal(b.boss, a); assert.equal(a.bombs, 0);
+});
 
 test('allies cannot hurt each other, share what they earn, and explode if they betray', () => {
   const { sim, a, b, notices } = duel();

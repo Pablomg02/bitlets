@@ -28,7 +28,7 @@ export class Actors {
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
-    const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.setColorAt(0, new THREE.Color('#fff')); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
+    const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
     this.debris = many(primitive('ico0'), 360, new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.12 }), true);
     this.shots = many(primitive('box'), 240, new THREE.MeshBasicMaterial(), false);
     this.tokens = many(tokenModel(), 400, matte({ emissive: '#ffb52e', emissiveIntensity: 0.3 }), true);

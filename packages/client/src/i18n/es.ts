@@ -20,12 +20,12 @@ export const es: Texts = {
   claimTitle: 'Quédate tus {n} tokens', since: 'Bit desde {date}',
 
   mostUsed: 'Arma más usada', none: 'Ninguna todavía', weaponsFound: 'Armas descubiertas', skinsFound: 'Skins descubiertas', kills: 'Borrados', deaths: 'Veces que te borran', bugsKilled: 'Bugs', played: 'Tiempo jugado', bestUpload: 'Mejor subida', uploads: 'Subidas', driven: 'Sobre ruedas', collectionGuest: 'Crea una cuenta y aquí se quedan todas las armas y skins que lleves alguna vez.',
-  weaponStats: '{kills} borrados, {time} en la mano', undiscovered: 'Sin descubrir', howStock: 'Se vende en las máquinas de Hardware', howFound: 'La llevan otros bits', howFirewall: 'La suelta El Cortafuegos', howGoose: 'La suelta El Ganso',
+  weaponStats: '{time} en la mano, borrados: {kills}', howStock: 'En las máquinas de Hardware', howFound: 'Descubres un arma la primera vez que la llevas. Las skins especiales las llevan otros bits.', howFirewall: 'La tiene El Cortafuegos', howGoose: 'La tiene El Ganso',
   rankingEmpty: 'Nadie ha guardado un token todavía. Puedes ser el primero.', rankingHelp: 'Tokens guardados en este servidor',
   idle: 'Mientras no estabas, existir te ha costado {n} tokens. Los primeros {safe} están siempre a salvo.',
 
   cancelUpload: 'Cancelar (T)', upload: 'Subir a la nube (T)', menuKey: 'Menú (Esc)', leaveTitle: '¿Salir de la partida?', leaveText: 'Pierdes lo que llevas encima: {n} tokens. Para conservarlos, súbelos antes a la nube.', leaveDo: 'Salir', stay: 'Seguir jugando',
-  dismount: 'Bajarte', pactWith: 'Pactar con {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', vest: 'chaleco', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
+  dismount: 'Bajarte', pactWith: 'Pactar con {name}', acceptPact: 'Unirte a {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', vest: 'chaleco', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
   moveKeys: 'Moverte', aimKeys: 'Apuntar y disparar', abilityKeys: 'Habilidades', useKey: 'Coger, montar, comprar, pactar', patchKeys: 'Usar parches', uploadKey: 'Subir a la nube lo que llevas', mouse: 'Ratón',
 
   deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso' }, deletedPlain: 'Te han borrado',
@@ -35,7 +35,7 @@ export const es: Texts = {
 
   notice: {
     welcome: 'Caza bugs para juntar tus primeros tokens', took_weapon: 'Ahora llevas: {weapon}', took_ability: 'Nueva habilidad: {ability}', bought: 'Comprado: {item}', not_enough: 'No te llegan los tokens', patches_full: 'Ya llevas tres parches', vest_worn: 'Ya llevas chaleco', already_yours: 'Ya llevas una', team_full: 'Tu equipo está completo',
-    pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
+    pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_asked: 'Esperando a que {name} conteste', pact_offer: '{name} te quiere en su equipo. Compartís tokens, pero el chaleco explota si le traicionas', pact_silence: '{name} no ha contestado', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
     upload_hit: 'Subida interrumpida', upload_moved: 'Te has movido: subida cancelada', battery_empty: 'Sin batería. Déjalo junto a una máquina y se recarga', discovered: 'Descubierta: {weapon}',
   },
   error: {

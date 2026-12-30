@@ -19,12 +19,12 @@ export const en = {
   claimTitle: 'Keep your {n} tokens', since: 'Bit since {date}',
 
   mostUsed: 'Most used weapon', none: 'None yet', weaponsFound: 'Weapons found', skinsFound: 'Skins found', kills: 'Deletions', deaths: 'Times deleted', bugsKilled: 'Bugs', played: 'Time played', bestUpload: 'Best upload', uploads: 'Uploads', driven: 'Driven', collectionGuest: 'Create an account and every weapon and skin you hold stays here.',
-  weaponStats: '{kills} deletions, {time} in hand', undiscovered: 'Undiscovered', howStock: 'Sold at Hardware machines', howFound: 'Carried by other bits', howFirewall: 'The Firewall drops it', howGoose: 'The Goose drops it',
+  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howFound: 'You discover a weapon the first time you hold it. Other bits carry the special skins.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
   rankingEmpty: 'Nobody has saved a token yet. You could be first.', rankingHelp: 'Tokens saved on this server',
   idle: 'While you were away, existing cost you {n} tokens. The first {safe} are always safe.',
 
   cancelUpload: 'Cancel (T)', upload: 'Upload (T)', menuKey: 'Menu (Esc)', leaveTitle: 'Leave the match?', leaveText: 'You lose what you carry: {n} tokens. To keep them, upload first.', leaveDo: 'Leave', stay: 'Stay',
-  dismount: 'Get off', pactWith: 'Pact with {name}', closeShop: 'Close', battery: '{vehicle}, battery', vest: 'vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
+  dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', vest: 'vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
   moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mouse: 'Mouse',
 
   deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted',
@@ -34,7 +34,7 @@ export const en = {
 
   notice: {
     welcome: 'Hunt bugs to collect your first tokens', took_weapon: 'Now carrying: {weapon}', took_ability: 'New ability: {ability}', bought: 'Bought: {item}', not_enough: 'Not enough tokens', patches_full: 'You already carry three patches', vest_worn: 'You already wear a vest', already_yours: 'You already carry one', team_full: 'Your team is full',
-    pact_ready: 'Get close to someone and press F to offer a pact', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
+    pact_ready: 'Get close to someone and press F to offer a pact', pact_asked: 'Waiting for {name} to answer', pact_offer: '{name} wants you on their team. You would share tokens, but the vest blows up if you betray them', pact_silence: '{name} did not answer', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
     upload_hit: 'Upload interrupted', upload_moved: 'You moved: upload cancelled', battery_empty: 'Out of battery. Leave it next to a machine to recharge', discovered: 'Discovered: {weapon}',
   },
   error: {

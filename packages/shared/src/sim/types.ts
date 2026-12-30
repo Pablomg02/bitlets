@@ -40,6 +40,8 @@ export interface Bit {
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number]; fireWait: number;
   patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
   boss: Bit | null; traitor: boolean; strayed: number;
+  /** Somebody is waiting for this player to join their team. */
+  offer: { from: Bit; left: number } | null;
   shield: number; cloak: number; overclock: number; encrypt: number;
   dash: number; dashX: number; dashY: number;
   pull: { by: Bit; left: number } | null;
