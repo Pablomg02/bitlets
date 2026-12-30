@@ -55,14 +55,15 @@ not what is in them.
 | Match counters | `TELEMETRY_DAYS` |
 | In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
 
-`src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute.
+`src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
+expired stops counting at that moment, and its row goes the next time.
 
 - **Nobody loses the account while using it.** Not during a match, nor between typing the password and the code, nor while a request to end
   two-step verification is waiting. Each account is looked at again in the same transaction that deletes it.
 - **The name goes with the account.** It leaves the ranking at once and anyone can take it. Keeping it from others would mean keeping it.
 - **A shorter period does not break a promise.** There is no email to warn anyone. So an account that was last used when the server said a
-  longer period keeps that one, and the new one counts from the next time it is used. If you type the wrong number, put the right one back
-  and nothing is lost. The database notes every change in `inactive_periods`.
+  longer period keeps that one, and the new one counts from the next time it is used. If you type the wrong number, nothing is
+  lost for 90 days at least: put the right one back. The database notes every change in `inactive_periods`.
 - **It trusts the clock of the computer.** One that is years ahead would delete everybody.
 
 #### What stays on the disk
@@ -82,11 +83,14 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 
 | | Longest pause for the matches |
 |---|---|
-| Deleting 100,000 accounts, in slices with a rest between them. It takes half a minute | 5.7 ms, with 40 and with 200 players |
+| Deleting 100,000 accounts, in slices with a rest between them | 5.7 ms, with 40 and with 200 players |
 | The same if this thread also moved the changes to the main file | 57 ms, and over 16 ms from 18 to 76 times |
 | Writing the file again, with nobody playing | 0.6 s |
 
 - Snapshots arrive as evenly as without the job: 99 of 100 within 55 ms, against 53.
+- It takes half a minute with Ubuntu's Node, and some minutes in the container, where each account costs five times as much. The pauses are the
+  same. An ordinary day has a few accounts to delete, not half of them.
+- When other programs take all the processors, some slices last up to 30 ms. A loop that does nothing is held up just as long then.
 - `secure_delete` makes no difference to the end of a match: 0.2 ms with it and without it. Emptying `-wal` each time would take it to 1.2 ms
   and make it wait for the disk always. That is why another thread does it, once a minute, and only if something has changed.
 
