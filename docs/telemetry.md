@@ -24,7 +24,7 @@ All rows are grouped by `day` (UTC) and `version` (the balance version). In `bot
 | `t_heat` | `x`, `y` (10 m cells), `bot` | `seconds`, `deaths` |
 | `t_buy` | `item`, `bot` | `count`, `tokens` |
 | `t_flow` | `source`, `bot` | `tokens` |
-| `t_life` | `brought` (tokens), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
+| `t_life` | `brought` (tokens and what a stored weapon would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
 
 ### Counting people
 
@@ -58,15 +58,19 @@ many as on its best day.
 | `bug` | Dropped by bugs | Whoever deletes it |
 | `entry` | Brought in | People: bots never do |
 | `start` | What bots carry when a match opens | Bots |
-| `sale` | Half the price of the weapon in hand, on uploading | Whoever uploads |
+| `sale` | Half the price of the weapon in hand, when a bot uploads | Bots |
 | `machine` | Spent in machines | Whoever buys |
 | `vanished` | The half that is lost with each deletion, and what nobody picks up | Whoever is deleted, or left it on the ground |
 | `removed` | What goes with the bots that make room for people and with matches that end | Whoever carried it or left it on the ground |
 | `upload` | Taken out of the island | Whoever uploads |
-| `idle` | Lost by accounts while away. It was never on the island | People |
+| `idle` | Lost by accounts while away | People |
+| `gear` | What the stored weapons that they come in with would sell for | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. For people alone, or for bots, they are not: each pick
 up what the others drop. A deleted bit drops 5 tokens even if it had none, and `vanished` is that much lower.
+
+The last two never touch the island, and neither does the weapon that a person uploads: it goes to their inventory. `t_life` does count weapons,
+as what they would sell for, in `brought` and in `tokens`. So `brought` has more values than the ones of the menu.
 
 ### Days from before
 
@@ -138,7 +142,8 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
 
 - **Who plays.** Neither the people of different days nor those with different weapons can be put together. If everybody used both weapons,
   comparing each person with themselves would need far fewer.
-- **How each weapon was obtained**, and what deleted those who held it. Whoever has a raygun has already survived long enough to pay for it.
+- **How each weapon was obtained**, and what deleted those who held it. Most of those who
+  have a raygun have already survived long enough to pay for it, and the rest brought it from their inventory.
 
 What people do is mostly measured against bots. `Of people` says how many of the deletions were of people.
 

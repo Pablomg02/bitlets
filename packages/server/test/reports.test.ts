@@ -110,13 +110,13 @@ test('saved tokens and the price of coming in', (t) => {
   const db = memory(t);
   hold(db, 'pistol', PERSON, 200, 0, 0);
   const lives = (brought: number, count: number, uploads: number, each: number) => { put(db, 't_life', { brought, ending: 'deleted', bot: PERSON, count: count - uploads, seconds: count * 300 }); put(db, 't_life', { brought, ending: 'uploaded', bot: PERSON, count: uploads, tokens: uploads * each }); };
-  lives(0, 1000, 300, 200); lives(100, 500, 200, 90); lives(500, 500, 250, 2000); lives(250, 20, 2, 900); put(db, 't_flow', { source: 'entry', tokens: 305_000 }); put(db, 't_flow', { source: 'bug', tokens: 900_000 });
+  lives(0, 1000, 300, 200); lives(100, 500, 200, 90); lives(500, 500, 250, 2000); lives(250, 20, 2, 900); put(db, 't_flow', { source: 'entry', tokens: 305_000 }); put(db, 't_flow', { source: 'bug', tokens: 900_000 }); put(db, 't_flow', { source: 'gear', tokens: 1000 });
   put(db, 't_life', { brought: 0, ending: 'uploaded', bot: BOT, count: 10, tokens: 7000 });
   // A match that ended with somebody inside gives back what they carried, but nobody chose to upload.
   put(db, 't_life', { brought: 250, ending: 'stopped', bot: PERSON, count: 1, seconds: 10, tokens: 200 });
   const r = buildReport(db, 30);
   assert.equal(r.tokens.saved.home, 580_000); assert.equal(r.entry.people.rows.find((e) => e.brought === 250)!.lives, 20);
-  assert.match(r.tokens.answer, /^Saved tokens are piling up: 1,375 more for each hour played/);
+  assert.match(r.tokens.answer, /^Saved tokens are piling up: 1,370 more for each hour played/);
   assert.match(r.entry.people.answer, /^Yes: those who bring 500 take home more than they brought, on average\. .*Bringing 100 costs more than it gives back.*Not enough data yet on 250/);
 });
 

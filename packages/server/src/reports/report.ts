@@ -23,13 +23,13 @@ export interface PlaceRow { zone: ZoneId; /** Share of the island. */ land: numb
 export interface Places { answer: string; rows: PlaceRow[]; heat: { x: number; y: number; seconds: number; deaths: number }[] }
 export interface Tokens {
   answer: string;
-  /** What people take home and what leaves their accounts, by coming in with tokens or as idle compute. */
-  saved: { home: number; uploads: number; brought: number; idle: number; /** Leaves for each one that enters. */ used: Range; perHour: number };
+  /** What people take home and what leaves their accounts, by coming in with tokens or stored weapons (`gear`) or as idle compute. Weapons count as what they would sell for. */
+  saved: { home: number; uploads: number; brought: number; gear: number; idle: number; /** Leaves for each one that enters. */ used: Range; perHour: number };
   /** Every token that came to the island or left it, by whose it was. Only from the days when that was told. */
   island: Both<Record<OnIsland, number>>;
 }
-/** What `t_flow` has on the island: all but `idle`, which happens in the accounts. */
-export type OnIsland = Exclude<TokenFlow, 'idle'>;
+/** What `t_flow` has on the island. The rest happens in the accounts. */
+export type OnIsland = Exclude<TokenFlow, 'idle' | 'gear'>;
 export interface EntryRow { brought: number; lives: number; uploads: number; /** Tokens taken home per life, counting those that end in nothing. */ home: Range; kills: Range; deaths: Range; missing: Missing }
 export interface Entry { answer: string; rows: EntryRow[] }
 
@@ -162,9 +162,9 @@ type LifeSum = { brought: number; ending: string; bot: number; count: number; se
 type FlowSum = { source: TokenFlow; bot: number; tokens: number };
 const ISLAND = ['bug', 'entry', 'start', 'sale', 'machine', 'vanished', 'removed', 'upload'] as const satisfies readonly OnIsland[];
 function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd): Tokens {
-  // Bots never come in with tokens and have no accounts, so in these two there is nothing to tell apart.
-  const flow = (s: 'entry' | 'idle') => total(flows.filter((f) => f.source === s), (f) => f.tokens), most = limitFor('people', crowd), saves = lives.filter((l) => l.bot === 0 && (l.ending === 'uploaded' || l.ending === 'stopped'));
-  const home = total(saves, (l) => l.tokens), uploads = total(saves, (l) => l.count), brought = flow('entry'), idle = flow('idle'), out = brought + idle, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
+  // Bots never bring anything and have no accounts, so in these there is nothing to tell apart.
+  const flow = (s: 'entry' | 'gear' | 'idle') => total(flows.filter((f) => f.source === s), (f) => f.tokens), most = limitFor('people', crowd), saves = lives.filter((l) => l.bot === 0 && (l.ending === 'uploaded' || l.ending === 'stopped'));
+  const home = total(saves, (l) => l.tokens), uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), idle = flow('idle'), out = brought + gear + idle, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
   const used: Range = home ? { value: out / home, low: out / range.high, high: range.low ? out / range.low : Infinity } : UNKNOWN, perHour = per(home - out, hours);
   const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours), raygun = priceOf('raygun')!;
   let answer = nobody('people');
@@ -175,7 +175,7 @@ function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd)
     answer = used.high < 1 ? `Saved tokens are piling up: ${pace}.` : used.low > 1 ? `Saved tokens are running out: ${pace}.` : `Saved tokens ${perHour < 0 ? 'went down' : 'went up'}, but it could be luck: ${pace}.`;
   }
   const island = (bot: number) => Object.fromEntries(ISLAND.map((s) => [s, total(flows.filter((f) => f.source === s && f.bot === bot), (f) => f.tokens)])) as Record<OnIsland, number>;
-  return { answer, saved: { home, uploads, brought, idle, used, perHour }, island: { people: island(0), bots: island(1) } };
+  return { answer, saved: { home, uploads, brought, gear, idle, used, perHour }, island: { people: island(0), bots: island(1) } };
 }
 
 /* ---------- Does bringing tokens in pay off too well? ---------- */

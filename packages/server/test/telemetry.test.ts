@@ -8,10 +8,10 @@ import { inspect } from 'node:util';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Worker } from 'node:worker_threads';
-import { BALANCE_VERSION, Sim, newLife, type Bit, type WeaponId } from '@bitlets/shared';
+import { BALANCE_VERSION, Sim, newLife, saleValue, type Bit, type WeaponId } from '@bitlets/shared';
 import { newBrain } from '../../shared/src/sim/bots.ts';
 import { readConfig } from '../src/config.ts';
-import { Room, type Player, type RoomHost } from '../src/match/room.ts';
+import { Room, weaponOut, type Player } from '../src/match/room.ts';
 import { toMarkdown } from '../src/reports/markdown.ts';
 import { buildReport } from '../src/reports/report.ts';
 import { startServer } from '../src/server.ts';
@@ -100,10 +100,11 @@ test('the number of a deleted account goes at once, and it still counts', async 
 });
 
 /* ---------- Everything adds up ---------- */
-const HOST: RoomHost = { finish: () => ({ saved: false, balance: null }), bring: () => true };
 test('in a long match what enters the island is what leaves it, and people are told from bots', async () => {
-  const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 5, HOST, t), g = room.sim.rng;
-  const spawn = () => ({ name: 'P', weapon: { id: g.pick(['pistol', 'knife'] as const), skin: 'stock' as const }, tokens: g.pick([0, 100, 250, 500]) });
+  // What goes to the inventories and what comes from them, which is not on the island.
+  let kept = 0, gear = 0;
+  const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 5, { finish: (p, ending) => { const w = ending === 'uploaded' ? weaponOut(p.bit) : null; if (w) kept += saleValue(w.id); return { saved: true, balance: 0 }; } }, t), g = room.sim.rng;
+  const spawn = () => { const stored = g.chance(0.2), id: WeaponId = stored ? 'shotgun' : g.pick(['pistol', 'knife'] as const); if (stored) gear += saleValue(id); return { name: 'P', weapon: { id, skin: 'stock' as const }, stored, tokens: g.pick([0, 100, 250, 500]) }; };
   // People who play like bots. Each account comes in again and again.
   let turn = 0; const enter = () => { room.join({ readyState: 1, bufferedAmount: 0, send() {}, close() {} } as unknown as NonNullable<Player['ws']>, { account: turn++ % 8 + 1, session: null, address: '', collection: new Set() }, spawn()).bit.brain = newBrain(g); };
   for (let i = 0; i < 12; i++) enter();
@@ -115,12 +116,13 @@ test('in a long match what enters the island is what leaves it, and people are t
       // Some get to upload, a few with something to sell.
       else if (g.chance(0.004)) { if (g.chance(0.5)) p.bit.weapon = { id: 'rifle', skin: 'stock' }; p.bit.upload = { done: 1e9, total: 0 }; }
     }
+    if (second % 100 === 50) { const b = g.pick(room.sim.bits.filter((o) => o.bot && !o.gone)); b.weapon = { id: 'raygun', skin: 'stock' }; b.upload = { done: 1e9, total: 0 }; }
   }
   t.flush(); room.close(); await t.close(); const db = read(dir), flow = (sources: string[], bot?: number) => (all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_flow WHERE source IN (${sources.map((s) => `'${s}'`).join()})${bot === undefined ? '' : ` AND bot = ${bot}`}`)[0]!.n as number);
   const enters = flow(['bug', 'entry', 'start', 'sale']), off = enters - flow(['machine', 'vanished', 'removed', 'upload']); assert.ok(enters > 20_000 && Math.abs(off) < 1e-6, `${off} of ${enters}`);
-  for (const [source, bot] of [['bug', 0], ['bug', 1], ['entry', 0], ['start', 1], ['sale', 0], ['machine', 1], ['vanished', 0], ['vanished', 1], ['removed', 1], ['upload', 0]] as const) assert.ok(flow([source], bot) > 0, `${source} ${bot}`);
-  assert.equal(flow(['entry', 'start'], 1), flow(['start'])); assert.equal(flow(['start'], 0), 0); assert.equal(flow(['idle']), 0);
-  const uploaded = (bot: number) => all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_life WHERE bot = ${bot}`)[0]!.n; assert.deepEqual([uploaded(0), uploaded(1)], [flow(['upload'], 0), flow(['upload'], 1)], 'also what was saved when the match stopped'); assert.ok(all(db, "SELECT 1 FROM t_life WHERE ending = 'stopped' AND bot = 0").length);
+  for (const [source, bot] of [['bug', 0], ['bug', 1], ['entry', 0], ['start', 1], ['sale', 1], ['machine', 1], ['vanished', 0], ['vanished', 1], ['removed', 1], ['upload', 0]] as const) assert.ok(flow([source], bot) > 0, `${source} ${bot}`);
+  assert.equal(flow(['entry', 'start'], 1), flow(['start'])); assert.equal(flow(['start', 'sale'], 0), 0); assert.equal(flow(['idle']), 0); assert.ok(gear > 0); assert.equal(flow(['gear'], 0), gear);
+  const uploaded = (bot: number) => all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_life WHERE bot = ${bot}`)[0]!.n; assert.ok(kept > 0); assert.deepEqual([uploaded(0), uploaded(1)], [flow(['upload'], 0) + kept, flow(['upload'], 1)], 'also what was saved when the match stopped'); assert.ok(all(db, "SELECT 1 FROM t_life WHERE ending = 'stopped' AND bot = 0").length);
   // Everyone deleted by a bit is a person or a bot.
   const kills = all(db, 'SELECT bot, sum(kills) AS kills FROM t_weapon GROUP BY bot'), duels = all(db, 'SELECT bot, sum(kills) AS kills FROM t_duel WHERE victim_bot IN (0, 1) GROUP BY bot'); assert.deepEqual(duels, kills);
   for (const [bot, victim] of [[0, 1], [1, 0], [1, 1]]) assert.ok(all(db, `SELECT 1 FROM t_duel WHERE bot = ${bot} AND victim_bot = ${victim}`).length, `${bot} deletes ${victim}`);

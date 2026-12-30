@@ -42,7 +42,7 @@ test('two rooms with the same seed play out identically', () => {
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
-  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, idle: 0 };
+  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, idle: 0, gear: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
   sim.fillWithBots(40, true);
   const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
@@ -171,14 +171,14 @@ test('an ally who runs away while the boss is under attack explodes', () => {
   assert.ok(b.gone);
 });
 
-test('uploading takes its time, stops if you move, and sells the weapon', () => {
+test('uploading takes its time, stops if you move, and leaves the weapon to the server', () => {
   const { sim, a, uploaded, notices } = duel();
   a.tokens = 250; a.weapon = { id: 'rifle', skin: 'stock' };
   sim.toggleUpload(a); a.mx = 1; sim.step(DT);
   assert.equal(a.upload, null); assert.ok(notices.some(([, c]) => c === 'upload_moved'));
   a.mx = 0; sim.toggleUpload(a);
   run(sim, uploadSeconds(250) - 0.5); assert.equal(uploaded.length, 0);
-  run(sim, 1); assert.deepEqual(uploaded, [['a', 250 + saleValue('rifle')]]);
+  run(sim, 1); assert.deepEqual(uploaded, [['a', 250]]);
   assert.ok(a.gone);
 });
 

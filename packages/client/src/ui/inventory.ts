@@ -1,6 +1,6 @@
-import { ABILITIES, ABILITY_IDS, BASE_WEAPONS, UNLOCK_IDS, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
-import { challengeText, duration, fill, number, t, unlockName } from '../i18n/index.ts';
-import type { Profile } from '../net/api.ts';
+import { ABILITIES, ABILITY_IDS, BASE_WEAPONS, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { challengeText, duration, fill, number, t, unlockName, weaponName } from '../i18n/index.ts';
+import type { Profile, Stored } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import { rarityTag, type Card } from './card.ts';
 import { h, tabs } from './dom.ts';
@@ -10,34 +10,57 @@ import { meter, type Player } from './wardrobe.ts';
 
 const DAY = 86_400_000;
 export const protectedFor = (p: Profile | null) => (p?.protected ?? []).filter((w) => w.until > Date.now());
-export interface InventoryActions { redraw(): void; weapon(w: WeaponId): void; ability(a: AbilityId): void; signUp(): void }
+export interface InventoryActions { redraw(): void; weapon(w: WeaponId): void; /** Chooses a stored weapon for the next match. */ take(id: number | null): void; sell(id: number): void; ability(a: AbilityId): void; signUp(): void }
 type Tab = 'ready' | 'collection' | 'challenges';
 
 /** What you have and can use, everything you have ever held, and what is left to win. */
 export class Inventory {
-  private tab: Tab = 'ready'; private studio: Studio; private card: Card; private act: InventoryActions;
+  private tab: Tab = 'ready'; /** The weapon that will be sold with one more click. */ private selling: number | null = null; private asked = 0; /** The one being sold right now. */ private going: number | null = null; private studio: Studio; private card: Card; private act: InventoryActions;
   constructor(studio: Studio, card: Card, act: InventoryActions) { this.studio = studio; this.card = card; this.act = act; }
 
-  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[]): HTMLElement[] {
+  reset() { this.selling = null; }
+  /** The server has answered. */
+  sold() { this.going = null; }
+  /** Goes back to what can be used now. */
+  home() { this.tab = 'ready'; }
+
+  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null): HTMLElement[] {
     const x = t(), y = x.inventory;
-    return [h('h2', null, x.tabInventory), tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.card.hide(); this.act.redraw(); }),
-      ...(this.tab === 'ready' ? this.ready(me, profile, abilities) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me))];
+    return [h('h2', null, x.tabInventory), tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.card.hide(); this.act.redraw(); }),
+      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me))];
   }
 
   private gun(id: WeaponId, skin: WeaponSkin, known: boolean, className = 'gun') { return picture(className, (c) => this.studio.gun(c, id, skin, known)); }
   private section(title: string, help: string, ...items: HTMLElement[]) { return h('section', { class: 'shelf' }, h('h3', null, title), h('p', { class: 'note' }, help), h('div', { class: 'things' }, items)); }
 
   /* ---------- What you can use now ---------- */
-  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[]): HTMLElement[] {
+  private places(profile: Profile | null, chosen: Stored | null): HTMLElement {
+    const x = t(), y = x.inventory, list = profile?.stored ?? [];
+    if (!profile) return h('section', { class: 'shelf' }, h('h3', null, y.stored), h('p', { class: 'note' }, y.storedGuest));
+    const filled = list.map((s) => {
+      const on = chosen?.id === s.id, sure = this.selling === s.id, name = weaponName(s.weapon, s.skin), price = fill(y.sell, { n: number(saleValue(s.weapon)) });
+      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: () => { this.reset(); this.act.take(on ? null : s.id); } }, this.gun(s.weapon, s.skin, true), h('b', null, name), rarityTag(rarityOf(s.weapon, s.skin))), { weapon: s.weapon }),
+        h('button', { type: 'button', class: sure ? 'sell sure' : 'sell', 'aria-label': `${sure ? `${y.sellSure} ` : ''}${price}: ${name}`, disabled: this.going === s.id, onclick: (e) => {
+          if (!sure) { this.selling = s.id; this.asked = performance.now(); this.act.redraw(); return; }
+          // The second click of a double click is not an answer.
+          if (e.detail > 1 || performance.now() - this.asked < 400) return;
+          this.reset(); this.going = s.id; this.act.redraw(); this.act.sell(s.id);
+        } }, sure ? y.sellSure : price));
+    });
+    return h('section', { class: 'shelf' }, h('div', { class: 'title' }, h('h3', null, y.stored), h('small', null, fill(y.storedCount, { n: list.length, total: MAX_STORED }))), h('p', { class: 'note' }, y.storedHelp),
+      h('div', { class: 'things' }, filled, Array.from({ length: Math.max(0, MAX_STORED - list.length) }, () => h('div', { class: 'thing vacant', 'aria-hidden': true }, y.emptyPlace))));
+  }
+
+  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null): HTMLElement[] {
     const x = t(), y = x.inventory, kept = protectedFor(profile), left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
     const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
     const basic = BASE_WEAPONS.map((w) => {
-      const id = `weapon:${w}`; if (canStartWith(w, me.owned)) return this.card.on(thing(me.weapon === w, () => this.act.weapon(w), this.gun(w, 'stock', true), x.weapon[w], me.weapon === w ? h('small', null, y.equipped) : rarityTag(rarityOf(w))), { weapon: w });
+      const id = `weapon:${w}`; if (canStartWith(w, me.owned)) return this.card.on(thing(!chosen && me.weapon === w, () => this.act.weapon(w), this.gun(w, 'stock', true), x.weapon[w], !chosen && me.weapon === w ? h('small', null, y.equipped) : rarityTag(rarityOf(w))), { weapon: w });
       return this.card.on(h('button', { type: 'button', class: 'thing closed', 'aria-label': `${x.weapon[w]}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: (e) => { const sheet = (e.currentTarget as HTMLElement).closest('.plate'); this.tab = 'challenges'; this.card.hide(); this.act.redraw(); sheet?.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
     });
     return [
-      this.section(y.basics, y.basicsHelp, ...basic),
-      ...(kept.length ? [this.section(y.kept, y.keptHelp, ...kept.map((k) => this.card.on(thing(me.weapon === k.weapon, () => this.act.weapon(k.weapon), this.gun(k.weapon, k.skin, true), x.weapon[k.weapon], rarityTag(rarityOf(k.weapon, k.skin)), h('small', null, left(k.until))), { weapon: k.weapon })))] : []),
+      this.section(y.basics, y.basicsHelp, ...basic), this.places(profile, chosen),
+      ...(kept.length ? [this.section(y.kept, y.keptHelp, ...kept.map((k) => this.card.on(thing(!chosen && me.weapon === k.weapon, () => this.act.weapon(k.weapon), this.gun(k.weapon, k.skin, true), x.weapon[k.weapon], rarityTag(rarityOf(k.weapon, k.skin)), h('small', null, left(k.until))), { weapon: k.weapon })))] : []),
       this.section(y.abilities, y.abilitiesHelp, ...ABILITY_IDS.map((a) => this.card.on(thing(abilities.includes(a), () => this.act.ability(a), abilityIcon(a), x.ability[a], rarityTag(ABILITIES[a].rarity)), { ability: a }))),
     ];
   }

@@ -4,12 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
-import { BOOKS, STYLES, lost, pages } from '../src/pages.ts';
+import { BOOKS, BRAND, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
 import { FONTS } from '../src/fonts.ts';
 import { LANGUAGES, relative } from '../src/site.ts';
 
-const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', 'assets/menu.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`)]);
+const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', 'assets/menu.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`), ...BRAND.map((name) => `assets/brand/${name}`)]);
 const all = pages(), known = new Set(all.map((p) => p.path));
 
 test('every link and picture leads somewhere', () => {

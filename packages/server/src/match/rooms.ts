@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, canStartWith, isBase, PROTOCOL, TICK_RATE, isEntry,
+  ABILITIES, canStartWith, isBase, PROTOCOL, TICK_RATE, entryWith, isEntry,
   type AbilityId, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
@@ -10,7 +10,7 @@ import { cleanLook, isName, type Accounts, type Ending } from '../storage/accoun
 import { readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
-import { Room, summaryOf, type Player, type RoomHost } from './room.ts';
+import { Room, summaryOf, weaponOut, type Player, type RoomHost } from './room.ts';
 
 /** Private rooms one address may have open at once. */
 const ROOMS_PER_ADDRESS = 2;
@@ -73,8 +73,9 @@ export class Rooms implements RoomHost {
     this.rooms.set(code, room);
     return room;
   }
-  private pick(code: string | null): Room | Refused {
-    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r ? 'no_room' : r.full ? 'full' : r; }
+  /** A code is an invitation to a private match. Only someone who was already in a public one can name it. */
+  private pick(code: string | null, returning: boolean): Room | Refused {
+    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r || (!r.isPrivate && !returning) ? 'no_room' : r.full ? 'full' : r; }
     const open = [...this.rooms.values()].filter((r) => !r.isPrivate && !r.full).sort((a, b) => b.players.size - a.players.size)[0];
     return open ?? this.open(false) ?? 'full';
   }
@@ -85,28 +86,33 @@ export class Rooms implements RoomHost {
   }
 
   /* ---------- RoomHost ---------- */
-  bring(p: Player, tokens: number) { return p.account === null ? tokens === 0 : this.accounts.bring(p.account, tokens); }
   finish(p: Player, ending: Ending, tokens: number, counts: boolean) {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
-    if (p.account !== null) { const unlocked = this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(unlocked.length ? { unlocked } : {}) }; }
+    const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null;
+    if (p.account !== null) { const { unlocked, sold } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(unlocked.length ? { unlocked } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing.
-    if (ending !== 'uploaded' || tokens < 1 || !this.config.allowSignup) return { saved: false, balance: null };
+    if (ending !== 'uploaded' || (tokens < 1 && !weapon) || !this.config.allowSignup) return { saved: false, balance: null };
     // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
     // connection can be down for a while before anyone notices. The browser tries to return, and finds the haul, as `join` does below. Each life has its own token.
-    this.accounts.claims.keep(p.resume, { tokens, life: p.bit.life });
-    return { saved: false, balance: null, claim: p.resume };
+    this.accounts.claims.keep(p.resume, { tokens, weapon, life: p.bit.life });
+    return { saved: false, balance: null, claim: p.resume, ...(weapon ? { weapon: { ...weapon, sold: 0 } } : {}) };
   }
 
   /* ---------- Connections ---------- */
-  /** Checks what the player chose. Anything missing or not allowed falls back to the basics. */
-  private spawnOptions(account: number | null, m: Pick<Join, 'weapon' | 'abilities' | 'look' | 'name'>): SpawnOptions {
+  /**
+   * Checks what the player chose. Anything missing or not allowed falls back to the basics. A stored weapon leaves the inventory here, and the tokens leave the account, so
+   * call it only when the match is certain. In a private one the weapon is a copy: nothing in it counts.
+   */
+  private spawnOptions(account: number | null, m: Join, wanted: unknown, isPrivate: boolean): SpawnOptions {
+    const stored = account !== null ? this.accounts.takeOut(account, m.stored, isPrivate) : null;
+    const entry = isEntry(wanted) && wanted > 0 && wanted <= entryWith(stored?.id ?? null) && account !== null && this.accounts.bring(account, wanted) ? wanted : 0;
     const owned = account !== null ? this.accounts.collection(account) : undefined, base = canStartWith(m.weapon, owned), kept = account !== null && !isBase(m.weapon) && typeof m.weapon === 'string' ? this.accounts.protectedWeapon(account, m.weapon) : undefined;
     const [a, b] = Array.isArray(m.abilities) ? m.abilities : [], ok = (x: unknown): x is AbilityId => typeof x === 'string' && Object.hasOwn(ABILITIES, x);
     let name = account !== null ? this.accounts.nameOf(account)! : isName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
     if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
     return {
-      name, look: cleanLook(m.look, owned), weapon: { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, protected: !!kept,
+      name, look: cleanLook(m.look, owned), tokens: entry, stored: !!stored, weapon: stored ?? { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, protected: !stored && !!kept,
       abilities: ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'],
     };
   }
@@ -133,10 +139,9 @@ export class Rooms implements RoomHost {
     if (session && cuts) this.cuts.set(session.id, cuts.add(cut));
     const playing = session ? this.accounts.follow(session) : () => {};
 
-    const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => {
-      const entry = isEntry(wanted) && this.bring(player, wanted) ? wanted : 0;
-      room.again(player, { ...this.spawnOptions(account, m), tokens: entry });
-    };
+    const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => { room.again(player, this.spawnOptions(player.account, m, wanted, room.isPrivate)); remember(m); };
+    /** What it chose, for the next lives of this connection. A stored weapon is only for the first one. */
+    const remember = ({ stored: _, ...m }: Join) => { chosen = m; };
     const join = (m: Join) => {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
       // The account may have been deleted since the connection was opened.
@@ -144,10 +149,11 @@ export class Rooms implements RoomHost {
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
       // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
       const kept = account === null ? this.accounts.claims.find(m.resume) : null;
-      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens) };
+      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}) };
       if (back) {
+        // Until a new life starts, what it has chosen is still to be used.
         chosen = m; seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
-        const { bit, unseen } = back.player; if (!bit.gone) return;
+        const { bit, unseen } = back.player; if (!bit.gone) { remember(m); return; }
         // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
         // last case start a new one here.
         const end = unseen ?? haul;
@@ -156,11 +162,10 @@ export class Rooms implements RoomHost {
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
-      const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);
+      const room = this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
-      const paid = entry > 0 && account !== null && this.accounts.bring(account, entry) ? entry : 0;
-      chosen = m;
-      seat = { room, player: room.join(ws, { account, session: account !== null ? session!.id : null, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, { ...this.spawnOptions(account, m), tokens: paid }) };
+      remember(m);
+      seat = { room, player: room.join(ws, { account, session: account !== null ? session!.id : null, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, this.spawnOptions(account, m, m.entry, room.isPrivate)) };
     };
 
     const receive = (m: ClientMessage) => {

@@ -39,13 +39,13 @@ const places = (p: Places, grid: Report['grid']) => {
   out.push(`Time in each square of ${grid.metres} m, against the average: \`·\` less than a quarter, \`░\` less, \`▒\` about the same, \`▓\` more, \`█\` over three times.`, `\`\`\`text\n${rows.join('\n')}\n\`\`\``);
   return out.join('\n\n');
 };
-const saved = ({ saved: s }: Tokens) => table(['Saved tokens of people', 'Tokens'], [['Taken home', `+${whole(s.home)}`], ['Brought into a match', `-${whole(s.brought)}`], ['Lost to idle compute', `-${whole(s.idle)}`]]);
+const saved = ({ saved: s }: Tokens) => table(['Saved tokens of people', 'Tokens'], [['Taken home, with what the weapons would sell for', `+${whole(s.home)}`], ['Brought into a match', `-${whole(s.brought)}`], ['Stored weapons brought into a match', `-${whole(s.gear)}`], ['Lost to idle compute', `-${whole(s.idle)}`]]);
 const island = ({ island: i }: Tokens) => {
   const both = (s: OnIsland) => i.people[s] + i.bots[s], comes = (['bug', 'entry', 'start', 'sale'] as const), goes = (['machine', 'vanished', 'removed', 'upload'] as const), sum = (l: readonly OnIsland[], f = both) => l.reduce((n, s) => n + f(s), 0), all = sum(comes);
   if (!all) return '';
   const line = (name: string, sign: string, people: number, bots: number) => [name, ...[people, bots, people + bots].map((n) => (Math.round(n) ? sign + whole(n) : '0')), percent((people + bots) / all)], row = (name: string, sign: string, s: OnIsland) => line(name, sign, i.people[s], i.bots[s]);
   return table(['On the island', 'Of people', 'Of bots', 'Together', 'Of what enters'], [
-    row('Dropped by bugs they delete', '+', 'bug'), row('Brought in', '+', 'entry'), row('Carried when a match opens', '+', 'start'), row('Paid for the weapon on uploading', '+', 'sale'),
+    row('Dropped by bugs they delete', '+', 'bug'), row('Brought in', '+', 'entry'), row('Carried when a match opens', '+', 'start'), row('Paid for the weapon when bots upload', '+', 'sale'),
     row('Spent in machines', '-', 'machine'), row('Vanished', '-', 'vanished'), row('Gone with bots that leave and matches that end', '-', 'removed'), row('Uploaded', '-', 'upload'),
     ['Still there, in open matches', '', '', whole(all - sum(goes)), percent((all - sum(goes)) / all)],
   ]);
