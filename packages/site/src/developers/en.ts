@@ -3,7 +3,7 @@ import type { DeveloperTexts } from './index.ts';
 export const en: DeveloperTexts = {
   title: 'Developer guide',
   groups: { first: 'First steps', server: 'Your server', code: 'The code', together: 'Taking part' },
-  words: { setting: 'Setting', normally: 'If you leave it', meaning: 'What it changes', yes: 'Yes', no: 'No', inEnglish: '' },
+  words: { setting: 'Setting', normally: 'If you leave it', meaning: 'What it changes', yes: 'Yes', no: 'No', commands: 'Commands', inEnglish: '' },
   settings: {
     SERVER_NAME: 'The name your players see in the menu.', ROOM_SIZE: 'How many bits each island has, counting bots.', MAX_ROOMS: 'How many matches there can be at once.', ALLOW_PRIVATE_ROOMS: 'Whether players can create private matches.',
     ALLOW_SIGNUP: 'Whether new accounts can be created. With “No”, guests and existing accounts can still play.', MAX_PER_ADDRESS: 'How many people can play from the same connection. Raise it for a school or an office.', SIGNUPS_PER_HOUR: 'How many accounts can be created in an hour from the same connection.', SOURCE_URL: 'Where the code is. If you change the game, put the address of your version here.',
@@ -20,7 +20,7 @@ ${p.table(['You want to', 'Go to'], [
 <h2>Try it on your computer</h2>
 <p>You need Git and Node.js ${p.node} or newer. These commands give you the whole game, with its server and its bots:</p>
 ${p.run(p.clone, 'cd bitlets', 'npm install', 'npm run dev')}
-<p>Then open <code>http://localhost:5173</code>. When you save a file, the game and the server update by themselves. To play against yourself, open another window and join as a guest.</p>
+<p>Then open <code>http://localhost:5173</code>. When you save a file, the game and the server update by themselves. To play against yourself, open a private window and join as a guest.</p>
 <p>The accounts you create are kept in the <code>data</code> folder. Delete it with the server stopped and you start from scratch.</p>
 <h2>Useful commands</h2>
 ${p.table(['Command', 'What it does'], [
@@ -35,15 +35,15 @@ ${p.table(['Command', 'What it does'], [
 <p>It is under the ${p.repo('LICENSE', 'AGPL-3.0')} licence. The 3D models and the sounds are code too: the game builds them when it starts.</p>
 <ul class="plain">
 <li><strong>You can</strong> use it, read it, change it, copy it and open servers, also to make money.</li>
-<li><strong>If you change nothing</strong>, there is nothing else to do. The game already links to this code.</li>
+<li><strong>If you open a server without changing anything</strong>, there is nothing else to do. The game already links to this code.</li>
 <li><strong>If you change the game and others play your version</strong>, you have to offer them your code under the same licence. That is what the <code>SOURCE_URL</code> setting is for, in ${to('rules', 'Your rules')}.</li>
 <li><strong>You cannot</strong> close your version or remove the licence and copyright notices.</li>
 </ul>
 <h2>Pictures and texts</h2>
-<p>They are under the ${p.repo('LICENSE-ASSETS.md', 'CC BY-SA 4.0')} licence. You can use and change them, also to sell something, on two conditions: say where they come from and whether you changed them, and publish the result under the same licence.</p>
+<p>They are under the ${p.repo('LICENSE-ASSETS.md', 'CC BY-SA 4.0')} licence. You can use and change them, also to sell something, as long as you say where they come from, link the licence and say whether you changed them. If you publish a changed version, use the same licence.</p>
 ${p.tip('<strong>Make it clear that it is yours.</strong> Give your server another name, so nobody takes it for the official one. That is the <code>SERVER_NAME</code> setting.')}
 <h2>What we do not accept here</h2>
-<p>The licence lets you do whatever you want with your version. This project, however, takes no loot boxes, no paid randomness and nothing sold for real money.</p>`,
+<p>This project takes no loot boxes, no paid randomness and nothing sold for real money. The licence does not stop you from adding them to your version.</p>`,
     },
     host: {
       title: 'Running a server', lead: 'A Linux computer, a domain and a little time. The game, the accounts and the matches are a single program.', alt: '',
@@ -76,11 +76,11 @@ ${p.run(p.clone, 'cd bitlets', 'podman build -t localhost/bitlets .', 'podman ru
       body: (p, to) => `
 <h2>With a setting</h2>
 ${p.settings()}
-<p>If you set up the server with Podman, they go in the <code>bitlets.env</code> file, one per line, and the game has to be restarted. If you start it by hand, they go before the command:</p>
+<p>If you set up the server with Podman, they go in the <code>bitlets.env</code> file, one per line and without quotes, and the game has to be restarted. If you start it by hand, they go before the command:</p>
 ${p.run('SERVER_NAME="Ana\'s island" ROOM_SIZE=20 npm start')}
 <p>Where the table says Yes or No, write <code>true</code> or <code>false</code>. There are a few more, mostly technical, in ${p.doc('docs/architecture.md#settings', 'the full list')}.</p>
 <h2>In the code</h2>
-<p>Prices, damage, speed, what each bug drops or what you lose when you are deleted have no setting. They are together in two files that are easy to read:</p>
+<p>Prices, the damage of weapons, the speed of vehicles, what each bug drops or the tokens you lose when you are deleted have no setting. They are together in two files that are easy to read:</p>
 ${p.paths([['packages/shared/src/content.ts', 'Weapons, abilities, patches, vehicles and bugs, with their numbers.'], ['packages/shared/src/economy.ts', 'Tokens: how many you can bring, how many drop and how long they take to upload.']])}
 <p>There is an example in ${to('change', 'Changing the game')}. Remember that you then have to ${to('rights', 'offer your code')} to whoever plays.</p>
 <h2>Each server is a world of its own</h2>
@@ -91,7 +91,7 @@ ${p.paths([['packages/shared/src/content.ts', 'Weapons, abilities, patches, vehi
       body: (p, to) => `
 <h2>What is in the data folder</h2>
 ${p.table(['File', 'What it holds'], [
-  ['<code>bitlets.sqlite</code>', 'The accounts: name, tokens, collection and statistics'], ['<code>telemetry.sqlite</code>', 'Counters to balance the weapons, without names or addresses'], ['<code>secret.key</code>', 'The key of two-step verification, unless you set it yourself in <code>SECRET_KEY</code>'],
+  ['<code>bitlets.sqlite</code>', 'The accounts: name, tokens, collection, statistics and open sessions'], ['<code>telemetry.sqlite</code>', 'Counters to balance the weapons, without names or addresses'], ['<code>secret.key</code>', 'The key of two-step verification, unless you set it yourself in <code>SECRET_KEY</code>'],
 ], 'loose')}
 <p>Nobody is asked for an email. Of each password, only a hash is kept, and the password cannot be read from it. Private matches save nothing.</p>
 <h2>Backups</h2>
@@ -100,11 +100,11 @@ ${p.run('podman exec bitlets node backup.ts > copy.sqlite')}
 <ul class="plain">
 <li><strong>Do not copy the file by hand</strong> while the game is running: it would lack the latest changes.</li>
 <li><strong>Take the copies to another computer</strong>, and keep them private.</li>
-<li><strong>Keep the key apart.</strong> It is not in the copies, and without it players who use two-step verification cannot get in.</li>
+<li><strong>Keep the key apart.</strong> It is not in the copies, and without it the server does not start if anyone uses two-step verification.</li>
 </ul>
 <p>How to restore a copy or move to another computer is in ${p.doc('docs/self-hosting.md#restore', 'the guide to run a server')}.</p>
 <h2>When it stops</h2>
-<p>When the server stops, what each player was carrying goes to their account. Guests have ${p.CLAIM_MINUTES} minutes from when it comes back to create an account and keep theirs. Still, matches are cut short. Look for a quiet moment.</p>
+<p>When the server stops, the tokens each player was carrying go to their account. Guests have ${p.CLAIM_MINUTES} minutes from when it comes back to create an account and keep theirs. Still, matches are cut short. Look for a quiet moment.</p>
 <p>What it takes to set one up is in ${to('host', 'Running a server')}.</p>`,
     },
     code: {
@@ -128,7 +128,7 @@ ${p.paths([['docs/design.md', 'The rules of the game and the reasons behind them
 <ol class="plain">
 <li><strong>You press a key.</strong> The browser sends it to the server. It never says where you are or whom you hit, only what you pressed.</li>
 <li><strong>The server moves the island</strong> ${p.ticks} times per second: bits, bugs, bullets and tokens.</li>
-<li><strong>It tells you what is near you</strong> ${p.snapshots} times per second. Anything further than about ${p.sight} metres is not sent.</li>
+<li><strong>It tells you what is near you</strong> ${p.snapshots} times per second. Anything further than about ${p.sight} metres is not sent, except where the five who carry the most tokens are.</li>
 <li><strong>The browser draws it.</strong> It shows everyone else with a slight delay, so that they move without jumps.</li>
 </ol>
 <h2>Why you do not notice the wait</h2>
@@ -151,7 +151,7 @@ ${p.tip('<strong>Everything can be repeated.</strong> The luck in a match comes 
 </ol>
 <h2>Where the rest is</h2>
 ${p.table(['You want to change', 'File'], [
-  ['Prices, damage, speed', p.repo('packages/shared/src/content.ts')], ['How many tokens drop, come in or are uploaded', p.repo('packages/shared/src/economy.ts')], ['A rule of the match', p.repo('packages/shared/src/sim/sim.ts')], ['The shape of the island', p.repo('packages/shared/src/world.ts')], ['The texts', `${p.repo('packages/client/src/i18n/es.ts')} and ${p.repo('packages/client/src/i18n/en.ts')}`], ['How characters look', p.repo('packages/client/src/render/models.ts')], ['Colours and light', p.repo('packages/client/src/render/palette.ts')], ['Sounds', p.repo('packages/client/src/audio/recipes.ts')],
+  ['Prices, weapons, vehicles and bugs', p.repo('packages/shared/src/content.ts')], ['How many tokens drop, come in or are uploaded', p.repo('packages/shared/src/economy.ts')], ['A rule of the match', p.repo('packages/shared/src/sim/sim.ts')], ['Walking speed', p.repo('packages/shared/src/movement.ts')], ['The shape of the island', p.repo('packages/shared/src/world.ts')], ['The texts', `${p.repo('packages/client/src/i18n/es.ts')} and ${p.repo('packages/client/src/i18n/en.ts')}`], ['How characters look', p.repo('packages/client/src/render/models.ts')], ['Colours and light', p.repo('packages/client/src/render/palette.ts')], ['Sounds', p.repo('packages/client/src/audio/recipes.ts')],
 ], 'loose')}
 <h2>Without breaking anything</h2>
 <ul class="plain">
@@ -169,7 +169,7 @@ ${p.table(['You want to change', 'File'], [
 <p>Report a bug or suggest an idea on ${p.repo('README.md', 'GitHub')}, in the Issues tab. Say what you expected, what happened and how to repeat it.</p>
 <h2>With code</h2>
 <ol class="plain">
-<li>Find a task that is ${p.issues('ready', 'ready to start')} and comment that you want it. If your idea is big, ask first.</li>
+<li>Find a task that is ${p.issues('ready', 'ready to start')} and comment that you want it. Wait for the answer, so that two people do not do the same work. If your idea is big, ask first.</li>
 <li>Fork the repository on GitHub and create a new branch.</li>
 <li>Make the change and run <code>npm run check</code>.</li>
 <li>Open a pull request that says what changes for the player and how you checked it.</li>

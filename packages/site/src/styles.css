@@ -72,5 +72,5 @@ body{font-size:17px}.top .hide{display:none}.top .play{font-size:18px;padding:4p
 .steps li{grid-template-columns:minmax(0,1fr)}.keys,.cards,.points,.trio{grid-template-columns:minmax(0,1fr)}.points{gap:12px}.trio{gap:18px}
 .bars li{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px}.bars i{grid-column:1/-1;grid-row:2}.items li{grid-template-columns:60px minmax(0,1fr) auto;gap:12px}.items img{width:60px;height:52px}
 .tour b{width:21px;height:21px;font-size:13px;box-shadow:0 0 0 2px #fff}.skins{grid-template-columns:repeat(3,minmax(0,1fr))}.pager a{padding:16px 18px}.pager b{font-size:19px}.map i{width:9px;height:9px;box-shadow:0 0 0 1.5px #fff,0 0 0 3px var(--ink)}.map div i.hardware{margin-left:7px}.map div i.patches{margin-left:-7px}.map span{font-size:11px}.side nav{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:359px){.head h1{font-size:33px}}
+@media(max-width:379px){.head h1{font-size:33px}}
 @media print{.top,.side,.toc,.pager,footer{display:none}.frame,.cols{display:block}}

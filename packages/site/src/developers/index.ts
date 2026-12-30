@@ -15,7 +15,7 @@ export type ChapterId = (typeof GROUPS)[number]['chapters'][number];
 export const COVER: Record<ChapterId, string> = { start: 'machines', rights: '', host: '', rules: '', data: '', code: '', match: '', change: '', join: 'friends' };
 
 export interface Chapter { title: string; /** One or two sentences under the title, also used by search engines. */ lead: string; /** Describes the cover picture. */ alt: string; body(p: Parts & DeveloperParts, to: (id: ChapterId, text: string) => string, guide: (id: GuideChapter, text: string) => string): string }
-export interface DeveloperTexts { title: string; groups: Record<GroupId, string>; chapters: Record<ChapterId, Chapter>; settings: Record<SettingId, string>; words: { setting: string; normally: string; meaning: string; yes: string; no: string; inEnglish: string } }
+export interface DeveloperTexts { title: string; groups: Record<GroupId, string>; chapters: Record<ChapterId, Chapter>; settings: Record<SettingId, string>; words: { setting: string; normally: string; meaning: string; yes: string; no: string; commands: string; inEnglish: string } }
 
 /** Settings that shape a server, with the name of each in the configuration. The rest are in docs/architecture.md. */
 export const SETTINGS = {

@@ -22,7 +22,7 @@ export function developerParts(p: Parts, x: DeveloperTexts) {
     doc: (path: string, text: string) => `${repo(path, text)}${x.words.inEnglish}`,
     issues: (label: string, text: string) => `<a href="${REPOSITORY}/issues?q=is%3Aissue+is%3Aopen+label%3A${label}">${text}</a>`,
     advisory: (text: string) => `<a href="${REPOSITORY}/security/advisories/new">${text}</a>`,
-    run: (...lines: string[]) => `<pre class="scroll" tabindex="0"><code>${lines.map(escape).join('\n')}</code></pre>`,
+    run: (...lines: string[]) => `<pre class="scroll" tabindex="0" role="region" aria-label="${x.words.commands}"><code>${lines.map(escape).join('\n')}</code></pre>`,
     settings: () => p.table([x.words.setting, x.words.normally, x.words.meaning], (Object.keys(SETTINGS) as SettingId[]).map((id) => [`<code>${id}</code>`, `<span class="small">${x.words.normally}: </span>${shown(config[SETTINGS[id]])}`, x.settings[id]]), 'loose'),
     paths: (rows: [path: string, text: string][]) => `<dl class="paths">${rows.map(([path, text]) => `<div><dt>${repo(path)}</dt><dd>${text}</dd></div>`).join('')}</dl>`,
     clone: `git clone ${REPOSITORY}.git`, node: NODE, host: HOST, players: config.roomSize * config.maxRooms, maxRooms: config.maxRooms, ticks: TICK_RATE, snapshots: SNAPSHOT_RATE, balance: BALANCE_VERSION,
