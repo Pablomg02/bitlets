@@ -1,25 +1,91 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
+import { availableParallelism } from 'node:os';
+import { isCommon } from './common-passwords.ts';
 
-const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-const derive = (secret: string, salt: Buffer, n = COST.N) =>
-  new Promise<Buffer>((ok, fail) => scrypt(secret.normalize('NFKC'), salt, 32, { ...COST, N: n }, (e, key) => (e ? fail(e) : ok(key))));
+/**
+ * One of the settings OWASP lists as its minimum for scrypt (Password Storage Cheat Sheet, read in December 2026). All of them cost an attacker about the same. This
+ * one needs 32 MiB per password instead of 128, so a burst of sign-ins fits in a small container.
+ */
+const COST = { N: 32768, r: 8, p: 3 };
+const MIN_LENGTH = 10, MAX_LENGTH = 200;
 
-/** scrypt runs in a separate thread, so signing in never pauses a match. */
-export async function hashSecret(secret: string): Promise<string> {
-  const salt = randomBytes(16);
-  return `scrypt$${COST.N}$${salt.toString('base64url')}$${(await derive(secret, salt)).toString('base64url')}`;
+/** Too many passwords are being checked: try again in a moment. */
+export class Busy extends Error {}
+/** Runs at most `atOnce` jobs at a time. Others wait their turn, unless too many are waiting already. */
+export function queue(atOnce: number, maxWaiting: number) {
+  let running = 0; const waiting: (() => void)[] = [];
+  return async <T>(job: () => Promise<T>): Promise<T> => {
+    if (running < atOnce) running++;
+    else { if (waiting.length >= maxWaiting) throw new Busy('Too many passwords to check'); await new Promise<void>((go) => waiting.push(go)); }
+    // Whoever finishes hands its place straight to the next one, so nobody can slip in between.
+    try { return await job(); } finally { const next = waiting.shift(); if (next) next(); else running--; }
+  };
 }
-export async function checkSecret(secret: string, stored: string): Promise<boolean> {
-  const [, n, salt, key] = stored.split('$');
-  const want = Buffer.from(key!, 'base64url');
-  return timingSafeEqual(want, await derive(secret, Buffer.from(salt!, 'base64url'), Number(n)));
+
+type Pair = [secret: string, stored: string];
+/** Hashes and checks secrets with scrypt, which runs in other threads, so signing in never pauses a match. */
+export class Passwords {
+  private cost: typeof COST; private settings: string;
+  /** scrypt uses the four threads that also read the game's files, and a whole core each. The matches need theirs. */
+  private turn = queue(availableParallelism() > 2 ? 2 : 1, 40);
+  /** Looking for a recovery code takes four times as long. Apart, so that a flood of wrong ones does not keep people from signing in. */
+  private recoveries = queue(1, 10);
+  /** Checked when there is nothing to compare with, so a wrong name takes as long as a wrong password. */
+  readonly decoy: string;
+
+  /** Another cost is for the tests and can only be given in code: as a setting, someone could weaken a server without knowing. */
+  constructor(cost: typeof COST = COST) {
+    this.cost = cost; this.settings = `${cost.N},${cost.r},${cost.p}`;
+    this.decoy = `scrypt$${this.settings}$${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
+  }
+
+  protected derive(secret: string, salt: Buffer, [N, r = 8, p = 1]: number[]) {
+    return new Promise<Buffer>((ok, fail) => scrypt(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : ok(key))));
+  }
+  private async make(secret: string) {
+    const salt = randomBytes(16), { N, r, p } = this.cost;
+    return `scrypt$${this.settings}$${salt.toString('base64url')}$${(await this.derive(secret, salt, [N, r, p])).toString('base64url')}`;
+  }
+  private async matches([secret, stored]: Pair) {
+    const [, settings, salt, key] = stored.split('$');
+    return timingSafeEqual(Buffer.from(key!, 'base64url'), await this.derive(secret, Buffer.from(salt!, 'base64url'), settings!.split(',').map(Number)));
+  }
+
+  // Several of the same request take one place in the queue. With a place each, a request could be let in halfway and its work thrown away.
+  hash(secret: string): Promise<string> { return this.turn(() => this.make(secret)); }
+  hashBoth(a: string, b: string): Promise<[string, string]> { return this.turn(async () => [await this.make(a), await this.make(b)]); }
+  check(secret: string, stored: string): Promise<boolean> { return this.turn(() => this.matches([secret, stored])); }
+  /** Checks both even when the first one is wrong, so the time it takes does not tell which it was. */
+  checkBoth(a: Pair, b: Pair): Promise<[boolean, boolean]> { return this.turn(async () => [await this.matches(a), await this.matches(b)]); }
+  /** Which of these hashes a secret belongs to, or null. When it is none of them it always takes as long as checking `looks`, however many there are. */
+  find(secret: string, stored: string[], looks: number): Promise<string | null> {
+    return this.recoveries(async () => { for (let i = 0; i < Math.max(looks, stored.length); i++) if (await this.matches([secret, stored[i] ?? this.decoy])) return stored[i] ?? null; return null; });
+  }
+  /** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
+  isOutdated(stored: string) { return stored.split('$')[1] !== this.settings; }
 }
-/** Checked when the name does not exist, so a wrong name takes as long as a wrong password. */
-export const DECOY = `scrypt$${COST.N}$${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
+
+/** Something worth checking against a hash. Old passwords may be shorter than new ones have to be. */
+export const isSecret = (p: unknown): p is string => typeof p === 'string' && p.length <= MAX_LENGTH;
+/** Why a new password is not good enough, or null. Length counts characters as people do, not as UTF-16 does. */
+export function passwordProblem(password: unknown, name: string): 'bad_password' | 'common_password' | null {
+  // One character can become eighteen when it is normalised, so the limit counts again afterwards.
+  if (!isSecret(password) || [...password].length < MIN_LENGTH || password.normalize('NFKC').length > MAX_LENGTH) return 'bad_password';
+  return isSame(password, name) ? 'bad_password' : isCommon(password) ? 'common_password' : null;
+}
+/** Whether a name and a password are the same but for capitals. */
+export const isSame = (a: string, b: string) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 
 export const newToken = () => randomBytes(32).toString('base64url');
 /** Session tokens are random, so a plain hash is enough to make a stolen database useless for signing in. */
 export const digest = (token: string) => createHash('sha256').update(token).digest('base64url');
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const readable = (n: number) => Array.from(randomBytes(n), (b) => LETTERS[b % LETTERS.length]).join('');
-export const newRecoveryCode = () => [readable(5), readable(5), readable(5), readable(5)].join('-');
+export const readable = (n: number) => Array.from({ length: n }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+const inGroups = (letters: string) => letters.match(/.{1,5}/g)?.join('-') ?? '';
+/** Codes are written in groups to copy them by hand. When they come back, only the letters and digits count. */
+export const bare = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const newRecoveryCode = () => inGroups(readable(20));
+/** A recovery code as it was handed out, which is how its hash was made. */
+export const asHandedOut = (code: string) => inGroups(bare(code));
+/** Shorter than the recovery code, so nobody mistakes one for the other. Still 74 random bits: guessing one is hopeless. */
+export const newBackupCode = () => inGroups(readable(15));

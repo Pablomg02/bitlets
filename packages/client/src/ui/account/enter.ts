@@ -1,0 +1,65 @@
+import { days, fill, number, t } from '../../i18n/index.ts';
+import { api } from '../../net/api.ts';
+import { h } from '../dom.ts';
+import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, title } from './form.ts';
+import type { AccountForms } from './index.ts';
+
+export function signIn(a: AccountForms): HTMLElement[] {
+  const x = t(), v = a.typed;
+  return form(a, {
+    title: x.signIn, fields: [nameField(a), passwordField(a)], button: x.signIn,
+    submit: () => void a.run(() => api.signIn(v.name, v.password), (r) => { if ('step' in r) { a.to('secondStep'); a.ticket = r.ticket; } else a.entered(r, 'home'); }),
+    links: h('div', { class: 'links' }, a.session.info?.signup === false ? null : link(x.account.noAccount, () => a.go('signUp')), link(x.account.forgot, () => a.go('recover'))),
+  });
+}
+
+export function secondStep(a: AccountForms): HTMLElement[] {
+  const x = t(), y = x.account;
+  return form(a, {
+    title: y.secondTitle, text: a.backup ? y.secondBackup : y.secondText, fields: [codeField(a)], button: x.signIn,
+    submit: () => {
+      const code = codeOf(a) ?? '', spent = !/^\d{6}$/.test(code);
+      void a.run(() => api.secondStep(a.ticket, code), (r) => a.entered(r, 'home', spent ? fill(y.backupSpent, { n: r.profile.backupLeft }) : ''));
+    },
+    links: h('div', { class: 'links' }, link(y.lostLink, () => a.go('lost')), link(x.back, () => a.go('signIn'))),
+  });
+}
+
+/** Without the phone or the backup codes, two-step verification can end after a wait long enough for the owner to notice. The same form asks for it and, once the wait is over, does it. */
+export function lost(a: AccountForms): HTMLElement[] {
+  const y = t().account, v = a.typed;
+  return form(a, {
+    title: y.lostTitle, text: y.lostText, fields: [nameField(a), passwordField(a), recoveryField(a)], button: y.next,
+    submit: () => void a.run(() => api.endTwoStep(v.name, v.password, v.recovery), (r) => { if ('until' in r) { a.to('waiting'); a.wait = r; } else a.entered(r, 'home'); }),
+    links: back(a, 'signIn'),
+  });
+}
+export function waiting(a: AccountForms): HTMLElement[] {
+  const y = t().account, { until, expires } = a.wait!;
+  return [title(y.waitTitle), h('p', null, fill(y.waitText, { from: moment(until), to: date(expires) })), h('p', null, y.waitCode), h('button', { type: 'button', class: 'main', onclick: () => a.go('signIn') }, y.waitDone)];
+}
+
+export function signUp(a: AccountForms): HTMLElement[] {
+  const x = t(), y = x.account, v = a.typed, { claim } = a.session;
+  return form(a, {
+    title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password)], button: x.signUp,
+    note: h('p', { class: 'note' }, a.session.info?.inactiveDays ? `${fill(y.unused, { time: days(a.session.info.inactiveDays) })} ` : null, h('a', { href: '/legal/privacy', target: '_blank', rel: 'noopener' }, x.privacy)),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer')),
+    links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
+  });
+}
+
+const recoveryField = (a: AccountForms) => field(a, 'recovery', t().account.recoveryCode, { autocomplete: 'off', max: 60, typing: { autocapitalize: 'characters' } });
+
+export function recover(a: AccountForms): HTMLElement[] {
+  const x = t(), y = x.account, v = a.typed;
+  return form(a, {
+    title: y.recoverTitle, fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : [])], button: y.changePassword,
+    submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, codeOf(a)), (r) => {
+      // The name may be another by now, unless an earlier code has brought the old one back. That also turns two-step verification off.
+      const { name, twoFactor } = r.profile, renamed = name.toLowerCase() !== v.name.trim().toLowerCase();
+      a.entered(r, 'home', [y.passwordChanged, renamed ? fill(y.nowCalled, { name }) : '', twoFactor ? '' : y.twoIsOff].filter(Boolean).join(' '));
+    }),
+    links: back(a, 'signIn'),
+  });
+}

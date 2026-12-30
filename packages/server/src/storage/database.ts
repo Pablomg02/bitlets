@@ -19,6 +19,34 @@ const MIGRATIONS = [
    CREATE TABLE collection (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, item TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (account, item)) STRICT, WITHOUT ROWID;
    CREATE TABLE totals (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, stat TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (account, stat)) STRICT, WITHOUT ROWID;
    CREATE TABLE protected (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID;`,
+  // Sessions people can recognise and close one by one, two-step verification, and names that can change. `used` is the last time an account was signed in or played.
+  // The sessions from before lasted 60 days, which tells when they began.
+  `ALTER TABLE accounts ADD COLUMN used INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN renamed INTEGER;
+   ALTER TABLE accounts ADD COLUMN password_changes INTEGER NOT NULL DEFAULT 0;
+   UPDATE accounts SET used = max(created, last_match, coalesce((SELECT max(expires) - 5184000000 FROM sessions WHERE account = accounts.id), 0));
+   CREATE TABLE new_sessions (
+     token TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+     created INTEGER NOT NULL, seen INTEGER NOT NULL, expires INTEGER NOT NULL, browser TEXT, system TEXT
+   ) STRICT, WITHOUT ROWID;
+   INSERT INTO new_sessions SELECT token, lower(hex(randomblob(8))), account, expires - 5184000000, expires - 5184000000, expires, NULL, NULL FROM sessions;
+   DROP TABLE sessions;
+   ALTER TABLE new_sessions RENAME TO sessions;
+   CREATE INDEX sessions_by_account ON sessions (account);
+   CREATE INDEX sessions_by_expiry ON sessions (expires);
+   CREATE TABLE two_factor (
+     account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, secret BLOB NOT NULL, since INTEGER NOT NULL,
+     step INTEGER NOT NULL, ending INTEGER,
+     entry_failures INTEGER NOT NULL DEFAULT 0, entry_wait INTEGER NOT NULL DEFAULT 0, session_failures INTEGER NOT NULL DEFAULT 0, session_wait INTEGER NOT NULL DEFAULT 0
+   ) STRICT;
+   CREATE TABLE backup_codes (account INTEGER NOT NULL REFERENCES two_factor ON DELETE CASCADE, hash BLOB NOT NULL, PRIMARY KEY (account, hash)) STRICT, WITHOUT ROWID;
+   CREATE TABLE previous_recovery (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, hash TEXT NOT NULL, since INTEGER NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, hash)) STRICT, WITHOUT ROWID;
+   CREATE TABLE notices (
+     account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, at INTEGER NOT NULL,
+     new_password INTEGER NOT NULL DEFAULT 0, new_recovery INTEGER NOT NULL DEFAULT 0
+   ) STRICT;
+   CREATE TABLE reserved_names (name TEXT PRIMARY KEY COLLATE NOCASE, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, until INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+   CREATE INDEX reserved_names_by_account ON reserved_names (account);`,
 ];
 
 export function openDatabase(dir: string): DatabaseSync {

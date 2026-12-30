@@ -1,0 +1,154 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { PROTOCOL } from '@bitlets/shared';
+import type { Config } from '../config.ts';
+import type { Rooms } from '../match/rooms.ts';
+import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
+import { Busy } from '../storage/passwords.ts';
+import type { Entry } from '../storage/sessions.ts';
+import { totpUri } from '../storage/totp.ts';
+import { Limiter } from './limiter.ts';
+import { COOKIE, addressOf, deviceOf, json, readBody, sameOrigin, sessionOf } from './request.ts';
+
+const MINUTE = 60_000;
+/** Slow hashes one address may have waiting or running. Enough for a household, too few to fill the queue or to keep everyone else waiting. */
+const HASHES_PER_ADDRESS = 4;
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, playing: 409, too_soon: 409, not_found: 404, slow_down: 429 };
+
+export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
+  // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now);
+
+  const cookie = (req: IncomingMessage, token: string, seconds: number) => {
+    const secure = (config.trustProxy && req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : '';
+    return { 'Set-Cookie': `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure}` };
+  };
+  const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
+  /** A pause on app codes says when it ends. It can only come after a correct password, so it tells nothing to strangers. */
+  const refused = (res: ServerResponse, code: Refusal) => { const until = /^paused until (\d+)$/.exec(code)?.[1]; return until ? json(res, 429, { error: 'slow_down', until: Number(until) }) : json(res, STATUS[code] ?? 400, { error: code }); };
+  const hashing = new Map<string, number>();
+  /** Does something that needs that many hashes in a row, unless this address has too many going on. */
+  const inTurn = async <T>(address: string, hashes: number, work: () => Promise<T>): Promise<T | 'slow_down'> => {
+    const others = hashing.get(address) ?? 0; if (others + hashes > HASHES_PER_ADDRESS) return 'slow_down';
+    hashing.set(address, others + hashes);
+    try { return await work(); } finally { const left = hashing.get(address)! - hashes; if (left) hashing.set(address, left); else hashing.delete(address); }
+  };
+
+  async function api(req: IncomingMessage, res: ServerResponse, path: string) {
+    const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req)), route = `${req.method} ${path}`;
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, inactiveDays: config.inactiveDays, minimumAge: config.minimumAge, players: rooms.playerCount });
+    if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
+    if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
+    if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
+    if (route === 'GET /api/me/export') return session ? json(res, 200, accounts.exportAll(session), { 'Content-Disposition': 'attachment; filename="bitlets-account.json"' }) : refused(res, 'signed_out');
+    if (req.method === 'GET') return json(res, 404, { error: 'not_found' });
+    if (!sameOrigin(req, config.trustProxy)) return json(res, 403, { error: 'origin' });
+    const body = await readBody(req); if (!body) return json(res, 400, { error: 'bad_request' });
+
+    const browser = { device: deviceOf(req.headers['user-agent']), session };
+    /** Hands over the cookie of a new session. The matches of the ones it replaces end first, because that changes the profile. */
+    const enter = (e: Entry, answer: () => object) => { rooms.disconnect(e.closed); json(res, 200, answer(), cookie(req, e.token, e.seconds)); };
+    const welcome = (e: Entry, extra: object = {}) => enter(e, () => ({ profile: accounts.profile(e.account), ...extra }));
+    /**
+     * Checks a password within the limits: so many wrong ones for a name and an address, and so many of any kind for an address, because each costs the
+     * server work. Asking for something sensitive counts together with signing in, so having a session does not give more guesses. When the server was too
+     * busy to look at the password, the try does not count.
+     */
+    const guarded = <T>(name: unknown, check: () => Promise<T | Refusal>, hashes = 1): Promise<T | Refusal> => inTurn<T | Refusal>(address, hashes, async () => {
+      const k = `${address}:${key(name)}`; if (!attempts.ok(address) || !tries.ok(k)) return 'slow_down';
+      let r: T | Refusal | null = null; try { return (r = await check()); } finally { if (r !== 'wrong') tries.undo(k); }
+    });
+
+    switch (route) {
+      case 'POST /api/signup': {
+        if (!config.allowSignup) return json(res, 403, { error: 'signup_closed' });
+        if (!attempts.ok(address) || !signups.ok(address)) return refused(res, 'slow_down');
+        let r: Awaited<ReturnType<Accounts['signUp']>> | null = null;
+        try { r = await inTurn(address, 2, () => accounts.signUp(body.name, body.password, body.look, browser)); } finally { if (!r || typeof r === 'string') signups.undo(address); }
+        if (typeof r === 'string') return refused(res, r);
+        rooms.claim(r.account, body.claim);
+        return welcome(r, { recovery: r.recovery });
+      }
+      case 'POST /api/login': {
+        const r = await guarded(body.name, () => accounts.signIn(body.name, body.password, browser));
+        return typeof r === 'string' ? refused(res, r) : 'ticket' in r ? json(res, 200, { step: 'code', ticket: r.ticket }) : welcome(r);
+      }
+      case 'POST /api/login/code': {
+        if (!attempts.ok(address)) return refused(res, 'slow_down');
+        const r = accounts.signInWithCode(body.ticket, body.code, browser);
+        return typeof r === 'string' ? refused(res, r) : welcome(r);
+      }
+      case 'POST /api/recover': {
+        const r = await guarded(`recover ${key(body.name)}`, () => accounts.recover(body.name, body.code, body.password, body.second, browser), 4);
+        return typeof r === 'string' ? refused(res, r) : welcome(r, { recovery: r.recovery });
+      }
+      case 'POST /api/recover/2fa': {
+        const r = await guarded(`recover ${key(body.name)}`, () => accounts.endTwoFactor(body.name, body.password, body.code, browser), 2);
+        return typeof r === 'string' ? refused(res, r) : 'token' in r ? welcome(r) : json(res, 200, r);
+      }
+      case 'POST /api/logout': if (session) rooms.disconnect(accounts.closeSession(session.account, session.id)); return json(res, 200, {}, cookie(req, '', 0));
+      case 'POST /api/rooms': {
+        if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
+        if (!opened.ok(address)) return refused(res, 'slow_down');
+        const room = rooms.open(true, address); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
+      }
+    }
+
+    // The body took a while to arrive, and the session may have been closed meanwhile.
+    if (!session || !accounts.session(sessionOf(req))) return refused(res, 'signed_out');
+    const who: Signed = { ...browser, session }, id = session.account, name = accounts.nameOf(id), playing = () => rooms.playing(id);
+    switch (route) {
+      case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
+      case 'PUT /api/me/name': {
+        const r = await guarded(name, () => accounts.rename(who, body.name, body));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
+      }
+      case 'PUT /api/me/password': {
+        const r = await guarded(name, () => accounts.changePassword(who, body.next, body));
+        return typeof r === 'string' ? refused(res, r) : enter(r, () => ({}));
+      }
+      case 'POST /api/me/recovery': {
+        const r = await guarded(name, () => accounts.newRecovery(who, body));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, r);
+      }
+      case 'POST /api/me/2fa': {
+        const r = await guarded(name, () => accounts.beginTwoFactor(who, body));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, { secret: r.secret, uri: totpUri(config.serverName, name ?? '', r.secret) });
+      }
+      case 'PUT /api/me/2fa': {
+        const r = accounts.confirmTwoFactor(who, body.code);
+        return typeof r === 'string' ? refused(res, r) : enter(r, () => ({ backup: r.backup }));
+      }
+      case 'POST /api/me/2fa/backup': {
+        const r = await guarded(name, () => accounts.newBackupCodes(who, body));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, r);
+      }
+      case 'DELETE /api/me/2fa': {
+        const r = await guarded(name, () => accounts.dropTwoFactor(who, body));
+        return typeof r === 'string' ? refused(res, r) : enter(r, () => ({}));
+      }
+      case 'DELETE /api/me/2fa/ending': accounts.keepTwoFactor(session); return json(res, 200, {});
+      case 'DELETE /api/me/notice': accounts.dismissNotice(session); return json(res, 200, {});
+      case 'DELETE /api/me/progress': {
+        const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
+      }
+      case 'DELETE /api/me': {
+        const r = await guarded(name, () => accounts.erase(who, body, playing));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, {}, cookie(req, '', 0));
+      }
+      case 'DELETE /api/me/sessions': rooms.disconnect(accounts.closeOtherSessions(session)); return json(res, 200, {});
+    }
+    const one = /^DELETE \/api\/me\/sessions\/([\w-]{1,40})$/.exec(route)?.[1];
+    if (one) {
+      const closed = accounts.closeSession(id, one); rooms.disconnect(closed);
+      return closed.length ? json(res, 200, {}, one === session.id ? cookie(req, '', 0) : {}) : json(res, 404, { error: 'not_found' });
+    }
+    return json(res, 404, { error: 'not_found' });
+  }
+
+  return (req: IncomingMessage, res: ServerResponse, path: string) => api(req, res, path).catch((e) => {
+    if (res.headersSent) { console.error(e); return; }
+    if (e instanceof Busy) { json(res, 503, { error: 'slow_down' }); return; }
+    console.error(e); json(res, 500, { error: 'server' });
+  });
+}

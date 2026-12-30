@@ -71,7 +71,7 @@ ${p.table(['', 'Guest', 'Account'], [
 ])}
 <p>Did you have a great match as a guest? When you upload, the game offers to create an account and keep what you were carrying. You have ${p.CLAIM_MINUTES} minutes.</p>
 <h2>Creating an account</h2>
-<p>All it takes is a name and a password (${p.t.passwordHelp.toLowerCase()}). We do not ask for your email.</p>
+<p>All it takes is a name and a password (${p.t.account.passwordHelp.toLowerCase()}). We do not ask for your email.</p>
 <p>Instead, the game gives you a <strong>recovery code</strong>. It is the only way back in if you forget your password and it is shown only once, so keep it.</p>
 <h2>Every server is its own world</h2>
 <p>Your account and your tokens belong to the server you play on. If you join somebody else's tomorrow, you start from zero there.</p>
