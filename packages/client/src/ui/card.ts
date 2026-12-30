@@ -1,4 +1,4 @@
-import { ABILITIES, WEAPONS, canStartWith, isBase, isUnlock, rarityOf, type AbilityId, type Look, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, WEAPONS, canStartWith, isBase, isFree, isUnlock, rarityOf, type Ability, type AbilityId, type Look, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
 import { Demo, PLACE, type Shown } from '../demo.ts';
 import { abilityMore, challengeText, metres, perSecond, seconds, t, weaponMore } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
@@ -57,7 +57,10 @@ export class Card {
 
   private head(name: string, rarity: Rarity) { return h('div', { class: 'title' }, h('h3', null, name), rarityTag(rarity)); }
   private facts(list: [string, string][]) { return h('dl', { class: 'facts' }, list.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))); }
-  private ability(id: AbilityId): HTMLElement[] { const x = t(), a = ABILITIES[id]; return [this.head(x.ability[id], a.rarity), h('p', null, abilityMore(id)), this.facts([[x.card.recharge, seconds(a.cooldown)]])]; }
+  private ability(id: AbilityId): HTMLElement[] {
+    const x = t(), a: Ability = ABILITIES[id], y = x.card;
+    return [this.head(x.ability[id], a.rarity), h('p', null, abilityMore(id)), this.facts([[y.recharge, seconds(a.cooldown)], ...(a.seconds ? [[y.lasts, seconds(a.seconds)] as [string, string]] : []), ...(a.damage ? [[y.perHit, String(a.damage)] as [string, string]] : []), ...(a.heal ? [[y.heals, String(a.heal)] as [string, string]] : [])]), ...(isFree(id) ? [] : [h('p', { class: 'note' }, a.rarity === 'legendary' ? y.foundBig : y.found)])];
+  }
   private weapon(id: WeaponId): HTMLElement[] {
     const x = t(), w: Weapon = WEAPONS[id], part = `weapon:${id}`, run = Math.round((w.weight - 1) * 100);
     return [this.head(x.weapon[id], rarityOf(id)), h('p', null, weaponMore(id)), this.facts([[x.card.damage, w.pellets ? `${w.pellets} × ${w.damage}` : String(w.damage)], [x.card.reach, metres(w.range)], [x.card.pace, perSecond(1 / w.cooldown)], [x.card.speed, run ? `${run > 0 ? '+' : '−'}${Math.abs(run)} %` : x.card.same]]), ...(isBase(id) ? [h('p', { class: 'note' }, isUnlock(part) && !canStartWith(id, this.owned()) ? challengeText(part) : x.card.always)] : [])];
