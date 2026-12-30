@@ -13,7 +13,7 @@ export const es: GuideTexts = {
     start: {
       title: 'Guía rápida', lead: 'Lo que necesitas para tu primera partida, en dos minutos. El resto lo irás viendo en los demás capítulos.', alt: 'Siete bits junto al lago del pueblo, con unos cuantos tokens en el suelo',
       body: (p, to) => `
-<p>Eres un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
+<p>Juegas con un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
 <h2>Tu primera partida</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Tres fugas de colores en la hierba', title: 'Caza fugas', text: `Son las bolas lentas de colores. Hacen poco daño y sueltan ${p.tokens(p.BUGS.leak.tokens)} cada una. Pasa por encima de los tokens para recogerlos.` },
@@ -97,7 +97,7 @@ ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los token
 <p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'Son los fallos de la isla, andan sueltos y llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
+      title: 'Bugs', lead: 'Son IA que aparecen en la isla igual que los bichos en el mundo real. Llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
       body: (p, to) => `
 ${p.bugs()}
 <p>Los tokens caen al suelo al borrar el bug, y se los queda quien primero pase por encima. Aunque lo hayas borrado tú.</p>
