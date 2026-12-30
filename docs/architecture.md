@@ -39,8 +39,8 @@ database.
 
 - A name and a password. There is no email: signing up hands out a recovery code, shown once.
 - Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
-  recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time and 40 can wait;
-  beyond that the answer is `slow_down`, so a flood of sign-ins never slows the matches down.
+  recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time (one on
+  small machines) and 40 can wait; beyond that the answer is `slow_down`, so a flood of sign-ins leaves the matches their core.
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.

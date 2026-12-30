@@ -62,6 +62,8 @@ class Person {
   }
 }
 const someone = () => new Person().signUp();
+/** Lets a request get ahead of the next one, but not finish: checking a password takes longer. */
+const soon = () => new Promise((ok) => setTimeout(ok, 40));
 /** Opens a match and waits until the server lets it in. */
 const play = async (p: Person, join = true) => {
   const ws = new WebSocket(`ws://localhost:${server.port}/ws`, { headers: { cookie: p.cookie } }), log: any[] = [], closed = new Promise<number>((ok) => ws.on('close', ok));
@@ -288,6 +290,9 @@ test('nobody stays in with the old password, however well they time it', async (
 test('a new recovery code replaces the old one', async () => {
   const a = await someone(), r = await a.call('POST', '/api/me/recovery', { password: a.password }); assert.match(r.body.recovery, /^(\w{5}-){3}\w{5}$/); const b = a.elsewhere(), use = (code: string) => b.error('POST', '/api/recover', { name: a.name, code, password: 'brand new one' });
   assert.equal(await use(a.recovery), 'wrong'); assert.equal(await use(r.body.recovery), null);
+  // Someone is recovering with the old code while the owner replaces it. Whoever finishes first wins, and the other gets nothing.
+  const c = await someone(), d = c.elsewhere(), replaced = c.error('POST', '/api/me/recovery', { password: c.password }); await soon();
+  const both = [await d.error('POST', '/api/recover', { name: c.name, code: c.recovery, password: 'brand new one' }), await replaced]; assert.ok(both.includes(null) && (both.includes('wrong') || both.includes('signed_out')), String(both));
 });
 
 test('new backup codes cancel the old ones', async () => {
@@ -376,7 +381,8 @@ test('deleting an account leaves nothing behind, not even in a request that was 
   const a = await (await someone()).protect(), id = a.id, old = a.name, b = a.elsewhere(), ticket = (await b.login()).body.ticket; server.accounts.record(id, { life: life(), ending: 'left', tokens: 5 }); await a.call('PUT', '/api/me/name', { name: 'goner', password: a.password, code: a.fresh() });
   const m = await play(a), code = a.fresh(); assert.equal(await a.error('DELETE', '/api/me', { password: a.password, code }), 'playing'); m.ws.send('{"t":"leave"}'); await m.closed;
   // Changing the password takes two slow hashes and deleting takes one, so the account is gone halfway through the change.
-  const other = a.elsewhere(); other.cookie = a.cookie; assert.deepEqual(await Promise.all([a.error('DELETE', '/api/me', { password: a.password, code }), other.error('PUT', '/api/me/password', { password: a.password, next: 'brand new one', code: a.backup[0] })]), [null, 'signed_out']);
+  const other = a.elsewhere(); other.cookie = a.cookie; const gone = a.error('DELETE', '/api/me', { password: a.password, code }); await soon();
+  assert.equal(await other.error('PUT', '/api/me/password', { password: a.password, next: 'brand new one', code: a.backup[0] }), 'signed_out'); assert.equal(await gone, null);
   for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, id)[0]!.n, 0, name);
   assert.equal(await b.error('POST', '/api/login/code', { ticket, code: a.backup[2] }), 'ticket_expired'); assert.equal(server.accounts.exists(old), false);
 });
