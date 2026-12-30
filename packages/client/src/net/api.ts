@@ -37,7 +37,8 @@ async function call<T>(method: string, path: string, body?: object): Promise<Res
   } catch { return { ok: false, error: 'offline' }; }
 }
 
-export type Entered = { profile: Profile; recovery?: string };
+/** `claimed` comes when signing up: whether what was uploaded as a guest was still waiting. */
+export type Entered = { profile: Profile; recovery?: string; claimed?: boolean };
 /** The password was right, but the account also asks for a code. */
 export type SecondStep = { step: 'code'; ticket: string };
 /** Two-step verification can end from `until` and before `expires`. */

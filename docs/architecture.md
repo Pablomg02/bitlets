@@ -52,10 +52,13 @@ database.
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.
-- Guests need nothing. When one uploads, the server keeps the haul for 15 minutes and gives it to the account created with it.
+- Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics and weapons of that life,
+  under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
+  expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
-- When the server shuts down, everything players were carrying goes to their accounts.
+- When the server shuts down, everything players were carrying goes to their accounts, or waits for one if they are guests, and their final
+  screen says so. A guest whose connection fell first, as when a proxy stops too, finds the haul on returning with the token for that.
 
 ### Sessions
 
