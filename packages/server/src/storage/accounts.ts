@@ -253,10 +253,10 @@ export class Accounts {
 
   /** Deletes the account and everything about it. `playing` is asked after the wait: a match may have started meanwhile. */
   async erase(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
-    return this.proven(who, proof, () => { this.remove(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
+    return this.proven(who, proof, () => { this.removeAccount(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
   }
   /** Its number stays for a while, with the day and nothing else: without it, restoring a backup would bring the account back (see retention.ts). */
-  private remove(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); }
+  private removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); }
   /** Statistics, totals and collection as in a new account. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;
