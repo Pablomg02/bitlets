@@ -47,13 +47,18 @@ function start() {
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
-  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
-  function play(code: string | null) {
+  async function play(code: string | null) {
     menu.working(true); dialog.close(); room = code;
-    if (!view) { waiting = () => play(code); if (lost) location.reload(); return; }
+    if (!view) { waiting = () => void play(code); if (lost) location.reload(); return; }
+    // The session may have ended with the page open, overnight for example. It is better to say so than to let someone play as a guest without knowing it.
+    if (menu.session.profile) {
+      const me = await api.me();
+      if (me.ok && !me.value) { menu.session.profile = null; if (match) toMenu(); menu.show(t().error.signed_out); return; }
+    }
     connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
@@ -78,7 +83,7 @@ function start() {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
-      studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else play(room); },
+      studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
       isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
     });
@@ -90,7 +95,7 @@ function start() {
   }
   async function createRoom() {
     menu.working(true); const r = await api.createRoom(); menu.working(false);
-    if (r.ok) dialog.room(r.value.code, () => play(r.value.code)); else menu.show(t().error[r.error]);
+    if (r.ok) dialog.room(r.value.code, () => void play(r.value.code)); else menu.show(t().error[r.error]);
   }
 
   const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); };
