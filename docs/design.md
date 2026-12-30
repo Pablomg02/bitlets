@@ -146,6 +146,24 @@ Six can always be chosen before a match, whatever their rarity: dash, blink, shi
 - Nothing they do hurts the team, nor whoever used them.
 - The helper never starts a fight with a bit.
 
+None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6 rooms of 25 minutes:
+
+| Ability | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Cloak | 5.0 | 4.5 |
+| Dash | 4.7 | 4.9 |
+| Repair | 4.9 | 5.2 |
+| Shield | 4.6 | 5.0 |
+| Hook | 4.8 | 5.6 |
+| Meteor shower | 4.6 | 5.6 |
+| Blink | 4.5 | 5.9 |
+| Blade ring | 4.4 | 5.7 |
+| Helper | 5.0 | 6.9 |
+| Pulse | 4.3 | 6.5 |
+
+Bots use them at random moments, except repair, which they save for when nobody is hitting them. People will get more out of the ones that need timing, so
+watch meteors and the ring with real players.
+
 ## Challenges
 
 | Challenge | What it gives | How long |

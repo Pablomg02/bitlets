@@ -67,3 +67,9 @@ test('they travel in the snapshots', () => {
   const { sim, me, foe, cast } = duel('helper'); cast(); foe.repair = 1; foe.blades = 1; me.abilities[1] = 'meteors'; cast(); sim.step(DT); const known = new Set<number>(), s = new Lens(sim).snapshot(me, me, 1, 0, known, true), back = new SnapshotReader().read(new SnapshotWriter().write(s));
   assert.deepEqual([back.bits, back.bugs, back.me], [s.bits, s.bugs, s.me]); assert.equal(back.bugs[0]![8], me.id); assert.equal(back.me!.abilities[1], 'meteors'); assert.ok(back.fx.some((e) => e.k === 'meteor'));
 });
+
+test('healing behind a shield and a vest makes nobody impossible to delete', () => {
+  const { sim, me, foe, run } = duel('repair', 150); foe.abilities = ['shield', 'repair']; foe.vest = 2; me.firing = true; let seconds = 0;
+  while (!foe.gone && seconds < 60) { run(0.1, () => { foe.x = SPOT.x + 150; foe.y = SPOT.y; me.x = SPOT.x; me.y = SPOT.y; me.a = 0; }); seconds += 0.1; if (sim.ability(foe, 0)) sim.ability(foe, 1); }
+  assert.ok(foe.gone && seconds < 20, `${seconds.toFixed(1)} s with a pistol`);
+});

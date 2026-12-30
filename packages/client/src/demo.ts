@@ -26,8 +26,8 @@ const ABILITY: Record<AbilityId, Scene> = {
   pulse: { seconds: 2.4, me: [0, 10], rivals: [[-150, -30], [140, -50], [70, 110]], cast: 0.8, play: (t, me, rivals) => { me.a = 1.2; for (const r of rivals) if (t < 0.8) walk(r, Math.cos(r.a) * 0.45, Math.sin(r.a) * 0.45); else walk(r, 0); } },
   hook: { seconds: 2.5, me: [-150, 0], rivals: [[110, 0]], cast: 0.8, play: (t, _me, [r]) => { if (t < 0.8) { r!.a = 0; walk(r!, 0.3); } else walk(r!, 0); } },
   cloak: { seconds: 3.6, me: [-60, 40], rivals: [[130, 40]], cast: 0.7, play: (t, me, [r]) => { r!.firing = t > 0.2 && t < 0.7; if (t > 0.7) { r!.a = Math.PI + Math.sin((t - 0.7) * 3) * 0.9; walk(me, t < 2.4 ? 0.5 : 0, t < 1.4 ? -0.75 : 0); } } },
-  repair: { seconds: 4.2, me: [-40, 0], rivals: [[150, -20]], cast: 0.9, hurt: 0.7, play: (t, me, [r]) => { me.a = t < 0.8 ? 0 : 1.2; if (t > 0.3) { r!.a = 0.2; walk(r!, t < 1.6 ? 0.8 : 0); } } },
-  blades: { seconds: 3.6, me: [-120, 0], rivals: [[40, -45], [90, 55]], cast: 0.6, play: (t, me, rivals) => { walk(me, t > 0.7 && t < 1.8 ? 0.62 : 0); for (const r of rivals) if (t > 2) walk(r, Math.cos(r.a) * -0.7, Math.sin(r.a) * -0.7); } },
+  repair: { seconds: 4.2, me: [-40, 0], rivals: [[70, -20]], cast: 0.9, hurt: 0.7, play: (t, me, [r]) => { me.a = t < 0.8 ? 0 : 1.2; r!.a = 0.1; walk(r!, t > 0.2 && t < 0.8 ? 0.6 : 0); } },
+  blades: { seconds: 3.6, me: [-120, 0], rivals: [[40, -45], [90, 55]], cast: 0.6, play: (t, me, rivals) => { walk(me, t > 0.7 && t < 1.8 ? 0.62 : 0); for (const r of rivals) walk(r, t > 2 && t < 2.5 ? 0.35 : 0); } },
   meteors: { seconds: 3.6, me: [-190, 30], rivals: [[95, 25], [150, -50]], cast: 0.6, play: (t, me, [, r]) => { me.a = 0; if (t > 1) walk(r!, t < 2 ? 0.5 : 0, t < 2 ? -0.4 : 0); } },
   helper: { seconds: 4.4, me: [-150, 10], rivals: [[110, -10]], cast: 0.6, play: (t, me, [r]) => { me.firing = t > 1.1 && t < 1.4; r!.firing = t > 1.6 && t < 3.6; } },
 };
