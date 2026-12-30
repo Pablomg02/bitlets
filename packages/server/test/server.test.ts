@@ -87,6 +87,13 @@ test('a guest plays: the server moves the bit and confirms the inputs', async ()
   c.ws.close();
 });
 
+test('abilities travel inside the inputs and are pressed once', async () => {
+  const c = new Client(), w = await c.join(), { bit } = calm(w), x = bit.x;
+  c.send({ t: 'in', s: 1, q: [[100, 0, 0, 2]] });
+  await c.wait('s', (m) => !!m.me && m.me.x > x + 150 && m.me.cooldowns[0] > 2);
+  c.ws.close();
+});
+
 test('sending inputs faster than time passes does not make anyone faster', async () => {
   const c = new Client(), w = await c.join(), { bit } = calm(w), x = bit.x, t = Date.now();
   for (let k = 1; k <= 60; k++) { c.send({ t: 'in', s: k * 10, q: Array.from({ length: 10 }, () => [100, 0, 0, 0] as [number, number, number, 0]) }); await new Promise((ok) => setTimeout(ok, 15)); }
@@ -147,7 +154,7 @@ test('private rooms are reached by code and save nothing', async () => {
 
 test('broken messages do not break the room', async () => {
   const c = new Client(), w = await c.join();
-  for (const bad of ['{', 'null', '[]', '{"t":"in","s":1,"q":[[1,2]]}', '{"t":"in","s":2,"q":[[null,1,1,1]]}', '{"t":"buy","item":"__proto__"}', '{"t":"buy","item":"toString"}', '{"t":"patch","i":-1}', '{"t":"ability","i":7}', '{"t":"ability","i":"length"}', '{"t":"what"}']) c.ws.send(bad);
+  for (const bad of ['{', 'null', '[]', '{"t":"in","s":1,"q":[[1,2]]}', '{"t":"in","s":2,"q":[[null,1,1,1]]}', '{"t":"buy","item":"__proto__"}', '{"t":"buy","item":"toString"}', '{"t":"patch","i":-1}', '{"t":"in","s":3,"q":[[1e9,-1e9,1e300,1e9]]}', '{"t":"what"}']) c.ws.send(bad);
   const last = c.log.length; await new Promise((ok) => setTimeout(ok, 200));
   assert.ok(c.log.slice(last).some((m) => m.t === 's')); assert.ok(Number.isFinite(playerOf(w).p.bit.x)); c.ws.close();
 });

@@ -1,0 +1,171 @@
+import * as THREE from 'three';
+import { BUGS, COLORS } from '@bitlets/shared';
+import { matte, mix, primitive } from './geometry.ts';
+import { BODY, armsModel, bodyModel, bugModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
+import { PATCH_COLORS } from './palette.ts';
+import type { BitView, BugView, SceneState } from './scene.ts';
+
+const TAU = Math.PI * 2;
+type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+interface BitParts { root: THREE.Group; tilt: THREE.Group; body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; eyes: Part; hat: Part; weapon: Part; vest: Part; crown: Part; led: Part; dome: Part; bubble: Part; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; outline: Part }
+type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+
+/** Draws bits, bugs, loot and effects. Meshes are kept and reused, so a busy frame creates nothing. */
+export class Actors {
+  /** How much characters glow by themselves. Raised at night so nobody disappears. */
+  glow = 0.05;
+  private root = new THREE.Group();
+  private matte = matte();
+  private hurt = matte({ emissive: '#ffffff', emissiveIntensity: 0.65 });
+  private lit = new THREE.MeshBasicMaterial({ vertexColors: true });
+  private bits: BitParts[] = [];
+  private pools = new Map<string, { list: THREE.Mesh<THREE.BufferGeometry, any>[]; used: number }>();
+  private debris: THREE.InstancedMesh; private shots: THREE.InstancedMesh; private tokens: THREE.InstancedMesh;
+  private dummy = new THREE.Object3D();
+  private tint = new THREE.Color();
+  private ringShape = flat(new THREE.RingGeometry(0.84, 1, 30)); private wideRing = flat(new THREE.RingGeometry(0.6, 1, 30)); private disc = flat(new THREE.CircleGeometry(1, 30));
+  private arc = flat(new THREE.RingGeometry(0.5, 1, 12, 1, -0.95, 1.9)); private beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
+
+  constructor(scene: THREE.Scene) {
+    scene.add(this.root);
+    const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.setColorAt(0, new THREE.Color('#fff')); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
+    this.debris = many(primitive('ico0'), 360, new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.12 }), true);
+    this.shots = many(primitive('box'), 240, new THREE.MeshBasicMaterial(), false);
+    this.tokens = many(tokenModel(), 400, matte({ emissive: '#ffb52e', emissiveIntensity: 0.3 }), true);
+  }
+  set visible(v: boolean) { this.root.visible = v; }
+
+  /* ---------- Pools ---------- */
+  private take(pool: string, create: () => THREE.Mesh<THREE.BufferGeometry, any>) {
+    let p = this.pools.get(pool); if (!p) this.pools.set(pool, (p = { list: [], used: 0 }));
+    let m = p.list[p.used]; if (!m) { m = create(); p.list.push(m); this.root.add(m); }
+    p.used++; m.visible = true; return m;
+  }
+  private solid(pool: string, material: THREE.Material = this.matte, shadow = true): Part { return this.take(pool, () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = shadow; return m; }); }
+  private flat(shape: THREE.BufferGeometry, x: number, y: number, z: number, size: number, color: string, opacity: number): Flat {
+    const m = this.take('flat', () => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }))) as Flat;
+    m.geometry = shape; m.position.set(x, y, z); m.rotation.set(0, 0, 0); m.scale.setScalar(size); m.material.color.set(color); m.material.opacity = opacity; return m;
+  }
+  private put(im: THREE.InstancedMesh, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string | null, rx = 0, ry = 0) {
+    if (im.count >= im.instanceMatrix.count) return;
+    const d = this.dummy; d.position.set(x, y, z); d.rotation.set(rx, ry, 0); d.scale.set(sx, sy, sz); d.updateMatrix();
+    im.setMatrixAt(im.count, d.matrix); if (color) im.setColorAt(im.count, this.tint.set(color)); im.count++;
+  }
+
+  draw(s: SceneState, t: number) {
+    for (const p of this.pools.values()) p.used = 0;
+    this.debris.count = this.shots.count = this.tokens.count = 0;
+    s.bits.forEach((b, i) => this.bit(this.bits[i] ?? this.newBit(), b, t));
+    for (let i = s.bits.length; i < this.bits.length; i++) this.bits[i]!.root.visible = false;
+    for (const b of s.bugs) this.bug(b);
+    this.things(s, t); this.effects(s);
+    for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) p.list[i]!.visible = false;
+    for (const i of [this.debris, this.shots, this.tokens]) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
+  }
+
+  /* ---------- Bits ---------- */
+  private newBit(): BitParts {
+    const part = (m: THREE.Material = this.matte): any => { const x = new THREE.Mesh(new THREE.BufferGeometry(), m); x.castShadow = true; x.renderOrder = 2; return x; };
+    const clear = (k: 'ico1' | 'ico3', o: THREE.MeshLambertMaterialParameters): Part => { const x = new THREE.Mesh(primitive(k), new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, ...o })); x.renderOrder = 3; return x; };
+    const p: BitParts = {
+      root: new THREE.Group(), tilt: new THREE.Group(), body: part(matte({ transparent: true })), eyes: part(), hat: part(), weapon: part(), vest: part(), crown: part(),
+      led: new THREE.Mesh(primitive('ico1'), new THREE.MeshBasicMaterial({ color: '#ff3040' })), dome: clear('ico3', { color: '#dff4ff', opacity: 0.3 }), bubble: clear('ico1', { color: '#a9ecff', emissive: '#4ab8ff', emissiveIntensity: 0.35, opacity: 0.42 }),
+      ring: new THREE.Mesh(this.ringShape, new THREE.MeshBasicMaterial({ transparent: true })),
+      // Drawn only where something else is in front: you never lose your own bit behind a house.
+      outline: new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 })),
+    };
+    p.outline.renderOrder = 1; p.led.renderOrder = 2;
+    p.tilt.add(p.body, p.eyes, p.hat, p.vest, p.crown, p.led, p.dome, p.outline); p.root.add(p.tilt, p.weapon, p.ring, p.bubble);
+    this.root.add(p.root); this.bits.push(p);
+    return p;
+  }
+
+  private bit(p: BitParts, b: BitView, t: number) {
+    const { root, tilt, body } = p, spec = BODY[b.look.shape], { hat } = b.look, ride = b.ride, visible = !b.cloak, speed = ride ? 0 : Math.hypot(b.vx, b.vy);
+    const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, speed / 120), breath = Math.sin(t * 2.4 + b.id * 1.7) * 0.018, wide = 1 + (1 - b.squash) * 0.5 - breath, color = COLORS[b.look.color] ?? COLORS[0];
+    root.visible = true; root.position.set(b.x, ride ? (ride.kind === 'moto' ? 27 : 11) : 0, b.y); root.rotation.y = Math.PI / 2 - b.a; root.scale.setScalar(24.4 * (b.scale ?? 1));
+    if (ride && ride.driver === b.id) { root.position.x -= Math.cos(b.a) * 9; root.position.z -= Math.sin(b.a) * 9; }
+    const heading = Math.atan2(b.vy, b.vx) - b.a, lean = Math.min(1, speed / 215) * 0.16;
+    tilt.position.y = 1.02 + hop * 0.32; tilt.scale.set(wide, b.squash + hop * 0.08 + breath, wide); tilt.rotation.set(Math.cos(heading) * lean - spec.lean + (ride ? 0.16 : 0), 0, Math.sin(heading) * lean);
+
+    const m = body.material, struck = b.flash > 0;
+    body.geometry = bodyModel(b.look.shape); body.castShadow = visible;
+    m.color.set(struck ? '#ffffff' : mix(color, '#ffffff', 0.16)); m.emissive.set(struck ? '#ffffff' : b.encrypt ? '#8f7df0' : color); m.emissiveIntensity = struck ? 0.7 : b.encrypt ? 0.35 : this.glow; m.opacity = visible ? 1 : 0.32;
+    p.eyes.geometry = eyesModel(b.look.eyes, b.mood ?? (ride ? 'calm' : b.hp < 35 ? 'scared' : b.traitor || (b.firing && b.tokens > 150) ? 'angry' : 'calm'));
+    p.eyes.position.set(0, spec.face[1] + 0.06, spec.face[0]); p.eyes.rotation.x = -spec.face[2]; p.eyes.scale.set(1, (t + b.id * 1.37) % 3.6 < 0.1 ? 0.12 : 1, 1);
+    p.hat.visible = visible && hat !== 'none'; if (p.hat.visible) { p.hat.geometry = hatModel(hat); p.hat.position.y = spec.top; }
+    p.dome.visible = visible && hat === 'astronaut'; p.dome.scale.set(b.look.shape === 'pill' ? 1.5 : 1.34, 1.34, 1.34); p.dome.position.y = 0.08;
+    p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : 0.62); }
+    p.vest.visible = visible && b.vest > 0; if (p.vest.visible) { p.vest.geometry = vestModel(b.vest === 2); p.vest.scale.set(spec.vest[0], 1, spec.vest[1]); }
+    p.led.visible = b.vest === 2 && Math.sin(t * (b.traitor ? 42 : 12)) > 0; p.led.scale.setScalar(0.17); p.led.position.set(0, -0.2, 1.16);
+    p.weapon.visible = visible && !(ride && ride.driver === b.id);
+    if (p.weapon.visible) {
+      const melee = b.weapon === 'knife', r = b.recoil;
+      p.weapon.geometry = weaponModel(b.weapon, b.skin); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34)); p.weapon.rotation.set(melee ? 0 : -r * 0.22, melee ? r * 1.5 - 0.15 : 0.08, 0);
+    }
+    p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
+    p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;
+    p.bubble.visible = b.shield; if (b.shield) { p.bubble.scale.setScalar(1.66 + Math.sin(t * 9) * 0.03); p.bubble.position.y = 1; p.bubble.rotation.y = t * 0.8; }
+    if (b.overclock) { const k = (t * 40) % 14; this.flat(this.ringShape, b.x, 4, b.y, 26 + k, '#ffcf5a', 0.7 - k / 22); }
+    if (b.upload > 0) {
+      const column = this.flat(this.beam, b.x, 450, b.y, 1, '#fff3c4', 0.16 + b.upload * 0.3); column.scale.set(26 + b.upload * 14, 900, 26 + b.upload * 14);
+      this.flat(this.ringShape, b.x, 4, b.y, 90 * (1 - b.upload) + 26, '#fff3c4', 0.95);
+    }
+  }
+
+  /* ---------- Bugs ---------- */
+  private bug(b: BugView) {
+    const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, b.speed / 90), pace = Math.min(1, b.speed / 90), winding = b.windup > 0, size = BUGS[b.type].radius;
+    const place = (m: Part, g: THREE.BufferGeometry, scale: number, y: number, pitch: number) => { m.geometry = g; m.material = b.flash > 0 ? this.hurt : this.matte; m.position.set(b.x, y, b.y); m.rotation.order = 'YXZ'; m.rotation.set(pitch, Math.PI / 2 - b.a, 0); m.scale.setScalar(scale); return m; };
+    const body = this.solid('bug'), g = bugModel(b.type, b.id);
+    if (b.type === 'leak') { const s = size * 1.15, w = 1 - hop * 0.12 + (winding ? 0.15 : 0); place(body, g, s, hop * 7, 0).scale.set(s * w, s * (0.95 + hop * 0.3 - (winding ? 0.3 : 0)) * b.squash, s * w); }
+    if (b.type === 'daemon') { const s = size * 0.92, y = 9 + hop * 5; place(body, g, s, y, winding ? 0.22 : Math.sin(b.phase * 2) * 0.07 * pace); for (const i of [0, 1] as const) place(this.solid('bug'), legsModel(i), s, y + 0.19 * size, Math.sin(b.phase * 2 + i * Math.PI) * 0.42 * pace); }
+    if (b.type === 'firewall') { const s = size * 1.12; place(body, g, s, hop * 4, 0); place(this.solid('bug'), armsModel(), s, size * 1.35 + hop * 4, winding ? -2.1 * Math.min(1, (0.9 - b.windup) * 2.2) : Math.sin(b.phase) * 0.25); }
+    if (b.type === 'goose') place(body, g, size * 1.05, hop * 8, winding ? 0.4 : b.chasing ? 0.12 : 0).rotation.z = Math.sin(b.phase) * 0.12 * pace;
+  }
+
+  /* ---------- Vehicles, machines, bullets and loot ---------- */
+  private things(s: SceneState, t: number) {
+    for (const v of s.vehicles) {
+      const m = this.solid('vehicle'); m.geometry = vehicleModel(v.kind); m.position.set(v.x, 0, v.y); m.rotation.order = 'YXZ'; m.rotation.set(0, Math.PI / 2 - v.a, v.driver >= 0 ? 0 : 0.1); m.scale.setScalar(1.12);
+      if (v.driver < 0) { const b = this.solid('battery', this.lit, false); b.geometry = unitBox(); b.position.set(v.x, v.kind === 'moto' ? 77 : 56, v.y); b.scale.set(34 * v.battery + 1, 5, 5); }
+    }
+    for (const m of s.machines) { const a = this.solid('machine'); a.receiveShadow = true; a.geometry = machineModel(m.kind); a.position.set(m.x, 0, m.y); const f = this.solid('front', this.lit, false); f.geometry = machineFront(m.kind); f.position.copy(a.position); }
+    for (const q of s.bullets) this.put(this.shots, q.x, 21, q.y, 5, 5, 26, q.mine ? '#fff6cf' : '#ffe08a', 0, Math.PI / 2 - q.a);
+    for (const l of s.loot) {
+      const bob = Math.sin(t * 3 + l.x) * 3;
+      if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
+      const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
+      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
+      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : '#b99bff', 0.75);
+    }
+  }
+
+  /* ---------- Effects ---------- */
+  private effects(s: SceneState) {
+    const chunk = (x: number, y: number, z: number, r: number, color: string, a = 0, b = 0) => { if (r > 0.05) this.put(this.debris, x, y, z, r, r, r, color, a, b); };
+    for (const d of s.debris) { const k = d.age / d.life, r = d.size * (1 - k); chunk(d.x, 14 + Math.sin(k * Math.PI) * 34, d.y, r, d.color, k * 9, k * 7); }
+    for (const { e, age, life, seed } of s.fx) {
+      const k = Math.min(1, age / life), o = 1 - k;
+      switch (e.k) {
+        case 'boom':
+          if (k < 0.55) chunk(e.x, 24, e.y, e.r * (0.5 + k * 1.6) * (1 - k * 1.4), k < 0.15 ? '#ffffff' : '#ffd27a', k * 3, k * 2);
+          for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + seed, d = e.r * (0.4 + k * 1.5); chunk(e.x + Math.cos(a) * d, 16 + k * 40 + (i % 3) * 8, e.y + Math.sin(a) * d, e.r * 0.42 * o, i % 2 ? '#ff9d7a' : '#fff0d0', a, k * 3); }
+          break;
+        case 'puff': chunk(e.x, 18 + k * 22, e.y, (16 + (seed % 14)) * o, '#dfe4ff', seed, k * 2); break;
+        case 'spark': case 'guard': for (let i = 0; i < 4; i++) { const a = seed + i * 1.6, d = 4 + k * 22; chunk(e.x + Math.cos(a) * d, 21 + i * 3, e.y + Math.sin(a) * d, 4 * o, e.k === 'guard' ? '#9fe8ff' : '#fff0b0'); } break;
+        case 'flash': chunk(e.x + Math.cos(e.a) * 6, 20, e.y + Math.sin(e.a) * 6, 9, '#fff2b0', seed); break;
+        case 'ring': this.flat(e.wide ? this.wideRing : this.ringShape, e.x, 5, e.y, e.r * (1 - o ** 3) + 1, e.c, o * 0.9); break;
+        case 'warn': this.flat(this.disc, e.x, 4, e.y, e.r * (0.25 + 0.75 * k), e.c, 0.42); this.flat(this.ringShape, e.x, 4.5, e.y, e.r, e.c, 0.9); break;
+        case 'slash': this.flat(this.arc, e.x, 22, e.y, 68, '#ffffff', o * 0.85).rotation.y = -e.a - (k - 0.5) * 0.9; break;
+        case 'beam': case 'hook': {
+          const len = Math.hypot(e.x2 - e.x, e.y2 - e.y) || 1, w = e.k === 'beam' ? 12 * o + 0.5 : 4, m = this.flat(primitive('box'), (e.x + e.x2) / 2, 21, (e.y + e.y2) / 2, 1, e.k === 'hook' ? '#8d7fc0' : k < 0.3 ? '#ffffff' : '#74ecff', e.k === 'hook' ? 1 : Math.min(1, o * 1.6));
+          m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - Math.atan2(e.y2 - e.y, e.x2 - e.x); if (e.k === 'hook') chunk(e.x2, 21, e.y2, 9, '#ffcf5a'); break;
+        }
+        case 'ghost': { const b = s.bits.find((q) => q.id === e.o); if (b) { const m = this.flat(bodyModel(b.look.shape), e.x, 21, e.y, 23 * (1 - k * 0.25), COLORS[b.look.color] ?? COLORS[0], o * 0.4); m.rotation.y = Math.PI / 2 - b.a; } break; }
+        default: break;
+      }
+    }
+  }
+}
+function flat(g: THREE.BufferGeometry) { g.rotateX(-Math.PI / 2); return g; }

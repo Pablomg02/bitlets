@@ -1,21 +1,25 @@
 import type { WebSocket } from 'ws';
 import {
-  PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, TICK_RATE, clamp,
+  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, TICK_RATE, clamp,
   type Bit, type ClientMessage, type InputTick, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
-import { Lens } from './view.ts';
 
 const TICKS_PER_SNAPSHOT = TICK_RATE / SNAPSHOT_RATE;
 /** Inputs waiting to be applied. More than this means a stalled or cheating client: the oldest are skipped. */
 const MAX_QUEUE = 12;
+const SPARE_INPUTS = 1;
 const SPECTATE_SECONDS = 90;
+/** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
+const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
 
 export interface Player {
   ws: WebSocket | null; bit: Bit; account: number | null; address: string;
   queue: InputTick[]; seq: number; ack: number; last: InputTick;
+  /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
+  slack: number;
   known: Set<number>; resume: string; awaySince: number | null; endedAt: number | null;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
@@ -66,7 +70,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], known: new Set(), resume: newToken(), awaySince: null, endedAt: null, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, discovered: [] };
     this.players.add(p);
     this.welcome(p); this.discover(p);
     return p;
@@ -111,7 +115,6 @@ export class Room {
         if (p.queue.length > MAX_QUEUE) p.queue.splice(0, p.queue.length - MAX_QUEUE);
         return;
       }
-      case 'ability': if (m.i === 0 || m.i === 1) sim.ability(b, m.i); return;
       case 'use': sim.use(b); return;
       case 'buy': if (typeof m.item === 'string') sim.buy(b, m.item); return;
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i); return;
@@ -149,9 +152,14 @@ export class Room {
   /* ---------- Time ---------- */
   tick() {
     for (const p of this.players) {
-      const i = p.queue.shift() ?? p.last, b = p.bit;
+      const b = p.bit, i = p.queue.shift() ?? repeat(p.last);
+      p.slack = Math.min(p.slack, p.queue.length);
+      // After a hiccup the inputs arrive in a lump and would stay late for ever: skip the ones that are never needed.
+      if (this.ticks % TICK_RATE === 0) { if (p.slack > SPARE_INPUTS) p.queue.splice(0, p.slack - SPARE_INPUTS); p.slack = p.queue.length; }
       p.last = i; p.ack = p.seq - p.queue.length;
-      b.mx = clamp(i[0], -100, 100) / 100; b.my = clamp(i[1], -100, 100) / 100; b.a = b.ride && b.ride.driver === b ? b.ride.a : i[2] / 100; b.firing = i[3] === 1;
+      b.mx = clamp(i[0], -100, 100) / 100; b.my = clamp(i[1], -100, 100) / 100; b.a = b.ride && b.ride.driver === b ? b.ride.a : i[2] / 100; b.firing = (i[3] & PRESS.fire) !== 0;
+      if (i[3] & PRESS.first) this.sim.ability(b, 0);
+      if (i[3] & PRESS.second) this.sim.ability(b, 1);
     }
     this.sim.step(1 / TICK_RATE);
     if (++this.ticks % TICKS_PER_SNAPSHOT === 0) this.broadcast();

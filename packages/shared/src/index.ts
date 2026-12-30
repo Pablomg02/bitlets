@@ -5,3 +5,4 @@ export * from './movement.ts';
 export * from './protocol.ts';
 export * from './world.ts';
 export * from './sim/index.ts';
+export * from './view.ts';

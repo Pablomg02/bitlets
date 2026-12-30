@@ -1,9 +1,9 @@
-import {
-  ABILITY_IDS, BUGS, FLAG, PATCH_IDS, VIEW_RADIUS, WEAPON_IDS, WEAPON_SKINS,
-  type Bit, type BitInfo, type BitRow, type BugId, type BugRow, type FxEvent, type LootRow, type Self, type ServerMessage, type Sim, type VehicleRow,
-} from '@bitlets/shared';
+import { ABILITY_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
+import { FLAG, VIEW_RADIUS, type BitInfo, type BitRow, type BugRow, type FxEvent, type LootRow, type Self, type ServerMessage, type VehicleRow } from './protocol.ts';
+import type { Sim } from './sim/sim.ts';
+import type { Bit } from './sim/types.ts';
 
-const BUG_IDS = Object.keys(BUGS) as BugId[];
+export const BUG_IDS = Object.keys(BUGS) as BugId[];
 const cents = (a: number) => Math.round(a * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (b.cloak > 0 ? FLAG.cloak : 0) | (b.vest === 1 ? FLAG.vest : 0) | (b.vest === 2 ? FLAG.bomb : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
@@ -20,7 +20,8 @@ export function selfOf(sim: Sim, b: Bit): Self {
     x: round2(b.x), y: round2(b.y), vx: round2(b.vx), vy: round2(b.vy), kx: round2(b.kx), ky: round2(b.ky), hp: Math.max(0, Math.ceil(b.hp)), tokens: Math.floor(b.tokens + 0.001),
     weapon: b.weapon.id, skin: b.weapon.skin, abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest,
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null,
-    overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), team: sim.allies(b).length, use: sim.hint(b),
+    overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)),
+    dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length, use: sim.hint(b),
   };
 }
 
@@ -48,7 +49,7 @@ export class Lens {
     const fresh = seen.filter(({ b }) => !known.has(b.id)).map(({ b }) => infoOf(b));
     for (const i of fresh) known.add(i.id);
     const bugs: BugRow[] = sim.bugs.filter((m) => !m.gone && inView(m)).map((m) => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / BUGS[m.type].hp) * 1000), cents(Math.max(0, m.windup)), m.target ? 1 : 0]);
-    const vehicles: VehicleRow[] = sim.vehicles.filter(inView).map((v) => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1]);
+    const vehicles: VehicleRow[] = sim.vehicles.filter(inView).map((v) => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1, VEHICLE_IDS.indexOf(v.kind)]);
     const loot: LootRow[] = sim.loot.filter(inView).map((l) => {
       const x = Math.round(l.x), y = Math.round(l.y);
       if (l.kind === 'token') return [l.id, 0, x, y, l.value, 0];

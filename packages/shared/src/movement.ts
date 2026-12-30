@@ -1,10 +1,12 @@
 /** Movement shared by the server and by the client's prediction of its own bit. Keep it free of anything the client cannot know. */
 import { VEHICLES, WEAPONS, PATCHES, type VehicleId, type WeaponId } from './content.ts';
 import { angleTo, clamp, lerp } from './math.ts';
-import { onRoad, type World } from './world.ts';
+import { METRE, onRoad, type World } from './world.ts';
 
 export const BIT_RADIUS = 20;
 const WALK = 200;
+export const DASH = { seconds: 0.17, speed: 1150 } as const;
+const BLINK = 5 * METRE;
 
 export interface Mover { x: number; y: number; vx: number; vy: number; kx: number; ky: number }
 export interface Drivable { kind: VehicleId; x: number; y: number; a: number; battery: number; speed: number }
@@ -24,6 +26,20 @@ export function walk(world: World, m: Mover, mx: number, my: number, speed: numb
   m.vx = lerp(m.vx, mx * k * s, q); m.vy = lerp(m.vy, my * k * s, q);
   slide(world, m, m.vx + m.kx, m.vy + m.ky, BIT_RADIUS, dt);
   decayPush(m, dt);
+}
+
+/** Where a dash goes: the way the bit is walking, or where it aims when standing still. */
+export function dashDirection(mx: number, my: number, a: number): [number, number] {
+  const m = Math.hypot(mx, my);
+  return m > 0.1 ? [mx / m, my / m] : [Math.cos(a), Math.sin(a)];
+}
+/** Teleports as far as there is room to stand. Returns false when it cannot move at all. */
+export function blink(world: World, m: { x: number; y: number }, a: number): boolean {
+  let d = BLINK;
+  while (d > 0 && !world.free(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, BIT_RADIUS)) d -= 8;
+  if (d <= 0) return false;
+  m.x += Math.cos(a) * d; m.y += Math.sin(a) * d;
+  return true;
 }
 
 export function drive(world: World, v: Drivable, m: Mover, mx: number, my: number, dt: number) {

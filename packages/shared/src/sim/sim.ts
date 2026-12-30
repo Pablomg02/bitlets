@@ -4,7 +4,7 @@ import {
 } from '../content.ts';
 import { MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
 import { Rng, TAU, angleTo, clamp } from '../math.ts';
-import { BIT_RADIUS, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
+import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import type { FxEvent, UseHint } from '../protocol.ts';
 import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
 import { botName, newBrain, think } from './bots.ts';
@@ -155,7 +155,7 @@ export class Sim {
     if (target.kind === 'bug') {
       target.hp -= damage;
       if (from) { target.target = from; target.chase = Math.max(target.chase, 3); this.events.hit(from, from.weapon.id, damage); }
-      this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), me: 0 });
+      this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), o: from?.id ?? -1, v: target.id });
       if (target.hp <= 0) this.deleteBug(target, from);
       return;
     }
@@ -168,7 +168,7 @@ export class Sim {
     if (target.upload) { target.upload = null; this.events.notice(target, 'upload_hit'); }
     if (target.brain) { target.brain.foe = by; target.brain.foeFor = 5; }
     if (from) this.events.hit(from, from.weapon.id, damage);
-    this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), me: 1 });
+    this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), o: from?.id ?? -1, v: target.id });
     if (target.ride && damage > 9) { const { vx, vy } = target; this.dismount(target); target.kx = vx * 1.2; target.ky = vy * 1.2; }
     if (target.hp <= 0) this.deleteBit(target, from ? { kind: 'bit', bit: from, weapon: from.weapon.id } : { kind: 'bug', bug: (by as Bug).type });
   }
@@ -345,7 +345,7 @@ export class Sim {
     b.fireWait = w.cooldown; b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
     this.events.shot(b, b.weapon.id);
     if (w.kind === 'melee') {
-      this.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a });
+      this.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a, o: b.id });
       for (const o of this.targets(b, w.range + 60)) {
         if (Math.hypot(o.x - b.x, o.y - b.y) >= w.range + o.r || Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) > 0.95) continue;
         this.hurt(o, w.damage, b); if (o.r < 40) { o.kx += ca * 150; o.ky += sa * 150; }
@@ -370,12 +370,10 @@ export class Sim {
     const id = b.abilities[i], ca = Math.cos(b.a), sa = Math.sin(b.a), color = COLORS[b.look.color] ?? COLORS[0];
     b.cooldowns[i] = ABILITIES[id].cooldown; b.lastAbility = { id, at: this.time };
     this.events.ability(b, id);
-    if (id === 'dash') { const m = Math.hypot(b.mx, b.my); b.dash = 0.17; b.dashX = m > 0.1 ? b.mx / m : ca; b.dashY = m > 0.1 ? b.my / m : sa; }
+    if (id === 'dash') { b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.mx, b.my, b.a); }
     if (id === 'blink') {
-      let d = 5 * METRE;
-      while (d > 0 && !this.world.free(b.x + ca * d, b.y + sa * d, b.r)) d -= 8;
       this.ring(b.x, b.y, 46, color); this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id });
-      if (d > 0) { b.x += ca * d; b.y += sa * d; }
+      blink(this.world, b, b.a);
       this.ring(b.x, b.y, 60, '#ffffff');
     }
     if (id === 'shield') b.shield = 1.6;
@@ -425,7 +423,7 @@ export class Sim {
     }
     const x = b.x, y = b.y;
     if (b.pull && (b.pull.left -= dt) > 0 && Math.hypot(b.pull.by.x - b.x, b.pull.by.y - b.y) > 54) this.reel(b, dt);
-    else if (b.dash > 0) { b.pull = null; b.dash -= dt; slide(this.world, b, b.dashX * 1150, b.dashY * 1150, b.r, dt); if (Math.floor((b.dash + dt) / 0.03) !== Math.floor(b.dash / 0.03)) this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id }); }
+    else if (b.dash > 0) { b.pull = null; b.dash -= dt; slide(this.world, b, b.dashX * DASH.speed, b.dashY * DASH.speed, b.r, dt); if (Math.floor((b.dash + dt) / 0.03) !== Math.floor(b.dash / 0.03)) this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id }); }
     else if (b.ride) { b.pull = null; this.stepRide(b, b.ride, dt); if (b.gone) return; }
     else { b.pull = null; walk(this.world, b, b.mx, b.my, walkSpeed(b.weapon.id, b.overclock > 0), dt); }
     b.life.metres += b.ride ? Math.hypot(b.x - x, b.y - y) / METRE : 0;
