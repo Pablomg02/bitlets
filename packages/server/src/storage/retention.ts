@@ -7,6 +7,8 @@ import { transaction } from './database.ts';
 import { emptyWal, rewrite } from './file.ts';
 
 const MINUTE = 60_000, DAY = 1440 * MINUTE;
+/** Days without this job after which something was wrong, and days that unused accounts are left alone then. */
+const MISSED_DAYS = 7, GRACE_DAYS = 30;
 /** Work at a time and rest until the next. The rest is longer than a step of the matches, so no step has to wait for two of these. */
 const SLICE_MS = 3, REST_MS = 20;
 /** Rows of each kind deleted between looks at the clock. */
@@ -73,7 +75,7 @@ export class Retention {
     return this.inTurn(async () => {
       // Moving the changes to the main file waits for the disk, so meanwhile that is for the other thread too.
       this.db.exec('PRAGMA wal_autocheckpoint = 0');
-      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); await this.forgetUnused(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
+      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); if (this.mayForgetAccounts()) await this.forgetUnused(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
       if (this.stopped) return;
       await this.around.forgetTelemetry();
       // Also when it was a player who deleted something, or another program. If nothing has changed there is nothing to clean.
@@ -100,6 +102,18 @@ export class Retention {
     }
   }
   private countChanges() { return (this.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n; }
+
+  /**
+   * Whether accounts may go today. If this job has not run for days, either the server was stopped, and nobody could come back in that time, or the clock has jumped, and
+   * one that is years ahead would delete everybody. So the owners get a month, and the host time to read the warning. A database that has never seen this job, or a
+   * backup that has been restored, waits too.
+   */
+  private mayForgetAccounts(): boolean {
+    const now = this.around.now(), { at, wait } = this.db.prepare('SELECT at, wait FROM retention_job').get() as { at: number; wait: number }, missed = Math.abs(now - at) > MISSED_DAYS * DAY && !!this.db.prepare('SELECT 1 FROM accounts LIMIT 1').get();
+    const until = missed ? now + GRACE_DAYS * DAY : wait; this.db.prepare('UPDATE retention_job SET at = ?, wait = ?').run(now, until);
+    if (missed && at) console.warn(`The server was stopped from ${new Date(at).toISOString().slice(0, 10)} to ${new Date(now).toISOString().slice(0, 10)}, or its clock has moved. No unused account is deleted until ${new Date(until).toISOString().slice(0, 10)}, so people can come back. If those dates look wrong, put the clock right`);
+    return now >= until;
+  }
 
   /** The name goes with the account, and anyone can take it from then on. Keeping it from others would mean keeping it. */
   private async forgetUnused() {

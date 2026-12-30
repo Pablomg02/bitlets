@@ -41,6 +41,8 @@ const call = async (method: string, path: string, body?: object, cookie = '') =>
 const signUp = async (name = `someone_${++people}`) => { const r = await call('POST', '/api/signup', { name, password: PASSWORD }); assert.equal(r.status, 200, JSON.stringify(r.body)); return { name, cookie: r.cookie, recovery: r.body.recovery as string, id: server.accounts.session(r.cookie.split('=')[1]!)!.account }; };
 const login = (name: string, more: object = {}) => call('POST', '/api/login', { name, password: PASSWORD, ...more });
 const has = (id: number) => server.accounts.nameOf(id) !== null;
+/** The job, as on a server that has done it every day until now. */
+const daily = (s = server, at = dir) => { outside(at, (db) => db.prepare('UPDATE retention_job SET at = ?, wait = 0').run(time - DAY)); return s.retention.run(); };
 /** Opens a match and waits until the server lets it in. */
 const play = async (cookie: string) => {
   const ws = new WebSocket(`ws://localhost:${server.port}/ws`, { headers: { cookie } }), closed = new Promise<number>((ok) => ws.on('close', ok)); await new Promise((ok) => ws.once('open', ok));
@@ -58,11 +60,13 @@ const protect = async ({ cookie, id }: { cookie: string; id: number }) => {
 const alone = (t: TestContext, many: number, more: Partial<Surroundings> = {}, used = time - 1000 * DAY) => {
   const at = mkdtempSync(join(dir, 'alone-')), db = openDatabase(at), accounts = new Accounts(db, () => time, null, passwords), ids: number[] = [];
   const add = db.prepare("INSERT INTO accounts (name, password, recovery, created, look, last_match, used) VALUES (?, '', '', 0, '{}', 0, ?)"); for (let i = 0; i < many; i++) ids.push(Number(add.run(`account_${i}`, used).lastInsertRowid));
+  /** As if it had done it yesterday. */
+  const ran = () => { db.prepare('UPDATE retention_job SET at = ?').run(time - DAY); }; ran();
   const job = new Retention(db, accounts, {
     now: () => time, days: 730, isBusy: () => false, isQuiet: () => true, disconnect: () => {}, forgetTelemetry: async () => {}, file: join(at, 'bitlets.sqlite'), emptier: new URL('../src/storage/empty-wal.ts', import.meta.url), ...more,
   });
   t.after(async () => { await job.stop(); if (db.isOpen) db.close(); });
-  return { at, db, accounts, job, ids, left: () => (db.prepare('SELECT id FROM accounts ORDER BY id').all() as { id: number }[]).map((a) => a.id) };
+  return { at, db, accounts, job, ids, ran, left: () => (db.prepare('SELECT id FROM accounts ORDER BY id').all() as { id: number }[]).map((a) => a.id) };
 };
 /** Longer than a slice, so the job rests right after it. */
 const spend = (ms = 4) => { for (const end = performance.now() + ms; performance.now() < end; ); };
@@ -72,44 +76,58 @@ test('an account goes after two years without use, with everything about it and 
   const a = await signUp('forgotten'), old = a.name; server.accounts.refund(a.id, 5_000_000); await protect(a);
   outside(dir, (db) => { db.prepare('INSERT INTO reserved_names VALUES (?, ?, ?)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(a.id, 'raygun', 'mint', time + 9999 * DAY); });
   const ranking = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await ranking()).includes(old));
-  time += 730 * DAY - 1; await server.retention.run(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
-  time += 1; await server.retention.run(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
-  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
+  time += 730 * DAY - 1; await daily(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
+  time += 1; await daily(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
+  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
   assert.equal((await login(old)).status, 401); assert.ok((await signUp(old)).id > a.id, 'the name is free, and the number is not used again'); await signUp('before_that');
 });
 
 test('signing in, playing and coming back with an open session keep an account', async () => {
   const [signed, played, back, gone] = [await signUp(), await signUp(), await signUp(), await signUp()]; time += 40 * DAY;
   assert.equal((await login(signed.name)).status, 200); const m = await play(played.cookie); await m.leave(); assert.equal((await call('GET', '/api/me', undefined, back.cookie)).body.name, back.name);
-  time += 700 * DAY; await server.retention.run(); assert.deepEqual([signed, played, back, gone].map((p) => has(p.id)), [true, true, true, false]);
-  time += 30 * DAY; await server.retention.run(); assert.ok(![signed, played, back].some((p) => has(p.id)));
+  time += 700 * DAY; await daily(); assert.deepEqual([signed, played, back, gone].map((p) => has(p.id)), [true, true, true, false]);
+  time += 30 * DAY; await daily(); assert.ok(![signed, played, back].some((p) => has(p.id)));
 });
 
 test('nobody loses the account during a match, not even while the connection is down', async () => {
   const a = await signUp(), b = await signUp(), c = await signUp(), m = await play(a.cookie), n = await play(b.cookie); n.ws.terminate(); await n.closed;
   // Straight in the database: in a match this long the session would end first.
-  outside(dir, (db) => db.prepare('UPDATE accounts SET used = 0 WHERE id IN (?, ?, ?)').run(a.id, b.id, c.id)); await server.retention.run(); assert.deepEqual([a, b, c].map((p) => has(p.id)), [true, true, false]);
+  outside(dir, (db) => db.prepare('UPDATE accounts SET used = 0 WHERE id IN (?, ?, ?)').run(a.id, b.id, c.id)); await daily(); assert.deepEqual([a, b, c].map((p) => has(p.id)), [true, true, false]);
   // The end of the match counts as using the account.
-  await m.leave(); await server.retention.run(); assert.ok(has(a.id)); time += 730 * DAY; await server.retention.run(); assert.ok(!has(a.id));
+  await m.leave(); await daily(); assert.ok(has(a.id)); time += 730 * DAY; await daily(); assert.ok(!has(a.id));
 });
 
 test('someone who has typed the password or asked to end two-step verification is on the way in', async () => {
   const typing = await signUp(), waiting = await signUp(), late = await signUp(), code = await protect(typing); await protect(waiting); await protect(late); time += 725 * DAY;
   const ask = (p: typeof waiting) => server.accounts.endTwoFactor(p.name, PASSWORD, p.recovery, browser); assert.ok(typeof (await ask(waiting)) === 'object');
-  time += 5 * DAY; const { ticket } = (await login(typing.name)).body; assert.ok(ticket); await server.retention.run(); assert.deepEqual([typing, waiting, late].map((p) => has(p.id)), [true, true, false]);
+  time += 5 * DAY; const { ticket } = (await login(typing.name)).body; assert.ok(ticket); await daily(); assert.deepEqual([typing, waiting, late].map((p) => has(p.id)), [true, true, false]);
   assert.equal((await call('POST', '/api/login/code', { ticket, code: code() })).status, 200); time += 3 * DAY; assert.ok('token' in ((await ask(waiting)) as object), 'the wait was over');
   // Neither lasts for ever.
-  const again = await signUp(); await protect(again); time += 729 * DAY; await login(again.name); await ask(again); time += 31 * DAY; await server.retention.run(); assert.ok(!has(again.id));
+  const again = await signUp(); await protect(again); time += 729 * DAY; await login(again.name); await ask(again); time += 31 * DAY; await daily(); assert.ok(!has(again.id));
 });
 
+test('after days without the job, unused accounts get a month: the server was stopped, or the clock is wrong', async (t) => {
+  const s = alone(t, 2, {}, time), warned: string[] = [], pass = async () => { await s.job.run(); return s.left().length; }; t.mock.method(console, 'warn', (m: string) => warned.push(m));
+  // Two years go by and the server only comes back at the end.
+  const from = time; time += 731 * DAY; assert.equal(await pass(), 2); assert.equal(warned.length, 1); assert.match(warned[0]!, /was stopped from .* or its clock has moved/);
+  time += 29 * DAY; s.ran(); assert.equal(await pass(), 2); assert.equal(warned.length, 1, 'it says it once'); time += DAY; assert.equal(await pass(), 0); assert.ok(time > from);
+  // A clock that jumps years ahead, and is put right days later.
+  const w = alone(t, 1, {}, time), day = time; w.ran(); time += 3000 * DAY; await w.job.run(); time += DAY; await w.job.run(); assert.equal(w.left().length, 1); time = day + 2 * DAY; await w.job.run(); assert.equal(w.left().length, 1); assert.equal(warned.length, 3);
+  // And then all is as before: the month counts from when it was put right, not from the wrong date.
+  time += 730 * DAY; w.ran(); await w.job.run(); assert.equal(w.left().length, 0);
+  // Six days are nothing: a computer that is off at weekends does not keep everybody for ever.
+  const q = alone(t, 1); q.db.prepare('UPDATE retention_job SET at = ?').run(time - 6 * DAY); await q.job.run(); assert.equal(q.left().length, 0);
+  // A database that has never seen the job, such as one from before, waits too, and there is nothing to warn about.
+  const n = alone(t, 1); n.db.prepare('UPDATE retention_job SET at = 0').run(); await n.job.run(); assert.equal(n.left().length, 1); assert.equal(warned.length, 3);
+});
 test('someone who signs in while the job is going keeps the account', async (t) => {
   let entered: Promise<unknown> | null = null; const s = alone(t, 0, { isBusy: () => { entered ??= s.accounts.signIn('second', PASSWORD, browser); spend(); return false; } });
-  for (const name of ['first', 'second', 'third']) assert.ok(typeof (await s.accounts.signUp(name, PASSWORD, {}, browser)) === 'object'); time += 731 * DAY;
+  for (const name of ['first', 'second', 'third']) assert.ok(typeof (await s.accounts.signUp(name, PASSWORD, {}, browser)) === 'object'); time += 731 * DAY; s.ran();
   await s.job.run(); assert.ok(typeof (await entered) === 'object'); assert.deepEqual(s.left(), [2]);
 });
 
 test('an account that goes while its password is being checked lets nobody in', async () => {
-  const a = await signUp(); time += 731 * DAY; passwords.delay = 150; const entering = login(a.name); await new Promise((ok) => setTimeout(ok, 50)); await server.retention.run();
+  const a = await signUp(); time += 731 * DAY; passwords.delay = 150; const entering = login(a.name); await new Promise((ok) => setTimeout(ok, 50)); await daily();
   const r = await entering; assert.equal(r.status, 401); assert.equal(r.body.error, 'wrong'); assert.equal(rows('SELECT count(*) AS n FROM sessions WHERE account = ?', a.id)[0]!.n, 0);
 });
 
@@ -118,8 +136,8 @@ test('a shorter period is only for the ones that use the account from then on, a
   const up = async (s: RunningServer, name: string) => { const r = await s.accounts.signUp(name, PASSWORD, {}, browser); assert.ok(typeof r === 'object'); return r.account; }, left = (s: RunningServer, ...ids: number[]) => ids.map((id) => s.accounts.nameOf(id) !== null);
   let s = await another(t, at); const told730 = await up(s, 'told_730'), returned = await up(s, 'returned'); assert.equal(await sent(s), 730); await s.close(); time += DAY;
   s = await another(t, at, { INACTIVE_ACCOUNT_DAYS: '90' }); assert.equal(await sent(s), 90); assert.match(said.mock.calls.map((c) => String(c.arguments[0])).join('\n'), /after 90 days without use. It was 730/); await s.accounts.signIn('returned', PASSWORD, browser); const told90 = await up(s, 'told_90');
-  time += 90 * DAY - 1; await s.retention.run(); assert.deepEqual(left(s, told730, returned, told90), [true, true, true]); time += 1; await s.retention.run(); assert.deepEqual(left(s, told730, returned, told90), [true, false, false]);
-  const mistaken = await up(s, 'mistaken'); await s.close(); time += DAY; s = await another(t, at); time += 200 * DAY; await s.retention.run(); assert.deepEqual(left(s, told730, mistaken), [true, true], 'the longest of the two'); time += 730 * DAY; await s.retention.run(); assert.deepEqual(left(s, told730, mistaken), [false, false]);
+  time += 90 * DAY - 1; await daily(s, at); assert.deepEqual(left(s, told730, returned, told90), [true, true, true]); time += 1; await daily(s, at); assert.deepEqual(left(s, told730, returned, told90), [true, false, false]);
+  const mistaken = await up(s, 'mistaken'); await s.close(); time += DAY; s = await another(t, at); time += 200 * DAY; await daily(s, at); assert.deepEqual(left(s, told730, mistaken), [true, true], 'the longest of the two'); time += 730 * DAY; await daily(s, at); assert.deepEqual(left(s, told730, mistaken), [false, false]);
 });
 
 /* ---------- Everything else with an end ---------- */
@@ -135,20 +153,20 @@ test('whatever has expired goes, and nothing before its time', async () => {
     db.prepare('UPDATE two_factor SET ending = ? WHERE account = ?').run(time - ENDS['two_factor.ending']! + late, id); db.prepare("INSERT OR REPLACE INTO notices (account, kind, at) VALUES (?, 'end_requested', ?)").run(id, time - 700 * DAY);
   } });
   const count = (id: number) => ['(SELECT expires, CAST(haul AS INTEGER) AS account FROM claims) WHERE expires <', 'sessions WHERE expires <', 'reserved_names WHERE until <', 'previous_recovery WHERE until <', 'protected WHERE until <', 'two_factor WHERE ending <'].map((t) => rows(`SELECT count(*) AS n FROM ${t} ? AND account = ?`, time + 2, id)[0]!.n);
-  assert.deepEqual(count(a.id), [35, 35, 35, 35, 35, 1]); await server.retention.run(); assert.deepEqual(count(a.id), [0, 0, 0, 0, 0, 0]); assert.deepEqual(count(b.id), [35, 35, 35, 35, 35, 1]);
+  assert.deepEqual(count(a.id), [35, 35, 35, 35, 35, 1]); await daily(); assert.deepEqual(count(a.id), [0, 0, 0, 0, 0, 0]); assert.deepEqual(count(b.id), [35, 35, 35, 35, 35, 1]);
   assert.ok(has(a.id) && server.accounts.profile(a.id)!.twoFactor, 'the account and its second step stay'); assert.ok(server.accounts.profile(a.id)!.notice, 'a notice waits for its owner however long it takes');
-  time += 1; await server.retention.run(); assert.deepEqual(count(b.id), [0, 0, 0, 0, 0, 0]);
+  time += 1; await daily(); assert.deepEqual(count(b.id), [0, 0, 0, 0, 0, 0]);
 });
 
 test('a session forgotten during a match ends it, as signing out does', async () => {
-  const a = await signUp(), m = await play(a.cookie); time += 60 * DAY; await server.retention.run(); assert.ok(server.rooms.playing(a.id), 'there is a day to finish'); time += DAY; await server.retention.run();
+  const a = await signUp(), m = await play(a.cookie); time += 60 * DAY; await daily(); assert.ok(server.rooms.playing(a.id), 'there is a day to finish'); time += DAY; await daily();
   assert.ok(!server.rooms.playing(a.id)); assert.equal(await m.closed, 4000); assert.equal(server.accounts.profile(a.id)!.totals.matches, 1, 'and it is written down');
 });
 
 test('telemetry is kept for as many days as the host says', async (t) => {
-  const day = (n: number) => new Date(time - n * DAY).toISOString().slice(0, 10), at = join(dir, 'days'), s = await another(t, at, { TELEMETRY_DAYS: '60' }); await s.retention.run();
+  const day = (n: number) => new Date(time - n * DAY).toISOString().slice(0, 10), at = join(dir, 'days'), s = await another(t, at, { TELEMETRY_DAYS: '60' }); await daily(s, at);
   const db = new DatabaseSync(join(at, 'telemetry.sqlite')); t.after(() => { if (db.isOpen) db.close(); }); for (const n of [0, 59, 60, 61, 400]) { db.prepare("INSERT INTO t_flow VALUES (?, 1, 'bug', 5)").run(day(n)); db.prepare("INSERT INTO t_zone VALUES (?, 1, 'beach', 0, 5, 0, 0)").run(day(n)); }
-  await s.retention.run(); for (const t of ['t_flow', 't_zone']) assert.deepEqual(db.prepare(`SELECT day FROM ${t} ORDER BY day DESC`).all().map((r) => r.day), [day(0), day(59), day(60)]);
+  await daily(s, at); for (const t of ['t_flow', 't_zone']) assert.deepEqual(db.prepare(`SELECT day FROM ${t} ORDER BY day DESC`).all().map((r) => r.day), [day(0), day(59), day(60)]);
 });
 
 /* ---------- Small steps ---------- */
@@ -218,7 +236,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; PRAGMA user_version = 3"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; PRAGMA user_version = 3"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

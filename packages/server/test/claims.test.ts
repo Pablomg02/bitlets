@@ -125,9 +125,9 @@ test('nothing is kept when there is nobody to give it to or nothing to give', as
 
 test('a database from version 2 keeps everything', async () => {
   const a = await signUp(); server!.accounts.record(1, { life: { seconds: 60, kills: 3, brought: 0, metres: 100, pacts: 1, sold: 0, bugs: { daemon: 2 }, weapons: { raygun: { seconds: 60, kills: 3, deaths: 1 } }, held: new Set(['raygun:mint']) }, ending: 'uploaded', tokens: 90 }); await stop();
-  const tables = () => Object.fromEntries(rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('claims', 'inactive_periods')").map((t) => [t.name, rows(`SELECT * FROM ${t.name}`)])), old = new DatabaseSync(join(dir, 'bitlets.sqlite'));
+  const tables = () => Object.fromEntries(rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('claims', 'inactive_periods', 'retention_job')").map((t) => [t.name, rows(`SELECT * FROM ${t.name}`)])), old = new DatabaseSync(join(dir, 'bitlets.sqlite'));
   // Version 3 only added this table. The rest is from version 4.
-  old.exec('DROP TABLE claims; DROP TABLE inactive_periods; DROP INDEX reserved_names_by_end; DROP INDEX previous_recovery_by_end; DROP INDEX protected_by_end; DROP INDEX two_factor_by_request; PRAGMA user_version = 2'); old.close(); const before = tables(); assert.ok(before.accounts!.length && before.sessions!.length && before.weapon_stats!.length && before.totals!.length && before.collection!.length);
+  old.exec('DROP TABLE claims; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP INDEX reserved_names_by_end; DROP INDEX previous_recovery_by_end; DROP INDEX protected_by_end; DROP INDEX two_factor_by_request; PRAGMA user_version = 2'); old.close(); const before = tables(); assert.ok(before.accounts!.length && before.sessions!.length && before.weapon_stats!.length && before.totals!.length && before.collection!.length);
   openDatabase(dir).close(); assert.deepEqual(tables(), before); assert.equal(rows('PRAGMA user_version')[0]!.user_version, 4); await start();
   const me = await (await fetch(`http://localhost:${server!.port}/api/me`, { headers: { cookie: a.cookie } })).json() as any; assert.deepEqual([me.tokens, me.totals.kills], [90, 3]);
 });

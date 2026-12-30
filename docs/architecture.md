@@ -46,7 +46,7 @@ not what is in them.
 
 | What | Until |
 |---|---|
-| Accounts, with everything about them | `INACTIVE_ACCOUNT_DAYS` without signing in, playing or coming back with an open session |
+| Accounts, with everything about them | `INACTIVE_ACCOUNT_DAYS` without signing in, playing or coming back with an open session. A month more if the server has been stopped for over a week |
 | Sessions | A day after they expire, so that someone who is playing can finish and still close them |
 | Previous names, previous recovery codes, protected weapons | They expire |
 | Requests to end two-step verification | 30 days |
@@ -64,7 +64,10 @@ expired stops counting at that moment, and its row goes the next time.
 - **A shorter period does not break a promise.** There is no email to warn anyone. So an account that was last used when the server said a
   longer period keeps that one, and the new one counts from the next time it is used. If you type the wrong number, nothing is
   lost for 90 days at least: put the right one back. The database notes every change in `inactive_periods`.
-- **It trusts the clock of the computer.** One that is years ahead would delete everybody.
+- **Time when nobody could come back does not count against them.** If the job has not run for a week, because the server was stopped or a
+  backup was restored, unused accounts are left alone for 30 days more. The same happens when the clock of the computer jumps: one that is
+  years ahead would delete everybody, so there is a month, and a warning in the log, to put it right. Everything else in the table trusts the
+  clock.
 
 #### What stays on the disk
 

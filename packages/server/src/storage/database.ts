@@ -55,7 +55,10 @@ const MIGRATIONS = [
    CREATE INDEX protected_by_end ON protected (until);
    CREATE INDEX two_factor_by_request ON two_factor (ending) WHERE ending IS NOT NULL;
    CREATE TABLE inactive_periods (since INTEGER PRIMARY KEY, days INTEGER NOT NULL) STRICT;
-   INSERT INTO inactive_periods VALUES (0, 730);`,
+   INSERT INTO inactive_periods VALUES (0, 730);
+   -- When the job last ran, and until when it leaves unused accounts alone. Only one row.
+   CREATE TABLE retention_job (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL, wait INTEGER NOT NULL) STRICT;
+   INSERT INTO retention_job VALUES (1, 0, 0);`,
 ];
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;
