@@ -26,7 +26,7 @@ ${rows([
     ['Tu dirección IP', 'Para frenar a quien prueba contraseñas o satura el servidor. Solo en memoria, mientras juegas y <b>una hora</b> más como mucho.'],
     ['Las partidas', 'En la memoria mientras duran; nadie las graba. Lo que subas sin cuenta te espera <b>15 minutos</b>, sin tu nombre, por si creas una.'],
     ['Contadores', `Totales de cada día sin nombres, para equilibrar el juego: qué armas se usan, por dónde va la gente. Si un día juega una sola persona, son los suyos. Se guardan <b>${f.telemetry}</b>.`],
-    ['Copias de seguridad', f.noBackups ? 'No hay: si el servidor se estropea, las cuentas se pierden.' : `De las cuentas, por si algo se rompe. Lo que borras sigue en ellas ${f.backups ? `<b>${f.backups}</b>` : 'un tiempo que quien lleva el servidor no ha dicho'}.`],
+    ['Copias de seguridad', f.noBackups ? 'No hay: si el servidor se estropea, las cuentas se pierden.' : `De las cuentas, por si algo se rompe. Lo que borras sigue en ellas ${f.backups ? `<b>${f.backups}</b>` : 'un tiempo que quien lleva el servidor no ha dicho'}. El número de tu cuenta, sin tu nombre, se queda hasta que ninguna la tenga, para que no vuelva con ellas.`],
     ['Registros', f.noLogs ? 'Ninguno guarda tu dirección IP.' : `El programa que recibe las conexiones puede anotar tu dirección IP para encontrar fallos. ${f.logs ? `Se guardan <b>${f.logs}</b>` : 'Quien lleva el servidor no ha dicho cuánto tiempo'}.`],
   ])}
 ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda algo más, tiene que decírtelo quien lo lleva.</p>' : ''}

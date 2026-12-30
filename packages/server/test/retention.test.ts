@@ -63,7 +63,7 @@ const alone = (t: TestContext, many: number, more: Partial<Surroundings> = {}, u
   /** As if it had done it yesterday. */
   const ran = () => { db.prepare('UPDATE retention_job SET at = ?').run(time - DAY); }; ran();
   const job = new Retention(db, accounts, {
-    now: () => time, days: 730, isBusy: () => false, isQuiet: () => true, disconnect: () => {}, forgetTelemetry: async () => {}, file: join(at, 'bitlets.sqlite'), emptier: new URL('../src/storage/empty-wal.ts', import.meta.url), ...more,
+    now: () => time, days: 730, backupDays: 14, isBusy: () => false, isQuiet: () => true, disconnect: () => {}, forgetTelemetry: async () => {}, file: join(at, 'bitlets.sqlite'), emptier: new URL('../src/storage/empty-wal.ts', import.meta.url), ...more,
   });
   t.after(async () => { await job.stop(); if (db.isOpen) db.close(); });
   return { at, db, accounts, job, ids, ran, left: () => (db.prepare('SELECT id FROM accounts ORDER BY id').all() as { id: number }[]).map((a) => a.id) };
@@ -78,7 +78,7 @@ test('an account goes after two years without use, with everything about it and 
   const ranking = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await ranking()).includes(old));
   time += 730 * DAY - 1; await daily(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
   time += 1; await daily(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
-  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
+  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job', 'deleted_accounts'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
   assert.equal((await login(old)).status, 401); assert.ok((await signUp(old)).id > a.id, 'the name is free, and the number is not used again'); await signUp('before_that');
 });
 
@@ -239,7 +239,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE deleted_accounts; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 
@@ -252,6 +252,26 @@ test('only whoever runs the server can read its files', { skip: process.platform
     mkdirSync(old, { mode: 0o755 }); const db = new DatabaseSync(join(old, 'bitlets.sqlite')); db.exec('PRAGMA journal_mode = WAL; CREATE TABLE x (y)'); writeFileSync(join(old, 'telemetry.sqlite'), ''); writeFileSync(join(old, 'mine.txt'), ''); assert.equal(modes(old)['bitlets.sqlite-wal'], '644');
     db.exec('DROP TABLE x'); const b = await another(t, old); await b.retention.run(); assert.deepEqual(modes(old), { ...all, 'mine.txt': '644' }); assert.equal(mode(old), '755', 'the folder may have other uses'); db.close();
   } finally { process.umask(umask); }
+});
+
+/* ---------- What backups leave ---------- */
+test('the number of a deleted account goes with the last backup that has the account', async (t) => {
+  const today = Math.floor(time / DAY), left = async (backupDays: number | null, copied: number | null, deleted: number[], now = time) => {
+    const s = alone(t, 0, { backupDays, now: () => now }); s.db.prepare('UPDATE retention_job SET copied = ?').run(copied); for (const d of deleted) s.db.prepare('INSERT INTO deleted_accounts VALUES (?, ?)').run(1000 + d, today - d); await s.job.run();
+    return s.db.prepare('SELECT id FROM deleted_accounts ORDER BY id').all().map((r) => Number(r.id) - 1000);
+  };
+  // One made just before midnight has the account, and lasts as many days as the others: the day of the deletion has to be over too.
+  const all = [0, 1, 13, 14, 15, 16, 400, 731, 732]; assert.deepEqual(await left(14, null, all), [0, 1, 13, 14]); assert.deepEqual(await left(14, time, all), [0, 1, 13, 14]); assert.deepEqual(await left(14, time, [14], (today + 1) * DAY - 1), [14]); assert.deepEqual(await left(14, time + DAY, [14], (today + 1) * DAY), []);
+  assert.deepEqual(await left(14, time - 10 * DAY, all), [0, 1, 13, 14, 15, 16], 'new ones have been failing for ten days, and the old ones are still there');
+  assert.deepEqual(await left(14, time + 5000 * DAY, all), [0, 1, 13, 14], 'the clock was wrong'); assert.deepEqual(await left(14, time - 9999 * DAY, all), [0, 1, 13, 14, 15, 16, 400, 731, 732]); assert.deepEqual(await left(14, time - 9999 * DAY, [745]), []);
+  assert.deepEqual(await left(0, time - 10 * DAY, all), [], 'without backups there is nothing to wait for'); assert.deepEqual(await left(null, null, all), [0, 1, 13, 14, 15, 16, 400], 'nobody knows');
+});
+
+test('what was there before restoring a backup lasts as long as one', async (t) => {
+  const at = (days: number) => `before-restore-${new Date(time - days * DAY).toISOString().slice(0, days ? 23 : 19).replaceAll(':', '-')}`, left = async (backupDays: number | null) => {
+    const s = alone(t, 0, { backupDays }); for (const f of [at(0), at(2), at(13.9), at(14), 'before-restore-by-hand', 'other']) { mkdirSync(join(s.at, f)); writeFileSync(join(s.at, f, 'bitlets.sqlite'), ''); } await s.job.run(); return [at(0), at(2), at(13.9), at(14), 'before-restore-by-hand', 'other'].map((f) => existsSync(join(s.at, f)));
+  };
+  assert.deepEqual(await left(14), [true, true, true, false, true, true]); assert.deepEqual(await left(0), [true, false, false, false, true, true], 'a day to find out that it was the wrong one'); assert.deepEqual(await left(null), [true, true, true, true, true, true], 'the host has not said');
 });
 
 /* ---------- What is only in memory ---------- */
