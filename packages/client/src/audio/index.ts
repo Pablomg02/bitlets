@@ -1,0 +1,68 @@
+import type { FxEvent } from '@bitlets/shared';
+import { createEngine } from './engine.ts';
+import { COIN_STEPS } from './sounds.ts';
+
+export type UiSound = 'coin' | 'buy' | 'take' | 'denied' | 'upload' | 'deleted';
+export interface Audio {
+  /** Call it from a click, a key or a touch. Until then the game is silent. Calling it again is free, and wakes the sound up after an interruption. */
+  unlock(): void;
+  /** `distance` in world units from the listener; `pan` from -1, left, to 1, right. */
+  play(fx: FxEvent, distance: number, pan: number): void;
+  ui(name: UiSound): void;
+  /** From 0 to 1. */
+  setVolume(v: number): void;
+}
+
+/** Seconds without a token before the pitch starts again from the bottom. */
+const STREAK_SECONDS = 0.8;
+/** The simulation announces some things in pieces: six pellets, a trail of ghosts, seven puffs. Each is one sound. */
+const PELLETS_SECONDS = 0.05, TRAIL_SECONDS = 0.2, PUFFS_SECONDS = 0.05;
+/** Radius of a deleted bit's burst: smaller ones are quieter, and those well above it are real explosions. */
+const BIT_BURST = 34, BLAST_BURST = 50;
+/** Warnings smaller than this come from the Goose, the others from the Firewall. */
+const GOOSE_WARNING = 100;
+
+export function createAudio(): Audio {
+  const engine = createEngine(), last = new Map<string, number>();
+  let streak = 0, lastCoin = -Infinity;
+
+  /** False when the same thing was heard less than `seconds` ago. */
+  function fresh(key: string, seconds: number) {
+    const now = performance.now() / 1000;
+    if (now - (last.get(key) ?? -Infinity) < seconds) return false;
+    if (last.size > 200) last.clear();
+    last.set(key, now);
+    return true;
+  }
+
+  return {
+    unlock: engine.unlock,
+    setVolume: engine.setVolume,
+    play(fx, distance, pan) {
+      const at = { distance, pan };
+      switch (fx.k) {
+        case 'shot': if (fx.w !== 'shotgun' || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w, at); break;
+        case 'beam': engine.play('raygun', at); break;
+        case 'slash': engine.play('knife', at); break;
+        case 'hook': engine.play('hook', at); break;
+        case 'ghost': if (fresh(`ghost${fx.o}`, TRAIL_SECONDS)) engine.play('dash', at); break;
+        case 'puff': if (fresh(`puff${Math.round(distance / 60)}`, PUFFS_SECONDS)) engine.play('cloak', at); break;
+        case 'spark': engine.play('impact', at); break;
+        case 'guard': engine.play('guard', at); break;
+        case 'hurt': engine.play('hurt', at); break;
+        case 'boom': if (fx.r >= BLAST_BURST) engine.play('blast', at); else engine.play('gone', { ...at, gain: Math.min(1, fx.r / BIT_BURST) }); break;
+        case 'ring': engine.play(fx.wide ? 'pulse' : 'blip', at); break;
+        case 'warn': engine.play(fx.r < GOOSE_WARNING ? 'goose' : 'firewall', at); break;
+        // A flash is only light: whatever makes it has its own event.
+        case 'flash': break;
+      }
+    },
+    ui(name) {
+      if (name !== 'coin') { engine.play(name); return; }
+      const now = performance.now() / 1000;
+      streak = now - lastCoin < STREAK_SECONDS ? Math.min(streak + 1, COIN_STEPS - 1) : 0;
+      lastCoin = now;
+      engine.play('coin', { take: streak });
+    },
+  };
+}

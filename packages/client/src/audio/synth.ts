@@ -16,7 +16,6 @@ export const ramp = (t: number, start: number, end: number) => Math.min(1, Math.
 export const gate = (t: number, start: number, end: number, edge = 0.003) => ramp(t, start, start + edge) * (1 - ramp(t, end - edge, end));
 /** Frequency of a note given in semitones from A4. */
 export const note = (semitones: number) => 440 * 2 ** (semitones / 12);
-export const drive = (x: number, amount: number) => Math.tanh(x * amount) / Math.tanh(amount);
 
 /** Major pentatonic, so no two steps ever clash. */
 const PENTATONIC = [0, 2, 4, 7, 9];
@@ -49,7 +48,7 @@ export class Synth {
     return out;
   }
 
-  sine(): Osc { let p = 0; return (f, mod = 0) => { p = (p + f / this.rate) % 1; return Math.sin(TAU * p + mod); }; }
+  sine(): Osc { let p = 0; return (f) => { p = (p + f / this.rate) % 1; return Math.sin(TAU * p); }; }
   tri(): Osc { let p = 0; return (f) => { p = (p + f / this.rate) % 1; return 1 - 4 * Math.abs(p - 0.5); }; }
   saw(): Osc { let p = this.rnd(); return (f) => { const d = f / this.rate; p = (p + d) % 1; return 2 * p - 1 - blep(p, d); }; }
   pulse(): Osc {
@@ -59,20 +58,7 @@ export class Synth {
       return (p < width ? 1 : -1) + blep(p, d) - blep((p + 1 - width) % 1, d);
     };
   }
-  /** Two-operator FM: `index` sets how bright and metallic it is. */
-  fm(ratio: number): (freq: number, index: number) => number {
-    const mod = this.sine(), car = this.sine();
-    return (f, index) => car(f, index * mod(f * ratio));
-  }
   noise() { return () => this.rnd() * 2 - 1; }
-  /** Noise that only changes `rate` times a second, like old sound chips. */
-  chipNoise(): Osc { let p = 1, v = 0; return (rate) => { p += rate / this.rate; if (p >= 1) { p %= 1; v = this.rnd() < 0.5 ? -1 : 1; } return v; }; }
-  /** Repeats samples and rounds them: the sound of too few bits. */
-  crush(): (x: number, rate: number, levels?: number) => number {
-    let p = 1, v = 0;
-    return (x, rate, levels = 32) => { p += rate / this.rate; if (p >= 1) { p %= 1; v = Math.round(x * levels) / levels; } return v; };
-  }
-
   private svf(pick: (low: number, band: number, high: number) => number): Filter {
     let a = 0, b = 0;
     return (x, cutoff, q = 0.7) => {
@@ -84,7 +70,6 @@ export class Synth {
   }
   low() { return this.svf((l) => l); }
   band() { return this.svf((_, b) => b); }
-  high() { return this.svf((_, __, h) => h); }
 
   /** A struck object: each partial rings and dies on its own. */
   struck(freq: number, partials: readonly Partial[]): (t: number) => number {
@@ -116,16 +101,14 @@ export class Synth {
   }
 }
 
-/** Shapes that several kits share. */
+/** Materials to strike. */
 export const WOOD: readonly Partial[] = [[1, 1, 0.05], [2.57, 0.5, 0.022], [4.9, 0.25, 0.01]];
 export const MARIMBA: readonly Partial[] = [[1, 1, 0.2], [3.93, 0.3, 0.05], [9.2, 0.1, 0.015]];
 export const KALIMBA: readonly Partial[] = [[1, 1, 0.28], [2, 0.12, 0.12], [5.4, 0.22, 0.03], [8.9, 0.1, 0.012]];
 export const GLASS: readonly Partial[] = [[1, 1, 0.22], [2.32, 0.55, 0.14], [4.25, 0.35, 0.08], [6.63, 0.2, 0.04]];
-export const METAL: readonly Partial[] = [[1, 0.7, 0.16], [1.47, 0.6, 0.13], [2.09, 0.8, 0.1], [2.56, 0.5, 0.09], [3.39, 0.5, 0.06], [4.72, 0.4, 0.04], [6.1, 0.3, 0.025]];
 
 /**
- * Loudness as the ear sees it: the loudest 60 ms, ignoring the bass that small speakers cannot play. Kits are levelled with this so that none of them wins a
- * comparison just by being louder.
+ * Loudness as the ear hears it: the loudest 60 ms, ignoring the bass that small speakers cannot play.
  */
 export function loudness(x: Float32Array, rate: number): number {
   const window = Math.round(rate * 0.06), k = 1 - Math.exp((-TAU * 260) / rate);

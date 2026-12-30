@@ -18,4 +18,3 @@ export const takesOf = (name: SoundName) => (name === 'coin' ? COIN_STEPS : ['pi
 
 /** `take` is the step for coins and only a different seed for everything else. */
 export type Recipe = (s: Synth, take: number) => Float32Array;
-export type Kit = Record<SoundName, Recipe>;

@@ -1,15 +1,14 @@
-/** Toy box: corks, wood, rubber and a kalimba. Soft and round, like the pastel world. */
-import { GLASS, KALIMBA, MARIMBA, WOOD, type Partial, type Synth, decay, env, gate, glide, note, pentatonic, ramp } from '../synth.ts';
-import type { Kit } from '../sounds.ts';
+/** What the game sounds like: corks, wood, rubber and a kalimba. Soft and round, like the pastel world. */
+import { GLASS, KALIMBA, MARIMBA, WOOD, type Partial, type Synth, TAU, decay, env, gate, glide, note, pentatonic, ramp } from './synth.ts';
+import type { Recipe, SoundName } from './sounds.ts';
 
-const TAU = Math.PI * 2;
 /** A cork leaving a bottle: the pitch jumps up while it dies. */
 const pop = (s: Synth, from: number, to: number, length: number) => { const o = s.sine(); return (t: number) => (t < 0 ? 0 : o(to + (from - to) * Math.exp(-t / (length * 0.6))) * env(t, 0.0015, length)); };
 const thump = (s: Synth, from: number, to: number, bend: number, tau: number) => { const o = s.sine(); return (t: number) => (t < 0 ? 0 : o(glide(t, from, to, bend)) * env(t, 0.002, tau)); };
 const air = (s: Synth) => { const n = s.noise(), b = s.band(); return (cutoff: number, q = 1) => b(n(), cutoff, q); };
 const tune = (s: Synth, notes: number[], every: number, wood: readonly Partial[]) => { const bars = notes.map((n) => s.struck(note(n), wood)); return (t: number) => bars.reduce((x, bar, i) => x + bar(t - i * every), 0); };
 
-export const toy: Kit = {
+export const RECIPES: Record<SoundName, Recipe> = {
   knife(s, k) {
     const a = air(s), tock = s.struck(1500 + k * 70, WOOD);
     return s.make(0.2, (t) => a(500 + 2600 * Math.sin(Math.PI * ramp(t, 0, 0.14)), 1.6) * 2 * Math.sin(Math.PI * ramp(t, 0, 0.15)) + 0.12 * tock(t - 0.05));
