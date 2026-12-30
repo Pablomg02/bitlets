@@ -2,15 +2,15 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, BASE_WEAPONS, CLAIM_MINUTES, PROTOCOL, TICK_RATE, isEntry,
-  type AbilityId, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type WeaponId,
+  ABILITIES, BASE_WEAPONS, PROTOCOL, TICK_RATE, isEntry,
+  type AbilityId, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
 import { newToken, readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
-import { Room, type Player, type RoomHost } from './room.ts';
+import { Room, summaryOf, type Player, type RoomHost } from './room.ts';
 
 /** Private rooms one address may have open at once. */
 const ROOMS_PER_ADDRESS = 2;
@@ -24,7 +24,6 @@ export class Rooms implements RoomHost {
   private config: Config;
   private accounts: Accounts;
   private telemetry: Telemetry | null;
-  private claims = new Map<string, { life: Life; tokens: number; expires: number }>();
   private connections = new Map<string, number>();
   /** How to cut every connection opened with a session, by session. */
   private cuts = new Map<string, Set<() => void>>();
@@ -91,18 +90,13 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     if (p.account !== null) { this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null }; }
-    if (ending !== 'uploaded') return { saved: false, balance: null };
-    const claim = newToken(), now = Date.now();
-    for (const [k, c] of this.claims) if (c.expires < now) this.claims.delete(k);
-    this.claims.set(claim, { life: p.bit.life, tokens, expires: now + CLAIM_MINUTES * 60_000 });
+    // Nothing is kept for an account that cannot be created, or to give it nothing.
+    if (ending !== 'uploaded' || tokens < 1 || !this.config.allowSignup) return { saved: false, balance: null };
+    // Someone whose connection is down may never get a new token, and when the server stops that can be anyone: a proxy that stops with it cuts them off first. But every
+    // browser has the one to return to its match, and tries it for a while. It finds the haul too, as `join` does below. A connection only finishes once with it.
+    const claim = this.closed || !p.ws ? p.resume : newToken();
+    this.accounts.claims.keep(claim, { tokens, life: p.bit.life });
     return { saved: false, balance: null, claim };
-  }
-  /** Gives a guest's haul to the account it just created. Each claim works once. */
-  claim(account: number, token: unknown) {
-    const c = typeof token === 'string' ? this.claims.get(token) : undefined;
-    if (!c) return;
-    this.claims.delete(token as string);
-    if (c.expires > Date.now()) this.accounts.record(account, { life: c.life, ending: 'uploaded', tokens: c.tokens });
   }
 
   /* ---------- Connections ---------- */
@@ -153,6 +147,12 @@ export class Rooms implements RoomHost {
         const { bit, unseen } = back.player; if (!bit.gone) return;
         // Either the life ended while nobody was connected, or another tab was looking at the final screen: then start a new one here.
         if (unseen) { back.room.send(back.player, unseen); back.player.unseen = null; } else restart(back, m, m.entry);
+        return;
+      }
+      // The match of this guest ended while it was away, perhaps because the server stopped. What it carried is waiting.
+      const haul = account === null ? this.accounts.claims.find(m.resume) : null;
+      if (haul) {
+        ws.send(JSON.stringify({ t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(haul.life, haul.tokens) } satisfies ServerMessage)); ws.close(1000);
         return;
       }
       const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);

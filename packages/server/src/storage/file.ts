@@ -19,11 +19,10 @@ export function openFile(dir: string, name: string): DatabaseSync {
 }
 
 /**
- * Leaves nothing of what was deleted. `secure_delete` is not enough: when SQLite moves rows from one page to another it can leave a copy behind, which nobody clears
- * when the row goes. A file written again from the start has none. It takes about 3 ms per megabyte and stops everything else meanwhile. The answer is that of
- * `emptyWal`, which is the second half.
+ * Writes the main file again from the start, so that nothing is left in it of what was deleted. `secure_delete` is not enough: when SQLite moves rows from one page to
+ * another it can leave a copy behind, which nobody clears when the row goes. It takes about 3 ms per megabyte and stops everything else meanwhile.
  */
-export function rewrite(db: DatabaseSync): boolean { db.exec('VACUUM'); return emptyWal(db); }
+export function rewrite(db: DatabaseSync) { db.exec('VACUUM'); }
 
 /**
  * Moves the latest changes to the main file and empties -wal, where the pages from before a deletion stay until then. False if someone else is reading, such as a

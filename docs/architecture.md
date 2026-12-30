@@ -52,10 +52,13 @@ database.
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.
-- Guests need nothing. When one uploads, the server keeps the haul for 15 minutes and gives it to the account created with it.
+- Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics and weapons of that life,
+  under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
+  expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
-- When the server shuts down, everything players were carrying goes to their accounts.
+- When the server shuts down, everything players were carrying goes to their accounts, or waits for one if they are guests, and their final
+  screen says so. A guest whose connection fell first, as when a proxy stops too, finds the haul on returning with the token for that.
 
 ### Sessions
 
@@ -131,6 +134,8 @@ last: a refused request never costs one.
   per frame before anything moves. A new kind of material needs its sample there, or its first appearance will stop a match.
 - Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
   the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
+- The build leaves a Brotli and a gzip copy next to each text file (`packages/client/compress.ts`), and the server sends the smallest one the
+  browser takes, so compressing never competes with the matches. Without those copies it sends the originals.
 - `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
 
 ## Load
@@ -169,7 +174,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 |---|---|---|
 | `PORT` | `8080` | Port for HTTP and WebSocket |
 | `DATA_DIR` | `./data` | Where the database lives |
-| `SERVER_NAME` | `Bitlets` | Shown in the menu |
+| `SERVER_NAME` | `Bitlets` | Shown in the menu, under the title, unless it is `Bitlets`. 40 letters at most |
 | `ROOM_SIZE` | `40` | Bits per room, bots included |
 | `MAX_ROOMS` | `8` | Rooms open at once. A quarter of them, at least one, is kept for public matches |
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |

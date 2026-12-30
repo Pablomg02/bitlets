@@ -27,6 +27,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)), passwords);
   const telemetry = new Telemetry(config.dataDir, script('telemetry/writer'));
   accounts.onIdle = (n) => telemetry.flow('idle', n);
+  accounts.claims.startOver();
   const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms, now));
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),

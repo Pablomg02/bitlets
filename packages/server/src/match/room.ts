@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
   Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, clamp,
-  type Bit, type ClientMessage, type InputTick, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin,
+  type Bit, type ClientMessage, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -29,6 +29,15 @@ export interface Player {
   unseen: Extract<ServerMessage, { t: 'end' }> | null;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
+}
+
+/** What the player reads about a life that has ended. */
+export function summaryOf(life: Life, tokens: number, lost = 0, discovered: MatchSummary['discovered'] = []): MatchSummary {
+  const best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
+  return {
+    seconds: life.seconds, kills: life.kills, bugs: Object.values(life.bugs).reduce((n, v) => n + v, 0), tokens, lost, brought: life.brought, sold: life.sold,
+    bestWeapon: best && best[1].kills ? (best[0] as WeaponId) : null, discovered,
+  };
 }
 
 /** What a room needs from the rest of the server. */
@@ -147,14 +156,10 @@ export class Room {
     this.send(p, { t: 'notice', code: 'discovered', p: { weapon: id, skin } });
   }
 
-  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by']) {
-    const { life } = p.bit, best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
-    const summary: MatchSummary = {
-      seconds: life.seconds, kills: life.kills, bugs: Object.values(life.bugs).reduce((n, v) => n + v, 0), tokens, lost, brought: life.brought, sold: life.sold,
-      bestWeapon: best && best[1].kills ? (best[0] as WeaponId) : null, discovered: p.discovered,
-    };
+  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by'], cut = false) {
+    const summary = summaryOf(p.bit.life, tokens, lost, p.discovered);
     p.endedAt = Date.now();
-    const end = { t: 'end' as const, how, ...(by ? { by } : {}), summary, ...this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate) };
+    const end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate) };
     if (p.ws) this.send(p, end); else p.unseen = end;
   }
 
@@ -190,10 +195,10 @@ export class Room {
     }
   }
 
-  /** The server is closing: nobody loses what they were carrying. */
+  /** The server is stopping, or this room has failed: nobody loses what they were carrying, and whoever is connected is told. */
   close() {
     for (const p of this.players) {
-      if (!p.bit.gone) this.host.finish(p, 'uploaded', Math.floor(p.bit.tokens), !this.isPrivate);
+      if (!p.bit.gone) this.end(p, 'uploaded', Math.floor(p.bit.tokens), 0, undefined, true);
       p.ws?.close(1012);
     }
     this.players.clear();

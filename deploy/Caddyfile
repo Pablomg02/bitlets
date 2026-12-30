@@ -1,0 +1,33 @@
+{
+	admin off
+	persist_config off
+	# HTTP/3 would need one more port open.
+	servers {
+		protocols h1 h2
+	}
+	# Caddy keeps no record of visits. But when something fails, such as a page asked for while the game restarts, it would write down
+	# who asked. This leaves out addresses and browsers, and keeps what was asked for and what went wrong.
+	log {
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			remote delete
+			remote_ip delete
+			remote_port delete
+			remote_addr delete
+			user_agent delete
+			# "write tcp <this server>-><the player>: broken pipe"
+			error regexp `->\S*\d` `->(hidden)`
+		}
+	}
+}
+
+# Caddy gets the certificate, renews it and sends visitors from HTTP to HTTPS. It also forwards WebSockets, keeps the Host header
+# and tells the game the address of each player, replacing whatever the player claims.
+{$DOMAIN} {
+	# The files of the game arrive compressed and pass as they are. This is for the rest, such as the ranking.
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

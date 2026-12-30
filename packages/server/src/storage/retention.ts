@@ -36,23 +36,27 @@ export interface Surroundings {
  * Deletes what has had its time, at start and once a day. SQLite works in the thread of the matches, so it goes in slices of a few milliseconds. Each reads again
  * whatever it is going to delete, in the same transaction, so it sees what happened since the one before: someone who signed in, or a match that began.
  *
- * What goes is overwritten in the main file, but -wal has the pages from before until it is emptied, and now and then SQLite leaves a copy of a row in another page.
- * So at the end the file is written again from the start, which takes too long to do it while people play. If there are people, -wal is emptied from another thread
- * and the rest waits for a minute with nobody.
+ * What goes, here or because someone deletes it, is overwritten in the main file, but -wal has the pages from before until it is emptied. That is done every minute if
+ * anything has changed, from another thread while people play. Now and then SQLite also leaves a copy of a row in another page. Those go once a day, when the main
+ * file is written again from the start. It takes too long to do it while people play, so it waits for a minute with nobody.
  */
 export class Retention {
   private db: DatabaseSync; private accounts: Accounts; private around: Surroundings; private worker: Worker | null = null;
   private stopped = false; private last: Promise<unknown> = Promise.resolve(); private timers: { day?: NodeJS.Timeout; minute?: NodeJS.Timeout } = {};
-  /** Changes that this server had made to the database when the job last ended. */
-  private changes = -1;
+  /** What the database was like when each file was last looked at. */
+  private seen = { file: '', wal: -1 };
   /** Whether each file may still have something of what was deleted. */
   private untidy = { file: false, wal: false };
 
   constructor(db: DatabaseSync, accounts: Accounts, around: Surroundings) { this.db = db; this.accounts = accounts; this.around = around; this.notePeriod(); }
 
-  /** Does it now and every day from now on. */
+  /** Does it now and every day from now on. What guests uploaded only waits for a few minutes, so that is looked at every minute. */
   start() {
-    this.timers.minute = setInterval(() => { if (this.untidy.file || this.untidy.wal) void this.inTurn(() => this.tidy()).catch((e) => console.error('The database file could not be cleaned:', e)); }, MINUTE).unref();
+    this.timers.minute = setInterval(() => {
+      // A failure, such as a full disk, is no reason to end the matches. The next minute tries again.
+      try { this.accounts.claims.forgetExpired(); this.lookForChanges(); } catch (e) { console.error('Expired hauls of guests could not be deleted:', e); }
+      if (this.untidy.file || this.untidy.wal) void this.inTurn(() => this.tidy()).catch((e) => console.error('The database files could not be cleaned:', e));
+    }, MINUTE).unref();
     const today = () => {
       this.timers.day = setTimeout(today, DAY).unref();
       void this.run().catch((e) => console.error('Old data could not be deleted. The next try is tomorrow:', e));
@@ -69,11 +73,12 @@ export class Retention {
     return this.inTurn(async () => {
       // Moving the changes to the main file waits for the disk, so meanwhile that is for the other thread too.
       this.db.exec('PRAGMA wal_autocheckpoint = 0');
-      try { await this.inSlices(() => this.accounts.forgetExpired(ROWS)); await this.forgetUnused(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
+      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); await this.forgetUnused(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
       if (this.stopped) return;
       await this.around.forgetTelemetry();
-      // Also what players deleted since yesterday. If nothing has changed there is nothing to clean.
-      const changes = this.countChanges(); if (changes !== this.changes) { this.changes = changes; this.untidy = { file: true, wal: true }; }
+      // Also when it was a player who deleted something, or another program. If nothing has changed there is nothing to clean.
+      this.lookForChanges(); const now = `${this.seen.wal} ${(this.db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version}`;
+      if (now !== this.seen.file) { this.seen.file = now; this.untidy.file = true; }
       await this.tidy();
     });
   }
@@ -127,12 +132,13 @@ export class Retention {
   }
 
   /* ---------- Files ---------- */
+  private lookForChanges() { const n = this.countChanges(); if (n !== this.seen.wal) { this.seen.wal = n; this.untidy.wal = true; } }
   private async tidy() {
     if (this.stopped) return;
-    if (this.untidy.file && this.around.isQuiet()) {
-      // If it fails, for example because the disk is full, the next try is tomorrow.
-      this.untidy.file = false; this.untidy.wal = !rewrite(this.db);
-    } else if (this.untidy.wal) this.untidy.wal = !(await this.emptyWal());
+    if (!this.around.isQuiet()) { if (this.untidy.wal) this.untidy.wal = !(await this.emptyWal()); return; }
+    // If this fails, for example because the disk is full, the next try is tomorrow.
+    if (this.untidy.file) { this.untidy.file = false; this.untidy.wal = true; rewrite(this.db); }
+    if (this.untidy.wal) this.untidy.wal = !emptyWal(this.db);
   }
   private async emptyWal(): Promise<boolean> {
     if (!this.worker) {
