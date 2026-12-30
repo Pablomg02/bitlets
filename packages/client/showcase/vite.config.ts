@@ -14,6 +14,8 @@ const withoutNode: Plugin = {
 export default defineConfig({
   // GitHub Pages serves it from a folder.
   base: './',
+  // The logo and the icons.
+  publicDir: '../public',
   define: { __COMMIT__: JSON.stringify((process.env.GITHUB_SHA ?? '').slice(0, 7)) },
   build: { target: 'es2022', chunkSizeWarningLimit: 900, outDir: '../dist-showcase', emptyOutDir: true },
   plugins: [withoutNode],

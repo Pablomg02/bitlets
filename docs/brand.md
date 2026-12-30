@@ -11,7 +11,7 @@ taken from the same model people play with.
 | `symbol.svg` | The bit alone, from 64 px |
 | `icon.svg` | The bit with bigger eyes, for the tab of the browser and anything smaller than 64 px |
 | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | The bit on a sunset, for the screen of a phone, which cuts the corners |
-| `share.jpg` | What people see when a link is shared, 1200 x 630 |
+| `share.jpg` | What people see when a link to the website is shared, 1200 x 630 |
 
 ## Using it
 

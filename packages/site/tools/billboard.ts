@@ -52,7 +52,7 @@ const POSTERS: Record<string, Poster> = {
   desktop: { w: 1920, h: 1080, x: 2880, y: 5080, dist: 640, tilt: 19, up: 40, fov: 44, down: 0.14, name: 0.186, at: 0.142, line: 0.052, sun: 0.33, cloud: [1660, 128, 186], cast: wide },
   phone: { w: 1080, h: 1920, x: 2905, y: 5110, dist: 860, tilt: 22, up: 20, fov: 46, down: 0.17, name: 0.134, at: 0.108, line: 0.043, sun: 0.215, split: true, cloud: [868, 735, 160], cast: tall },
   github: { w: 1280, h: 640, x: 2885, y: 5080, dist: 640, tilt: 19, up: 40, fov: 41, down: 0.14, name: 0.186, at: 0.142, line: 0.06, sun: 0.33, cloud: [1090, 78, 116], cast: wide },
-  // What people see when a link is shared. Without words, because any server can use it, and only drawn by `brand.ts`.
+  // What people see when a link to the website is shared. Without words, so that it does not get old, and only drawn by `brand.ts`.
   share: { w: 1200, h: 630, x: 2885, y: 5080, dist: 640, tilt: 19, up: 40, fov: 42, down: 0.12, name: 0.215, at: 0.16, line: 0, sun: 0.33, cloud: [1030, 78, 112], cast: wide },
 };
 const TEXT: Record<string, [soon: string, address: string]> = { es: ['Próximamente en ', 'bitlets.io'], en: ['Coming soon to ', 'bitlets.io'] };
