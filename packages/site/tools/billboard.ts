@@ -108,6 +108,7 @@ const actors = new Actors(island.scene); while (actors.rehearse());
 document.fonts.add(await new FontFace('Titan One', 'url(/font.woff2)').load());
 const only = (new URLSearchParams(location.search).get('only') ?? '').split(',').filter(Boolean);
 try {
+  const wrong = only.filter((name) => !POSTERS[name]); if (wrong.length) throw new Error(`There is no poster called ${wrong.join(', ')}. There are ${Object.keys(POSTERS).join(', ')}`);
   for (const [name, p] of Object.entries(POSTERS)) {
     if (only.length && !only.includes(name)) continue;
     const cam = new THREE.PerspectiveCamera(p.fov, p.w / p.h, 10, 16000), th = (p.tilt * P) / 180, s = emptyScene(), t = 1;

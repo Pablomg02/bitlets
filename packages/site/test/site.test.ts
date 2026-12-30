@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { CHAPTERS } from '../src/guide/index.ts';
-import { STYLES, TEXTS, pages } from '../src/pages.ts';
+import { BOOKS, STYLES, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
 import { FONTS } from '../src/fonts.ts';
 import { LANGUAGES, relative } from '../src/site.ts';
@@ -28,12 +27,12 @@ test('the landing page has a picture for every stop, on wide and narrow screens'
 
 test('both languages tell the same story', () => {
   const shape = (html: string) => ({ headings: html.match(/<h[23]/g)?.length, items: html.match(/<li/g)?.length, pictures: html.match(/<img/g)?.length, rows: html.match(/<tr/g)?.length, paragraphs: html.match(/<p/g)?.length });
-  for (const page of ['', ...CHAPTERS.map(({ id }) => (id === 'start' ? 'guide' : `guide/${id}`))]) { const [a, b] = LANGUAGES.map((l) => shape(all.find((p) => p.path === [l === 'en' ? '' : l, page].filter(Boolean).join('/'))!.html)); assert.deepEqual(a, b, page); }
+  for (const page of ['', ...Object.values(BOOKS).flatMap((b) => b.groups.flatMap((g) => g.chapters).map((id) => (id === 'start' ? b.id : `${b.id}/${id}`)))]) { const [a, b] = LANGUAGES.map((l) => shape(all.find((p) => p.path === [l === 'en' ? '' : l, page].filter(Boolean).join('/'))!.html)); assert.deepEqual(a, b, page); }
 });
 
 test('no placeholder is left in the text, and every picture is described or marked as decoration', () => {
   for (const { path, html } of all) { assert.doesNotMatch(html, /undefined|NaN|\[object|\{\w+\}(?![;}])/, path); for (const [img] of html.matchAll(/<img[^>]*>/g)) assert.match(img, / alt="/, path); }
-  for (const l of LANGUAGES) for (const [id, c] of Object.entries(TEXTS[l].chapters)) assert.ok(c.title && c.lead, `${l} ${id}`);
+  for (const l of LANGUAGES) for (const b of Object.values(BOOKS)) for (const id of b.groups.flatMap((g) => g.chapters)) { const c = b.chapter(l, id); assert.ok(c.title && c.lead, `${l} ${b.id} ${id}`); }
 });
 
 test('relative links between folders', () => {
