@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { CHAPTERS } from '../src/guide/index.ts';
 import { TEXTS, pages } from '../src/pages.ts';
+import { FONTS } from '../src/fonts.ts';
 import { LANGUAGES, relative } from '../src/site.ts';
 
+const FILES = new Set(['assets/styles.css', ...FONTS.map(([, name]) => `assets/fonts/${name}`)]);
 const all = pages(), known = new Set(all.map((p) => p.path));
 
 test('every link and picture leads somewhere', () => {
@@ -14,9 +16,12 @@ test('every link and picture leads somewhere', () => {
     if (url!.startsWith('#')) { assert.ok(html.includes(`id="${url!.slice(1)}"`), `${path}: ${url}`); continue; }
     const target = posix.join('/', path, url!).slice(1).replace(/\/$/, '');
     if (target.startsWith('assets/guide/')) assert.ok(existsSync(join(import.meta.dirname, '../public', target.replace('assets/', ''))), `${path}: ${target}`);
-    else if (!target.startsWith('assets/')) assert.ok(known.has(target), `${path}: ${kind} ${url}`);
+    else if (target.startsWith('assets/')) assert.ok(FILES.has(target), `${path}: ${target}`);
+    else assert.ok(known.has(target), `${path}: ${kind} ${url}`);
   }
 });
+
+test('the stylesheet only asks for files the build copies', () => { for (const [, url] of readFileSync(join(import.meta.dirname, '../src/styles.css'), 'utf8').matchAll(/url\(([^)]+)\)/g)) assert.ok(FILES.has(`assets/${url}`), url); });
 
 test('both languages tell the same story', () => {
   const shape = (html: string) => ({ headings: html.match(/<h[23]/g)?.length, items: html.match(/<li/g)?.length, pictures: html.match(/<img/g)?.length, rows: html.match(/<tr/g)?.length, paragraphs: html.match(/<p/g)?.length });

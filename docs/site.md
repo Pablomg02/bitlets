@@ -23,8 +23,8 @@ The site is not in the server's container: people who host a server get the game
 ## Keeping the guide true
 
 - Names of weapons, bugs, places and keys come from the game's own translations in `packages/client/src/i18n`.
-- Numbers come from `packages/shared`. The few rules it does not export are in `src/facts.ts`, and `test/facts.test.ts` plays each of
-  them. If you change a rule and that test fails, change the fact and read the chapters that use it.
+- Numbers come from `packages/shared`. The few rules it does not export are in `src/facts.ts`, and `test/facts.test.ts` checks
+  each of them. If you change a rule and that test fails, change the fact and read the chapters that use it.
 - `test/site.test.ts` checks links and pictures, and that both languages have the same headings, lists and tables.
 
 ## Writing

@@ -1,10 +1,11 @@
+import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const en: GuideTexts = {
   site: { guide: 'Player guide', developers: 'Developers', play: 'Play', otherLanguage: 'Español', menu: 'Chapters', chapters: 'Chapters of the guide', onThisPage: 'On this page', previous: 'Previous', next: 'Next', skip: 'Skip to the text', title: 'Bitlets guide', licence: 'Texts and pictures under the CC BY-SA 4.0 licence.' },
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
-    price: 'Price', free: 'Free', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
+    weapon: 'Weapon', price: 'Price', free: 'Free', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', patchesHere: 'Patches machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
     bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose' },
   },
@@ -12,14 +13,14 @@ export const en: GuideTexts = {
     start: {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
-<p>You are a <strong>bit</strong>, one of the first conscious AIs. Root has dropped you on an island with 39 other bits, some of them people and some bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
+<p>You are a <strong>bit</strong>, one of the first conscious AIs. Root has dropped you on an island with ${p.roomSize - 1} other bits, some of them people and some bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up.` },
   { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.tokens(p.PATCHES.patch.price)} and gives you back ${p.PATCHES.patch.heal} health. ${p.tokens(p.WEAPONS.shotgun.price)} already buys a shotgun.` },
-  { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above every bit you can see how many tokens it carries. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
+  { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above a bit you see how many tokens it carries, from ${p.facts.shownFrom} up. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
   { picture: 'cloak', alt: 'A bit half hidden in a cloud of smoke by the forest', title: 'Find a quiet spot', text: 'Once you carry an amount you would hate to lose, get away from the roads and the machines.' },
-  { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 385 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every 100 tokens you carry. When it finishes, they are yours for good.` },
+  { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 385 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. When it finishes, they are yours for good.` },
 ])}
 <h2>Controls</h2>
 ${p.keys()}
@@ -38,9 +39,9 @@ ${p.keys()}
 <h2>What you see while playing</h2>
 ${p.tour('hud-en', 'Game screen during a match', [
   { x: 15.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted.' },
-  { x: 83.5, y: 16, title: 'Map and ranking', text: 'The red dot is you, the green ones are your allies and the yellow one is whoever is in the lead. The small squares are the machines. Below are the bits carrying the most tokens right now.' },
+  { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Below are the bits carrying the most tokens right now.` },
   { x: 50, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. The bar above is its health, and the crown goes to whoever is in the lead.' },
-  { x: 13.5, y: 19, title: 'Other bits', text: 'Above each one you see the tokens it carries, its name and its health. The icon next to the name marks a bot.' },
+  { x: 13.5, y: 19, title: 'Other bits', text: 'Above each one you see its name, its health and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
   { x: 28.5, y: 91, title: 'Weapon and health', text: `You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
   { x: 51.5, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
   { x: 65, y: 88, title: 'Patches', text: `Up to ${p.MAX_PATCHES}. Use them with the number keys.` },
@@ -50,7 +51,7 @@ ${p.tour('hud-en', 'Game screen during a match', [
 ${p.keys()}
 <p>You can also move with the arrow keys and shoot with the space bar. Keys go by position, so they work the same on every keyboard.</p>
 <h3>F does what makes sense</h3>
-<p><kbd>F</kbd> does almost everything, and the game always shows above your bit what it will do. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, offer a pact, get on a vehicle and open a machine.</p>
+<p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, offer a pact, get on a vehicle and open a machine.</p>
 <h2>Before you go in</h2>
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
 <p>In the menu you choose what you take to the island:</p>
@@ -68,15 +69,15 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 ${p.table(['', 'Guest', 'Account'], [
   ['Play', 'Yes', 'Yes'], ['Keep the tokens you upload', 'No', 'Yes'], ['Start a match with tokens', 'No', `Up to ${p.n(p.ENTRY.at(-1)!)}`], ['Collection and statistics', 'No', 'Yes'], ['Appear in the server ranking', 'No', 'Yes'],
 ])}
-<p>Did you have a great match as a guest? When you upload, the game offers to create an account and keep what you were carrying. You have 15 minutes.</p>
+<p>Did you have a great match as a guest? When you upload, the game offers to create an account and keep what you were carrying. You have ${p.CLAIM_MINUTES} minutes.</p>
 <h2>Creating an account</h2>
-<p>All it takes is a name and a password of at least 8 characters. We do not ask for your email.</p>
+<p>All it takes is a name and a password (${p.t.passwordHelp.toLowerCase()}). We do not ask for your email.</p>
 <p>Instead, the game gives you a <strong>recovery code</strong>. It is the only way back in if you forget your password and it is shown only once, so keep it.</p>
 <h2>Every server is its own world</h2>
 <p>Your account and your tokens belong to the server you play on. If you join somebody else's tomorrow, you start from zero there.</p>
 <h2>If the connection drops</h2>
-<p>Your bit stays on the island for 20 seconds, still and defenceless. Come back in time and you carry on where you were. Otherwise you lose everything, so disconnecting is no way out of a fight.</p>
-<p>If it is the server that shuts down, you lose nothing: what you were carrying goes straight to your account.</p>
+<p>Your bit stays on the island for ${p.RESUME_SECONDS} seconds, still and defenceless. Come back in time and you carry on where you were. Otherwise you lose everything, so disconnecting is no way out of a fight.</p>
+<p>If it is the server that shuts down and you have an account, you lose nothing: what you were carrying goes straight to it.</p>
 <p>Next you will want to know ${to('tokens', 'what to do with saved tokens')}.</p>`,
     },
     friends: {
@@ -86,7 +87,7 @@ ${p.table(['', 'Guest', 'Account'], [
 <ol class="plain">
 <li>In the menu, press <strong>${p.t.createRoom}</strong>.</li>
 <li>Copy the link and send it to your friends.</li>
-<li>Whoever opens it goes straight to your island.</li>
+<li>Go in yourself: an empty match closes after a minute. Whoever opens the link only has to press <strong>Join</strong>.</li>
 </ol>
 <p>It is the same island with the same bugs. Bots fill the empty places, as in public matches.</p>
 ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no discoveries, no statistics. Otherwise two friends could take turns losing on purpose to get rich. If you bring tokens from your account, you get them back when you leave.')}
@@ -112,7 +113,7 @@ ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bi
 <p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
-<p>There is always one loose, wandering all over the island. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it.</p>
+<p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry the rifle or the raygun.</p>
 <p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
@@ -145,7 +146,7 @@ ${p.patches()}
 <p>If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs.</p>
 <h2>Hardware</h2>
 <p>The blue machine. It sells weapons and vests.</p>
-${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
+${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
 <p>When you buy a weapon you drop the one you had, unless it was the pistol or the knife. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
     },
@@ -153,7 +154,7 @@ ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong>
       title: 'Uploading to the cloud', lead: 'The only way to leave with what you have won. It is also when you are easiest to delete.', alt: 'A bit uploads inside a beam of light, at night, while another one shoots at it',
       body: (p, to) => `
 <h2>How it works</h2>
-<p>Press <kbd>T</kbd> and stay still. It takes ${p.uploadSeconds(0)} seconds, plus one for every 100 tokens you carry. A beam of light rises to the sky and tells the whole island where you are.</p>
+<p>Press <kbd>T</kbd> and stay still. It takes ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. A beam of light rises to the sky and tells everyone nearby where you are.</p>
 ${p.uploads()}
 <p>It is cancelled if you move, use ${p.t.ability.dash} or ${p.t.ability.blink}, or take damage, and you have to start again. You can turn around and shoot while you upload.</p>
 <h2>What you take with you</h2>
@@ -164,7 +165,7 @@ ${p.uploads()}
 </ul>
 <h2>Not getting caught</h2>
 <ul class="plain">
-<li>Get away from roads and machines. The beam can be seen from afar, but they still have to reach you.</li>
+<li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>
 <li>Do not wait until you are in the lead. Everybody can see whoever carries the most tokens on the map, as a yellow dot.</li>
 <li>Delete the bugs nearby first. A stray leak interrupts the upload too.</li>
 <li>Save your shield for the last seconds. It stops all damage, and with it the upload goes on.</li>
@@ -194,19 +195,20 @@ ${p.quickest()}
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
-<p>They are not in the game yet. Weekly and monthly challenges will give protected weapons: for 7 days nobody will be able to take them from you, and after that they will be like any other.</p>`,
+<p>They are not in the game yet. Weekly and monthly challenges will give protected weapons: for ${p.PROTECTED_DAYS} days nobody will be able to take them from you, and after that they will be like any other.</p>`,
     },
     abilities: {
       title: 'Abilities', lead: 'You carry two, on Q and E. They recharge by themselves.', alt: 'A blue bit withstands the shots of another one inside a bubble',
       body: (p, to) => `
 <p>You choose two before going in. During the match you can swap <strong>the second one</strong>, on <kbd>E</kbd>, for any you find: some bugs and every bit drop them. You cannot use them on a vehicle.</p>
+<h2>All six</h2>
 ${p.abilities({
-  dash: { alt: 'A blue bit speeds up and leaves its outline behind', text: 'A burst of about 5 metres the way you are walking. If you are standing still, the way you aim. It is the quickest to come back.' },
-  blink: { alt: 'A green bit vanishes from one spot and appears in another', text: 'Teleports you 5 metres the way you aim. It goes through walls if there is room on the other side.' },
+  dash: { alt: 'A blue bit speeds up and leaves its outline behind', text: `A burst of about ${p.facts.dashMetres} metres the way you are walking. If you are standing still, the way you aim. It is the quickest to come back.` },
+  blink: { alt: 'A green bit vanishes from one spot and appears in another', text: `Teleports you ${p.facts.blinkMetres} metres the way you aim. It goes through walls if there is room on the other side.` },
   shield: { alt: 'A bubble stops the bullets going towards a bit', text: `A bubble that stops all damage for ${p.s(p.facts.shield)}. It breaks if you shoot.` },
   pulse: { alt: 'A wave pushes a bit and two bugs away', text: `Pushes everyone around you away and takes ${p.facts.pulseDamage} health from them. Perfect when a pack surrounds you.` },
-  hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. It does not work on the big bugs: nothing moves them.` },
-  cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Nobody can see you for ${p.s(p.facts.cloak)}, not even bugs, which stop chasing you. You are off the map too. Shooting gives you away.` },
+  hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The Firewall is too heavy to pull: it only loses the health.` },
+  cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs stop chasing you. A bot that was already fighting you keeps shooting. Shooting yourself gives you away.` },
 })}
 <h2>Pairs that work</h2>
 <ul class="plain">
@@ -240,7 +242,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <p>And if you cannot beat someone, you can always ${to('pacts', 'offer them a pact')}.</p>`,
     },
     pacts: {
-      title: 'Pacts', lead: `One boss, up to four allies and a bomb vest so that nobody has second thoughts.`, alt: 'A bit with two allies wearing bomb vests, by the lake, at night',
+      title: 'Pacts', lead: `One boss, up to ${MAX_TEAM - 1} allies and a bomb vest so that nobody has second thoughts.`, alt: 'A bit with two allies wearing bomb vests, by the lake, at night',
       body: (p, to) => `
 <h2>Making a pact</h2>
 <ol class="plain">
@@ -253,7 +255,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <ul class="plain">
 <li><strong>The tokens one of you picks up are split</strong> evenly between the ones nearby.</li>
 <li><strong>You cannot hurt each other,</strong> neither with bullets nor with abilities.</li>
-<li><strong>The ally takes ${p.percent(1 - p.VESTS.bomb.damageTaken)} less damage</strong> thanks to the vest.</li>
+<li><strong>The ally takes ${p.percent(1 - p.VESTS.bomb.damageTaken)} less damage</strong> thanks to the bomb vest. It replaces a normal vest, so anyone already wearing one is worse off.</li>
 <li><strong>Two of you fit on a motorbike,</strong> and the one at the back shoots.</li>
 </ul>
 <h2>What it costs</h2>
@@ -266,12 +268,12 @@ ${p.figure('betrayal', 'A bomb vest blows up away from the boss')}
 <li>They shoot their boss. The first hit only brings a warning, in case it was a stray bullet; if they go on, it blows up.</li>
 <li>They run more than ${p.facts.strayMetres} metres away while someone is attacking the boss, and keep going for ${p.facts.straySeconds} seconds. If it is the boss who leaves, nothing happens.</li>
 </ul>
-<p>The blast also hurts anyone nearby, except the boss, and destroys everything the ally carried. The boss cannot set it off and gains nothing from it: the vest only punishes betrayal.</p>
+<p>The blast also hurts anyone nearby, except the boss and the other allies, and destroys everything the traitor carried. The boss cannot set it off and gains nothing from it: the vest only punishes betrayal.</p>
 <p>The pact ends when one of you gets deleted or uploads. If the boss leaves, the allies go free.</p>
 ${p.tip('<strong>Bots betray too.</strong> If you are low on health and carrying a lot of tokens, do not trust your ally.')}`,
     },
     island: {
-      title: 'The island', lead: 'It measures 300 by 210 metres. Crossing it on foot takes a minute; on a motorbike, a lot less.', alt: '',
+      title: 'The island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes a minute; on a motorbike, a lot less.`, alt: '',
       body: (p, to) => `
 ${p.map('Map of the island from above, with its areas and machines')}
 <h2>Where to go</h2>
@@ -295,7 +297,7 @@ ${p.table(['Area', 'What you find'], [
 <li><strong>Roads</strong> make no difference on foot, but ${to('vehicles', 'vehicles')} go faster on them.</li>
 </ul>
 <h2>Bots</h2>
-<p>Every island has 40 bits. When there are not enough people, bots take the empty places and play by the same rules as you. You can tell them by the icon next to their name.</p>`,
+<p>Every island has ${p.roomSize} bits. When there are not enough people, bots take the empty places and play by the same rules as you. You can tell them by the icon next to their name.</p>`,
     },
     vehicles: {
       title: 'Vehicles', lead: 'Electric scooters and motorbikes. They belong to whoever takes them.', alt: 'A bit on a scooter and another on a motorbike on the town road',
@@ -313,7 +315,7 @@ ${p.figure('passenger', 'A bit drives the motorbike and its ally shoots from the
 <h2>The battery</h2>
 ${p.figure('scooter', 'Two scooters parked next to the machines')}
 <p>The green bar above shows what is left. It only drains while you drive. When it runs out, the vehicle stops where it is.</p>
-<p>To recharge it, leave it parked next to a machine: it is full in ${p.facts.rechargeSeconds} seconds. That is why you will nearly always find them there.</p>`,
+<p>To recharge it, leave it parked next to a machine: it is full in ${p.facts.rechargeSeconds} seconds. That is why many of them are parked there. You will come across others along the roads.</p>`,
     },
     collection: {
       title: 'Collection and skins', lead: 'Every weapon and skin you ever hold is written down in your account.', alt: 'Five bits with the raygun, each with a different skin',
@@ -323,7 +325,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> other bits carry them. To see them in your collection, you will have to take them.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> for now, only on shotguns that other bits carry. Delete them and take theirs. The other weapons in these colours cannot be found yet.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
 </ul>
 <h2>Every skin</h2>

@@ -6,6 +6,7 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { FONTS } from './src/fonts.ts';
 import { pages } from './src/pages.ts';
 
 const here = import.meta.dirname, out = join(here, 'dist'), viewer = process.argv.includes('--viewer');
@@ -14,8 +15,6 @@ for (const { path, html } of pages(viewer)) { mkdirSync(join(out, path), { recur
 cpSync(join(here, 'public/guide'), join(out, 'assets/guide'), { recursive: true });
 cpSync(join(here, 'src/styles.css'), join(out, 'assets/styles.css'));
 // The fonts are the ones the game already uses.
-const fonts = createRequire(join(here, '../client/package.json')), file = (name: string) => join(dirname(fonts.resolve(`${name}/package.json`)), 'files');
-cpSync(join(file('@fontsource/titan-one'), 'titan-one-latin-400-normal.woff2'), join(out, 'assets/fonts/titan-one.woff2'));
-cpSync(join(file('@fontsource-variable/figtree'), 'figtree-latin-wght-normal.woff2'), join(out, 'assets/fonts/figtree.woff2'));
-cpSync(join(file('@fontsource-variable/figtree'), 'figtree-latin-ext-wght-normal.woff2'), join(out, 'assets/fonts/figtree-ext.woff2'));
+const client = createRequire(join(here, '../client/package.json'));
+for (const [pack, name, file] of FONTS) cpSync(join(dirname(client.resolve(`${pack}/package.json`)), 'files', file), join(out, 'assets/fonts', name));
 console.log(`Site built in ${out}`);

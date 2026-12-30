@@ -14,7 +14,7 @@ const here = import.meta.dirname, out = join(here, '../public/guide');
 const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--headless=new', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const LOOK = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };
-const COLLECTION = ['shotgun:stock', 'shotgun:mint', 'rifle:stock', 'rifle:sunset', 'raygun:stock', 'raygun:firewall', 'pistol:glitch', 'pistol:mint', 'knife:sunset'];
+const COLLECTION = ['shotgun:stock', 'shotgun:mint', 'shotgun:glitch', 'rifle:stock', 'raygun:stock', 'raygun:firewall'];
 
 async function shoot(language: 'en' | 'es') {
   const dir = mkdtempSync(join(tmpdir(), 'bitlets-guide-')), server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir }, join(here, '../../client/dist'))), base = `http://localhost:${server.port}`;
