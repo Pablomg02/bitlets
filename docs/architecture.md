@@ -68,6 +68,7 @@ not what is in them.
 | Backups, and what was here before restoring one | `BACKUP_DAYS` |
 | Numbers of deleted accounts, without anything else | No backup has the account |
 | In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
+| In memory: which weapons each account has held today, to [count people](telemetry.md#counting-people) | Midnight (UTC), or the account is deleted |
 
 `src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
 expired stops counting at that moment, and its row goes the next time.
@@ -295,7 +296,7 @@ One core can go over 100% because the garbage collector and telemetry have threa
 - **Where the time goes:** a third is simulating, a little under a quarter is building the snapshots, a fifth is handing them to the
   network and a seventh is reading what players press.
 - **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
-- Telemetry costs under 1 ms of work per second, too little to notice in those figures.
+- Telemetry costs about 0.1 ms of work per second for each room of 40, too little to notice in those figures.
 
 To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists

@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { BALANCE_VERSION, Rng, WEAPON_IDS, type WeaponId } from '@bitlets/shared';
 import { toMarkdown } from '../src/reports/markdown.ts';
 import { buildReport } from '../src/reports/report.ts';
-import { TABLES, schema, upsert, type TableName } from '../src/telemetry/schema.ts';
+import { FEWEST_PEOPLE, TABLES, schema, upsert, type TableName } from '../src/telemetry/schema.ts';
 
-const PERSON = 0, BOT = 1, V = BALANCE_VERSION, HOUR = 3600;
+const PERSON = 0, BOT = 1, /** Enough people for that not to matter. */ MANY = 100, V = BALANCE_VERSION, HOUR = 3600;
 const memory = (t: TestContext) => { const db = new DatabaseSync(':memory:'); db.exec(schema()); t.after(() => db.close()); return db; };
-/** Adds a row. Whatever is not said is 0. */
-const put = (db: DatabaseSync, table: TableName, row: Record<string, string | number>, day = '2026-03-01', version = V) =>
-  db.prepare(upsert(table)).run(day, version, ...[...TABLES[table].keys, ...TABLES[table].sums].map((c) => row[c] ?? 0));
-const hold = (db: DatabaseSync, weapon: WeaponId, bot: number, hours: number, kills: number, deaths: number, day?: string, version?: number) => put(db, 't_weapon', { weapon, bot, seconds: hours * HOUR, kills, deaths }, day, version);
+/** Adds a row. Whatever is not said is 0, except how many people there were. */
+const put = (db: DatabaseSync, table: TableName, row: Record<string, string | number | null>, day = '2026-03-01', version = V) =>
+  db.prepare(upsert(table)).run(day, version, ...[...TABLES[table].keys, ...TABLES[table].sums].map((c) => row[c] ?? 0), ...TABLES[table].least.map((c) => row[c] ?? null));
+const hold = (db: DatabaseSync, weapon: WeaponId, bot: number, hours: number, kills: number, deaths: number, day?: string, version?: number, people: number | null = MANY) => put(db, 't_weapon', { weapon, bot, seconds: hours * HOUR, kills, deaths, people: bot ? null : people }, day, version);
 const people = (db: DatabaseSync) => buildReport(db, 30).weapons.people.answer;
 
 test('ten lucky deletions do not make a weapon strong, and the report says how much play is missing', (t) => {
@@ -110,36 +110,54 @@ test('saved tokens and the price of coming in', (t) => {
   const db = memory(t);
   hold(db, 'pistol', PERSON, 200, 0, 0);
   const lives = (brought: number, count: number, uploads: number, each: number) => { put(db, 't_life', { brought, ending: 'deleted', bot: PERSON, count: count - uploads, seconds: count * 300 }); put(db, 't_life', { brought, ending: 'uploaded', bot: PERSON, count: uploads, tokens: uploads * each }); };
-  lives(0, 1000, 300, 200); lives(100, 500, 200, 90); lives(500, 500, 250, 2000); lives(250, 20, 2, 900); put(db, 't_flow', { source: 'entry', tokens: 305_000 }); put(db, 't_flow', { source: 'bug', tokens: 900_000 });
+  lives(0, 1000, 300, 200); lives(100, 500, 200, 90); lives(500, 500, 250, 2000); lives(250, 20, 2, 900); put(db, 't_flow', { source: 'entry', tokens: 305_000 }); put(db, 't_flow', { source: 'bug', tokens: 900_000 }); put(db, 't_flow', { source: 'gear', tokens: 1000 });
   put(db, 't_life', { brought: 0, ending: 'uploaded', bot: BOT, count: 10, tokens: 7000 });
+  // A match that ended with somebody inside gives back what they carried, but nobody chose to upload.
+  put(db, 't_life', { brought: 250, ending: 'stopped', bot: PERSON, count: 1, seconds: 10, tokens: 200 });
   const r = buildReport(db, 30);
-  assert.equal(r.tokens.saved.home, 579_800); assert.equal(r.tokens.island.bots, 7000);
-  assert.match(r.tokens.answer, /^Saved tokens are piling up: 1,374 more for each hour played/);
+  assert.equal(r.tokens.saved.home, 580_000); assert.equal(r.entry.people.rows.find((e) => e.brought === 250)!.lives, 20);
+  assert.match(r.tokens.answer, /^Saved tokens are piling up: 1,370 more for each hour played/);
   assert.match(r.entry.people.answer, /^Yes: those who bring 500 take home more than they brought, on average\. .*Bringing 100 costs more than it gives back.*Not enough data yet on 250/);
 });
 
-/** Equally good weapons, unless `strong`, in the hands of people of very different skill who nearly always use their favourites. */
-function evenings(db: DatabaseSync, g: Rng, hours: number, strong?: WeaponId) {
+/** Equally good weapons, unless `strong`, in the hands of people of very different skill who always use their favourites. */
+function evenings(db: DatabaseSync, g: Rng, { hours, crowd, days, strong }: { hours: number; crowd: number; days: number; strong?: WeaponId }) {
   const normal = () => Math.sqrt(-2 * Math.log(1 - g.next())) * Math.cos(2 * Math.PI * g.next()), lasts = (mean: number) => -mean * Math.log(1 - g.next());
-  const crowd = Array.from({ length: 100 }, () => ({ skill: Math.exp(0.5 * normal()), base: g.pick(['knife', 'pistol'] as const), bought: g.pick(['shotgun', 'shotgun', 'rifle', 'raygun'] as const) }));
-  const sums = new Map<string, number[]>();
+  const all = Array.from({ length: crowd }, () => ({ skill: Math.exp(0.5 * normal()), base: g.pick(['knife', 'pistol'] as const), bought: g.pick(['shotgun', 'shotgun', 'rifle', 'raygun'] as const) }));
+  const sums = new Map<string, { row: [number, number, number]; who: Set<object> }>();
   for (let left = hours * HOUR; left > 0; ) {
-    const p = g.pick(crowd), day = `2026-03-${String(1 + Math.floor(g.next() * 28)).padStart(2, '0')}`;
+    const p = g.pick(all), day = `2026-03-${String(1 + Math.floor(g.next() * days)).padStart(2, '0')}`;
     for (let session = 2700; session > 0; ) for (const weapon of [p.base, p.bought]) {
-      const seconds = lasts(120), row = sums.get(`${day}|${weapon}`) ?? [0, 0, 0]; session -= seconds; left -= seconds; row[0]! += seconds;
-      for (let at = lasts(170 / p.skill / (weapon === strong ? 3 : 1)); at < seconds; at += lasts(170 / p.skill / (weapon === strong ? 3 : 1))) row[1]!++;
-      if (g.chance(0.6 / Math.sqrt(p.skill))) row[2]!++;
-      sums.set(`${day}|${weapon}`, row);
+      const seconds = lasts(120), { row, who } = sums.get(`${day}|${weapon}`) ?? { row: [0, 0, 0], who: new Set() }; session -= seconds; left -= seconds; row[0] += seconds; who.add(p);
+      for (let at = lasts(170 / p.skill / (weapon === strong ? 3 : 1)); at < seconds; at += lasts(170 / p.skill / (weapon === strong ? 3 : 1))) row[1]++;
+      if (g.chance(0.6 / Math.sqrt(p.skill))) row[2]++;
+      sums.set(`${day}|${weapon}`, { row, who });
     }
   }
-  for (const [key, [seconds, kills, deaths]] of sums) { const [day, weapon] = key.split('|') as [string, WeaponId]; put(db, 't_weapon', { weapon, bot: PERSON, seconds: seconds!, kills: kills!, deaths: deaths! }, day); }
+  for (const [key, { row: [seconds, kills, deaths], who }] of sums) { const [day, weapon] = key.split('|') as [string, WeaponId]; put(db, 't_weapon', { weapon, bot: PERSON, seconds, kills, deaths, people: who.size < FEWEST_PEOPLE ? 0 : who.size }, day); }
 }
-test('with equal weapons a false alarm is rare, and a weapon three times too strong shows up in fifty hours', () => {
-  const alarms = (runs: number, hours: number, strong?: WeaponId) => Array.from({ length: runs }, (_, seed) => { const db = new DatabaseSync(':memory:'); db.exec(schema()); evenings(db, new Rng(seed * 7919 + hours), hours, strong); const said = people(db); db.close(); return said; });
-  const wrong = [20, 100, 400].flatMap((hours) => alarms(40, hours)).filter((a) => /deletes more|survives better|wins its/.test(a));
-  assert.ok(wrong.length <= 6, `${wrong.length} false alarms in 120: ${wrong[0]}`);
-  const found = alarms(40, 50, 'knife').filter((a) => a.includes('The knife deletes more than the pistol'));
+const answers = (runs: number, o: Parameters<typeof evenings>[2]) => Array.from({ length: runs }, (_, seed) => { const db = new DatabaseSync(':memory:'); db.exec(schema()); evenings(db, new Rng(seed * 7919 + o.hours), o); const said = people(db); db.close(); return said; });
+test('a few regulars who love a weapon are not taken for a strong weapon, however much they play', () => {
+  const wrong = [100, 400, 1000].flatMap((hours) => answers(40, { hours, crowd: 10, days: 28 })).filter((a) => /deletes more|survives better|wins its/.test(a));
+  assert.ok(wrong.length <= 1, `${wrong.length} false alarms in 120: ${wrong[0]}`);
+});
+test('with enough different people a weapon three times too strong shows up', () => {
+  const found = answers(40, { hours: 400, crowd: 100, days: 4, strong: 'knife' }).filter((a) => a.includes('The knife deletes more than the pistol'));
   assert.ok(found.length >= 32, `found ${found.length} times in 40`);
+});
+
+test('with few people it says how many it takes, and not that more hours would do', (t) => {
+  const db = memory(t), day = (n: number) => `2026-03-0${n}`;
+  // The same twelve every day, and one weapon that only a few have tried.
+  for (let n = 1; n < 9; n++) { hold(db, 'pistol', PERSON, 100, 2000, 2000, day(n), V, 12); hold(db, 'knife', PERSON, 100, 2100, 2000, day(n), V, 8 + n % 3); hold(db, 'rifle', PERSON, 1, 20, 10, day(n), V, 0); }
+  for (const { zone, land } of buildReport(db, 30).places.people.rows) put(db, 't_zone', { zone, bot: PERSON, seconds: 1608 * HOUR * land });
+  const r = buildReport(db, 30), row = (id: WeaponId) => r.weapons.people.rows.find((w) => w.id === id)!; assert.deepEqual([row('pistol').people, row('knife').people, row('rifle').people, row('raygun').people], [12, 10, 0, null], 'the best day, and never the days together'); assert.equal(r.people, 12);
+  assert.equal(r.weapons.people.answer, 'Not enough people yet: comparing two weapons takes 56 different ones with each on the same day, and with the knife the most counted is 10.'); assert.equal(row('knife').missing, 'people');
+  assert.match(r.places.people.answer, /^Not enough people yet: it takes 14 different ones on the same day, and the most counted is 12\.$/); assert.equal(r.tokens.answer, 'Not enough data yet, because no person has uploaded.');
+  put(db, 't_life', { brought: 100, ending: 'uploaded', bot: PERSON, count: 900, tokens: 100_000 }); put(db, 't_flow', { source: 'entry', bot: PERSON, tokens: 90_000 }); const later = buildReport(db, 30);
+  for (const a of [later.tokens.answer, later.entry.people.answer]) assert.match(a, /^Not enough people yet.*: it takes 14 different ones on the same day, and the most counted is 12\.$/);
+  // Once enough have come on one day, it only takes them to play.
+  hold(db, 'pistol', PERSON, 100, 2000, 2000, day(9), V, 80); hold(db, 'knife', PERSON, 100, 2100, 2000, day(9), V, 80); assert.equal(people(db), 'Nothing is out of place between the knife and the pistol. Not enough people yet with the rifle. Nobody has been deleted with the shotgun, the raygun and the katana.');
 });
 
 test('the command reads while the server writes, and changes nothing', (t) => {
@@ -151,4 +169,5 @@ test('the command reads while the server writes, and changes nothing', (t) => {
   assert.equal(text.code, 0, text.says); assert.match(text.out, /^# Balance report\n\n.*0 hours of people and 1\.0 hours of bots/); assert.equal(JSON.parse(json.out).hours.bots, 1);
   assert.equal(JSON.parse(run('--json').out).hours.bots, 2);
   assert.match(run('--days', 'x').says, /whole number above zero/); assert.equal(run('--what').code, 1);
+  db.exec('ALTER TABLE t_weapon DROP COLUMN people'); const old = run(); assert.equal(old.code, 1); assert.match(old.says, /from an earlier version of the game\. Start the server once/);
 });

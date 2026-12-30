@@ -102,14 +102,22 @@ export class Sim {
     [b.x, b.y] = this.landing();
     b.a = this.rng.range(0, TAU);
     this.hold(b, b.weapon);
-    if (tokens) this.events.flow('entry', tokens); if (gear) this.events.flow('gear', gear);
+    if (tokens) this.events.flow('entry', tokens, b.bot); if (gear) this.events.flow('gear', gear, b.bot);
     this.ring(b.x, b.y, 60, COLORS[b.look.color] ?? COLORS[0]);
   }
 
   /** The player is gone for good: the bit falls on the spot, so leaving is never a way out of a fight. */
   forfeit(b: Bit) { if (!b.gone) this.deleteBit(b, null); }
 
-  remove(b: Bit) { b.gone = true; this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
+  remove(b: Bit) { b.gone = true; this.leaveTeam(b); if (b.ride) this.dismount(b); this.takeAway(b); this.bits = this.bits.filter((o) => o !== b); }
+  private takeAway(b: Bit) { if (b.tokens) this.events.flow('removed', b.tokens, b.bot); b.tokens = 0; }
+
+  /** The match is over, and what is left on the island goes with it. */
+  empty() {
+    for (const b of this.bits) this.takeAway(b);
+    for (const l of this.loot) if (l.kind === 'token') this.events.flow('removed', l.value, l.bot ?? true);
+    this.loot = [];
+  }
 
   /** Everybody arrives by the coast, away from other bits and from bugs. */
   private landing(): [number, number] {
@@ -152,7 +160,7 @@ export class Sim {
     while (this.bits.length < total) {
       const b = this.spawn({ name: botName(this), bot: this.nextLevel(), look: this.randomLook(), abilities: [this.rng.pick(FREE_ABILITIES), this.rng.pick(FREE_ABILITIES)], weapon: this.botWeapon() });
       if (!scatter) continue;
-      b.tokens = Math.floor(this.rng.next() ** 3 * 300);
+      b.tokens = Math.floor(this.rng.next() ** 3 * 300); this.events.flow('start', b.tokens, true);
       for (let k = 0; k < 60; k++) { b.x = this.rng.range(150, WORLD_W - 150); b.y = this.rng.range(150, WORLD_H - 150); if (this.world.free(b.x, b.y, 40) && !this.world.inPond(b.x, b.y) && !this.bitsNear(b.x, b.y, 300).some((o) => o !== b)) break; }
     }
   }
@@ -223,7 +231,7 @@ export class Sim {
     const spec = BUGS[bug.type], big = spec.abilityDrop === 1;
     bug.gone = true; bug.respawn = big ? 90 : 22; bug.target = null;
     this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff' }[bug.type] });
-    this.events.flow('bug', spec.tokens); this.spill(bug.x, bug.y, spec.tokens);
+    const bot = by?.bot ?? true; this.events.flow('bug', spec.tokens, bot); this.spill(bug.x, bug.y, spec.tokens, bot);
     if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(big ? LEGENDS : ABILITY_BAG) });
     if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
     if (by) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
@@ -233,9 +241,10 @@ export class Sim {
     if (b.ride) this.dismount(b);
     this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0] });
     const lost = Math.floor(b.tokens), blast = by?.kind === 'vest', dropped = blast ? 0 : by ? dropOnDeletion(lost) : Math.floor(lost * DROP_SHARE), group = this.id();
-    this.events.flow('vanished', lost - dropped);
+    // In a team tokens are shared in fractions, which nobody can drop or take home: they vanish too.
+    this.events.flow('vanished', b.tokens - dropped, b.bot);
     if (!blast) {
-      this.spill(b.x, b.y, dropped);
+      this.spill(b.x, b.y, dropped, b.bot);
       if (drops(b)) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
@@ -257,15 +266,15 @@ export class Sim {
   private hold(b: Bit, w: Held) { b.weapon = w; b.life.held.add(`${w.id}:${w.skin}`); }
 
   /* ---------- Loot ---------- */
-  private drop(x: number, y: number, what: { kind: 'token'; value: number } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId }, group = 0, toX = x, toY = y) {
+  private drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId }, group = 0, toX = x, toY = y) {
     this.loot.push({ id: this.id(), x, y, toX, toY, age: 0, group, ...what });
   }
-  private spill(x: number, y: number, tokens: number) {
+  private spill(x: number, y: number, tokens: number, bot: boolean) {
     const n = clamp(Math.ceil(tokens / 12), 1, 16);
     for (let i = 0, left = tokens; i < n; i++) {
       const value = i === n - 1 ? left : Math.floor(tokens / n), a = this.rng.range(0, TAU), d = this.rng.range(14, 34 + n * 3);
       left -= value;
-      if (value > 0) this.drop(x, y, { kind: 'token', value }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
+      if (value > 0) this.drop(x, y, { kind: 'token', value, bot }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
     }
   }
   nearLoot(b: Bit) { return closest(this.loot.filter((l) => l.kind === 'weapon' || l.kind === 'ability'), b, TAKE_REACH); }
@@ -357,7 +366,7 @@ export class Sim {
     else if (item === 'bomb') { if (b.boss || this.allies(b).length + b.bombs >= MAX_TEAM - 1) return refuse('team_full'); b.bombs++; }
     else { if (b.weapon.id === item) return refuse('already_yours'); this.dropWeapon(b); this.hold(b, { id: item as Held['id'], skin: b.brain ? this.botSkin() : 'stock' }); b.protected = false; }
     b.tokens -= price;
-    this.events.flow('machine', price); this.events.bought(b, item, price);
+    this.events.flow('machine', price, b.bot); this.events.bought(b, item, price);
     this.events.notice(b, item === 'bomb' ? 'pact_ready' : 'bought', { item });
     this.ring(b.x, b.y, 50, '#ffcf5a');
     return true;
@@ -382,9 +391,9 @@ export class Sim {
   private finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
     b.upload = null;
-    if (b.bot && !b.protected) { b.life.sold = saleValue(b.weapon.id); b.tokens += b.life.sold; }
+    if (b.bot && !b.protected) { b.life.sold = saleValue(b.weapon.id); b.tokens += b.life.sold; this.events.flow('sale', b.life.sold, true); }
     const tokens = Math.floor(b.tokens);
-    this.events.flow('upload', tokens);
+    this.events.flow('upload', tokens, b.bot); this.events.flow('vanished', b.tokens - tokens, b.bot);
     this.leaveTeam(b); b.gone = true; b.tokens = 0; b.respawn = b.bot ? 6 : Infinity;
     this.events.uploaded(b, tokens);
   }
@@ -535,10 +544,10 @@ export class Sim {
         if (Math.hypot(b.x - l.x, b.y - l.y) < 28) { if (l.kind === 'token') this.earn(b, l.value); else b.patches.push(l.patch); return false; }
       }
       if (l.age < 40) return true;
-      if (l.kind === 'token') this.events.flow('vanished', l.value);
+      if (l.kind === 'token') this.events.flow('vanished', l.value, l.bot ?? true);
       return false;
     });
-    if (this.loot.length > 400) for (const l of this.loot.splice(0, this.loot.length - 400)) if (l.kind === 'token') this.events.flow('vanished', l.value);
+    if (this.loot.length > 400) for (const l of this.loot.splice(0, this.loot.length - 400)) if (l.kind === 'token') this.events.flow('vanished', l.value, l.bot ?? true);
   }
 }
 

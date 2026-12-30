@@ -53,7 +53,7 @@ export class Rooms implements RoomHost {
       const t = performance.now();
       for (const [code, r] of this.rooms) {
         try { r.tick(); } catch (e) { console.error(`Room ${code} closed by an error:`, e); r.close(); this.rooms.delete(code); continue; }
-        if (!r.players.size && Date.now() - r.emptySince > EMPTY_ROOM_MS) this.rooms.delete(code);
+        if (!r.players.size && Date.now() - r.emptySince > EMPTY_ROOM_MS) { r.close(); this.rooms.delete(code); }
       }
       this.load += (performance.now() - t - this.load) * 0.02;
     }
@@ -131,6 +131,7 @@ export class Rooms implements RoomHost {
     const players = [...this.rooms.values()].flatMap((room) => [...room.players].map((p) => ({ room, p }))), open = new Set([...this.cuts.keys(), ...players.flatMap(({ p }) => p.session ?? [])]);
     this.disconnect([...open].filter((s) => !this.accounts.hasSession(s)));
     for (const { room, p } of players) { const name = p.account === null ? null : this.accounts.nameOf(p.account); if (name !== null && name !== p.bit.name) room.rename(p, name); }
+    this.telemetry?.forgetMissing((id) => this.accounts.nameOf(id) !== null);
   }
 
   connect(ws: WebSocket, req: IncomingMessage, address: string, session: Session | null) {
