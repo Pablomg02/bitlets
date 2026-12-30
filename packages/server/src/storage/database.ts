@@ -75,7 +75,13 @@ const MIGRATIONS = [
   // backup has them any more. `copied` is when the last good one was made, or null if nobody has said.
   `CREATE TABLE deleted_accounts (id INTEGER PRIMARY KEY, day INTEGER NOT NULL) STRICT;
    ALTER TABLE retention_job ADD COLUMN copied INTEGER;`,
+  // Names that the host took away (`by_host`). `name_removed` is since when there is something to tell the owner. `host_actions` is what the host did with the tool, without saying
+  // to whom, until the server writes it in its log (see src/admin).
+  `ALTER TABLE accounts ADD COLUMN name_removed INTEGER;
+   ALTER TABLE reserved_names ADD COLUMN by_host INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE host_actions (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, what TEXT NOT NULL) STRICT;`,
 ];
+export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;
 

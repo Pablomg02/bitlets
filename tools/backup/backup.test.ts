@@ -136,6 +136,6 @@ test('without the database from before, a newer copy tells who left', async (t) 
 
 test('a copy from before there was a list still goes through it', async (t) => {
   const s = await server(t, 'Ada', 'Leo'), before = folder(t), copy = run('backup.ts', s.dir).out; writeFileSync(join(before, 'bitlets.sqlite'), copy);
-  const old = new DatabaseSync(join(before, 'bitlets.sqlite')); old.exec('DROP TABLE deleted_accounts; ALTER TABLE retention_job DROP COLUMN copied; PRAGMA user_version = 6'); old.close();
+  const old = new DatabaseSync(join(before, 'bitlets.sqlite')); old.exec('DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; DROP TABLE deleted_accounts; ALTER TABLE retention_job DROP COLUMN copied; PRAGMA user_version = 6'); old.close();
   await s.erase('Leo'); s.db.close(); restore(s.dir, readFileSync(join(before, 'bitlets.sqlite'))); assert.deepEqual(names(s.dir), ['Ada']);
 });

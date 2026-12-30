@@ -48,7 +48,7 @@ not what is in them.
 |---|---|
 | Accounts, with everything about them | `INACTIVE_ACCOUNT_DAYS` without signing in, playing or coming back with an open session. A month more if the server has been stopped for over a week |
 | Sessions | A day after they expire, so that someone who is playing can finish and still close them |
-| Previous names, previous recovery codes, protected weapons | They expire |
+| Previous names, previous recovery codes, protected weapons | They expire. A name that the host took away, 30 days after its owner has read about it |
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
@@ -132,6 +132,9 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.
+- The host can take a name away. Its owner does not know the new one, so the old one still lets them in, with their password. They read it in the
+  menu and in **Account**, and can choose another at once, but not that one. It stays reserved until 30 days after they have read it, and
+  recovering the account does not bring it back.
 - Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics and weapons of that life,
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
@@ -159,6 +162,19 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   outlives the browser if the old one did, and ends the same day.
 - A page can stay open longer than its session. Before a match the client asks whether it is still signed in, so nobody plays as a guest
   without knowing it.
+
+### The tool for hosts
+
+`src/admin/main.ts` is another program in the same container: `podman exec` starts it, and nothing of it can be reached from the network.
+[Privacy](privacy.md#the-tool) says how to use it.
+
+- **Two programs, one database.** SQLite lets one write at a time. The tool does each thing in one short transaction, so the matches do not
+  notice.
+- **The server finds out by itself.** The tool leaves what it has done in `host_actions`, in the same transaction. The server looks there every
+  second, writes a line in its log and looks at who is playing: whoever has lost the session leaves the match, and a new name goes out with the
+  next snapshot. If the server is stopped, it does so when it starts.
+- **The rules are the ones of the game.** It calls `Accounts`, and has no SQL about accounts.
+- **It only opens a database of its own version.** Otherwise a newer tool would change it under a server that is running.
 
 ### Ranking
 

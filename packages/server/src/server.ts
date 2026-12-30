@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { getWorld } from '@bitlets/shared';
+import { listenToHost } from './admin/actions.ts';
 import type { Config } from './config.ts';
 import { addressOf, createHandler, sameOrigin, sessionOf } from './http.ts';
 import { Rooms } from './match/rooms.ts';
@@ -42,10 +43,11 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   });
   await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });
   retention.start();
+  const deaf = listenToHost(db, rooms);
 
   let closing: Promise<void> | null = null;
   const close = async () => {
-    rooms.close();
+    deaf(); rooms.close();
     for (const ws of sockets.clients) setTimeout(() => ws.terminate(), 500).unref();
     await new Promise<void>((done) => { http.close(() => done()); http.closeAllConnections(); });
     await retention.stop(); await telemetry.close(); db.close();
