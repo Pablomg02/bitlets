@@ -8,7 +8,7 @@ export class Attract {
 
   constructor(look: Look) {
     this.sim = new Sim({ seed: Math.floor(Math.random() * 2 ** 31) });
-    this.star = this.sim.spawn({ name: '', look, bot: true }); this.star.brain!.temper = 0; Object.assign(this.star, { x: 2720, y: 5000 });
+    this.star = this.sim.spawn({ name: '', look, bot: 'normal' }); this.star.brain!.temper = 0; Object.assign(this.star, { x: 2720, y: 5000 });
     this.sim.fillWithBots(40, true); this.match = new Match(this.star.id, false);
   }
   /** The bit the camera follows wears what the player chooses. */

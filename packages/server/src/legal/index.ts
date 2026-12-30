@@ -13,7 +13,7 @@ export type LegalLanguage = (typeof LEGAL_LANGUAGES)[number];
 
 /** What the texts take from the settings of the server, ready to be put in a page. What the host has not said is null. */
 export interface Facts {
-  server: string; operator: string | null; contact: string | null; details: string | null; hosting: string | null; country: string | null;
+  server: string; operator: string | null; contact: string | null; /** Whether that contact is an email. */ byEmail: boolean; details: string | null; hosting: string | null; country: string | null;
   /** Whether that country is outside the European Economic Area, where the GDPR is law. */
   outside: boolean;
   /** Periods, such as "2 years" or "90 days". No days at all means that there is nothing to keep. */
@@ -40,7 +40,7 @@ export function factsOf(c: Config, l: LegalLanguage): Facts {
   const days = (n: number) => { const years = n > 0 && n % 365 === 0; return new Intl.NumberFormat(l, { style: 'unit', unit: years ? 'year' : 'day', unitDisplay: 'long' }).format(years ? n / 365 : n); };
   const said = (s: string) => (s ? escape(s) : null), period = (n: number | null) => (n ? days(n) : null);
   return {
-    server: escape(c.serverName), operator: said(c.operatorName), contact: c.operatorContact ? reach(c.operatorContact) : null, details: said(c.operatorDetails), hosting: said(c.hostingProvider),
+    server: escape(c.serverName), operator: said(c.operatorName), contact: c.operatorContact ? reach(c.operatorContact) : null, byEmail: /^[^\s@]+@[^\s@]+$/.test(c.operatorContact), details: said(c.operatorDetails), hosting: said(c.hostingProvider),
     country: c.serverCountry ? new Intl.DisplayNames(l, { type: 'region' }).of(c.serverCountry) ?? null : null,
     outside: !!c.serverCountry && !EEA.includes(c.serverCountry), inactive: days(c.inactiveDays), shortened: c.inactiveDays < MOST_DAYS, telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
     minimumAge: c.minimumAge, signup: c.allowSignup, source: link(c.sourceUrl, escape(c.sourceUrl.replace(/^https?:\/\//, ''))), changed: c.sourceUrl !== REPOSITORY,

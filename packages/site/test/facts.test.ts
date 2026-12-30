@@ -122,6 +122,6 @@ test('what the interface shows of other bits', () => {
 
 test('bots bring the special skins, on every weapon, and lose whoever is cloaked', () => {
   const sim = new Sim({ seed: 9, bugs: false }), seen = new Set<string>(); for (let i = 0; i < 3000; i++) { const w = sim.botWeapon(); seen.add(`${w.id}:${w.skin}`); }
-  const bot = sim.spawn({ name: 'Bot', bot: true }); for (const id of ['rifle', 'raygun'] as const) for (let i = 0; i < 200; i++) { bot.weapon = { id: 'pistol', skin: 'stock' }; bot.tokens = 9999; const m = getWorld().machines.find((q) => q.kind === 'hardware')!; Object.assign(bot, { x: m.x, y: m.y + 40 }); sim.buy(bot, id); seen.add(`${bot.weapon.id}:${bot.weapon.skin}`); }
+  const bot = sim.spawn({ name: 'Bot', bot: 'normal' }); for (const id of ['rifle', 'raygun'] as const) for (let i = 0; i < 200; i++) { bot.weapon = { id: 'pistol', skin: 'stock' }; bot.tokens = 9999; const m = getWorld().machines.find((q) => q.kind === 'hardware')!; Object.assign(bot, { x: m.x, y: m.y + 40 }); sim.buy(bot, id); seen.add(`${bot.weapon.id}:${bot.weapon.skin}`); }
   for (const id of ['knife', 'pistol', 'shotgun', 'rifle', 'raygun']) for (const skin of ['mint', 'sunset', 'glitch']) assert.ok(seen.has(`${id}:${skin}`), `${id}:${skin}`);
 });

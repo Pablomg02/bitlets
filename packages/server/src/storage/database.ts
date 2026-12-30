@@ -71,6 +71,10 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, item TEXT NOT NULL, skin TEXT NOT NULL, since INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX stored_by_account ON stored (account);`,
+  // The numbers of the accounts that somebody asked to delete, so that restoring a backup does not bring them back (tools/backup/restore.ts), and the day, to know when no
+  // backup has them any more. `copied` is when the last good one was made, or null if nobody has said.
+  `CREATE TABLE deleted_accounts (id INTEGER PRIMARY KEY, day INTEGER NOT NULL) STRICT;
+   ALTER TABLE retention_job ADD COLUMN copied INTEGER;`,
 ];
 /** From this version on, deleted data is overwritten. Files from before still have it. */
 const OVERWRITES = 4;

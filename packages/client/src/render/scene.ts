@@ -1,10 +1,10 @@
 /** What the renderer draws. The network layer fills these in; nothing here knows about servers. */
-import type { AbilityId, AmmoId, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AbilityId, AmmoId, BotLevel, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
 import type { Expression } from './models.ts';
 
 export interface VehicleView { id: number; kind: VehicleId; x: number; y: number; a: number; battery: number; driver: number; passenger: number }
 export interface BitView {
-  id: number; name: string; bot: boolean; look: Look; x: number; y: number; a: number; vx: number; vy: number; hp: number; tokens: number;
+  id: number; name: string; bot: boolean; level?: BotLevel | undefined; look: Look; x: number; y: number; a: number; vx: number; vy: number; hp: number; tokens: number;
   weapon: WeaponId; skin: WeaponSkin;
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;

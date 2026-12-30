@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, BASE_WEAPONS, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId } from '../src/index.ts';
+import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
@@ -93,4 +93,25 @@ test('the machine sells bullets for the weapon that needs them', () => {
 test('a new life starts with full magazines and nothing from the one before', () => {
   const { sim, me } = alone(); for (const id of AMMO_IDS) me.ammo[id] = AMMO[id].max; me.weapon.loaded = 0; sim.forfeit(me); sim.place(me, 0);
   assert.deepEqual([loadedOf(me.weapon), me.ammo, foundOf(me)], [magazineOf('pistol'), { pistol: 24, shotgun: 0, rifle: 0, energy: 0 }, null]);
+});
+
+test('nobody hears a cloaked bit reload: it would say where it is', () => {
+  const { sim, me, put } = alone(), foe = put(3000), heard = () => new Lens(sim).snapshot(foe, foe, 1, 0, new Set(), false).fx.some((e) => e.k === 'reload');
+  me.weapon.loaded = 1; sim.reload(me); assert.ok(heard()); me.reload = 0; me.cloak = 2; sim.reload(me); assert.ok(me.reload > 0); assert.equal(heard(), false);
+});
+
+test('a passenger who takes the handlebar stops reloading', () => {
+  const { sim, me, put } = alone(), boss = put(2850), moto = sim.vehicles.find((v) => v.kind === 'moto')!; boss.bombs = 1; sim.offerPact(boss, me); sim.use(me); sim.mount(boss, moto); sim.mount(me, moto);
+  me.weapon.loaded = 3; sim.reload(me); assert.ok(me.reload > 0); sim.dismount(boss); assert.equal(moto.driver, me); run(sim, 2); assert.equal(loadedOf(me.weapon), 3);
+});
+
+test('the machine does not charge for bullets that do not fit', () => {
+  const { sim, me, notices } = alone(gun('raygun')), m = sim.world.machines.find((q) => q.kind === 'hardware')!; Object.assign(me, { x: m.x, y: m.y + 48, tokens: 100 });
+  me.ammo.energy = AMMO.energy.max - 1; assert.equal(sim.buy(me, 'ammo'), false); assert.deepEqual([me.tokens, notices.at(-1)], [100, 'bullets_full']);
+});
+
+test('a bot without bullets for its best weapon buys them and goes back to it', () => {
+  const { sim, put } = alone(), b = put(2900, { ...gun('rifle'), bot: 'hard', tokens: 60 }), m = sim.world.machines.find((q) => q.kind === 'hardware')!;
+  Object.assign(b, { x: m.x, y: m.y + 60, vest: 1, patches: ['patch', 'patch', 'patch'] }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 4);
+  assert.equal(b.weapon.id, 'rifle'); assert.ok(loadedOf(b.weapon) + b.ammo.rifle > 0);
 });

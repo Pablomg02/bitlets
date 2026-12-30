@@ -87,11 +87,11 @@ ${p.table(['', 'Guest', 'Account'], [
       body: (p, to) => `
 <h2>A private match</h2>
 <ol class="plain">
-<li>In the menu, press <strong>${p.t.createRoom}</strong>.</li>
+<li>In the menu, press <strong>${p.t.createRoom}</strong> and choose how well the bots play.</li>
 <li>Copy the link and send it to your friends.</li>
 <li>Go in yourself: an empty match closes after a minute. Whoever opens the link only has to press <strong>Join</strong>.</li>
 </ol>
-<p>It is the same island with the same bugs. Bots fill the empty places, as in public matches.</p>
+<p>It is the same island with the same bugs. Bots fill the empty places. They can be a mix, as in public matches, or all easy, normal or hard.</p>
 ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no discoveries, no statistics. Otherwise two friends could take turns losing on purpose to get rich. If you bring tokens from your account, you get them back when you leave.')}
 <h2>In the same public match</h2>
 <p>Pressing Play puts you in the fullest public match with room left, so it is easy to end up together. What you win there does count, but every bit is a rival until ${to('pacts', 'you make a pact')}.</p>
@@ -322,7 +322,13 @@ ${p.table(['Area', 'What you find'], [
 <li><strong>Roads</strong> make no difference on foot, but ${to('vehicles', 'vehicles')} go faster on them.</li>
 </ul>
 <h2>Bots</h2>
-<p>Every island has ${p.roomSize} bits. When there are not enough people, bots take the empty places and play by the same rules as you. You can tell them by the icon next to their name.</p>`,
+<p>Every island has ${p.roomSize} bits. When there are not enough people, bots take the empty places and play by the same rules as you. You can tell them by the small face next to their name, which also says how good they are:</p>
+<ul class="plain">
+<li><strong>Wide open eyes:</strong> easy. It plays sensibly, but reacts late.</li>
+<li><strong>Half closed eyes:</strong> normal. It dodges now and then and knows when to run.</li>
+<li><strong>A frown:</strong> hard. It fights well, uses its abilities and leaves with its tokens in time.</li>
+</ul>
+<p>Public matches have all three. In a private one, whoever creates it chooses.</p>`,
     },
     vehicles: {
       title: 'Vehicles', lead: 'Electric scooters and motorbikes. They belong to whoever takes them.', alt: 'A bit on a scooter and another on a motorbike on the town road',

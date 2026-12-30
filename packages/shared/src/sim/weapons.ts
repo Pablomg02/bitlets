@@ -11,7 +11,7 @@ const free = (b: Bit) => !b.gone && (!b.ride || b.ride.passenger === b);
 export function shoot(sim: Sim, b: Bit) {
   if (!free(b)) return;
   const done = pull(b, !b.upload); if (!done) return;
-  if (done === 'reload') { sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); return; }
+  if (done === 'reload') { heard(sim, b); return; }
   const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * 34, y = b.y + sa * 34;
   b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
@@ -42,21 +42,29 @@ function swing(sim: Sim, b: Bit, damage: number, range: number) {
   }
 }
 
-export function reload(sim: Sim, b: Bit) { if (free(b) && !b.upload && startReload(b)) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); }
+/** Others hear it, but not from somebody they cannot see: the sound says where it is. Its own browser does not wait to be told. */
+function heard(sim: Sim, b: Bit) { if (b.cloak <= 0) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); }
+export function reload(sim: Sim, b: Bit) { if (free(b) && !b.upload && startReload(b)) heard(sim, b); }
 export function change(_sim: Sim, b: Bit) { if (free(b)) swap(b); }
 
 /* ---------- Bullets on the ground and in the machine ---------- */
 /** The class to give to someone: the one of the weapon in its hands or, if that needs none, of the other. */
 export const classFor = (b: Bit): AmmoId | null => { const other = foundOf(b); return ammoOf(b.weapon.id) ?? (other && ammoOf(other.id)) ?? ammoOf(b.base.id); };
+/** The class it is short of, starting by the best weapon. */
+export const needs = (b: Bit): AmmoId | null => [foundOf(b), b.base].map((w) => w && ammoOf(w.id)).find((k) => k && b.ammo[k] < AMMO[k].pack) ?? classFor(b);
 /** One magazine, usually for whoever deleted the bug. */
 export function bulletsOf(rng: Rng, by: Bit | null): { ammo: AmmoId; value: number } {
-  const mine = by && classFor(by), ammo = mine && rng.chance(0.75) ? mine : rng.pick(AMMO_IDS);
+  const mine = by && needs(by), ammo = mine && rng.chance(0.75) ? mine : rng.pick(AMMO_IDS);
   return { ammo, value: AMMO[ammo].pack };
 }
+/** Whether it is worth paying for more. */
+export const hasRoom = (b: Bit, kind: AmmoId) => AMMO[kind].max - b.ammo[kind] >= AMMO[kind].pack;
 export const sellBullets = (b: Bit, kind: AmmoId) => addBullets(b, kind, AMMO[kind].pack * 2);
 
 /* ---------- For bots ---------- */
-/** The best it could fight with right now. */
+/** How it can fight right now with what it has in its hands: with no bullets left, only with blows. */
+export const inHands = (b: Bit): Weapon => (isArmed(b, b.weapon) ? WEAPONS[b.weapon.id] : { ...WEAPONS[b.weapon.id], ...SHOVE, kind: 'melee' });
+/** The best it carries. */
 export const tierOf = (b: Bit) => Math.max(WEAPONS[b.weapon.id].tier, foundOf(b) ? WEAPONS[foundOf(b)!.id].tier : 0);
 /** Keeps the best weapon that still works in its hands, and the magazine full while nobody is around. */
 export function handle(sim: Sim, b: Bit, calm: boolean) {

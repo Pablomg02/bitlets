@@ -162,7 +162,7 @@ export class Match {
       } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
-        id, name: who.name, bot: who.bot, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
+        id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
         shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: flags & FLAG.bomb ? 2 : flags & FLAG.vest ? 1 : 0, overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades),
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
