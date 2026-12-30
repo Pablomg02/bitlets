@@ -72,7 +72,7 @@ test('the day ends at midnight, for the counters and for the memory of who has p
 test('who has played never leaves the memory: not to the writer, nor the files, nor the log', async (t) => {
   const sent: unknown[] = [], real = Worker.prototype.postMessage; t.mock.method(Worker.prototype, 'postMessage', function (this: Worker, m: unknown) { sent.push(m); real.call(this, m); });
   const dir = folder(), tele = start(dir), ids = [700_000_001, 700_000_002, 700_000_003, 700_000_004, 700_000_005], traces = /70{0,2}[_,. ]?0{3}[_,. ]?00\d|Zarapito/;
-  assert.match(inspect(new Set(ids)), traces); hold(tele, ids); tele.sample(bit(), 'forest', null);
+  assert.match(inspect(new Set(ids)), traces); tele.sample(bit(), 'forest', null); hold(tele, ids);
   // What Node would print of it with an error.
   const shown = inspect(tele, { depth: Infinity, showHidden: true, maxArrayLength: Infinity }) + inspect(Object.assign(new Error('x'), { tele }), { depth: Infinity }); assert.match(shown, /pistol\|0/); assert.doesNotMatch(shown, traces);
   const alone = new People(), guest = bit(); for (const id of ids) alone.held(bit(), id); alone.held(guest, null); assert.equal(alone.count('pistol'), 6); assert.doesNotMatch(inspect(alone, { depth: Infinity, showHidden: true }), traces);
