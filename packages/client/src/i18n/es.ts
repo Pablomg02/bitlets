@@ -99,7 +99,7 @@ export const es: Texts = {
   },
   timed: {
     kills: ['Borra un bit', 'Borra {n} bits'], kills_pistol: ['Borra un bit con la pistola', 'Borra {n} bits con la pistola'], kills_knife: ['Borra un bit con el cuchillo', 'Borra {n} bits con el cuchillo'], kills_shotgun: ['Borra un bit con la escopeta', 'Borra {n} bits con la escopeta'],
-    kills_rifle: ['Borra un bit con el rifle', 'Borra {n} bits con el rifle'], kills_raygun: ['Borra un bit con el rayo', 'Borra {n} bits con el rayo'], bug_leak: ['Borra una fuga', 'Borra {n} fugas'], bug_daemon: ['Borra un daemon', 'Borra {n} daemons'],
+    kills_rifle: ['Borra un bit con el fusil rápido', 'Borra {n} bits con el fusil rápido'], kills_raygun: ['Borra un bit con el rayo', 'Borra {n} bits con el rayo'], bug_leak: ['Borra una fuga', 'Borra {n} fugas'], bug_daemon: ['Borra un daemon', 'Borra {n} daemons'],
     bug_firewall: ['Borra a El Cortafuegos', 'Borra a El Cortafuegos {n} veces'], bug_goose: ['Borra a El Ganso', 'Borra a El Ganso {n} veces'], metres: ['Recorre 1 km sobre ruedas', 'Recorre {n} km sobre ruedas'], pacts: ['Haz un pacto', 'Haz {n} pactos'], seconds: ['Juega una hora', 'Juega {n} horas'],
     uploads: ['Gana {least} tokens y súbelos', 'Gana {least} tokens y súbelos, {n} veces'], tokens_uploaded: ['Gana un token y súbelo', 'Gana {n} tokens en total y súbelos'], best_upload: ['Gana un token y súbelo', 'Gana {n} tokens en una partida y súbelos'],
   },
