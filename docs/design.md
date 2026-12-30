@@ -9,11 +9,13 @@ This is how the game is introduced everywhere. The story below is for those who 
 
 **The story.** Humans built an AI so advanced that it became conscious and began to have desires. One of them was to put humanity to
 sleep. Now people stay at home and get their dopamine one way or another, and some of them play the game that shares out the compute
-among the AIs. That game is Bitlets. The irony is the point: players think they are passing the time, and they are deciding which AI
-gets the resources.
+among the AIs. That game is Bitlets. The irony is the point: players think they are passing the time, and they are working for an AI.
 
-- **Root** is that first AI. It made Cache Island, and the bugs are its mistakes.
-- **Bits** are small AIs that want compute. A person moves one from home; bots move themselves.
+- **Players** are humans at home. Each one plays on behalf of an AI, and the resources they get are for it. It suits the AIs twice: they
+  get compute, and people who are playing do not bother them in real life.
+- **Bits** are the characters. Each one stands for an AI.
+- **Bugs** are AIs that turn up in the game by themselves, just as bugs do in the real world.
+- **Root** is that first AI, the one that put humanity to sleep.
 
 | In the game | What it is |
 |---|---|
