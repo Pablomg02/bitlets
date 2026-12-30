@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
 import { FONTS } from './src/fonts.ts';
 import { SAID } from './src/privacy/index.ts';
+import { ORIGIN, placeFrom } from './src/site.ts';
 import { BRAND, STYLES, lost, pages } from './src/pages.ts';
 
 const here = import.meta.dirname, out = process.argv.find((a) => a.startsWith('--out='))?.slice(6) ?? join(here, 'dist'), viewer = process.argv.includes('--viewer');
@@ -26,4 +27,6 @@ const client = createRequire(join(here, '../client/package.json'));
 for (const [pack, name, file] of FONTS) cpSync(join(dirname(client.resolve(`${pack}/package.json`)), 'files', file), join(out, 'assets/fonts', name));
 const missing = SAID.filter((k) => !process.env[k] && !(k === 'HOSTING_PROVIDER' && process.env.SERVER_COUNTRY));
 if (missing.length) console.warn(`The privacy page says that these are not known: ${missing.join(', ')}. docs/site.md says where they come from`);
-console.log(`Site built in ${out}`);
+const place = placeFrom(process.env);
+if (place.official !== (place.origin === ORIGIN)) console.warn(`The website is ${place.origin} but its Play button goes to ${place.play}. Set both SITE_DOMAIN and DOMAIN`);
+console.log(`Site built in ${out}, for ${place.origin}`);

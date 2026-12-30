@@ -1,8 +1,9 @@
+import { GITHUB } from '../site.ts';
 import type { PrivacyTexts } from './index.ts';
 
 export const en: PrivacyTexts = {
   title: 'Privacy', lead: 'This website is for reading. It asks you for no data and does not follow you.', revised: 'Text revised on',
-  body: (f, play, github) => `
+  body: (f, play, elsewhere) => `
 <h2>What there is not</h2>
 <ul class="plain">
 <li><strong>Cookies.</strong> The website keeps nothing in your browser to recognise you. That is why there is no cookie notice.</li>
@@ -24,5 +25,5 @@ ${f.operator && f.contact ? `<p><strong>${f.operator}</strong> runs the website 
 <p>If something does not convince you, you can complain to the data protection authority of your country. In Spain it is the <a href="https://www.aepd.es">AEPD</a>. Here are <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">the others in Europe</a>.</p>
 <h2>If you leave</h2>
 <p>The <strong>Play</strong> button takes you to the game server. That one does keep data, above all if you create an account, and explains it on <a href="${play}">its privacy page</a>.</p>
-<p>The code is on GitHub, which belongs to another company and has <a href="${github}">its own rules</a>.</p>`,
+${elsewhere ? `<p>The code is on ${elsewhere}, which may have other rules.</p>` : `<p>The code is on GitHub, which belongs to another company and has <a href="${GITHUB}">its own rules</a>.</p>`}`,
 };
