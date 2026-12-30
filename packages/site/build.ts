@@ -1,7 +1,7 @@
 /**
  * Builds the site as plain files in `packages/site/dist`:
  *   npx tsx packages/site/build.ts
- * With `--viewer` the links name their index.html, for viewers that do not serve folders.
+ * With `--viewer` the links name their index.html, for viewers that do not serve folders. With `--out=folder` they go somewhere else.
  */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 import { FONTS } from './src/fonts.ts';
 import { STYLES, lost, pages } from './src/pages.ts';
 
-const here = import.meta.dirname, out = join(here, 'dist'), viewer = process.argv.includes('--viewer');
+const here = import.meta.dirname, out = process.argv.find((a) => a.startsWith('--out='))?.slice(6) ?? join(here, 'dist'), viewer = process.argv.includes('--viewer');
 rmSync(out, { recursive: true, force: true }); mkdirSync(join(out, 'assets/fonts'), { recursive: true });
 for (const { path, html } of pages(viewer)) { mkdirSync(join(out, path), { recursive: true }); writeFileSync(join(out, path, 'index.html'), html); }
 writeFileSync(join(out, '404.html'), lost());

@@ -4,7 +4,7 @@
 	encode zstd gzip
 	file_server
 
-	# Everything is asked for again, which costs nothing when it has not changed. The name of the 3D code changes with its contents.
+	# Browsers ask every time whether a page has changed. The name of the 3D code changes with its contents, so it can be kept.
 	header ?Cache-Control "no-cache"
 	header /assets/landing/live-*.js Cache-Control "public, max-age=31536000, immutable"
 	header /assets/fonts/* Cache-Control "public, max-age=2592000"
@@ -15,9 +15,15 @@
 		-Server
 	}
 
-	handle_errors {
+	# Not with handle_errors: in any site, it stops the proxy from writing down the failures of the game. And what is missing must not be
+	# remembered as missing.
+	@lost not file {path} {path}/index.html
+	handle @lost {
+		header Cache-Control "no-cache"
 		rewrite * /404.html
-		file_server
+		file_server {
+			status 404
+		}
 	}
 }
 

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { BOOKS, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
@@ -24,6 +26,14 @@ test('every link and picture leads somewhere', () => {
 test('no page has a script inside, because the security policy of the server would stop it', () => { for (const html of [...all.map((p) => p.html), lost()]) assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son\w+="/); });
 
 test('the page for wrong addresses works from anywhere', () => { for (const [, url] of lost().matchAll(/(?:href|src)="([^"]+)"/g)) { const target = url!.slice(1).replace(/\/$/, ''); assert.ok(url!.startsWith('/') && (known.has(target) || FILES.has(target)), url); } });
+
+test('the build leaves every file the pages ask for', () => {
+  const out = mkdtempSync(join(tmpdir(), 'bitlets-site-'));
+  try {
+    execFileSync(process.execPath, ['--import', 'tsx', join(import.meta.dirname, '../build.ts'), `--out=${out}`]);
+    for (const file of [...FILES, '404.html', ...all.map((p) => join(p.path, 'index.html'))]) assert.ok(existsSync(join(out, file)), file);
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
 
 test('the stylesheet only asks for files the build copies', () => { for (const name of ['base.css', ...STYLES]) for (const [, url] of readFileSync(join(import.meta.dirname, '../src', name), 'utf8').matchAll(/url\(([^)]+)\)/g)) assert.ok(FILES.has(`assets/${url}`), url); });
 
