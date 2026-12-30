@@ -25,7 +25,7 @@ test('it only says that addresses are not written down when that is what the hos
 });
 
 test('it says who else receives the data, and only names a company if there is one', () => {
-  for (const l of LANGUAGES) { const company = l === 'es' ? 'Esa empresa trata' : 'That company handles'; assert.ok(notice(l, ALL).includes(company)); assert.ok(!notice(l, { ...ALL, HOSTING_PROVIDER: '' }).includes(company)); }
+  for (const l of LANGUAGES) { const company = l === 'es' ? 'Esa empresa trata' : 'That company handles'; assert.ok(notice(l, ALL).includes(company)); assert.ok(!notice(l, { ...ALL, HOSTING_PROVIDER: '' }).includes(company)); const mail = l === 'es' ? 'proveedor de correo' : 'email provider'; assert.ok(notice(l, ALL).includes(mail)); assert.ok(!notice(l, { ...ALL, OPERATOR_CONTACT: 'https://example.com' }).includes(mail)); }
 });
 
 test('every page links to it, and it links to the one of the game', () => {
