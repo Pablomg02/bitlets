@@ -42,7 +42,7 @@ export const hashSecret = async (secret: string): Promise<string> => (await each
 export const hashBoth = (a: string, b: string) => eachInTurn([a, b], hash) as Promise<[string, string]>;
 export const checkSecret = async (secret: string, stored: string): Promise<boolean> => (await eachInTurn([[secret, stored]], matches)).every(Boolean);
 /** Checks both even when the first one is wrong, so the time it takes does not tell which it was. */
-export const checkBoth = async (a: [secret: string, stored: string], b: [secret: string, stored: string]): Promise<boolean> => (await eachInTurn([a, b], matches)).every(Boolean);
+export const checkBoth = (a: [secret: string, stored: string], b: [secret: string, stored: string]) => eachInTurn([a, b], matches) as Promise<[boolean, boolean]>;
 /** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
 export const isOutdated = (stored: string) => stored.split('$')[1] !== SETTINGS;
 /** Checked when the name does not exist, so a wrong name takes as long as a wrong password. */

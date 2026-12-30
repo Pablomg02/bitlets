@@ -72,7 +72,7 @@ database.
 - The secrets of the apps are sealed with AES-256-GCM and backup codes are stored as keyed hashes. The key is `SECRET_KEY` or
   `secret.key`. The server does not start with a different key from the one its database was used with. If the key is lost for good,
   `DELETE FROM backup_codes; DELETE FROM two_factor;` turns two-step verification off for everyone and lets it start.
-- The recovery code replaces the password, not the second step.
+- The recovery code replaces the password, not the second step. The exception is the first week, as the next section explains.
 - Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code
   (`POST /api/recover/2fa`). The account shows it for 7 days, and any open session can stop it without a password
   (`DELETE /api/me/2fa/ending`). So does using a code for anything, since whoever has one has not lost them. After that, asking again
@@ -80,6 +80,20 @@ database.
 - Either way the account keeps a notice, because someone knew both secrets and the owner may not have been there to see it. It goes
   away when the owner dismisses it (`DELETE /api/me/notice`, which does nothing while the request is pending) or once both the
   password and the recovery code are new.
+
+### Taking an account back
+
+What someone changed with nothing but the password, the owner can undo for 7 days with the recovery code the account had before.
+
+- Renewing the recovery code, or turning two-step verification on, sets that code aside when the password was the only proof. The 7
+  days run from the first such change. Later ones neither replace the code nor give it more time, because then changing things twice
+  would be enough to void it. Recovering with the present code, a new password and a new name do not void it either.
+- Recovering with it needs no second step, turns two-step verification off, closes every session and gives a new code. The name the
+  account had before also works there while it is reserved.
+- Nothing is set aside when a second step was proved, or when a notice says that somebody else has that code: then it stops working
+  as soon as it is replaced.
+- The cost: a recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification
+  during its first week.
 
 ### Checks that take a while
 
