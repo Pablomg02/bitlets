@@ -1,0 +1,43 @@
+/* The pages at /legal. The server writes them (packages/server/src/legal), so they work without JavaScript. They look like the sheets of the game: see styles.css. */
+@import '@fontsource/titan-one/400.css';
+@import '@fontsource-variable/figtree/index.css';
+:root {
+  color-scheme: light;
+  --ink: #2b2350; --red: #d93a30; --cream: #fff8ec; --cream-shade: #fbe4c9;
+  --title: 'Titan One', 'Figtree Variable', sans-serif; --text: 'Figtree Variable', system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: #bfe6c1; scroll-padding-top: 16px; }
+/* A few flat faces of island, like the ground behind the menu. */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(158deg, #c4e6ee 0 19%, transparent 19.1%), linear-gradient(201deg, #d3edb8 0 34%, transparent 34.1%), linear-gradient(24deg, #a9dfc4 0 27%, transparent 27.1%), linear-gradient(338deg, #cdebb5 0 38%, transparent 38.1%), #bfe6c1; }
+body { margin: 0 auto; max-width: 800px; padding: 18px 20px 56px; color: var(--ink); font: 17px/1.5 var(--text); }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; } p, li, dd { text-wrap: pretty; }
+h1, h2 { font-family: var(--title); font-weight: 400; line-height: 1.1; text-wrap: balance; } h1 { font-size: 40px; } h2 { font-size: 24px; margin-top: 14px; }
+b, dt { font-weight: 700; } a { color: inherit; font-weight: 650; text-underline-offset: 3px; text-decoration-thickness: 2px; } a:hover { text-decoration-color: var(--red); }
+a:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 3px; }
+
+.skip { position: absolute; left: 12px; top: -80px; z-index: 1; padding: 10px 16px; background: var(--ink); color: #fff; } .skip:focus { top: 0; }
+/* The same letters as the tabs of the menu. */
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 18px; margin-bottom: 14px; }
+header nav { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+header a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #fff; font: 400 20px/1.2 var(--title); text-decoration: none; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+header a[aria-current] { color: #ffe48a; } header a:hover { text-decoration: underline; text-decoration-color: var(--ink); text-decoration-thickness: 3px; text-underline-offset: 6px; }
+
+.plate { filter: drop-shadow(0 5px 0 rgb(43 35 80 / 0.42)); }
+main { display: grid; gap: 14px; padding: 30px 34px 38px; background: linear-gradient(104deg, var(--cream) 0 61%, var(--cream-shade) 61.1%); clip-path: polygon(4px 9px, 46% 0, calc(100% - 3px) 6px, 100% calc(100% - 9px), 60% 100%, 0 calc(100% - 5px)); }
+main > p, main > ul { max-width: 62ch; } .note { font-size: 15px; line-height: 1.4; }
+ul { padding-left: 1.1em; display: grid; gap: 7px; } li::marker { color: var(--red); }
+dl { display: grid; gap: 13px; } dl > div { display: grid; grid-template-columns: 178px minmax(0, 1fr); gap: 2px 22px; } dt { line-height: 1.35; padding-top: 0.1em; text-wrap: balance; }
+code { font: 650 0.94em/1.3 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.missing { font-weight: 650; }
+
+@media (max-width: 640px) {
+  body { padding: 10px 12px 40px; } h1 { font-size: 34px; } h2 { font-size: 22px; } header a { font-size: 18px; } main { padding: 26px 20px 34px; }
+  dl { gap: 15px; } dl > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body::before, main { background: none; } body { max-width: none; padding: 0; font-size: 10.5pt; line-height: 1.4; color: #000; } header, .skip { display: none; }
+  .plate { filter: none; } main { padding: 0; clip-path: none; gap: 8pt; } main > p, main > ul { max-width: none; } h1 { font-size: 22pt; } h2 { font-size: 14pt; margin-top: 8pt; break-after: avoid; } dl { gap: 6pt; } dl > div { grid-template-columns: 38mm minmax(0, 1fr); break-inside: avoid; }
+  a[href^='http']::after { content: ' (' attr(href) ')'; font-weight: 400; overflow-wrap: anywhere; }
+}

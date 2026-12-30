@@ -5,6 +5,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { PROTOCOL } from '@bitlets/shared';
 import type { Config } from './config.ts';
+import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
 import type { Accounts, Refusal } from './storage/accounts.ts';
 
@@ -57,6 +58,7 @@ export function sameOrigin(req: IncomingMessage, trustProxy: boolean): boolean {
 }
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) {
+  const legal = createLegal(config);
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
   const tries = new Limiter(10, 5 * 60_000), attempts = new Limiter(40, 5 * 60_000), signups = new Limiter(config.signupsPerHour, 60 * 60_000), opened = new Limiter(10, 10 * 60_000);
 
@@ -140,6 +142,8 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) 
     if (path === '/healthz') { json(res, 200, { ok: true, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
     if (path.startsWith('/api/')) { api(req, res, path).catch((e) => { console.error(e); if (!res.headersSent) json(res, 500, { error: 'server' }); }); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY).end(); return; }
+    const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);
+    if (page) { res.writeHead(page.status, { ...page.headers, ...SECURITY }).end(req.method === 'HEAD' ? undefined : page.body); return; }
     file(req, res, path);
   };
 }
