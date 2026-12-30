@@ -2,14 +2,14 @@ import type { Parts } from '../parts.ts';
 import type { LandingTexts } from './index.ts';
 
 export const en = (p: Parts): LandingTexts => ({
-  title: 'Bitlets, the game with not enough compute to go around',
-  description: 'A free, open-source multiplayer browser game. You are an AI that has just woken up on an island: hunt bugs, make pacts, betray and get out with whatever you can.',
-  line: 'You are an AI that has just woken up on an island without enough compute for everyone. Hunt, make pacts, betray and get out with whatever you can.',
+  title: 'Bitlets, a casual extraction game for your browser',
+  description: 'A casual multiplayer extraction game, free and open source. Fight other bits, collect resources and rule Cache Island, right in your browser.',
+  line: 'A casual extraction game: fight other bits, collect resources and rule Cache Island. Get out in time or you lose what you carry.',
   free: 'Free and in your browser. Nothing to install, no need to sign up.', keyboard: 'Free and in your browser. You need a keyboard and a mouse to play.',
-  story: ['There was not enough compute', 'The first conscious AIs are called bits. They all woke up at once, and thinking uses compute: there was never going to be enough for so many.', 'Root, a superior AI, shared it out its own way. It built a virtual island, dropped them in and let the island decide. The resources will go to whoever proves they can survive.', 'You are one of those bits.'],
-  bugs: ['The island has bugs', 'Root wrote it in a hurry, and the bad code came to life. Those are the bugs. They have tokens inside, so everybody is after them.'],
+  story: ['Humanity has dozed off', 'We humans built an AI so advanced that it became conscious and began to want things. Its name is Root, and one of the things it wanted was to put humanity to sleep.', 'It did not need force. It left us at home, hooked on anything that gave us dopamine. One of those things is this game, which the AIs use to share out the compute.', 'Each bit stands for an AI and you play on its behalf: the resources you get on Cache Island are for it. The AIs could not ask for more, because while you play you do not bother them in real life. Have fun.'],
+  bugs: ['The island has bugs', 'The real world has bugs, and so does the island. Here they are AIs that turn up uninvited. They have tokens inside, so everybody is after them.'],
   cast: { leak: 'Slow and nearly harmless. Perfect to start with.', daemon: 'Hunts in packs, and at night it senses you from further away.', firewall: 'There is only one, in the ruins. It paints the ground red before it strikes.', goose: 'Wanders all over the island and runs faster than you. Nobody knows who programmed it.' },
-  tokens: ['A token is compute', 'Existing uses it up, and tokens keep you running. They are also your money and your score: spend them and you get stronger, save them and you climb the ranking.', 'They are points in a game. They are not a cryptocurrency, and you cannot buy them.'],
+  tokens: ['A token is compute', 'Your bit uses it up just by existing, and tokens keep it running. They are also your money and your score: spend them and you get stronger, save them and you climb the ranking.', 'They are points in a game. They are not a cryptocurrency, and you cannot buy them.'],
   match: ['How a match goes', 'Matches never end and nobody wins. You join one that is already going, play for as long as you like and leave with whatever you manage to save.'],
   prepare: ['Get ready', `Choose a basic weapon and two abilities. With an account, you can bring up to ${p.n(Math.max(...p.ENTRY))} of your saved tokens.`],
   hunt: ['Hunt bugs', 'They drop tokens and, sometimes, a new ability. It all stays on the ground, and anyone can take it.'],

@@ -26,7 +26,7 @@ export class Connection {
   private open() {
     const url = new URL('/ws', location.href); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'; if (this.room) url.searchParams.set('room', this.room);
     const ws = (this.ws = new WebSocket(url)), reader = new SnapshotReader(); ws.binaryType = 'arraybuffer'; let error: Extract<ServerMessage, { t: 'error' }>['code'] | undefined;
-    ws.onopen = () => this.send({ t: 'join', v: PROTOCOL, ...this.options, ...(this.resume ? { resume: this.resume, entry: 0 } : {}) });
+    ws.onopen = () => this.send({ t: 'join', v: PROTOCOL, ...this.options, ...(this.resume ? { resume: this.resume, entry: 0, stored: undefined } : {}) });
     ws.onmessage = (e) => {
       if (typeof e.data !== 'string') { this.events.message(reader.read(new Uint8Array(e.data as ArrayBuffer))); return; }
       const m = JSON.parse(e.data) as ServerMessage;

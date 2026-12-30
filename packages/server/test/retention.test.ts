@@ -216,7 +216,7 @@ test('what is deleted cannot be read in the files', async (t) => {
 test('what guests uploaded leaves both files a minute after expiring or being taken, also while people play', async (t) => {
   const s = alone(t, 0, { isQuiet: () => false }), life = (mark: string) => ({ seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set([mark]) }) as never;
   t.mock.timers.enable({ apis: ['setInterval'] }); s.job.start(); await s.job.idle(); const minute = async () => { t.mock.timers.tick(MINUTE); await s.job.idle(); };
-  s.accounts.claims.keep('one', { tokens: 5, life: life('Expired') }); s.accounts.claims.keep('two', { tokens: 5, life: life('Taken') }); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [1, 0]]);
+  s.accounts.claims.keep('one', { weapon: null, tokens: 5, life: life('Expired') }); s.accounts.claims.keep('two', { weapon: null, tokens: 5, life: life('Taken') }); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [1, 0]]);
   assert.ok(s.accounts.claims.take('two')); assert.equal(traces(s.at, 'Taken')[0], 1, 'the main file does not know yet'); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [0, 0]]);
   time += 15 * MINUTE; await minute(); assert.deepEqual(traces(s.at, 'Expired'), [0, 0]);
 });
@@ -239,7 +239,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

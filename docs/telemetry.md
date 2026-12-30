@@ -23,7 +23,7 @@ All rows are grouped by `day` (UTC) and `version` (the balance version).
 | `t_zone` | zone, bot | `seconds`, `kills`, `deaths` |
 | `t_heat` | cell x, cell y (10 m cells), bot | `seconds`, `deaths` |
 | `t_buy` | item, bot | `count`, `tokens` |
-| `t_flow` | source (`bug`, `entry`, `machine`, `vanished`, `upload`, `idle`) | `tokens` |
+| `t_flow` | source (`bug`, `entry`, `machine`, `vanished`, `upload`, `idle`, `gear`) | `tokens` |
 | `t_life` | tokens brought in, ending (`deleted`, `uploaded`, `left`), bot | `count`, `seconds`, `kills`, `tokens` |
 
 ## Questions it answers
@@ -79,10 +79,12 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
 
 - **Who plays, and how many they are.** A weapon loved by a few good players looks strong. More hours do not fix it, only more people.
 - **Whether the victim was a person.** What people do is mostly measured against bots.
-- **Whose tokens they are**, in `t_flow`. The accounts of people come from `t_life`, `entry` and `idle`, which bots never touch.
-- **Two small sources of tokens:** what bots carry when a room opens, and the sale of the weapon when uploading. That is why a little more
-  leaves the island than enters it.
-- **How each weapon was obtained**, and what deleted those who held it. Whoever has a raygun has already survived long enough to pay for it.
+- **Whose tokens they are**, in `t_flow`. The accounts of people come from `t_life`, `entry`, `gear` and `idle`, which bots never touch.
+- **Two small sources of tokens:** what bots carry when a room opens, and the weapon in hand when uploading, which counts as what it would sell
+  for. That is why a little more leaves the island than enters it.
+- **Stored weapons,** which count for the same when they are brought into a match: `brought` in `t_life` is the tokens plus that value, so there are more
+  values than the ones of the menu. In `t_flow` they are apart, as `gear`, because it says nothing about where they end.
+- **How each weapon was obtained**, and what deleted those who held it. Most of those who have a raygun have already survived long enough to pay for it, and the rest brought it from their inventory.
 
 Bots help to find gross mistakes, but they are not small people. Those of all levels are added together. They aim equally well with everything and avoid whoever carries a better
 weapon, so dear weapons look safer than they are.

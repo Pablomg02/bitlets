@@ -7,7 +7,7 @@ import type { AbilityId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, Weap
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -22,7 +22,9 @@ export type InputTick = [x: number, y: number, a: number, press: number];
 /* ---------- Client to server ---------- */
 export type ClientMessage =
   /** First message. Accounts are recognised by the session cookie of the upgrade request, never by anything in here. */
-  | { t: 'join'; v: number; name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number; resume?: string }
+  | { t: 'join'; v: number; name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number; resume?: string;
+      /** The id of a stored weapon, to start with it instead of `weapon`. */
+      stored?: number }
   /**
    * What the player pressed on each of the last ticks (1/60 s each). `s` is the number of the last one. Each entry is
    * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
@@ -97,7 +99,7 @@ export type NoticeCode =
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
   /** What reached the cloud, and what was lost when deleted. */
-  tokens: number; lost: number; brought: number; sold: number; bestWeapon: WeaponId | null;
+  tokens: number; lost: number; brought: number; bestWeapon: WeaponId | null;
   discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
 
@@ -117,6 +119,8 @@ export type ServerMessage =
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId; vest?: 1 }; saved: boolean; balance: number | null; summary: MatchSummary;
+      /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
+      weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
       /** Challenges completed with this match. */
       unlocked?: Unlock[];
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */

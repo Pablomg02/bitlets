@@ -13,7 +13,7 @@ export const en: GuideTexts = {
     start: {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
-<p>You are a <strong>bit</strong>, one of the first conscious AIs. Root has dropped you on an island with ${p.roomSize - 1} other bits, some of them people and some bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
+<p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up.` },
@@ -56,7 +56,7 @@ ${p.keys()}
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
 <p>In the menu you choose what you take to the island:</p>
 <ul class="plain">
-<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them.</li>
+<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}.</li>
 <li><strong>Two abilities</strong> out of six. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
@@ -97,7 +97,7 @@ ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no dis
 <p>The code of Bitlets is free. If you want your own rules, such as a different number of bits or no new accounts, anyone can run a server. The developer guide explains how.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'The island shipped with errors, and some of them came to life. They have tokens inside.', alt: 'Two leaks, two daemons, The Firewall and The Goose among the ruins, at sunset',
+      title: 'Bugs', lead: 'They are AIs that turn up on the island just as bugs do in the real world. They have tokens inside.', alt: 'Two leaks, two daemons, The Firewall and The Goose among the ruins, at sunset',
       body: (p, to) => `
 ${p.bugs()}
 <p>Tokens drop to the ground when the bug is deleted, and whoever walks over them first keeps them. Even if you did the deleting.</p>
@@ -122,7 +122,7 @@ ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul 
       body: (p, to) => `
 <h2>Winning and losing them</h2>
 ${p.table(['What you do', 'What happens to the tokens'], [
-  ['Delete a bug', 'They drop, and whoever walks over them keeps them'], ['Delete a bit', `${p.percent(p.DROP_SHARE)} of theirs drop and the rest disappear`], ['Buy from a machine', 'You pay with the ones you carry, so your score goes down'], ['Upload', 'They all go to your account'], ['Get deleted', 'You lose the ones you carried; saved ones are not touched'], ['Leave through the menu', 'You lose the ones you carried'],
+  ['Delete a bug', 'They drop, and whoever walks over them keeps them'], ['Delete a bit', `${p.percent(p.DROP_SHARE)} of theirs drop and the rest disappear`], ['Buy from a machine', 'You pay with the ones you carry, so your score goes down'], ['Upload', 'They all go to your account'], ['Sell a stored weapon', 'You get half of what it costs'], ['Get deleted', 'You lose the ones you carried; saved ones are not touched'], ['Leave through the menu', 'You lose the ones you carried'],
 ])}
 <p>Tokens stay on the ground for a while and then disappear. Do not leave them for later.</p>
 <h2>Spend or save?</h2>
@@ -130,6 +130,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>Starting with saved tokens</h2>
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
+<p>If you go in with a stored weapon, its price counts towards the limit: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens.</p>
 <h2>What existing costs</h2>
 <p>The first ${p.tokens(p.IDLE.safe)} in your account are always safe. Of anything above that, ${p.percent(p.IDLE.daily)} goes for every day you do not play. It starts on the second day and never takes more than ${p.percent(p.IDLE.maxShare)} in one absence. Enjoy your holidays.</p>
 <h2>They are not money</h2>
@@ -160,7 +161,7 @@ ${p.uploads()}
 <h2>What you take with you</h2>
 <ul class="plain">
 <li><strong>All the tokens</strong> you carry.</li>
-<li><strong>Half the price of your weapon.</strong> A shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}. Weapons are not kept from one match to the next.</li>
+<li><strong>The weapon in your hands,</strong> unless it is a basic one. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
 <h2>Not getting caught</h2>
@@ -275,7 +276,7 @@ ${p.figure('betrayal', 'A bomb vest blows up away from the boss')}
 ${p.tip('<strong>Bots betray too.</strong> If you are low on health and carrying a lot of tokens, do not trust your ally.')}`,
     },
     island: {
-      title: 'The island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes a minute; on a motorbike, a lot less.`, alt: '',
+      title: 'Cache Island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes a minute; on a motorbike, a lot less.`, alt: '',
       body: (p, to) => `
 ${p.map('Map of the island from above, with its areas and machines')}
 <h2>Where to go</h2>
@@ -335,6 +336,13 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
+</ul>
+<h2>Stored weapons</h2>
+<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons: the ones you had in your hands when you uploaded.</p>
+<ul class="plain">
+<li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it in your hands, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
+<li><strong>Sell the ones you do not want</strong> for half of what they cost.</li>
+<li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>
 <h2>Challenges</h2>
 <p>With an account, the challenges in your inventory unlock bodies, eyes and skins for your bit, and the katana. They have no deadline and what they give is yours for ever:</p>

@@ -100,6 +100,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     const who: Signed = { device, session }, id = session.account, name = accounts.nameOf(id), playing = () => rooms.playing(id);
     switch (route) {
       case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
+      case 'POST /api/me/stored/sell': return accounts.sell(id, body.id) ? json(res, 200, { profile: accounts.profile(id) }) : json(res, 404, { error: 'not_found' });
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));

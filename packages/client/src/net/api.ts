@@ -3,10 +3,13 @@ import type { BotChoice, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
+export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
   collection: string[]; totals: Record<string, number>; protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
+  /** Weapons kept between matches. */
+  stored: Stored[];
   twoFactor: boolean; backupLeft: number;
   /** Someone asked to end two-step verification: from when whoever has the password and the recovery code can do it. It may be in the past. */
   twoFactorEnds: number | null;
@@ -57,6 +60,7 @@ export const api = {
   /** For someone without the phone or the backup codes. `code` is the recovery code. The first time starts a wait; the same again after it signs in. */
   endTwoStep: (name: string, password: string, code: string, keep: boolean) => call<Wait | Entered>('POST', '/api/recover/2fa', { name, password, code, keep }),
   signOut: () => call<object>('POST', '/api/logout', {}),
+  sell: (id: number) => call<{ profile: Profile }>('POST', '/api/me/stored/sell', { id }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

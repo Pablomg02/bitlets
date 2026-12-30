@@ -4,11 +4,22 @@ Numbers here are starting points. The live values are in `packages/shared/src/co
 
 ## Premise
 
-The first conscious AIs, the bits, have woken up and there is not enough compute for all of them. Root, a higher AI, dropped them
-on an island: whoever proves strongest keeps the resources.
+A casual multiplayer extraction game for the browser. Bits fight over the resources of Cache Island, and only keep what they get out.
+This is how the game is introduced everywhere. The story below is for those who want to know more, never the first thing they read.
+
+**The story.** Humans built an AI so advanced that it became conscious and began to have desires. One of them was to put humanity to
+sleep. Now people stay at home and get their dopamine one way or another, and some of them play the game that shares out the compute
+among the AIs. That game is Bitlets. The irony is the point: players think they are passing the time, and they are working for an AI.
+
+- **Players** are humans at home. Each one plays on behalf of an AI, and the resources they get are for it. It suits the AIs twice: they
+  get compute, and people who are playing do not bother them in real life.
+- **Bits** are the characters. Each one stands for an AI.
+- **Bugs** are AIs that turn up in the game by themselves, just as bugs do in the real world.
+- **Root** is that first AI, the one that put humanity to sleep.
 
 | In the game | What it is |
 |---|---|
+| Cache Island | The world. Like in a cache, nothing there is kept: what you do not upload is lost. "Isla Caché" in Spanish |
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
@@ -17,7 +28,7 @@ on an island: whoever proves strongest keeps the resources.
 
 ## A match
 
-1. **Prepare.** Choose a basic weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with a short shield.
 3. **Hunt bugs** for tokens and the odd ability.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -33,7 +44,8 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account, plus half the price of the weapon in your hands |
+| You upload | All of them go to your account. The weapon in your hands goes to your inventory |
+| You sell a stored weapon | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's patches and choose **one** thing: their weapon or one of their abilities.
@@ -41,7 +53,7 @@ You also take the victim's patches and choose **one** thing: their weapon or one
 ### Bringing tokens in
 
 Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you. The amount is capped at 500 because it buys power. Simulated over 8 rooms of one hour with bots:
+stop you, or bring a weapon you have stored. The amount is capped at 500 because it buys power, and the price of the weapon counts. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -56,6 +68,22 @@ These figures and those of the basic weapons, further down, come from the first 
 With 500 you hit harder but are no harder to delete. From 1,000 you would do both. Entering with nothing is the only option that
 came out ahead on average, so newcomers are never forced to bet.
 
+The same for stored weapons, with 8 of the 40 bots starting like that, over 6 rooms of 40 minutes. The balance has changed since the table above, so only
+compare figures of the same table:
+
+| Brought in | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Nothing | 4.1 | 5.0 |
+| 500 tokens | 6.0 | 3.4 |
+| Shotgun and 250 tokens | 6.4 | 4.6 |
+| Rifle and 250 tokens | 6.6 | 2.9 |
+| Raygun and 100 tokens | 6.7 | 2.1 |
+| Raygun and 500 tokens, which is not allowed | 6.9 | 1.7 |
+
+- A stored weapon deletes about a tenth more than 500 tokens, because it saves the walk to the machine. In exchange, being deleted costs the weapon.
+- Being deleted less is mostly bots keeping away from better weapons. When they do not, a raygun is deleted 4.8 times and nothing 5.3.
+- Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.
+
 ### Idle compute
 
 Existing costs compute. While you are away, saved tokens above 1,000 shrink by 1% a day, starting one day after your last match and
@@ -67,7 +95,8 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 |---|---|---|
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
 | Protected | Weekly and monthly challenges (not built yet) | Kept for 7 days, and nobody can steal it; then it becomes normal |
-| Normal | Bought in a machine or taken from someone | Lost |
+| Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
+| Special (not built yet) | Never sold: see "Where special weapons come from" | Lost |
 
 Better weapons weigh more and slow you down. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
@@ -81,6 +110,21 @@ Basic weapons are different, never better. Simulated over 10 rooms of half an ho
 | Katana | 6.4 | 6.6 |
 
 Bots aim worse with a pistol than people do, so compare the katana with the knife.
+
+### Where special weapons come from
+
+Not built yet. Machines sell the ordinary weapons. The special ones, such as a laser or one that freezes, and some others such as the sniper rifle, are
+never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
+
+| Way | What it does |
+|---|---|
+| Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. The strongest weapons are carried by big bugs |
+| Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
+| Deleting another bit | Makes no new ones: the weapon changes hands |
+
+- What a bug carries is in sight, so everyone can decide whether the fight is worth it.
+- Big bugs also give more of everything else, abilities included.
+- Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
 ### Rarity
 
@@ -100,13 +144,32 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 - Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
 - What is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
 - Everything a guest needs to look good is free: four bodies, two kinds of eyes, two skins and every colour. The rest needs an account.
-- Rewards are never stronger, and nothing random is ever paid for.
+- Permanent rewards are never stronger. The weapons of weekly and monthly challenges can be, because in the end they are lost. Nothing random is ever paid for.
 - Starting your statistics over keeps what you have unlocked.
 
 ## Inventory
 
-What is yours, in one place: the basic and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
+What is yours, in one place: the basic, stored and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
 challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
+
+### Stored weapons
+
+An account keeps up to 10 weapons between matches. Skins come with them.
+
+| Moment | What happens |
+|---|---|
+| You upload with a weapon that is not basic | It is stored. If there is no room, it is sold for half its price |
+| You start a match with a stored one | It leaves the inventory and is yours to lose |
+| You upload again | It comes back |
+| You are deleted or leave | It is lost. Whoever deleted you can take it |
+| You swap it for another | You drop it, and only what is in your hands is uploaded |
+| The server stops | It comes back |
+
+- Its price counts towards the 500 tokens that can be brought in.
+- Basic and protected weapons take up no room, because they cannot be lost.
+- Private matches lend a copy. Nothing comes in or goes out.
+- A guest who creates an account in time gets the weapon too.
+- Abilities will work the same way once there are some that have to be found: the present six are always there, so there is nothing to store.
 
 ## Pacts
 
@@ -128,6 +191,8 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 | Daemon | Hunts in packs; senses you from further away at night |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
+
+Bugs that carry weapons, some of them big, are not built yet: see "Where special weapons come from".
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.

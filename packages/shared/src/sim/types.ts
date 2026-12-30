@@ -5,7 +5,11 @@ export interface Held { id: WeaponId; skin: WeaponSkin }
 
 /** What one bit did between spawning and leaving. Feeds the player's profile and the telemetry. */
 export interface Life {
-  seconds: number; kills: number; brought: number; metres: number; pacts: number; sold: number;
+  seconds: number; kills: number; brought: number; metres: number; pacts: number;
+  /** Tokens for the weapon in hand when uploading. Only bots: what happens to the weapon of a person is up to the server. */
+  sold: number;
+  /** What the stored weapon it came with would sell for. */
+  gear: number;
   bugs: Partial<Record<BugId, number>>;
   weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
   /** Every weapon and skin held, as "weapon:skin". */
@@ -98,7 +102,7 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
 );
 
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
-export type TokenFlow = 'bug' | 'entry' | 'machine' | 'vanished' | 'upload' | 'idle';
+export type TokenFlow = 'bug' | 'entry' | 'machine' | 'vanished' | 'upload' | 'idle' | 'gear';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {

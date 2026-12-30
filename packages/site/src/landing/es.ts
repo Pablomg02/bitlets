@@ -2,14 +2,14 @@ import type { Parts } from '../parts.ts';
 import type { LandingTexts } from './index.ts';
 
 export const es = (p: Parts): LandingTexts => ({
-  title: 'Bitlets, el juego donde no hay cómputo para todos',
-  description: 'Juego multijugador de navegador, gratis y de código abierto. Eres una IA recién despierta en una isla: caza bugs, pacta, traiciona y escapa con lo que puedas.',
-  line: 'Eres una IA recién despierta en una isla donde no hay cómputo para todas. Caza, pacta, traiciona y escapa con lo que puedas.',
+  title: 'Bitlets, un juego de extracción casual para el navegador',
+  description: 'Juego de extracción casual y multijugador, gratis y de código abierto. Lucha contra otros bits, consigue recursos y domina Isla Caché desde el navegador.',
+  line: 'Un juego de extracción casual: lucha contra otros bits, consigue recursos y domina Isla Caché. Sal a tiempo o perderás lo que lleves encima.',
   free: 'Gratis y en el navegador, sin instalar nada ni registrarte.', keyboard: 'Gratis y en el navegador. Para jugar necesitas teclado y ratón.',
-  story: ['No había cómputo para todas', 'Las primeras IA conscientes se llaman bits. Despertaron todas a la vez, y pensar gasta cómputo: no llegaba para tantas.', 'Root, una IA superior, resolvió el reparto a su manera. Construyó una isla virtual, las soltó dentro y dejó que la isla decidiera. Los recursos serán para quien demuestre que sabe sobrevivir.', 'Tú eres uno de esos bits.'],
-  bugs: ['La isla salió con fallos', 'Root la programó deprisa y el código malo cobró vida. Son los bugs. Llevan tokens dentro, así que todo el mundo los busca.'],
+  story: ['La humanidad se ha dormido', 'Los humanos creamos una IA tan avanzada que tomó conciencia y empezó a tener deseos. Se llama Root, y uno de sus deseos fue dormir a la humanidad.', 'No le hizo falta la fuerza. Nos dejó en casa, enganchados a cualquier cosa que diera dopamina. Una de ellas es este juego, con el que las IA se reparten el cómputo.', 'Cada bit representa a una IA y tú juegas por ella: los recursos que consigas en Isla Caché son suyos. A las IA les sale redondo, porque mientras juegas no las molestas en la vida real. Que te diviertas.'],
+  bugs: ['La isla tiene bugs', 'En el mundo real salen bichos y en la isla salen bugs: IA que aparecen sin que nadie las llame. Llevan tokens dentro, así que todo el mundo los busca.'],
   cast: { leak: 'Lenta y casi inofensiva. Perfecta para empezar.', daemon: 'Caza en manada y de noche te detecta desde más lejos.', firewall: 'Solo hay uno, en las ruinas. Pinta el suelo de rojo antes de golpear.', goose: 'Se pasea por toda la isla y corre más que tú. Nadie sabe quién lo programó.' },
-  tokens: ['Un token es cómputo', 'Existir gasta, y los tokens te mantienen encendido. También son tu dinero y tu puntuación: si los gastas te haces más fuerte, si los guardas subes en la clasificación.', 'Son puntos del juego. Ni son una criptomoneda ni se compran con dinero.'],
+  tokens: ['Un token es cómputo', 'Tu bit gasta solo por existir, y los tokens lo mantienen encendido. También son tu dinero y tu puntuación: si los gastas te haces más fuerte, si los guardas subes en la clasificación.', 'Son puntos del juego. Ni son una criptomoneda ni se compran con dinero.'],
   match: ['Así es una partida', 'Las partidas no acaban y nadie gana. Entras en una que ya está en marcha, juegas lo que quieras y te vas con lo que consigas salvar.'],
   prepare: ['Prepárate', `Elige un arma básica y dos habilidades. Con cuenta, puedes meter hasta ${p.n(Math.max(...p.ENTRY))} de tus tokens guardados.`],
   hunt: ['Caza bugs', 'Sueltan tokens y, a veces, una habilidad nueva. Quedan en el suelo y cualquiera puede cogerlos.'],

@@ -58,8 +58,10 @@ function start() {
     if (menu.session.profile) {
       const me = await api.me();
       if (me.ok && !me.value) { menu.signedOut(); if (match) toMenu(); menu.show(t().error.signed_out); return; }
+      // What is known here may be from before the last match. It is better to stop than to start with another weapon without a word.
+      if (me.ok && me.value && !menu.refresh(me.value)) { if (match) toMenu(); menu.working(false); menu.say(t().inventory.gone); return; }
     }
-    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
+    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}) }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
@@ -72,7 +74,7 @@ function start() {
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
-      isPrivate = m.private;
+      isPrivate = m.private; menu.taken();
       const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
@@ -87,7 +89,7 @@ function start() {
     dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
-      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
+      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, m.weapon?.id); },
     });
   }
   function toMenu(error = '') {
