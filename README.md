@@ -1,6 +1,6 @@
 # Bitlets
 
-![At sunset, a bit in a space suit fires a ray at a giant bug while others duel, jump on a motorbike or run from a goose. Coming soon to bitlets.io](docs/images/posters/github-en.jpg)
+![In a town at sunset, a bit makes a giant bug drop its tokens, another uploads theirs to the cloud under fire, and two more ride past on motorbikes. Coming soon to bitlets.io](docs/images/posters/github-en.jpg)
 
 A multiplayer browser game about the first conscious AIs fighting over compute.
 
