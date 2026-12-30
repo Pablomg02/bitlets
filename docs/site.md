@@ -12,7 +12,7 @@ The result is in `packages/site/dist`. Links are relative, so any static host wo
 
 | Address | What it is |
 |---|---|
-| `bitlets.io/` | Landing page. Until it moves here, it opens the guide |
+| `bitlets.io/` | Landing page |
 | `bitlets.io/guide/` | Player guide |
 | `bitlets.io/developers/` | Hosting and contributing. Not written yet |
 | `bitlets.io/es/…` | The same pages in Spanish |
@@ -26,6 +26,22 @@ The site is not in the server's container: people who host a server get the game
 - Numbers come from `packages/shared`. The few rules it does not export are in `src/facts.ts`, and `test/facts.test.ts` checks
   each of them. If you change a rule and that test fails, change the fact and read the chapters that use it.
 - `test/site.test.ts` checks links and pictures, and that both languages have the same headings, lists and tables.
+
+## The landing page
+
+It is a trip over the island that takes a day. `src/landing/stops.ts` says where the camera rests, who is there and what time it is, and
+the section of the page with the same id has the text, from `src/landing/en.ts` and `es.ts`.
+
+- The first thing people see is a still picture. `page.ts` is tiny and loads the 3D background, `live.ts`, once the page is readable.
+- The background is the game's own renderer. If a device has no 3D, or runs badly even with fewer pixels, the still pictures stay.
+- With reduced motion or data saving on, the background only moves if the reader presses the button.
+- The page works without JavaScript.
+
+After changing a stop or a model, draw the still pictures again:
+
+```bash
+CHROME=/path/to/chrome npx tsx packages/site/tools/stills.ts
+```
 
 ## Writing
 
