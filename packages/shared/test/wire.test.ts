@@ -59,6 +59,15 @@ test('rows already handed out never change, and a new connection starts from not
   });
 });
 
+test('snapshots waiting to be sent are not overwritten by the next ones, however long they are', () => {
+  const sent: { reader: SnapshotReader; wire: Uint8Array; s: unknown }[] = [];
+  match(8, 40, (p, lens, n) => { const s = lens.snapshot(p.bit, p.bit, n, 0, p.known, true); sent.push({ reader: p.reader, wire: p.writer.write(s), s: plain(s) }); });
+  const sim = new Sim({ seed: 4, bugs: false }), me = sim.spawn({ name: 'me' });
+  for (let i = 0; i < 5000; i++) sim.loot.push({ id: 5000 + i * 70, x: me.x + (i % 90) * 9, y: me.y, toX: 0, toY: 0, age: 0, group: 0, kind: 'token', value: i });
+  const s = new Lens(sim).snapshot(me, me, 3, 0, new Set(), true), wire = new SnapshotWriter().write(s); assert.ok(wire.length > 40_000); sent.push({ reader: new SnapshotReader(), wire, s: plain(s) });
+  assert.ok(sent.reduce((n, m) => n + m.wire.length, 0) > 200_000); for (const m of sent) assert.deepEqual(plain(m.reader.read(m.wire)), m.s);
+});
+
 test('broken bytes fail at once instead of hanging', () => {
   const good: Uint8Array[] = [], rng = new Rng(9); match(7, 3, (p, lens, n) => { if (good.length < 200) good.push(p.writer.write(lens.snapshot(p.bit, p.bit, n, 0, p.known, true))); });
   let failed = 0; for (let i = 0; i < 4000; i++) {

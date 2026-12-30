@@ -47,8 +47,10 @@ export class Lens {
   constructor(sim: Sim) {
     this.sim = sim; this.fx = sim.fx; sim.fx = [];
     const on = sim.bits.filter((b) => !b.gone);
-    this.bits = on.map((b) => ({ b, row: bitRow(b) }));
-    const rows = <T extends { x: number; y: number }, R>(list: T[], row: (e: T) => R) => list.map((e) => ({ x: e.x, y: e.y, row: row(e) }));
+    // In order of id, which wire.ts relies on. They already are, so it costs nothing.
+    const sorted = <T extends { id: number }>(list: T[]) => [...list].sort((a, b) => a.id - b.id);
+    const rows = <T extends { id: number; x: number; y: number }, R>(list: T[], row: (e: T) => R) => sorted(list).map((e) => ({ x: e.x, y: e.y, row: row(e) }));
+    this.bits = sorted(on).map((b) => ({ b, row: bitRow(b) }));
     this.bugs = rows(sim.bugs.filter((m) => !m.gone), bugRow); this.vehicles = rows(sim.vehicles, vehicleRow); this.loot = rows(sim.loot, lootRow);
     this.order = on.sort((a, b) => b.tokens - a.tokens);
     this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), b.cloak > 0 ? -1 : Math.round(b.x), b.cloak > 0 ? -1 : Math.round(b.y)]);

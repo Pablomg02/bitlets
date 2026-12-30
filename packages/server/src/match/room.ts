@@ -13,7 +13,7 @@ const MAX_QUEUE = 12;
 const SPARE_INPUTS = 1;
 const SPECTATE_SECONDS = 90;
 /** Bytes waiting to leave a connection from which it is not keeping up. About five seconds of snapshots. */
-const MAX_BACKLOG = 16 * 1024;
+const MAX_BACKLOG = 8 * 1024;
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
 const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
 

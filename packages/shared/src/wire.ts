@@ -52,10 +52,13 @@ const fxValue = (column: string, n: number): unknown =>
   column === 'a' ? n / 1000 : column === 'w' ? WEAPON_IDS[n] : column === 'c' ? (n < 0 ? undefined : `#${n.toString(16).padStart(6, '0')}`) : column === 'wide' ? n || undefined : n;
 
 /* ---------- Server ---------- */
-/** Everybody's snapshots are written here, one after another, and copied out. */
-let bytes: Uint8Array = new Uint8Array(4096), at = 0;
+/** Everybody's snapshots go one after another in the same block of memory: asking for one each time would cost as much as writing them. */
+const BLOCK = 16 * 1024;
+let bytes: Uint8Array = new Uint8Array(BLOCK), start = 0, at = 0;
+/** What was being written goes on in a new block. The full one lives until everything in it has been sent. */
+function anotherBlock() { const next = new Uint8Array(Math.max(BLOCK, (at - start) * 2)); next.set(bytes.subarray(start, at)); bytes = next; at -= start; start = 0; }
 function uint(n: number) {
-  if (at + 5 > bytes.length) { const bigger = new Uint8Array(bytes.length * 2); bigger.set(bytes); bytes = bigger; }
+  if (at + 5 > bytes.length) anotherBlock();
   for (n >>>= 0; n > 127; n >>>= 7) bytes[at++] = n | 128;
   bytes[at++] = n;
 }
@@ -73,10 +76,10 @@ export class SnapshotWriter {
   private head: Row = [0, 0, 0];
   private me: Row | undefined;
   private top: Row[] = [];
-  private tables = [new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>()];
+  private tables: (readonly Row[])[] = [[], [], [], []];
 
   write(s: Snapshot): Uint8Array {
-    at = 0;
+    start = at;
     uint((s.me ? HAS.me : 0) | (s.info ? HAS.info : 0) | (s.top ? HAS.top : 0));
     const head = [s.n, s.ack, to(s.day, 1000)]; difference(this.head, head, 0); this.head = head;
     if (s.me) { const me = selfRow(s.me); difference(this.me, me, 0); this.me = me; }
@@ -85,19 +88,22 @@ export class SnapshotWriter {
     uint(s.fx.length); for (const e of s.fx) { uint(FX_KINDS.indexOf(e.k)); for (const c of FX[e.k]) int(fxNumber(c, (e as unknown as Record<string, unknown>)[c])); }
     // Names are not repeated: they come in `info`.
     if (s.top) { uint(s.rank ?? 0); uint(s.top.length); s.top.forEach(([id, , tokens, x, y], i) => { const row = [id, tokens, x, y]; difference(this.top[i], row, 0); this.top[i] = row; }); }
-    return bytes.slice(0, at);
+    return bytes.subarray(start, at);
   }
 
-  /** What is new or changed, as its id and the difference. No difference at all means that it is gone. A zero instead of an id ends the list. */
+  /**
+   * What is new or changed, as its id and the difference. No difference at all means that it is gone. A zero instead of an id ends the
+   * list. Both the old rows and the new ones are in order of id, so they are compared side by side.
+   */
   private table(kind: number, rows: readonly Row[]) {
-    const known = this.tables[kind]; let last = 0;
+    const old = this.tables[kind]; let i = 0, last = 0;
+    const gone = (until: number) => { for (; i < old.length && old[i][0] < until; i++) { int(old[i][0] - last); last = old[i][0]; uint(0); } };
     for (const row of rows) {
-      const id = row[0], old = known.get(id); if (old && equal(old, row)) continue;
-      // Ids are in order nearly always, so the step from the previous one is short.
-      int(id - last); last = id; difference(old, row, 1); known.set(id, row);
+      const id = row[0]; gone(id);
+      const before = i < old.length && old[i][0] === id ? old[i++] : undefined; if (before && equal(before, row)) continue;
+      int(id - last); last = id; difference(before, row, 1);
     }
-    if (known.size > rows.length) { const here = new Set(rows.map((r) => r[0])); for (const id of known.keys()) if (!here.has(id)) { int(id - last); last = id; uint(0); known.delete(id); } }
-    int(0);
+    gone(Infinity); int(0); this.tables[kind] = rows;
   }
 }
 

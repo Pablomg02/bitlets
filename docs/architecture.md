@@ -18,6 +18,9 @@ browser ──HTTP──> /            static client
   sending faster never makes anyone faster, and says in every snapshot which one it has reached. The client applies the later ones
   again on top: that is why walking, dashing and blinking never wait for the network.
 - The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits are left out entirely.
+- Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends
+  remember it. A connection that cannot keep up skips snapshots, and the next one starts from what it really got. Everything else is JSON,
+  and so is all that players send.
 - Other entities are drawn slightly in the past (70 to 250 ms, depending on how steady the connection is) and interpolated. Bullets
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
