@@ -50,7 +50,7 @@ export class Telemetry {
     this.add('t_weapon', [by.weapon, k.bot], { kills: 1 }); this.add('t_duel', [by.weapon, b.weapon.id, k.bot], { kills: 1 }); this.add('t_zone', [zone, k.bot], { kills: 1 });
     if (k.lastAbility && time - k.lastAbility.at <= ABILITY_WINDOW) this.add('t_ability', [k.lastAbility.id, k.bot], { kills: 1 });
   }
-  life(b: Bit, ending: Ending, tokens: number) { this.add('t_life', [b.life.brought, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens }); }
+  life(b: Bit, ending: Ending, tokens: number) { this.add('t_life', [b.life.brought + b.life.gear, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens }); }
 
   flush() {
     if (!this.counters.size) return;

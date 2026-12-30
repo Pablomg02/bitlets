@@ -628,7 +628,7 @@ const life = (kills = 3) => ({ seconds: 60, kills, brought: 0, metres: 100, pact
 const NOBODYS = ['claims', 'inactive_periods', 'retention_job', 'deleted_accounts'];
 
 test('the download has every table with something about the account, and no secrets', async () => {
-  const a = await (await someone()).protect(), old = a.name, other = await someone(); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 90 });
+  const a = await (await someone()).protect(), old = a.name, other = await someone(); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 90, weapon: { id: 'rifle', skin: 'mint' } });
   await a.call('PUT', '/api/me/name', { name: 'exported', password: a.password, code: a.fresh() }); await giveUp(Object.assign(a, { name: 'exported' })); { const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare('INSERT OR REPLACE INTO previous_recovery VALUES (?, ?, ?, ?)').run(a.id, 'scrypt', time, time + DAY); db.close(); } const r = await a.call('GET', '/api/me/export'); assert.match(r.headers.get('content-disposition')!, /^attachment; filename="[\w-]+\.json"$/); assert.equal(r.headers.get('cache-control'), 'no-store');
   // A table added later has to be added to the download too.
   const tables = rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name as string).filter((t) => t !== 'accounts' && !NOBODYS.includes(t)); assert.deepEqual(Object.keys(r.body).filter((k) => k !== 'account').sort(), tables.sort());

@@ -1,0 +1,114 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { WebSocket } from 'ws';
+import { MAX_ENTRY, MAX_STORED, PROTOCOL, entryWith, newLife, saleValue, type ClientMessage, type Held, type ServerMessage, type WeaponId } from '@bitlets/shared';
+import { readConfig } from '../src/config.ts';
+import { startServer, type RunningServer } from '../src/server.ts';
+import { QuickPasswords } from './quick-passwords.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'bitlets-stored-')), sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+let server: RunningServer, n = 0;
+const start = async () => { server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir, ROOM_SIZE: '8', MAX_PER_ADDRESS: '50', SIGNUPS_PER_HOUR: '1000' }, dir), { passwords: new QuickPasswords() }); };
+before(start); after(async () => { await server.close(); rmSync(dir, { recursive: true }); });
+
+async function call(method: string, path: string, body?: object, cookie = '') {
+  const r = await fetch(`http://localhost:${server.port}${path}`, { method, headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? cookie };
+}
+const RAY: Held = { id: 'raygun', skin: 'mint' };
+/** Someone with weapons in the inventory and tokens in the account. */
+async function someone(weapons: Held[] = [], tokens = 0, claim?: string) {
+  const { cookie, body } = await call('POST', '/api/signup', { name: `keeper_${++n}`, password: 'correct horse', claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account;
+  for (const weapon of weapons) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon }); if (tokens) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens });
+  return { cookie, id, claimed: body.claimed, has: () => server.accounts.stored(id).map((s) => `${s.weapon}:${s.skin}`), first: () => server.accounts.stored(id)[0]!.id, tokens: () => server.accounts.profile(id)!.tokens };
+}
+async function play(cookie = '', o: Partial<Extract<ClientMessage, { t: 'join' }>> = {}, room = '') {
+  const ws = new WebSocket(`ws://localhost:${server.port}/ws${room ? `?room=${room}` : ''}`, { headers: { cookie } }), log: ServerMessage[] = [], closed = new Promise<void>((ok) => ws.on('close', () => ok()));
+  ws.on('message', (d, binary) => { if (!binary) log.push(JSON.parse(String(d))); }); await new Promise((ok) => ws.once('open', ok));
+  const send = (m: object) => ws.send(JSON.stringify(m)); send({ t: 'join', v: PROTOCOL, name: 'Keeper', look: {}, weapon: 'knife', abilities: ['dash', 'hook'], entry: 0, ...o });
+  const wait = async <T extends ServerMessage['t']>(t: T) => { for (let i = 0; i < 300; i++) { const m = log.find((m) => m.t === t); if (m) return m as Extract<ServerMessage, { t: T }>; await sleep(10); } throw new Error(`No "${t}" message arrived`); };
+  await Promise.race([wait('welcome'), wait('end'), wait('error')]).catch(() => {}); const w = log.find((m) => m.t === 'welcome') as Extract<ServerMessage, { t: 'welcome' }> | undefined, inside = w && server.rooms.rooms.get(w.room)!, p = inside && [...inside.players].find((q) => q.bit.id === w.id);
+  if (inside && p) { inside.sim.bugs = []; inside.sim.loot = []; inside.sim.bits = inside.sim.bits.filter((b) => !b.bot); Object.assign(p.bit, { x: 2820, y: 5060, shield: 60 }); }
+  return { ws, log, closed, send, wait, welcome: w, sim: inside?.sim, bit: p?.bit, leave: async () => { send({ t: 'leave' }); await closed; } };
+}
+type Playing = Awaited<ReturnType<typeof play>>;
+const upload = async (p: Playing) => { p.send({ t: 'upload' }); for (let i = 0; i < 100 && !p.bit!.upload; i++) await sleep(10); p.bit!.upload!.done = p.bit!.upload!.total; return p.wait('end'); };
+
+test('a weapon that is uploaded is kept, goes to the next match and comes back', async () => {
+  const a = await someone(), p = await play(a.cookie); p.bit!.weapon = { ...RAY }; p.bit!.tokens = 30; const end = await upload(p); await p.leave();
+  assert.deepEqual([end.weapon, end.balance, end.summary.tokens, a.has()], [{ ...RAY, sold: 0 }, 30, 30, ['raygun:mint']]);
+  const id = a.first(), q = await play(a.cookie, { stored: id }); assert.deepEqual([q.bit!.weapon, q.bit!.protected, a.has()], [RAY, false, []], 'while it is out, it is not in the inventory');
+  await upload(q); await q.leave(); assert.deepEqual(a.has(), ['raygun:mint']); assert.notEqual(a.first(), id, 'nothing can ask for it with the old number');
+});
+
+test('it is lost by leaving or being deleted, and the next life starts with a basic one', async () => {
+  const a = await someone([RAY, RAY]), p = await play(a.cookie, { stored: a.first() }); await p.leave(); assert.equal(a.has().length, 1);
+  const q = await play(a.cookie, { stored: a.first() }), foe = q.sim!.spawn({ name: 'Foe' }); q.bit!.shield = 0; q.sim!.hurt(q.bit!, 999, foe); await q.wait('end');
+  assert.ok(q.sim!.loot.some((l) => l.kind === 'weapon' && l.weapon.id === 'raygun'), 'whoever deletes you can take it'); assert.deepEqual(a.has(), []);
+  q.send({ t: 'again', entry: 0 }); await q.wait('resume'); assert.equal(q.bit!.weapon.id, 'knife'); await q.leave();
+});
+
+test('two tabs, a lost connection or asking for somebody else’s never make a second one', async () => {
+  const a = await someone([RAY]), b = await someone([RAY]), id = a.first(), [p, q] = await Promise.all([play(a.cookie, { stored: id }), play(a.cookie, { stored: id })]);
+  assert.equal(p.bit, q.bit, 'the same bit'); assert.deepEqual([p.bit!.weapon, a.has()], [RAY, []]); q.ws.terminate(); p.ws.terminate(); await sleep(50);
+  const back = await play(a.cookie, { stored: id }); assert.equal(back.bit, p.bit); await upload(back); await back.leave(); assert.deepEqual(a.has(), ['raygun:mint']);
+  for (const odd of [b.first(), id, -1, 1.5, '1', null, {}, [a.first()]]) { const r = await play(a.cookie, { stored: odd as number }); assert.equal(r.bit!.weapon.id, 'knife', JSON.stringify(odd)); await r.leave(); }
+  const guest = await play('', { stored: a.first() }); assert.equal(guest.bit!.weapon.id, 'knife'); await guest.leave(); assert.deepEqual([a.has(), b.has()], [['raygun:mint'], ['raygun:mint']]);
+});
+
+test('a match that is refused costs nothing', async () => {
+  const a = await someone([RAY], 200), none = await play(a.cookie, { stored: a.first(), entry: 100 }, 'NOPE99'); await none.wait('error'); await none.closed;
+  const old = await play(a.cookie, { stored: a.first(), entry: 100, v: 1 }); await old.wait('error'); await old.closed; assert.deepEqual([a.has(), a.tokens()], [['raygun:mint'], 200]);
+});
+
+test('its price counts towards what can be brought in', async () => {
+  const a = await someone([RAY, { id: 'shotgun', skin: 'stock' }], 1000); assert.ok(entryWith('raygun') >= 100 && entryWith('raygun') < 250 && entryWith('shotgun') < MAX_ENTRY && entryWith(null) === MAX_ENTRY);
+  const p = await play(a.cookie, { stored: a.first(), entry: 250 }); assert.deepEqual([p.bit!.weapon.id, p.bit!.tokens, a.tokens()], ['raygun', 0, 1000]); await p.leave();
+  const q = await play(a.cookie, { stored: a.first(), entry: 250 }); assert.deepEqual([q.bit!.weapon.id, q.bit!.tokens, a.tokens()], ['shotgun', 250, 750]); await q.leave();
+});
+
+test('with no room left it is sold, and anything stored can be sold once', async () => {
+  const a = await someone(Array<Held>(MAX_STORED).fill({ id: 'shotgun', skin: 'stock' })), p = await play(a.cookie); p.bit!.weapon = { ...RAY }; const end = await upload(p), price = saleValue('raygun'); await p.leave();
+  assert.deepEqual([end.weapon, end.balance, end.summary.tokens, a.has().length], [{ ...RAY, sold: price }, price, price, MAX_STORED]);
+  const id = a.first(), sell = (who = a.cookie) => call('POST', '/api/me/stored/sell', { id }, who), other = await someone(); assert.equal((await sell(other.cookie)).status, 404);
+  const all = await Promise.all([sell(), sell(), sell()]); assert.deepEqual(all.map((r) => r.status).sort(), [200, 404, 404]); assert.deepEqual([a.tokens(), a.has().length], [price + saleValue('shotgun'), MAX_STORED - 1]); assert.equal((await sell('')).status, 401);
+});
+
+test('basic and protected weapons do not take up room', async () => {
+  const a = await someone(), p = await play(a.cookie); p.bit!.weapon = { id: 'pistol', skin: 'glitch' }; assert.equal((await upload(p)).weapon, undefined); await p.leave();
+  const q = await play(a.cookie); q.bit!.weapon = { ...RAY }; q.bit!.protected = true; const end = await upload(q); assert.deepEqual([end.weapon, end.balance], [undefined, 0]); await q.leave(); assert.deepEqual(a.has(), []);
+});
+
+test('private matches lend a copy and never touch the inventory', async () => {
+  const a = await someone([RAY], 300), { code } = (await call('POST', '/api/rooms', {}, a.cookie)).body, p = await play(a.cookie, { stored: a.first(), entry: 100 }, code);
+  assert.deepEqual([p.bit!.weapon, p.bit!.tokens, a.has()], [RAY, 100, ['raygun:mint']]); p.bit!.weapon = { id: 'rifle', skin: 'stock' }; assert.equal((await upload(p)).weapon, undefined); await p.leave(); assert.deepEqual([a.has(), a.tokens()], [['raygun:mint'], 300]);
+});
+
+test('a guest finds the weapon in the haul, even without a single token', async () => {
+  const p = await play(); p.bit!.weapon = { ...RAY }; const end = await upload(p); assert.deepEqual(end.weapon, { ...RAY, sold: 0 }); assert.ok(end.claim);
+  const a = await someone([], 0, end.claim); assert.deepEqual([a.claimed, a.has()], [true, ['raygun:mint']]); assert.deepEqual((await someone([], 0, end.claim)).has(), [], 'once'); p.ws.close();
+});
+
+test('it is in the download, survives starting over and goes with the account', async () => {
+  const a = await someone([RAY]), file = (await call('GET', '/api/me/export', undefined, a.cookie)).body; assert.equal(file.stored[0].item, 'raygun' satisfies WeaponId);
+  await call('DELETE', '/api/me/progress', { password: 'correct horse' }, a.cookie); assert.deepEqual(a.has(), ['raygun:mint']);
+  await call('DELETE', '/api/me', { password: 'correct horse' }, a.cookie); assert.deepEqual(server.accounts.stored(a.id), []);
+});
+
+test('when the server stops, what was out comes back', async () => {
+  const a = await someone([RAY]), p = await play(a.cookie, { stored: a.first() }); await server.close(); const end = await p.wait('end'); assert.deepEqual([end.cut, end.weapon], [1, { ...RAY, sold: 0 }]);
+  await start(); assert.deepEqual(a.has(), ['raygun:mint']);
+});
+
+test('a weapon chosen while the last life was still ending waits for the next one', async () => {
+  const a = await someone([RAY]), p = await play(a.cookie); p.ws.terminate(); await p.closed; for (let i = 0; i < 100 && [...server.rooms.rooms.values()].some((r) => [...r.players].some((q) => q.bit === p.bit && q.ws)); i++) await sleep(5);
+  p.bit!.shield = 0; p.sim!.hurt(p.bit!, 999, p.sim!.spawn({ name: 'Foe' }));
+  const back = await play(a.cookie, { stored: a.first() }); await back.wait('end'); assert.equal(a.has().length, 1); back.send({ t: 'again', entry: 0 }); await back.wait('resume'); assert.deepEqual([back.bit!.weapon, a.has()], [RAY, []]); await back.leave();
+});
+
+test('the code of a public match is not an invitation', async () => {
+  const a = await someone([RAY]), p = await play(), q = await play(a.cookie, { stored: a.first() }, p.welcome!.room); assert.equal((await q.wait('error')).code, 'no_room'); await q.closed; assert.equal(a.has().length, 1); await p.leave();
+});

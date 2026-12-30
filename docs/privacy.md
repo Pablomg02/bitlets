@@ -65,18 +65,19 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
 | `collection` | Each `item` ever held or unlocked in a challenge, and `since` when | Starting over, except what was unlocked, or with the account |
 | `protected` | Each `weapon` won in a challenge, its `skin` and `until` when it is protected | It expires, or with the account |
+| `stored` | What they keep between matches: `id`, `kind`, `item`, `skin` and `since` when | Selling it, taking it into a match, or with the account |
 | `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
 | `backup_codes` | A `hash` of each unused backup code | Using it, asking for others, or turning two-step verification off |
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, `until` it is free | 30 days |
-| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the one it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
 | `deleted_accounts` | The number (`id`) of each account that somebody asked to delete, and the `day`, counted from 1970. Nothing else. Without it, restoring a backup would bring the account back | No backup has the account: `BACKUP_DAYS` after the deletion, and a day or two more. While new backups fail the old ones stay, and so does this. Two years if `BACKUP_DAYS` is empty, a day at most if it is `0` |
 | `retention_job` | Nothing about anyone: when the daily job last ran (`at`), until when it leaves accounts alone (`wait`) and when the last good backup was made (`copied`), in one row (`id`) | For ever |
 
 Every table but `accounts` and the last four points to its `account` and goes with it. What has expired stops counting at once, and its row
-goes within a day. SQLite also counts how many accounts there have ever been, in
+goes within a day. SQLite also counts how many accounts and stored things there have ever been, in
 `sqlite_sequence`.
 
 **What is deleted stays on the disk for a moment.** It is overwritten in the database, but SQLite writes changes in a second file,
@@ -203,7 +204,7 @@ podman exec -i bitlets node --no-warnings - NAME <<'END'
 const db = new (require('node:sqlite').DatabaseSync)(`${process.env.DATA_DIR}/bitlets.sqlite`, { readOnly: true });
 const { password, recovery, ...account } = db.prepare('SELECT * FROM accounts WHERE name = ?').get(process.argv[2]) ?? {};
 if (!account.id) { console.error('No account has that name'); process.exit(1); }
-const all = { account }, tables = ['sessions', 'two_factor', 'previous_recovery', 'notices', 'reserved_names', 'weapon_stats', 'totals', 'collection', 'protected'];
+const all = { account }, tables = ['sessions', 'two_factor', 'previous_recovery', 'notices', 'reserved_names', 'weapon_stats', 'totals', 'collection', 'protected', 'stored'];
 for (const t of tables) all[t] = db.prepare(`SELECT * FROM ${t} WHERE account = ?`).all(account.id).map(({ token, secret, hash, ...row }) => row);
 console.log(JSON.stringify(all, null, 2));
 END

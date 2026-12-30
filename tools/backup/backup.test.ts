@@ -121,6 +121,11 @@ test('restoring does not bring back an account that its owner deleted', async (t
   restore(s.dir, newer); assert.deepEqual(names(s.dir), ['Ada', 'Kim']);
 });
 
+test('nobody gets the number of someone who left, not even with a copy from when there was nobody', async (t) => {
+  const s = await server(t), empty = run('backup.ts', s.dir).out; await s.accounts.signUp('Ada', 'a long password', {}, browser); await s.erase('Ada'); s.db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('stored', 40)").run(); s.db.close(); restore(s.dir, empty);
+  const db = openDatabase(s.dir), kim = await new Accounts(db, Date.now, null, passwords).signUp('Kim', 'a long password', {}, browser); assert.ok(typeof kim === 'object'); assert.equal(kim.account, 2); assert.equal(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'stored'").get()!.seq, 40, 'the other counts go on too'); db.close();
+});
+
 test('without the database from before, a newer copy tells who left', async (t) => {
   const s = await server(t, 'Ada', 'Leo'), old = run('backup.ts', s.dir).out; await s.erase('Leo'); await s.accounts.signUp('Kim', 'a long password', {}, browser); const newer = run('backup.ts', s.dir).out, elsewhere = folder(t);
   assert.match(restore(elsewhere, old), /restore the newest first/); assert.deepEqual(names(elsewhere), ['Ada', 'Leo']);
@@ -131,6 +136,6 @@ test('without the database from before, a newer copy tells who left', async (t) 
 
 test('a copy from before there was a list still goes through it', async (t) => {
   const s = await server(t, 'Ada', 'Leo'), before = folder(t), copy = run('backup.ts', s.dir).out; writeFileSync(join(before, 'bitlets.sqlite'), copy);
-  const old = new DatabaseSync(join(before, 'bitlets.sqlite')); old.exec('DROP TABLE deleted_accounts; ALTER TABLE retention_job DROP COLUMN copied; PRAGMA user_version = 5'); old.close();
+  const old = new DatabaseSync(join(before, 'bitlets.sqlite')); old.exec('DROP TABLE deleted_accounts; ALTER TABLE retention_job DROP COLUMN copied; PRAGMA user_version = 6'); old.close();
   await s.erase('Leo'); s.db.close(); restore(s.dir, readFileSync(join(before, 'bitlets.sqlite'))); assert.deepEqual(names(s.dir), ['Ada']);
 });

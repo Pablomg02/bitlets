@@ -7,6 +7,7 @@ import { MOODS } from '../../client/src/render/palette.ts';
 import { emptyScene } from '../../client/src/render/scene.ts';
 import { blend, enact } from '../src/landing/journey.ts';
 import type { Actor, Pest } from '../src/landing/stops.ts';
+import { logo } from './emblem.ts';
 
 const P = Math.PI, L = (shape: Look['shape'], color: number, hat: Look['hat'] = 'none'): Look => ({ shape, color, hat, eyes: 'dots' });
 const HERO = L('pill', 0, 'astronaut'), COWBOY = L('star', 4, 'cowboy'), PINK = L('mushroom', 5), BLUE = L('cube', 1);
@@ -48,9 +49,11 @@ const tall: Cast = {
   bullets: shots(2896, 5100, -0.08, 62, 94), loot: coins(2888, 5380, 36, 8), fx: [fx({ k: 'ring', x: 3045, y: 5075, r: 56, c: '#fff3c0', wide: 1 }, 0.5)],
 };
 const POSTERS: Record<string, Poster> = {
-  desktop: { w: 1920, h: 1080, x: 2880, y: 5080, dist: 640, tilt: 19, up: 40, fov: 44, down: 0.14, name: 0.215, at: 0.145, line: 0.052, sun: 0.33, cloud: [1660, 128, 186], cast: wide },
-  phone: { w: 1080, h: 1920, x: 2905, y: 5110, dist: 860, tilt: 22, up: 20, fov: 46, down: 0.17, name: 0.134, at: 0.11, line: 0.043, sun: 0.215, split: true, cloud: [868, 735, 160], cast: tall },
-  github: { w: 1280, h: 640, x: 2885, y: 5080, dist: 640, tilt: 19, up: 40, fov: 41, down: 0.14, name: 0.215, at: 0.145, line: 0.06, sun: 0.33, cloud: [1090, 78, 116], cast: wide },
+  desktop: { w: 1920, h: 1080, x: 2880, y: 5080, dist: 640, tilt: 19, up: 40, fov: 44, down: 0.14, name: 0.186, at: 0.142, line: 0.052, sun: 0.33, cloud: [1660, 128, 186], cast: wide },
+  phone: { w: 1080, h: 1920, x: 2905, y: 5110, dist: 860, tilt: 22, up: 20, fov: 46, down: 0.17, name: 0.134, at: 0.108, line: 0.043, sun: 0.215, split: true, cloud: [868, 735, 160], cast: tall },
+  github: { w: 1280, h: 640, x: 2885, y: 5080, dist: 640, tilt: 19, up: 40, fov: 41, down: 0.14, name: 0.186, at: 0.142, line: 0.06, sun: 0.33, cloud: [1090, 78, 116], cast: wide },
+  // What people see when a link to the website is shared. Without words, so that it does not get old, and only drawn by `brand.ts`.
+  share: { w: 1200, h: 630, x: 2885, y: 5080, dist: 640, tilt: 19, up: 40, fov: 42, down: 0.12, name: 0.215, at: 0.16, line: 0, sun: 0.33, cloud: [1030, 78, 112], cast: wide },
 };
 const TEXT: Record<string, [soon: string, address: string]> = { es: ['Próximamente en ', 'bitlets.io'], en: ['Coming soon to ', 'bitlets.io'] };
 const INK = '#2b2350', GOLD = '#ffd75e', HORIZON = '#ffd3a6', ZENITH = '#ff9d86';
@@ -78,7 +81,7 @@ function ascend(c: CanvasRenderingContext2D, [x, y]: Point, [cx, cy, size]: Post
 }
 
 /** Sky, sun, battle and letters. */
-function compose(p: Poster, battle: HTMLCanvasElement, spots: Record<'muzzle' | 'hit' | 'lift', Point>, [soon, address]: [string, string]): HTMLCanvasElement {
+function compose(p: Poster, battle: HTMLCanvasElement, spots: Record<'muzzle' | 'hit' | 'lift', Point>, words?: [soon: string, address: string]): HTMLCanvasElement {
   const out = document.createElement('canvas'), c = out.getContext('2d')!, { w, h } = p; out.width = w; out.height = h;
   const sky = c.createLinearGradient(0, 0, 0, h * 0.45); sky.addColorStop(0, ZENITH); sky.addColorStop(1, HORIZON); c.fillStyle = sky; c.fillRect(0, 0, w, h);
   // A sun with facets, like everything else on the island.
@@ -91,12 +94,15 @@ function compose(p: Poster, battle: HTMLCanvasElement, spots: Record<'muzzle' | 
     c.lineWidth = size * thick; c.strokeStyle = INK; for (const [t] of parts) { c.strokeText(t, x, y + size * 0.045); c.strokeText(t, x, y); x += c.measureText(t).width; }
     x = from; for (const [t, color] of parts) { c.fillStyle = color; c.fillText(t, x, y); x += c.measureText(t).width; }
   };
-  const name = p.name * h, line = p.line * h, y = p.at * h, next = y + name * 0.5 + line * 0.75;
-  write([['Bitlets', '#ffffff']], name, y, 0.19);
+  const name = p.name * h, line = p.line * h, y = p.at * h, next = y + name * 0.6 + line * 0.72, high = (name * TITLE.height) / 1000, wide = (name * TITLE.width) / 1000;
+  c.drawImage(TITLE, (w - wide) / 2, y - high / 2, wide, high);
+  if (!words) return out;
+  const [soon, address] = words;
   if (p.split) { write([[soon.trim(), '#ffffff']], line, next, 0.2); write([[address, GOLD]], line * 1.5, next + line * 1.45, 0.18); } else write([[soon, '#ffffff'], [address, GOLD]], line, next, 0.22);
   return out;
 }
 
+const TITLE = new Image(); TITLE.src = URL.createObjectURL(new Blob([logo()], { type: 'image/svg+xml' })); await TITLE.decode();
 const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 { // Nothing may stand between the camera and the battle.
   const w = getWorld(), thin = <T>(list: T[], at: (o: T) => readonly [number, number, ...unknown[]]) => { const kept = list.filter((o) => { const [x, y] = at(o); return !(y > 4960 && y < 5900 && x > 2480 && x < 3500); }); list.splice(0, list.length, ...kept); };
@@ -110,7 +116,7 @@ const only = (new URLSearchParams(location.search).get('only') ?? '').split(',')
 try {
   const wrong = only.filter((name) => !POSTERS[name]); if (wrong.length) throw new Error(`There is no poster called ${wrong.join(', ')}. There are ${Object.keys(POSTERS).join(', ')}`);
   for (const [name, p] of Object.entries(POSTERS)) {
-    if (only.length && !only.includes(name)) continue;
+    if (only.length ? !only.includes(name) : name === 'share') continue;
     const cam = new THREE.PerspectiveCamera(p.fov, p.w / p.h, 10, 16000), th = (p.tilt * P) / 180, s = emptyScene(), t = 1;
     cam.position.set(p.x, p.up + p.dist * Math.sin(th), p.y + p.dist * Math.cos(th)); cam.lookAt(p.x, p.up, p.y); cam.setViewOffset(p.w, p.h, 0, -p.down * p.h, p.w, p.h);
     enact(s, p.cast);
@@ -121,7 +127,7 @@ try {
     cam.updateMatrixWorld(); const seen = (x: number, y: number, up: number): Point => { const v = new THREE.Vector3(x, up, y).project(cam); return [((v.x + 1) / 2) * p.w, ((1 - v.y) / 2) * p.h]; };
     const [hero, lifted] = p.cast.bits, [bug] = p.cast.bugs, spots = { muzzle: seen(hero!.x + Math.cos(hero!.a) * 62, hero!.y + Math.sin(hero!.a) * 62 - 10, 30), hit: seen(bug!.x + 46, bug!.y + 34, 62), lift: seen(lifted!.x, lifted!.y, 0) };
     const small = document.createElement('canvas'); small.width = p.w; small.height = p.h; const k = small.getContext('2d')!; k.imageSmoothingQuality = 'high'; k.drawImage(canvas, 0, 0, p.w, p.h);
-    for (const [l, words] of Object.entries(TEXT)) await fetch(`/save/${name}-${l}`, { method: 'POST', body: await new Promise<Blob>((ok) => compose(p, small, spots, words).toBlob((b) => ok(b!), 'image/jpeg', 0.93)) });
+    for (const [file, words] of name === 'share' ? [[name, undefined] as const] : Object.entries(TEXT).map(([l, words]) => [`${name}-${l}`, words] as const)) await fetch(`/save/${file}`, { method: 'POST', body: await new Promise<Blob>((ok) => compose(p, small, spots, words).toBlob((b) => ok(b!), 'image/jpeg', 0.93)) });
     island.scene.background = new THREE.Color();
   }
   await fetch('/done', { method: 'POST', body: 'ok' });

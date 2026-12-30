@@ -25,9 +25,9 @@ const silent: SimEvents = {
 };
 
 export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; protected?: boolean; abilities?: [AbilityId, AbilityId]; tokens?: number; bot?: boolean }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; protected?: boolean; /** The weapon comes from the inventory. */ stored?: boolean; abilities?: [AbilityId, AbilityId]; tokens?: number; bot?: boolean }
 
-export const newLife = (brought = 0): Life => ({ seconds: 0, kills: 0, brought, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
+export const newLife = (brought = 0, gear = 0): Life => ({ seconds: 0, kills: 0, brought, gear, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
 /** One match. Advance it with `step`; everything that happens is reported through `events` and `fx`. */
 export class Sim {
@@ -78,20 +78,21 @@ export class Sim {
       pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
-    this.place(b, o.tokens ?? 0);
+    this.place(b, o.tokens ?? 0, o.stored);
     return b;
   }
 
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. */
-  place(b: Bit, tokens: number) {
+  place(b: Bit, tokens: number, stored = false) {
+    const gear = stored ? saleValue(b.weapon.id) : 0;
     Object.assign(b, {
       hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
-      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens), lastAbility: null,
+      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
     });
     [b.x, b.y] = this.landing();
     b.a = this.rng.range(0, TAU);
     this.hold(b, b.weapon);
-    if (tokens) this.events.flow('entry', tokens);
+    if (tokens) this.events.flow('entry', tokens); if (gear) this.events.flow('gear', gear);
     this.ring(b.x, b.y, 60, COLORS[b.look.color] ?? COLORS[0]);
   }
 
@@ -363,7 +364,7 @@ export class Sim {
   private finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
     b.upload = null;
-    if (!b.protected) { b.life.sold = saleValue(b.weapon.id); b.tokens += b.life.sold; }
+    if (b.bot && !b.protected) { b.life.sold = saleValue(b.weapon.id); b.tokens += b.life.sold; }
     const tokens = Math.floor(b.tokens);
     this.events.flow('upload', tokens);
     this.leaveTeam(b); b.gone = true; b.tokens = 0; b.respawn = b.bot ? 6 : Infinity;

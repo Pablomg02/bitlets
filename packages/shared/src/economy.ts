@@ -1,5 +1,5 @@
 /** Token rules. Pure functions, so the server, the client and the tests agree on every number. */
-import { VESTS, WEAPONS, PATCHES, type ItemId, type WeaponId } from './content.ts';
+import { VESTS, WEAPONS, PATCHES, isBase, type ItemId, type WeaponId } from './content.ts';
 
 /** Saved tokens a player may bring into a match. See "Bringing tokens in" in docs/design.md for why it stops at 500. */
 export const ENTRY_OPTIONS = [0, 100, 250, 500] as const;
@@ -9,6 +9,14 @@ export const DROP_SHARE = 0.5;
 export const MIN_DROP = 5;
 export const PROTECTED_DAYS = 7;
 
+/** What a bit may be worth when it starts: tokens, plus the price of a stored weapon. */
+export const MAX_ENTRY = Math.max(...ENTRY_OPTIONS);
+/** Weapons an account can keep between matches. */
+export const MAX_STORED = 10;
+/** Basic weapons are always there, so there is nothing to keep. */
+export const isStorable = (w: WeaponId) => !isBase(w);
+/** The most tokens that can come along with a stored weapon. */
+export const entryWith = (stored: WeaponId | null) => MAX_ENTRY - (stored ? priceOf(stored) ?? 0 : 0);
 export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
 export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
 /** Seconds standing still to upload. */
@@ -17,8 +25,7 @@ export const uploadSeconds = (tokens: number) => 8 + Math.floor(Math.max(0, toke
 export const bombPrice = (held: number) => VESTS.bomb.price * 2 ** held;
 
 /**
- * Uploading sells the weapon in hand for half its price instead of keeping it: nobody starts a match with a strong weapon. Protected
- * weapons are kept, so they are not sold.
+ * What a stored weapon sells for, and also one that is uploaded when there is no room left. Protected weapons are never sold.
  */
 export const saleValue = (w: WeaponId) => Math.floor((priceOf(w) ?? 0) / 2);
 

@@ -136,6 +136,8 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
+- A stored weapon (`stored`) leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
+  So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
 - What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
@@ -237,6 +239,13 @@ last: a refused request never costs one.
 - The build leaves a Brotli and a gzip copy next to each text file (`packages/client/compress.ts`), and the server sends the smallest one the
   browser takes, so compressing never competes with the matches. Without those copies it sends the originals.
 - `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
+
+## Without a server
+
+`packages/client/showcase` is the page that shows the current state of the game, published on GitHub Pages after every change in `main`
+(`.github/workflows/pages.yml`). It is the usual client with a stand-in for the network: a `Room` with bots runs in the page, and
+`/api` has a few fixed answers. There are no accounts, ranking or other players, and nothing is saved. So `room.ts` must not need Node:
+the build of the page fails if it does.
 
 ## Load
 
