@@ -34,12 +34,15 @@ export class Rooms implements RoomHost {
 
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null) {
     this.config = config; this.accounts = accounts; this.telemetry = telemetry;
-    this.timer = setInterval(() => this.advance(), 1000 / TICK_RATE / 2);
+    this.timer = setTimeout(() => this.advance(), 0);
   }
 
   get playerCount() { let n = 0; for (const r of this.rooms.values()) n += r.players.size; return n; }
 
-  /** Fixed steps whatever the timer does. After a long pause the matches slow down instead of racing to catch up. */
+  /**
+   * Fixed steps whatever the timer does. After a long pause the matches slow down instead of racing to catch up. It wakes up just when the
+   * next step is due: what the snapshots come early or late, the players see as delay.
+   */
   private advance() {
     const now = performance.now(), step = 1000 / TICK_RATE;
     this.debt = Math.min(this.debt + now - this.last, step * 8); this.last = now;
@@ -52,6 +55,7 @@ export class Rooms implements RoomHost {
       }
       this.load += (performance.now() - t - this.load) * 0.02;
     }
+    if (!this.closed) this.timer = setTimeout(() => this.advance(), Math.ceil(step - this.debt));
   }
 
   /* ---------- Rooms ---------- */
@@ -169,5 +173,5 @@ export class Rooms implements RoomHost {
     });
   }
 
-  close() { this.closed = true; clearInterval(this.timer); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
+  close() { this.closed = true; clearTimeout(this.timer); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
 }
