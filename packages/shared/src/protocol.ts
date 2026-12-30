@@ -106,6 +106,8 @@ export type ServerMessage =
    * it is an `end` and not a `welcome`.
    */
   | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string }
+  /** The token to return with from now on: each life has its own. */
+  | { t: 'resume'; resume: string }
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; fx: FxEvent[];
@@ -116,7 +118,7 @@ export type ServerMessage =
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId; vest?: 1 }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */
       cut?: 1;
-      /** For guests who upload: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */
+      /** For guests who upload, and the same as the `resume` of that life: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */
       claim?: string }
   | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' }
   | { t: 'pong'; n: number };
