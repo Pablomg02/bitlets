@@ -114,9 +114,8 @@ export class Rooms implements RoomHost {
     if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
     const free: [AbilityId, AbilityId] = ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'];
     return {
-      name, look: cleanLook(m.look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0), weapon: stored ?? { id: base, skin },
-      // What challenges give never changes hands: skins for ever, and the rest while it is protected.
-      protected: gun ? gun.safe : skin !== 'stock', protectedAbility: !!taken?.safe,
+      name, look: cleanLook(m.look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0), weapon: stored ?? { id: base, skin }, base: { id: base, skin },
+      protected: !!gun?.safe, protectedAbility: !!taken?.safe,
       abilities: found ? [free[0], found] : free,
     };
   }

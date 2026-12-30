@@ -1,9 +1,9 @@
 /** Every character, weapon, bug, vehicle and machine. Bodies have radius 1 and look towards +z. */
 import * as THREE from 'three';
-import type { BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AmmoId, BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
 import { Mesher, cached, color, hull, mix, model, type Point } from './geometry.ts';
 import { OUTLINES, soften } from './outlines.ts';
-import { PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
+import { AMMO_COLORS, PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
 
 const INK = PALETTE.ink, TAU = Math.PI * 2;
 export type Expression = 'calm' | 'angry' | 'scared';
@@ -138,4 +138,6 @@ export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
 export const tokenModel = () => model('token', (m) => { m.add('cylinder', '#ffcf4a', { rx: Math.PI / 2, sy: 0.34, jitter: 0.1 }).add('cylinder', '#ffe48a', { rx: Math.PI / 2, z: 0.1, sx: 0.66, sy: 0.3, sz: 0.66 }); });
 export const gemModel = () => model('gem', (m) => { m.add('octahedron', '#b99bff', { sy: 1.3, jitter: 0.16 }).add('octahedron', '#fff4e2', { s: 0.5, y: 1.1 }); });
 export const patchModel = (k: PatchId) => model(`patch:${k}`, (m) => { const c = PATCH_COLORS[k]; m.add('cylinder', c, { y: -0.1, sx: 0.5, sy: 1, sz: 0.5 }).add('cylinder', c, { y: 0.5, sx: 0.28, sy: 0.5, sz: 0.28 }).add('cylinder', '#fff4e2', { y: 0.82, sx: 0.32, sy: 0.2, sz: 0.32 }).add('cylinder', '#fff4e2', { y: -0.1, sx: 0.53, sy: 0.36, sz: 0.53 }); });
+/** An open box with the tips of the bullets sticking out. */
+export const ammoModel = (k: AmmoId) => model(`ammo:${k}`, (m) => { m.box(0, -0.4, 0, 1.5, 0.7, 1, PALETTE.dark).box(0, -0.4, 0, 1.58, 0.26, 1.08, AMMO_COLORS[k]); for (const x of [-0.46, 0, 0.46]) for (const z of [-0.24, 0.24]) m.add('cylinder', AMMO_COLORS[k], { x, y: 0.3, z, sx: 0.17, sy: 0.75, sz: 0.17 }).add('cylinder', '#fff4e2', { x, y: 0.78, z, sx: 0.12, sy: 0.24, sz: 0.12 }); });
 export const unitBox = () => cached('unit-box', () => { const m = new Mesher(true); m.box(0, 0, 0, 1, 1, 1, '#5fe0a0'); return m.build(); });

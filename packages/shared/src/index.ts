@@ -3,6 +3,7 @@ export * from './economy.ts';
 export * from './unlocks.ts';
 export * from './challenges.ts';
 export * from './math.ts';
+export * from './gun.ts';
 export * from './movement.ts';
 export * from './protocol.ts';
 export * from './world.ts';

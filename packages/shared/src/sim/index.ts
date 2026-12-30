@@ -1,3 +1,4 @@
-export * from './types.ts';
+export type * from './types.ts';
 export { abilityOut } from './abilities.ts';
+export { classFor } from './weapons.ts';
 export { Sim, newLife, type SimOptions, type SpawnOptions } from './sim.ts';

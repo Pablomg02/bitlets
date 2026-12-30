@@ -1,7 +1,8 @@
-import type { AbilityId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { AbilityId, AmmoId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { Gunner, Held } from '../gun.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
-export interface Held { id: WeaponId; skin: WeaponSkin }
+export type { Held };
 
 /** What one bit did between spawning and leaving. Feeds the player's profile and the telemetry. */
 export interface Life {
@@ -46,19 +47,18 @@ export interface Brain {
   shy: number;
 }
 
-export interface Bit {
+export interface Bit extends Gunner {
   kind: 'bit';
   id: number; name: string; look: Look; bot: boolean;
   x: number; y: number; vx: number; vy: number; kx: number; ky: number; r: number;
   /** Intended movement, from -1 to 1. */
   mx: number; my: number; a: number; firing: boolean;
   hp: number; tokens: number;
-  weapon: Held;
-  /** The weapon comes from a challenge: it is never dropped. */
+  /** The weapon that is not basic comes from a challenge: it is never dropped. */
   protected: boolean;
   /** The same with its second ability. */
   protectedAbility: boolean;
-  abilities: [AbilityId, AbilityId]; cooldowns: [number, number]; fireWait: number;
+  abilities: [AbilityId, AbilityId]; cooldowns: [number, number];
   patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
   boss: Bit | null; traitor: boolean; strayed: number;
   /** Seconds since this ally was warned for shooting its boss, or -1. */
@@ -111,6 +111,7 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }
   | { kind: 'patch'; patch: PatchId }
+  | { kind: 'ammo'; ammo: AmmoId; value: number }
 );
 
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;

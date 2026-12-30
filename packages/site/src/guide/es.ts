@@ -6,7 +6,7 @@ export const es: GuideTexts = {
   groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
-    same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', patchesHere: 'Máquina de Parches', hardwareHere: 'Máquina de Hardware', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
+    same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', patchesHere: 'Máquina de Parches', hardwareHere: 'Máquina de Hardware', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
     bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso' },
   },
   chapters: {
@@ -40,11 +40,13 @@ ${p.keys()}
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 15.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran.' },
   { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Debajo salen los bits que más tokens llevan ahora mismo.` },
-  { x: 50, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
-  { x: 13.5, y: 19, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
-  { x: 28.5, y: 91, title: 'Arma y vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
-  { x: 51.5, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
-  { x: 65, y: 88, title: 'Parches', text: `Hasta ${p.MAX_PATCHES}. Se usan con los números.` },
+  { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
+  { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
+  { x: 28.5, y: 91, title: 'Vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
+  { x: 42, y: 88, title: 'Balas', text: 'Las del cargador y las que te quedan. Se ponen en rojo cuando van a acabarse.' },
+  { x: 50.5, y: 88, title: 'La otra arma', text: 'La que llevas a la espalda. Cambias de una a otra con la X.' },
+  { x: 60, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
+  { x: 73, y: 88, title: 'Parches', text: `Hasta ${p.MAX_PATCHES}. Se usan con los números.` },
   { x: 86, y: 86, title: 'Subir a la nube y menú', text: 'Subir guarda lo que llevas. Salir por el menú lo pierde.' },
 ])}
 <h2>Las teclas</h2>
@@ -146,9 +148,9 @@ ${p.figure('shop-es', 'Pantalla del juego con el catálogo de la máquina de Har
 ${p.patches()}
 <p>Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos.</p>
 <h2>Hardware</h2>
-<p>La máquina azul. Vende armas y chalecos.</p>
-${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', vest: `Recibes un ${p.percent(1 - p.VESTS.vest.damageTaken)} menos de daño hasta que te borren o aceptes un pacto, que lo cambia por el chaleco bomba.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.' })}
-<p>Al comprar un arma sueltas la que llevabas, salvo que sea la pistola o el cuchillo de serie. Tienes todos los números en ${to('weapons', 'Armas')} y los del chaleco bomba en ${to('pacts', 'Pactos')}.</p>
+<p>La máquina azul. Vende armas, balas y chalecos.</p>
+${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', vest: `Recibes un ${p.percent(1 - p.VESTS.vest.damageTaken)} menos de daño hasta que te borren o aceptes un pacto, que lo cambia por el chaleco bomba.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.', ammo: `Dos cargadores para el arma que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
+<p>Al comprar un arma sueltas la que hubieras encontrado antes. La básica se queda contigo. Tienes todos los números en ${to('weapons', 'Armas')} y los del chaleco bomba en ${to('pacts', 'Pactos')}.</p>
 ${p.tip('<strong>Los patinetes y las motos se recargan junto a las máquinas.</strong> Llega, compra y sal sobre ruedas.')}`,
     },
     upload: {
@@ -161,7 +163,7 @@ ${p.uploads()}
 <h2>Qué te llevas</h2>
 <ul class="plain">
 <li><strong>Todos los tokens</strong> que llevas encima.</li>
-<li><strong>El arma que tengas en la mano,</strong> si no es una básica. Se queda en ${to('collection', 'tu inventario')}. Si está lleno, se vende por la mitad de su precio: una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>El arma que hayas encontrado,</strong> la lleves en la mano o a la espalda. Se queda en ${to('collection', 'tu inventario')}. Si está lleno, se vende por la mitad de su precio: una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}.</li>
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
 <h2>Que no te pillen</h2>
@@ -191,8 +193,18 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
 </ul>
-<h2>Cambiar de arma</h2>
-<p>Llevas una sola. Al coger otra del suelo o comprarla, sueltas la que tenías. Las básicas no se sueltan nunca, salvo que lleven una skin especial: la que elegiste es la que recuperas cuando te borran.</p>
+<h2>Balas</h2>
+<p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto.</p>
+${p.magazines()}
+<ul class="plain">
+<li><strong>Recarga con <kbd>R</kbd>.</strong> Si disparas con el cargador vacío, se recarga solo. Puedes andar mientras tanto, pero no disparar.</li>
+<li><strong>Se corta</strong> si cambias de arma, si empiezas a subir a la nube o si te pones a conducir. Mientras subes solo tienes lo que quede en el cargador.</li>
+<li><strong>Hay más balas</strong> en los bugs, en los bits que borres, que sueltan la mitad de las suyas, y en ${to('machines', 'la máquina de Hardware')}. Las del suelo se cogen al pasar por encima.</li>
+<li><strong>Sin ninguna</strong> te quedan los golpes: quitan ${p.SHOVE.damage} de vida, y solo de cerca.</li>
+</ul>
+<h2>Dos armas</h2>
+<p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
+<p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
 <p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'El Cortafuegos o El Ganso')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
@@ -239,7 +251,7 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> es un parche de ${p.tokens(p.PATCH
 <p>Del arma y la habilidad <strong>solo puedes quedarte una</strong>. Al coger una con <kbd>F</kbd>, la otra desaparece. Si llevaba una pistola o un cuchillo de serie, solo queda la habilidad.</p>
 ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen a gente, y quien llega el último a una pelea suele ser quien se lleva el botín.')}
 <h2>Si te borran</h2>
-<p>Pierdes los tokens que llevabas, el arma, los parches y el chaleco. Vuelves a la costa con tu arma base y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
+<p>Pierdes los tokens que llevabas, el arma que hubieras encontrado, las balas, los parches y el chaleco. Vuelves a la costa con tu arma básica y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>Protegerte</h2>
@@ -348,7 +360,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y las sueltan ${to('bugs', 'los dos bugs grandes')}. A veces también las da un desafío del mes.</li>
 </ul>
 <h2>Armas y habilidades guardadas</h2>
-<p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas y ${p.MAX_STORED} habilidades: el arma que tenías en la mano al subir a la nube y ${to('abilities', 'la habilidad que hubieras encontrado')}.</p>
+<p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas y ${p.MAX_STORED} habilidades: el arma que hubieras encontrado al subir a la nube, la lleves en la mano o a la espalda, y ${to('abilities', 'la habilidad que hubieras encontrado')}.</p>
 <ul class="plain">
 <li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
 <li><strong>Vende las que no quieras</strong> por la mitad de su valor.</li>

@@ -17,7 +17,7 @@ All rows are grouped by `day` (UTC) and `version` (the balance version). In `bot
 
 | Table | Key | Values |
 |---|---|---|
-| `t_weapon` | `weapon`, `bot` | `seconds` held, `shots`, `hits`, `damage`, `kills`, `deaths` while holding it, and `people`, how many different ones held it |
+| `t_weapon` | `weapon`, `bot` | `seconds` held, `shots`, `hits`, `damage` and `kills` made with it, `deaths` while holding it, and `people`, how many different ones held it. A blow without bullets is a hit but not a shot |
 | `t_duel` | `weapon`, `victim` (the weapon of whoever was deleted), `bot`, `victim_bot` | `kills` |
 | `t_ability` | `ability`, `bot` | `uses`, `kills` within 3 s of using it. The ones that last longer, like the helper, delete more than that |
 | `t_zone` | `zone`, `bot` | `seconds`, `kills`, `deaths` |
@@ -58,7 +58,7 @@ many as on its best day.
 | `bug` | Dropped by bugs | Whoever deletes it |
 | `entry` | Brought in | People: bots never do |
 | `start` | What bots carry when a match opens | Bots |
-| `sale` | Half the price of the weapon in hand, when a bot uploads | Bots |
+| `sale` | Half the price of the weapon it has found, when a bot uploads | Bots |
 | `machine` | Spent in machines | Whoever buys |
 | `vanished` | The half that is lost with each deletion, and what nobody picks up | Whoever is deleted, or left it on the ground |
 | `removed` | What goes with the bots that make room for people and with matches that end | Whoever carried it or left it on the ground |

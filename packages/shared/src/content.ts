@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 6;
+export const BALANCE_VERSION = 7;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -28,14 +28,35 @@ export interface Weapon {
   prefer: number;
   /** Price in the hardware machine. Base weapons have none. */
   price?: number;
+  /** The class of its bullets. Without one it never runs out. */
+  ammo?: AmmoId;
+  /** Bullets that fit in it, and seconds to reload it. */
+  magazine?: number; reload?: number;
 }
+
+/** Bullets are shared by every weapon of a class. `max` is what a bit can carry outside the magazine and `pack` what a bug drops; the machine sells two packs for `price`. */
+export const AMMO = {
+  pistol: { max: 60, pack: 12, price: 8 },
+  shotgun: { max: 20, pack: 5, price: 15 },
+  rifle: { max: 120, pack: 30, price: 25 },
+  energy: { max: 15, pack: 5, price: 40 },
+} as const;
+export type AmmoId = keyof typeof AMMO;
+export const AMMO_IDS = Object.keys(AMMO) as AmmoId[];
+/** Magazines that come with a weapon, besides the one inside. */
+export const START_MAGAZINES = 2;
+/** A blow with a weapon that has no bullets left, so that nobody is ever defenceless. */
+export const SHOVE = { damage: 12, cooldown: 0.6, range: 60 } as const;
+export const SWAP_SECONDS = 0.35;
+/** How much of its weight a weapon keeps on the back. */
+export const BACK_WEIGHT = 0.5;
 
 export const WEAPONS = {
   knife: { damage: 38, cooldown: 0.45, range: 68, weight: 1.12, tier: 0, kind: 'melee', prefer: 40 },
-  pistol: { damage: 15, cooldown: 0.36, range: 480, weight: 1, tier: 0, kind: 'bullet', speed: 820, spread: 0.04, prefer: 230 },
-  shotgun: { damage: 10, cooldown: 0.9, range: 290, weight: 0.92, tier: 1, kind: 'bullet', speed: 780, spread: 0.3, pellets: 6, prefer: 130, price: 90 },
-  rifle: { damage: 7, cooldown: 0.1, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, price: 180 },
-  raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, price: 320 },
+  pistol: { damage: 18, cooldown: 0.36, range: 480, weight: 1, tier: 0, kind: 'bullet', speed: 820, spread: 0.04, prefer: 230, ammo: 'pistol', magazine: 12, reload: 1 },
+  shotgun: { damage: 10, cooldown: 0.9, range: 290, weight: 0.92, tier: 1, kind: 'bullet', speed: 780, spread: 0.3, pellets: 6, prefer: 130, ammo: 'shotgun', magazine: 5, reload: 2, price: 90 },
+  rifle: { damage: 8, cooldown: 0.1, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, ammo: 'rifle', magazine: 30, reload: 1.8, price: 180 },
+  raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, ammo: 'energy', magazine: 5, reload: 2.4, price: 320 },
   katana: { damage: 50, cooldown: 1.05, range: 90, weight: 1.03, tier: 0, kind: 'melee', prefer: 60 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
@@ -112,18 +133,19 @@ export const MAX_PATCHES = 3;
 export const VESTS = { vest: { price: 120, damageTaken: 0.6 }, bomb: { price: 100, damageTaken: 0.75 } } as const;
 export type VestId = keyof typeof VESTS;
 
-export type ItemId = WeaponId | PatchId | VestId;
+/** `ammo` is bullets for the weapon of whoever buys. */
+export type ItemId = WeaponId | PatchId | VestId | 'ammo';
 export const MACHINES = {
   patches: ['patch', 'overclock', 'encrypt', 'reboot'],
-  hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb'],
+  hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb', 'ammo'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type MachineId = keyof typeof MACHINES;
 
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08 },
-  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1 },
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1 },
 } as const;
 export type BugId = keyof typeof BUGS;
 

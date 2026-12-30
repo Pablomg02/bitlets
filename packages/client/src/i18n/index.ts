@@ -1,4 +1,4 @@
-import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -37,10 +37,12 @@ const percent = (k: number) => Math.round(k * 100);
 export function itemName(id: ItemId): string {
   if (id in PATCHES) return t().patch[id as PatchId];
   if (id in VESTS) return t().vestName[id as keyof typeof VESTS];
+  if (id === 'ammo') return t().bullets;
   return t().weapon[id as WeaponId];
 }
 /** Descriptions take their numbers from the balance data, so they never go stale. */
-export function itemInfo(id: ItemId): string {
+export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
+  if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
   if (id in PATCHES) return fill(t().patchInfo[id as PatchId], { heal: PATCHES.patch.heal, speed: percent(PATCHES.overclock.speed - 1), less: percent(1 - PATCHES.encrypt.damageTaken), seconds: id === 'encrypt' ? PATCHES.encrypt.seconds : PATCHES.overclock.seconds });
   if (id in VESTS) return fill(t().vestInfo[id as keyof typeof VESTS], { less: percent(1 - VESTS.vest.damageTaken) });
   return fill(t().weaponInfo[id as WeaponId], { pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });

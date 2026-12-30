@@ -1,5 +1,5 @@
 /** What the renderer draws. The network layer fills these in; nothing here knows about servers. */
-import type { AbilityId, BotLevel, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AbilityId, AmmoId, BotLevel, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
 import type { Expression } from './models.ts';
 
 export interface VehicleView { id: number; kind: VehicleId; x: number; y: number; a: number; battery: number; driver: number; passenger: number }
@@ -13,7 +13,7 @@ export interface BitView {
   me: boolean; ally: boolean; crown: boolean; mood?: Expression; scale?: number;
 }
 export interface BugView { id: number; type: BugId; x: number; y: number; a: number; hp: number; windup: number; chasing: boolean; speed: number; phase: number; flash: number; squash: number; /** Only for helpers: whether it is with us. */ helper?: 'ours' | 'theirs' }
-export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId });
+export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number });
 export interface BulletView { x: number; y: number; a: number; mine: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
 export interface Bit3 { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }

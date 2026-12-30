@@ -1,5 +1,5 @@
 import {
-  ABILITY_IDS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld,
+  ABILITY_IDS, AMMO_IDS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -12,7 +12,7 @@ interface Bullet { x: number; y: number; vx: number; vy: number; left: number; b
 interface Anim { phase: number; recoil: number; squash: number; flash: number }
 
 const DT = 1 / TICK_RATE;
-const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, meteor: METEOR_SECONDS + 0.5 };
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, meteor: METEOR_SECONDS + 0.5 };
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
 
@@ -38,7 +38,7 @@ export class Match {
   private lootBorn = new Map<number, number>();
   private flying: Bullet[] = [];
   private waiting: { t: number; e: FxEvent }[] = [];
-  private seq = 0; private batch: InputTick[] = []; private fireWait = 0; private aim = 0; private firing = false;
+  private seq = 0; private batch: InputTick[] = []; private sinceShot = 9; private lastShot = ''; private sinceReload = 9; private aim = 0; private firing = false;
   private clock: number | null = null; private jitter = 0; private delay = 0.1; private behind = 0;
 
   constructor(id: number, controlled: boolean) { this.id = id; this.controlled = controlled; }
@@ -62,7 +62,9 @@ export class Match {
     // What involves us is shown right away; the rest waits until its moment is drawn. A warning cannot wait: it is there to give time.
     for (const e of m.fx) {
       const own = 'o' in e && e.o === this.id, onMe = e.k === 'hurt' && e.v === this.id;
-      if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'slash')) continue;
+      if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'slash' || (e.k === 'reload' && this.sinceReload < 0.9))) continue;
+      // It started for something that only the server knew, such as an upload that has just been cancelled.
+      if (own && e.k === 'reload') this.sinceReload = 0;
       if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn')) this.show(e); else this.waiting.push({ t, e });
     }
   }
@@ -80,18 +82,21 @@ export class Match {
     if (!this.me || !this.prediction) { this.batch = []; return null; }
     const press = (c.fire ? PRESS.fire : 0) | c.press, q: InputTick = [Math.round(c.mx * 100), Math.round(c.my * 100), Math.round(c.a * 100), press];
     this.aim = q[2] / 100; this.seq++;
-    this.prediction.press(this.seq, q); this.batch.push(q);
-    this.fireWait -= DT; this.firing = c.fire;
-    if (c.fire && this.fireWait <= 0 && this.prediction.vehicleAngle === null) this.fire(this.me.weapon);
+    const { gun } = this.prediction, reloading = gun.reload > 0, done = this.prediction.press(this.seq, q); this.batch.push(q);
+    this.sinceShot += DT; this.sinceReload += DT; this.firing = c.fire && !this.prediction.gun.reload;
+    if (done === 'shot' || done === 'shove') this.fire(gun.weapon.id, done === 'shove');
+    if (!reloading && gun.reload > 0) { this.sinceReload = 0; this.show({ k: 'reload', x: this.me.x, y: this.me.y, o: this.id }); }
     if (this.batch.length < 2) return null;
     const m = { t: 'in' as const, s: this.seq, q: this.batch }; this.batch = [];
     return m;
   }
-  private fire(id: WeaponId) {
+  private fire(id: WeaponId, empty: boolean) {
     const w: Weapon = WEAPONS[id], at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
     const a = this.aim, x = at.x + Math.cos(a) * 34, y = at.y + Math.sin(a) * 34;
-    this.fireWait = Math.max(this.fireWait, -DT) + w.cooldown;
-    if (w.kind === 'melee') this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
+    // A correction from the server may make it look as if the same shot happened twice. With another weapon, or with no bullets left, it is never the same one.
+    const kind = empty ? 'shove' : id; if (kind === this.lastShot && this.sinceShot < (empty ? SHOVE.cooldown : w.cooldown) - DT * 3) return;
+    this.sinceShot = 0; this.lastShot = kind;
+    if (w.kind === 'melee' || empty) this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
     else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
     else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }
   }
@@ -99,7 +104,7 @@ export class Match {
   /* ---------- Effects ---------- */
   private anim(id: number) { let a = this.anims.get(id); if (!a) this.anims.set(id, (a = newAnim())); return a; }
   private show(e: FxEvent) {
-    this.onFx(e);
+    this.onFx(e); if (e.k === 'reload') return;
     const { fx, debris } = this.scene;
     switch (e.k) {
       case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o }); this.anim(e.o).recoil = 1; fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
@@ -155,9 +160,9 @@ export class Match {
         ride = this.me!.vehicle >= 0 ? rides.get(this.me!.vehicle) ?? null : null;
         if (ride && angle !== null) { ride.x = x; ride.y = y; ride.a = angle; } else if (ride) { x = ride.x - Math.cos(ride.a) * 20; y = ride.y - Math.sin(ride.a) * 20; }
       } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
-      const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null;
+      const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
-        id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: me?.weapon ?? WEAPON_IDS[b[5]]!, skin: me?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
+        id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
         shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: flags & FLAG.bomb ? 2 : flags & FLAG.vest ? 1 : 0, overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades),
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
@@ -177,7 +182,7 @@ export class Match {
     const born = this.lootBorn; this.lootBorn = new Map();
     this.loot.at(t, (id, { a, b, k }) => {
       const age = (born.get(id) ?? 0) + dt, at = { id, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, age }; this.lootBorn.set(id, age);
-      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, skin: WEAPON_SKINS[b[5]]! } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
+      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, skin: WEAPON_SKINS[b[5]]! } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
     });
   }
 

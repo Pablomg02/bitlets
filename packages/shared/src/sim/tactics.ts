@@ -2,8 +2,10 @@
 import { BUGS, PATCHES, VESTS, WEAPONS, WEAPON_IDS, type Weapon, type WeaponId } from '../content.ts';
 import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
+import { backOf } from '../gun.ts';
 import { BIT_RADIUS, walkSpeed } from '../movement.ts';
 import type { Sim } from './sim.ts';
+import { inHands, tierOf } from './weapons.ts';
 import type { Bit, Bug } from './types.ts';
 
 export type Foe = Bit | Bug;
@@ -62,14 +64,14 @@ export const oddsOf = (e: number) => (e * e) / (1 + e * e);
 
 /** Seconds of shooting that a bug takes, and the damage it does meanwhile to somebody who does not dodge. */
 export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
-  const w: Weapon = WEAPONS[b.weapon.id], seconds = m.hp / Math.max(1, peak(b.weapon.id)), spec = BUGS[m.type], big = m.r > 30;
+  const w = inHands(b), most = w === WEAPONS[b.weapon.id] ? peak(b.weapon.id) : w.damage / w.cooldown, seconds = m.hp / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
   const free = w.kind === 'melee' ? 0 : big ? 6 : 1.6;
   return { seconds, damage: Math.max(0, seconds - free) * (spec.damage / (big ? 1.9 : 1)) };
 }
 
 /** What deleting a bit would leave. */
 export function prizeOf(b: Bit, o: Bit): number {
-  const theirs: Weapon = WEAPONS[o.weapon.id], gun = theirs.tier > WEAPONS[b.weapon.id].tier ? (theirs.price ?? 0) * 0.5 : 0;
+  const theirs: Weapon = WEAPONS[o.weapon.id], gun = theirs.tier > tierOf(b) ? (theirs.price ?? 0) * 0.5 : 0;
   return 22 + dropOnDeletion(o.tokens) + gun;
 }
 
@@ -87,4 +89,4 @@ export function escape(sim: Sim, b: Bit, from: readonly Point[], last: number): 
   return best;
 }
 
-export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0);
+export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id);

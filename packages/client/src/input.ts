@@ -19,8 +19,8 @@ export class Input {
       if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, textarea')) return;
       const move = MOVES[e.code]; if (move) { this.held.add(move); e.preventDefault(); }
       if (e.repeat) return;
-      const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
-      if (e.code === 'KeyQ') this.press(0); else if (e.code === 'KeyE') this.press(1); else if (e.code === 'KeyF') act({ k: 'use' }); else if (e.code === 'KeyT') act({ k: 'upload' }); else if (e.code === 'Escape') act({ k: 'menu' }); else if (digit) act({ k: 'slot', i: Number(digit[1]) - 1 });
+      const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
+      if (e.code === 'KeyQ') this.press(0); else if (e.code === 'KeyE') this.press(1); else if (e.code === 'KeyR') this.reload(); else if (e.code === 'KeyX') this.swap(); else if (e.code === 'KeyF') act({ k: 'use' }); else if (e.code === 'KeyT') act({ k: 'upload' }); else if (e.code === 'Escape') act({ k: 'menu' }); else if (digit) act({ k: 'slot', i: Number(digit[1]) - 1 });
     });
     addEventListener('keyup', (e) => { const move = MOVES[e.code]; if (move) this.held.delete(move); });
     addEventListener('blur', () => this.release());
@@ -31,9 +31,11 @@ export class Input {
     surface.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
   }
   press(i: 0 | 1) { this.pressed |= i ? PRESS.second : PRESS.first; }
+  reload() { this.pressed |= PRESS.reload; }
+  swap() { this.pressed |= PRESS.swap; }
   release() { this.held.clear(); this.button = false; this.pressed = 0; }
 
-  /** `aim` turns the mouse into an angle. Reading the controls consumes the abilities pressed. */
+  /** `aim` turns the mouse into an angle. Reading the controls consumes what was pressed. */
   read(aim: (x: number, y: number) => number): Controls {
     const on = (k: string) => (this.held.has(k) ? 1 : 0), mx = on('right') - on('left'), my = on('down') - on('up'), len = Math.hypot(mx, my) || 1, press = this.pressed; this.pressed = 0;
     return { mx: mx / len, my: my / len, a: this.mouse.seen ? aim(this.mouse.x, this.mouse.y) : 0, fire: this.button || this.held.has('fire'), press };

@@ -47,7 +47,7 @@ export function room(job: RoomJob): RoomResult {
   const weapons: RoomResult['weapons'] = {}, abilities: RoomResult['abilities'] = {}, weaponOf = (b: Bit) => (weapons[b.weapon.id] ??= { seconds: 0, kills: 0, deaths: 0 });
   const sim = new Sim({
     seed: job.seed, events: {
-      deleted: (b, by) => { const t = who.get(b.id)!; t.deaths++; weaponOf(b).deaths++; if (by?.kind === 'bug') t.byBug++; if (by?.kind === 'bit' && by.bit !== b) { who.get(by.bit.id)!.kills++; weaponOf(by.bit).kills++; const l = by.bit.lastAbility; if (l && sim.time - l.at < 3) (abilities[l.id] ??= { uses: 0, kills: 0 }).kills++; } },
+      deleted: (b, by) => { const t = who.get(b.id)!; t.deaths++; weaponOf(b).deaths++; if (by?.kind === 'bug') t.byBug++; if (by?.kind === 'bit' && by.bit !== b) { who.get(by.bit.id)!.kills++; (weapons[by.weapon] ??= { seconds: 0, kills: 0, deaths: 0 }).kills++; const l = by.bit.lastAbility; if (l && sim.time - l.at < 3) (abilities[l.id] ??= { uses: 0, kills: 0 }).kills++; } },
       uploaded: (b, n) => { const t = who.get(b.id)!; t.uploads++; t.uploaded += n; },
       bought: (b, _i, price) => { who.get(b.id)!.spent += price; },
       ability: (_b, id) => { (abilities[id] ??= { uses: 0, kills: 0 }).uses++; },
