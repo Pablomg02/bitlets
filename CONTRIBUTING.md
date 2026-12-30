@@ -19,7 +19,7 @@ If you take an issue and cannot finish it, say so. Someone else can pick it up f
 3. Run `npm run check`. It needs Node.js 22.13 or newer.
 4. Open a pull request that says what changes for the player and how you checked it. Open it as a draft if you want early comments.
 
-GitHub runs the same checks on every pull request. If you are new here, they start once a maintainer approves them. The maintainer
+GitHub runs the same checks on every pull request. On those from forks, they start once a maintainer approves them. The maintainer
 decides what is merged.
 
 ## Code
@@ -33,7 +33,8 @@ decides what is merged.
 ## Language
 
 Code, comments, commits, issues and docs are in English. The game itself ships in English and Spanish: every string a player
-reads goes through `packages/client/src/i18n`, never inline. The server sends message codes, not sentences.
+reads goes through `packages/client/src/i18n`, never inline. That folder arrives with the networked client. The server sends message
+codes, not sentences.
 
 ## Rules of the game
 
