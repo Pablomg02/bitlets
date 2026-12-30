@@ -19,7 +19,7 @@ export const en = (p: Parts): LandingTexts => ({
   lose: 'If you are deleted, you lose what you were carrying. What you had already uploaded to your account stays safe.', controls: 'Controls',
   fair: ['Nothing here costs money', 'There is no real-money shop, no loot boxes and no roulettes. Skins change how a weapon looks, never how strong it is.', 'There is some luck, because an island without surprises is dull: a bug drops an ability, somebody carries a weapon that looks like nothing you had seen before. You come across it by playing. What we do not want is to turn that surprise into a slot machine.'],
   open: ['Run your own island', 'All the code is open. You can read it, change it and open your own server with your own rules.', 'You do not need that to play with friends: create a private match on the official server and send them the link.'],
-  code: 'See the code on GitHub', docs: 'How it is built',
+  code: 'See the code on GitHub', docs: 'Developer guide',
   licences: [['Code', 'AGPL-3.0. If you open a modified version to the public, you have to share its code.'], ['Pictures and texts', 'CC BY-SA 4.0. Use them, say where they come from and keep the same licence.']],
   play: 'Move the background', pause: 'Pause the background',
 });

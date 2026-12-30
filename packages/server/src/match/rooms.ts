@@ -2,15 +2,15 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, BASE_WEAPONS, CLAIM_MINUTES, PROTOCOL, TICK_RATE, isEntry,
-  type AbilityId, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type WeaponId,
+  ABILITIES, BASE_WEAPONS, PROTOCOL, TICK_RATE, isEntry,
+  type AbilityId, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
-import { newToken, readable } from '../storage/passwords.ts';
+import { readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
-import { Room, type Player, type RoomHost } from './room.ts';
+import { Room, summaryOf, type Player, type RoomHost } from './room.ts';
 
 /** Private rooms one address may have open at once. */
 const ROOMS_PER_ADDRESS = 2;
@@ -24,7 +24,6 @@ export class Rooms implements RoomHost {
   private config: Config;
   private accounts: Accounts;
   private telemetry: Telemetry | null;
-  private claims = new Map<string, { life: Life; tokens: number; expires: number }>();
   private connections = new Map<string, number>();
   /** How to cut every connection opened with a session, by session. */
   private cuts = new Map<string, Set<() => void>>();
@@ -91,18 +90,12 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     if (p.account !== null) { this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null }; }
-    if (ending !== 'uploaded') return { saved: false, balance: null };
-    const claim = newToken(), now = Date.now();
-    for (const [k, c] of this.claims) if (c.expires < now) this.claims.delete(k);
-    this.claims.set(claim, { life: p.bit.life, tokens, expires: now + CLAIM_MINUTES * 60_000 });
-    return { saved: false, balance: null, claim };
-  }
-  /** Gives a guest's haul to the account it just created. Each claim works once. */
-  claim(account: number, token: unknown) {
-    const c = typeof token === 'string' ? this.claims.get(token) : undefined;
-    if (!c) return;
-    this.claims.delete(token as string);
-    if (c.expires > Date.now()) this.accounts.record(account, { life: c.life, ending: 'uploaded', tokens: c.tokens });
+    // Nothing is kept for an account that cannot be created, or to give it nothing.
+    if (ending !== 'uploaded' || tokens < 1 || !this.config.allowSignup) return { saved: false, balance: null };
+    // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
+    // connection can be down for a while before anyone notices. The browser tries to return, and finds the haul, as `join` does below. Each life has its own token.
+    this.accounts.claims.keep(p.resume, { tokens, life: p.bit.life });
+    return { saved: false, balance: null, claim: p.resume };
   }
 
   /* ---------- Connections ---------- */
@@ -149,13 +142,20 @@ export class Rooms implements RoomHost {
       // The account may have been deleted since the connection was opened.
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
+      // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
+      const kept = account === null ? this.accounts.claims.find(m.resume) : null;
+      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens) };
       if (back) {
         chosen = m; seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
         const { bit, unseen } = back.player; if (!bit.gone) return;
-        // Either the life ended while nobody was connected, or another tab was looking at the final screen: then start a new one here.
-        if (unseen) { back.room.send(back.player, unseen); back.player.unseen = null; } else restart(back, m, m.entry);
+        // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
+        // last case start a new one here.
+        const end = unseen ?? haul;
+        if (end) { back.room.send(back.player, end); back.player.unseen = null; } else restart(back, m, m.entry);
         return;
       }
+      // The match of this guest ended while it was away, perhaps because the server stopped.
+      if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
       const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);
       if (typeof room === 'string') { refuse(room); return; }
       const paid = entry > 0 && account !== null && this.accounts.bring(account, entry) ? entry : 0;

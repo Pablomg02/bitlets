@@ -1,5 +1,5 @@
 import type { PatchId } from '@bitlets/shared';
-import { number } from '../i18n/index.ts';
+import { language, number } from '../i18n/index.ts';
 import { PALETTE, PATCH_COLORS } from '../render/palette.ts';
 
 type Child = Node | string | number | null | undefined | false;
@@ -15,6 +15,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<K>
   e.append(...children.flat().filter((c): c is Node | string | number => c !== null && c !== undefined && c !== false).map((c) => (typeof c === 'number' ? String(c) : c)));
   return e;
 }
+/** A page of the server about itself: privacy, terms or who runs it. In the language of the game, and apart so that nothing is lost here. */
+export const legal = (page: 'privacy' | 'terms' | 'notice', text: string) => h('a', { href: `/legal/${page}?lang=${language()}`, target: '_blank', rel: 'noopener' }, text);
 /** Only for the constant drawings below. */
 function svg(markup: string): SVGElement { const t = document.createElement('template'); t.innerHTML = markup; return t.content.firstElementChild as SVGElement; }
 

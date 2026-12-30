@@ -11,12 +11,13 @@ export const es: Texts = {
   protectedDays: 'protegida, quedan {n} días', protectedDay: 'protegida, último día',
   shape: 'Cuerpo', color: 'Color', eyes: 'Ojos', hat: 'Skin', close: 'Cerrar', back: 'Volver',
   camera: 'Cámara', cameraLow: 'Baja', cameraTilted: 'Inclinada', quality: 'Calidad de imagen', qualities: { auto: 'Auto', high: 'Alta', medium: 'Media', low: 'Baja' }, sound: 'Sonido', music: 'Música', soundLow: 'Bajo', soundMedium: 'Medio', soundHigh: 'Alto', names: 'Nombres y vida', shake: 'Temblor de cámara', language: 'Idioma', on: 'Sí', off: 'No',
-  privacy: 'Privacidad', source: 'Código fuente',
+  privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
 
   signIn: 'Iniciar sesión', signUp: 'Crear cuenta', password: 'Contraseña', copy: 'Copiar',
   account: {
     signOut: 'Cerrar sesión', noAccount: 'No tengo cuenta', haveAccount: 'Ya tengo cuenta', forgot: 'He olvidado la contraseña',
-    why: 'Guarda tus tokens, estadísticas y colección. Como invitado lo pierdes todo al salir. No hace falta correo.', unused: 'Si pasas {time} sin usar la cuenta, se borra.', claimTitle: 'Quédate tus {n} tokens',
+    why: 'Guarda tus tokens, estadísticas y colección. Como invitado lo pierdes todo al salir. No hace falta correo.', unused: 'Si pasas {time} sin usar la cuenta, se borra.', age: 'Hay que tener al menos {n} años, o el permiso de tu madre, tu padre o tu tutor.', accept: 'Al crear la cuenta aceptas las {terms}.', keptBy: 'Tus datos los guarda {operator} solo para el juego. Puedes descargarlos o borrarlos cuando quieras.', keptHere: 'Tus datos se guardan solo para el juego. Puedes descargarlos o borrarlos cuando quieras.', claimTitle: 'Quédate tus {n} tokens',
+    claimLate: 'Tus {n} tokens han esperado {m} minutos a que tuvieras cuenta y ya no están.',
     passwordHelp: 'Al menos 10 caracteres', newPassword: 'Contraseña nueva', stay: 'Mantener la sesión abierta', stayFor: 'Mantener la sesión abierta {time}', show: 'Ver', hide: 'Ocultar',
     appCode: 'Código de la aplicación', backupCode: 'Código de reserva', backupCodes: 'Códigos de reserva', useBackup: 'Usar uno de reserva', useApp: 'Usar la aplicación',
     secondTitle: 'Falta un paso', secondText: 'Escribe el código que sale ahora en tu aplicación de autenticación.', secondBackup: 'Escribe uno de los códigos de reserva que guardaste. Cada uno vale una sola vez.', backupSpent: 'Has gastado un código de reserva. Códigos que te quedan: {n}.', paused: 'Demasiados códigos incorrectos. La aplicación volverá a valer {when}. Mientras tanto, usa un código de reserva.',
@@ -60,6 +61,7 @@ export const es: Texts = {
   deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso' }, deletedPlain: 'Te han borrado', deletedByVest: 'Tu chaleco ha explotado', lostVest: 'Has traicionado a tu jefe. La explosión ha destruido todo lo que llevabas.',
   lostNothing: 'Apenas llevabas tokens, así que poco has perdido.', lostSome: 'Llevabas {n} tokens. La mitad ha caído al suelo y la otra mitad ha desaparecido.', again: 'Reiniciar', toMenu: 'Ir al menú',
   uploadedTitle: 'A salvo en la nube', uploadedSold: 'Incluye {n} por tu arma.', uploadedSaved: 'Ya tienes {n} guardados.', uploadedGuest: 'Crea una cuenta en los próximos {n} minutos y son tuyos.', uploadedPrivate: 'Las partidas privadas son por diversión, así que no se guardan.', keepThem: 'Quedármelos',
+  cutTitle: 'La partida se ha cortado', cutText: 'El servidor ha tenido que pararla y puede tardar un momento en volver.',
   inThisMatch: 'En esta partida', newDiscoveries: 'Has descubierto', survived: 'Has aguantado',
 
   notice: {

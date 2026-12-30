@@ -4,4 +4,4 @@
  */
 import { draw } from './chrome.ts';
 
-await draw('studio.ts', 'guide', process.argv.slice(2));
+await draw('studio.ts', 'public/guide', process.argv.slice(2));

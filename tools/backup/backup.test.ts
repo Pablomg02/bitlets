@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -27,7 +27,7 @@ test('a copy made with the server running brings the accounts back, and what was
   const late = run('restore.ts', dir, copy.out); assert.equal(late.code, 0, late.says); assert.deepEqual(names(dir), ['Ada']);
   const aside = readdirSync(dir).filter((f) => f.startsWith('before-restore-')); assert.equal(aside.length, 1); assert.deepEqual(names(join(dir, aside[0]!)), ['Ada', 'Leo']);
 
-  const elsewhere = folder(t); assert.equal(run('restore.ts', elsewhere, copy.out).code, 0); assert.deepEqual(names(elsewhere), ['Ada']);
+  const elsewhere = folder(t); assert.equal(run('restore.ts', elsewhere, copy.out).code, 0); if (process.platform !== 'win32') assert.equal(statSync(join(elsewhere, 'bitlets.sqlite')).mode & 0o777, 0o600, 'nobody else can read it'); assert.deepEqual(names(elsewhere), ['Ada']);
 });
 
 test('a file that is not a whole copy changes nothing', async (t) => {

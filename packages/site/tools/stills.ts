@@ -4,4 +4,4 @@
  */
 import { draw } from './chrome.ts';
 
-await draw('journey.ts', 'landing', process.argv.slice(2));
+await draw('journey.ts', 'public/landing', process.argv.slice(2));

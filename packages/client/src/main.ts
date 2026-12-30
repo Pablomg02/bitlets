@@ -43,7 +43,7 @@ function start() {
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
     if (a.k === 'slot') { if (hud.shop === null) connection.send({ t: 'patch', i: a.i }); else if (hud.stock[a.i]) connection.send({ t: 'buy', item: hud.stock[a.i]! }); }
-    if (a.k === 'menu') { if (hud.shop !== null) hud.close(); else if (!match.me) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    if (a.k === 'menu') { if (hud.shop !== null) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
@@ -81,6 +81,8 @@ function start() {
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
+    // It may still say that it is getting back to the match.
+    if (m.how === 'uploaded') hud.say('', 0);
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
       studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },

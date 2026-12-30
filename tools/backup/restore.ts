@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pipeline } from 'node:stream/promises';
 
+// Only for whoever runs this: it has everybody's accounts.
+process.umask(0o077);
 const dir = process.env.DATA_DIR || './data', main = join(dir, 'bitlets.sqlite'), copy = join(dir, 'restore.tmp');
 const clean = () => { for (const end of ['', '-journal', '-wal', '-shm']) rmSync(copy + end, { force: true }); };
 const stop = (why: string): never => { clean(); console.error(`${why}. Nothing has changed`); process.exit(1); };

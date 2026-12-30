@@ -11,6 +11,8 @@ export const KEPT_DAYS = 60;
 const UNUSED_MS = DAY;
 /** How often a session in use is written down. More precision would only be more data about people. */
 const SEEN_EVERY = 10 * 60_000;
+/** Expired sessions deleted each time someone signs in. The rest wait for the next one, or for the daily job. */
+const FORGET_AT_ONCE = 50;
 /** Enough for anyone, and it keeps the list short even if someone signs in all day long. */
 const MAX_PER_ACCOUNT = 50;
 
@@ -32,20 +34,25 @@ export class Sessions {
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; }
 
   /**
-   * The session the browser had is closed: its cookie is about to be replaced, and nobody would ever use it or close it again. Expired ones, which let nobody in,
-   * are kept for a day more: whoever was playing when it happened can finish, and until then the account can still close them.
+   * The session the browser had is closed: its cookie is about to be replaced, and nobody would ever use it or close it again.
    *
    * When it takes the place of another without asking, it also ends when that one was going to: nobody said yes to more days than they were told.
    */
   open(account: number, { device, session, keep }: Browser): Entry {
     const token = newToken(), id = newToken().slice(0, 16), now = this.now(), closed = session ? this.close(session.account, session.id) : [];
     const keptUntil = keep === undefined ? session?.keptUntil ?? null : keep ? now + KEPT_DAYS * DAY : null;
-    closed.push(...this.ids('DELETE FROM sessions WHERE expires <= ? RETURNING id', now - DAY));
+    closed.push(...this.forgetExpired(FORGET_AT_ONCE));
     this.db.prepare('INSERT INTO sessions (token, id, account, created, seen, expires, kept, browser, system) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(digest(token), id, account, now, now, keptUntil ?? now + UNUSED_MS, Number(keptUntil !== null), device?.browser ?? null, device?.system ?? null);
     closed.push(...this.ids('DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHERE account = ? AND id != ? ORDER BY seen DESC LIMIT -1 OFFSET ?) RETURNING id', account, id, MAX_PER_ACCOUNT - 1));
     this.db.prepare('UPDATE accounts SET used = ? WHERE id = ?').run(now, account);
     return { account, token, seconds: keptUntil === null ? null : Math.ceil((keptUntil - now) / 1000), closed };
   }
+
+  /**
+   * Deletes some of the expired ones and returns them. They let nobody in, but they are kept for a day more: whoever was playing when it happened can finish, and
+   * until then the account can still close them.
+   */
+  forgetExpired(most: number) { return this.ids('DELETE FROM sessions WHERE token IN (SELECT token FROM sessions WHERE expires <= ? LIMIT ?) RETURNING id', this.now() - DAY, most); }
 
   /** Who a cookie belongs to. */
   of(token: string | null): Session | null {

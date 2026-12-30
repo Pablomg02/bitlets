@@ -1,6 +1,8 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
+/** What to call this server, if whoever runs it gave it a name of its own. */
+export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
@@ -37,7 +39,8 @@ async function call<T>(method: string, path: string, body?: object): Promise<Res
   } catch { return { ok: false, error: 'offline' }; }
 }
 
-export type Entered = { profile: Profile; recovery?: string };
+/** `claimed` comes when signing up: whether what was uploaded as a guest was still waiting. */
+export type Entered = { profile: Profile; recovery?: string; claimed?: boolean };
 /** The password was right, but the account also asks for a code. */
 export type SecondStep = { step: 'code'; ticket: string };
 /** Two-step verification can end from `until` and before `expires`. */

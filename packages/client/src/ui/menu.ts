@@ -1,13 +1,13 @@
 import { ABILITY_IDS, BASE_WEAPONS, COLORS, ENTRY_OPTIONS, EYES, HATS, IDLE, SHAPES, WEAPON_IDS, skinsOf, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { LANGUAGES, duration, fill, number, setLanguage, t, type Language } from '../i18n/index.ts';
-import { api, type Profile, type ServerInfo } from '../net/api.ts';
+import { api, ownName, type Profile, type ServerInfo } from '../net/api.ts';
 import { outlinePath } from '../render/outlines.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
 import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
 import { AccountForms } from './account/index.ts';
 import { warning } from './account/notice.ts';
-import { choice, faceOf, h, outline, plate, tokens } from './dom.ts';
+import { choice, faceOf, h, legal, outline, plate, tokens } from './dom.ts';
 
 const DAY = 86_400_000;
 export type Sheet = 'bit' | 'collection' | 'ranking' | 'options' | 'account';
@@ -71,7 +71,7 @@ export class Menu {
     const left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
     const name = h('input', { value: s.name, maxLength: 16, placeholder: x.namePlaceholder, 'aria-label': x.name, autocomplete: 'off', spellcheck: false, oninput: () => { s.name = name.value.replace(/[^\p{L}\p{N}_-]/gu, ''); if (name.value !== s.name) name.value = s.name; saveSettings(s); } });
     faceOf(this.start).replaceChildren(...[
-      h('h1', null, 'Bitlets'),
+      h('header', null, h('h1', null, 'Bitlets'), ownName(info) ? h('p', null, ownName(info)) : null),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`)) : h('div', { class: 'field' }, name),
       this.session.idle > 0 ? h('p', { class: 'note' }, fill(x.idle, { n: number(this.session.idle), safe: number(IDLE.safe) })) : null,
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
@@ -133,7 +133,8 @@ export class Menu {
       row(x.sound, choice<number>(x.sound, levels, s.volume, (v) => this.set('volume', v))),
       row(x.music, choice<number>(x.music, levels, s.music, (v) => this.set('music', v))),
       row(x.names, choice(x.names, yes, Number(s.names), (v) => this.set('names', !!v))), row(x.shake, choice(x.shake, yes, Number(s.shake), (v) => this.set('shake', !!v))),
-      ...(this.session.info ? [h('p', { class: 'note links' }, h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source))] : [])];
+      h('p', { class: 'note' }, x.optionsKept),
+      h('p', { class: 'note links' }, legal('privacy', x.privacy), legal('terms', x.terms), legal('notice', x.legalNotice), this.session.info ? h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source) : null)];
   }
   private account(): HTMLElement[] { return this.forms.render(); }
 

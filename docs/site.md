@@ -14,7 +14,7 @@ The result is in `packages/site/dist`. Links are relative, so any static host wo
 |---|---|
 | `bitlets.io/` | Landing page |
 | `bitlets.io/guide/` | Player guide |
-| `bitlets.io/developers/` | Hosting and contributing. Not written yet |
+| `bitlets.io/developers/` | Developer guide: licences, hosting, the code and contributing |
 | `bitlets.io/es/…` | The same pages in Spanish |
 | `play.bitlets.io/` | The official game server. Not part of the site |
 
@@ -45,7 +45,9 @@ CHROME=/path/to/chrome npx tsx packages/site/tools/stills.ts
 
 ## Writing
 
-Chapters are in `src/guide/en.ts` and `src/guide/es.ts`, and their order and groups in `src/guide/index.ts`. `src/parts.ts` has the
+Chapters of the player guide are in `src/guide/en.ts` and `src/guide/es.ts`, and their order and groups in `src/guide/index.ts`. The
+developer guide is the same in `src/developers`. It explains and links to `docs`, instead of repeating it, and `test/developers.test.ts`
+checks its links, commands and settings against the repository. `src/parts.ts` has the
 tables, bars and figures. Change both languages in the same commit.
 
 ## Pictures
@@ -57,5 +59,8 @@ scene in `tools/scenes.ts`:
 CHROME=/path/to/chrome npx tsx packages/site/tools/shoot.ts          # every picture
 CHROME=/path/to/chrome npx tsx packages/site/tools/shoot.ts goose    # only one
 ```
+
+`tools/posters.ts` draws the posters in `docs/images/posters`: 1920x1080, 1080x1920 for phones and 1280x640 for GitHub, in both languages.
+The battle and the words are in `tools/billboard.ts`.
 
 `tools/game-shots.ts` takes the screenshots of the game itself, in both languages, with a temporary server and database.

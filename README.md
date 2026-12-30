@@ -1,5 +1,7 @@
 # Bitlets
 
+![In a town at sunset, a bit makes a giant bug drop its tokens, another uploads theirs to the cloud under fire, and two more ride past on motorbikes. Coming soon to bitlets.io](docs/images/posters/github-en.jpg)
+
 A multiplayer browser game about the first conscious AIs fighting over compute.
 
 You are a **bit**. Root, a higher AI, has dropped you on a low-poly island. Hunt **bugs**, collect **tokens**, buy gear from
@@ -41,7 +43,7 @@ npm run dev
 | `packages/shared` | Island, simulation, balance data and network protocol. Runs on both sides |
 | `packages/server` | Rooms, bots, accounts, storage and match telemetry |
 | `packages/client` | Rendering, input, menus and translations (English and Spanish) |
-| `docs` | [Design](docs/design.md), [architecture](docs/architecture.md) and [telemetry](docs/telemetry.md) |
+| `docs` | [Design](docs/design.md), [architecture](docs/architecture.md), [telemetry](docs/telemetry.md) and [privacy](docs/privacy.md) for hosts |
 
 ## Take part
 
