@@ -24,13 +24,10 @@ const TIMES: Record<string, Mood> = { ...MOODS, dusk: { ...between(MOODS.sunset,
 
 const island = new Island(3290, 5000); while (!island.ready) island.buildNext();
 const outside = new Actors(island.scene);
-/** three.js fixes whether an instanced mesh has colours the first time it draws it, so they have to exist before that. */
-const tinted = (a: Actors) => { for (const k of ['debris', 'shots', 'tokens']) { const m = (a as any)[k] as THREE.InstancedMesh; m.setColorAt(0, new THREE.Color('#fff')); (m.instanceColor!.array as Float32Array).fill(1); } };
-tinted(outside);
 const booth = new THREE.Scene(), sun = new THREE.DirectionalLight('#ffe6c0', 0.62); sun.position.set(-450, 1000, 520); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 1.2;
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 3000 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#2b2350', opacity: 0.2 })); floor.receiveShadow = true;
-booth.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.74), floor); const inside = new Actors(booth); tinted(inside);
+booth.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.74), floor); const inside = new Actors(booth);
 
 function cast(s: Shot): SceneState {
   const out = emptyScene(); let id = 1;
