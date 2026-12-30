@@ -37,7 +37,7 @@ export async function withPage<T>(o: { software: boolean; width: number; height:
   const dir = mkdtempSync(join(tmpdir(), 'clientperf-'));
   const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--mute-audio', `--window-size=${o.width},${o.height}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(o.software ? ['--use-angle=swiftshader'] : process.platform === 'linux' ? ['--use-angle=gl', '--enable-gpu'] : []), 'about:blank'], { stdio: 'ignore' });
   const gone = new Promise<void>((r) => chrome.once('exit', () => r()));
-  let close = () => {};
+  let close = () => {}; const stop = () => chrome.kill(); process.once('exit', stop);
   try {
     const file = join(dir, 'DevToolsActivePort'); for (let i = 0; i < 100 && !existsSync(file); i++) await sleep(100);
     await sleep(100); const port = readFileSync(file, 'utf8').split('\n')[0], pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json() as { type: string; webSocketDebuggerUrl: string }[];
@@ -45,7 +45,7 @@ export async function withPage<T>(o: { software: boolean; width: number; height:
     const page = new Page(socket); close = () => void page.send('Browser.close').catch(() => {}); await page.send('Page.enable'); await page.send('Runtime.enable'); await page.send('Emulation.setDeviceMetricsOverride', { width: o.width, height: o.height, deviceScaleFactor: 1, mobile: false });
     return await use(page);
   } finally {
-    close(); await Promise.race([gone, sleep(3000)]); chrome.kill(); await gone;
+    close(); await Promise.race([gone, sleep(3000)]); chrome.kill(); await gone; process.off('exit', stop);
     // Its helpers may still be writing for a moment. A folder left behind is no reason to lose the measurement.
     for (let i = 0; i < 10; i++) try { rmSync(dir, { recursive: true, force: true }); break; } catch { await sleep(200); }
   }

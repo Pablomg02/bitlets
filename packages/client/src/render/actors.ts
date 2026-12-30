@@ -30,7 +30,7 @@ export class Actors {
   private rehearsal: THREE.Mesh[];
 
   constructor(scene: THREE.Scene) {
-    scene.add(this.root);
+    scene.add(this.root); this.root.matrixAutoUpdate = false;
     // The colours must exist, and be white, before the first frame: three decides only once whether a mesh has them.
     const many = (g: THREE.BufferGeometry, n: number, m: THREE.Material, shadow: boolean) => { const i = new THREE.InstancedMesh(g, m, n); i.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); i.frustumCulled = false; i.castShadow = shadow; i.count = 0; this.root.add(i); return i; };
     this.debris = many(primitive('ico0'), 360, new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.12 }), true);
@@ -55,7 +55,7 @@ export class Actors {
   private take(pool: string, create: () => THREE.Mesh<THREE.BufferGeometry, any>) {
     let p = this.pools.get(pool); if (!p) this.pools.set(pool, (p = { list: [], used: 0 }));
     let m = p.list[p.used]; if (!m) { m = create(); p.list.push(m); this.root.add(m); }
-    p.used++; m.visible = true; return m;
+    p.used++; show(m, true); return m;
   }
   private solid(pool: string, material: THREE.Material = this.matte, shadow = true): Part { return this.take(pool, () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = shadow; return m; }); }
   private flat(shape: THREE.BufferGeometry, x: number, y: number, z: number, size: number, color: string, opacity: number): Flat {
@@ -72,10 +72,10 @@ export class Actors {
     for (const p of this.pools.values()) p.used = 0;
     this.debris.count = this.shots.count = this.tokens.count = 0;
     s.bits.forEach((b, i) => this.bit(this.bits[i] ?? this.newBit(), b, t));
-    for (let i = s.bits.length; i < this.bits.length; i++) this.bits[i]!.root.visible = false;
+    for (let i = s.bits.length; i < this.bits.length; i++) show(this.bits[i]!.root, false);
     for (const b of s.bugs) this.bug(b);
     this.things(s, t); this.effects(s);
-    for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) p.list[i]!.visible = false;
+    for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) show(p.list[i]!, false);
     for (const i of [this.debris, this.shots, this.tokens]) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
   }
 
@@ -99,7 +99,7 @@ export class Actors {
   private bit(p: BitParts, b: BitView, t: number) {
     const { root, tilt, body } = p, spec = BODY[b.look.shape], { hat } = b.look, ride = b.ride, visible = !b.cloak, speed = ride ? 0 : Math.hypot(b.vx, b.vy);
     const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, speed / 120), breath = Math.sin(t * 2.4 + b.id * 1.7) * 0.018, wide = 1 + (1 - b.squash) * 0.5 - breath, color = COLORS[b.look.color] ?? COLORS[0];
-    root.visible = true; root.position.set(b.x, ride ? (ride.kind === 'moto' ? 27 : 11) : 0, b.y); root.rotation.y = Math.PI / 2 - b.a; root.scale.setScalar(24.4 * (b.scale ?? 1));
+    show(root, true); root.position.set(b.x, ride ? (ride.kind === 'moto' ? 27 : 11) : 0, b.y); root.rotation.y = Math.PI / 2 - b.a; root.scale.setScalar(24.4 * (b.scale ?? 1));
     if (ride && ride.driver === b.id) { root.position.x -= Math.cos(b.a) * 9; root.position.z -= Math.sin(b.a) * 9; }
     const heading = Math.atan2(b.vy, b.vx) - b.a, lean = Math.min(1, speed / 215) * 0.16;
     tilt.position.y = 1.02 + hop * 0.32; tilt.scale.set(wide, b.squash + hop * 0.08 + breath, wide); tilt.rotation.set(Math.cos(heading) * lean - spec.lean + (ride ? 0.16 : 0), 0, Math.sin(heading) * lean);
@@ -184,4 +184,6 @@ export class Actors {
     }
   }
 }
+/** What is hidden does not need to know where it is either. */
+function show(o: THREE.Object3D, v: boolean) { o.visible = o.matrixWorldAutoUpdate = v; }
 function flat(g: THREE.BufferGeometry) { g.rotateX(-Math.PI / 2); return g; }

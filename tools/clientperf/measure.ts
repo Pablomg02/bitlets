@@ -77,6 +77,8 @@ async function once(url: string, cpu: number): Promise<Row> {
     // Freezes are what the browser calls long tasks: over 50 ms without answering. They only count once there is something to click.
     const start = await page.run<Row>(`(({ menu, island, tasks }) => { const after = tasks.filter(([t, d]) => t + d > menu).map(([, d]) => d); return { 'menu ready': menu, 'island ready': island, 'longest freeze': Math.max(0, ...after), 'frozen in all': after.reduce((s, d) => s + d - 50, 0) }; })(__probe)`);
     const size = await page.run<Row>(`(() => { const all = performance.getEntriesByType('resource').filter((r) => /\\.js/.test(r.name)), first = new Set([...document.querySelectorAll('script[src]')].map((s) => s.src)), sum = (l) => l.reduce((s, r) => s + r.decodedBodySize, 0) / 1000; return { 'first script kB': sum(all.filter((r) => first.has(r.name))), 'all scripts kB': sum(all) }; })()`);
+    // A picture that adapts by itself needs some seconds of slow frames to settle.
+    if (args.software) await sleep(8000);
     const menu = await watch(page, 'menu', 2000), menuHidden = await hidden(page);
     await page.run(`document.querySelector('.play').click()`); for (let i = 0; i < 100 && !(await page.run(`!!document.querySelector('.hud:not([hidden]) .ranking div')`)); i++) await sleep(100);
     await sleep(1500); const match = await watch(page, 'match', 3000);
@@ -86,6 +88,8 @@ async function once(url: string, cpu: number): Promise<Row> {
 
 const port = await new Promise<number>((ok) => { const s = createServer().listen(0, () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)); }); }), data = mkdtempSync(join(tmpdir(), 'clientperf-data-'));
 const server = spawn(process.execPath, ['--no-warnings', 'packages/server/dist/main.js'], { env: { ...process.env, PORT: String(port), DATA_DIR: data }, stdio: 'ignore' }), url = `http://localhost:${port}/`;
+// Interrupted halfway, it leaves nothing running.
+process.once('exit', () => server.kill()); for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, () => process.exit(1));
 try {
   for (let i = 0; i < 50 && !(await fetch(`${url}healthz`).catch(() => null)); i++) await sleep(100);
   const table: Record<string, Row> = {}, raw: Record<string, Row[]> = {};

@@ -34,6 +34,8 @@ export class Island {
     this.lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffa850', 0, 300, 1.4));
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps); this.scene.fog = this.fog; this.scene.background = new THREE.Color();
     this.light(MOODS.morning);
+    // The scene does not move. If three.js believes it might, it works out where every piece of the island is on every frame.
+    this.scene.matrixAutoUpdate = false;
     const tiles: [number, number][] = [], far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
     for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) tiles.push([i, j]);
     this.pending.push(() => this.sea(), ...tiles.sort((a, b) => far(a) - far(b)).map((t) => () => this.tile(...t)));
