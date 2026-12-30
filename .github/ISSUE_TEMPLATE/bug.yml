@@ -1,0 +1,32 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Found a security problem? [Report it privately](https://github.com/Pablomg02/bitlets/security/advisories/new) instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: Include what you expected instead.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      placeholder: |
+        1.
+        2.
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Browser and device, or Node.js version and system, and the commit if you know it.
+    validations: { required: true }
+  - type: textarea
+    id: extra
+    attributes:
+      label: Logs or screenshots
+      description: Remove passwords, tokens and addresses first.

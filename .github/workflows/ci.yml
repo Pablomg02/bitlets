@@ -1,13 +1,21 @@
 name: CI
-# Manual on purpose: the repository has no Actions minutes to spare. Run `npm run check` locally before pushing.
+# Never add secrets here or use `pull_request_target`: this runs code sent by strangers.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
