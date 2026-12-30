@@ -9,7 +9,7 @@ export const en = {
   baseWeapon: 'Base weapon, always yours', twoAbilities: 'Two abilities', bring: 'Tokens to bring in', bringHelp: 'Spend them at a machine once inside. You can lose them.', bringGuest: 'Guests start with none. With an account you can save them.', bringNone: 'None',
   protectedDays: 'protected, {n} days left', protectedDay: 'protected, last day',
   shape: 'Body', color: 'Colour', eyes: 'Eyes', hat: 'Skin', close: 'Close', back: 'Back',
-  camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', sound: 'Sound', music: 'Music', soundLow: 'Low', soundMedium: 'Medium', soundHigh: 'High', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
+  camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', quality: 'Picture quality', qualities: { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' }, sound: 'Sound', music: 'Music', soundLow: 'Low', soundMedium: 'Medium', soundHigh: 'High', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
   privacy: 'Privacy', source: 'Source code',
 
   signIn: 'Sign in', signUp: 'Create account', password: 'Password', copy: 'Copy',

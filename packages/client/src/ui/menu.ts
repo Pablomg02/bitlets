@@ -1,7 +1,8 @@
 import { ABILITY_IDS, BASE_WEAPONS, COLORS, ENTRY_OPTIONS, EYES, HATS, IDLE, SHAPES, WEAPON_IDS, skinsOf, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { LANGUAGES, duration, fill, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, type Profile, type ServerInfo } from '../net/api.ts';
-import { outlinePath } from '../render/models.ts';
+import { outlinePath } from '../render/outlines.ts';
+import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
 import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
 import { AccountForms } from './account/index.ts';
@@ -128,6 +129,7 @@ export class Menu {
     return [h('h2', null, x.tabOptions),
       row(x.language, choice<Language>(x.language, (Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] })), s.language, (l) => { setLanguage(l); this.set('language', l); })),
       row(x.camera, choice(x.camera, [{ value: 'low' as const, label: x.cameraLow }, { value: 'tilted' as const, label: x.cameraTilted }], s.camera, (v) => this.set('camera', v))),
+      row(x.quality, choice(x.quality, QUALITIES.map((v) => ({ value: v, label: x.qualities[v] })), s.quality, (v) => this.set('quality', v))),
       row(x.sound, choice<number>(x.sound, levels, s.volume, (v) => this.set('volume', v))),
       row(x.music, choice<number>(x.music, levels, s.music, (v) => this.set('music', v))),
       row(x.names, choice(x.names, yes, Number(s.names), (v) => this.set('names', !!v))), row(x.shake, choice(x.shake, yes, Number(s.shake), (v) => this.set('shake', !!v))),
