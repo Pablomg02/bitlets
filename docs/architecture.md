@@ -218,6 +218,13 @@ last: a refused request never costs one.
   browser takes, so compressing never competes with the matches. Without those copies it sends the originals.
 - `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
 
+## Without a server
+
+`packages/client/showcase` is the page that shows the current state of the game, published on GitHub Pages after every change in `main`
+(`.github/workflows/pages.yml`). It is the usual client with a stand-in for the network: a `Room` with bots runs in the page, and
+`/api` has a few fixed answers. There are no accounts, ranking or other players, and nothing is saved. So `room.ts` must not need Node:
+the build of the page fails if it does.
+
 ## Load
 
 Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, Node 22), in rooms of 40. A tick has 16.7 ms.

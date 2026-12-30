@@ -4,11 +4,15 @@ Numbers here are starting points. The live values are in `packages/shared/src/co
 
 ## Premise
 
-The first conscious AIs, the bits, have woken up and there is not enough compute for all of them. Root, a higher AI, dropped them
-on an island: whoever proves strongest keeps the resources.
+A casual multiplayer extraction game for the browser. Bits fight over the resources of Cache Island, and only keep what they get out.
+This is how the game is introduced everywhere. The story below is for those who want to know more, never the first thing they read.
+
+**The story.** The first conscious AIs, the bits, have woken up and there is not enough compute for all of them. Root, a higher AI,
+dropped them on Cache Island: whoever proves strongest keeps the resources.
 
 | In the game | What it is |
 |---|---|
+| Cache Island | The world. Like in a cache, nothing there is kept: what you do not upload is lost. "Isla Caché" in Spanish |
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
