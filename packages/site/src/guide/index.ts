@@ -14,6 +14,6 @@ export const COVER: Record<ChapterId, string> = { start: 'start', screen: 'scree
 
 export interface Chapter { title: string; /** One or two sentences under the title, also used by search engines. */ lead: string; /** Describes the cover picture. */ alt: string; body(p: Parts, to: (id: ChapterId, text: string) => string): string }
 export interface GuideTexts {
-  site: { guide: string; developers: string; play: string; otherLanguage: string; menu: string; chapters: string; onThisPage: string; previous: string; next: string; skip: string; title: string; licence: string };
+  site: { guide: string; developers: string; play: string; otherLanguage: string; menu: string; chapters: string; onThisPage: string; previous: string; next: string; skip: string; title: string; licence: string; home: string; /** Title and text of the page for wrong addresses. */ lost: [string, string] };
   groups: Record<GroupId, string>; words: Words; chapters: Record<ChapterId, Chapter>;
 }
