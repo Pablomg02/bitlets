@@ -138,6 +138,7 @@ export class Rooms implements RoomHost {
     const deadline = setTimeout(() => { if (!seat) refuse('bad_join'); }, JOIN_DEADLINE_MS);
     const cut = () => refuse('kicked'), cuts = session ? this.cuts.get(session.id) ?? new Set() : null;
     if (session && cuts) this.cuts.set(session.id, cuts.add(cut));
+    const playing = session ? this.accounts.follow(session) : () => {};
 
     const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => {
       const entry = isEntry(wanted) && this.bring(player, wanted) ? wanted : 0;
@@ -167,6 +168,7 @@ export class Rooms implements RoomHost {
       const { room, player } = seat;
       // After leaving, being replaced by another tab or closing the server, this connection has no say.
       if (player.ws !== ws || !room.players.has(player)) return;
+      playing();
       if (m.t === 'again') { if (player.bit.gone && chosen) restart(seat, chosen, m.entry); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     };
     ws.on('message', (raw, binary) => {
