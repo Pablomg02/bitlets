@@ -1,17 +1,20 @@
 /** Worker thread that writes telemetry, so a slow disk never delays a match. */
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { parentPort, workerData } from 'node:worker_threads';
-import { keyValues, schema, upsert, type Batch, type TableName } from './schema.ts';
+import { emptyWal, openFile } from '../storage/file.ts';
+import { TABLES, keyValues, schema, upsert, type Batch, type TableName } from './schema.ts';
 
-const { dir } = workerData as { dir: string };
-mkdirSync(dir, { recursive: true });
-const db = new DatabaseSync(join(dir, 'telemetry.sqlite'));
-db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; ${schema()}`);
+const db = openFile((workerData as { dir: string }).dir, 'telemetry.sqlite');
+db.exec(`PRAGMA busy_timeout = 5000; ${schema()}`);
 
-parentPort!.on('message', (m: Batch | 'close') => {
+/** The day is the first part of every key, so this only touches what goes. The space is used again, so the file stops growing. */
+function forget(before: string) {
+  try { for (const name of Object.keys(TABLES)) db.prepare(`DELETE FROM ${name} WHERE day < ?`).run(before); emptyWal(db); } catch (e) { console.error('Old telemetry could not be deleted:', e); }
+  parentPort!.postMessage('forgotten');
+}
+
+parentPort!.on('message', (m: Batch | { before: string } | 'close') => {
   if (m === 'close') { db.close(); parentPort!.postMessage('closed'); parentPort!.close(); return; }
+  if ('before' in m) { forget(m.before); return; }
   db.exec('BEGIN');
   try {
     for (const [name, rows] of Object.entries(m.tables) as [TableName, [string, number[]][]][]) {

@@ -1,6 +1,7 @@
-import { Worker } from 'node:worker_threads';
+import type { Worker } from 'node:worker_threads';
 import { BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type TokenFlow, type WeaponId, type ZoneId, zoneAt } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
+import { ask, startWorker } from '../worker.ts';
 import { HEAT_CELL_METRES, TABLES, type Batch, type TableName } from './schema.ts';
 
 const HEAT_CELL = HEAT_CELL_METRES * METRE, FLUSH_MS = 30_000, ABILITY_WINDOW = 3;
@@ -16,15 +17,10 @@ export class Telemetry {
   private stopped = false;
 
   constructor(dir: string, writer: URL) {
-    const options = { workerData: { dir }, execArgv: ['--no-warnings'] };
-    // In development the writer is TypeScript, and tsx does not reach worker threads by itself.
-    this.worker = writer.pathname.endsWith('.ts')
-      ? new Worker(`import('tsx/esm/api').then(({ register }) => { register(); return import(${JSON.stringify(writer.href)}); });`, { ...options, eval: true })
-      : new Worker(writer, options);
+    this.worker = startWorker(writer, { dir });
     // Losing telemetry must never take the matches down with it.
     this.worker.on('error', (e) => { this.stopped = true; console.error('Telemetry stopped:', e); });
     this.worker.on('exit', () => { this.stopped = true; });
-    this.worker.unref();
     this.timer = setInterval(() => this.flush(), FLUSH_MS); this.timer.unref();
   }
 
@@ -63,6 +59,8 @@ export class Telemetry {
     this.counters.clear();
     if (!this.stopped) this.worker.postMessage(batch);
   }
+  /** Deletes the days before that one, such as 2027-01-31. */
+  async forget(before: string) { if (!this.stopped) await ask(this.worker, { before }); }
   async close() {
     clearInterval(this.timer); this.flush();
     if (this.stopped) return;

@@ -109,6 +109,10 @@ printf '[Journal]\nMaxRetentionSec=1month\nMaxFileSec=1day\n' | sudo tee /etc/sy
 sudo systemctl restart systemd-journald
 ```
 
+Accounts that nobody uses for two years are deleted, and so are the counters of each match day. `INACTIVE_ACCOUNT_DAYS` and `TELEMETRY_DAYS`
+shorten that. The sign-up form says the period, and nobody gets a warning later, so an account keeps the period it was told until its owner
+comes back. [How long things are kept](architecture.md#how-long-things-are-kept) has the details.
+
 If you change the game, its licence asks you to offer your version to the people who play it: put its address in `SOURCE_URL`.
 
 ## Update
@@ -192,6 +196,9 @@ systemctl --user stop bitlets
 podman run --rm -i -v bitlets-data:/data localhost/bitlets node restore.ts < ~/bitlets-backups/before-update.sqlite
 systemctl --user start bitlets
 ```
+
+Accounts that nobody has used for too long go again when the server starts. The ones that their owners deleted after the copy was made do not:
+delete those yourself.
 
 A copy that is damaged or incomplete is refused, and nothing changes. The accounts that were there are not deleted: they stay in the
 volume, in a folder called `before-restore-` and the date. Once everything is fine, delete it:
