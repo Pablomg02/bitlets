@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
-import { Mesher, matte, mix, type Point } from './geometry.ts';
+import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 
 const TAU = Math.PI * 2, CELL = 100;
+/** Each tile is cut in this many pieces across and down, so that less of what is off the screen gets drawn. Not worth it for small things. */
+const CUT_X = 2, CUT_Y = 2, SMALL = 1000;
+/** Side of the best shadow map, and how far from surfaces its shadows start. */
+const SHADOWS = 2048, NORMAL_BIAS = 2.4;
 /** Same number for the same place, so neighbouring pieces fit without talking to each other. */
 const noise = (i: number, j: number, s = 0) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
 
-/** The island with its light. Built one tile per frame so the page never freezes. */
+/** The island with its light. Built little by little so the page never freezes. */
 export class Island {
   readonly scene = new THREE.Scene();
   readonly sun = new THREE.DirectionalLight();
@@ -17,22 +21,32 @@ export class Island {
   private lamps: THREE.PointLight[] = [];
   private ground = matte(); private water = matte({ emissive: P.water, emissiveIntensity: 0.12 });
   private windows = new THREE.MeshBasicMaterial(); private bulbs = new THREE.MeshBasicMaterial();
-  private ponds: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; rest: Float32Array; pond: Pond }[] = [];
-  private pending: [number, number][] = [];
+  private ponds: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; pond: Pond }[] = [];
+  /** What is left to build, in order. */
+  private pending: (() => void)[] = [];
+  /** Pieces that have not been drawn yet. They are drawn once wherever they are, because that is what sends them to the graphics card: otherwise all would go at once when the map is photographed. */
+  private fresh: THREE.Mesh[] = []; private drawn = 0;
   private from: readonly [number, number, number] = MOODS.morning.sunFrom;
   private fog = new THREE.Fog('#fff', 1800, 3600);
 
   constructor(x: number, y: number) {
-    const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -1150, right: 1150, top: 1150, bottom: -1150, near: 100, far: 3600 }); s.bias = -0.0006; s.normalBias = 2.4; s.radius = 3;
+    const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(SHADOWS, SHADOWS); Object.assign(s.camera, { left: -1150, right: 1150, top: 1150, bottom: -1150, near: 100, far: 3600 }); s.bias = -0.0006; s.normalBias = NORMAL_BIAS; s.radius = 3;
     this.lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffa850', 0, 300, 1.4));
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps); this.scene.fog = this.fog; this.scene.background = new THREE.Color();
-    this.sea(); this.light(MOODS.morning);
-    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) this.pending.push([i, j]);
-    const far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
-    this.pending.sort((a, b) => far(a) - far(b)); this.buildNext(); this.buildNext();
+    this.light(MOODS.morning);
+    // The scene does not move. If three.js believes it might, it works out where every piece of the island is on every frame.
+    this.scene.matrixAutoUpdate = false;
+    const tiles: [number, number][] = [], far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
+    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) tiles.push([i, j]);
+    this.pending.push(() => this.sea(), ...tiles.sort((a, b) => far(a) - far(b)).map((t) => () => this.tile(...t)));
   }
   get ready() { return this.pending.length === 0; }
-  buildNext() { const t = this.pending.shift(); if (t) this.tile(...t); }
+  buildNext() { this.pending.shift()?.(); }
+  setShadows(size: number) {
+    const s = this.sun.shadow; if (s.mapSize.x === size) return;
+    // Coarser shadows need more room to not fall on the very surface that casts them.
+    s.mapSize.set(size, size); s.normalBias = (NORMAL_BIAS * SHADOWS) / size; s.map?.dispose(); s.map = null as unknown as THREE.WebGLRenderTarget;
+  }
 
   /* ---------- Light ---------- */
   light(m: Mood) {
@@ -52,16 +66,15 @@ export class Island {
   }
   /** Moves the shadows, the lit lamps and the ripples to where the camera is looking. */
   follow(x: number, y: number, t: number, distance: number) {
+    for (const m of this.fresh.splice(0, this.drawn)) m.frustumCulled = true; this.drawn = this.fresh.length;
     this.fog.near = distance * 1.2; this.fog.far = distance * 2.7;
     const k = 1700 / Math.hypot(...this.from), qx = Math.round(x / 20) * 20, qy = Math.round((y - 200) / 20) * 20;
     this.sun.target.position.set(qx, 0, qy); this.sun.position.set(qx + this.from[0] * k, this.from[1] * k, qy + this.from[2] * k);
     const near = this.lampPower > 0.02 ? this.world.lamps.filter((l) => Math.abs(l.x - x) < 1100 && Math.abs(l.y - y) < 1100).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)) : [];
     this.lamps.forEach((p, i) => { const l = near[i]; p.intensity = l ? this.lampPower : 0; if (l) p.position.set(l.x, 66, l.y); });
-    for (const { mesh, rest, pond } of this.ponds) {
+    for (const { mesh, pond } of this.ponds) {
       if (Math.abs(pond.x - x) > 1700 || Math.abs(pond.y - y) > 1500) continue;
-      const a = mesh.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < a.count; i++) a.setY(i, 2.4 + Math.sin(t * 1.8 + rest[i * 3]! * 0.05 + rest[i * 3 + 2]! * 0.07) * 1.5);
-      a.needsUpdate = true; mesh.geometry.computeVertexNormals();
+      ripple(mesh.geometry, (px, pz) => 2.4 + Math.sin(t * 1.8 + px * 0.05 + pz * 0.07) * 1.5);
     }
   }
 
@@ -69,16 +82,27 @@ export class Island {
   photograph(renderer: THREE.WebGLRenderer, width: number, height: number, hide: (v: boolean) => void): HTMLCanvasElement {
     const h = (WORLD_W * height) / width, cam = new THREE.OrthographicCamera(-WORLD_W / 2, WORLD_W / 2, h / 2, -h / 2, 10, 40000), size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), s = this.sun.shadow.camera, old = { left: s.left, right: s.right, top: s.top, bottom: s.bottom, far: s.far };
     cam.position.set(WORLD_W / 2, 9000, WORLD_H / 2); cam.up.set(0, 0, -1); cam.lookAt(WORLD_W / 2, 0, WORLD_H / 2);
-    this.light(MOODS.morning); this.scene.fog = null; hide(true); Object.assign(s, { left: -7400, right: 7400, top: 7400, bottom: -7400, far: 24000 }); s.updateProjectionMatrix();
+    this.light(MOODS.morning); hide(true);
+    // Out of reach instead of removed: without fog every shader would have to be written again just for this.
+    this.fog.near = 1e6; this.fog.far = 2e6; Object.assign(s, { left: -7400, right: 7400, top: 7400, bottom: -7400, far: 24000 }); s.updateProjectionMatrix();
     const k = 11000 / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
     renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.render(this.scene, cam);
     const out = document.createElement('canvas'); out.width = width; out.height = height; out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); this.scene.fog = this.fog; hide(false); Object.assign(s, old); s.updateProjectionMatrix();
+    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
     return out;
   }
 
   /* ---------- Building ---------- */
-  private add(m: Mesher, material: THREE.Material, shadow: boolean) { if (!m.triangles) return; const x = new THREE.Mesh(m.build(), material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; this.scene.add(x); }
+  private add(m: Mesher, material: THREE.Material, shadow: boolean, x0: number, y0: number) {
+    if (!m.triangles) return;
+    // The camera is always well above everything, so nobody sees what looks down. It still casts shadows, though.
+    const keep = (up: number) => shadow || up > -0.96, [nx, ny] = m.triangles < SMALL ? [1, 1] : [CUT_X, CUT_Y];
+    const piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * nx), 0, nx - 1) + nx * clamp(Math.floor(((y - y0) / TILE_H) * ny), 0, ny - 1);
+    for (const g of m.split(nx * ny, piece, keep)) {
+      if (!g.attributes.position!.count) continue;
+      const x = new THREE.Mesh(g, material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; x.frustumCulled = false; this.fresh.push(x); this.scene.add(x);
+    }
+  }
   private sea() {
     const g = new Mesher(false, 9), c = 260, at = (i: number, j: number): Point => [i * c + (noise(i, j, 4) - 0.5) * 150, -9 - noise(i, j, 5) * 5, j * c + (noise(i, j, 6) - 0.5) * 150];
     for (let i = -14; i < WORLD_W / c + 14; i++) for (let j = -14; j < WORLD_H / c + 12; j++) {
@@ -126,7 +150,7 @@ export class Island {
     for (const { x, y, vertical: v, side: s } of w.lamps.filter((l) => inside(l.x, l.y))) { solid.add('cylinder', P.metal, { x, y: 40, z: y, sx: 3, sy: 80, sz: 3 }).box(v ? x + s * 8 : x, 78, v ? y : y + s * 8, v ? 24 : 7, 4, v ? 7 : 24, P.metal); bulbs.add('ico0', '#ffffff', { x: v ? x + s * 17 : x, y: 74, z: v ? y : y + s * 17, s: 6 }); }
     for (const [x, y] of w.benches.filter((b) => inside(b[0], b[1]))) solid.box(x, 12, y, 60, 5, 16, P.crate).box(x, 20, y - 9, 60, 14, 4, P.crate).box(x - 22, 0, y, 5, 13, 14, P.metal).box(x + 22, 0, y, 5, 13, 14, P.metal);
     this.litter(ground, solid, x0, y0, code, rng);
-    this.add(ground, this.ground, false); this.add(solid, this.ground, true); this.add(windows, this.windows, false); this.add(bulbs, this.bulbs, false);
+    this.add(ground, this.ground, false, x0, y0); this.add(solid, this.ground, true, x0, y0); this.add(windows, this.windows, false, x0, y0); this.add(bulbs, this.bulbs, false, x0, y0);
   }
 
   private soil(m: Mesher, ti: number, tj: number) {
@@ -196,8 +220,8 @@ export class Island {
       for (let k = 0; k < rings.length - 1; k++) { const tint = mix(P.deep, P.shallow, k / (rings.length - 2)), i = rings[k]!, o = rings[k + 1]!; if (k) w.quad(at(a, i), at(a, o), at(b, o), at(b, i), tint, 0.05); else w.tri([p.x, 2.2, p.y], at(a, o), at(b, o), tint, 0.05); }
       bank.quad(at(a, 1), at(a, s), at(b, s), at(b, 1), P.shore); if (rng.next() > 0.6) m.add('ico0', P.rock, { x: p.x + Math.cos(a) * p.a * 1.05, y: 4, z: p.y + Math.sin(a) * p.b * 1.05, s: 6 + rng.next() * 10, ry: q });
     }
-    const mesh = new THREE.Mesh(w.faceUp().build(), this.water); mesh.receiveShadow = true; this.scene.add(mesh); this.add(bank.faceUp(), this.ground, false);
-    this.ponds.push({ mesh, rest: Float32Array.from((mesh.geometry.attributes.position as THREE.BufferAttribute).array), pond: p });
+    const mesh = new THREE.Mesh(w.faceUp().build(), this.water); mesh.receiveShadow = true; this.scene.add(mesh); this.add(bank.faceUp(), this.ground, false, p.x - TILE_W / 2, p.y - TILE_H / 2);
+    this.ponds.push({ mesh, pond: p });
     for (let i = 0; i < (big ? 14 : 6); i++) { const a = rng.next() * TAU, d = 0.3 + rng.next() * 0.5, x = p.x + Math.cos(a) * p.a * d, y = p.y + Math.sin(a) * p.b * d; m.add('cylinder', P.leaves[0], { x, y: 4, z: y, sx: 13, sy: 2, sz: 12, ry: i }); if (i % 2) m.add('ico0', P.flowers[0], { x, y: 8, z: y, s: 4 }); }
   }
 

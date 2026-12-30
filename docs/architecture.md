@@ -52,6 +52,15 @@ one server and never move between servers.
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 
+- The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
+  (`src/render/view.ts`), the bots behind the menu come out once it is prepared, and portraits load when a sheet asks for one
+  (`src/render/studio.ts`).
+- The page never stops for long. The island is built a few milliseconds per frame, and `Actors.rehearse` lets the browser write one shader
+  per frame before anything moves. A new kind of material needs its sample there, or its first appearance will stop a match.
+- Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
+  the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
+- `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
+
 ## Load
 
 200 people in 5 rooms take between a quarter and a third of one core of a laptop (2.6 to 3.8 ms of every 16.7 ms tick) and 18 kB per
