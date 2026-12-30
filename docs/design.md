@@ -42,7 +42,7 @@ You also take the victim's patches and choose **one** thing: their weapon or one
 ### Bringing tokens in
 
 Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you. The amount is capped at 500 because it buys power. Simulated over 8 rooms of one hour with bots:
+stop you, or bring a weapon you have stored. The amount is capped at 500 because it buys power, and the price of the weapon counts. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -54,6 +54,22 @@ stop you. The amount is capped at 500 because it buys power. Simulated over 8 ro
 
 With 500 you hit harder but are no harder to delete. From 1,000 you would do both. Entering with nothing is the only option that
 came out ahead on average, so newcomers are never forced to bet.
+
+The same for stored weapons, with 8 of the 40 bots starting like that, over 6 rooms of 40 minutes. The balance has changed since the table above, so only
+compare figures of the same table:
+
+| Brought in | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Nothing | 4.1 | 5.0 |
+| 500 tokens | 6.0 | 3.4 |
+| Shotgun and 250 tokens | 6.4 | 4.6 |
+| Rifle and 250 tokens | 6.6 | 2.9 |
+| Raygun and 100 tokens | 6.7 | 2.1 |
+| Raygun and 500 tokens, which is not allowed | 6.9 | 1.7 |
+
+- A stored weapon deletes about a tenth more than 500 tokens, because it saves the walk to the machine. In exchange, being deleted costs the weapon.
+- Being deleted less is mostly bots keeping away from better weapons. When they do not, a raygun is deleted 4.8 times and nothing 5.3.
+- Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.
 
 ### Idle compute
 
