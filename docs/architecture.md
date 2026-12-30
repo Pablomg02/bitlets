@@ -27,7 +27,7 @@ browser ──HTTP──> /            static client
 - **Play** joins the fullest public room with space, or opens one.
 - **Create match** opens a private room with a six-character code. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
-- Empty rooms close after a minute.
+- Empty rooms close after a minute. One address may have two private rooms open at once.
 
 ## Storage
 
@@ -54,7 +54,8 @@ one server and never move between servers.
 
 ## Load
 
-200 people in 5 rooms take about a quarter of one core of a laptop (2.9 ms of every 16.7 ms tick) and 18 kB per second each. Telemetry
+200 people in 5 rooms take between a quarter and a third of one core of a laptop (2.6 to 3.8 ms of every 16.7 ms tick) and 18 kB per
+second each. Telemetry
 costs under 1 ms of work per second, too little to notice in those figures.
 
 ## Settings
@@ -65,7 +66,7 @@ costs under 1 ms of work per second, too little to notice in those figures.
 | `DATA_DIR` | `./data` | Where the database lives |
 | `SERVER_NAME` | `Bitlets` | Shown in the menu |
 | `ROOM_SIZE` | `40` | Bits per room, bots included |
-| `MAX_ROOMS` | `8` | Rooms open at once |
+| `MAX_ROOMS` | `8` | Rooms open at once. A quarter of them, at least one, is kept for public matches |
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |
 | `ALLOW_SIGNUP` | `true` | Whether new accounts can be created |
 | `TRUST_PROXY` | `false` | Read the client address, host and protocol from the `X-Forwarded-*` headers. Turn it on behind a proxy, and only then |

@@ -38,7 +38,7 @@ export class Lens {
     const on = sim.bits.filter((b) => !b.gone);
     this.bits = on.map((b) => ({ b, row: bitRow(b) }));
     this.order = on.sort((a, b) => b.tokens - a.tokens);
-    this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), Math.round(b.x), Math.round(b.y)]);
+    this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), b.cloak > 0 ? -1 : Math.round(b.x), b.cloak > 0 ? -1 : Math.round(b.y)]);
   }
 
   /** `known` holds the bits whose name and look this player already has. */

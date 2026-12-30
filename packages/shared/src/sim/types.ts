@@ -84,7 +84,7 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'patch'; patch: PatchId }
 );
 
-export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | null;
+export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
 export type TokenFlow = 'bug' | 'entry' | 'machine' | 'vanished' | 'upload' | 'idle';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */

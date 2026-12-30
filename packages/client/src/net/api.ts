@@ -7,7 +7,7 @@ export interface Profile {
   collection: string[]; totals: Record<string, number>; protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
 }
 export type ApiError =
-  | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'full' | 'playing' | 'signed_out' | 'offline';
+  | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline';
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError };
 
 async function call<T>(method: string, path: string, body?: object): Promise<Result<T>> {

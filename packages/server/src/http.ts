@@ -1,6 +1,8 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isIPv6 } from 'node:net';
 import { extname, join, normalize, sep } from 'node:path';
+import { pipeline } from 'node:stream';
 import { PROTOCOL } from '@bitlets/shared';
 import type { Config } from './config.ts';
 import type { Rooms } from './match/rooms.ts';
@@ -27,12 +29,24 @@ class Limiter {
     if (!h || h.until < now) { this.hits.set(key, { n: 1, until: now + this.ms }); return true; }
     return ++h.n <= this.limit;
   }
+  /** Takes back a try that turned out not to count. */
+  undo(key: string) { const h = this.hits.get(key); if (h) h.n--; }
 }
 
+/**
+ * Who a request comes from, for limits. A home connection usually has a whole IPv6 /64 to itself, so its addresses count as one.
+ */
+export function networkOf(address: string): string {
+  const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/i.exec(address); if (v4) return v4[1]!;
+  const bare = address.split('%')[0]!; if (!isIPv6(bare)) return address;
+  const [head = '', tail] = bare.toLowerCase().split('::'), left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
+}
 export function addressOf(req: IncomingMessage, trustProxy: boolean): string {
   // The last entry is the one our own proxy added; the ones before it can be made up by the client.
   const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim() : '';
-  return forwarded || req.socket.remoteAddress || 'unknown';
+  return networkOf(forwarded || req.socket.remoteAddress || 'unknown');
 }
 export function sessionOf(req: IncomingMessage): string | null { return new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? null; }
 /** Browsers always say which page a request comes from. Another site must not be able to act for a signed-in player. */
@@ -43,7 +57,8 @@ export function sameOrigin(req: IncomingMessage, trustProxy: boolean): boolean {
 }
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) {
-  const tries = new Limiter(10, 5 * 60_000), signups = new Limiter(config.signupsPerHour, 60 * 60_000), opened = new Limiter(10, 10 * 60_000);
+  // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
+  const tries = new Limiter(10, 5 * 60_000), attempts = new Limiter(40, 5 * 60_000), signups = new Limiter(config.signupsPerHour, 60 * 60_000), opened = new Limiter(10, 10 * 60_000);
 
   const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY, ...headers }).end(JSON.stringify(body)); };
   const cookie = (req: IncomingMessage, token: string, seconds: number) => {
@@ -56,6 +71,7 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) 
     for await (const c of req) { size += (c as Buffer).length; if (size > MAX_BODY) return null; parts.push(c as Buffer); }
     try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
   };
+  const key = (name: unknown) => String(name).toLowerCase().slice(0, 40);
   const refused = (res: ServerResponse, code: Refusal) => json(res, code === 'wrong' ? 401 : code === 'name_taken' ? 409 : 400, { error: code });
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
@@ -71,33 +87,36 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) 
     switch (route) {
       case 'POST /api/signup': {
         if (!config.allowSignup) return json(res, 403, { error: 'signup_closed' });
-        if (!signups.ok(address)) return json(res, 429, { error: 'slow_down' });
-        const r = await accounts.signUp(body.name, body.password, body.look); if (typeof r === 'string') return refused(res, r);
+        if (!attempts.ok(address) || !signups.ok(address)) return json(res, 429, { error: 'slow_down' });
+        const r = await accounts.signUp(body.name, body.password, body.look);
+        if (typeof r === 'string') { signups.undo(address); return refused(res, r); }
         rooms.claim(r.id, body.claim);
         return welcome(r.id, { recovery: r.recovery });
       }
       case 'POST /api/login': {
-        if (!tries.ok(address) || !tries.ok(`name:${String(body.name).toLowerCase().slice(0, 40)}`)) return json(res, 429, { error: 'slow_down' });
+        if (!attempts.ok(address) || !tries.ok(`login:${address}:${key(body.name)}`)) return json(res, 429, { error: 'slow_down' });
         const r = await accounts.signIn(body.name, body.password); return typeof r === 'string' ? refused(res, r) : welcome(r);
       }
       case 'POST /api/recover': {
-        if (!tries.ok(address) || !tries.ok(`code:${String(body.name).toLowerCase().slice(0, 40)}`)) return json(res, 429, { error: 'slow_down' });
+        if (!attempts.ok(address) || !tries.ok(`code:${address}:${key(body.name)}`)) return json(res, 429, { error: 'slow_down' });
         const r = await accounts.recover(body.name, body.code, body.password); return typeof r === 'string' ? refused(res, r) : welcome(r.id, { recovery: r.recovery });
       }
       case 'POST /api/logout': if (token) accounts.closeSession(token); return json(res, 200, {}, cookie(req, '', 0));
       case 'POST /api/rooms': {
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
         if (!opened.ok(address)) return json(res, 429, { error: 'slow_down' });
-        const room = rooms.open(true); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'full' });
+        const room = rooms.open(true, address); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
       }
     }
     if (account === null) return json(res, 401, { error: 'signed_out' });
     switch (route) {
       case 'PUT /api/me/look': accounts.setLook(account, body); return json(res, 200, {});
       case 'DELETE /api/me':
-        if (!tries.ok(address)) return json(res, 429, { error: 'slow_down' });
+        if (!tries.ok(`remove:${address}`)) return json(res, 429, { error: 'slow_down' });
+        if (!(await accounts.checkPassword(account, body.password))) return refused(res, 'wrong');
+        // Checked after the wait: a match may have started meanwhile.
         if (rooms.playing(account)) return json(res, 409, { error: 'playing' });
-        return (await accounts.remove(account, body.password)) ? json(res, 200, {}, cookie(req, '', 0)) : refused(res, 'wrong');
+        accounts.erase(account); return json(res, 200, {}, cookie(req, '', 0));
     }
     return json(res, 404, { error: 'not_found' });
   }
@@ -111,7 +130,9 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) 
     if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }).end('Not found'); return; }
     const hashed = path.startsWith('/assets/');
     res.writeHead(200, { 'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream', 'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache', ...SECURITY });
-    if (req.method === 'HEAD') res.end(); else createReadStream(full).pipe(res);
+    if (req.method === 'HEAD') { res.end(); return; }
+    // `pipeline` also closes the file when the browser goes away halfway.
+    pipeline(createReadStream(full), res, () => {});
   }
 
   return (req: IncomingMessage, res: ServerResponse) => {

@@ -2,7 +2,7 @@ import {
   ABILITIES, ABILITY_IDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
   type AbilityId, type BugId, type ItemId, type Look, type PatchId, type Weapon, type WeaponSkin,
 } from '../content.ts';
-import { MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
+import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
 import { Rng, TAU, angleTo, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import type { FxEvent, UseHint } from '../protocol.ts';
@@ -60,8 +60,8 @@ export class Sim {
   /* ---------- Who is where ---------- */
   static boss(b: Bit): Bit { return b.boss ?? b; }
   sameTeam(a: Bit, b: Bit) { return Sim.boss(a) === Sim.boss(b) && !a.traitor && !b.traitor; }
-  /** A person may turn its weapon on its own boss. Bots only do it once they have decided to betray. */
-  private turnsOn(b: Bit, target: Bit) { return !b.brain && b.boss === target; }
+  /** A person may turn its weapon on its own boss, except from the back of the same motorbike. Bots only do it once they decide to betray. */
+  private turnsOn(b: Bit, target: Bit) { return !b.brain && b.boss === target && !(b.ride && b.ride === target.ride); }
   allies(boss: Bit) { return this.bits.filter((b) => !b.gone && b.boss === boss); }
   bitsNear(x: number, y: number, r: number) { return near(this.bits, x, y, r); }
   bugsNear(x: number, y: number, r: number) { return near(this.bugs, x, y, r); }
@@ -96,7 +96,7 @@ export class Sim {
   /** The player is gone for good: the bit falls on the spot, so leaving is never a way out of a fight. */
   forfeit(b: Bit) { if (!b.gone) this.deleteBit(b, null); }
 
-  remove(b: Bit) { this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
+  remove(b: Bit) { b.gone = true; this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
 
   /** Everybody arrives by the coast, away from other bits and from bugs. */
   private landing(): [number, number] {
@@ -182,14 +182,17 @@ export class Sim {
     if (target.hp <= 0) this.deleteBit(target, from ? { kind: 'bit', bit: from, weapon: from.weapon.id } : { kind: 'bug', bug: (by as Bug).type });
   }
 
-  /** The bomb vest goes off. The boss is never hurt by it. */
+  /**
+   * The bomb vest goes off. The boss is never hurt by it, and gains nothing either: everything the ally carried is destroyed. Otherwise
+   * provoking an ally would pay.
+   */
   explode(ally: Bit) {
     const boss = ally.boss!, { x, y } = ally;
     // What it had already fired stops with it.
     for (const q of this.bullets) if (q.by === ally) q.left = 0;
     this.emit(x, y, { k: 'boom', x, y, r: 64 }); this.ring(x, y, 130, '#ff9a5a', true);
     this.events.notice(boss, 'betrayed', { name: ally.name });
-    this.deleteBit(ally, { kind: 'bit', bit: boss, weapon: boss.weapon.id });
+    this.deleteBit(ally, { kind: 'vest' });
     for (const o of this.bitsNear(x, y, 130)) if (o !== boss && o !== ally) this.hurt(o, 45, boss);
   }
 
@@ -206,12 +209,14 @@ export class Sim {
   private deleteBit(b: Bit, by: DeletedBy) {
     if (b.ride) this.dismount(b);
     this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0] });
-    const lost = Math.floor(b.tokens), dropped = dropOnDeletion(lost), group = this.id();
+    const lost = Math.floor(b.tokens), blast = by?.kind === 'vest', dropped = blast ? 0 : by ? dropOnDeletion(lost) : Math.floor(lost * DROP_SHARE), group = this.id();
     this.events.flow('vanished', lost - dropped);
-    this.spill(b.x, b.y, dropped);
-    if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
-    this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
-    b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+    if (!blast) {
+      this.spill(b.x, b.y, dropped);
+      if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
+      this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
+      b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+    }
     this.weaponLife(b).deaths++;
     if (by?.kind === 'bit' && by.bit !== b) { by.bit.life.kills++; this.weaponLife(by.bit).kills++; this.events.notice(by.bit, 'you_deleted', { name: b.name }); }
     this.leaveTeam(b);
@@ -395,6 +400,7 @@ export class Sim {
     const id = b.abilities[i], ca = Math.cos(b.a), sa = Math.sin(b.a), color = COLORS[b.look.color] ?? COLORS[0];
     b.cooldowns[i] = ABILITIES[id].cooldown; b.lastAbility = { id, at: this.time };
     this.events.ability(b, id);
+    if (b.upload && (id === 'dash' || id === 'blink')) { b.upload = null; this.events.notice(b, 'upload_moved'); }
     if (id === 'dash') { b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.mx, b.my, b.a); }
     if (id === 'blink') {
       this.ring(b.x, b.y, 46, color); this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id });
@@ -440,13 +446,14 @@ export class Sim {
     if (b.warned >= 0 && (b.warned += dt) > FORGIVEN_SECONDS) b.warned = -1;
     if (b.offer && ((b.offer.left -= dt) <= 0 || b.offer.from.gone)) { this.events.notice(b.offer.from, 'pact_silence', { name: b.name }); b.offer = null; }
     if (b.boss) {
-      const running = b.boss.calm < 4 && Math.hypot(b.x - b.boss.x, b.y - b.boss.y) > STRAY_REACH;
-      b.strayed = running ? b.strayed + dt : 0;
+      const dx = b.x - b.boss.x, dy = b.y - b.boss.y, d = Math.hypot(dx, dy);
+      // Only its own steps away from the boss count: being left behind is not betrayal.
+      if (b.boss.calm >= 4 || d <= STRAY_REACH) b.strayed = 0; else if (b.vx * dx + b.vy * dy > 40 * d) b.strayed += dt;
       if (b.strayed > STRAY_SECONDS) { this.explode(b); return; }
     }
     if (b.upload) {
       if (Math.hypot(b.mx, b.my) > 0.1 && !b.brain) { b.upload = null; this.events.notice(b, 'upload_moved'); }
-      else if ((b.upload.done += dt) >= b.upload.total) { this.finishUpload(b); return; }
+      else if ((b.upload.done += dt) >= (b.upload.total = uploadSeconds(b.tokens))) { this.finishUpload(b); return; }
     }
     const x = b.x, y = b.y;
     if (b.pull && (b.pull.left -= dt) > 0 && Math.hypot(b.pull.by.x - b.x, b.pull.by.y - b.y) > 54) this.reel(b, dt);

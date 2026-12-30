@@ -28,8 +28,11 @@ export class Menu {
   }
 
   async load() {
-    const [info, me] = await Promise.all([api.info(), api.me()]);
+    const before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
     if (info.ok) this.session.info = info.value; else this.error = t().error.offline;
+    // Signing in or out while this was on its way is newer than what it says.
+    if (this.session.profile !== before) { this.render(); return; }
+    if (me.ok && !me.value) this.session.profile = null;
     if (me.ok && me.value) { this.session.profile = me.value; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }

@@ -28,7 +28,7 @@ export const es: Texts = {
   dismount: 'Bajarte', pactWith: 'Pactar con {name}', acceptPact: 'Unirte a {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', vest: 'chaleco', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
   moveKeys: 'Moverte', aimKeys: 'Apuntar y disparar', abilityKeys: 'Habilidades', useKey: 'Coger, montar, comprar, pactar', patchKeys: 'Usar parches', uploadKey: 'Subir a la nube lo que llevas', mouse: 'Ratón',
 
-  deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso' }, deletedPlain: 'Te han borrado',
+  deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso' }, deletedPlain: 'Te han borrado', deletedByVest: 'Tu chaleco ha explotado', lostVest: 'Has traicionado a tu jefe. La explosión ha destruido todo lo que llevabas.',
   lostNothing: 'Apenas llevabas tokens, así que poco has perdido.', lostSome: 'Llevabas {n} tokens. La mitad ha caído al suelo y la otra mitad ha desaparecido.', again: 'Reiniciar', toMenu: 'Ir al menú',
   uploadedTitle: 'A salvo en la nube', uploadedSold: 'Incluye {n} por tu arma.', uploadedSaved: 'Ya tienes {n} guardados.', uploadedGuest: 'Crea una cuenta en los próximos {n} minutos y son tuyos.', uploadedPrivate: 'Las partidas privadas son por diversión, así que no se guardan.', keepThem: 'Quedármelos',
   inThisMatch: 'En esta partida', newDiscoveries: 'Has descubierto', survived: 'Has aguantado',
@@ -40,7 +40,7 @@ export const es: Texts = {
   },
   error: {
     version: 'Hay una versión nueva del juego. Recarga la página.', full: 'El servidor está lleno. Prueba dentro de un momento.', no_room: 'Esa partida ya no existe.', bad_join: 'El servidor no nos ha entendido. Recarga la página.', kicked: 'El servidor ha cerrado la conexión.', elsewhere: 'Estás jugando en otra pestaña.', offline: 'No se puede conectar con el servidor.',
-    bad_name: 'Usa de 3 a 16 letras, números, - o _.', bad_password: 'Usa al menos 8 caracteres.', name_taken: 'Ese nombre ya está cogido.', wrong: 'El nombre y la contraseña o el código no coinciden.', slow_down: 'Demasiados intentos. Espera unos minutos.', signup_closed: 'Este servidor no admite cuentas nuevas.', rooms_closed: 'Este servidor no tiene partidas privadas.', playing: 'Estás en una partida. Sal antes.', signed_out: 'Tu sesión ha caducado. Entra otra vez.',
+    bad_name: 'Usa de 3 a 16 letras, números, - o _.', bad_password: 'Usa al menos 8 caracteres.', name_taken: 'Ese nombre ya está cogido.', wrong: 'El nombre y la contraseña o el código no coinciden.', slow_down: 'Demasiados intentos. Espera unos minutos.', signup_closed: 'Este servidor no admite cuentas nuevas.', rooms_closed: 'Este servidor no tiene partidas privadas.', rooms_full: 'Hay demasiadas partidas privadas abiertas. Prueba dentro de un minuto.', playing: 'Estás en una partida. Sal antes.', signed_out: 'Tu sesión ha caducado. Entra otra vez.',
   },
   noGraphics: 'Tu navegador no puede mostrar gráficos 3D', noGraphicsText: 'Prueba con otro navegador o activa la aceleración por hardware.',
 

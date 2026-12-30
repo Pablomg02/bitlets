@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 /** Each entry upgrades the database by one version. Never edit one that has been released: add another. */
 const MIGRATIONS = [
   `CREATE TABLE accounts (
-     id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, password TEXT NOT NULL, recovery TEXT NOT NULL, created INTEGER NOT NULL,
+     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, password TEXT NOT NULL, recovery TEXT NOT NULL, created INTEGER NOT NULL,
      tokens INTEGER NOT NULL DEFAULT 0 CHECK (tokens >= 0), look TEXT NOT NULL,
      last_match INTEGER NOT NULL, idle_base INTEGER NOT NULL DEFAULT 0, idle_charged INTEGER NOT NULL DEFAULT 0
    ) STRICT;

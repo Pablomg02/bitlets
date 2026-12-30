@@ -27,7 +27,7 @@ export const en = {
   dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', vest: 'vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
   moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mouse: 'Mouse',
 
-  deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted',
+  deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',
   lostNothing: 'You carried next to nothing, so not much is lost.', lostSome: 'You carried {n} tokens. Half dropped and the other half is gone.', again: 'Reboot', toMenu: 'Back to menu',
   uploadedTitle: 'Safe in the cloud', uploadedSold: 'Includes {n} for your weapon.', uploadedSaved: 'You now have {n} saved.', uploadedGuest: 'Create an account in the next {n} minutes and they are yours.', uploadedPrivate: 'Private matches are for fun, so they are not saved.', keepThem: 'Keep them',
   inThisMatch: 'This match', newDiscoveries: 'Discovered', survived: 'Survived',
@@ -39,7 +39,7 @@ export const en = {
   },
   error: {
     version: 'There is a new version of the game. Reload the page.', full: 'The server is full. Try again in a moment.', no_room: 'That match no longer exists.', bad_join: 'The server did not understand us. Reload the page.', kicked: 'The server closed the connection.', elsewhere: 'You are playing in another tab.', offline: 'Cannot reach the server.',
-    bad_name: 'Use 3 to 16 letters, numbers, - or _.', bad_password: 'Use at least 8 characters.', name_taken: 'That name is taken.', wrong: 'The name and the password or code do not match.', slow_down: 'Too many tries. Wait a few minutes.', signup_closed: 'This server does not take new accounts.', rooms_closed: 'This server has no private matches.', playing: 'You are in a match. Leave it first.', signed_out: 'Your session has expired. Sign in again.',
+    bad_name: 'Use 3 to 16 letters, numbers, - or _.', bad_password: 'Use at least 8 characters.', name_taken: 'That name is taken.', wrong: 'The name and the password or code do not match.', slow_down: 'Too many tries. Wait a few minutes.', signup_closed: 'This server does not take new accounts.', rooms_closed: 'This server has no private matches.', rooms_full: 'Too many private matches are open. Try again in a minute.', playing: 'You are in a match. Leave it first.', signed_out: 'Your session has expired. Sign in again.',
   },
   noGraphics: 'Your browser cannot show 3D graphics', noGraphicsText: 'Try another browser, or turn on hardware acceleration.',
 

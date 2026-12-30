@@ -11,6 +11,8 @@ import { newToken, readable } from '../storage/passwords.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 import { Room, type Player, type RoomHost } from './room.ts';
 
+/** Private rooms one address may have open at once. */
+const ROOMS_PER_ADDRESS = 2;
 const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
 type Refused = Extract<ServerMessage, { t: 'error' }>['code'];
 type Join = Extract<ClientMessage, { t: 'join' }>;
@@ -26,6 +28,7 @@ export class Rooms implements RoomHost {
   private timer: NodeJS.Timeout;
   private last = performance.now();
   private debt = 0;
+  private closed = false;
   /** Average milliseconds of work per tick, for the health report. */
   load = 0;
 
@@ -52,10 +55,15 @@ export class Rooms implements RoomHost {
   }
 
   /* ---------- Rooms ---------- */
-  open(isPrivate: boolean): Room | null {
-    if (this.rooms.size >= this.config.maxRooms) return null;
+  open(isPrivate: boolean, owner = ''): Room | null {
+    const { maxRooms } = this.config; if (this.closed || this.rooms.size >= maxRooms) return null;
+    if (isPrivate) {
+      // Some room is always left for public matches, so nobody can close the server by opening private ones.
+      const all = [...this.rooms.values()].filter((r) => r.isPrivate), kept = maxRooms > 1 ? Math.max(1, Math.floor(maxRooms / 4)) : 0;
+      if (all.length >= maxRooms - kept || all.filter((r) => r.owner === owner).length >= ROOMS_PER_ADDRESS) return null;
+    }
     let code = readable(6); while (this.rooms.has(code)) code = readable(6);
-    const room = new Room(code, isPrivate, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry);
+    const room = new Room(code, isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry);
     this.rooms.set(code, room);
     return room;
   }
@@ -93,7 +101,7 @@ export class Rooms implements RoomHost {
   /* ---------- Connections ---------- */
   /** Checks what the player chose. Anything missing or not allowed falls back to the basics. */
   private spawnOptions(account: number | null, m: Pick<Join, 'weapon' | 'abilities' | 'look' | 'name'>): SpawnOptions {
-    const base = (BASE_WEAPONS as readonly string[]).includes(m.weapon), kept = account !== null && !base ? this.accounts.protectedWeapon(account, m.weapon) : undefined;
+    const base = (BASE_WEAPONS as readonly string[]).includes(m.weapon), kept = account !== null && !base && typeof m.weapon === 'string' ? this.accounts.protectedWeapon(account, m.weapon) : undefined;
     const [a, b] = Array.isArray(m.abilities) ? m.abilities : [], ok = (x: unknown): x is AbilityId => typeof x === 'string' && Object.hasOwn(ABILITIES, x);
     let name = account !== null ? this.accounts.nameOf(account)! : isName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
     if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
@@ -104,6 +112,8 @@ export class Rooms implements RoomHost {
   }
 
   connect(ws: WebSocket, req: IncomingMessage, address: string, account: number | null) {
+    // First of all: an error without a listener would take the whole server down.
+    ws.on('error', () => ws.terminate());
     const refuse = (code: Refused) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'error', code } satisfies ServerMessage)); ws.close(4000); };
     const open = this.connections.get(address) ?? 0;
     if (open >= this.config.maxPerAddress) { refuse('full'); return; }
@@ -118,11 +128,14 @@ export class Rooms implements RoomHost {
     };
     const join = (m: Join) => {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
+      // The account may have been deleted since the connection was opened.
+      if (account !== null && this.accounts.nameOf(account) === null) account = null;
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
       if (back) {
         chosen = m; seat = back; back.room.attach(back.player, ws);
-        // Another tab was looking at the final screen: start a new life here.
-        if (back.player.bit.gone) restart(back, m, m.entry);
+        const { bit, unseen } = back.player; if (!bit.gone) return;
+        // Either the life ended while nobody was connected, or another tab was looking at the final screen: then start a new one here.
+        if (unseen) { back.room.send(back.player, unseen); back.player.unseen = null; } else restart(back, m, m.entry);
         return;
       }
       const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);
@@ -132,25 +145,28 @@ export class Rooms implements RoomHost {
       seat = { room, player: room.join(ws, { account, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, { ...this.spawnOptions(account, m), tokens: paid }) };
     };
 
-    ws.on('message', (raw, binary) => {
-      const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
-      if (binary || --budget < 0) { if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return; }
-      let m: ClientMessage; try { m = JSON.parse(String(raw)); } catch { return; }
-      if (!m || typeof m !== 'object') return;
+    const receive = (m: ClientMessage) => {
       if (!seat) { if (m.t === 'join') { clearTimeout(deadline); join(m); } return; }
       const { room, player } = seat;
-      if (player.ws !== ws) return;
-      if (m.t === 'again') {
-        if (player.bit.gone && chosen) restart(seat, chosen, m.entry);
-      } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
+      // After leaving, being replaced by another tab or closing the server, this connection has no say.
+      if (player.ws !== ws || !room.players.has(player)) return;
+      if (m.t === 'again') { if (player.bit.gone && chosen) restart(seat, chosen, m.entry); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
+    };
+    ws.on('message', (raw, binary) => {
+      const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
+      if (this.closed) return;
+      if (binary || --budget < 0) { if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return; }
+      let m: unknown; try { m = JSON.parse(String(raw)); } catch { return; }
+      if (!m || typeof m !== 'object') return;
+      // A message nobody foresaw must only cost its sender the connection.
+      try { receive(m as ClientMessage); } catch (e) { console.error('Connection closed by a message:', e); refuse('kicked'); }
     });
     ws.on('close', () => {
       clearTimeout(deadline);
       const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
       if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws);
     });
-    ws.on('error', () => ws.terminate());
   }
 
-  close() { clearInterval(this.timer); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
+  close() { this.closed = true; clearInterval(this.timer); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
 }

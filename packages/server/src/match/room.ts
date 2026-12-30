@@ -21,6 +21,8 @@ export interface Player {
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
   known: Set<number>; resume: string; awaySince: number | null; endedAt: number | null;
+  /** The end of a life that nobody was connected to see. */
+  unseen: Extract<ServerMessage, { t: 'end' }> | null;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
@@ -36,6 +38,8 @@ export interface RoomHost {
 export class Room {
   readonly code: string;
   readonly isPrivate: boolean;
+  /** Where the request for a private room came from. */
+  readonly owner: string;
   readonly sim: Sim;
   readonly players = new Set<Player>();
   emptySince: number;
@@ -43,8 +47,8 @@ export class Room {
   private size: number;
   private ticks = 0;
 
-  constructor(code: string, isPrivate: boolean, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null) {
-    this.code = code; this.isPrivate = isPrivate; this.size = size; this.host = host; this.emptySince = Date.now();
+  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null) {
+    this.code = code; this.isPrivate = isPrivate; this.owner = owner; this.size = size; this.host = host; this.emptySince = Date.now();
     const t = isPrivate ? null : telemetry;
     this.sim = new Sim({
       seed,
@@ -53,7 +57,7 @@ export class Room {
         deleted: (b, by, lost) => {
           t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0);
           const pl = this.playerOf(b);
-          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by ? { bug: by.bug } : undefined);
+          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by?.kind === 'bug' ? { bug: by.bug } : by ? { vest: 1 } : undefined);
         },
         uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
         shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n) => t?.flow(s, n), sample: (b, z) => t?.sample(b, z),
@@ -70,7 +74,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
     this.players.add(p);
     this.welcome(p); this.discover(p);
     return p;
@@ -120,7 +124,7 @@ export class Room {
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'leave': this.drop(p); return;
-      case 'ping': this.send(p, { t: 'pong', n: Number(m.n) || 0 }); return;
+      case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;
     }
   }
 
@@ -129,7 +133,7 @@ export class Room {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0);
-    p.endedAt = null; p.discovered = []; p.queue = []; this.discover(p);
+    p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
   }
 
   private discover(p: Player) {
@@ -146,7 +150,8 @@ export class Room {
       bestWeapon: best && best[1].kills ? (best[0] as WeaponId) : null, discovered: p.discovered,
     };
     p.endedAt = Date.now();
-    this.send(p, { t: 'end', how, ...(by ? { by } : {}), summary, ...this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate) });
+    const end = { t: 'end' as const, how, ...(by ? { by } : {}), summary, ...this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate) };
+    if (p.ws) this.send(p, end); else p.unseen = end;
   }
 
   /* ---------- Time ---------- */

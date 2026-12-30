@@ -2,12 +2,14 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
 import { PROTOCOL, type ClientMessage, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
+import { networkOf } from '../src/http.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-'));
@@ -162,11 +164,61 @@ test('broken messages do not break the room', async () => {
   assert.ok(c.log.slice(last).some((m) => m.t === 's')); assert.ok(Number.isFinite(playerOf(w).p.bit.x)); c.ws.close();
 });
 
+test('no message can bring the server down', async () => {
+  const c = new Client(); await c.join(); c.ws.send('{"t":"ping","n":{"toString":1,"valueOf":1}}');
+  const a = await signUp(), d = new Client(a.cookie); await new Promise((ok) => d.ws.once('open', ok));
+  d.ws.send(JSON.stringify({ t: 'join', v: PROTOCOL, name: {}, look: 7, weapon: {}, abilities: 3, entry: [] })); await d.wait('welcome'); await d.wait('s', (m) => m.me?.weapon === 'pistol');
+  for (const name of ['\u0000', '\ud800', {}, 5]) assert.equal((await api('POST', '/api/login', { name, password: 'whatever else' })).status, 401);
+  // A frame that breaks the WebSocket protocol, right after being refused for having too many connections.
+  const small = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'small'), MAX_PER_ADDRESS: '1' }, dir)), first = new WebSocket(`ws://localhost:${small.port}/ws`); await new Promise((ok) => first.once('open', ok));
+  const raw = connect(small.port, 'localhost'); raw.on('error', () => {});
+  raw.write('GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'); await new Promise((ok) => raw.once('data', ok));
+  raw.write(Buffer.from([255, 255, 255, 255])); await new Promise((ok) => setTimeout(ok, 100));
+  assert.equal((await fetch(`http://localhost:${small.port}/healthz`)).status, 200); first.close(); raw.destroy(); await small.close(); c.ws.close(); d.ws.close();
+});
+
+test('one address cannot fill the server, lock others out or multiply over IPv6', async () => {
+  const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'other'), TRUST_PROXY: '1', MAX_ROOMS: '4' }, dir));
+  const from = async (ip: string, path: string, body: object) => (await fetch(`http://localhost:${other.port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) })).status;
+  assert.deepEqual([await from('1.1.1.1', '/api/rooms', {}), await from('1.1.1.1', '/api/rooms', {}), await from('1.1.1.1', '/api/rooms', {})], [200, 200, 503]);
+  assert.deepEqual([await from('2.2.2.2', '/api/rooms', {}), await from('3.3.3.3', '/api/rooms', {})], [200, 503], 'one is kept for public matches');
+  for (let i = 0; i < 6; i++) assert.equal(await from('4.4.4.4', '/api/signup', { name: 'x', password: 'correct horse' }), 400);
+  assert.equal(await from('4.4.4.4', '/api/signup', { name: 'owner', password: 'correct horse' }), 200, 'mistakes do not use up the sign-ups');
+  for (let i = 0; i < 12; i++) await from('5.5.5.5', '/api/login', { name: 'owner', password: 'guess number' });
+  assert.equal(await from('5.5.5.5', '/api/login', { name: 'owner', password: 'correct horse' }), 429); assert.equal(await from('4.4.4.4', '/api/login', { name: 'owner', password: 'correct horse' }), 200);
+  await other.close();
+  assert.equal(networkOf('2001:db8:1:2::1'), networkOf('2001:0db8:0001:0002:ffff:1:2:3')); assert.notEqual(networkOf('2001:db8:1:2::1'), networkOf('2001:db8:1:3::1')); assert.equal(networkOf('::ffff:10.0.0.1'), '10.0.0.1'); assert.equal(networkOf('::1'), '0:0:0:0::/64');
+});
+
+test('deleting an account never leaves someone else paying for it', async () => {
+  const a = await signUp(), c = new Client(a.cookie); await new Promise((ok) => c.ws.once('open', ok));
+  const gone = api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie); c.send({ t: 'join', v: PROTOCOL, name: 'late', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 });
+  await c.wait('welcome'); assert.equal((await gone).status, 409); c.send({ t: 'leave' }); await c.closed;
+  const id = server.accounts.session(a.cookie.split('=')[1]!)!, d = new Client(a.cookie); await new Promise((ok) => d.ws.once('open', ok));
+  assert.equal((await api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie)).status, 200); assert.ok(server.accounts.session((await signUp()).cookie.split('=')[1]!)! > id, 'numbers are not reused');
+  d.send({ t: 'join', v: PROTOCOL, name: 'ghost', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 }); assert.equal((await d.wait('welcome')).guest, true); d.ws.close();
+});
+
+test('a haul that arrives while the connection is down is not lost', async () => {
+  const c = new Client(), w = await c.join(), { bit } = calm(w); bit.tokens = 90; c.send({ t: 'upload' }); await c.wait('s', (m) => !!m.me?.upload);
+  c.ws.terminate(); await c.closed; await new Promise((ok) => setTimeout(ok, 40)); bit.upload!.done = 99; await new Promise((ok) => setTimeout(ok, 60)); assert.equal(bit.gone, true);
+  const back = new Client(); await back.join({ resume: w.resume }); const end = await back.wait('end'); assert.equal(end.summary.tokens, 90);
+  assert.equal((await signUp({ claim: end.claim })).body.profile.tokens, 90); back.ws.close();
+});
+
+test('nothing counts after leaving', async () => {
+  const a = await signUp(), id = server.accounts.session(a.cookie.split('=')[1]!)!; server.accounts.refund(id, 600);
+  const c = new Client(a.cookie), w = await c.join(), { room } = calm(w); c.send({ t: 'leave' }); for (let i = 0; i < 5; i++) c.send({ t: 'again', entry: 500 }); await c.closed;
+  assert.equal(server.accounts.profile(id)!.tokens, 600); assert.ok(![...room.players].some((p) => p.account === id));
+});
+
 test('idle compute is charged once, however often the profile is read', async () => {
   const { Accounts } = await import('../src/storage/accounts.ts'), { openDatabase } = await import('../src/storage/database.ts');
   let now = 0; const DAY = 86_400_000, acc = new Accounts(openDatabase(':memory:'), () => now), r = await acc.signUp('saver', 'correct horse', {}); assert.ok(typeof r === 'object');
   acc.refund(r.id, 11_000); now = 3 * DAY;
   assert.equal(acc.profile(r.id)!.idle, 199); assert.equal(acc.profile(r.id)!.idle, 0); assert.equal(acc.profile(r.id)!.tokens, 10_801);
+  const v = await acc.signUp('careless', 'correct horse', {}); assert.ok(typeof v === 'object'); acc.refund(v.id, 11_000); const start = now; now += 30 * DAY;
+  acc.record(v.id, { life: { seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'left', tokens: 0 }); assert.equal(acc.profile(v.id)!.tokens, 8_472, 'playing without looking at the profile does not skip it'); now = start;
   now = 900 * DAY; assert.equal(acc.profile(r.id)!.tokens, 8_000, 'never more than 30% of what is over 1000');
   assert.ok(acc.bring(r.id, 500)); assert.equal(acc.profile(r.id)!.tokens, 7_500);
 });

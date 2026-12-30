@@ -22,7 +22,7 @@ const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), st
 
 function start() {
   const view = new GameView(picture, 2720, 5000), studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog();
-  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, debt = 0, last = performance.now() / 1000;
+  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, debt = 0, last = performance.now() / 1000;
 
   const act = (a: Action) => {
     if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
@@ -45,7 +45,12 @@ function start() {
     });
   }
   function receive(m: ServerMessage) {
-    if (m.t === 'welcome') { const back = !!match; match = new Match(m.id, true); attract = null; debt = 0; if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release(); }
+    if (m.t === 'welcome') {
+      // The session may have ended in another tab: the server knows better.
+      if (m.guest) menu.session.profile = null;
+      isPrivate = m.private;
+      const back = !!match; match = new Match(m.id, true); attract = null; debt = 0; if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
+    }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
     if (m.t === 'notice') hud.notice(m);
     if (m.t === 'end') ended(m);
@@ -55,7 +60,7 @@ function start() {
     dialog.ended(m, {
       studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
-      keep: profile ? null : (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
+      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
     });
   }
   function toMenu(error = '') {

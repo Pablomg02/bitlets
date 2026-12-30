@@ -104,11 +104,11 @@ export type ServerMessage =
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; fx: FxEvent[];
-      /** Richest bits, as [id, name, tokens, x, y], and the player's own rank. Sent twice a second. */
+      /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while cloaked), and the player's own rank. Sent twice a second. */
       top?: [number, string, number, number, number][]; rank?: number;
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
-  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId }; saved: boolean; balance: number | null; summary: MatchSummary;
+  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId; vest?: 1 }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** For guests who upload: signing up with it within CLAIM_MINUTES keeps the haul. */
       claim?: string }
   | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' }
