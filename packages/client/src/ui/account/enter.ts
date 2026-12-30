@@ -56,7 +56,7 @@ export function recover(a: AccountForms): HTMLElement[] {
   return form(a, {
     title: y.recoverTitle, fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : [])], button: y.changePassword,
     submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, codeOf(a)), (r) => {
-      // The name may have changed since the player last saw it, and an earlier code turns two-step verification off.
+      // The name may be another by now, unless an earlier code has brought the old one back. That also turns two-step verification off.
       const { name, twoFactor } = r.profile, renamed = name.toLowerCase() !== v.name.trim().toLowerCase();
       a.entered(r, 'home', [y.passwordChanged, renamed ? fill(y.nowCalled, { name }) : '', twoFactor ? '' : y.twoIsOff].filter(Boolean).join(' '));
     }),

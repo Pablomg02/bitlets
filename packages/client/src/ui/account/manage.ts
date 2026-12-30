@@ -50,10 +50,11 @@ export function password(a: AccountForms): HTMLElement[] {
 
 export function recovery(a: AccountForms): HTMLElement[] {
   const x = t().account, alarm = warned(a), p = a.session.profile!;
-  // With only the password as proof, the code of today is kept for a while in case this is not its owner. One is enough: a second change keeps none.
-  const stays = !alarm && !p.twoFactor && !p.previousRecoveryUntil;
+  // With only the password as proof, the code of today is kept for a while in case this is not its owner. Within a week of turning two-step verification on
+  // it may be kept too: the answer says so, with the date.
+  const fate = alarm ? `${x.recoveryKnown} ${x.renewText}` : !p.twoFactor ? x.renewStays : p.previousRecoveryUntil ? '' : x.renewText;
   return form(a, {
-    title: x.renewTitle, text: alarm ? `${x.recoveryKnown} ${x.renewText}` : stays ? x.renewStays : x.renewText, fields: proof(a), button: x.renewDo,
+    title: x.renewTitle, text: fate, fields: proof(a), button: x.renewDo,
     submit: () => void a.run(() => api.newRecovery(a.typed.password, codeOf(a)), (r) => {
       const note = r.previousUntil ? fill(x.keepBoth, { date: date(r.previousUntil) }) : '';
       if (warned(a)) a.showRecovery(r.recovery, 'password', '', note); else a.showRecovery(r.recovery, 'home', alarm ? secured(a) : '', note);

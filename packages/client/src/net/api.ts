@@ -11,7 +11,7 @@ export interface Profile {
   /** Someone knew both the password and the recovery code. It stays until the owner answers or replaces the two. */
   notice: { kind: 'end_requested' | 'ended'; at: number } | null;
   /**
-   * Until when the recovery code from before the latest changes works, or null. It undoes what someone did with only the password, two-step verification
+   * Until when some recovery code from before the latest changes works, or null. It undoes what someone did with only the password, two-step verification
    * included. It may be the same as the present one, if what changed was the second step.
    */
   previousRecoveryUntil: number | null;
