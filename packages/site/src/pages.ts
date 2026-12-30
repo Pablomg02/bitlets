@@ -56,7 +56,7 @@ function landing(l: Language, viewer: boolean): Page {
 <link rel="preload" as="image" href="${asset('landing/d0.webp')}" media="(min-width:861px)"><link rel="preload" as="image" href="${asset('landing/m0.webp')}" media="(max-width:860px)"><script type="module" src="${asset('landing/page.js')}"></script></head><body>
 <a class="skip" href="#story">${site.skip}</a>
 <div id="back" aria-hidden="true" data-pictures="${asset('landing/')}" data-play="${attribute(x.play)}" data-pause="${attribute(x.pause)}"><canvas></canvas><picture><source media="(max-width:860px)" srcset="${asset('landing/m0.webp')}"><img class="on" src="${asset('landing/d0.webp')}" alt="" fetchpriority="high"></picture></div>
-<header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">Bitlets</a>${guide}${developers}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
+<header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">Bitlets</a>${guide}${developers.replace('<a ', '<a class="roomy" ')}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
 <main><section id="top"><div><h1>Bitlets</h1><p>${x.line}</p>${play}<small><span>${x.free}</span><span>${x.keyboard}</span></small></div></section>
 ${sections(x, p, { source: REPOSITORY, docs: link(folder(l, 'developers')) })}</main>
 <footer><p class="brand">Bitlets</p>${play}<nav aria-label="${site.guide}, ${site.developers}, GitHub">${guide}${developers}${source}</nav><small>${site.licence}</small></footer>
