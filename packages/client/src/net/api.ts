@@ -10,6 +10,8 @@ export interface Profile {
   twoFactorEnds: number | null;
   /** Someone knew both the password and the recovery code. It stays until the owner answers or replaces the two. */
   notice: { kind: 'end_requested' | 'ended'; at: number } | null;
+  /** Until when the recovery code from before the last change still works, or null. */
+  previousRecoveryUntil: number | null;
   /** When the name may change again. Null if it may change now. */
   nameChange: number | null;
 }
@@ -50,7 +52,7 @@ export const api = {
   // In all of these, `code` is only needed when two-step verification is on.
   rename: (name: string, password: string, code?: string) => call<{ profile: Profile }>('PUT', '/api/me/name', { name, password, code }),
   changePassword: (password: string, next: string, code?: string) => call<object>('PUT', '/api/me/password', { password, next, code }),
-  newRecovery: (password: string, code?: string) => call<{ recovery: string }>('POST', '/api/me/recovery', { password, code }),
+  newRecovery: (password: string, code?: string) => call<{ recovery: string; previousUntil: number | null }>('POST', '/api/me/recovery', { password, code }),
   startTwoStep: (password: string, code?: string) => call<{ secret: string; uri: string }>('POST', '/api/me/2fa', { password, code }),
   finishTwoStep: (code: string) => call<{ backup: string[] }>('PUT', '/api/me/2fa', { code }),
   stopTwoStep: (password: string, code?: string) => call<object>('DELETE', '/api/me/2fa', { password, code }),
