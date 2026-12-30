@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pages } from '../src/pages.ts';
+import { SAID, type Said } from '../src/privacy/index.ts';
+import { LANGUAGES, PLAY, folder } from '../src/site.ts';
+
+const root = join(import.meta.dirname, '../../..'), read = (file: string) => readFileSync(join(root, file), 'utf8');
+const notice = (l: (typeof LANGUAGES)[number], said: Said = {}) => pages(false, said).find((p) => p.path === folder(l, 'privacy'))!.html;
+const ALL: Said = { OPERATOR_NAME: 'Marina <Ejemplo>', OPERATOR_CONTACT: 'hello@example.com', HOSTING_PROVIDER: 'Example Hosting', SERVER_COUNTRY: 'DE', LOG_DAYS: '0' };
+
+test('the notice names who runs the website, and says so when it does not know', () => {
+  for (const l of LANGUAGES) {
+    const html = notice(l, ALL); for (const part of ['<strong>Marina &lt;Ejemplo&gt;</strong>', 'href="mailto:hello@example.com"', 'Example Hosting', l === 'es' ? 'Alemania' : 'Germany']) assert.ok(html.includes(part), `${l}: ${part}`);
+    const law = l === 'es' ? 'La ley le pide las dos cosas' : 'The law asks for both'; assert.ok(!html.includes(law)); assert.ok(notice(l).includes(law)); assert.ok(notice(l, { ...ALL, OPERATOR_CONTACT: '' }).includes(law));
+    assert.match(notice(l, { ...ALL, SERVER_COUNTRY: 'US' }), /Espacio Económico Europeo|European Economic Area/); assert.doesNotMatch(html, /Espacio Económico Europeo|European Economic Area/);
+  }
+});
+
+test('it only says that addresses are not written down when that is what the host has said', () => {
+  for (const l of LANGUAGES) { const none = l === 'es' ? 'no la apunta' : 'does not write it down'; assert.ok(notice(l, ALL).includes(none)); for (const LOG_DAYS of ['', '30']) assert.ok(!notice(l, { ...ALL, LOG_DAYS }).includes(none), LOG_DAYS); assert.match(notice(l, { ...ALL, LOG_DAYS: '30' }), /<strong>30 (días|days)<\/strong>/); }
+});
+
+test('every page links to it, and it links to the one of the game', () => {
+  for (const { path, html } of pages()) assert.match(html, /<footer>.*href="[^"]*privacy\/"|<footer>.*href="\.\/" aria-current/s, path);
+  for (const l of LANGUAGES) assert.ok(notice(l).includes(`href="${PLAY}legal/privacy?lang=${l}"`));
+});
+
+test('what it says is true: nothing is stored in the browser, asked of others or written down by the proxy', () => {
+  const out = mkdtempSync(join(tmpdir(), 'bitlets-site-'));
+  try {
+    execFileSync(process.execPath, ['--import', 'tsx', join(import.meta.dirname, '../build.ts'), `--out=${out}`], { stdio: 'ignore' });
+    const files = readdirSync(out, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(html|js|css)$/.test(f)); assert.ok(files.some((f) => f.includes('live-')));
+    for (const f of files) {
+      const text = readFileSync(join(out, f), 'utf8');
+      if (f.endsWith('.html')) { assert.doesNotMatch(text, /<(form|input|iframe)\b|\bsrc(set)?="https?:|<link rel="(stylesheet|preload|icon)" href="https?:/, f); continue; }
+      assert.doesNotMatch(text, /localStorage|sessionStorage|indexedDB|cookieStore|document\.cookie|sendBeacon|serviceWorker|caches\.open|new WebSocket|XMLHttpRequest|@import|url\(["']?https?:/, f);
+    }
+  } finally { rmSync(out, { recursive: true, force: true }); }
+  const site = read('packages/site/deploy/site.caddy'), proxy = read('deploy/Caddyfile');
+  assert.match(site, /Content-Security-Policy "default-src 'self';(?![^"]*https?:)/); assert.doesNotMatch(site, /^\s*log\b|set-cookie/im);
+  for (const field of ['request>remote_ip', 'request>client_ip', 'request>headers', 'remote_ip', 'remote_addr', 'user_agent']) assert.ok(proxy.includes(`\t${field} delete`), field);
+});
+
+test('the image takes the same settings as the game', () => {
+  const image = read('packages/site/deploy/Containerfile'), game = read('deploy/bitlets.env');
+  for (const name of SAID) { assert.ok(image.includes(`ARG ${name}\n`), name); assert.ok(game.includes(`\n${name}=`), name); }
+  assert.match(game, /^LOG_DAYS=0$/m);
+});
