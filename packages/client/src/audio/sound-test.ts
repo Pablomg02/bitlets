@@ -1,7 +1,9 @@
 /** The page behind sound-test.html. Every button sends what the server would send, so it tests the same path as the game. */
 import { type FxEvent, WEAPONS } from '@bitlets/shared';
-import { renderSound } from './engine.ts';
 import { type UiSound, createAudio } from './index.ts';
+import type { MusicPlace } from './music.ts';
+import { renderSound } from './render.ts';
+import { type SongName, songFor } from './song.ts';
 import type { SoundName } from './sounds.ts';
 
 const audio = createAudio();
@@ -117,8 +119,21 @@ next();
 
 const slider = (id: string, run: (v: number) => string) => { const input = $<HTMLInputElement>(id), show = $(`${id}-value`); input.oninput = () => { show.textContent = run(+input.value); }; show.textContent = run(+input.value); };
 slider('volume', (v) => { audio.setVolume(v / 100); return `${v}%`; });
+slider('music', (v) => { audio.setMusicVolume(v / 100); return `${v}%`; });
 slider('distance', (v) => { distance = v * 40; return `${v} m`; });
 slider('pan', (v) => { pan = v / 100; return v ? `${Math.abs(v)}% ${v < 0 ? 'left' : 'right'}` : 'centre'; });
 for (const gesture of ['pointerdown', 'pointerup', 'keydown']) addEventListener(gesture, () => audio.unlock(), true);
 $('fight').onclick = fight;
 $('crowd').onclick = crowd;
+
+let place: MusicPlace = 'off', song: SongName = songFor(new Date());
+/** One button of each group is down at a time, and any of them starts the song. */
+function tune(nextPlace: MusicPlace, nextSong: SongName) {
+  place = nextPlace; song = nextSong;
+  audio.music(place, song);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-song]')) b.setAttribute('aria-pressed', String(b.dataset.song === song));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-place]')) b.setAttribute('aria-pressed', String(b.dataset.place === place));
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-song]')) b.onclick = () => tune(place === 'off' ? 'menu' : place, b.dataset.song as SongName);
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-place]')) b.onclick = () => tune(b.dataset.place as MusicPlace, song);
+tune('off', song);

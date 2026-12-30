@@ -1,10 +1,6 @@
-import { RECIPES } from './recipes.ts';
-import { type SoundName, LEVELS, SOUND_NAMES, takesOf } from './sounds.ts';
-import { Synth, finish } from './synth.ts';
-import type { Rendered } from './worker.ts';
+import type { Bank } from './bank.ts';
+import { type SoundName, takesOf } from './sounds.ts';
 
-/** Sounds are computed once at this rate; the browser adapts them to the device. */
-const RATE = 48000;
 /** More than this many sounds at once is mud, not detail. */
 const MAX_VOICES = 32;
 /** Starts of the same sound within CROWD_SECONDS. The ear cannot count beyond this. */
@@ -25,25 +21,15 @@ interface Voice { name: SoundName; at: number; source: AudioBufferSourceNode; ou
 export const gainAt = (distance: number) => 1 / (1 + (Math.max(0, distance) / 380) ** 1.6);
 export const cutoffAt = (distance: number) => 500 + 19500 * Math.exp(-Math.max(0, distance) / 420);
 
-/** Computes one take of a sound, levelled and ready to play. */
-export const renderSound = (name: SoundName, take: number, rate: number) =>
-  finish(RECIPES[name](new Synth(rate, SOUND_NAMES.indexOf(name) * 20 + take + 1), take), rate, LEVELS[name]);
-
 /** Plays sounds by name. There is no audio context, and so no sound, until `unlock` is called from a user gesture. */
-export function createEngine() {
+export function createEngine(bank: Bank, woken: () => void) {
   let ctx: AudioContext | null = null, bus: GainNode, master: GainNode, volume = 0.8, waking = false, wokenAt = -Infinity;
-  const samples = new Map<string, Float32Array<ArrayBuffer>>(), buffers = new Map<string, AudioBuffer>(), voices = new Set<Voice>();
-
-  // Starts with the page, so everything is ready long before a match.
-  let worker: Worker | null = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }: MessageEvent<Rendered>) => { samples.set(data.name + data.take, data.samples); };
-  // Without a worker each sound is computed the first time it is needed.
-  worker.onerror = () => { worker = null; };
-  worker.postMessage(RATE);
+  const voices = new Set<Voice>();
 
   function unlock() {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: 'interactive' });
+      ctx.addEventListener('statechange', woken);
       bus = ctx.createGain(); bus.gain.value = 0.8;
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -12; limiter.knee.value = 8; limiter.ratio.value = 14; limiter.attack.value = 0.002; limiter.release.value = 0.14;
@@ -60,24 +46,12 @@ export function createEngine() {
     ctx.resume().then(() => { waking = false; }, () => { wokenAt = -Infinity; });
   }
 
-  /** Null while the worker is still on its way to it. */
-  function bufferOf(name: SoundName, take: number): AudioBuffer | null {
-    const key = name + take, ready = buffers.get(key);
-    if (ready) return ready;
-    const x = samples.get(key) ?? (worker ? null : renderSound(name, take, RATE));
-    if (!x) return null;
-    const buffer = ctx!.createBuffer(1, x.length, RATE);
-    buffer.copyToChannel(x, 0);
-    buffers.set(key, buffer); samples.delete(key);
-    return buffer;
-  }
-
   function play(name: SoundName, { distance = 0, pan = 0, gain: level = 1, take }: PlayOptions = {}) {
     // While the context is suspended its clock stands still, and everything asked for would burst out at once when it wakes up.
     if (!ctx || (ctx.state !== 'running' && performance.now() - wokenAt > 500)) return;
     const now = ctx.currentTime, gain = level * gainAt(distance), crowd = [...voices].filter((v) => v.name === name && now - v.at < CROWD_SECONDS);
     if (gain < 0.02) return;
-    const buffer = bufferOf(name, take ?? Math.floor(Math.random() * takesOf(name)));
+    const buffer = bank.get(ctx, name + (take ?? Math.floor(Math.random() * takesOf(name))));
     if (!buffer) return;
     // When there is no room, the quietest one leaves: a distant brawl must never hide what happens to you.
     const crowded = crowd.length >= MAX_CROWD;
@@ -111,6 +85,8 @@ export function createEngine() {
 
   return {
     unlock, play,
+    /** Where the music joins in: past the limiter, so that neither pushes the other down. Null before the first `unlock`. */
+    output: () => (ctx ? { ctx, out: master } : null),
     setVolume(v: number) { volume = Math.min(1, Math.max(0, v)); if (ctx) master.gain.setTargetAtTime(volume ** 2, ctx.currentTime, 0.015); },
   };
 }

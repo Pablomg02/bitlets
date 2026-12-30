@@ -1,5 +1,8 @@
 import type { FxEvent } from '@bitlets/shared';
+import { createBank } from './bank.ts';
 import { createEngine } from './engine.ts';
+import { type MusicPlace, createMusic } from './music.ts';
+import { type SongName, songFor } from './song.ts';
 import { COIN_STEPS } from './sounds.ts';
 
 export type UiSound = 'coin' | 'buy' | 'take' | 'denied' | 'upload' | 'deleted';
@@ -12,8 +15,12 @@ export interface Audio {
   /** `distance` in world units from the listener; `pan` from -1, left, to 1, right. */
   play(fx: FxEvent, distance: number, pan: number): void;
   ui(name: UiSound): void;
-  /** From 0 to 1. */
+  /** Everything, music included. From 0 to 1. */
   setVolume(v: number): void;
+  /** The song: at normal volume in the menu and behind the fight in a match. Without `song`, the date decides. It may be called before `unlock`. */
+  music(where: MusicPlace, song?: SongName): void;
+  /** Only the music. From 0 to 1. */
+  setMusicVolume(v: number): void;
 }
 
 /** Seconds without a token before the pitch starts again from the bottom. */
@@ -28,7 +35,7 @@ const SHOCKWAVE = 125;
 const GOOSE_WARNING = 100;
 
 export function createAudio(): Audio {
-  const engine = createEngine(), last = new Map<string, number>();
+  const bank = createBank(), engine = createEngine(bank, () => song.woken()), song = createMusic(bank, engine.output), last = new Map<string, number>();
   let streak = 0, lastCoin = -Infinity, cloaks: { x: number; y: number; at: number }[] = [];
 
   /** False when the same thing happened less than `seconds` ago. A trail that keeps coming, even late, stays one sound. */
@@ -51,6 +58,8 @@ export function createAudio(): Audio {
   return {
     unlock: engine.unlock,
     setVolume: engine.setVolume,
+    setMusicVolume: song.setVolume,
+    music: (where, which = songFor(new Date())) => song.play(where, which),
     play(fx, distance, pan) {
       const at = { distance, pan };
       switch (fx.k) {
