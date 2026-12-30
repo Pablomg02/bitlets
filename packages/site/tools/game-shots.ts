@@ -33,7 +33,7 @@ async function shoot(language: 'en' | 'es') {
   const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
   const { room, b } = player(), sim = room.sim, machine = sim.world.machines.find((m) => m.kind === 'hardware' && m.x > 8000)!;
   const stage = () => { sim.bugs = sim.bugs.filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 1200); for (const o of sim.bits) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 1200) { o.x += 3000; if (o.x > 11000) o.x = 1500; } };
-  Object.assign(b, { x: machine.x - 160, y: machine.y + 210, a: 0.3, tokens: 340, hp: 72, shield: 0, patches: ['patch', 'overclock'], weapon: { id: 'shotgun', skin: 'stock' } }); stage(); sim.loot = []; sim.day = 0.1;
+  Object.assign(b, { x: machine.x - 160, y: machine.y + 210, a: 0.3, tokens: 340, hp: 72, shield: 0, patches: ['patch', 'overclock'], }); b.weapon = b.found = { id: 'shotgun', skin: 'stock' }; b.ammo.shotgun = 10; stage(); sim.loot = []; sim.day = 0.1;
   await page.mouse.move(820, 330); await page.waitForTimeout(6200);
   // Something to look at: two leaks, some tokens on the ground and another bit.
   const leaks = sim.bugs.filter((q) => q.type === 'leak').slice(0, 2), other = sim.bits.find((o) => o.bot)!; stage(); sim.bugs = [...sim.bugs.filter((q) => !leaks.includes(q)), ...leaks];

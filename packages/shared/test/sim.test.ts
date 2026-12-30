@@ -90,7 +90,7 @@ test('a protected weapon is never dropped', () => {
 
 test('every weapon fires at the rate its data says', () => {
   for (const id of ['pistol', 'shotgun', 'rifle', 'raygun', 'knife'] as const) {
-    let shots = 0; const { sim, a, b } = duel({ shot: () => { shots++; } }); sim.remove(b); a.weapon = { id, skin: 'stock' }; a.firing = true; run(sim, 30);
+    let shots = 0; const { sim, a, b } = duel({ shot: () => { shots++; } }); sim.remove(b); a.weapon = { id, skin: 'stock' }; a.firing = true; run(sim, 30, () => { delete a.weapon.loaded; });
     assert.ok(Math.abs(shots - 30 / WEAPONS[id].cooldown) <= 1.01, `${id}: ${shots} shots instead of ${30 / WEAPONS[id].cooldown}`);
   }
 });

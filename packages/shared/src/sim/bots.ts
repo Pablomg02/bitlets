@@ -1,11 +1,13 @@
-import { ABILITIES, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { priceOf } from '../economy.ts';
+import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, bugCost, edge, escape, facing, gap, hidden, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
+import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
 const NAMES = [
@@ -44,6 +46,7 @@ export function think(sim: Sim, b: Bit, brain: Brain, dt: number) {
 /* ---------- What to do ---------- */
 function plan(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain, boss = b.boss, before = brain.target;
+  handle(sim, b, !brain.target);
   if (brain.foeFor <= 0 || (brain.foe && (brain.foe.gone || hidden(brain.foe) || gap(b, brain.foe) > Math.max(700, skill.sight)))) brain.foe = null;
   brain.alert = rng.chance(skill.dodge); brain.detour = null;
   // Tempting: a rich boss who is about to fall.
@@ -71,11 +74,12 @@ const dangers = (sim: Sim, b: Bit, first: Foe): Foe[] => [first, ...sim.bitsNear
 
 /** What gives the most tokens for the time and the risk that it takes. */
 function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
-  const { skill } = brain, speed = speedOf(b) * 0.75, blind = 1 - skill.judgement, reach = WEAPONS[b.weapon.id].range * 0.8, mine = 18 + b.tokens;
+  const { skill } = brain, speed = speedOf(b) * 0.75, blind = 1 - skill.judgement, reach = inHands(b).range * 0.8, armed = isArmed(b, b.weapon), mine = 18 + b.tokens;
   let best: Foe | null = null, most = 0;
   const consider = (o: Foe, v: number) => { if (o === brain.target) v *= 1.4; if (v > most && sim.world.sees(b, o)) { most = v; best = o; } };
   for (const o of sim.bitsNear(b.x, b.y, skill.sight)) {
-    if (o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0) continue;
+    // Without bullets it only looks for more, and leaks have them.
+    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0) continue;
     const e = lerp(edge(b, o), b.hp > 60 ? 1.2 : 0.6, blind * 0.7), win = oddsOf(e), eager = 0.5 + brain.temper;
     // Peaceful ones only fight when it is easy or worth a lot.
     if (win < BOT_CALM.sure - brain.temper * BOT_CALM.temper - Math.min(BOT_CALM.rich, o.tokens / 1200)) continue;
@@ -84,7 +88,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   const near = sim.bugsNear(b.x, b.y, skill.sight * 1.2);
   for (const m of near) {
     // The helpers of other bits are worth nothing.
-    if (m.owner) continue;
+    if (m.owner || (!armed && m.type !== 'leak')) continue;
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
@@ -97,6 +101,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
 /** Whether it is better to run. Whoever judges badly only looks at its own health. */
 function losing(sim: Sim, b: Bit, brain: Brain, t: Foe): boolean {
   const { judgement } = brain.skill;
+  if (!isArmed(b, b.weapon) && (t.kind === 'bit' || t.type !== 'leak')) return true;
   if (t.kind === 'bug') return b.hp < (t.r > 30 ? 45 : 22);
   const blade = WEAPONS[t.weapon.id].kind === 'melee';
   // Against a blade, shooting while stepping back is already the best way out.
@@ -164,7 +169,6 @@ function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
 }
 
 /* ---------- When nobody is around ---------- */
-const tierOf = (w: WeaponId) => WEAPONS[w].tier;
 /** The abilities it prefers, by how many duels each one wins in the tournament. */
 const TASTE: Record<'melee' | 'other', AbilityId[]> = {
   melee: ['shield', 'cloak', 'hook', 'blink', 'dash', 'blades', 'repair', 'helper', 'meteors', 'pulse'],
@@ -173,7 +177,8 @@ const TASTE: Record<'melee' | 'other', AbilityId[]> = {
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
   if (l.kind === 'patch') return b.patches.length < MAX_PATCHES;
-  if (l.kind === 'weapon') return tierOf(l.weapon.id) > tierOf(b.weapon.id);
+  if (l.kind === 'weapon') return WEAPONS[l.weapon.id].tier > tierOf(b);
+  if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;
   const taste = TASTE[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other'];
   return brain.skill.judgement > 0.5 && b.abilities[0] !== l.ability && taste.indexOf(l.ability) < taste.indexOf(b.abilities[1]);
 }
@@ -190,7 +195,7 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
 
 function errands(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain;
-  let l: Loot | null = null, near = 200 + skill.sight * 0.4;
+  let l: Loot | null = null, near = (200 + skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2);
   for (const o of sim.loot) { const d = gap(b, o); if (d < near && worth(b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
   shop(sim, b, brain); if (brain.detour) return;
@@ -207,9 +212,13 @@ function roam(sim: Sim, b: Bit, brain: Brain) {
 /** What it would buy with what it carries, the most useful first. */
 function wish(b: Bit, brain: Brain): ItemId | null {
   const { stock } = brain.skill, spare = b.tokens - stock * PATCHES.patch.price * 0.5;
+  const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= AMMO[kind].price, best = foundOf(b) ?? b.base;
+  // Nothing is as useful as being able to shoot.
+  if (short && !isArmed(b, best)) return 'ammo';
   if (stock > 1 && !b.vest && b.tokens >= priceOf('vest')!) return 'vest';
   if (b.tokens >= PATCHES.patch.price && b.patches.length < stock) return 'patch';
-  const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => tierOf(w) > tierOf(b.weapon.id) && spare >= priceOf(w)! * 1.1); if (gun) return gun;
+  const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1); if (gun) return gun;
+  if (short) return 'ammo';
   return !b.vest && spare > priceOf('vest')! * 1.6 ? 'vest' : null;
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {
@@ -218,7 +227,10 @@ function shop(sim: Sim, b: Bit, brain: Brain) {
   if (boss && boss.calm < 4) return;
   const kind = want in PATCHES ? 'patches' : 'hardware'; let best = kind === 'patches' ? 1500 : 2600;
   for (const m of sim.world.machines) if (m.kind === kind && !(boss && gap(boss, m) > 400)) { const d = gap(b, m); if (d < best) { best = d; brain.detour = [m.x, m.y + 44]; } }
-  if (brain.detour && best < 95) sim.buy(b, want);
+  if (!brain.detour || best >= 95) return;
+  // The machine sells bullets for the weapon in its hands.
+  if (want === 'ammo' && classFor(b) !== needs(b)) sim.swap(b);
+  sim.buy(b, want);
 }
 
 /* ---------- Doing it ---------- */
@@ -230,7 +242,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   // The hand is never still, and it corrects itself little by little.
   brain.slip += -brain.slip * dt * 3 + skill.aim * Math.sqrt(6 * dt) * (rng.next() + rng.next() + rng.next() - 1.5) * 2;
   if (t) {
-    const k = Math.min(1, dt / skill.react), w: Weapon = WEAPONS[b.weapon.id], melee = w.kind === 'melee', d = gap(b, t), at = facing(b, t), blade = t.kind === 'bit' && WEAPONS[t.weapon.id].kind === 'melee';
+    const k = Math.min(1, dt / skill.react), w = inHands(b), melee = w.kind === 'melee', d = gap(b, t), at = facing(b, t), blade = t.kind === 'bit' && WEAPONS[t.weapon.id].kind === 'melee';
     brain.seenX = brain.watched ? lerp(brain.seenX, t.vx, k) : 0; brain.seenY = brain.watched ? lerp(brain.seenY, t.vy, k) : 0; brain.watched += dt;
     const flight = w.speed ? (d / w.speed) * skill.lead : 0, aim = Math.atan2(t.y + brain.seenY * flight - b.y, t.x + brain.seenX * flight - b.x) + brain.slip;
     if (brain.trick) {
@@ -265,7 +277,9 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
 }
 
 function distanceTo(b: Bit, t: Foe): number {
-  const w: Weapon = WEAPONS[b.weapon.id];
+  const w = inHands(b);
+  // Reloading is the moment to be further away.
+  if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
   if (t.kind === 'bit') return Math.min(bestDistance(b.weapon.id, t.weapon.id) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
   return w.kind === 'melee' ? w.range * 0.6 + t.r * 0.8 : t.r > 40 ? 215 : 160;
 }

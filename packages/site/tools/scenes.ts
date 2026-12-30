@@ -62,4 +62,5 @@ export const SHOTS: Record<string, Shot> = {
   vest: { cut: true, w: 420, h: 320, x: 0, y: 0, dist: 260, fov: 18, tilt: 14, up: 26, bits: [{ look: BLUE, vest: 1, a: 1.3 }] },
   bomb: { cut: true, w: 420, h: 320, x: 0, y: 0, dist: 260, fov: 18, tilt: 14, up: 26, bits: [{ look: PINK, vest: 2, a: 1.3 }] },
   ...Object.fromEntries((['patch', 'overclock', 'encrypt', 'reboot'] as const).map((patch) => [`patch-${patch}`, { cut: true, w: 240, h: 240, x: 0, y: 0, dist: 150, fov: 20, tilt: 10, up: 21, t: 0.9, plain: true, loot: [{ kind: 'patch', patch, x: 0, y: 0 }] }])),
+  ...Object.fromEntries([['ammo', { cut: true, w: 240, h: 240, x: 0, y: 0, dist: 150, fov: 20, tilt: 10, up: 21, t: 0.9, plain: true, loot: [{ kind: 'ammo', ammo: 'rifle', value: 1, x: 0, y: 0 }] }]]),
 };

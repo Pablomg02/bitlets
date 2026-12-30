@@ -6,7 +6,7 @@ export const en: GuideTexts = {
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
     weapon: 'Weapon', price: 'Price', free: 'Free', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
-    same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', patchesHere: 'Patches machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
+    same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', patchesHere: 'Patches machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
     bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose' },
   },
   chapters: {
@@ -40,11 +40,13 @@ ${p.keys()}
 ${p.tour('hud-en', 'Game screen during a match', [
   { x: 15.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted.' },
   { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Below are the bits carrying the most tokens right now.` },
-  { x: 50, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. The bar above is its health, and the crown goes to whoever is in the lead.' },
-  { x: 13.5, y: 19, title: 'Other bits', text: 'Above each one you see its name, its health and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
+  { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. The bar above is its health, and the crown goes to whoever is in the lead.' },
+  { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
   { x: 28.5, y: 91, title: 'Weapon and health', text: `You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
-  { x: 51.5, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
-  { x: 65, y: 88, title: 'Patches', text: `Up to ${p.MAX_PATCHES}. Use them with the number keys.` },
+  { x: 42, y: 88, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
+  { x: 50.5, y: 88, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
+  { x: 60, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
+  { x: 73, y: 88, title: 'Patches', text: `Up to ${p.MAX_PATCHES}. Use them with the number keys.` },
   { x: 86, y: 86, title: 'Upload and menu', text: 'Uploading saves what you carry. Leaving through the menu loses it.' },
 ])}
 <h2>The keys</h2>
@@ -146,9 +148,9 @@ ${p.figure('shop-en', 'Game screen with the list of the Hardware machine', 'The 
 ${p.patches()}
 <p>If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs.</p>
 <h2>Hardware</h2>
-<p>The blue machine. It sells weapons and vests.</p>
-${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
-<p>When you buy a weapon you drop the one you had, unless it was a stock pistol or knife. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
+<p>The blue machine. It sells weapons, bullets and vests.</p>
+${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
+<p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
     },
     upload: {
@@ -161,7 +163,7 @@ ${p.uploads()}
 <h2>What you take with you</h2>
 <ul class="plain">
 <li><strong>All the tokens</strong> you carry.</li>
-<li><strong>The weapon in your hands,</strong> unless it is a basic one. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>The weapon you have found,</strong> in your hands or on your back. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
 <h2>Not getting caught</h2>
@@ -191,8 +193,18 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.rifle}:</strong> ideal against big bugs. It slows you down, so do not count on getting away.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>
 </ul>
-<h2>Swapping weapons</h2>
-<p>You carry only one. When you pick up another one or buy it, you drop the one you had. Basic weapons never drop unless they have a special skin: the one you chose is what you get back when you are deleted.</p>
+<h2>Bullets</h2>
+<p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more.</p>
+${p.magazines()}
+<ul class="plain">
+<li><strong>Reload with <kbd>R</kbd>.</strong> If you shoot with an empty magazine, it reloads by itself. You can walk meanwhile, but not shoot.</li>
+<li><strong>It stops</strong> if you change weapon, start to upload or start to drive. While you upload, you only have what is left in the magazine.</li>
+<li><strong>There are more bullets</strong> in bugs, in the bits you delete, who drop half of theirs, and in ${to('machines', 'the Hardware machine')}. Walk over the ones on the ground to take them.</li>
+<li><strong>With none left</strong> you can still hit: it takes ${p.SHOVE.damage} health, and only up close.</li>
+</ul>
+<h2>Two weapons</h2>
+<p>The basic weapon you start with always stays with you. You can carry one more: bought, picked up or stored from another match. <kbd>X</kbd> changes between them. If you take a new one, you drop the one you had found before.</p>
+<p>What you carry on your back weighs too, though half as much as in your hands. With the knife and a rifle on your back you run slower than with the knife alone.</p>
 <p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'The Firewall or The Goose')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
@@ -235,11 +247,11 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> is a patch that costs ${p.tokens(p
       title: 'Fights and loot', lead: 'What you get for deleting another bit, what you lose if they delete you, and how to come out alive.', alt: 'Two bits shoot at each other among the ruins',
       body: (p, to) => `
 <h2>If you delete someone</h2>
-<p>They leave behind their patches, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens and patches by walking over them.</p>
+<p>They leave behind their patches, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets and patches by walking over them.</p>
 <p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
-<p>You lose the tokens you carried, the weapon, the patches and the vest. You go back to the coast with your base weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
+<p>You lose the tokens you carried, the weapon you had found, the bullets, the patches and the vest. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Protection</h2>
@@ -348,7 +360,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
 </ul>
 <h2>Stored weapons and abilities</h2>
-<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had in your hands when you uploaded and ${to('abilities', 'the ability you had found')}.</p>
+<p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had found when you uploaded, in your hands or on your back, and ${to('abilities', 'the ability you had found')}.</p>
 <ul class="plain">
 <li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
 <li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>

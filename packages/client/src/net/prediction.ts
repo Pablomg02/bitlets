@@ -1,10 +1,10 @@
-import { ABILITIES, PRESS, TICK_RATE, blink, DASH, dashDirection, drive, getWorld, slide, walk, walkSpeed, type Drivable, type InputTick, type Self } from '@bitlets/shared';
+import { ABILITIES, PRESS, TICK_RATE, backOf, blink, DASH, dashDirection, drive, getWorld, pull, slide, startReload, stepGun, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
 
 const DT = 1 / TICK_RATE;
 /** Bigger corrections than this are shown at once: something moved us on purpose. */
 const SNAP = 160;
 
-interface Body { x: number; y: number; vx: number; vy: number; kx: number; ky: number; dash: [number, number, number] | null; overclock: number; cooldowns: [number, number]; vehicle: Drivable | null; still: boolean }
+interface Body { x: number; y: number; vx: number; vy: number; kx: number; ky: number; dash: [number, number, number] | null; overclock: number; cooldowns: [number, number]; vehicle: Drivable | null; still: boolean; gun: Gunner; /** Uploading. */ busy: boolean }
 
 /**
  * Moves the player's own bit without waiting for the server, with the server's own movement code. Every snapshot says which input it
@@ -20,14 +20,24 @@ export class Prediction {
 
   constructor(self: Self, vehicle: Drivable | null, passenger: boolean) { this.self = self; this.body = bodyOf(self, vehicle, passenger); this.previous = { x: self.x, y: self.y }; this.cooldowns = this.body.cooldowns; }
 
+  /** What is in the hands and on the back, and the bullets left. */
+  get gun(): Readonly<Gunner> { return this.body.gun; }
   get vehicleAngle() { return this.body.vehicle?.a ?? null; }
   get battery() { return this.body.vehicle?.battery ?? 0; }
   get speed() { return Math.hypot(this.body.vx, this.body.vy); }
   get velocity(): [number, number] { return [this.body.vx, this.body.vy]; }
 
-  press(s: number, q: InputTick) { this.pending.push({ s, q }); if (this.pending.length > 90) this.pending.shift(); this.previous = { x: this.body.x, y: this.body.y }; this.apply(this.body, q); }
+  /** Returns what the trigger did. */
+  press(s: number, q: InputTick): Pull { this.pending.push({ s, q }); if (this.pending.length > 90) this.pending.shift(); this.previous = { x: this.body.x, y: this.body.y }; return this.apply(this.body, q); }
 
-  private apply(b: Body, [x, y, a, press]: InputTick) {
+  /** In the same order as the server: abilities and weapons, then the clocks, the steps and the trigger. */
+  private apply(b: Body, q: InputTick): Pull {
+    const { gun } = b;
+    if (!b.vehicle) { if (q[3] & PRESS.swap) swap(gun); if (q[3] & PRESS.reload && !b.busy) startReload(gun); }
+    stepGun(gun, DT); this.move(b, q);
+    return q[3] & PRESS.fire && !b.vehicle ? pull(gun, !b.busy) : null;
+  }
+  private move(b: Body, [x, y, a, press]: InputTick) {
     const world = getWorld(), mx = x / 100, my = y / 100, angle = b.vehicle ? b.vehicle.a : a / 100;
     for (const i of [0, 1] as const) {
       if (!(press & (i ? PRESS.second : PRESS.first)) || b.cooldowns[i] > 0 || b.vehicle || b.still) continue;
@@ -38,7 +48,7 @@ export class Prediction {
     for (const i of [0, 1] as const) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);
     b.overclock -= DT;
     if (b.still) return;
-    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT); else walk(world, b, mx, my, walkSpeed(this.self.weapon, b.overclock > 0), DT);
+    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT); else walk(world, b, mx, my, walkSpeed(b.gun.weapon.id, b.overclock > 0, backOf(b.gun)?.id), DT);
   }
 
   correct(self: Self, ack: number, vehicle: Drivable | null, passenger: boolean) {
@@ -60,5 +70,11 @@ export class Prediction {
 }
 
 const bodyOf = (s: Self, vehicle: Drivable | null, passenger: boolean): Body => ({
-  x: s.x, y: s.y, vx: s.vx, vy: s.vy, kx: s.kx, ky: s.ky, dash: s.dash ? [...s.dash] : null, overclock: s.overclock, cooldowns: [...s.cooldowns], vehicle: vehicle ? { ...vehicle } : null, still: passenger,
+  x: s.x, y: s.y, vx: s.vx, vy: s.vy, kx: s.kx, ky: s.ky, dash: s.dash ? [...s.dash] : null, overclock: s.overclock, cooldowns: [...s.cooldowns], vehicle: vehicle ? { ...vehicle } : null, still: passenger, busy: !!s.upload,
+  gun: gunOf(s),
 });
+/** Which of the two is the basic one makes no difference here: they only change places. */
+function gunOf(s: Self): Gunner {
+  const weapon = { id: s.weapon, skin: s.skin, loaded: s.loaded };
+  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait };
+}

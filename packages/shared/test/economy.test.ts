@@ -18,7 +18,8 @@ test('a full team of four allies costs the boss 1500 tokens', () => {
 });
 
 test('everything a machine sells has a price, and base weapons do not', () => {
-  for (const item of Object.values(MACHINES).flat()) assert.ok(priceOf(item)! > 0, item);
+  for (const item of Object.values(MACHINES).flat()) assert.ok(priceOf(item, 0, 'pistol')! > 0, item);
+  assert.equal(priceOf('ammo'), null, 'bullets of no class');
   assert.equal(priceOf('pistol'), null);
   assert.equal(WEAPONS.knife.tier, 0);
 });

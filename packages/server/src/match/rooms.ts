@@ -114,7 +114,7 @@ export class Rooms implements RoomHost {
     if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
     const free: [AbilityId, AbilityId] = ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'];
     return {
-      name, look: cleanLook(m.look, owned), tokens: entry, gear: (stored ? saleValue(stored.id) : 0) + (found ? abilitySale(found) : 0), weapon: stored ?? { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, protected: !stored && !!kept,
+      name, look: cleanLook(m.look, owned), tokens: entry, gear: (stored ? saleValue(stored.id) : 0) + (found ? abilitySale(found) : 0), weapon: stored ?? { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, base: { id: base ? m.weapon : 'pistol', skin: 'stock' }, protected: !stored && !!kept,
       abilities: found ? [free[0], found] : free,
     };
   }

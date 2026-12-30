@@ -7,6 +7,7 @@ export const LEVELS = {
   impact: -24, hurt: -17, gone: -14, blast: -9.5, blip: -24,
   firewall: -13, goose: -13,
   coin: -19, buy: -17, take: -18, denied: -19, upload: -15, deleted: -14,
+  reload: -20,
 } as const;
 export type SoundName = keyof typeof LEVELS;
 export const SOUND_NAMES = Object.keys(LEVELS) as SoundName[];

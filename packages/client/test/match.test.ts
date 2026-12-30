@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, PRESS, Sim, SnapshotReader, SnapshotWriter, clamp, type InputTick, type Snapshot } from '@bitlets/shared';
+import { Lens, PRESS, START_MAGAZINES, Sim, SnapshotReader, SnapshotWriter, WEAPONS, clamp, loadedOf, type InputTick, type Snapshot, type Weapon } from '@bitlets/shared';
 import { Match, type Controls } from '../src/net/match.ts';
 
 const DT = 1 / 60;
@@ -17,6 +17,7 @@ function connect(latency: number, jitter = 0) {
     while (up[0] && up[0].at <= n) { const { m } = up.shift()!; queue.push(...m.q); seq = m.s; }
     last = queue.shift() ?? [last[0], last[1], last[2], last[3] & 1];
     bit.mx = clamp(last[0], -100, 100) / 100; bit.my = last[1] / 100; bit.a = last[2] / 100; bit.firing = !!(last[3] & 1); if (last[3] & PRESS.first) sim.ability(bit, 0); if (last[3] & PRESS.second) sim.ability(bit, 1);
+    if (last[3] & PRESS.swap) sim.swap(bit); if (last[3] & PRESS.reload) sim.reload(bit);
     sim.step(DT);
     if (n % 3 === 0) down.push({ at: n + late(), m: reader.read(writer.write(new Lens(sim).snapshot(bit, bit, n, seq - queue.length, known, false))) });
     while (down[0] && down[0].at <= n) match.receive(down.shift()!.m, n * DT);
@@ -66,4 +67,39 @@ test('a bit that disappears stops being drawn, and our own when we are deleted',
   assert.equal(match.scene.bits.length, 2); sim.remove(other);
   for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 1);
   sim.forfeit(bit); for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 0); assert.equal(match.me, null);
+});
+
+for (const [name, latency, jitter] of [['a fast', 1, 0], ['a slow', 9, 0], ['an unstable', 5, 6]] as const) {
+  test(`on ${name} connection the shots shown are the ones that happen, down to the last bullet`, () => {
+    for (const id of ['pistol', 'rifle', 'raygun'] as const) {
+      const { frame, bit, sim, match } = connect(latency, jitter), w: Weapon = WEAPONS[id], total = w.magazine! * (1 + START_MAGAZINES); let shown = 0, reloads = 0, empty = 0;
+      if (id !== 'pistol') { bit.weapon = { id, skin: 'stock' }; bit.ammo[w.ammo!] = w.magazine! * START_MAGAZINES; } bit.a = 3;
+      for (let i = 0; i < 90; i++) frame(still);
+      match.onFx = (e) => { if ('o' in e && e.o === bit.id) { if (e.k === 'shot' || e.k === 'beam') shown++; if (e.k === 'reload') reloads++; if (e.k === 'slash') empty++; } };
+      const ticks = (total * w.cooldown + START_MAGAZINES * (w.reload! + 0.2) + 2) * 60; for (let i = 0; i < ticks; i++) frame({ ...still, a: 3, fire: true });
+      assert.ok(Math.abs(shown - total) <= (jitter ? 2 : 0), `${id}: ${shown} shots shown of ${total}`); assert.equal(reloads, START_MAGAZINES, id); assert.ok(empty > 0, 'and then it shoves');
+      for (let i = 0; i < 40; i++) frame(still); assert.deepEqual([loadedOf(match.prediction!.gun.weapon), match.prediction!.gun.ammo[w.ammo!]], [0, 0]); assert.equal(loadedOf(bit.weapon), 0);
+      sim.fx = [];
+    }
+  });
+}
+
+test('changing weapon and reloading show at once', () => {
+  const { frame, bit, match } = connect(9); bit.found = { id: 'rifle', skin: 'mint', loaded: 3 }; bit.ammo.rifle = 60; for (let i = 0; i < 90; i++) frame(still);
+  assert.equal(frame({ ...still, press: PRESS.swap })!.weapon, 'rifle'); assert.equal(bit.weapon.id, 'pistol', 'the server does not know yet'); frame({ ...still, press: PRESS.reload }); assert.ok(match.prediction!.gun.reload > 0);
+  for (let i = 0; i < 180; i++) frame(still); assert.deepEqual([bit.weapon.id, loadedOf(bit.weapon), bit.ammo.rifle], ['rifle', 30, 33]); assert.deepEqual([match.me!.loaded, match.me!.ammo.rifle, match.me!.back!.weapon], [30, 33, 'pistol']);
+});
+
+for (const [from, to] of [['pistol', 'raygun'], ['pistol', 'shotgun'], ['rifle', 'katana']] as const) test(`the first shot after changing from ${from} to ${to} is shown too`, () => {
+  const { frame, bit, sim, match } = connect(6), real: string[] = [], shown: string[] = []; bit.weapon = bit.base = { id: from, skin: 'stock' }; bit.found = { id: to, skin: 'stock' }; bit.ammo = { pistol: 60, shotgun: 20, rifle: 120, energy: 15 };
+  for (let i = 0; i < 90; i++) frame(still);
+  sim.events.shot = (_, id) => { real.push(id); }; match.onFx = (e) => { if ('o' in e && e.o === bit.id) { const k = e.k === 'shot' ? e.w : e.k === 'beam' ? 'raygun' : e.k === 'slash' ? 'katana' : ''; if (k && !(k === 'shotgun' && shown.at(-1) === 'shotgun')) shown.push(k); } };
+  frame({ ...still, a: 3, fire: true }); frame({ ...still, a: 3, fire: true, press: PRESS.swap }); for (let i = 0; i < 40; i++) frame({ ...still, a: 3, fire: true }); for (let i = 0; i < 20; i++) frame(still);
+  assert.deepEqual([...new Set(real)], [from, to]); assert.deepEqual(shown, real);
+});
+
+test('a reload that starts for something only the server knew is heard, and only once', () => {
+  const { frame, bit, sim, match } = connect(6); for (let i = 0; i < 90; i++) frame(still); let heard = 0; match.onFx = (e) => { if (e.k === 'reload') heard++; };
+  bit.weapon.loaded = 0; sim.toggleUpload(bit); for (let i = 0; i < 30; i++) frame(still);
+  for (let i = 0; i < 50; i++) frame({ ...still, mx: 1, fire: true }); assert.equal(bit.upload, null); assert.ok(bit.reload > 0 || loadedOf(bit.weapon) > 0); assert.equal(heard, 1);
 });

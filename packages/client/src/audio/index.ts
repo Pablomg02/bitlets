@@ -66,6 +66,7 @@ export function createAudio(): Audio {
         case 'shot': if (fx.w !== 'shotgun' || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w === 'katana' ? 'knife' : fx.w, at); break;
         case 'beam': engine.play('raygun', at); break;
         case 'slash': engine.play('knife', at); break;
+        case 'reload': engine.play('reload', at); break;
         case 'hook': engine.play('hook', at); break;
         case 'ghost': if (fresh(`ghost${fx.o}`, TRAIL_SECONDS)) engine.play('dash', at); break;
         case 'puff': if (newCloak(fx.x, fx.y)) engine.play('cloak', at); break;
