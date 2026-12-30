@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ABILITY_IDS, Lens, PATCH_IDS, Rng, Sim, SnapshotReader, SnapshotWriter, WEAPON_IDS, WEAPON_SKINS, type Bit, type FxEvent, type Snapshot } from '../src/index.ts';
+
+const byId = <T extends readonly unknown[]>(rows: T[]) => [...rows].sort((a, b) => (a[0] as number) - (b[0] as number));
+/** Snapshots carry positions of effects in full: the format rounds them. Through JSON, so that 0 and -0 are the same. */
+const rounded = (e: FxEvent) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === 'a' ? Math.round(Math.atan2(Math.sin(v as number), Math.cos(v as number)) * 1000) / 1000 : typeof v === 'number' ? Math.round(v) : v]));
+const plain = (s: Snapshot) => JSON.parse(JSON.stringify({ ...s, bits: byId(s.bits), bugs: byId(s.bugs), vehicles: byId(s.vehicles), loot: byId(s.loot), fx: s.fx.map(rounded) }));
+
+/** People who do a bit of everything, seen through one connection each. */
+function match(seed: number, seconds: number, each: (p: { bit: Bit; writer: SnapshotWriter; reader: SnapshotReader; known: Set<number> }, lens: Lens, n: number, rng: Rng) => void) {
+  const sim = new Sim({ seed }), rng = new Rng(seed); sim.fillWithBots(30, true);
+  const people = Array.from({ length: 6 }, (_, i) => ({ bit: sim.spawn({ name: `Zoë ${i} ☂`, tokens: i * 200 }), writer: new SnapshotWriter(), reader: new SnapshotReader(), known: new Set<number>() }));
+  for (let n = 1; n <= seconds * 60; n++) {
+    for (const { bit: b } of people) {
+      if (b.gone) { if (rng.chance(0.02)) sim.place(b, 100); continue; }
+      if (rng.chance(0.03)) { const a = rng.range(-9, 9); b.mx = Math.cos(a); b.my = Math.sin(a); b.a = rng.range(-30, 30); b.firing = rng.chance(0.6); }
+      if (rng.chance(0.02)) sim.ability(b, rng.chance(0.5) ? 0 : 1);
+      if (rng.chance(0.02)) sim.use(b);
+      if (rng.chance(0.005)) { b.weapon = { id: rng.pick(WEAPON_IDS), skin: rng.pick(WEAPON_SKINS) }; b.abilities = [rng.pick(ABILITY_IDS), rng.pick(ABILITY_IDS)]; b.patches = Array.from({ length: Math.floor(rng.range(0, 4)) }, () => rng.pick(PATCH_IDS)); b.bombs = 1; }
+      if (rng.chance(0.004)) sim.usePatch(b, 0);
+      if (rng.chance(0.001)) sim.toggleUpload(b);
+      if (rng.chance(0.002)) { const v = rng.pick(sim.vehicles); if (!v.driver) { b.x = v.x; b.y = v.y; } }
+      if (rng.chance(0.001)) sim.hurt(b, 500, rng.pick(sim.bugs));
+    }
+    sim.step(1 / 60); if (n % 3) continue;
+    const lens = new Lens(sim); for (const p of people) each(p, lens, n, rng);
+  }
+}
+
+test('a snapshot reads back as it was written, whatever happens in the match and however many are skipped', () => {
+  let bytes = 0, json = 0, count = 0; const seen = { ride: 0, dash: 0, upload: 0, gone: 0, patches: 0, use: new Set<string>(), fx: new Set<string>() };
+  for (const seed of [1, 2, 3]) match(seed, 90, (p, lens, n, rng) => {
+    // Now and then a connection is slow and gets nothing for a while.
+    if (rng.chance(0.1)) return;
+    const s = lens.snapshot(p.bit, p.bit, n, n - 5, p.known, n % 30 === 0), wire = p.writer.write(s), back = p.reader.read(wire);
+    assert.deepEqual(plain(back), plain(s)); bytes += wire.length; json += JSON.stringify(s).length; count++;
+    if (!s.me) seen.gone++; else { seen.ride += +(s.me.vehicle >= 0); seen.dash += +!!s.me.dash; seen.upload += +!!s.me.upload; seen.patches += +(s.me.patches.length > 1); if (s.me.use) seen.use.add(s.me.use.k); }
+    for (const e of s.fx) seen.fx.add(e.k);
+  });
+  assert.ok(seen.ride && seen.dash && seen.upload && seen.gone && seen.patches && seen.use.size >= 4 && seen.fx.size >= 11, `the match covers what matters: ${JSON.stringify({ ...seen, use: [...seen.use], fx: [...seen.fx] })}`);
+  assert.ok(bytes * 4 < json, `${Math.round(bytes / count)} bytes instead of ${Math.round(json / count)}`);
+});
+
+test('what does not change takes no room', () => {
+  const sim = new Sim({ seed: 4, bugs: false }), me = sim.spawn({ name: 'me' }), writer = new SnapshotWriter(), known = new Set<number>(); Object.assign(me, { x: 2600, y: 4860, shield: 0 });
+  for (let i = 0; i < 40; i++) sim.loot.push({ id: 5000 + i, x: 2500 + i, y: 4800, toX: 0, toY: 0, age: 0, group: 0, kind: 'token', value: 9 });
+  const size = (n: number) => writer.write(new Lens(sim).snapshot(me, me, n, n, known, false)).length;
+  assert.ok(size(3) > 200); assert.ok(size(6) <= 12, 'a quiet moment');
+});
+
+test('rows already handed out never change, and a new connection starts from nothing', () => {
+  let first: Snapshot | null = null, copy = '';
+  match(5, 10, (p, lens, n) => { const s = p.reader.read(p.writer.write(lens.snapshot(p.bit, p.bit, n, 0, p.known, false))); if (!first) { first = s; copy = JSON.stringify(s); } });
+  assert.equal(JSON.stringify(first), copy);
+  match(6, 4, (p, lens, n) => {
+    if (n === 120) { p.writer = new SnapshotWriter(); p.reader = new SnapshotReader(); p.known = new Set(); }
+    const s = lens.snapshot(p.bit, p.bit, n, 0, p.known, true); assert.deepEqual(plain(p.reader.read(p.writer.write(s))), plain(s));
+  });
+});
+
+test('snapshots waiting to be sent are not overwritten by the next ones, however long they are', () => {
+  const sent: { reader: SnapshotReader; wire: Uint8Array; s: unknown }[] = [];
+  match(8, 40, (p, lens, n) => { const s = lens.snapshot(p.bit, p.bit, n, 0, p.known, true); sent.push({ reader: p.reader, wire: p.writer.write(s), s: plain(s) }); });
+  const sim = new Sim({ seed: 4, bugs: false }), me = sim.spawn({ name: 'me' });
+  for (let i = 0; i < 5000; i++) sim.loot.push({ id: 5000 + i * 70, x: me.x + (i % 90) * 9, y: me.y, toX: 0, toY: 0, age: 0, group: 0, kind: 'token', value: i });
+  const s = new Lens(sim).snapshot(me, me, 3, 0, new Set(), true), wire = new SnapshotWriter().write(s); assert.ok(wire.length > 40_000); sent.push({ reader: new SnapshotReader(), wire, s: plain(s) });
+  assert.ok(sent.reduce((n, m) => n + m.wire.length, 0) > 200_000); for (const m of sent) assert.deepEqual(plain(m.reader.read(m.wire)), m.s);
+});
+
+test('broken bytes fail at once instead of hanging', () => {
+  const good: Uint8Array[] = [], rng = new Rng(9); match(7, 3, (p, lens, n) => { if (good.length < 200) good.push(p.writer.write(lens.snapshot(p.bit, p.bit, n, 0, p.known, true))); });
+  let failed = 0; for (let i = 0; i < 4000; i++) {
+    const bad = rng.pick(good).slice(0, Math.floor(rng.range(1, 400))); for (let k = 0; k < 4; k++) bad[Math.floor(rng.next() * bad.length)] = Math.floor(rng.next() * 256);
+    try { new SnapshotReader().read(bad); } catch { failed++; }
+  }
+  assert.ok(failed > 1000); assert.throws(() => new SnapshotReader().read(new Uint8Array(0)), RangeError);
+});

@@ -82,6 +82,10 @@ class Grid<T> {
   }
 }
 
+/** Side of the squares of ground remembered as open, and the biggest circle they answer for: nobody who moves is wider. */
+const PLOT = 50, OPEN_RADIUS = 34;
+const PLOTS_X = WORLD_W / PLOT, PLOTS_Y = WORLD_H / PLOT;
+
 export class World {
   readonly houses: House[] = [];
   readonly crates: Circle[] = [];
@@ -100,7 +104,25 @@ export class World {
   private rects = new Grid<Rect>();
   private circles = new Grid<Circle>();
 
-  constructor() { this.generate(new Rng(77)); }
+  /** For each plot: 0 not looked at yet, 1 open ground, 2 something is close. Missing while the island is being built. */
+  private plots: Uint8Array | null = null;
+
+  constructor() { this.generate(new Rng(77)); this.plots = new Uint8Array(PLOTS_X * PLOTS_Y); }
+
+  /**
+   * True when a circle is surely away from everything solid and from the sea. It only saves time: most of the island is open ground, and
+   * whoever walks asks several times per tick. False means that it has to be measured.
+   */
+  private open(x: number, y: number, r: number): boolean {
+    if (!this.plots || r > OPEN_RADIUS || !(x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H)) return false;
+    const i = Math.floor(y / PLOT) * PLOTS_X + Math.floor(x / PLOT);
+    return (this.plots[i] || (this.plots[i] = this.survey(i))) === 1;
+  }
+  /** Open means that the circle fits on any point of the plot, not only in the middle. `coast` never changes faster than 2.1 per unit. */
+  private survey(i: number): 1 | 2 {
+    const x = ((i % PLOTS_X) + 0.5) * PLOT, y = (Math.floor(i / PLOTS_X) + 0.5) * PLOT, corner = PLOT * Math.SQRT1_2 + 0.01;
+    return coast(x, y) >= OPEN_RADIUS + corner * 2.1 && this.free(x, y, OPEN_RADIUS + corner) ? 1 : 2;
+  }
 
   inPond(x: number, y: number, k = 1): boolean {
     return this.ponds.some((p) => ((x - p.x) / p.a) ** 2 + ((y - p.y) / p.b) ** 2 < k);
@@ -108,6 +130,7 @@ export class World {
 
   /** Whether a circle fits without touching anything solid or the sea. */
   free(x: number, y: number, r: number): boolean {
+    if (this.open(x, y, r)) return true;
     if (coast(x, y) < r) return false;
     return this.rects.near(x, y, r, (s) => {
       const dx = x - clamp(x, s[0], s[0] + s[2]), dy = y - clamp(y, s[1], s[1] + s[3]);
@@ -117,6 +140,7 @@ export class World {
 
   /** Moves a circle out of whatever it is touching. */
   pushOut(e: { x: number; y: number }, r: number): void {
+    if (this.open(e.x, e.y, r)) return;
     this.rects.near(e.x, e.y, r, (s) => {
       const cx = clamp(e.x, s[0], s[0] + s[2]), cy = clamp(e.y, s[1], s[1] + s[3]);
       const dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy);
@@ -142,6 +166,7 @@ export class World {
   }
 
   insideWall(x: number, y: number): boolean {
+    if (this.open(x, y, 0)) return false;
     return !this.rects.near(x, y, 0, (s) => !(x > s[0] && x < s[0] + s[2] && y > s[1] && y < s[1] + s[3]));
   }
 
