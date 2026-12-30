@@ -15,6 +15,7 @@ The result is in `packages/site/dist`. Links are relative, so any static host wo
 | `bitlets.io/` | Landing page |
 | `bitlets.io/guide/` | Player guide |
 | `bitlets.io/developers/` | Developer guide: licences, hosting, the code and contributing |
+| `bitlets.io/privacy/` | What the website does with the data of its visitors. The game server has its own page |
 | `bitlets.io/es/…` | The same pages in Spanish |
 | `play.bitlets.io/` | The official game server. Not part of the site |
 
@@ -31,9 +32,12 @@ Point three names to the server: `bitlets.io`, `www.bitlets.io` and `play.bitlet
 
 ```bash
 cd ~/bitlets && git pull
-podman build -t localhost/bitlets-site -f packages/site/deploy/Containerfile --ignorefile packages/site/deploy/Containerfile.ignore .
+podman build -t localhost/bitlets-site -f packages/site/deploy/Containerfile --ignorefile packages/site/deploy/Containerfile.ignore --build-arg-file ~/.config/containers/systemd/bitlets/bitlets.env .
 podman run --rm --network none --security-opt label=level:s0 -v bitlets-site:/srv/site localhost/bitlets-site
 ```
+
+The [privacy page](#the-privacy-page) takes from `bitlets.env` who runs the website, so fill that in first. Podman complains that it does
+not use the other settings, and that is fine.
 
 `label=level:s0` is for systems with SELinux, such as Fedora: it lets the proxy read what this container writes.
 
@@ -61,6 +65,17 @@ Open `https://bitlets.io`. If something is wrong, `journalctl --user -u bitlets-
 | Take the website down | In `~/.config/containers/systemd/bitlets`, delete `site.caddy` and the folder `bitlets-proxy.container.d`. Then repeat the last two commands of step 3 |
 
 Updating the game as its guide says leaves the website as it is. The proxy keeps no record of who visits either of them.
+
+## The privacy page
+
+`src/privacy` has the text in both languages. Who runs the website, how to reach them and where the server is come from the same settings as
+in the game: `OPERATOR_NAME`, `OPERATOR_CONTACT`, `HOSTING_PROVIDER`, `SERVER_COUNTRY` and `LOG_DAYS`. They are never in the repository.
+Whatever is missing, the build warns about it and the page says that it is not known. Leave `HOSTING_PROVIDER` out if the computer is
+yours: with the country alone, the page does not mention any company.
+
+It is true as long as the website sets no cookies, stores nothing in the browser, asks nothing of other hosts and is served by the proxy of
+the game. `test/privacy.test.ts` looks for all of that in the code and in the settings of the proxy. If you change any of it, change the text
+and `REVISED` too. Anyone who serves the website in another way has to check what that host keeps.
 
 ## Keeping the guide true
 
