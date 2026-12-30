@@ -57,18 +57,25 @@ one server and never move between servers.
 
 ## Load
 
-Measured with `npm run loadtest` on a laptop (Ryzen AI 7 350, Node 22), everything on one core except telemetry. A tick has 16.7 ms.
+Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, Node 22), in rooms of 40. A tick has 16.7 ms.
 
 | Players | Time per tick | One core | Received per player | Gap between snapshots, p95 / p99 |
 |---|---|---|---|---|
-| 200 | 2.6 ms | 26% | 16.8 kB/s | 57 / 58 ms |
-| 400 | 4.9 ms | 48% | 17.1 kB/s | 57 / 58 ms |
-| 800 | 9.1 ms | 86% | 16.9 kB/s | 57 / 66 ms |
-| 1,200 | 11.9 ms | 107% | 17.0 kB/s | 59 / 68 ms |
+| 200 | 2.4 ms | 29% | 1.5 kB/s | 52 / 55 ms |
+| 400 | 4.0 ms | 41% | 1.5 kB/s | 52 / 57 ms |
+| 800 | 7.6 ms | 79% | 1.4 kB/s | 54 / 70 ms |
+| 1,200 | 12.1 ms | 106% | 1.4 kB/s | 60 / 75 ms |
+| 1,500 | 13.3 ms | 110% | 1.3 kB/s | 68 / 86 ms |
 
-With 200 players, a third of the work is simulating, a little more is building and sending snapshots, and a seventh is reading what players press. A
-snapshot takes 900 bytes: 33% is the player's own state, 21% bits, 17% bugs, 18% loot and vehicles, of which 94% to 100% repeats what the
-previous one said. Telemetry costs under 1 ms of work per second, too little to notice in those figures.
+One core can go over 100% because the garbage collector and telemetry have threads of their own.
+
+- **How many fit:** about 800 on a core like this one, which leaves room for busy moments. With 1,500 everybody still gets 20 snapshots
+  per second, but unevenly and with nothing to spare. The cores of a small rented server are slower: measure yours before raising
+  `MAX_ROOMS`.
+- **Where the time goes:** a third is simulating, a little under a quarter is building the snapshots, a fifth is handing them to the
+  network and a seventh is reading what players press.
+- **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
+- Telemetry costs under 1 ms of work per second, too little to notice in those figures.
 
 To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
