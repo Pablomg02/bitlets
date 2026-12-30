@@ -18,7 +18,7 @@
     "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "site": "npm run build -w @bitlets/site",
     "showcase": "vite build packages/client/showcase",
-    "check": "npm run typecheck && npm test && npm run build && npm run site",
+    "check": "npm run typecheck && npm test && npm run build && npm run site && npm run showcase",
     "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p packages/server && tsc --noEmit -p packages/client && tsc --noEmit -p packages/client/showcase && tsc --noEmit -p packages/site && tsc --noEmit -p tools",
     "loadtest": "tsx tools/loadtest/main.ts",
     "report": "tsx --no-warnings packages/server/src/reports/main.ts",

@@ -44,10 +44,10 @@ export class LocalSocket {
   private spawn(m: Join): SpawnOptions {
     return { name: m.name || 'Guest', look: wearable(m.look), weapon: { id: canStartWith(m.weapon) ? m.weapon : 'pistol', skin: 'stock' }, abilities: m.abilities, tokens: 0 };
   }
-  /** Fixed steps whatever the timer does. After a pause, such as a hidden tab, the match goes on from where it was. */
+  /** Fixed steps whatever the timer does. A hidden tab wakes up once a second: with less than a second to catch up, the client would get ahead of the room. */
   private advance() {
     const now = performance.now(), step = 1000 / TICK_RATE;
-    this.debt = Math.min(this.debt + now - this.last, step * 8); this.last = now;
+    this.debt = Math.min(this.debt + now - this.last, step * TICK_RATE); this.last = now;
     for (; this.debt >= step && this.readyState === 1; this.debt -= step) this.room.tick();
   }
 }
