@@ -2,15 +2,24 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv6 } from 'node:net';
 import type { Device } from '../storage/sessions.ts';
 
-export const COOKIE = 'bitlets_session';
+const COOKIE = 'bitlets_session';
+/** Browsers only take a cookie with this prefix from the very host it is for and over HTTPS, so no other subdomain can put one of its own in its place. */
+const HOST_ONLY = '__Host-';
 const MAX_BODY = 4096;
-/** Sent with every answer, files included. */
-export const SECURITY = {
-  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+const SECURITY = {
+  // Nothing from anywhere else, and no code or style written in the page itself. The icon of the page is the only `data:`.
+  'Content-Security-Policy': "default-src 'self'; object-src 'none'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), serial=(), bluetooth=(), hid=()',
 };
+/** Over plain HTTP browsers ignore these two, one of them with a complaint. A year is for this host alone: its subdomains may be somebody else's. */
+const SECURITY_HTTPS = { ...SECURITY, 'Strict-Transport-Security': 'max-age=31536000', 'Cross-Origin-Opener-Policy': 'same-origin' };
 
-export const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY, ...headers }).end(JSON.stringify(body)); };
+/** Whether the browser is on HTTPS, which only a proxy knows. With several in a row, the first is the one it talks to. Some say `wss` when it is for a WebSocket. */
+export const isSecure = (req: IncomingMessage, trustProxy: boolean) => trustProxy && /^\s*(https|wss)\s*(,|$)/i.test(String(req.headers['x-forwarded-proto'] ?? ''));
+/** Goes with every answer, whatever it is. */
+export function protect(req: IncomingMessage, res: ServerResponse, trustProxy: boolean) { for (const [name, value] of Object.entries(isSecure(req, trustProxy) ? SECURITY_HTTPS : SECURITY)) res.setHeader(name, value); }
+
+export const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }).end(JSON.stringify(body)); };
 /** The body of a request, or null when it is not a JSON object. Asking for the type keeps forms of other sites out. */
 export async function readBody(req: IncomingMessage): Promise<Record<string, unknown> | null> {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return null;
@@ -19,27 +28,43 @@ export async function readBody(req: IncomingMessage): Promise<Record<string, unk
   try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 
+/** Some proxies add the port, which is another one for each connection: with it, nobody would ever reach a limit. */
+const withoutPort = (address: string) => /^\[([^\]]+)\](?::\d+)?$/.exec(address)?.[1] ?? /^(\d+\.\d+\.\d+\.\d+):\d+$/.exec(address)?.[1] ?? address;
 /**
  * Who a request comes from, for limits. A home connection usually has a whole IPv6 /64 to itself, so its addresses count as one.
  */
-export function networkOf(address: string): string {
-  const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/i.exec(address); if (v4) return v4[1]!;
+export function networkOf(from: string): string {
+  const address = withoutPort(from), v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/i.exec(address); if (v4) return v4[1]!;
   const bare = address.split('%')[0]!; if (!isIPv6(bare)) return address;
   const [head = '', tail] = bare.toLowerCase().split('::'), left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
   const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
   return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
+}
+/** The network of an address and, over IPv6, the /56 and the /48 around it: what providers give to a home, and what anyone can get for free. See limiter.ts. */
+export function networksOf(network: string): string[] {
+  const g = /^([\da-f]+):([\da-f]+):([\da-f]+):([\da-f]+)::\/64$/.exec(network); if (!g) return [network];
+  const site = `${g[1]}:${g[2]}:${g[3]}`; return [network, `${site}:${(parseInt(g[4]!, 16) & 0xff00).toString(16)}::/56`, `${site}::/48`];
 }
 export function addressOf(req: IncomingMessage, trustProxy: boolean): string {
   // The last entry is the one our own proxy added; the ones before it can be made up by the client.
   const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim() : '';
   return networkOf(forwarded || req.socket.remoteAddress || 'unknown');
 }
-export function sessionOf(req: IncomingMessage): string | null { return new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? null; }
+/** The cookie of a session, for as many seconds or, if null, until the browser closes. */
+export function sessionCookie(req: IncomingMessage, trustProxy: boolean, token: string, seconds: number | null) {
+  const secure = isSecure(req, trustProxy); return `${secure ? HOST_ONLY : ''}${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax${seconds === null ? '' : `; Max-Age=${seconds}`}${secure ? '; Secure' : ''}`;
+}
+/** The one with the prefix is good wherever it comes: a proxy may forget to say that a WebSocket is on HTTPS. The one without it only counts over plain HTTP. */
+export function sessionOf(req: IncomingMessage, trustProxy: boolean): string | null {
+  const read = (name: string) => new RegExp(`(?:^|; *)${name}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? null;
+  return read(HOST_ONLY + COOKIE) ?? (isSecure(req, trustProxy) ? null : read(COOKIE));
+}
 /** Browsers always say which page a request comes from. Another site must not be able to act for a signed-in player. */
 export function sameOrigin(req: IncomingMessage, trustProxy: boolean): boolean {
   const { origin, host } = req.headers; if (!origin) return true;
   // Some proxies replace the host with their own target and put the real one in X-Forwarded-Host.
-  try { const from = new URL(origin).host; return from === host || (trustProxy && from === req.headers['x-forwarded-host']); } catch { return false; }
+  // Over HTTPS, the page of the same name without it is another site: anyone on the network could have written it.
+  try { const from = new URL(origin); return (from.host === host || (trustProxy && from.host === req.headers['x-forwarded-host'])) && !(isSecure(req, trustProxy) && from.protocol !== 'https:'); } catch { return false; }
 }
 
 /** The first that matches counts: nearly every browser also claims to be Chrome or Safari, and Android also says Linux. */

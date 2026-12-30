@@ -74,7 +74,7 @@ const spend = (ms = 4) => { for (const end = performance.now() + ms; performance
 /* ---------- Accounts nobody uses ---------- */
 test('an account goes after two years without use, with everything about it and its names', async () => {
   const a = await signUp('forgotten'), old = a.name; server.accounts.refund(a.id, 5_000_000); await protect(a);
-  outside(dir, (db) => { db.prepare('INSERT INTO reserved_names VALUES (?, ?, ?)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(a.id, 'raygun', 'mint', time + 9999 * DAY); });
+  outside(dir, (db) => { db.prepare('INSERT INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(a.id, 'raygun', 'mint', time + 9999 * DAY); });
   const ranking = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await ranking()).includes(old));
   time += 730 * DAY - 1; await daily(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
   time += 1; await daily(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
@@ -149,7 +149,7 @@ test('whatever has expired goes, and nothing before its time', async () => {
   // More than the job deletes at a time.
   outside(dir, (db) => { for (const [id, late] of [[a.id, 0], [b.id, 1]] as const) for (let i = 0; i < 35; i++) {
     const n = `${late}_${i}`; db.prepare('INSERT INTO claims VALUES (?, ?, ?)').run(`claim ${n}`, time + late, String(id)); db.prepare('INSERT INTO sessions VALUES (?, ?, ?, 0, 0, ?, NULL, NULL, 0)').run(`token ${n}`, `id ${n}`, id, time - ENDS['sessions.expires']! + late);
-    db.prepare('INSERT INTO reserved_names VALUES (?, ?, ?)').run(`name_${n}`, id, time + late); db.prepare('INSERT INTO previous_recovery VALUES (?, ?, ?, ?)').run(id, `hash ${n}`, i, time + late); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(id, `weapon ${i}`, 'mint', time + late);
+    db.prepare('INSERT INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run(`name_${n}`, id, time + late); db.prepare('INSERT INTO previous_recovery VALUES (?, ?, ?, ?)').run(id, `hash ${n}`, i, time + late); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(id, `weapon ${i}`, 'mint', time + late);
     db.prepare('UPDATE two_factor SET ending = ? WHERE account = ?').run(time - ENDS['two_factor.ending']! + late, id); db.prepare("INSERT OR REPLACE INTO notices (account, kind, at) VALUES (?, 'end_requested', ?)").run(id, time - 700 * DAY);
   } });
   const count = (id: number) => ['(SELECT expires, CAST(haul AS INTEGER) AS account FROM claims) WHERE expires <', 'sessions WHERE expires <', 'reserved_names WHERE until <', 'previous_recovery WHERE until <', 'protected WHERE until <', 'two_factor WHERE ending <'].map((t) => rows(`SELECT count(*) AS n FROM ${t} ? AND account = ?`, time + 2, id)[0]!.n);
@@ -239,7 +239,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP INDEX accounts_by_name_key; DROP INDEX reserved_names_by_key; ALTER TABLE accounts DROP COLUMN name_key; ALTER TABLE reserved_names DROP COLUMN name_key; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

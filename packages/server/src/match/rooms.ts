@@ -5,16 +5,23 @@ import {
   ABILITIES, BASE_WEAPONS, PROTOCOL, TICK_RATE, isEntry,
   type AbilityId, type ClientMessage, type ServerMessage, type SpawnOptions, type WeaponId,
 } from '@bitlets/shared';
+import { Limiter, Places } from '../api/limiter.ts';
+import { networksOf } from '../api/request.ts';
 import type { Config } from '../config.ts';
-import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
+import { cleanLook, type Accounts, type Ending } from '../storage/accounts.ts';
+import { isNewName } from '../storage/names.ts';
 import { readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 import { Room, summaryOf, type Player, type RoomHost } from './room.ts';
 
-/** Private rooms one address may have open at once. */
-const ROOMS_PER_ADDRESS = 2;
-const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
+/** Private rooms one address may have open at once: itself and, over IPv6, the /56 and the /48 it is in. With as much room as in other limits, one person could take them all. */
+const ROOMS_PER_ADDRESS = [2, 2, 4];
+/** Codes of private rooms that do not exist, for an address in ten minutes. Enough for a link that was copied badly, and centuries to find a room by trying. */
+const WRONG_CODES = 20;
+/** Times a minute that an address may enter a match, for each connection it may have. Each one takes a bot out and puts another in, which is work for the matches. */
+const JOINS_PER_CONNECTION = 5;
+const MINUTE = 60_000, EMPTY_ROOM_MS = MINUTE, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
 type Refused = Extract<ServerMessage, { t: 'error' }>['code'];
 type Join = Extract<ClientMessage, { t: 'join' }>;
 
@@ -24,7 +31,7 @@ export class Rooms implements RoomHost {
   private config: Config;
   private accounts: Accounts;
   private telemetry: Telemetry | null;
-  private connections = new Map<string, number>();
+  private connections: Places; private joins: Limiter; private wrongCodes = new Limiter(WRONG_CODES, 10 * MINUTE, Date.now);
   /** How to cut every connection opened with a session, by session. */
   private cuts = new Map<string, Set<() => void>>();
   private timer: NodeJS.Timeout;
@@ -35,7 +42,7 @@ export class Rooms implements RoomHost {
   load = 0;
 
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null) {
-    this.config = config; this.accounts = accounts; this.telemetry = telemetry;
+    this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.connections = new Places(config.maxPerAddress); this.joins = new Limiter(JOINS_PER_CONNECTION * config.maxPerAddress, MINUTE, Date.now);
     this.timer = setTimeout(() => this.advance(), 0);
   }
 
@@ -66,15 +73,19 @@ export class Rooms implements RoomHost {
     if (isPrivate) {
       // Some room is always left for public matches, so nobody can close the server by opening private ones.
       const all = [...this.rooms.values()].filter((r) => r.isPrivate), kept = maxRooms > 1 ? Math.max(1, Math.floor(maxRooms / 4)) : 0;
-      if (all.length >= maxRooms - kept || all.filter((r) => r.owner === owner).length >= ROOMS_PER_ADDRESS) return null;
+      if (all.length >= maxRooms - kept || networksOf(owner).some((net, i) => all.filter((r) => networksOf(r.owner).includes(net)).length >= ROOMS_PER_ADDRESS[i]!)) return null;
     }
     let code = readable(6); while (this.rooms.has(code)) code = readable(6);
     const room = new Room(code, isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry);
     this.rooms.set(code, room);
     return room;
   }
-  private pick(code: string | null): Room | Refused {
-    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r ? 'no_room' : r.full ? 'full' : r; }
+  private pick(code: string | null, address: string): Room | Refused {
+    if (code) {
+      // Once it has tried too many, not even a right one works: it would tell which one was right.
+      const r = this.wrongCodes.used(address) < 1 ? this.rooms.get(code.toUpperCase()) : null; if (r === null) return 'slow_down';
+      if (!r) this.wrongCodes.ok(address); return !r ? 'no_room' : r.full ? 'full' : r;
+    }
     const open = [...this.rooms.values()].filter((r) => !r.isPrivate && !r.full).sort((a, b) => b.players.size - a.players.size)[0];
     return open ?? this.open(false) ?? 'full';
   }
@@ -89,7 +100,7 @@ export class Rooms implements RoomHost {
   finish(p: Player, ending: Ending, tokens: number, counts: boolean) {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
-    if (p.account !== null) { this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null }; }
+    if (p.account !== null) { this.accounts.record(p.account, { life: p.bit.life, ending, tokens }); return { saved: true, balance: this.accounts.balance(p.account) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing.
     if (ending !== 'uploaded' || tokens < 1 || !this.config.allowSignup) return { saved: false, balance: null };
     // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
@@ -103,8 +114,8 @@ export class Rooms implements RoomHost {
   private spawnOptions(account: number | null, m: Pick<Join, 'weapon' | 'abilities' | 'look' | 'name'>): SpawnOptions {
     const base = (BASE_WEAPONS as readonly string[]).includes(m.weapon), kept = account !== null && !base && typeof m.weapon === 'string' ? this.accounts.protectedWeapon(account, m.weapon) : undefined;
     const [a, b] = Array.isArray(m.abilities) ? m.abilities : [], ok = (x: unknown): x is AbilityId => typeof x === 'string' && Object.hasOwn(ABILITIES, x);
-    let name = account !== null ? this.accounts.nameOf(account)! : isName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
-    if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
+    let name = account !== null ? this.accounts.nameOf(account)! : isNewName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
+    if (account === null && this.accounts.exists(name)) name = `${[...name].slice(0, 11).join('')}-${randomInt(1000, 9999)}`;
     return {
       name, look: cleanLook(m.look), weapon: { id: base || kept ? m.weapon : ('pistol' satisfies WeaponId), skin: kept?.skin ?? 'stock' }, protected: !!kept,
       abilities: ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'],
@@ -122,9 +133,7 @@ export class Rooms implements RoomHost {
     // First of all: an error without a listener would take the whole server down.
     ws.on('error', () => ws.terminate());
     const refuse = (code: Refused) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'error', code } satisfies ServerMessage)); ws.close(4000); };
-    const open = this.connections.get(address) ?? 0;
-    if (open >= this.config.maxPerAddress) { refuse('full'); return; }
-    this.connections.set(address, open + 1);
+    if (!this.connections.take(address)) { refuse('full'); return; }
     const code = new URL(req.url ?? '/', 'http://x').searchParams.get('room');
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, budget = MESSAGES_PER_SECOND, refill = Date.now();
     let account = session?.account ?? null;
@@ -156,7 +165,7 @@ export class Rooms implements RoomHost {
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
-      const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);
+      const entry = isEntry(m.entry) ? m.entry : 0, room = this.joins.ok(address) ? this.pick(code, address) : 'slow_down';
       if (typeof room === 'string') { refuse(room); return; }
       const paid = entry > 0 && account !== null && this.accounts.bring(account, entry) ? entry : 0;
       chosen = m;
@@ -183,8 +192,7 @@ export class Rooms implements RoomHost {
       try { receive(m as ClientMessage); } catch (e) { console.error('Connection closed by a message:', e); refuse('kicked'); }
     });
     ws.on('close', () => {
-      clearTimeout(deadline);
-      const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
+      clearTimeout(deadline); this.connections.leave(address);
       cuts?.delete(cut); if (session && !cuts?.size) this.cuts.delete(session.id);
       if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws);
     });

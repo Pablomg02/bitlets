@@ -10,7 +10,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<K>
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v === undefined) continue;
-    if (k === 'class' || k === 'style' || k.includes('-')) e.setAttribute(k, String(v)); else (e as unknown as Record<string, unknown>)[k] = v;
+    // The server's security policy lets no style be written as an attribute, only set from here.
+    if (k === 'style') e.style.cssText = String(v); else if (k === 'class' || k.includes('-')) e.setAttribute(k, String(v)); else (e as unknown as Record<string, unknown>)[k] = v;
   }
   e.append(...children.flat().filter((c): c is Node | string | number => c !== null && c !== undefined && c !== false).map((c) => (typeof c === 'number' ? String(c) : c)));
   return e;

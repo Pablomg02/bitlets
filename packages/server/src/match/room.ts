@@ -14,6 +14,8 @@ const SPARE_INPUTS = 1;
 const SPECTATE_SECONDS = 90;
 /** Bytes waiting to leave a connection from which it is not keeping up. About five seconds of snapshots. */
 const MAX_BACKLOG = 8 * 1024;
+/** With this much, nobody is reading at the other end, and what they ask for would pile up here. They have the usual time to come back. */
+const DEAF_BACKLOG = 64 * 1024;
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
 const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
 
@@ -81,7 +83,7 @@ export class Room {
 
   get full() { return this.players.size >= this.size; }
   private playerOf(b: Bit) { if (b.bot) return null; for (const p of this.players) if (p.bit === b) return p; return null; }
-  send(p: Player, m: ServerMessage) { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(m)); }
+  send(p: Player, m: ServerMessage) { if (p.ws?.readyState !== 1) return; if (p.ws.bufferedAmount > DEAF_BACKLOG) p.ws.terminate(); else p.ws.send(JSON.stringify(m)); }
 
   /* ---------- Players ---------- */
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {

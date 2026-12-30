@@ -120,7 +120,7 @@ export type ServerMessage =
       cut?: 1;
       /** For guests who upload, and the same as the `resume` of that life: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */
       claim?: string }
-  | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' }
+  | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' | 'slow_down' }
   | { t: 'pong'; n: number };
 export type Snapshot = Extract<ServerMessage, { t: 's' }>;
 

@@ -23,7 +23,7 @@ export interface Device { browser: string; system: string }
  * Where a request comes from: something like Firefox and Linux, or null if it does not say, and the session it already has. `keep` is what the player answered about
  * staying signed in. Without it nobody was asked, and a new session is like the one it replaces.
  */
-export interface Browser { device: Device | null; session: Session | null; keep?: boolean }
+export interface Browser { device: Device | null; session: Session | null; keep?: boolean; /** How much its address has asked for lately, from 0 to 1, for the queue of passwords. */ used?: number }
 /** A new session. `token` is the cookie, for so many `seconds` or, if null, until the browser closes; `closed` are the ones it replaces, whose matches have to be cut. */
 export interface Entry { account: number; token: string; seconds: number | null; closed: string[] }
 export interface SessionInfo { id: string; created: number; seen: number; device: Device | null; /** Whether it outlives the browser. */ kept: boolean; current: boolean }

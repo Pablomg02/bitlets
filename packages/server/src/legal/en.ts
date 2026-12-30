@@ -35,7 +35,7 @@ ${f.changed ? '<p>This server uses a changed version of the game. If it keeps an
 <h2>Who else sees it</h2>
 <p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. Nobody else gets anything unless a law requires it. ${where(f)}</p>
 <h2>What stays in your browser</h2>
-<p>If you sign in, the cookie <code>bitlets_session</code> keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. If you change something in the menu, <code>bitlets</code> keeps your options, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
+<p>If you sign in, the cookie <code>bitlets_session</code>, or <code>__Host-bitlets_session</code> with HTTPS, keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. If you change something in the menu, <code>bitlets</code> keeps your options, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
 ${rows([
     ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect the account.'],

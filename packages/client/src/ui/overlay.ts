@@ -10,6 +10,8 @@ const COIN: [Shape, string][] = [
   [[[-0.4, -0.9], [0.4, -0.9], [0.2, -0.4], [-0.3, -0.3], [-0.9, 0.4], [-0.9, -0.4]], '#ffe48a'], [[[0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [0.3, 0.3], [0.4, -0.2]], '#e9a52c'],
 ];
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150 };
+/** Room for sixteen of the widest letters we use. Some alphabets have letters as wide as a word, and a name made of them would cover the match. */
+const NAME_WIDTH = 220;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125 } as const;
 
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
@@ -26,7 +28,7 @@ export class Overlay {
         if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
         if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? '#7ef0b0' : '#ff8f7a');
         if (b.me || !b.name) continue;
-        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, y - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, y - 13);
+        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, y - 13, NAME_WIDTH); c.fillStyle = '#fff'; c.fillText(b.name, x, y - 13, NAME_WIDTH);
         if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, y - 19);
         if (b.tokens >= 60) this.money(x, y - 32, b.tokens, 16);
       }

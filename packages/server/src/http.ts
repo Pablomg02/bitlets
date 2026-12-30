@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { createApi } from './api/api.ts';
-import { SECURITY, json } from './api/request.ts';
+import { json, protect } from './api/request.ts';
 import type { Config } from './config.ts';
 import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
@@ -30,17 +30,17 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
   function file(req: IncomingMessage, res: ServerResponse, path: string) {
     const root = normalize(config.clientDir);
     let full = normalize(join(root, path === '/' ? 'index.html' : path));
-    if (!full.startsWith(root + sep)) { res.writeHead(404, SECURITY).end(); return; }
+    if (!full.startsWith(root + sep)) { res.writeHead(404).end(); return; }
     // Links to private rooms (/r/CODE) open the same page.
     if (/^\/r\/\w+$/.test(path)) full = join(root, 'index.html');
-    if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }).end('Not found'); return; }
+    if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); return; }
     const copies = COPIES.filter(([, end]) => existsSync(full + end)), copy = copies.find(([encoding]) => takes(String(req.headers['accept-encoding'] ?? ''), encoding));
     // Only names with a hash can be kept: under any other, the next version of the game is different. There is no ETag on purpose. It would save half a
     // kilobyte, and one made from size and date can match an older page, which asks for scripts that are gone: image builders may give every file one date.
     const hashed = path.startsWith('/assets/');
     res.writeHead(200, {
       'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream', 'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
-      ...(copies.length ? { Vary: 'Accept-Encoding' } : {}), ...(copy ? { 'Content-Encoding': copy[0] } : {}), ...SECURITY,
+      ...(copies.length ? { Vary: 'Accept-Encoding' } : {}), ...(copy ? { 'Content-Encoding': copy[0] } : {}),
     });
     if (req.method === 'HEAD') { res.end(); return; }
     // `pipeline` also closes the file when the browser goes away halfway.
@@ -48,12 +48,13 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
   }
 
   return (req: IncomingMessage, res: ServerResponse) => {
+    protect(req, res, config.trustProxy);
     let path: string; try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
     if (path === '/healthz') { json(res, 200, { ok: true, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
     if (path.startsWith('/api/')) { void api(req, res, path); return; }
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY).end(); return; }
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);
-    if (page) { res.writeHead(page.status, { ...page.headers, ...SECURITY }).end(page.body); return; }
+    if (page) { res.writeHead(page.status, page.headers).end(page.body); return; }
     file(req, res, path);
   };
 }

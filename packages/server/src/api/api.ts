@@ -6,8 +6,8 @@ import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
 import { Busy } from '../storage/passwords.ts';
 import { KEPT_DAYS, type Entry } from '../storage/sessions.ts';
 import { totpUri } from '../storage/totp.ts';
-import { Limiter } from './limiter.ts';
-import { COOKIE, addressOf, deviceOf, json, readBody, sameOrigin, sessionOf } from './request.ts';
+import { Limiter, Places } from './limiter.ts';
+import { addressOf, deviceOf, json, readBody, sameOrigin, sessionCookie, sessionOf } from './request.ts';
 
 const MINUTE = 60_000;
 /** Slow hashes one address may have waiting or running. Enough for a household, too few to fill the queue or to keep everyone else waiting. */
@@ -18,24 +18,20 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
   const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now);
 
-  /** Without `seconds` it has no end date, and browsers forget it when they close. */
-  const cookie = (req: IncomingMessage, token: string, seconds: number | null) => {
-    const secure = (config.trustProxy && req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : '';
-    return { 'Set-Cookie': `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax${seconds === null ? '' : `; Max-Age=${seconds}`}${secure}` };
-  };
+  const cookie = (req: IncomingMessage, token: string, seconds: number | null) => ({ 'Set-Cookie': sessionCookie(req, config.trustProxy, token, seconds) });
   const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
   /** A pause on app codes says when it ends. It can only come after a correct password, so it tells nothing to strangers. */
   const refused = (res: ServerResponse, code: Refusal) => { const until = /^paused until (\d+)$/.exec(code)?.[1]; return until ? json(res, 429, { error: 'slow_down', until: Number(until) }) : json(res, STATUS[code] ?? 400, { error: code }); };
-  const hashing = new Map<string, number>();
+  // Twice as many for a whole /56 and four times for a /48: with more, one of them would be enough to fill the queue.
+  const hashing = new Places(HASHES_PER_ADDRESS, 2);
   /** Does something that needs that many hashes in a row, unless this address has too many going on. */
   const inTurn = async <T>(address: string, hashes: number, work: () => Promise<T>): Promise<T | 'slow_down'> => {
-    const others = hashing.get(address) ?? 0; if (others + hashes > HASHES_PER_ADDRESS) return 'slow_down';
-    hashing.set(address, others + hashes);
-    try { return await work(); } finally { const left = hashing.get(address)! - hashes; if (left) hashing.set(address, left); else hashing.delete(address); }
+    if (!hashing.take(address, hashes)) return 'slow_down';
+    try { return await work(); } finally { hashing.leave(address, hashes); }
   };
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
-    const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req)), route = `${req.method} ${path}`;
+    const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req, config.trustProxy)), route = `${req.method} ${path}`;
     if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
@@ -46,7 +42,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     const body = await readBody(req); if (!body) return json(res, 400, { error: 'bad_request' });
 
     // Only a plain yes keeps anyone signed in. With two-step verification it is asked next to the password, and the ticket remembers it.
-    const device = deviceOf(req.headers['user-agent']), browser = { device, session, keep: body.keep === true };
+    const device = deviceOf(req.headers['user-agent']), used = attempts.used(address), browser = { device, session, keep: body.keep === true, used };
     /** Hands over the cookie of a new session. The matches of the ones it replaces end first, because that changes the profile. */
     const enter = (e: Entry, answer: () => object) => { rooms.disconnect(e.closed); json(res, 200, answer(), cookie(req, e.token, e.seconds)); };
     const welcome = (e: Entry, extra: object = {}) => enter(e, () => ({ profile: accounts.profile(e.account), ...extra }));
@@ -56,8 +52,8 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
      * busy to look at the password, the try does not count.
      */
     const guarded = <T>(name: unknown, check: () => Promise<T | Refusal>, hashes = 1): Promise<T | Refusal> => inTurn<T | Refusal>(address, hashes, async () => {
-      const k = `${address}:${key(name)}`; if (!attempts.ok(address) || !tries.ok(k)) return 'slow_down';
-      let r: T | Refusal | null = null; try { return (r = await check()); } finally { if (r !== 'wrong') tries.undo(k); }
+      const k = key(name); if (!attempts.ok(address) || !tries.ok(address, k)) return 'slow_down';
+      let r: T | Refusal | null = null; try { return (r = await check()); } finally { if (r !== 'wrong') tries.undo(address, k); }
     });
 
     switch (route) {
@@ -95,9 +91,9 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     }
 
     // The body took a while to arrive, and the session may have been closed meanwhile.
-    if (!session || !accounts.session(sessionOf(req))) return refused(res, 'signed_out');
+    if (!session || !accounts.session(sessionOf(req, config.trustProxy))) return refused(res, 'signed_out');
     // Without `keep`: changes made from inside do not ask, so the new cookie lasts what the player chose when signing in, whatever the request says.
-    const who: Signed = { device, session }, id = session.account, name = accounts.nameOf(id), playing = () => rooms.playing(id);
+    const who: Signed = { device, session, used }, id = session.account, name = accounts.nameOf(id), playing = () => rooms.playing(id);
     switch (route) {
       case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});

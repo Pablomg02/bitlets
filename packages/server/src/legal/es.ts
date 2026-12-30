@@ -35,7 +35,7 @@ ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda a
 <h2>Quién más los ve</h2>
 <p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, salvo que te ocultes. Nadie más recibe nada, salvo que una ley obligue. ${where(f)}</p>
 <h2>Qué queda en tu navegador</h2>
-<p>Si inicias sesión, la cookie <code>bitlets_session</code> te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Si cambias algo en el menú, <code>bitlets</code> guarda tus opciones, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. No sirven para seguirte, y por eso no hay aviso de cookies.</p>
+<p>Si inicias sesión, la cookie <code>bitlets_session</code>, o <code>__Host-bitlets_session</code> con HTTPS, te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Si cambias algo en el menú, <code>bitlets</code> guarda tus opciones, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. No sirven para seguirte, y por eso no hay aviso de cookies.</p>
 <h2>Tus derechos y dónde usarlos</h2>
 ${rows([
     ['Ver y llevarte tus datos', '<b>Cuenta</b>, Tus datos, <b>Descargar</b>. Todo menos las claves que protegen la cuenta.'],

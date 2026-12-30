@@ -58,7 +58,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 
 | Table | What it has | Until |
 |---|---|---|
-| `accounts` | `id`, `name`, `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away. `in_ranking`, whether the ranking shows them | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
+| `accounts` | `id`, `name`, `name_key` (the same name as it looks, without capitals, so that nobody takes one that passes for it), `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away. `in_ranking`, whether the ranking shows them | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
 | `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, `kept` (whether they asked to stay signed in), and `browser` and `system`, one word each. Never an address | Signing out or closing it. By itself it ends a day after its last use, or 60 days after signing in if they asked to stay. The row goes within two days more |
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
@@ -68,7 +68,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `backup_codes` | A `hash` of each unused backup code | Using it, asking for others, or turning two-step verification off |
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
-| `reserved_names` | The previous `name` of an `account`, `until` it is free | 30 days |
+| `reserved_names` | The previous `name` of an `account`, with its `name_key`, `until` it is free | 30 days |
 | `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
 | `retention_job` | Nothing about anyone: when the daily job last ran (`at`) and until when it leaves accounts alone (`wait`), in one row (`id`) | For ever |
@@ -112,7 +112,7 @@ Gone when the server stops, and never written to the disk.
 
 | What | When it appears | Until |
 |---|---|---|
-| Cookie `bitlets_session`: a random key, out of reach of scripts, `SameSite=Lax` and `Secure` behind HTTPS | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
+| Cookie `__Host-bitlets_session`, or `bitlets_session` without HTTPS: a random key, out of reach of scripts, `SameSite=Lax` and, with HTTPS, `Secure` | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
 | Local storage, `bitlets`: guest name, look, weapon, abilities, tokens to bring, camera, picture quality, names, shake, volume, music and language | Changing something in the menu, or when the game lowers the picture quality by itself | The player clears it |
 
 Nothing else: no session storage, no other databases, no service worker, and no request to any other site. The files with codes or data are
