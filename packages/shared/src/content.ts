@@ -1,7 +1,15 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 2;
+export const BALANCE_VERSION = 3;
+
+/**
+ * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
+ */
+export const RARITIES = ['basic', 'common', 'rare', 'ultra', 'legendary'] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+export const MAX_HP = 100;
 
 export interface Weapon {
   damage: number;
@@ -28,10 +36,14 @@ export const WEAPONS = {
   shotgun: { damage: 10, cooldown: 0.9, range: 290, weight: 0.92, tier: 1, kind: 'bullet', speed: 780, spread: 0.3, pellets: 6, prefer: 130, price: 90 },
   rifle: { damage: 7, cooldown: 0.1, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, price: 180 },
   raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, price: 320 },
+  katana: { damage: 50, cooldown: 1.05, range: 90, weight: 1.03, tier: 0, kind: 'melee', prefer: 60 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
-export const BASE_WEAPONS = ['pistol', 'knife'] as const satisfies WeaponId[];
+/** The weapons you can start with and never lose. Some have to be unlocked first: see unlocks.ts. */
+export const BASE_WEAPONS = ['pistol', 'knife', 'katana'] as const satisfies WeaponId[];
+export type BaseWeapon = (typeof BASE_WEAPONS)[number];
+export const isBase = (w: unknown): w is BaseWeapon => (BASE_WEAPONS as readonly unknown[]).includes(w);
 
 /**
  * Skins of every weapon. `stock` is what machines sell and everybody starts with. The others are carried by bits you meet, except
@@ -39,17 +51,25 @@ export const BASE_WEAPONS = ['pistol', 'knife'] as const satisfies WeaponId[];
  */
 export const WEAPON_SKINS = ['stock', 'mint', 'sunset', 'glitch', 'firewall', 'goose'] as const;
 export type WeaponSkin = (typeof WEAPON_SKINS)[number];
-/** Skins that exist for a weapon. The two big bugs only drop rayguns. */
-export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, 4));
+/** Skins that exist for a weapon. The two big bugs only drop rayguns, and nobody on the island carries a katana with another skin. */
+export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, w === 'katana' ? 1 : 4));
+/** Times it has to hit to delete someone unprotected. */
+export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon = WEAPONS[w]; return Math.ceil(MAX_HP / (damage * pellets)); };
+/** What only one bug in the whole island drops is legendary. Everything else goes by the weapon. */
+export const rarityOf = (w: WeaponId, skin: WeaponSkin = 'stock'): Rarity => (skin === 'firewall' || skin === 'goose' ? 'legendary' : RARITIES[WEAPONS[w].tier]!);
 
+/** When a bug drops an ability, how many times likelier each one is than the rarest. */
+export const ABILITY_ODDS = { common: 4, rare: 2, ultra: 1 } as const;
+export interface Ability { cooldown: number; rarity: keyof typeof ABILITY_ODDS; /** How long it lasts. */ seconds?: number; damage?: number; /** World units. */ reach?: number }
+/** Anyone can choose any of them before a match. The rarity is how seldom bugs drop them. */
 export const ABILITIES = {
-  dash: { cooldown: 3 },
-  blink: { cooldown: 7 },
-  shield: { cooldown: 10 },
-  pulse: { cooldown: 8 },
-  hook: { cooldown: 9 },
-  cloak: { cooldown: 12 },
-} as const;
+  dash: { cooldown: 3, rarity: 'common' },
+  blink: { cooldown: 7, rarity: 'rare', reach: 200 },
+  shield: { cooldown: 10, rarity: 'common', seconds: 1.6 },
+  pulse: { cooldown: 8, rarity: 'common', damage: 10, reach: 170 },
+  hook: { cooldown: 9, rarity: 'rare', damage: 8, reach: 380 },
+  cloak: { cooldown: 12, rarity: 'ultra', seconds: 2.6 },
+} as const satisfies Record<string, Ability>;
 export type AbilityId = keyof typeof ABILITIES;
 export const ABILITY_IDS = Object.keys(ABILITIES) as AbilityId[];
 
@@ -109,4 +129,5 @@ export interface Look {
   eyes: Eyes;
   hat: Hat;
 }
+/** Everybody has all of this: nothing in here may need a challenge. */
 export const DEFAULT_LOOK: Look = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };

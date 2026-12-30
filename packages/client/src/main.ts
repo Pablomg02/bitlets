@@ -57,7 +57,7 @@ function start() {
     // The session may have ended with the page open, overnight for example. It is better to say so than to let someone play as a guest without knowing it.
     if (menu.session.profile) {
       const me = await api.me();
-      if (me.ok && !me.value) { menu.session.profile = null; if (match) toMenu(); menu.show(t().error.signed_out); return; }
+      if (me.ok && !me.value) { menu.signedOut(); if (match) toMenu(); menu.show(t().error.signed_out); return; }
     }
     connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
@@ -71,7 +71,7 @@ function start() {
   function receive(m: ServerMessage) {
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
-      if (m.guest) menu.session.profile = null;
+      if (m.guest) menu.signedOut();
       isPrivate = m.private;
       const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
@@ -85,7 +85,7 @@ function start() {
     if (m.how === 'uploaded') hud.say('', 0);
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
-      studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },
+      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
       isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
     });

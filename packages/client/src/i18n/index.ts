@@ -1,4 +1,4 @@
-import { MACHINES, PATCHES, VESTS, WEAPONS, type ItemId, type PatchId, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, unitOf, type Ability, type AbilityId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type WeaponId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -45,4 +45,19 @@ export function itemInfo(id: ItemId): string {
   if (id in VESTS) return fill(t().vestInfo[id as keyof typeof VESTS], { less: percent(1 - VESTS.vest.damageTaken) });
   return fill(t().weaponInfo[id as WeaponId], { pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
 }
+const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
+export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
+/** The long descriptions of the cards. */
+export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0 }); }
+export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], { hits: hitsOf(id), pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
+
+/* ---------- Challenges ---------- */
+export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });
+/** How far along it is. Rounded down, so it never looks finished before it is. */
+export const challengeCount = (id: Unlock, done: number) => { const u = unitOf(id); return fill(t().inventory.count, { n: decimal(Math.floor((done / u) * 10) / 10), total: decimal(CHALLENGES[id].goal / u) }); };
+export function unlockName(id: Unlock): string {
+  const x = t(), [kind, name] = id.split(':') as [string, string];
+  return kind === 'shape' ? x.shapes[name as Shape] : kind === 'eyes' ? x.eyeKinds[name as Eyes] : kind === 'hat' ? x.hats[name as Hat] : x.weapon[name as WeaponId];
+}
+
 export const stockOf = (m: keyof typeof MACHINES): readonly ItemId[] => MACHINES[m];

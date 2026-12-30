@@ -1,7 +1,8 @@
-import { CLAIM_MINUTES, type ServerMessage } from '@bitlets/shared';
-import { duration, fill, number, t } from '../i18n/index.ts';
+import { CLAIM_MINUTES, type Look, type ServerMessage } from '@bitlets/shared';
+import { duration, fill, number, t, unlockName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
+import { reward } from './reward.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
 
@@ -17,10 +18,11 @@ export class Dialog {
     this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo));
   }
 
-  ended(m: Ending, o: { entry: { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void } | null; isPrivate: boolean; studio: Studio; again(): void; menu(): void; keep(claim: string): void }) {
+  ended(m: Ending, o: { entry: { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void } | null; isPrivate: boolean; studio: Studio; look: Look; again(): void; menu(): void; keep(claim: string): void }) {
     const x = t(), s = m.summary, found = s.discovered.map((d) => { const c = h('canvas', { class: 'gun' }); requestAnimationFrame(() => o.studio.gun(c, d.weapon, d.skin, true)); return h('figure', null, c, h('figcaption', null, `${x.weapon[d.weapon]}${d.skin === 'stock' ? '' : `, ${x.skin[d.skin]}`}`)); });
     const facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
-    const tail = [facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
+    const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, unlockName(id))));
+    const tail = [won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
     if (m.how === 'uploaded') {
       const claim = m.claim ?? null;
       this.show(h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : tokens(s.tokens, 'big'), h('p', null, [m.cut ? x.cutText : '', s.sold ? fill(x.uploadedSold, { n: number(s.sold) }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
