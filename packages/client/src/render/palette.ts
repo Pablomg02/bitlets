@@ -24,4 +24,6 @@ export const MOODS: Record<'morning' | 'sunset' | 'night', Mood> = {
 export const SKIN_TONES: Record<Exclude<WeaponSkin, 'stock'>, readonly [string, string, string]> = {
   mint: ['#2f8a7c', '#74d6b4', '#e6fff3'], sunset: ['#93406f', '#ff8d6e', '#ffe1a6'], glitch: ['#2c2464', '#ff4fa3', '#43e2ff'], firewall: ['#4d2f9c', '#a884f5', '#8df2ff'], goose: ['#ff9a35', '#ffd9a0', '#ffffff'],
 };
+/** Bullets of each class: the box on the ground and the icon of the match. */
+export const AMMO_COLORS = { pistol: '#ffcf5a', shotgun: '#ff7f6a', rifle: '#8fc46a', energy: '#8df2ff' } as const;
 export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2' } as const;

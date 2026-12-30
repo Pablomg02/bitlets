@@ -1,7 +1,9 @@
-import { VESTS, WEAPONS, type ItemId, type WeaponId } from '../content.ts';
+import { AMMO, SHOVE, VESTS, WEAPONS, type ItemId, type WeaponId } from '../content.ts';
+import { isArmed } from '../gun.ts';
 import { angleTo, clamp, type Rng } from '../math.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import type { Sim } from './sim.ts';
+import { classFor, handle, tierOf } from './weapons.ts';
 import type { Bit, Brain, Bug } from './types.ts';
 
 const NAMES = [
@@ -31,7 +33,8 @@ export function think(sim: Sim, b: Bit, brain: Brain, dt: number) {
 }
 
 function plan(sim: Sim, b: Bit, brain: Brain) {
-  const { rng } = sim, tier = WEAPONS[b.weapon.id].tier, boss = b.boss;
+  const { rng } = sim, tier = tierOf(b), boss = b.boss, kind = classFor(b);
+  handle(sim, b, !brain.target);
   const far = (o: { x: number; y: number }) => Math.hypot(o.x - b.x, o.y - b.y);
   if (brain.foeFor <= 0 || (brain.foe && (brain.foe.gone || hidden(brain.foe) || far(brain.foe) > 700))) brain.foe = null;
   if (rng.chance(0.25)) brain.side = brain.side === 1 ? -1 : 1;
@@ -54,14 +57,14 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
     let d = 520;
     for (const m of sim.bugsNear(b.x, b.y, d)) { const big = m.r > 30; if (big && (tier < 2 || !m.target)) continue; if (far(m) < d && sim.world.sees(b, m)) { foe = m; d = far(m); } }
   }
-  brain.fleeing = !!foe && !b.traitor && (b.hp < 34 || (foe.kind === 'bug' && foe.r > 30 && tier < 2));
+  brain.fleeing = !!foe && !b.traitor && (b.hp < 34 || !isArmed(b, b.weapon) || (foe.kind === 'bug' && foe.r > 30 && tier < 2));
   if (brain.fleeing && b.patches.includes('patch')) sim.usePatch(b, b.patches.indexOf('patch'));
   brain.target = foe && !foe.gone && (brain.foe === foe || sim.world.sees(b, foe)) ? foe : null;
   if (brain.target && rng.chance(brain.target.kind === 'bug' ? 0.05 : 0.16)) sim.ability(b, rng.chance(0.5) ? 0 : 1);
 
   const better = (w: WeaponId) => WEAPONS[w].tier > tier;
   if (!brain.target) {
-    const l = sim.loot.find((o) => far(o) < 260 && (o.kind === 'token' || o.kind === 'patch' || (o.kind === 'weapon' && better(o.weapon.id))));
+    const l = sim.loot.find((o) => far(o) < 260 && (o.kind === 'token' || o.kind === 'patch' || (o.kind === 'ammo' && o.ammo === kind && b.ammo[kind] < AMMO[kind].max) || (o.kind === 'weapon' && better(o.weapon.id))));
     if (l) brain.detour = [l.x, l.y]; else shop(sim, b, brain);
     if (!boss && b.tokens > 620 && !b.upload && rng.chance(0.02)) sim.toggleUpload(b);
     if (!brain.detour && (far({ x: brain.goalX, y: brain.goalY }) < 60 || rng.chance(0.006) || !brain.goalX)) {
@@ -73,8 +76,8 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
 }
 
 function shop(sim: Sim, b: Bit, brain: Brain) {
-  const tier = WEAPONS[b.weapon.id].tier;
-  const want: ItemId | null = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tier && b.tokens > WEAPONS[w].price * 1.2) ?? (b.tokens > VESTS.vest.price * 2.2 && !b.vest ? 'vest' : null);
+  const tier = tierOf(b), kind = classFor(b), short = kind && b.ammo[kind] < AMMO[kind].pack && b.tokens > AMMO[kind].price * 1.5;
+  const want: ItemId | null = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tier && b.tokens > WEAPONS[w].price * 1.2) ?? (short ? 'ammo' : b.tokens > VESTS.vest.price * 2.2 && !b.vest ? 'vest' : null);
   if (!want) return;
   let best = 2600, spot: [number, number] | null = null;
   for (const m of sim.world.machines) if (m.kind === 'hardware') { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < best) { best = d; spot = [m.x, m.y + 44]; } }
@@ -83,7 +86,7 @@ function shop(sim: Sim, b: Bit, brain: Brain) {
 }
 
 function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
-  const w = WEAPONS[b.weapon.id], t = brain.target && !brain.target.gone && !hidden(brain.target) ? brain.target : null, turn = (to: number, k: number) => { const d = angleTo(b.a, to); b.a += d * Math.min(1, k * dt); return Math.abs(d); };
+  const own = WEAPONS[b.weapon.id], w = isArmed(b, b.weapon) ? own : { ...own, kind: 'melee', range: SHOVE.range, prefer: 40 }, t = brain.target && !brain.target.gone && !hidden(brain.target) ? brain.target : null, turn = (to: number, k: number) => { const d = angleTo(b.a, to); b.a += d * Math.min(1, k * dt); return Math.abs(d); };
   let dir: number, speed = 0.72;
   b.firing = false;
   if (t && !brain.fleeing) {

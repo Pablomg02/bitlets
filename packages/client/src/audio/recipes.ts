@@ -101,6 +101,11 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const bells = tune(s, [-2, 3, 7, 10, 15, 19, 22, 27, 34], 0.085, KALIMBA), pads = [3, 10, 15, 19].map((n) => [note(n), s.sine()] as const), a = air(s);
     return s.room(s.make(1.5, (t) => 0.8 * bells(t) + 0.2 * pads.reduce((x, [f, o]) => x + o(f * (1 + 0.003 * Math.sin(TAU * 5 * t))), 0) * ramp(t, 0.1, 0.75) * (1 - ramp(t, 0.9, 1.5)) + 0.5 * a(600 + 3800 * ramp(t, 0, 0.8), 2) * Math.sin(Math.PI * ramp(t, 0, 0.95))), 4, 0.9, 0.45);
   },
+  reload(s) {
+    // The old magazine out and the new one in: two pieces of wood that fit.
+    const out = s.struck(640, WOOD), into = s.struck(980, WOOD), click = s.struck(1500, WOOD), a = air(s);
+    return s.make(0.5, (t) => 0.7 * out(t) + 0.7 * a(1100, 1.4) * Math.sin(Math.PI * ramp(t, 0.06, 0.2)) + into(t - 0.24) + 0.7 * click(t - 0.31));
+  },
   deleted(s) {
     const o = s.tri(), low = s.low(), bars = tune(s, [15, 10, 6, 3], 0.13, MARIMBA), end = thump(s, 130, 48, 0.06, 0.2);
     return s.room(s.make(1.25, (t) => 0.8 * bars(t) + 0.6 * low(o(glide(Math.max(0, t - 0.1), 420, 70, 0.4) * (1 + 0.05 * Math.sin(TAU * 7 * t))), 900) * gate(t, 0.1, 0.8, 0.08) + 1.5 * end(t - 0.72)), 3, 0.5, 0.35);

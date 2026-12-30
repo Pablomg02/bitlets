@@ -3,11 +3,11 @@
  * wire.ts. The server ignores binary messages, so nothing a client sends reaches that code.
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
-import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, AmmoId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -15,8 +15,8 @@ export const VIEW_RADIUS = 1500;
 export const RESUME_SECONDS = 20;
 export const CLAIM_MINUTES = 15;
 
-/** Bits of the last number of an InputTick. Abilities travel inside the tick so the client can predict them exactly. */
-export const PRESS = { fire: 1, first: 2, second: 4 } as const;
+/** Bits of the last number of an InputTick. Abilities and what is done with weapons travel inside the tick so the client can predict them exactly. */
+export const PRESS = { fire: 1, first: 2, second: 4, reload: 8, swap: 16 } as const;
 export type InputTick = [x: number, y: number, a: number, press: number];
 
 /* ---------- Client to server ---------- */
@@ -54,8 +54,8 @@ export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encr
 export type BugRow = [number, number, number, number, number, number, number, 0 | 1];
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
-/** id, kind (0 token, 1 weapon, 2 ability, 3 patch), x, y, value (tokens, or index in the matching id list), weapon skin index */
-export type LootRow = [number, 0 | 1 | 2 | 3, number, number, number, number];
+/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets), x, y, value (tokens, or index in the matching id list), weapon skin index or number of bullets */
+export type LootRow = [number, 0 | 1 | 2 | 3 | 4, number, number, number, number];
 
 /** Things that happen once: the client draws them and forgets them. */
 export type FxEvent =
@@ -65,7 +65,7 @@ export type FxEvent =
   | { k: 'spark' | 'guard' | 'puff'; x: number; y: number }
   | { k: 'boom'; x: number; y: number; r: number; c?: string }
   | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
-  | { k: 'ghost'; x: number; y: number; o: number }
+  | { k: 'ghost' | 'reload'; x: number; y: number; o: number }
   /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. */
   | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number };
 
@@ -79,6 +79,12 @@ export interface Self {
   dash: [number, number, number] | null;
   /** Allies in the team, needed to work out the price of the next bomb vest. */
   team: number;
+  /** Bullets in the weapon in the hands, and seconds left of reloading it. */
+  loaded: number; reload: number; fireWait: number;
+  /** The weapon on the back. */
+  back: { weapon: WeaponId; skin: WeaponSkin; loaded: number } | null;
+  /** Bullets outside the magazines. */
+  ammo: Record<AmmoId, number>;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }
@@ -94,7 +100,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'vest_worn' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered';
+  | 'discovered' | 'no_bullets' | 'bullets_full' | 'bullets_none';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;

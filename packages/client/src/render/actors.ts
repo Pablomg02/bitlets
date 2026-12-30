@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { BUGS, COLORS, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
-import { BODY, armsModel, bodyModel, bugModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
-import { PATCH_COLORS } from './palette.ts';
+import { BODY, ammoModel, armsModel, bodyModel, bugModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
+import { AMMO_COLORS, PATCH_COLORS } from './palette.ts';
 import type { BitView, BugView, SceneState } from './scene.ts';
 
 const TAU = Math.PI * 2;
@@ -152,8 +152,8 @@ export class Actors {
       const bob = Math.sin(t * 3 + l.x) * 3;
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
       const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
-      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
-      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : '#b99bff', 0.75);
+      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
+      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : '#b99bff', 0.75);
     }
   }
 

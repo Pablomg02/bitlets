@@ -112,7 +112,7 @@ test('teams share what they pick up, and the blast spares the other allies', () 
 test('weapons: time on the ground and real rate of fire', () => {
   const { sim, me, other } = duel(); other.weapon = { id: 'shotgun', skin: 'stock' }; sim.hurt(other, 999, me); Object.assign(me, { x: 9000, y: 6600 }); const there = () => sim.loot.some((l) => l.kind === 'weapon');
   run(sim, 20); assert.ok(there(), 'still there after 20 s'); run(sim, 10); assert.equal(there(), false, 'gone in less than half a minute');
-  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun'] as const) { const d = duel('shield', id); let shots = 0; d.sim.events.shot = () => { shots++; }; d.me.firing = true; d.me.a = 3; run(d.sim, 10); about(shots, 10 / WEAPONS[id].cooldown, 1 + 0.04 * shots, `${id}: shots in 10 s`); }
+  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun'] as const) { const d = duel('shield', id); let shots = 0; d.sim.events.shot = () => { shots++; }; d.me.firing = true; d.me.a = 3; run(d.sim, 10, () => { delete d.me.weapon.loaded; }); about(shots, 10 / WEAPONS[id].cooldown, 1 + 0.04 * shots, `${id}: shots in 10 s`); }
 });
 
 test('what the interface shows of other bits', () => {

@@ -1,4 +1,4 @@
-import { ABILITIES, MACHINES, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, t } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
@@ -6,7 +6,7 @@ import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W), INK = PALETTE.ink;
-export interface HudActions { ability(i: 0 | 1): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
 
 /** Everything on screen during a match except the labels that follow characters. */
 export class Hud {
@@ -19,6 +19,9 @@ export class Hud {
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('span', null); private health = h('b', null); private charge = h('b', null); private battery = h('div', { class: 'meter battery', hidden: true }, this.charge);
   private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: 'slot', type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
+  private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null);
+  private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
+  private other = h('button', { class: 'slot', type: 'button', onclick: () => this.act.swap() });
   private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onclick: () => this.act.patch(i) }));
   private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
   private store = plate({ class: 'shop', hidden: true });
@@ -27,7 +30,7 @@ export class Hud {
   constructor(act: HudActions) {
     this.act = act;
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
-      h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.abilities.map((a) => a.button), this.slots),
+      h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store);
   }
 
@@ -86,8 +89,20 @@ export class Hud {
   }
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
-    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[me.weapon], me.vest ? x.vest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[match.prediction?.gun.weapon.id ?? me.weapon], me.vest ? x.vest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
     this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
+    if (match.prediction) {
+      const { gun } = match.prediction, { id } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id);
+      this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / (WEAPONS[id] as Weapon).reload!) * 100}%` : '0';
+      if (kind) this.when(this.gun, [id, loaded, gun.ammo[kind], gun.reload > 0, x.play].join(), () => {
+        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${gun.ammo[kind]}`; this.held.textContent = gun.reload > 0 ? x.reloading : x.weapon[id];
+        this.gun.classList.toggle('low', loaded <= magazineOf(id) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${x.weapon[id]}, ${loaded} / ${gun.ammo[kind]}`);
+      });
+      this.other.hidden = !back;
+      if (back) this.when(this.other, [back.id, loadedOf(back), backKind && gun.ammo[backKind], x.play].join(), () => {
+        this.other.replaceChildren(h('b', null, 'X'), h('span', { class: 'what' }, x.weapon[back.id], h('small', null, backKind ? `${loadedOf(back)} / ${gun.ammo[backKind]}` : ''))); this.other.setAttribute('aria-label', fill(x.otherWeapon, { weapon: x.weapon[back.id] }));
+      });
+    }
     const cool = match.prediction?.cooldowns ?? me.cooldowns;
     this.abilities.forEach(({ shade, text, button }, i) => {
       const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
@@ -109,12 +124,12 @@ export class Hud {
 
   private shelves(me: Self) {
     this.side.hidden = this.shop !== null; if (this.shop === null) return;
-    const kind: MachineId = getWorld().machines[this.shop]!.kind;
-    this.when(this.store, [kind, me.tokens, me.team + me.bombs, t().play].join(), () => {
+    const kind: MachineId = getWorld().machines[this.shop]!.kind, bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon));
+    this.when(this.store, [kind, me.tokens, me.team + me.bombs, bullets, t().play].join(), () => {
       this.store.hidden = false;
       faceOf(this.store).replaceChildren(h('h2', null, t().machine[kind]), ...MACHINES[kind].map((id, i) => {
-        const price = priceOf(id, me.team + me.bombs)!;
-        return h('button', { class: 'item', type: 'button', disabled: me.tokens < price, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, itemInfo(id))), tokens(price));
+        const price = priceOf(id, me.team + me.bombs, bullets);
+        return h('button', { class: 'item', type: 'button', disabled: price === null || me.tokens < price, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, price === null ? t().notice.bullets_none : itemInfo(id, bullets))), ...(price === null ? [] : [tokens(price)]));
       }));
     });
   }

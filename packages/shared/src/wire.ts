@@ -8,7 +8,7 @@
  *
  * Numbers take from one to five bytes, seven bits in each (LEB128). Signed ones are folded first, so small negatives are short too.
  */
-import { ABILITY_IDS, PATCH_IDS, WEAPON_IDS, WEAPON_SKINS } from './content.ts';
+import { ABILITY_IDS, AMMO_IDS, PATCH_IDS, WEAPON_IDS, WEAPON_SKINS } from './content.ts';
 import { angleTo } from './math.ts';
 import type { BitInfo, BitRow, BugRow, FxEvent, LootRow, Self, Snapshot, UseHint, VehicleRow } from './protocol.ts';
 
@@ -16,7 +16,7 @@ type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4 } as const;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 30, bits: 12, bugs: 8, vehicles: 8, loot: 6, top: 4 } as const;
+const COLUMNS = { me: 25, gear: 15, bits: 12, bugs: 8, vehicles: 8, loot: 6, top: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const USES = ['take', 'ride', 'dismount', 'pact', 'accept', 'machine'] as const satisfies UseHint['k'][];
@@ -26,17 +26,24 @@ const targetOf = (u: UseHint) => (u.k === 'take' ? u.loot : u.k === 'ride' ? u.v
 /** What changes all the time goes first: the list of changed columns is shorter when they are all at the beginning. At most 31. */
 const selfRow = (s: Self): Row => [
   to(s.x, 100), to(s.y, 100), to(s.vx, 100), to(s.vy, 100), to(s.cooldowns[0], 100), to(s.cooldowns[1], 100), to(s.shield, 100), to(s.kx, 100), to(s.ky, 100), s.hp, s.tokens,
-  to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), ...(s.dash ? s.dash.map((n) => to(n, 1000)) : [0, 0, 0]), ...(s.upload ? [to(s.upload[0], 100), s.upload[1]] : [0, 0]),
+  to(s.fireWait, 10000), to(s.reload, 10000), s.loaded, to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), ...(s.dash ? s.dash.map((n) => to(n, 1000)) : [0, 0, 0]), ...(s.upload ? [to(s.upload[0], 100), s.upload[1]] : [0, 0]),
+  s.vehicle, s.use ? USES.indexOf(s.use.k) + 1 : 0, s.use ? targetOf(s.use) : 0,
+];
+/** What hardly ever changes goes apart, and takes a single byte while it does not. */
+const gearRow = (s: Self): Row => [
   WEAPON_IDS.indexOf(s.weapon), WEAPON_SKINS.indexOf(s.skin), ABILITY_IDS.indexOf(s.abilities[0]), ABILITY_IDS.indexOf(s.abilities[1]),
   // Up to three patches in one number, in base 8. Zero is an empty place.
-  s.patches.reduce((n, p, i) => n + (PATCH_IDS.indexOf(p) + 1) * 8 ** i, 0), s.bombs, s.vest, s.vehicle, s.team, s.use ? USES.indexOf(s.use.k) + 1 : 0, s.use ? targetOf(s.use) : 0,
+  s.patches.reduce((n, p, i) => n + (PATCH_IDS.indexOf(p) + 1) * 8 ** i, 0), s.bombs, s.vest, s.team,
+  s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? WEAPON_SKINS.indexOf(s.back.skin) : 0, s.back?.loaded ?? 0, ...AMMO_IDS.map((id) => s.ammo[id]),
 ];
-function selfOfRow(r: Row): Self {
-  const [x, y, vx, vy, first, second, shield, kx, ky, hp, tokens, overclock, encrypt, cloak, left, dx, dy, done, total, weapon, skin, a, b, patches, bombs, vest, vehicle, team, use, n] = r, k = USES[use - 1];
+function selfOfRow(r: Row, gear: Row): Self {
+  const [x, y, vx, vy, first, second, shield, kx, ky, hp, tokens, fireWait, reload, loaded, overclock, encrypt, cloak, left, dx, dy, done, total, vehicle, use, n] = r, k = USES[use - 1];
+  const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, ...ammo] = gear;
   return {
     x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, tokens, weapon: WEAPON_IDS[weapon], skin: WEAPON_SKINS[skin], abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
     cooldowns: [first / 100, second / 100], patches: [0, 1, 2].map((i) => PATCH_IDS[(Math.floor(patches / 8 ** i) % 8) - 1]).filter(Boolean), bombs, vest: vest as 0 | 1 | 2, vehicle, upload: total ? [done / 100, total] : null,
     overclock: overclock / 100, encrypt: encrypt / 100, shield: shield / 100, cloak: cloak / 100, dash: left ? [left / 1000, dx / 1000, dy / 1000] : null, team,
+    fireWait: fireWait / 10000, reload: reload / 10000, loaded, back: back ? { weapon: WEAPON_IDS[back - 1], skin: WEAPON_SKINS[backSkin], loaded: backLoaded } : null, ammo: Object.fromEntries(AMMO_IDS.map((id, i) => [id, ammo[i]])) as Self['ammo'],
     use: !k ? null : k === 'take' ? { k, loot: n } : k === 'ride' ? { k, vehicle: n } : k === 'dismount' ? { k } : k === 'machine' ? { k, machine: n } : { k, bit: n },
   };
 }
@@ -44,7 +51,7 @@ function selfOfRow(r: Row): Self {
 /* ---------- Effects ---------- */
 const FX = {
   shot: ['x', 'y', 'a', 'w', 'o'], beam: ['x', 'y', 'x2', 'y2', 'o'], hook: ['x', 'y', 'x2', 'y2', 'o'], slash: ['x', 'y', 'a', 'o'], flash: ['x', 'y', 'a', 'o'], spark: ['x', 'y'], guard: ['x', 'y'], puff: ['x', 'y'],
-  boom: ['x', 'y', 'r', 'c'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v'],
+  boom: ['x', 'y', 'r', 'c'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v'],
 } as const satisfies Record<FxEvent['k'], readonly string[]>;
 const FX_KINDS = Object.keys(FX) as FxEvent['k'][];
 /** Angles go in milliradians and colours as numbers. An absent colour is -1. */
@@ -82,7 +89,7 @@ const NEW = new Int32Array(32);
  */
 export class SnapshotWriter {
   private head = new Int32Array(3);
-  private me = new Int32Array(COLUMNS.me);
+  private me = new Int32Array(COLUMNS.me); private gear = new Int32Array(COLUMNS.gear);
   private top: Int32Array[] = [];
   private tables = [COLUMNS.bits, COLUMNS.bugs, COLUMNS.vehicles, COLUMNS.loot].map((width) => ({ width, length: 0, rows: new Int32Array(width * 16), next: new Int32Array(width * 16) }));
 
@@ -90,7 +97,7 @@ export class SnapshotWriter {
     start = at;
     uint((s.me ? HAS.me : 0) | (s.info ? HAS.info : 0) | (s.top ? HAS.top : 0));
     this.single(this.head, [s.n, s.ack, to(s.day, 1000)]);
-    if (s.me) this.single(this.me, selfRow(s.me));
+    if (s.me) { this.single(this.me, selfRow(s.me)); this.single(this.gear, gearRow(s.me)); }
     if (s.info) { const text = JSON.stringify(s.info); uint(text.length); for (let i = 0; i < text.length; i++) uint(text.charCodeAt(i)); }
     this.table(0, s.bits); this.table(1, s.bugs); this.table(2, s.vehicles); this.table(3, s.loot);
     uint(s.fx.length); for (const e of s.fx) { uint(FX_KINDS.indexOf(e.k)); for (const c of FX[e.k]) int(fxNumber(c, (e as unknown as Record<string, unknown>)[c])); }
@@ -125,7 +132,7 @@ export class SnapshotWriter {
 /** Reads what a SnapshotWriter wrote, all of it and in the same order. */
 export class SnapshotReader {
   private head: Row = [0, 0, 0];
-  private me: Row | undefined;
+  private me: Row | undefined; private gear: Row | undefined;
   private top: Row[] = [];
   private names = new Map<number, string>();
   private tables = [new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>()];
@@ -135,14 +142,14 @@ export class SnapshotReader {
     this.bytes = bytes; this.at = 0;
     const has = this.uint(); this.head = this.difference(this.head, 3, 0);
     const [n, ack, day] = this.head as [number, number, number]; let info: BitInfo[] | undefined;
-    if (has & HAS.me) this.me = this.difference(this.me, COLUMNS.me, 0);
+    if (has & HAS.me) { this.me = this.difference(this.me, COLUMNS.me, 0); this.gear = this.difference(this.gear, COLUMNS.gear, 0); }
     if (has & HAS.info) { let text = ''; for (let left = this.uint(); left > 0; left--) text += String.fromCharCode(this.uint()); info = JSON.parse(text) as BitInfo[]; for (const i of info) this.names.set(i.id, i.name); }
     const bits = this.table(0, COLUMNS.bits) as unknown as BitRow[], bugs = this.table(1, COLUMNS.bugs) as unknown as BugRow[], vehicles = this.table(2, COLUMNS.vehicles) as unknown as VehicleRow[], loot = this.table(3, COLUMNS.loot) as unknown as LootRow[], fx: FxEvent[] = [];
     for (let left = this.uint(); left > 0; left--) {
       const k = FX_KINDS[this.uint()]; if (!k) throw new RangeError('Unknown effect');
       const e: Record<string, unknown> = { k }; for (const c of FX[k]) { const v = fxValue(c, this.int()); if (v !== undefined) e[c] = v; } fx.push(e as unknown as FxEvent);
     }
-    const s: Snapshot = { t: 's', n, ack, day: day / 1000, me: has & HAS.me ? selfOfRow(this.me!) : null, ...(info ? { info } : {}), bits, bugs, vehicles, loot, fx };
+    const s: Snapshot = { t: 's', n, ack, day: day / 1000, me: has & HAS.me ? selfOfRow(this.me!, this.gear!) : null, ...(info ? { info } : {}), bits, bugs, vehicles, loot, fx };
     if (has & HAS.top) {
       s.rank = this.uint(); s.top = [];
       for (let i = 0, count = this.uint(); i < count; i++) { const row = (this.top[i] = this.difference(this.top[i], COLUMNS.top, 0)); s.top.push([row[0], this.names.get(row[0]) ?? '', row[1], row[2], row[3]]); }

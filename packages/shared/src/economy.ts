@@ -1,5 +1,5 @@
 /** Token rules. Pure functions, so the server, the client and the tests agree on every number. */
-import { VESTS, WEAPONS, PATCHES, isBase, type ItemId, type WeaponId } from './content.ts';
+import { AMMO, VESTS, WEAPONS, PATCHES, isBase, type AmmoId, type ItemId, type WeaponId } from './content.ts';
 
 /** Saved tokens a player may bring into a match. See "Bringing tokens in" in docs/design.md for why it stops at 500. */
 export const ENTRY_OPTIONS = [0, 100, 250, 500] as const;
@@ -29,7 +29,9 @@ export const bombPrice = (held: number) => VESTS.bomb.price * 2 ** held;
  */
 export const saleValue = (w: WeaponId) => Math.floor((priceOf(w) ?? 0) / 2);
 
-export function priceOf(item: ItemId, bombsHeld = 0): number | null {
+/** Bullets have a price for each class: without one there is nothing to sell. */
+export function priceOf(item: ItemId, bombsHeld = 0, bullets: AmmoId | null = null): number | null {
+  if (item === 'ammo') return bullets && AMMO[bullets].price;
   if (item === 'bomb') return bombPrice(bombsHeld);
   if (item === 'vest') return VESTS.vest.price;
   if (item in PATCHES) return PATCHES[item as keyof typeof PATCHES].price;

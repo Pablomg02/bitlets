@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import {
-  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, clamp, isStorable, saleValue,
+  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, clamp, foundOf, isStorable, saleValue,
   type Bit, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
@@ -31,8 +31,8 @@ export interface Player {
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
 
-/** The weapon that goes with a bit when it uploads. A protected one is already in the account. */
-export const weaponOut = (b: Bit): Held | null => (!b.protected && isStorable(b.weapon.id) ? { ...b.weapon } : null);
+/** The weapon that goes with a bit when it uploads, in its hands or on its back. A protected one is already in the account, and so are the basic ones. */
+export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin } : null; };
 /** What the player reads about a life that has ended. */
 export function summaryOf(life: Life, tokens: number, lost = 0, discovered: MatchSummary['discovered'] = []): MatchSummary {
   const best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
@@ -145,17 +145,18 @@ export class Room {
   again(p: Player, spawn: SpawnOptions) {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
-    this.sim.place(b, spawn.tokens ?? 0, spawn.stored);
+    this.sim.place(b, spawn.tokens ?? 0, spawn.stored, spawn.base);
     p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
     // The one of the life before may have a haul waiting under it.
     p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume });
   }
 
   private discover(p: Player) {
-    const { id, skin } = p.bit.weapon, item = `${id}:${skin}`;
-    if (p.collection.has(item)) return;
-    p.collection.add(item); p.discovered.push({ weapon: id, skin });
-    this.send(p, { t: 'notice', code: 'discovered', p: { weapon: id, skin } });
+    for (const { id, skin } of new Set([p.bit.weapon, p.bit.base])) {
+      const item = `${id}:${skin}`; if (p.collection.has(item)) continue;
+      p.collection.add(item); p.discovered.push({ weapon: id, skin });
+      this.send(p, { t: 'notice', code: 'discovered', p: { weapon: id, skin } });
+    }
   }
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by'], cut = false) {
@@ -176,6 +177,8 @@ export class Room {
       b.mx = clamp(i[0], -100, 100) / 100; b.my = clamp(i[1], -100, 100) / 100; b.a = b.ride && b.ride.driver === b ? b.ride.a : i[2] / 100; b.firing = (i[3] & PRESS.fire) !== 0;
       if (i[3] & PRESS.first) this.sim.ability(b, 0);
       if (i[3] & PRESS.second) this.sim.ability(b, 1);
+      if (i[3] & PRESS.swap) this.sim.swap(b);
+      if (i[3] & PRESS.reload) this.sim.reload(b);
     }
     this.sim.step(1 / TICK_RATE);
     if (++this.ticks % TICKS_PER_SNAPSHOT === 0) this.broadcast();
