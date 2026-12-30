@@ -73,6 +73,8 @@ export class Accounts {
   readonly claims: Claims;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
+  /** Its owner has deleted it. What the host deletes from another program does not come through here: see `refresh` in rooms.ts. */
+  onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
     this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now);
@@ -273,7 +275,7 @@ export class Accounts {
    * Deletes an account without asking its owner for anything. Its number stays for a while, with the day and nothing else: without it, restoring a backup would bring the
    * account back (see retention.ts).
    */
-  removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); }
+  removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); this.onDeleted(id); }
   /** Statistics, totals and collection as in a new account. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;

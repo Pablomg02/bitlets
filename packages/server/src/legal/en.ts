@@ -25,7 +25,7 @@ ${rows([
     ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b> from when you know it changed. Security notices, until you close them.'],
     ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
     ['Matches', 'In memory while they last; nobody records them. What you upload without an account waits <b>15 minutes</b>, without your name, for you to create one.'],
-    ['Counters', `Daily totals without names, to balance the game: which weapons are used, where people go. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>.`],
+    ['Counters', `Daily totals without names, to balance the game: where people go, which weapons are used and by how many. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>. To count you once, your account is noted in memory until the day ends.`],
     ['Backups', f.noBackups ? 'There are none: if the server breaks, the accounts are lost.' : `Of the accounts, in case something breaks. What you delete stays in them for ${f.backups ? `<b>${f.backups}</b>` : 'a time that whoever runs the server has not said'}. Your account number, without your name, stays until no backup has it, so none brings it back.`],
     ['Logs', f.noLogs ? 'None of them keeps your IP address.' : `The program that takes the connections may note your IP address to find faults. ${f.logs ? `They are kept for <b>${f.logs}</b>` : 'Whoever runs the server has not said for how long'}.`],
   ])}

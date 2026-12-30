@@ -1,6 +1,7 @@
 /** Writes the report as Markdown that can also be read in a terminal. */
-import { MOST, type Range } from './luck.ts';
-import type { Entry, Places, Report, Tokens, Weapons, Who } from './report.ts';
+import { FEWEST_PEOPLE } from '../telemetry/schema.ts';
+import { enough, type Range } from './luck.ts';
+import type { Crowd, Entry, OnIsland, Places, Report, Tokens, WeaponRow, Weapons, Who } from './report.ts';
 
 const whole = (n: number) => Math.round(n).toLocaleString('en');
 const short = (n: number) => (n >= 100 || !n ? whole(n) : n.toFixed(1)), exact = (n: number) => (n >= 100 || !n ? whole(n) : n.toFixed(2)), percent = (n: number) => `${Math.round(n * 100)}%`;
@@ -14,10 +15,16 @@ function table(head: string[], rows: string[][]): string {
 
 /** Whether a range says something: the most it can be is less than four times the least. */
 const known = (r: Range | undefined) => !!r && r.high < r.low * 4;
-const weapons = (w: Weapons) => {
+const crowd = (n: Crowd) => (n === null ? '?' : n ? whole(n) : `under ${FEWEST_PEOPLE}`);
+const weapons = (w: Weapons, who: Who) => {
   const ids = w.rows.map((r) => r.id), won = (a: string, b: string) => w.duels.find((d) => d.weapon === a && d.against === b)?.won;
   const share = (a: string, b: string) => { const r = won(a, b); return !r ? '' : known(r) ? String(Math.round((100 * r.value) / (1 + r.value))) : '?'; };
-  const out = [table(['Weapon', 'Price', 'Hours held', 'Deletions', 'Deletions per 10 min', 'Deletions per time deleted'], w.rows.map((r) => [r.id, r.price ? String(r.price) : 'free', short(r.hours), whole(r.kills), range(r.rate), range(r.ratio, exact)]))];
+  // Bots are not counted: there are always as many as fit.
+  const columns: [string, (r: WeaponRow) => string][] = [
+    ['Weapon', (r) => r.id], ['Price', (r) => (r.price ? String(r.price) : 'free')], ...(who === 'people' ? [['People in a day', (r) => (r.hours ? crowd(r.people) : '0')] satisfies [string, (r: WeaponRow) => string]] : []), ['Hours held', (r) => short(r.hours)],
+    ['Deletions', (r) => whole(r.kills)], ['Of people', (r) => (r.ofPeople === null ? '?' : percent(r.ofPeople))], ['Deletions per 10 min', (r) => range(r.rate)], ['Deletions per time deleted', (r) => range(r.ratio, exact)],
+  ];
+  const out = [table(columns.map(([name]) => name), w.rows.map((r) => columns.map(([, cell]) => cell(r))))];
   if (w.duels.some((d) => known(d.won))) out.push('Fights won out of 100 by the weapon on the left against the one above, as if all were equally common:', table(['', ...ids], ids.map((a) => [a, ...ids.map((b) => share(a, b))])));
   return out.join('\n\n');
 };
@@ -32,10 +39,16 @@ const places = (p: Places, grid: Report['grid']) => {
   out.push(`Time in each square of ${grid.metres} m, against the average: \`·\` less than a quarter, \`░\` less, \`▒\` about the same, \`▓\` more, \`█\` over three times.`, `\`\`\`text\n${rows.join('\n')}\n\`\`\``);
   return out.join('\n\n');
 };
-const saved = ({ saved: s }: Tokens) => table(['Saved tokens of people', 'Tokens'], [['Taken home', `+${whole(s.home)}`], ['Brought into a match', `-${whole(s.brought)}`], ['Lost to idle compute', `-${whole(s.idle)}`]]);
+const saved = ({ saved: s }: Tokens) => table(['Saved tokens of people', 'Tokens'], [['Taken home, with what weapons and abilities would sell for', `+${whole(s.home)}`], ['Brought into a match', `-${whole(s.brought)}`], ['Stored weapons and abilities brought into a match', `-${whole(s.gear)}`], ['Lost to idle compute', `-${whole(s.idle)}`]]);
 const island = ({ island: i }: Tokens) => {
-  const all = i.bugs + i.brought, row = (name: string, n: number) => [name, whole(n), all ? percent(n / all) : ''];
-  return table(['On the island, people and bots together', 'Tokens', 'Of what enters'], [row('Dropped by bugs', i.bugs), row('Brought in by people', i.brought), row('Spent in machines', i.machines), row('Vanished', i.vanished), row('Taken home by people', i.people), row('Taken away by bots', i.bots)]);
+  const both = (s: OnIsland) => i.people[s] + i.bots[s], comes = (['bug', 'entry', 'start', 'sale'] as const), goes = (['machine', 'vanished', 'removed', 'upload'] as const), sum = (l: readonly OnIsland[], f = both) => l.reduce((n, s) => n + f(s), 0), all = sum(comes);
+  if (!all) return '';
+  const line = (name: string, sign: string, people: number, bots: number) => [name, ...[people, bots, people + bots].map((n) => (Math.round(n) ? sign + whole(n) : '0')), percent((people + bots) / all)], row = (name: string, sign: string, s: OnIsland) => line(name, sign, i.people[s], i.bots[s]);
+  return table(['On the island', 'Of people', 'Of bots', 'Together', 'Of what enters'], [
+    row('Dropped by bugs they delete', '+', 'bug'), row('Brought in', '+', 'entry'), row('Carried when a match opens', '+', 'start'), row('Paid for the weapon when bots upload', '+', 'sale'),
+    row('Spent in machines', '-', 'machine'), row('Vanished', '-', 'vanished'), row('Gone with bots that leave and matches that end', '-', 'removed'), row('Uploaded', '-', 'upload'),
+    ['Still there, in open matches', '', '', whole(all - sum(goes)), percent((all - sum(goes)) / all)],
+  ]);
 };
 const entry = (e: Entry) => table(['Tokens brought', 'Lives', 'Uploads', 'Taken home per life', 'Deletions per 10 min', 'Times deleted per 10 min'], e.rows.filter((r) => r.lives).map((r) => [String(r.brought), whole(r.lives), whole(r.uploads), range(r.home), range(r.kills), range(r.deaths)]));
 
@@ -46,22 +59,25 @@ export function toMarkdown(r: Report): string {
   if (!r.from) return `${out[0]}\n\nThere is no data${r.others.length ? ` of version ${r.version}. There is of ${r.others.join(', ')}` : ' yet'}.\n`;
   out.push(`Version ${r.version} of the balance, ${r.from === r.to ? day(r.to) : `${day(r.from)} to ${day(r.to)}`}: ${count('people')} and ${count('bots')}.${r.others.length ? ` There is also data of version ${r.others.join(', ')}, not included here.` : ''}`);
   if (r.version !== r.current) out.push(`**The game is on version ${r.current} now.** Prices below are the current ones, which may not be those of version ${r.version}.`);
+  if (r.apart.before && r.hours.people) out.push(r.apart.since ? `Until ${day(r.apart.since)} people were not counted, and nothing told their victims and tokens from those of bots. Those columns only have what came after.` : 'Those days did not count people, nor tell their victims and tokens from those of bots.');
   if (!r.hours.people) out.push('**Only bots have played, so nothing here says anything about people.**');
 
   const section = (title: string, answers: Record<Who, { answer: string }>, body: (who: Who) => string) => {
     out.push(`## ${title}`);
     for (const who of ['people', 'bots'] as const) { out.push(`**${who === 'people' ? 'People' : 'Bots'}:** ${answers[who].answer}`); if (r.hours[who]) out.push(body(who)); }
   };
-  section('Is a weapon too strong?', r.weapons, (who) => weapons(r.weapons[who]));
+  section('Is a weapon too strong?', r.weapons, (who) => weapons(r.weapons[who], who));
   section('Which parts of the island are empty?', r.places, (who) => places(r.places[who], r.grid));
-  out.push('## Are there too many tokens?', `**People:** ${r.tokens.answer}`); if (r.hours.people) out.push(saved(r.tokens)); out.push(island(r.tokens));
+  out.push('## Are there too many tokens?', `**People:** ${r.tokens.answer}`); if (r.hours.people) out.push(saved(r.tokens)); if (island(r.tokens)) out.push(island(r.tokens));
   section('Does bringing tokens in pay off too well?', r.entry, (who) => entry(r.entry[who]));
 
   out.push('## How to read it',
     [
       '- `5.3 (4.8 to 5.9)` is what was measured and where the true figure may be, once luck is allowed for. Two weapons are only called different when these ranges do not touch.',
       '- A dearer weapon is meant to be stronger, so only a weapon that beats one of its price or dearer is pointed out. The design does not say how much stronger is too much: that is for you to judge.',
-      `- Nobody knows who played. The ranges allow for some people being better than others, but with fewer than ${MOST.people} different players, a weapon can look strong because the good ones like it.`,
+      `- Nobody knows who played, only how many different people held each weapon on its best day. The fewer they are the wider the ranges, because a weapon can look strong just because the good ones like it. With fewer than ${enough('compare')}, no amount of play shows that one is twice as strong as another, only bigger differences.`,
+      '- An account is one person all day, and a guest is a new one each time they come in. The people of different days are never added up: they may be the same.',
+      '- People and bots pick up what the others drop, so on the island only what they have together adds up.',
       '- Being deleted counts whoever did it: bits, bugs, a vest, or leaving halfway.',
       '- Bots follow simple rules. They avoid whoever carries a better weapon, so with bots the dear ones look safer than they are.',
     ].join('\n'));
