@@ -10,12 +10,15 @@ import { runInNewContext } from 'node:vm';
 import { Worker } from 'node:worker_threads';
 import { BALANCE_VERSION, Sim, newLife, type Bit, type WeaponId } from '@bitlets/shared';
 import { newBrain } from '../../shared/src/sim/bots.ts';
+import { readConfig } from '../src/config.ts';
 import { Room, type Player, type RoomHost } from '../src/match/room.ts';
 import { toMarkdown } from '../src/reports/markdown.ts';
 import { buildReport } from '../src/reports/report.ts';
+import { startServer } from '../src/server.ts';
 import { People } from '../src/telemetry/people.ts';
 import { TABLES, UNTOLD, isCurrent, schema } from '../src/telemetry/schema.ts';
 import { Telemetry } from '../src/telemetry/telemetry.ts';
+import { QuickPasswords } from './quick-passwords.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'bitlets-telemetry-')); after(() => rmSync(root, { recursive: true, force: true }));
 let folders = 0; const folder = () => join(root, String(folders++));
@@ -72,6 +75,7 @@ test('who has played never leaves the memory: not to the writer, nor the files, 
   assert.match(inspect(new Set(ids)), traces); hold(tele, ids); tele.sample(bit(), 'forest', null);
   // What Node would print of it with an error.
   const shown = inspect(tele, { depth: Infinity, showHidden: true, maxArrayLength: Infinity }) + inspect(Object.assign(new Error('x'), { tele }), { depth: Infinity }); assert.match(shown, /pistol\|0/); assert.doesNotMatch(shown, traces);
+  const alone = new People(), guest = bit(); for (const id of ids) alone.held(bit(), id); alone.held(guest, null); assert.equal(alone.count('pistol'), 6); assert.doesNotMatch(inspect(alone, { depth: Infinity, showHidden: true }), traces);
   await tele.close(); assert.ok(sent.length > 1); assert.doesNotMatch(inspect(sent, { depth: Infinity }), traces);
   const db = read(dir); for (const name of Object.keys(TABLES)) for (const r of all(db, `SELECT * FROM ${name}`)) assert.doesNotMatch(inspect(r), traces);
   for (const f of readdirSync(dir)) assert.ok(!readFileSync(join(dir, f)).includes('Zarapito'), f);
@@ -82,6 +86,17 @@ test('nothing of a guest stays when they leave, although the day goes on', async
   const visit = () => { const b: Partial<Bit> = { name: 'Zarapito', weapon: { id: 'pistol', skin: 'stock' } }; p.held(b as Bit, null); return new WeakRef(b); }, gone = Array.from({ length: 5 }, visit);
   for (let i = 0; i < 20 && gone.some((r) => r.deref()); i++) { await new Promise((ok) => setImmediate(ok)); gc(); }
   assert.deepEqual(gone.map((r) => r.deref()), gone.map(() => undefined)); assert.equal(p.count('pistol'), 5, 'they still count'); p.forget(); assert.equal(p.count('pistol'), 0);
+});
+
+test('the number of a deleted account goes at once, and it still counts', async (t) => {
+  const p = new People(), hands = (weapon: WeaponId) => ({ weapon: { id: weapon, skin: 'stock' } }) as Bit; for (const a of [1, 2, 3]) p.held(hands('pistol'), a); p.held(hands('knife'), 1);
+  const noted = t.mock.method(Set.prototype, 'delete'); p.forgetWho(1); assert.deepEqual(noted.mock.calls.map((c) => c.result), [true, true]); noted.mock.restore(); p.forgetWho(9);
+  assert.deepEqual([p.count('pistol'), p.count('knife')], [3, 1]); p.held(hands('pistol'), 2); assert.equal(p.count('pistol'), 3);
+  // And the server says so when its owner deletes it.
+  const s = await startServer(readConfig({ PORT: '0', DATA_DIR: folder() }, ''), { passwords: new QuickPasswords() }); t.after(() => s.close());
+  const told = t.mock.method(s.telemetry, 'forgetWho'), password = 'nubes-verdes-42', send = (method: string, path: string, body: object, cookie = '') => fetch(`http://localhost:${s.port}${path}`, { method, headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
+  const cookie = (await send('POST', '/api/signup', { name: 'Correlimos', password })).headers.get('set-cookie')!.split(';')[0]!, id = s.accounts.session(cookie.split('=')[1]!)!.account;
+  assert.notEqual((await send('DELETE', '/api/me', { password: 'wrong-one-42' }, cookie)).status, 200); assert.equal(told.mock.callCount(), 0); assert.equal((await send('DELETE', '/api/me', { password }, cookie)).status, 200); assert.deepEqual(told.mock.calls.map((c) => c.arguments), [[id]]);
 });
 
 /* ---------- Everything adds up ---------- */
@@ -111,6 +126,12 @@ test('in a long match what enters the island is what leaves it, and people are t
   for (const [bot, victim] of [[0, 1], [1, 0], [1, 1]]) assert.ok(all(db, `SELECT 1 FROM t_duel WHERE bot = ${bot} AND victim_bot = ${victim}`).length, `${bot} deletes ${victim}`);
   assert.deepEqual(new Set(people(db).slice(0, 2)), new Set(['knife 8', 'pistol 8']), 'eight accounts, however many times they came in');
   assert.match(toMarkdown(buildReport(db, 30)), /Still there, in open matches\s*\|\s*\|\s*\|\s*0 \|\s*0% \|/);
+});
+
+test('a room that closes because nobody is left takes its tokens with it', async (t) => {
+  const dir = folder(), s = await startServer(readConfig({ PORT: '0', DATA_DIR: dir }, ''), { passwords: new QuickPasswords() }); t.after(() => s.close());
+  s.rooms.open(false)!.emptySince = 0; for (let i = 0; s.rooms.rooms.size; i++) { assert.ok(i < 500); await new Promise((ok) => setTimeout(ok, 10)); } await s.close();
+  const [{ start: carried, off }] = all(read(dir), "SELECT sum(tokens) FILTER (WHERE source = 'start') AS start, sum(CASE WHEN source IN ('bug', 'entry', 'start', 'sale') THEN tokens ELSE -tokens END) AS off FROM t_flow") as [Record<string, number>]; assert.ok(carried! > 1000); assert.ok(Math.abs(off!) < 1e-6, String(off));
 });
 
 test('the victim is told from who deletes it', async () => {
@@ -147,7 +168,7 @@ test('figures from before are not shown as if they were the same', async () => {
   const day = '2026-03-01', { dir, db } = fromBefore(day); db.close(); await start(dir).close(); const w = new DatabaseSync(join(dir, 'telemetry.sqlite'));
   const old = buildReport(w, 30), text = toMarkdown(old); assert.deepEqual(old.apart, { since: null, before: true }); assert.match(text, /^Those days did not count people/m); assert.doesNotMatch(text, /On the island/);
   for (const a of [old.weapons.people, old.places.people, old.tokens, old.entry.people]) assert.match(a.answer, /^Nothing can be said: on those days nobody counted/);
-  assert.deepEqual([old.weapons.people.rows.find((r) => r.id === 'pistol')!.ofPeople, old.tokens.saved.brought], [null, 500], 'only people bring tokens, so that was always known');
+  const pistol = old.weapons.people.rows.find((r) => r.id === 'pistol')!; assert.deepEqual([pistol.ofPeople, old.tokens.saved.brought], [null, 500], 'only people bring tokens, so that was always known'); assert.ok(pistol.rate.low < 0.1, 'it could all be of one person');
   w.prepare('INSERT INTO t_flow VALUES (?, ?, ?, ?, ?)').run('2026-03-02', BALANCE_VERSION, 'bug', 1, 60); w.prepare('INSERT INTO t_flow VALUES (?, ?, ?, ?, ?)').run('2026-03-02', BALANCE_VERSION, 'machine', 0, 20);
   w.prepare('INSERT INTO t_weapon (day, version, weapon, bot, seconds, kills, people) VALUES (?, ?, ?, 0, 100, 4, 6)').run('2026-03-02', BALANCE_VERSION, 'pistol');
   const r = buildReport(w, 30), both = toMarkdown(r); assert.deepEqual(r.apart, { since: '2026-03-02', before: true }); assert.match(both, /^Until March 2, 2026 people were not counted/m); assert.equal(r.people, 6);

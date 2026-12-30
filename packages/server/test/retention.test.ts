@@ -165,7 +165,7 @@ test('a session forgotten during a match ends it, as signing out does', async ()
 
 test('telemetry is kept for as many days as the host says', async (t) => {
   const day = (n: number) => new Date(time - n * DAY).toISOString().slice(0, 10), at = join(dir, 'days'), s = await another(t, at, { TELEMETRY_DAYS: '60' }); await daily(s, at);
-  const db = new DatabaseSync(join(at, 'telemetry.sqlite')); t.after(() => { if (db.isOpen) db.close(); }); for (const n of [0, 59, 60, 61, 400]) { db.prepare("INSERT INTO t_flow VALUES (?, 1, 'bug', 5)").run(day(n)); db.prepare("INSERT INTO t_zone VALUES (?, 1, 'beach', 0, 5, 0, 0)").run(day(n)); }
+  const db = new DatabaseSync(join(at, 'telemetry.sqlite')); t.after(() => { if (db.isOpen) db.close(); }); for (const n of [0, 59, 60, 61, 400]) { db.prepare("INSERT INTO t_flow VALUES (?, 1, 'bug', 0, 5)").run(day(n)); db.prepare("INSERT INTO t_zone VALUES (?, 1, 'beach', 0, 5, 0, 0)").run(day(n)); }
   await daily(s, at); for (const t of ['t_flow', 't_zone']) assert.deepEqual(db.prepare(`SELECT day FROM ${t} ORDER BY day DESC`).all().map((r) => r.day), [day(0), day(59), day(60)]);
 });
 

@@ -57,6 +57,12 @@ test('a busy room keeps going, and tokens are never created or lost without bein
   sim.fillWithBots(30); assert.ok(flow.removed > 0); adds('with ten bots less'); sim.empty(); assert.equal(total(), 0); adds('at the end');
 });
 
+test('tokens on the ground are of whoever left them there', () => {
+  const flows: [TokenFlow, number, boolean][] = [], { sim, a, b } = duel({ flow: (...f) => void flows.push(f) }); a.x -= 1500; b.bot = true; b.tokens = 80.5; const c = sim.spawn({ name: 'c' }); c.tokens = 50; sim.forfeit(b); sim.forfeit(c);
+  assert.deepEqual(flows, [['vanished', 40.5, true], ['vanished', 25, false]]); flows.length = 0; run(sim, 41);
+  const left = (bot: boolean) => flows.filter((f) => f[2] === bot).reduce((n, f) => n + f[1], 0); assert.deepEqual([left(true), left(false)], [40, 25]);
+});
+
 test('deleting a rich bit drops half of its tokens and lets you take only one thing', () => {
   const { sim, a, b, deleted } = duel();
   b.tokens = 400; b.weapon = { id: 'raygun', skin: 'mint' };

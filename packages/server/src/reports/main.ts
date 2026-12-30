@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
+import { isCurrent } from '../telemetry/schema.ts';
 import { toMarkdown } from './markdown.ts';
 import { buildReport } from './report.ts';
 
@@ -23,5 +24,6 @@ const days = whole('days', o.days) ?? 30, version = whole('version', o.version),
 if (!existsSync(file)) fail(`There is no telemetry in ${file}. Set DATA_DIR to the folder of the server`);
 const db = new DatabaseSync(file, { readOnly: true });
 db.exec('PRAGMA busy_timeout = 5000');
+if (!isCurrent(db)) fail('This telemetry is from an earlier version of the game. Start the server once with this one, and it brings it up to date without losing a day');
 const report = buildReport(db, days, version); db.close();
 console.log(o.json ? JSON.stringify(report) : toMarkdown(report));

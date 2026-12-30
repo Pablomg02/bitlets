@@ -75,6 +75,8 @@ export class Telemetry {
     const [weapon, bot] = key.split('|') as [WeaponId, string], n = this.#people.count(weapon);
     return bot === '1' ? null : n < FEWEST_PEOPLE ? 0 : n;
   }
+  /** An account that has been deleted. */
+  forgetWho(account: number) { this.#people.forgetWho(account); }
   /** Deletes the days before that one, such as 2027-01-31. */
   async forget(before: string) { if (!this.stopped) await ask(this.worker, { before }); }
   async close() {

@@ -86,9 +86,10 @@ older ones.
 
 ### Match counters: `telemetry.sqlite`
 
-Totals per day, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. They are not always anonymous for you. If
-only one person played on a day, the totals are theirs, and `sessions.seen` may tell you who. Do not cross them. They are deleted after
-`TELEMETRY_DAYS`.
+Totals per day, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. One of them is how many different people
+held each weapon, and [with fewer than five](telemetry.md#counting-people) it only says that. They are not always anonymous for you. If only
+one person played on a day, the totals are theirs, and `sessions.seen` may tell you who. With two or three it may not be hard to guess either.
+Do not cross them. They are deleted after `TELEMETRY_DAYS`.
 
 ### What is public
 
@@ -99,14 +100,20 @@ only one person played on a day, the totals are theirs, and `sessions.seen` may 
 
 ### Only in memory
 
-Gone when the server stops, and never written to the disk.
+Gone when the server stops, and never written to the disk by the game.
 
 | What | Until |
 |---|---|
 | Addresses, to limit tries, sign-ups, private rooms and connections. An IPv6 address loses its second half | The connection or the private room closes, or an hour after the last try |
 | The match: name, look, position, what each player presses | It ends for that player, or 20 seconds after the connection drops |
+| Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
+| The same for guests: a mark on their bit | They leave. What stays is one more in the count |
 | Proof of a correct password while the code is typed | 5 minutes |
 | A new secret of two-step verification until it is confirmed | 10 minutes |
+
+**If the game crashes, the computer may write all its memory to the disk,** to study the failure: Ubuntu, for example, does it in `/var/crash`. The
+container that comes with the game asks it not to (`Ulimit=core=1`). If you start it in another way, use `prlimit --core=1:1`. A limit of 0 is
+not enough: we tried it.
 
 ### In the player's browser
 
@@ -154,7 +161,7 @@ authority, or a player.
 | Account security | Keep others out and give accounts back | Legitimate interest, 6.1.f | Players: sessions, browser and system, second step, previous name and codes | The same | From 3 to 60 days, or turning it off |
 | Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
 | Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
-| Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names | The provider | `TELEMETRY_DAYS` |
+| Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names, and until midnight, in memory, the number of each account that has played | The provider | `TELEMETRY_DAYS` |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
 

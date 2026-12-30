@@ -62,6 +62,8 @@ export class Accounts {
   readonly claims: Claims;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
+  /** Its owner has deleted it. */
+  onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
     this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now);
@@ -247,7 +249,7 @@ export class Accounts {
 
   /** Deletes the account and everything about it. `playing` is asked after the wait: a match may have started meanwhile. */
   async erase(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
-    return this.proven(who, proof, () => { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
+    return this.proven(who, proof, () => { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(who.session.account); this.onDeleted(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
   }
   /** Statistics, totals and collection as in a new account. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {

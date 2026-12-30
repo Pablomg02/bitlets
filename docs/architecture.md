@@ -54,6 +54,7 @@ not what is in them.
 | What guests uploaded | 15 minutes |
 | Match counters | `TELEMETRY_DAYS` |
 | In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
+| In memory: which weapons each account has held today, to [count people](telemetry.md#counting-people) | Midnight (UTC), or the account is deleted |
 
 `src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
 expired stops counting at that moment, and its row goes the next time.

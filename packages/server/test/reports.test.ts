@@ -157,7 +157,7 @@ test('with few people it says how many it takes, and not that more hours would d
   put(db, 't_life', { brought: 100, ending: 'uploaded', bot: PERSON, count: 900, tokens: 100_000 }); put(db, 't_flow', { source: 'entry', bot: PERSON, tokens: 90_000 }); const later = buildReport(db, 30);
   for (const a of [later.tokens.answer, later.entry.people.answer]) assert.match(a, /^Not enough people yet.*: it takes 14 different ones on the same day, and the most counted is 12\.$/);
   // Once enough have come on one day, it only takes them to play.
-  hold(db, 'pistol', PERSON, 100, 2000, 2000, day(9), V, 80); hold(db, 'knife', PERSON, 100, 2100, 2000, day(9), V, 80); assert.equal(people(db), 'Nothing is out of place between the knife and the pistol. Not enough people yet with the rifle. Nobody has been deleted with the shotgun and the raygun.');
+  hold(db, 'pistol', PERSON, 100, 2000, 2000, day(9), V, 80); hold(db, 'knife', PERSON, 100, 2100, 2000, day(9), V, 80); assert.equal(people(db), 'Nothing is out of place between the knife and the pistol. Not enough people yet with the rifle. Nobody has been deleted with the shotgun, the raygun and the katana.');
 });
 
 test('the command reads while the server writes, and changes nothing', (t) => {
@@ -169,4 +169,5 @@ test('the command reads while the server writes, and changes nothing', (t) => {
   assert.equal(text.code, 0, text.says); assert.match(text.out, /^# Balance report\n\n.*0 hours of people and 1\.0 hours of bots/); assert.equal(JSON.parse(json.out).hours.bots, 1);
   assert.equal(JSON.parse(run('--json').out).hours.bots, 2);
   assert.match(run('--days', 'x').says, /whole number above zero/); assert.equal(run('--what').code, 1);
+  db.exec('ALTER TABLE t_weapon DROP COLUMN people'); const old = run(); assert.equal(old.code, 1); assert.match(old.says, /from an earlier version of the game\. Start the server once/);
 });
