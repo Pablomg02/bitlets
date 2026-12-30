@@ -20,6 +20,18 @@ export function duration(seconds: number): string {
   const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`;
 }
+/** How long ago something happened, in its largest unit. */
+export function ago(time: number): string {
+  const s = Math.max(0, (Date.now() - time) / 1000), f = new Intl.RelativeTimeFormat(current, { numeric: 'auto' });
+  return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86_400 ? f.format(-Math.floor(s / 3600), 'hour') : f.format(-Math.floor(s / 86_400), 'day');
+}
+/** How long until something, rounded up so nobody tries too early. */
+export function soon(time: number): string {
+  const minutes = Math.max(1, Math.ceil((time - Date.now()) / 60_000)), f = new Intl.RelativeTimeFormat(current);
+  return minutes < 60 ? f.format(minutes, 'minute') : f.format(Math.ceil(minutes / 60), 'hour');
+}
+/** A period in whole years when it can be, such as 730 days. */
+export const days = (n: number) => { const years = n % 365 === 0; return new Intl.NumberFormat(current, { style: 'unit', unit: years ? 'year' : 'day', unitDisplay: 'long' }).format(years ? n / 365 : n); };
 
 const percent = (k: number) => Math.round(k * 100);
 export function itemName(id: ItemId): string {

@@ -56,7 +56,8 @@ function start() {
     if (!view) { waiting = () => play(code); if (lost) location.reload(); return; }
     connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
-      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && !connection?.over) toMenu(t().error[error ?? 'offline']); },
+      // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
+      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
     });
   }
   function heard(e: Parameters<Match['onFx']>[0]) {
