@@ -20,7 +20,7 @@ ${f.operator && f.contact ? `<p><strong>${f.operator}</strong> runs the website 
 <h2>Your rights</h2>
 <p><strong>You can object</strong> at any time to the use of your data, for reasons of your own situation.</p>
 <p>You can also ask what data there is about you, get a copy, correct it, delete it or limit its use.${f.noLogs ? ' As the website does not write down who visits it, there will normally be nothing.' : ''}</p>
-<p>It is free and the answer takes a month at most. If it is complicated it can take two more, and you will be told so within the first. Your message is kept for three years at most, to answer you and because the law asks to be able to prove it (article 6.1.c).</p>
+<p>It is free and the answer takes a month at most. If it is complicated it can take two more, and you will be told so within the first. Your message is kept for three years at most, to answer you and because the law asks to be able to prove it (article 6.1.c).${f.byEmail ? ' It also goes through the email provider of whoever runs the website.' : ''}</p>
 <p>If something does not convince you, you can complain to the data protection authority of your country. In Spain it is the <a href="https://www.aepd.es">AEPD</a>. Here are <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">the others in Europe</a>.</p>
 <h2>If you leave</h2>
 <p>The <strong>Play</strong> button takes you to the game server. That one does keep data, above all if you create an account, and explains it on <a href="${play}">its privacy page</a>.</p>
