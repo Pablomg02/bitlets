@@ -46,7 +46,7 @@ class Client {
 /** Ids are only unique inside a room. */
 const playerOf = (w: Of<'welcome'>) => { const room = server.rooms.rooms.get(w.room)!; for (const p of room.players) if (p.bit.id === w.id) return { room, p }; throw new Error('Not in a room'); };
 /** Moves a player somewhere quiet and removes the bugs, so nothing interferes. */
-const calm = (w: Of<'welcome'>) => { const { room, p } = playerOf(w); room.sim.bugs = []; room.sim.bits = room.sim.bits.filter((b) => !b.bot); Object.assign(p.bit, { x: 2820, y: 5060, shield: 60 }); return { room, p, bit: p.bit }; };
+const calm = (w: Of<'welcome'>) => { const { room, p } = playerOf(w); room.sim.bugs = []; room.sim.loot = []; room.sim.bits = room.sim.bits.filter((b) => !b.bot); Object.assign(p.bit, { x: 2820, y: 5060, shield: 60 }); return { room, p, bit: p.bit }; };
 let n = 0; const signUp = async (extra: object = {}) => { const name = `user_${++n}`, r = await api('POST', '/api/signup', { name, password: 'correct horse', ...extra }); return { name, ...r }; };
 
 test('accounts: sign up, sign in, recover and delete', async () => {
