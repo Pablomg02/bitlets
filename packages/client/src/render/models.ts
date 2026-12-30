@@ -1,0 +1,158 @@
+/** Every character, weapon, bug, vehicle and machine. Bodies have radius 1 and look towards +z. */
+import * as THREE from 'three';
+import type { BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
+import { Mesher, cached, color, hull, mix, model, type Point } from './geometry.ts';
+import { PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
+
+const INK = PALETTE.ink, TAU = Math.PI * 2;
+export type Expression = 'calm' | 'angry' | 'scared';
+
+/* ---------- Bodies ---------- */
+const OUTLINES: Partial<Record<Shape, [number, number][]>> = {
+  toast: [[-0.74, 1], [-0.76, 0.1], [-1.16, -0.1], [-1.12, -1.02], [0, -1.02], [1.12, -1.02], [1.16, -0.1], [0.76, 0.1], [0.74, 1]],
+  onigiri: [[0, -1.22], [0.66, -0.2], [1.28, 0.98], [0, 0.98], [-1.28, 0.98], [-0.66, -0.2]],
+  star: Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.78 : 1.38; return [Math.cos(a) * r, Math.sin(a) * r]; }),
+  pill: [[-1.25, -0.2], [-1, -0.85], [0, -0.85], [1, -0.85], [1.25, -0.2], [1.25, 0.3], [1, 0.85], [0, 0.85], [-1, 0.85], [-1.25, 0.3]],
+  cube: [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]],
+  ghost: [[-1, 1.12], [-1.04, -0.4], [-0.62, -1.12], [0.62, -1.12], [1.04, -0.4], [1, 1.12], [0.66, 0.74], [0.33, 1.12], [0, 0.74], [-0.33, 1.12], [-0.66, 0.74]],
+  mushroom: [[-1.22, 0.2], [-1.12, -0.66], [-0.5, -1.12], [0.5, -1.12], [1.12, -0.66], [1.22, 0.2], [0.5, 0.26], [0.56, 1], [-0.56, 1], [-0.5, 0.26]],
+};
+function soften(p: [number, number][], times: number): [number, number][] {
+  for (; times > 0; times--) p = p.flatMap((a, i) => { const b = p[(i + 1) % p.length]!; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]] as [number, number][]; });
+  return p;
+}
+/** SVG path of a body, for buttons. */
+export function outlinePath(s: Shape): string {
+  const p = s === 'ball' ? Array.from({ length: 40 }, (_, i) => [Math.cos((i / 40) * TAU), Math.sin((i / 40) * TAU)]) : soften(OUTLINES[s]!, 3);
+  return `M${p.map((q) => q.map((n) => n!.toFixed(2)).join(' ')).join('L')}Z`;
+}
+
+/** Where the face sits (forward, up, tilt), how far the body leans back towards the camera, where hats go and how wide vests are. */
+export const BODY: Record<Shape, { face: Point; lean: number; top: number; vest: [number, number] }> = {
+  ball: { face: [0.84, 0.4, 0.42], lean: 0.34, top: 0.95, vest: [1, 1] }, cube: { face: [0.88, 0.2, 0.1], lean: 0.5, top: 0.86, vest: [1, 1] }, toast: { face: [0.68, 0.4, 0.1], lean: 0.68, top: 0.92, vest: [0.84, 0.66] }, ghost: { face: [0.86, 0.42, 0.3], lean: 0.4, top: 1.02, vest: [1, 1] },
+  star: { face: [0.66, 0.14, 0.1], lean: 0.72, top: 0.98, vest: [0.9, 0.6] }, mushroom: { face: [1, 0.42, 0.55], lean: 0.3, top: 1.04, vest: [0.66, 0.66] }, pill: { face: [0.84, 0.2, 0.2], lean: 0.5, top: 0.76, vest: [1.12, 0.86] }, onigiri: { face: [0.7, -0.08, 0.1], lean: 0.7, top: 0.86, vest: [1.02, 0.62] },
+};
+
+export const bodyModel = (s: Shape) => model(`body:${s}`, (m) => {
+  const white = '#ffffff', jitter = 0.07;
+  if (s === 'ball') m.add('ico1', white, { jitter });
+  else if (s === 'cube') {
+    const a = 0.98, b = 0.62, p: Point[] = [];
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) p.push([x * a, y * b, z * b], [x * b, y * a, z * b], [x * b, y * b, z * a]);
+    m.add(hull(p), white, { jitter, s: 0.92 });
+  } else if (s === 'mushroom' || s === 'ghost') {
+    const profile = s === 'mushroom' ? [[0, -0.95], [0.5, -0.95], [0.55, 0], [1.2, -0.02], [1.16, 0.42], [0.75, 0.9], [0, 1.08]] : [[0, -0.6], [0.7, -0.62], [1, -1], [1.02, 0.1], [0.85, 0.7], [0.42, 1.04], [0, 1.1]];
+    m.add(new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 9), white, { jitter });
+    if (s === 'ghost') { const p = m.positions; for (let i = 0; i < p.length; i += 3) if (p[i + 1]! < -0.9 && Math.round((Math.atan2(p[i + 2]!, p[i]!) / TAU) * 9) % 2) p[i + 1]! += 0.34; }
+    else m.repaint((_x, y) => y < -0.05, '#fff5e0');
+  } else {
+    const depth = { toast: 0.5, star: 0.46, onigiri: 0.5, pill: 0.8 }[s], shape = new THREE.Shape(soften(OUTLINES[s]!, 1).map((q) => new THREE.Vector2(q[0] * 0.86, -q[1] * 0.86)));
+    m.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.15, bevelSegments: 1, steps: 1 }), white, { z: -depth / 2, jitter });
+  }
+}, false, 3);
+
+export const eyesModel = (k: Eyes, mood: Expression) => model(`eyes:${k}:${mood}`, (m) => {
+  const scared = mood === 'scared';
+  for (const s of [-1, 1]) {
+    if (k === 'round') {
+      const r = scared ? 0.36 : 0.31;
+      m.add('ico3', '#ffffff', { x: s * 0.34, sx: r, sy: r * 1.12, sz: 0.14 }).add('ico3', INK, { x: s * 0.33, y: -0.02, z: 0.1, sx: scared ? 0.1 : 0.16, sy: scared ? 0.11 : 0.19, sz: 0.08 }).add('ico1', '#ffffff', { x: s * 0.33 + 0.06, y: 0.08, z: 0.17, s: 0.05 });
+    }
+    if (k === 'dots') m.add('ico3', INK, { x: s * 0.3, sx: 0.14, sy: scared ? 0.15 : 0.27, sz: 0.1 }).add('ico1', '#ffffff', { x: s * 0.3 + 0.04, y: 0.11, z: 0.09, s: 0.045 });
+    if (mood === 'angry') m.box(s * 0.33, 0.24, 0.1, 0.5, 0.13, 0.14, INK, { rz: s * 0.42 });
+  }
+  if (k === 'visor') { m.box(0, -0.22, -0.12, 1.42, 0.44, 0.3, INK); for (const s of [-1, 1]) m.box(s * 0.32, -0.09, 0.04, 0.26, scared ? 0.1 : 0.18, 0.05, '#8ff3ff'); }
+}, true);
+
+export const hatModel = (k: Hat | 'crown') => model(`hat:${k}`, (m) => {
+  if (k === 'headband') m.add('torus', '#e8475a', { rx: Math.PI / 2, y: -0.42, sx: 0.98, sy: 0.98, sz: 1.3 }).box(-0.14, -0.5, -1.2, 0.16, 0.1, 0.7, '#e8475a', { rx: 0.3, ry: 0.3 }).box(0.14, -0.55, -1.15, 0.16, 0.1, 0.6, '#c93348', { rx: 0.5, ry: -0.3 });
+  if (k === 'cowboy') m.add('cylinder', '#c98a5a', { y: -0.08, sx: 1.28, sy: 0.1, sz: 1.05 }).add('cylinder', '#d99a66', { y: 0.25, sx: 0.62, sy: 0.62, sz: 0.56 }).add('cylinder', '#ee8d79', { y: 0.05, sx: 0.66, sy: 0.14, sz: 0.6 });
+  if (k === 'pirate') m.add('cone4', '#443c6e', { y: 0.2, sx: 1.3, sy: 0.7, sz: 0.8 }).box(0, -0.12, 0, 1.7, 0.16, 0.95, '#544b85').add('ico1', '#fff4e2', { y: 0.2, z: 0.42, s: 0.17 });
+  if (k === 'astronaut') m.add('torus', '#f4f1ff', { rx: Math.PI / 2, y: -1.55, s: 0.98, sz: 1.4 }).box(0, -0.05, -0.2, 0.08, 0.5, 0.08, '#b9b4d4').add('ico0', '#ff8f7a', { y: 0.5, z: -0.2, s: 0.13 });
+  if (k === 'duck') { m.box(0, -0.95, 1.05, 0.74, 0.12, 0.5, '#ffab3d').box(0, -1.09, 1, 0.62, 0.1, 0.4, '#ee8a2a'); for (const [rz, sy, y] of [[0.4, 0.5, 0.12], [0, 0.58, 0.16], [-0.4, 0.5, 0.12]] as const) m.add('cone6', '#ffd66b', { y, sx: 0.12, sy, sz: 0.12, rz }); }
+  if (k === 'chef') m.add('cylinder', '#ffffff', { y: 0.08, sx: 0.56, sy: 0.4, sz: 0.56 }).add('ico1', '#fffaf0', { y: 0.5, x: -0.3, s: 0.4 }).add('ico1', '#fffaf0', { y: 0.5, x: 0.3, s: 0.4 }).add('ico1', '#ffffff', { y: 0.62, z: 0.1, s: 0.46 });
+  if (k === 'crown') { m.add('cylinder', '#ffcf3f', { y: 0.1, sx: 0.58, sy: 0.24, sz: 0.58 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, x = Math.sin(a), z = Math.cos(a); m.add('cone4', '#ffdc5e', { x: x * 0.48, z: z * 0.48, y: 0.36, sx: 0.17, sy: 0.36, sz: 0.17 }).add('ico0', '#ff6f7d', { x: x * 0.58, z: z * 0.58, y: 0.1, s: 0.08 }); } }
+}, false, 5);
+
+export const vestModel = (bomb: boolean) => model(`vest:${bomb}`, (m) => {
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a), -0.5, Math.cos(a), 0.7, 0.42, 0.16, bomb ? '#ff9a5a' : '#8b93c8', { ry: a }); }
+  if (bomb) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; m.add('cylinder', '#e8475a', { x: Math.sin(a) * 1.14, y: -0.3, z: Math.cos(a) * 1.14, sx: 0.13, sy: 0.5, sz: 0.13 }); }
+  else for (const s of [-1, 1]) m.box(s * 0.36, -0.44, 0.98, 0.44, 0.32, 0.18, '#a9b0e0');
+}, false, 4);
+
+/* ---------- Weapons: held at the origin, pointing at +z ---------- */
+function painter(skin: WeaponSkin): (c: string) => string {
+  if (skin === 'stock') return (c) => c;
+  const [dark, middle, light] = SKIN_TONES[skin];
+  return (c) => { const { r, g, b } = color(c), l = 0.3 * r + 0.59 * g + 0.11 * b; return l < 0.5 ? mix(dark, middle, Math.max(0, l - 0.3) * 2) : l < 0.78 ? mix(middle, light, (l - 0.5) * 1.2) : light; };
+}
+export const weaponModel = (id: WeaponId, skin: WeaponSkin, hand = true) => model(`weapon:${id}:${skin}:${hand}`, (m) => {
+  const p = painter(skin), G = p('#6a6796'), L = p('#a7a4cf');
+  if (id === 'knife') m.box(0, -0.1, 0.1, 0.16, 0.2, 0.5, p('#a8776a')).box(0, -0.13, 0.36, 0.34, 0.26, 0.1, p('#f6cf7a')).box(0, -0.07, 0.78, 0.1, 0.24, 0.8, p('#dfeaf8')).add('cone4', p('#eef5ff'), { z: 1.3, rx: Math.PI / 2, sx: 0.075, sy: 0.34, sz: 0.17 });
+  if (id === 'pistol') m.box(0, 0.02, 0.42, 0.24, 0.26, 0.84, G).box(0, 0.2, 0.42, 0.16, 0.08, 0.7, L).box(0, -0.34, 0.14, 0.2, 0.44, 0.24, p('#ee8d79'), { rx: -0.2 });
+  if (id === 'shotgun') m.box(0, -0.1, -0.1, 0.24, 0.32, 0.6, p('#c98c66')).box(-0.09, 0.02, 0.9, 0.16, 0.17, 1.4, G).box(0.09, 0.02, 0.9, 0.16, 0.17, 1.4, G).box(0, -0.14, 0.95, 0.3, 0.2, 0.46, p('#e6b283'));
+  if (id === 'rifle') { m.box(0, -0.08, 0.3, 0.36, 0.42, 1, p('#7fb0e8')).add('cylinder', p('#f7cd74'), { y: -0.22, z: 0.34, rz: Math.PI / 2, sx: 0.34, sy: 0.5, sz: 0.34 }); for (const [x, y] of [[-0.1, 0.08], [0.1, 0.08], [0, -0.06]] as const) m.box(x, y, 1.3, 0.1, 0.1, 1.1, G); m.box(0, -0.08, 1.7, 0.36, 0.3, 0.1, L).box(0, -0.1, -0.4, 0.24, 0.34, 0.46, p('#5f8cc4')); }
+  if (id === 'raygun') { m.box(0, -0.1, 0.3, 0.32, 0.36, 1, p('#b49be2')); for (let i = 0; i < 3; i++) m.add('torus', p('#fff4e2'), { z: 0.75 + i * 0.3, s: 0.26 - i * 0.03, sz: 0.5 }); m.add('cylinder', p('#8f7bc9'), { z: 1.05, rx: Math.PI / 2, sx: 0.1, sy: 0.9, sz: 0.1 }).add('ico1', '#7df3ff', { z: 1.6, s: 0.24, jitter: 0 }).box(0, -0.44, 0.1, 0.2, 0.4, 0.24, p('#7a6aa8')); }
+  if (hand) m.add('ico1', '#fff4e2', { y: -0.1, z: 0.1, s: 0.22, jitter: 0.02 });
+}, false, 9);
+
+/* ---------- Bugs ---------- */
+export const LEAK_COLORS = ['#8fe3a4', '#ffb0c4', '#90cdf7', '#ffd27a'];
+const leak = (i: number) => model(`leak:${i}`, (m) => {
+  const c = LEAK_COLORS[i]!;
+  m.add('ico1', c, { y: 0.72, sx: 1.05, sy: 0.8, sz: 1.05, jitter: 0.08 }).add('ico0', mix(c, '#ffffff', 0.35), { x: -0.4, y: 1.3, z: 0.1, s: 0.16 }).add('ico0', c, { x: 0.85, y: 0.22, z: 0.4, s: 0.28 }).add('ico0', c, { x: -0.8, y: 0.2, z: -0.4, s: 0.34 });
+  for (const s of [-1, 1]) m.add('ico1', INK, { x: s * 0.26, y: 0.95, z: 0.92, sx: 0.11, sy: 0.2, sz: 0.09, rx: -0.4, jitter: 0 });
+  m.box(0, 0.6, 1, 0.3, 0.07, 0.08, INK, { rx: -0.2, jitter: 0 });
+});
+const daemon = () => model('daemon', (m) => {
+  const A = '#8790c6', B = '#dcd9f2', D = '#6770a8';
+  m.box(0, 0.62, -0.35, 0.86, 0.8, 1.5, A).box(0, 0.5, -0.35, 0.7, 0.16, 1.4, B).box(0, 0.66, 0.5, 1.02, 0.98, 0.8, A).box(0, 0.7, 0.86, 0.7, 0.7, 0.22, B).box(0, 1.12, 1.18, 0.84, 0.7, 0.72, A).box(0, 1.12, 1.66, 0.44, 0.36, 0.46, B).box(0, 1.36, 1.87, 0.2, 0.14, 0.12, INK);
+  for (const s of [-1, 1]) m.add('cone4', D, { x: s * 0.3, y: 2.02, z: 1.02, sx: 0.19, sy: 0.5, sz: 0.15 }).box(s * 0.24, 1.5, 1.53, 0.14, 0.15, 0.06, '#ffe27a', { jitter: 0 }).box(s * 0.24, 1.68, 1.5, 0.28, 0.07, 0.14, D, { rz: s * -0.4 });
+  m.box(0, 1.02, -1.35, 0.3, 0.32, 0.9, D, { rx: -0.6 }).add('ico0', B, { y: 1.52, z: -1.7, s: 0.2 });
+});
+const firewall = () => model('firewall', (m) => {
+  const A = '#b7ade0', B = '#9c91d2', C = '#7df0ff';
+  m.add('ico1', A, { y: 1.05, sx: 0.92, sy: 0.86, sz: 0.74, jitter: 0.1 }).add('ico0', B, { y: 0.32, x: -0.4, s: 0.4, sy: 0.46 }).add('ico0', B, { y: 0.32, x: 0.4, s: 0.4, sy: 0.46 }).add('ico0', A, { y: 1.86, z: 0.3, s: 0.44, jitter: 0.1 }).box(0, 1.92, 0.6, 0.7, 0.16, 0.2, B);
+  for (const s of [-1, 1]) m.box(s * 0.16, 1.76, 0.68, 0.15, 0.12, 0.1, C, { jitter: 0 });
+  for (const [x, y, z, k] of [[-0.35, 1.7, -0.45, 0.5], [0.1, 1.9, -0.5, 0.72], [0.45, 1.6, -0.4, 0.44], [-0.7, 1.55, -0.1, 0.34]] as const) m.add('octahedron', C, { x, y, z, sx: k * 0.34, sy: k, sz: k * 0.34, rz: -x * 0.5, rx: -0.4, jitter: 0.12 });
+});
+const goose = () => model('goose', (m) => {
+  const A = '#ffffff', O = '#ff9f3d', G = '#e4e2f4';
+  m.add('ico1', A, { y: 1, z: -0.15, sx: 0.78, sy: 0.7, sz: 1.08 }).add('cone4', A, { y: 1.25, z: -1.25, sx: 0.4, sy: 0.8, sz: 0.25, rx: -1.2 }).add('cylinder', A, { y: 1.85, z: 0.62, sx: 0.22, sy: 1.3, sz: 0.22, rx: 0.12 }).add('ico1', A, { y: 2.55, z: 0.74, s: 0.38 }).add('cone4', O, { y: 2.48, z: 1.28, sx: 0.2, sy: 0.62, sz: 0.14, rx: Math.PI / 2 });
+  for (const s of [-1, 1]) m.add('ico0', G, { x: s * 0.68, y: 1.1, z: -0.2, sx: 0.2, sy: 0.46, sz: 0.82 }).add('ico1', INK, { x: s * 0.27, y: 2.62, z: 0.98, s: 0.09, jitter: 0 }).box(s * 0.24, 2.74, 0.98, 0.32, 0.08, 0.12, INK, { rz: s * 0.5, jitter: 0 }).box(s * 0.28, 0, 0.05, 0.13, 0.5, 0.13, O).box(s * 0.28, 0, 0.2, 0.34, 0.07, 0.44, O);
+});
+export const bugModel = (type: BugId, id: number) => (type === 'leak' ? leak(id % 4) : type === 'daemon' ? daemon() : type === 'firewall' ? firewall() : goose());
+/** Two diagonal legs, so they can swing in turns. */
+export const legsModel = (pair: 0 | 1) => model(`legs:${pair}`, (m) => { for (const [x, z] of pair ? [[0.34, 0.55], [-0.34, -0.85]] : [[-0.34, 0.55], [0.34, -0.85]]) m.box(x!, -0.62, z!, 0.24, 0.74, 0.26, '#6770a8').box(x!, -0.62, z! + 0.05, 0.28, 0.14, 0.34, '#dcd9f2'); });
+export const armsModel = () => model('arms', (m) => { for (const s of [-1, 1]) m.add('ico0', '#a89dda', { x: s * 0.98, y: 0.1, z: 0.1, s: 0.36 }).add('ico0', '#b7ade0', { x: s * 1.12, y: -0.36, z: 0.24, s: 0.42, jitter: 0.1 }).add('octahedron', '#7df0ff', { x: s * 1.3, y: -0.05, z: 0.2, sx: 0.12, sy: 0.3, sz: 0.12, rz: s * -0.6 }); });
+
+/* ---------- Things ---------- */
+export const vehicleModel = (k: VehicleId) => model(`vehicle:${k}`, (m) => {
+  const D = '#4d4778';
+  if (k === 'scooter') {
+    m.box(0, 7, 0, 15, 4, 50, '#79c9c0').box(0, 11, -4, 11, 1, 34, '#fff1d8');
+    for (const z of [-27, 29]) m.add('cylinder', D, { y: 7, z, rz: Math.PI / 2, sx: 7, sy: 5, sz: 7 });
+    m.box(0, 9, 26, 4, 40, 4, '#f28b7b', { rx: -0.12 }).box(0, 47, 22, 28, 4, 4, D).box(-13, 46, 22, 5, 6, 6, '#f28b7b').box(13, 46, 22, 5, 6, 6, '#f28b7b').add('ico0', '#fff3b8', { y: 40, z: 27, s: 3.4, jitter: 0 });
+    return;
+  }
+  for (const z of [-32, 34]) m.add('cylinder', D, { y: 13, z, rz: Math.PI / 2, sx: 13, sy: 9, sz: 13 }).add('cylinder', '#b9b4d4', { y: 13, z, rz: Math.PI / 2, sx: 6, sy: 10, sz: 6 });
+  m.box(0, 13, 0, 15, 15, 48, '#8f97c8').box(0, 24, 10, 18, 13, 26, '#f28b7b').box(0, 25, -20, 15, 7, 42, D).box(0, 26, -44, 12, 6, 14, '#f28b7b', { rx: 0.3 }).box(0, 18, 32, 6, 28, 6, '#b9b4d4', { rx: -0.4 }).box(0, 44, 22, 34, 4, 4, D).add('ico0', '#fff3b8', { y: 38, z: 32, s: 6, jitter: 0 }).box(9, 12, -26, 5, 5, 30, '#e6dff5');
+});
+export const machineModel = (k: MachineId) => model(`machine:${k}`, (m) => {
+  const patches = k === 'patches', A = patches ? '#ef8371' : '#6f94d8', B = patches ? '#f7b49f' : '#a5bff0';
+  m.box(0, 0, 0, 68, 8, 44, '#6b6596').box(0, 8, 0, 62, 88, 38, A).box(0, 96, 0, 68, 7, 44, B).box(-27, 12, 19.5, 5, 80, 3, B).box(27, 12, 19.5, 5, 80, 3, B);
+  if (patches) m.box(0, 103, 0, 14, 22, 14, '#ff7f8a').box(0, 125, 0, 8, 9, 8, '#fff1d8').box(0, 134, 0, 10, 4, 10, '#7a6aa8');
+  else m.box(0, 106, 0, 50, 10, 8, '#5a5480').box(17, 100, 0, 9, 12, 8, '#5a5480').box(-26, 108, 0, 12, 5, 6, '#7df3ff');
+});
+/** The lit front of a machine: always bright, also at night. */
+export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
+  const patches = k === 'patches';
+  m.box(-6, 34, 19, 40, 56, 2, patches ? '#fff3d0' : '#d9f0ff').box(-6, 14, 19, 40, 14, 2, patches ? '#ffd9a8' : '#b8d8ff');
+  if (patches) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) m.box(-18 + i * 12, 38 + j * 18, 21, 7, 12, 4, Object.values(PATCH_COLORS)[(i + j * 2) % 4]!).box(-18 + i * 12, 50 + j * 18, 21, 4, 3, 4, '#ffffff');
+  else m.box(-6, 72, 21, 30, 6, 4, '#5a5480').box(-14, 66, 21, 6, 8, 4, '#5a5480').box(-6, 54, 21, 28, 5, 4, '#e07a62').box(-6, 40, 21, 18, 9, 4, '#7f8ac6').box(-6, 37, 21, 10, 4, 4, '#7f8ac6');
+  m.box(21, 58, 20, 7, 7, 4, '#7ef0b0').box(21, 46, 20, 7, 7, 4, '#ffcf5a');
+}, true, 1);
+export const tokenModel = () => model('token', (m) => { m.add('cylinder', '#ffcf4a', { rx: Math.PI / 2, sy: 0.34, jitter: 0.1 }).add('cylinder', '#ffe48a', { rx: Math.PI / 2, z: 0.1, sx: 0.66, sy: 0.3, sz: 0.66 }); });
+export const gemModel = () => model('gem', (m) => { m.add('octahedron', '#b99bff', { sy: 1.3, jitter: 0.16 }).add('octahedron', '#fff4e2', { s: 0.5, y: 1.1 }); });
+export const patchModel = (k: PatchId) => model(`patch:${k}`, (m) => { const c = PATCH_COLORS[k]; m.add('cylinder', c, { y: -0.1, sx: 0.5, sy: 1, sz: 0.5 }).add('cylinder', c, { y: 0.5, sx: 0.28, sy: 0.5, sz: 0.28 }).add('cylinder', '#fff4e2', { y: 0.82, sx: 0.32, sy: 0.2, sz: 0.32 }).add('cylinder', '#fff4e2', { y: -0.1, sx: 0.53, sy: 0.36, sz: 0.53 }); });
+export const unitBox = () => cached('unit-box', () => { const m = new Mesher(true); m.box(0, 0, 0, 1, 1, 1, '#5fe0a0'); return m.build(); });

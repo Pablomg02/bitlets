@@ -13,7 +13,7 @@
     "@types/ws": "^8.18.2"
   },
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@bitlets/shared=../shared/src/index.ts --outdir=dist --log-level=warning",
+    "build": "esbuild src/main.ts src/telemetry/writer.ts --bundle --platform=node --format=esm --target=node22 --external:ws --alias:@bitlets/shared=../shared/src/index.ts --outbase=src --outdir=dist --log-level=warning",
     "start": "node dist/main.js"
   }
 }

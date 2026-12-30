@@ -1,0 +1,204 @@
+import {
+  ABILITY_IDS, BUGS, BUG_IDS, FLAG, PATCH_IDS, PRESS, TICK_RATE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type ServerMessage, type VehicleRow, type Weapon, type WeaponId,
+} from '@bitlets/shared';
+import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
+import { Prediction } from './prediction.ts';
+import { Timeline } from './timeline.ts';
+
+type Snapshot = Extract<ServerMessage, { t: 's' }>;
+export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
+export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt'; age: number; dx: number }
+interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number }
+interface Anim { phase: number; recoil: number; squash: number; flash: number }
+
+const DT = 1 / TICK_RATE;
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0 };
+const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0 });
+const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
+
+/** The match as this browser knows it: turns snapshots into a scene that moves at the screen's own pace. */
+export class Match {
+  readonly scene: SceneState = { ...emptyScene(), machines: getWorld().machines };
+  me: Self | null = null;
+  /** The bit the camera follows. In the menu it is not ours to control. */
+  id: number;
+  top: [number, string, number, number, number][] = [];
+  rank = 0;
+  day = 0.05;
+  numbers: FloatingNumber[] = [];
+  shake = 0;
+  prediction: Prediction | null = null;
+  /** Heard for every effect as it is shown. */
+  onFx: (e: FxEvent) => void = () => {};
+  readonly people = new Map<number, BitInfo>();
+
+  private controlled: boolean;
+  private bits = new Timeline<BitRow>(1, 2); private bugs = new Timeline<BugRow>(2, 3); private vehicles = new Timeline<VehicleRow>(1, 2); private loot = new Timeline<LootRow>(2, 3);
+  private anims = new Map<number, Anim>();
+  private lootBorn = new Map<number, number>();
+  private flying: Bullet[] = [];
+  private waiting: { t: number; e: FxEvent }[] = [];
+  private seq = 0; private batch: InputTick[] = []; private fireWait = 0; private aim = 0; private firing = false;
+  private clock: number | null = null; private jitter = 0; private delay = 0.1; private behind = 0;
+
+  constructor(id: number, controlled: boolean) { this.id = id; this.controlled = controlled; }
+
+  /* ---------- From the server ---------- */
+  receive(m: Snapshot, now: number) {
+    const t = m.n / TICK_RATE, sample = t - now;
+    // The fastest message ever seen tells the real difference between both clocks; the rest are late by some amount.
+    if (this.clock === null || Math.abs(sample - this.clock) > 1) { this.clock = sample; this.jitter = 0; } else this.clock += (sample - this.clock) * (sample > this.clock ? 0.2 : 0.002);
+    this.jitter = Math.max(this.jitter * 0.985, this.clock - sample);
+    for (const i of m.info ?? []) this.people.set(i.id, i);
+    this.bits.push(t, m.bits); this.bugs.push(t, m.bugs); this.vehicles.push(t, m.vehicles); this.loot.push(t, m.loot);
+    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; }
+    this.day = m.day;
+    this.me = m.me;
+    if (!m.me) this.prediction = null;
+    else if (this.controlled) {
+      const v = this.drivable(m.me), passenger = m.me.vehicle >= 0 && !v;
+      if (this.prediction) this.prediction.correct(m.me, m.ack, v, passenger); else this.prediction = new Prediction(m.me, v, passenger);
+    }
+    // What involves us is shown right away; the rest waits until its moment is drawn.
+    for (const e of m.fx) {
+      const own = 'o' in e && e.o === this.id, onMe = e.k === 'hurt' && e.v === this.id;
+      if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'slash')) continue;
+      if (this.controlled && (own || onMe)) this.show(e); else this.waiting.push({ t, e });
+    }
+  }
+  private drivable(me: Self): Drivable | null {
+    const row = me.vehicle >= 0 ? this.vehicles.latest(me.vehicle) : undefined; if (!row || row[5] !== this.id) return null;
+    const old = this.prediction?.vehicleAngle;
+    // The row is rounded: keep our own angle while it says the same.
+    const a = row[3] / 100, exact = old !== null && old !== undefined && Math.abs(angleTo(old, a)) < 0.006 ? old : a;
+    return { kind: VEHICLE_IDS[row[7]]!, x: me.x, y: me.y, a: exact, battery: row[4] / 100, speed: Math.hypot(me.vx, me.vy) };
+  }
+
+  /* ---------- Our own bit ---------- */
+  /** Advances one tick of 1/60 s. Returns the message to send, every other tick. */
+  tick(c: Controls): { t: 'in'; s: number; q: InputTick[] } | null {
+    if (!this.me || !this.prediction) { this.batch = []; return null; }
+    const press = (c.fire ? PRESS.fire : 0) | c.press, q: InputTick = [Math.round(c.mx * 100), Math.round(c.my * 100), Math.round(c.a * 100), press];
+    this.aim = q[2] / 100; this.seq++;
+    this.prediction.press(this.seq, q); this.batch.push(q);
+    this.fireWait -= DT; this.firing = c.fire;
+    if (c.fire && this.fireWait <= 0 && this.prediction.vehicleAngle === null) this.fire(this.me.weapon);
+    if (this.batch.length < 2) return null;
+    const m = { t: 'in' as const, s: this.seq, q: this.batch }; this.batch = [];
+    return m;
+  }
+  private fire(id: WeaponId) {
+    const w: Weapon = WEAPONS[id], at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
+    const a = this.aim, x = at.x + Math.cos(a) * 34, y = at.y + Math.sin(a) * 34;
+    this.fireWait = w.cooldown;
+    if (w.kind === 'melee') this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
+    else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
+    else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }
+  }
+
+  /* ---------- Effects ---------- */
+  private anim(id: number) { let a = this.anims.get(id); if (!a) this.anims.set(id, (a = newAnim())); return a; }
+  private show(e: FxEvent) {
+    this.onFx(e);
+    const { fx, debris } = this.scene;
+    switch (e.k) {
+      case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o }); this.anim(e.o).recoil = 1; fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
+      case 'hurt': {
+        const a = this.anim(e.v); a.flash = 0.1; a.squash = 0.8;
+        if (e.v === this.id) this.shake = Math.min(10, this.shake + e.n * 0.15);
+        if (e.v === this.id || e.o === this.id) this.numbers.push({ x: e.x, y: e.y, n: e.n, kind: e.v === this.id ? 'mine' : 'dealt', age: 0, dx: Math.random() * 24 - 12 });
+        return;
+      }
+      case 'boom':
+        for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 190; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: i % 3 ? e.c ?? '#c9c4ea' : '#ffffff' }); }
+        break;
+      case 'beam': case 'slash': this.anim(e.o).recoil = 1; break;
+      case 'ring': if (e.wide && e.r > 140 && this.distance(e.x, e.y) < 900) this.shake = Math.max(this.shake, 6); break;
+      default: break;
+    }
+    if (fx.length < 260) fx.push({ e, age: 0, life: LIFE[e.k], seed: Math.random() * 6 });
+  }
+  private distance(x: number, y: number) { const b = this.scene.bits.find((q) => q.id === this.id); return b ? Math.hypot(b.x - x, b.y - y) : Infinity; }
+
+  /* ---------- Every frame ---------- */
+  /** `k` is how far the frame falls between two ticks. */
+  update(now: number, dt: number, k: number) {
+    if (this.clock === null) return;
+    this.delay += (clamp(0.06 + this.jitter, 0.07, 0.25) - this.delay) * Math.min(1, dt * 2);
+    const t = Math.max(this.behind, now + this.clock - this.delay); this.behind = t;
+    this.waiting = this.waiting.filter((w) => { if (w.t > t) return true; this.show(w.e); return false; });
+
+    const s = this.scene; s.vehicles = []; const rides = new Map<number, VehicleView>();
+    this.vehicles.at(t, (id, { a, b, k: q }) => {
+      const v: VehicleView = { id, kind: VEHICLE_IDS[b[7]]!, x: a[1] + (b[1] - a[1]) * q, y: a[2] + (b[2] - a[2]) * q, a: mixAngle(a[3] / 100, b[3] / 100, q), battery: b[4] / 100, driver: b[5], passenger: b[6] };
+      s.vehicles.push(v); rides.set(id, v);
+    });
+    this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLoot(t, dt);
+    this.fly(dt);
+    for (const f of s.fx) f.age += dt; s.fx = s.fx.filter((f) => f.age < f.life);
+    for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.exp(-dt * 3); d.vy *= Math.exp(-dt * 3); } s.debris = s.debris.filter((d) => d.age < d.life);
+    for (const n of this.numbers) n.age += dt; this.numbers = this.numbers.filter((n) => n.age < 0.7);
+    this.shake *= Math.exp(-dt * 9);
+  }
+
+  private settle(id: number, speed: number, dt: number): Anim { const a = this.anim(id); a.phase += speed * dt * 0.06; a.recoil *= Math.exp(-dt * 14); a.flash -= dt; a.squash += (1 - a.squash) * Math.min(1, dt * 12); return a; }
+
+  private addBits(t: number, dt: number, k: number, rides: Map<number, VehicleView>) {
+    const s = this.scene; s.bits = []; const best = this.top[0], boss = this.bits.latest(this.id)?.[10] ?? -1;
+    this.bits.at(t, (id, m) => {
+      const who = this.people.get(id); if (!who) return;
+      const mine = id === this.id && this.controlled; if (mine && !this.prediction) return;
+      const b = m.b, flags = b[7], allied = !mine && !(flags & FLAG.traitor) && (b[10] === this.id || id === boss || (boss >= 0 && b[10] === boss));
+      let x = b[1], y = b[2], a = b[3] / 100, { vx, vy } = m, ride = b[9] >= 0 ? rides.get(b[9]) ?? null : null;
+      if (mine) {
+        const p = this.prediction!, at = p.position(k, dt), angle = p.vehicleAngle; [vx, vy] = p.velocity; ({ x, y } = at); a = angle ?? this.aim;
+        ride = this.me!.vehicle >= 0 ? rides.get(this.me!.vehicle) ?? null : null;
+        if (ride && angle !== null) { ride.x = x; ride.y = y; ride.a = angle; } else if (ride) { x = ride.x - Math.cos(ride.a) * 20; y = ride.y - Math.sin(ride.a) * 20; }
+      } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
+      const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null;
+      s.bits.push({
+        id, name: who.name, bot: who.bot, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: me?.weapon ?? WEAPON_IDS[b[5]]!, skin: me?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
+        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: flags & FLAG.bomb ? 2 : flags & FLAG.vest ? 1 : 0, overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt),
+        firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
+        me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
+      } satisfies BitView);
+    });
+  }
+  private addBugs(t: number, dt: number) {
+    this.scene.bugs = [];
+    this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
+      const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
+      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: b[7] === 1, speed, phase: n.phase, flash: n.flash, squash: n.squash } satisfies BugView);
+    });
+    if (this.anims.size > 400) { const alive = new Set([...this.scene.bugs, ...this.scene.bits].map((e) => e.id)); for (const id of this.anims.keys()) if (!alive.has(id)) this.anims.delete(id); }
+  }
+  private addLoot(t: number, dt: number) {
+    this.scene.loot = [];
+    const born = this.lootBorn; this.lootBorn = new Map();
+    this.loot.at(t, (id, { a, b, k }) => {
+      const age = (born.get(id) ?? 0) + dt, at = { id, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, age }; this.lootBorn.set(id, age);
+      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, skin: WEAPON_SKINS[b[5]]! } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
+    });
+  }
+
+  /** Bullets are only for show here: the server decides who was hit. */
+  private fly(dt: number) {
+    const world = getWorld(), s = this.scene; s.bullets = [];
+    this.flying = this.flying.filter((q) => {
+      if ((q.left -= dt) <= 0) return false;
+      const n = Math.max(1, Math.ceil((Math.hypot(q.vx, q.vy) * dt) / 10));
+      for (let i = 0; i < n; i++) {
+        q.x += (q.vx * dt) / n; q.y += (q.vy * dt) / n;
+        if (world.insideWall(q.x, q.y) || this.touches(q)) { s.fx.push({ e: { k: 'spark', x: q.x, y: q.y }, age: 0, life: LIFE.spark, seed: Math.random() * 6 }); return false; }
+      }
+      s.bullets.push({ x: q.x, y: q.y, a: Math.atan2(q.vy, q.vx), mine: q.by === this.id });
+      return true;
+    });
+  }
+  private touches(q: Bullet): boolean {
+    for (const b of this.scene.bits) if (b.id !== q.by && !(b.ally && q.by === this.id) && Math.hypot(b.x - q.x, b.y - q.y) < 24) return true;
+    for (const b of this.scene.bugs) { const r = BUGS[b.type].radius + 4; if (Math.abs(b.x - q.x) < r && Math.hypot(b.x - q.x, b.y - q.y) < r) return true; }
+    return false;
+  }
+}

@@ -1,5 +1,5 @@
 /** Token rules. Pure functions, so the server, the client and the tests agree on every number. */
-import { VESTS, WEAPONS, PATCHES, type ItemId } from './content.ts';
+import { VESTS, WEAPONS, PATCHES, type ItemId, type WeaponId } from './content.ts';
 
 /** Saved tokens a player may bring into a match. See "Bringing tokens in" in docs/design.md for why it stops at 500. */
 export const ENTRY_OPTIONS = [0, 100, 250, 500] as const;
@@ -15,6 +15,12 @@ export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(
 export const uploadSeconds = (tokens: number) => 8 + Math.floor(Math.max(0, tokens) / 100);
 /** Each bomb vest costs twice the previous one. `held` counts allies plus unused vests. */
 export const bombPrice = (held: number) => VESTS.bomb.price * 2 ** held;
+
+/**
+ * Uploading sells the weapon in hand for half its price instead of keeping it: nobody starts a match with a strong weapon. Protected
+ * weapons are kept, so they are not sold.
+ */
+export const saleValue = (w: WeaponId) => Math.floor((priceOf(w) ?? 0) / 2);
 
 export function priceOf(item: ItemId, bombsHeld = 0): number | null {
   if (item === 'bomb') return bombPrice(bombsHeld);
