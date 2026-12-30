@@ -10,7 +10,8 @@ wins: you join a running room, play for as long as you like and leave with whate
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.
 - Free software. Anyone can host their own server.
 
-> **Status:** early development. The design is settled; the networked game is being built.
+> **Status:** early development, built in the open. There is nothing to play yet: the design is settled and the networked game
+> is being built.
 
 ## Run it
 
@@ -28,7 +29,9 @@ npm run dev
 | `npm start` | Runs the build: client, API and matches on port 8080 |
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
-| `npm run check` | All of the above, before pushing |
+| `npm run check` | Type checks, tests and builds, before pushing |
+
+Until the server is merged, `npm run dev` only shows a placeholder page on port 5173 and `npm start` exits at once.
 
 ## Layout
 
@@ -39,7 +42,11 @@ npm run dev
 | `packages/client` | Rendering, input, menus and translations (English and Spanish) |
 | `docs` | [Design](docs/design.md), [architecture](docs/architecture.md) and [telemetry](docs/telemetry.md) |
 
-Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md).
+## Take part
+
+Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[issues that are ready](https://github.com/Pablomg02/bitlets/issues?q=is%3Aissue+is%3Aopen+label%3Aready). Report vulnerabilities
+privately, as [SECURITY.md](SECURITY.md) explains. Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

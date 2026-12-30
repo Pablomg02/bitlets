@@ -1,0 +1,23 @@
+name: Idea
+description: Suggest a change to the game or the project
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Some things are settled, such as no loot boxes and nothing sold for real money. See [the design](https://github.com/Pablomg02/bitlets/blob/main/docs/design.md)."
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or could be better
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you suggest
+    validations: { required: true }
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Would you build it?
+      options:
+        - label: I would like to work on this if it is accepted
