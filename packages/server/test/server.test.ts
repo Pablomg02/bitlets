@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
@@ -7,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { PROTOCOL, type ClientMessage, type ServerMessage } from '@bitlets/shared';
+import { PROTOCOL, SnapshotReader, type ClientMessage, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { networkOf } from '../src/http.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
@@ -25,10 +26,10 @@ const api = async (method: string, path: string, body?: object, cookie = '', hea
 type Of<T extends ServerMessage['t']> = Extract<ServerMessage, { t: T }>;
 
 class Client {
-  ws: WebSocket; log: ServerMessage[] = []; closed: Promise<number>; private waiting: (() => void)[] = [];
+  ws: WebSocket; reader = new SnapshotReader(); log: ServerMessage[] = []; closed: Promise<number>; private waiting: (() => void)[] = [];
   constructor(cookie = '', query = '', headers: Record<string, string> = {}) {
     this.ws = new WebSocket(`ws://localhost:${server.port}/ws${query}`, { headers: { cookie, ...headers } });
-    this.ws.on('message', (d) => { this.log.push(JSON.parse(String(d))); for (const w of this.waiting.splice(0)) w(); });
+    this.ws.on('message', (d, binary) => { this.log.push(binary ? this.reader.read(d as Buffer) : JSON.parse(String(d))); for (const w of this.waiting.splice(0)) w(); });
     this.closed = new Promise((ok) => { this.ws.on('close', ok); this.ws.on('error', () => ok(-1)); });
   }
   send(m: ClientMessage) { this.ws.send(JSON.stringify(m)); }
@@ -162,6 +163,33 @@ test('broken messages do not break the room', async () => {
   for (const bad of ['{', 'null', '[]', '{"t":"in","s":1,"q":[[1,2]]}', '{"t":"in","s":2,"q":[[null,1,1,1]]}', '{"t":"buy","item":"__proto__"}', '{"t":"buy","item":"toString"}', '{"t":"patch","i":-1}', '{"t":"in","s":3,"q":[[1e9,-1e9,1e300,1e9]]}', '{"t":"what"}']) c.ws.send(bad);
   const last = c.log.length; await new Promise((ok) => setTimeout(ok, 200));
   assert.ok(c.log.slice(last).some((m) => m.t === 's')); assert.ok(Number.isFinite(playerOf(w).p.bit.x)); c.ws.close();
+});
+
+test('binary messages are ignored, and a flood of them closes only that connection', async () => {
+  const good = new Client(), w = await good.join(), { bit } = calm(w), c = new Client(); await c.join();
+  for (let i = 0; i < 40; i++) c.ws.send(randomBytes(1 + i * 100)); c.ws.send(new Uint8Array(0));
+  await new Promise((ok) => setTimeout(ok, 150)); assert.equal(c.ws.readyState, WebSocket.OPEN, 'a few do nothing');
+  for (let i = 0; i < 400; i++) c.ws.send(randomBytes(20));
+  assert.equal((await c.wait('error')).code, 'kicked'); assert.equal(await c.closed, 4000);
+  const x = bit.x, last = good.log.length; good.send({ t: 'in', s: 6, q: Array.from({ length: 6 }, () => [100, 0, 0, 0] as [number, number, number, number]) });
+  await new Promise((ok) => setTimeout(ok, 200)); assert.ok(bit.x > x && good.log.length > last, 'the others keep playing'); good.ws.close();
+});
+
+test('a client from before is told to reload, in a way it understands', async () => {
+  const c = new Client(); await new Promise((ok) => c.ws.once('open', ok));
+  const text = new Promise<string>((ok) => c.ws.once('message', (d, binary) => ok(binary ? 'binary' : String(d)))); c.send({ t: 'join', v: PROTOCOL - 1, name: 'Old' } as ClientMessage);
+  assert.deepEqual(JSON.parse(await text), { t: 'error', code: 'version' }); assert.equal(await c.closed, 4000);
+});
+
+test('after skipping snapshots on a slow connection, the next one is right', async () => {
+  const c = new Client(), w = await c.join(), { room, p, bit } = calm(w), other = room.sim.spawn({ name: 'other' }); Object.assign(other, { x: 2900, y: 5060, shield: 60 });
+  const token = (id: number, x: number) => ({ id, x, y: 5160, toX: x, toY: 5160, age: 1, group: 0, kind: 'ability' as const, ability: 'dash' as const }); room.sim.loot = [token(90001, 2700), token(90002, 2720)];
+  await c.wait('s', (m) => m.loot.length === 2 && m.bits.some((b) => b[0] === other.id));
+  Object.defineProperty(p.ws!, 'bufferedAmount', { value: 1e6, configurable: true }); await new Promise((ok) => setTimeout(ok, 120)); const before = c.log.length;
+  room.sim.loot = [token(90002, 2720), token(90003, 2740)]; Object.assign(other, { x: 3000, tokens: 77 }); bit.tokens = 55; await new Promise((ok) => setTimeout(ok, 200));
+  assert.equal(c.log.length, before, 'nothing is sent meanwhile'); delete (p.ws as { bufferedAmount?: number }).bufferedAmount;
+  const s = await c.wait('s', (m) => m.me?.tokens === 55); assert.deepEqual(s.loot.map((l) => l[0]).sort(), [90002, 90003]);
+  const o = s.bits.find((b) => b[0] === other.id)!; assert.equal(o[1], Math.round(other.x)); assert.equal(o[8], 77); assert.equal(s.me!.x, Math.round(bit.x * 100) / 100); c.ws.close();
 });
 
 test('no message can bring the server down', async () => {

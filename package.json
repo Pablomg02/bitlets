@@ -15,10 +15,11 @@
     "dev": "tsx scripts/dev.ts",
     "build": "npm run build -w @bitlets/client && npm run build -w @bitlets/server",
     "start": "node packages/server/dist/main.js",
-    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\"",
+    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "site": "npm run build -w @bitlets/site",
     "check": "npm run typecheck && npm test && npm run build && npm run site",
-    "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p packages/server && tsc --noEmit -p packages/client && tsc --noEmit -p packages/site"
+    "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p packages/server && tsc --noEmit -p packages/client && tsc --noEmit -p packages/site && tsc --noEmit -p tools",
+    "loadtest": "tsx tools/loadtest/main.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

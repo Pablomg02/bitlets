@@ -60,7 +60,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 <li><strong>Two abilities</strong> out of six. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
-<p>In <strong>Options</strong> you can change the volume, tilt the camera further, turn off the shake or hide the names.</p>`,
+<p>In <strong>Options</strong> you can change the volume of the sound and the music, lower the picture quality if the game stutters, tilt the camera further, turn off the shake or hide the names.</p>`,
     },
     account: {
       title: 'Guest or account', lead: 'You can play without signing up. With an account, whatever you upload stays with you.', alt: 'An astronaut bit in front of a pile of tokens, at sunset',
@@ -147,7 +147,7 @@ ${p.patches()}
 <h2>Hardware</h2>
 <p>The blue machine. It sells weapons and vests.</p>
 ${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
-<p>When you buy a weapon you drop the one you had, unless it was the pistol or the knife. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
+<p>When you buy a weapon you drop the one you had, unless it was a stock pistol or knife. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
     },
     upload: {
@@ -190,7 +190,7 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>
 </ul>
 <h2>Swapping weapons</h2>
-<p>You carry only one. When you pick up another one or buy it, you drop the one you had. The pistol and the knife never drop: they are what you get back when you are deleted.</p>
+<p>You carry only one. When you pick up another one or buy it, you drop the one you had. The stock pistol and knife never drop: everybody has them, and they are what you get back when you are deleted.</p>
 <p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'The Firewall or The Goose')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
@@ -208,7 +208,7 @@ ${p.abilities({
   shield: { alt: 'A bubble stops the bullets going towards a bit', text: `A bubble that stops all damage for ${p.s(p.facts.shield)}. It breaks if you shoot.` },
   pulse: { alt: 'A wave pushes a bit and two bugs away', text: `Pushes everyone around you away and takes ${p.facts.pulseDamage} health from them. Perfect when a pack surrounds you.` },
   hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The Firewall is too heavy to pull: it only loses the health.` },
-  cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs stop chasing you. A bot that was already fighting you keeps shooting. Shooting yourself gives you away.` },
+  cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs and bots stop chasing you. Shooting gives you away.` },
 })}
 <h2>Pairs that work</h2>
 <ul class="plain">
@@ -223,7 +223,7 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> is a patch that costs ${p.tokens(p
       body: (p, to) => `
 <h2>If you delete someone</h2>
 <p>They leave behind their patches, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens and patches by walking over them.</p>
-<p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a pistol or a knife, only the ability is left.</p>
+<p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
 <p>You lose the tokens you carried, the weapon, the patches and the vest. You go back to the coast with your base weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
@@ -325,7 +325,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> for now, only on shotguns that other bits carry. Delete them and take theirs. The other weapons in these colours cannot be found yet.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and only ${to('bugs', 'the two big bugs')} drop them.</li>
 </ul>
 <h2>Every skin</h2>

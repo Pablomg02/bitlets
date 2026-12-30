@@ -5,7 +5,7 @@ import {
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
 import { Rng, TAU, angleTo, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
-import type { FxEvent, UseHint } from '../protocol.ts';
+import { TICK_RATE, type FxEvent, type UseHint } from '../protocol.ts';
 import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
 import { botName, newBrain, think } from './bots.ts';
 import { newBug, updateBug } from './bugs.ts';
@@ -149,8 +149,10 @@ export class Sim {
   }
   botWeapon(): Held {
     const { rng } = this, id = rng.chance(0.12) ? 'shotgun' : rng.pick(['pistol', 'pistol', 'knife'] as const);
-    return { id, skin: rng.chance(0.55) ? 'stock' : rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]) };
+    return { id, skin: this.botSkin() };
   }
+  /** Bots are where the special skins come from: they carry them on whatever weapon they hold. */
+  private botSkin(): WeaponSkin { return this.rng.chance(0.55) ? 'stock' : this.rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]); }
 
   /* ---------- Damage ---------- */
   hurt(target: Bit | Bug, damage: number, by: Bit | Bug, x = target.x, y = target.y) {
@@ -213,7 +215,7 @@ export class Sim {
     this.events.flow('vanished', lost - dropped);
     if (!blast) {
       this.spill(b.x, b.y, dropped);
-      if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
+      if (drops(b)) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
     }
@@ -254,7 +256,7 @@ export class Sim {
     else { b.abilities[1] = l.ability; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
     this.ring(b.x, b.y, 44, '#ffcf5a');
   }
-  private dropWeapon(b: Bit) { if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: b.weapon }); }
+  private dropWeapon(b: Bit) { if (drops(b)) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: b.weapon }); }
 
   /** Whoever picks up tokens shares them with the team members close by. */
   private earn(b: Bit, tokens: number) {
@@ -332,7 +334,7 @@ export class Sim {
     if (item in PATCHES) { if (b.patches.length >= MAX_PATCHES) return refuse('patches_full'); b.patches.push(item as PatchId); }
     else if (item === 'vest') { if (b.vest) return refuse('vest_worn'); b.vest = 1; }
     else if (item === 'bomb') { if (b.boss || this.allies(b).length + b.bombs >= MAX_TEAM - 1) return refuse('team_full'); b.bombs++; }
-    else { if (b.weapon.id === item) return refuse('already_yours'); this.dropWeapon(b); this.hold(b, { id: item as Held['id'], skin: 'stock' }); b.protected = false; }
+    else { if (b.weapon.id === item) return refuse('already_yours'); this.dropWeapon(b); this.hold(b, { id: item as Held['id'], skin: b.brain ? this.botSkin() : 'stock' }); b.protected = false; }
     b.tokens -= price;
     this.events.flow('machine', price); this.events.bought(b, item, price);
     this.events.notice(b, item === 'bomb' ? 'pact_ready' : 'bought', { item });
@@ -371,7 +373,8 @@ export class Sim {
   shoot(b: Bit) {
     if (b.fireWait > 0 || !this.canShoot(b)) return;
     const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * 34, y = b.y + sa * 34;
-    b.fireWait = w.cooldown; b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
+    // Whatever is left of the step is carried over, so the rate of fire does not depend on how it falls between steps.
+    b.fireWait = Math.max(b.fireWait, -1 / TICK_RATE) + w.cooldown; b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
     this.events.shot(b, b.weapon.id);
     if (w.kind === 'melee') {
       this.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a, o: b.id });
@@ -494,10 +497,13 @@ export class Sim {
   private stepBullets(dt: number) {
     this.bullets = this.bullets.filter((q) => {
       if ((q.left -= dt) <= 0) return false;
+      // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
+      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5, close: (Bit | Bug)[] = [];
+      for (const list of [this.bits, this.bugs]) for (const o of list) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
       for (let i = 0; i < 2; i++) {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
         if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
-        for (const list of [this.bits, this.bugs]) for (const o of list) {
+        for (const o of close) {
           if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || (o.kind === 'bit' && this.sameTeam(o, q.by) && !this.turnsOn(q.by, o))) continue;
           this.hurt(o, q.damage, q.by, q.x, q.y); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y });
           if (o.r < 40) { o.kx += q.vx * 0.04; o.ky += q.vy * 0.04; }
@@ -526,6 +532,9 @@ export class Sim {
     if (this.loot.length > 400) for (const l of this.loot.splice(0, this.loot.length - 400)) if (l.kind === 'token') this.events.flow('vanished', l.value);
   }
 }
+
+/** Stock base weapons are not worth picking up: everybody has them. With a special skin, they are. */
+const drops = (b: Bit) => !b.protected && (WEAPONS[b.weapon.id].tier > 0 || b.weapon.skin !== 'stock');
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   return list.filter((e) => !e.gone && Math.abs(e.x - x) < r && Math.abs(e.y - y) < r && Math.hypot(e.x - x, e.y - y) < r);

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUGS, METRE, Sim, WEAPONS, getWorld, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
 import { FACTS } from '../src/facts.ts';
-import { PLACES, realCooldown } from '../src/parts.ts';
+import { PLACES } from '../src/parts.ts';
 
 /** The guide states rules that `@bitlets/shared` does not export. Each of these plays the rule, so the texts cannot fall behind. */
 const DT = 1 / 60, SPOT = { x: 2820, y: 5030 };
@@ -41,9 +41,9 @@ test('uploading: moving and damage cancel it, a shield does not, and shooting is
   me.mx = 0; me.abilities = ['dash', 'blink']; for (const i of [0, 1] as const) { sim.toggleUpload(me); assert.ok(me.upload); sim.ability(me, i); assert.equal(me.upload, null, 'dash and blink stop it'); }
 });
 
-test('loot: one thing from each bit, and base weapons never drop', () => {
-  for (const [weapon, things] of [['shotgun', 2], ['knife', 1]] as const) {
-    const { sim, me, other } = duel(); other.weapon = { id: weapon, skin: 'stock' }; other.patches = ['patch']; sim.hurt(other, 999, me);
+test('loot: one thing from each bit, and stock base weapons never drop', () => {
+  for (const [weapon, things] of [['shotgun', 2], ['knife', 1], ['pistol', 2]] as const) {
+    const { sim, me, other } = duel(); other.weapon = { id: weapon, skin: weapon === 'pistol' ? 'mint' : 'stock' }; other.patches = ['patch']; sim.hurt(other, 999, me);
     const left = () => sim.loot.filter((l) => l.kind === 'weapon' || l.kind === 'ability'); assert.equal(left().length, things); assert.equal(sim.loot.filter((l) => l.kind === 'patch').length, 1);
     sim.take(me, left()[0]!); assert.equal(left().length, 0, 'the other one disappears');
   }
@@ -112,7 +112,7 @@ test('teams share what they pick up, and the blast spares the other allies', () 
 test('weapons: time on the ground and real rate of fire', () => {
   const { sim, me, other } = duel(); other.weapon = { id: 'shotgun', skin: 'stock' }; sim.hurt(other, 999, me); Object.assign(me, { x: 9000, y: 6600 }); const there = () => sim.loot.some((l) => l.kind === 'weapon');
   run(sim, 20); assert.ok(there(), 'still there after 20 s'); run(sim, 10); assert.equal(there(), false, 'gone in less than half a minute');
-  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun'] as const) { const d = duel('shield', id); let shots = 0; d.sim.events.shot = () => { shots++; }; d.me.firing = true; d.me.a = 3; run(d.sim, 10); about(shots, 10 / realCooldown(WEAPONS[id]), 1 + 0.04 * shots, `${id}: shots in 10 s`); }
+  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun'] as const) { const d = duel('shield', id); let shots = 0; d.sim.events.shot = () => { shots++; }; d.me.firing = true; d.me.a = 3; run(d.sim, 10); about(shots, 10 / WEAPONS[id].cooldown, 1 + 0.04 * shots, `${id}: shots in 10 s`); }
 });
 
 test('what the interface shows of other bits', () => {
@@ -120,7 +120,8 @@ test('what the interface shows of other bits', () => {
   assert.match(source('overlay.ts'), new RegExp(`b\\.tokens >= ${FACTS.shownFrom}\\b`)); assert.match(source('hud.ts'), new RegExp(`best\\[2\\] >= ${FACTS.leaderFrom}\\b`));
 });
 
-test('which skins can be found: update the Collection chapter if this changes', () => {
-  const sim = new Sim({ seed: 9, bugs: false }), seen = new Set<string>(); for (let i = 0; i < 3000; i++) { const w = sim.botWeapon(); if (WEAPONS[w.id].tier) seen.add(`${w.id}:${w.skin}`); }
-  assert.deepEqual([...seen].sort(), ['shotgun:glitch', 'shotgun:mint', 'shotgun:stock', 'shotgun:sunset']);
+test('bots bring the special skins, on every weapon, and lose whoever is cloaked', () => {
+  const sim = new Sim({ seed: 9, bugs: false }), seen = new Set<string>(); for (let i = 0; i < 3000; i++) { const w = sim.botWeapon(); seen.add(`${w.id}:${w.skin}`); }
+  const bot = sim.spawn({ name: 'Bot', bot: true }); for (const id of ['rifle', 'raygun'] as const) for (let i = 0; i < 200; i++) { bot.weapon = { id: 'pistol', skin: 'stock' }; bot.tokens = 9999; const m = getWorld().machines.find((q) => q.kind === 'hardware')!; Object.assign(bot, { x: m.x, y: m.y + 40 }); sim.buy(bot, id); seen.add(`${bot.weapon.id}:${bot.weapon.skin}`); }
+  for (const id of ['knife', 'pistol', 'shotgun', 'rifle', 'raygun']) for (const skin of ['mint', 'sunset', 'glitch']) assert.ok(seen.has(`${id}:${skin}`), `${id}:${skin}`);
 });

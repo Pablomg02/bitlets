@@ -1,12 +1,11 @@
 import {
   ABILITY_IDS, BUGS, BUG_IDS, FLAG, PATCH_IDS, PRESS, TICK_RATE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type ServerMessage, type VehicleRow, type Weapon, type WeaponId,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
-type Snapshot = Extract<ServerMessage, { t: 's' }>;
 export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
 export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt'; age: number; dx: number }
 interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number }
@@ -91,7 +90,7 @@ export class Match {
   private fire(id: WeaponId) {
     const w: Weapon = WEAPONS[id], at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
     const a = this.aim, x = at.x + Math.cos(a) * 34, y = at.y + Math.sin(a) * 34;
-    this.fireWait = w.cooldown;
+    this.fireWait = Math.max(this.fireWait, -DT) + w.cooldown;
     if (w.kind === 'melee') this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
     else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
     else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }

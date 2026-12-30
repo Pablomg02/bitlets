@@ -60,7 +60,7 @@ ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades 
 <li><strong>Dos habilidades</strong> de las seis que hay. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
-<p>En <strong>Opciones</strong> puedes cambiar el volumen, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
+<p>En <strong>Opciones</strong> puedes cambiar el volumen del sonido y de la música, bajar la calidad de imagen si el juego va a tirones, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
     },
     account: {
       title: 'Invitado o con cuenta', lead: 'Puedes jugar sin registrarte. Con una cuenta, lo que subas a la nube se queda contigo.', alt: 'Un bit astronauta delante de un montón de tokens, al atardecer',
@@ -147,7 +147,7 @@ ${p.patches()}
 <h2>Hardware</h2>
 <p>La máquina azul. Vende armas y chalecos.</p>
 ${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', vest: `Recibes un ${p.percent(1 - p.VESTS.vest.damageTaken)} menos de daño hasta que te borren o aceptes un pacto, que lo cambia por el chaleco bomba.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.' })}
-<p>Al comprar un arma sueltas la que llevabas, salvo que sea la pistola o el cuchillo. Tienes todos los números en ${to('weapons', 'Armas')} y los del chaleco bomba en ${to('pacts', 'Pactos')}.</p>
+<p>Al comprar un arma sueltas la que llevabas, salvo que sea la pistola o el cuchillo de serie. Tienes todos los números en ${to('weapons', 'Armas')} y los del chaleco bomba en ${to('pacts', 'Pactos')}.</p>
 ${p.tip('<strong>Los patinetes y las motos se recargan junto a las máquinas.</strong> Llega, compra y sal sobre ruedas.')}`,
     },
     upload: {
@@ -190,7 +190,7 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
 </ul>
 <h2>Cambiar de arma</h2>
-<p>Llevas una sola. Al coger otra del suelo o comprarla, sueltas la que tenías. La pistola y el cuchillo no se sueltan nunca: son las que recuperas cuando te borran.</p>
+<p>Llevas una sola. Al coger otra del suelo o comprarla, sueltas la que tenías. La pistola y el cuchillo de serie no se sueltan nunca: los tiene todo el mundo y son lo que recuperas cuando te borran.</p>
 <p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'El Cortafuegos o El Ganso')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
@@ -208,7 +208,7 @@ ${p.abilities({
   shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
   pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },
   hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A El Cortafuegos no lo mueve: solo le quita la vida.` },
-  cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs dejan de perseguirte. Un bot que ya estuviera peleando contigo sigue disparando. Si disparas tú, reapareces.` },
+  cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
 })}
 <h2>Parejas que funcionan</h2>
 <ul class="plain">
@@ -223,7 +223,7 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> es un parche de ${p.tokens(p.PATCH
       body: (p, to) => `
 <h2>Si borras a alguien</h2>
 <p>En el suelo quedan sus parches, el ${p.percent(p.DROP_SHARE)} de sus tokens, su arma y una de sus dos habilidades. Los tokens y los parches los recoges al pasar.</p>
-<p>Del arma y la habilidad <strong>solo puedes quedarte una</strong>. Al coger una con <kbd>F</kbd>, la otra desaparece. Si llevaba una pistola o un cuchillo, solo queda la habilidad.</p>
+<p>Del arma y la habilidad <strong>solo puedes quedarte una</strong>. Al coger una con <kbd>F</kbd>, la otra desaparece. Si llevaba una pistola o un cuchillo de serie, solo queda la habilidad.</p>
 ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen a gente, y quien llega el último a una pelea suele ser quien se lleva el botín.')}
 <h2>Si te borran</h2>
 <p>Pierdes los tokens que llevabas, el arma, los parches y el chaleco. Vuelves a la costa con tu arma base y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
@@ -325,7 +325,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <p>Descubres un arma o una skin la primera vez que la tienes en la mano. Da igual si la compras, la recoges del suelo o se la quitas a alguien, y se queda en tu colección aunque te borren un segundo después. Hay ${p.weaponCount} armas y ${p.skinCount} combinaciones.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> por ahora solo en las escopetas que llevan otros bits. Bórralos y quédate con la suya. Las demás armas con estos colores todavía no se pueden conseguir.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y solo las sueltan ${to('bugs', 'los dos bugs grandes')}.</li>
 </ul>
 <h2>Todas las skins</h2>

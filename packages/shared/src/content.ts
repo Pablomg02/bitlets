@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 1;
+export const BALANCE_VERSION = 2;
 
 export interface Weapon {
   damage: number;
@@ -26,7 +26,7 @@ export const WEAPONS = {
   knife: { damage: 38, cooldown: 0.45, range: 68, weight: 1.12, tier: 0, kind: 'melee', prefer: 40 },
   pistol: { damage: 15, cooldown: 0.36, range: 480, weight: 1, tier: 0, kind: 'bullet', speed: 820, spread: 0.04, prefer: 230 },
   shotgun: { damage: 10, cooldown: 0.9, range: 290, weight: 0.92, tier: 1, kind: 'bullet', speed: 780, spread: 0.3, pellets: 6, prefer: 130, price: 90 },
-  rifle: { damage: 7, cooldown: 0.085, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, price: 180 },
+  rifle: { damage: 7, cooldown: 0.1, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, price: 180 },
   raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, price: 320 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;

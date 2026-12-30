@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, Sim, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+import { Lens, Rng, Sim, WEAPONS, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
@@ -21,6 +21,19 @@ test('the island is the same every time and nobody can stand in the sea', () => 
   const swimmer = { x: -500, y: 4000 };
   for (let i = 0; i < 40; i++) one.pushOut(swimmer, 20);
   assert.ok(coast(swimmer.x, swimmer.y) > 0);
+});
+
+test('remembering where the ground is open never changes an answer', () => {
+  const quick = new World(), slow = new World(), rng = new Rng(8); (slow as unknown as { plots: null }).plots = null; let open = 0;
+  for (let i = 0; i < 150_000; i++) {
+    // Most of the points by the shore or right next to something, where a mistake would show.
+    const where = i % 3, near = where === 0 ? rng.pick<{ x: number; y: number }>(rng.chance(0.5) ? quick.trees : quick.machines) : null, r = rng.pick([0, 17, 19, 20, 30, 34, 34, 40]);
+    let x = 0, y = 0; do { x = near ? near.x + rng.range(-90, 90) : rng.range(-300, 12_300); y = near ? near.y + rng.range(-90, 90) : rng.range(-300, 8700); } while (where === 1 && Math.abs(coast(x, y) - 20) > 30);
+    const a = { x, y }, b = { x, y };
+    quick.pushOut(a, r); slow.pushOut(b, r); const free = slow.free(x, y, r); open += +free;
+    if (a.x !== b.x || a.y !== b.y || quick.free(x, y, r) !== free || quick.insideWall(x, y) !== slow.insideWall(x, y)) assert.fail(`differs at ${x}, ${y} with radius ${r}`);
+  }
+  assert.ok(open > 40_000 && open < 120_000, `${open} open`);
 });
 
 test('two rooms with the same seed play out identically', () => {
@@ -67,6 +80,23 @@ test('a protected weapon is never dropped', () => {
   b.weapon = { id: 'rifle', skin: 'stock' }; b.protected = true;
   sim.hurt(b, 500, a);
   assert.ok(!sim.loot.some((l) => l.kind === 'weapon'));
+});
+
+test('every weapon fires at the rate its data says', () => {
+  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun', 'knife'] as const) {
+    let shots = 0; const { sim, a, b } = duel({ shot: () => { shots++; } }); sim.remove(b); a.weapon = { id, skin: 'stock' }; a.firing = true; run(sim, 30);
+    assert.ok(Math.abs(shots - 30 / WEAPONS[id].cooldown) <= 1.01, `${id}: ${shots} shots instead of ${30 / WEAPONS[id].cooldown}`);
+  }
+});
+
+test('a bot loses whoever cloaks, even in the middle of a fight', () => {
+  const { sim, a, b } = duel(); b.brain = { wait: 0, side: 1, goalX: 2900, goalY: 5060, detour: null, target: a, foe: a, foeFor: 9, fleeing: false, temper: 1 }; b.weapon = { id: 'rifle', skin: 'stock' };
+  run(sim, 1); assert.ok(a.hp < 100, 'it was fighting'); a.hp = 100; sim.bullets = []; a.cloak = 2.5; a.x = 2820; a.y = 5300; const at = a.hp;
+  run(sim, 2.4, () => { assert.equal(b.firing, false); }); assert.equal(a.hp, at);
+});
+
+test('special skins of base weapons can be taken, and stock ones are not left lying around', () => {
+  const { sim, a, b } = duel(); b.weapon = { id: 'knife', skin: 'glitch' }; sim.hurt(b, 500, a); const l = sim.loot.find((q) => q.kind === 'weapon')!; sim.take(a, l); assert.deepEqual(a.weapon, { id: 'knife', skin: 'glitch' }); assert.ok(!sim.loot.some((q) => q.kind === 'weapon'));
 });
 
 const ally = (sim: Sim, boss: Bit, b: Bit) => { boss.bombs = 1; sim.offerPact(boss, b); sim.use(b); };

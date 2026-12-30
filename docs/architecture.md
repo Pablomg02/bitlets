@@ -18,6 +18,9 @@ browser ──HTTP──> /            static client
   sending faster never makes anyone faster, and says in every snapshot which one it has reached. The client applies the later ones
   again on top: that is why walking, dashing and blinking never wait for the network.
 - The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits are left out entirely.
+- Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends
+  remember it. A connection that cannot keep up skips snapshots, and the next one starts from what it really got. Everything else is JSON,
+  and so is all that players send.
 - Other entities are drawn slightly in the past (70 to 250 ms, depending on how steady the connection is) and interpolated. Bullets
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
@@ -52,11 +55,44 @@ one server and never move between servers.
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 
+- The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
+  (`src/render/view.ts`), the bots behind the menu come out once it is prepared, and portraits load when a sheet asks for one
+  (`src/render/studio.ts`).
+- The page never stops for long. The island is built a few milliseconds per frame, and `Actors.rehearse` lets the browser write one shader
+  per frame before anything moves. A new kind of material needs its sample there, or its first appearance will stop a match.
+- Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
+  the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
+- `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
+
 ## Load
 
-200 people in 5 rooms take between a quarter and a third of one core of a laptop (2.6 to 3.8 ms of every 16.7 ms tick) and 18 kB per
-second each. Telemetry
-costs under 1 ms of work per second, too little to notice in those figures.
+Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, Node 22), in rooms of 40. A tick has 16.7 ms.
+
+| Players | Time per tick | One core | Received per player | Gap between snapshots, p95 / p99 |
+|---|---|---|---|---|
+| 200 | 2.4 ms | 29% | 1.5 kB/s | 52 / 55 ms |
+| 400 | 4.0 ms | 41% | 1.5 kB/s | 52 / 57 ms |
+| 800 | 7.6 ms | 79% | 1.4 kB/s | 54 / 70 ms |
+| 1,200 | 12.1 ms | 106% | 1.4 kB/s | 60 / 75 ms |
+| 1,500 | 13.3 ms | 110% | 1.3 kB/s | 68 / 86 ms |
+
+One core can go over 100% because the garbage collector and telemetry have threads of their own.
+
+- **How many fit:** about 800 on a core like this one, which leaves room for busy moments. With 1,500 everybody still gets 20 snapshots
+  per second, but unevenly and with nothing to spare. The cores of a small rented server are slower: measure yours before raising
+  `MAX_ROOMS`.
+- **Where the time goes:** a third is simulating, a little under a quarter is building the snapshots, a fifth is handing them to the
+  network and a seventh is reading what players press.
+- **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
+- Telemetry costs under 1 ms of work per second, too little to notice in those figures.
+
+To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
+simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
+the options. It only accepts servers on the same computer unless you say the server is yours.
+
+To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
+simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
+the options. It only accepts servers on the same computer unless you say the server is yours.
 
 ## Settings
 

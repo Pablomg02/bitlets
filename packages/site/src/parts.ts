@@ -1,6 +1,6 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  ABILITIES, ABILITY_IDS, BUGS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, TICK_RATE, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, WORLD_H, WORLD_W,
+  ABILITIES, ABILITY_IDS, BUGS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, WORLD_H, WORLD_W,
   bombPrice, getWorld, priceOf, saleValue, skinsOf, uploadSeconds, walkSpeed, type AbilityId, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
@@ -18,8 +18,6 @@ export interface Words {
 const GAME = { en, es };
 /** What a server does when nobody changes its settings, like the official one. */
 const SERVER = readConfig({}, '');
-/** The game moves in whole steps, so a weapon waits a little longer than its data says. */
-export const realCooldown = (w: Weapon) => Math.ceil(w.cooldown * TICK_RATE - 1e-6) / TICK_RATE;
 /** Tokens that make an upload one second longer. */
 const UPLOAD_STEP = Array.from({ length: 1000 }, (_, i) => i).find((v) => uploadSeconds(v) > uploadSeconds(0))!;
 /** Where each name goes on the map. */
@@ -49,10 +47,10 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     tour: (name: string, alt: string, points: { x: number; y: number; title: string; text: string }[]) => `<figure class="tour"><div>${img(name, alt)}${points.map((p, i) => `<b aria-hidden="true" style="left:${p.x}%;top:${p.y}%">${i + 1}</b>`).join('')}</div></figure><ol class="points">${points.map((p) => `<li><strong>${p.title}.</strong> ${p.text}</li>`).join('')}</ol>`,
     weapons: () => table([words.weapon, words.price, words.damage, words.rate, words.reach, words.walking], WEAPON_IDS.map((id) => {
       const w: Weapon = WEAPONS[id], price = priceOf(id);
-      return [`<span class="gun">${img(`gun-${id}-stock`, '')}${t.weapon[id]}</span>`, price ? tokens(price) : words.free, w.pellets ? `${w.damage} × ${w.pellets}` : n(w.damage), `${n(1 / realCooldown(w), 1)} ${words.perSecond}`, metres(w.range, 1), pace(w.weight)];
+      return [`<span class="gun">${img(`gun-${id}-stock`, '')}${t.weapon[id]}</span>`, price ? tokens(price) : words.free, w.pellets ? `${w.damage} × ${w.pellets}` : n(w.damage), `${n(1 / w.cooldown, 1)} ${words.perSecond}`, metres(w.range, 1), pace(w.weight)];
     }), 'wide'),
     /** The least time each weapon needs to delete an unprotected bit, hitting every shot. */
-    quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: (shots - 1) * realCooldown(w) }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
+    quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: (shots - 1) * w.cooldown }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
     guns: () => WEAPON_IDS.map((id) => `<h3>${t.weapon[id]}</h3><ul class="skins">${skinsOf(id).map((k) => `<li>${img(`gun-${id}-${k}`, '')}<span>${t.skin[k]}</span></li>`).join('')}</ul>`).join(''),
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
     bugs: () => table([t.bugsKilled, words.health, words.damage, words.speed, words.drops, words.ability], (Object.keys(BUGS) as BugId[]).map((id) => { const b = BUGS[id]; return [words.bugNames[id], n(b.hp), n(b.damage), `${n(b.speed / METRE, 1)} m/s`, tokens(b.tokens), percent(b.abilityDrop)]; }), 'wide'),
