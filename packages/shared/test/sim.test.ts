@@ -26,13 +26,14 @@ test('the island is the same every time and nobody can stand in the sea', () => 
 test('remembering where the ground is open never changes an answer', () => {
   const quick = new World(), slow = new World(), rng = new Rng(8); (slow as unknown as { plots: null }).plots = null; let open = 0;
   for (let i = 0; i < 150_000; i++) {
-    // Half of the points right next to something, where a mistake would show.
-    const near = rng.chance(0.5) ? rng.pick<{ x: number; y: number }>(rng.chance(0.5) ? quick.trees : quick.machines) : null, r = rng.pick([0, 17, 19, 20, 30, 34, 40]);
-    const x = near ? near.x + rng.range(-90, 90) : rng.range(-300, 12_300), y = near ? near.y + rng.range(-90, 90) : rng.range(-300, 8700), a = { x, y }, b = { x, y };
+    // Most of the points by the shore or right next to something, where a mistake would show.
+    const where = i % 3, near = where === 0 ? rng.pick<{ x: number; y: number }>(rng.chance(0.5) ? quick.trees : quick.machines) : null, r = rng.pick([0, 17, 19, 20, 30, 34, 34, 40]);
+    let x = 0, y = 0; do { x = near ? near.x + rng.range(-90, 90) : rng.range(-300, 12_300); y = near ? near.y + rng.range(-90, 90) : rng.range(-300, 8700); } while (where === 1 && Math.abs(coast(x, y) - 20) > 30);
+    const a = { x, y }, b = { x, y };
     quick.pushOut(a, r); slow.pushOut(b, r); const free = slow.free(x, y, r); open += +free;
     if (a.x !== b.x || a.y !== b.y || quick.free(x, y, r) !== free || quick.insideWall(x, y) !== slow.insideWall(x, y)) assert.fail(`differs at ${x}, ${y} with radius ${r}`);
   }
-  assert.ok(open > 40_000 && open < 120_000);
+  assert.ok(open > 40_000 && open < 120_000, `${open} open`);
 });
 
 test('two rooms with the same seed play out identically', () => {
