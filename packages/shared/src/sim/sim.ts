@@ -497,10 +497,13 @@ export class Sim {
   private stepBullets(dt: number) {
     this.bullets = this.bullets.filter((q) => {
       if ((q.left -= dt) <= 0) return false;
+      // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
+      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5, close: (Bit | Bug)[] = [];
+      for (const list of [this.bits, this.bugs]) for (const o of list) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
       for (let i = 0; i < 2; i++) {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
         if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
-        for (const list of [this.bits, this.bugs]) for (const o of list) {
+        for (const o of close) {
           if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || (o.kind === 'bit' && this.sameTeam(o, q.by) && !this.turnsOn(q.by, o))) continue;
           this.hurt(o, q.damage, q.by, q.x, q.y); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y });
           if (o.r < 40) { o.kx += q.vx * 0.04; o.ky += q.vy * 0.04; }

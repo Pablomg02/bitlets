@@ -1,12 +1,11 @@
 import {
   ABILITY_IDS, BUGS, BUG_IDS, FLAG, PATCH_IDS, PRESS, TICK_RATE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type ServerMessage, type VehicleRow, type Weapon, type WeaponId,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
-type Snapshot = Extract<ServerMessage, { t: 's' }>;
 export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
 export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt'; age: number; dx: number }
 interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number }

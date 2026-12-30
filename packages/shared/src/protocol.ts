@@ -1,10 +1,12 @@
 /**
- * Messages between client and server, as JSON over one WebSocket per match.
+ * Messages between client and server, over one WebSocket per match. All of them are JSON except snapshots, which travel in binary: see
+ * wire.ts. The server ignores binary messages, so nothing a client sends reaches that code.
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 
-export const PROTOCOL = 1;
+/** Bump it when older clients would not understand: they are told to reload. */
+export const PROTOCOL = 2;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -38,7 +40,7 @@ export type ClientMessage =
   | { t: 'ping'; n: number };
 
 /* ---------- Server to client ---------- */
-/** Sent once per bit when it first comes into view, or when it changes. */
+/** Sent once per bit, when it first comes into view or among the richest. */
 export interface BitInfo { id: number; name: string; look: Look; bot: boolean }
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0 */
@@ -113,5 +115,6 @@ export type ServerMessage =
       claim?: string }
   | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' }
   | { t: 'pong'; n: number };
+export type Snapshot = Extract<ServerMessage, { t: 's' }>;
 
 export type { VehicleId };
