@@ -1,9 +1,9 @@
 import { Worker } from 'node:worker_threads';
 import { BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type TokenFlow, type WeaponId, type ZoneId, zoneAt } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
-import { TABLES, type Batch, type TableName } from './schema.ts';
+import { HEAT_CELL_METRES, TABLES, type Batch, type TableName } from './schema.ts';
 
-const HEAT_CELL = 10 * METRE, FLUSH_MS = 30_000, ABILITY_WINDOW = 3;
+const HEAT_CELL = HEAT_CELL_METRES * METRE, FLUSH_MS = 30_000, ABILITY_WINDOW = 3;
 
 /**
  * Counters in memory, handed to a worker every 30 seconds. Recording is an addition to a map: no names, no accounts, no positions over
