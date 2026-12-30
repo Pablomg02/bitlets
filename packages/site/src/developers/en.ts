@@ -177,7 +177,7 @@ ${p.table(['You want to change', 'File'], [
 <p>Code, comments and issues are in English. The rest is in ${p.doc('CONTRIBUTING.md', 'the contributing guide')}. You can use AI tools, as long as you understand and have tested what you send.</p>
 <h2>What will not change</h2>
 <ul class="plain">
-<li>No loot boxes and nothing sold for real money.</li><li>Rewards are different, never stronger.</li><li>Every body takes hits the same way. Skins give no advantage.</li><li>The server decides movement, damage and tokens.</li>
+<li>No loot boxes and nothing sold for real money.</li><li>Permanent rewards are different, never stronger.</li><li>Every body takes hits the same way. Skins give no advantage.</li><li>The server decides movement, damage and tokens.</li>
 </ul>
 <h2>A security problem</h2>
 <p>Do not report it in an issue, where everyone can see it. ${p.advisory('Tell us in private')}, and test only on a server of your own.</p>
