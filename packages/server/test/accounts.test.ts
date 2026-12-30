@@ -236,6 +236,62 @@ test('recovering takes the recovery code and also the second step', async () => 
   const d = await someone(), both = await Promise.all([d.elsewhere(), d.elsewhere()].map((p) => p.error('POST', '/api/recover', { name: d.name, code: d.recovery, password: 'brand new one' }))); assert.deepEqual(both.sort(), [null, 'wrong'].sort(), 'twice at once');
 });
 
+/* ---------- Losing the phone and the backup codes ---------- */
+const WEEK = 7 * DAY;
+/** Asks for two-step verification to end, from a browser that is not signed in. */
+const giveUp = (p: Person, more: object = {}) => p.elsewhere().call('POST', '/api/recover/2fa', { name: p.name, password: p.password, code: p.recovery, ...more });
+const ends = async (p: Person) => (await p.me()).twoFactorEnds as number | null;
+
+test('without the phone and the backup codes, two-step verification ends after seven days', async () => {
+  const a = await (await someone()).protect(), plain = await someone(), asked = time; assert.equal(await ends(a), null);
+  const wrong = []; for (const [p, more] of [[a, { password: 'not this one' }], [a, { code: 'AAAAA-AAAAA-AAAAA-AAAAA' }], [a, { code: a.backup[0] }], [a, { code: 7 }], [plain, { password: 'not this one' }], [a, { name: 'nobody_at_all' }]] as const) { const r = await giveUp(p, more); wrong.push([r.status, r.body]); }
+  assert.deepEqual(wrong, Array(6).fill([401, { error: 'wrong' }]), 'as when recovering, and without telling which one was wrong'); assert.equal(await ends(a), null);
+  const no = await giveUp(plain); assert.deepEqual([no.status, no.body], [404, { error: 'not_found' }]);
+  const r = await giveUp(a, { code: a.recovery.toLowerCase().replaceAll('-', ' ') }); assert.deepEqual([r.status, r.body], [200, { until: asked + WEEK }]); assert.equal(r.headers.get('set-cookie'), null, 'it lets nobody in'); assert.equal(await ends(a), asked + WEEK, 'the open session shows it');
+  time += 3 * DAY; assert.equal((await giveUp(a)).body.until, asked + WEEK, 'asking again changes nothing, and the recovery code is not used up');
+  time = asked + WEEK - 1; const early = await a.elsewhere().login(); assert.deepEqual(Object.keys(early.body), ['step', 'ticket'], 'nobody is told while they wait'); assert.equal((await a.me()).twoFactor, true);
+  time = asked + WEEK; assert.equal((await a.me()).twoFactor, true, 'nothing happens until someone signs in'); assert.equal(await a.elsewhere().error('POST', '/api/login', { name: a.name, password: 'not this one' }), 'wrong'); assert.equal((await giveUp(a)).body.until, asked + WEEK);
+  const b = a.elsewhere(), m = await play(a), old = a.cookie, inside = await b.login(); assert.deepEqual([inside.body.profile.twoFactor, inside.body.profile.backupLeft, inside.body.profile.twoFactorEnds], [false, 0, null]); assert.equal(await a.me(old), null, 'the other sessions are closed'); assert.equal(await m.closed, 4000);
+  assert.equal(await b.error('POST', '/api/login/code', { ticket: early.body.ticket, code: a.fresh() }), 'ticket_expired'); assert.deepEqual(rows('SELECT (SELECT count(*) FROM two_factor WHERE account = ?1) AS secrets, (SELECT count(*) FROM backup_codes WHERE account = ?1) AS codes', b.id).map((x) => ({ ...x })), [{ secrets: 0, codes: 0 }]);
+  assert.equal((await giveUp(b)).status, 404); await b.protect(); assert.equal(await ends(b), null, 'a new second step starts clean');
+});
+
+test('a request nobody uses expires after thirty days', async () => {
+  const a = await (await someone()).protect(), asked = time; await giveUp(a); time = asked + 30 * DAY + 1; assert.equal(await ends(a), null); assert.equal((await a.elsewhere().login()).body.step, 'code');
+  assert.equal((await giveUp(a)).body.until, time + WEEK, 'and asking again starts from the beginning'); time += 30 * DAY; assert.ok((await a.elsewhere().login()).body.profile, 'on the last day it still counts');
+});
+
+test('the owner can stop it in any way that shows they are still there', async () => {
+  const enter = (code: () => string) => async (p: Person) => { const b = p.elsewhere(), { ticket } = (await b.login()).body; return b.error('POST', '/api/login/code', { ticket, code: code() }); }, a = await (await someone()).protect(); let app = '';
+  const ways: Record<string, () => Promise<string | null>> = {
+    'the button, without a password': () => a.error('DELETE', '/api/me/2fa/ending'),
+    'signing in with the app': () => enter(() => a.fresh())(a),
+    'signing in with a backup code': () => enter(() => a.backup[0]!)(a),
+    'a new recovery code': async () => { const r = await a.call('POST', '/api/me/recovery', { password: a.password, code: a.fresh() }); a.recovery = r.body.recovery; return r.body.error ?? null; },
+    'new backup codes': async () => { const r = await a.call('POST', '/api/me/2fa/backup', { password: a.password, code: a.fresh() }); a.backup = r.body.backup; return r.body.error ?? null; },
+    'another phone': async () => { const r = await a.call('POST', '/api/me/2fa', { password: a.password, code: a.fresh() }); app = r.body.secret; await giveUp(a); a.secret = unbase32(app); const on = await a.call('PUT', '/api/me/2fa', { code: a.fresh() }); a.backup = on.body.backup; return on.body.error ?? null; },
+    'a new password': async () => { const next = 'brand new one', e = await a.error('PUT', '/api/me/password', { password: a.password, next, code: a.fresh() }); a.password = next; return e; },
+    'recovering with a code': async () => { const r = await a.call('POST', '/api/recover', { name: a.name, code: a.recovery, password: 'yet another one', second: a.fresh() }); a.password = 'yet another one'; a.recovery = r.body.recovery; return r.body.error ?? null; },
+  };
+  for (const [way, stop] of Object.entries(ways)) {
+    assert.equal((await giveUp(a)).body.until, time + WEEK, way); assert.equal(await stop(), null, way); assert.equal(await ends(a), null, way);
+    time += WEEK; assert.equal((await a.elsewhere().login()).body.step, 'code', `${way}: a week later it still asks for the code`);
+  }
+  await giveUp(a); const b = a.elsewhere(), { ticket } = (await b.login()).body; assert.equal(await b.error('POST', '/api/login/code', { ticket, code: a.wrong() }), 'bad_code'); assert.notEqual(await ends(a), null, 'a wrong code stops nothing');
+  assert.equal(await new Person().error('DELETE', '/api/me/2fa/ending'), 'signed_out'); const stranger = await someone(); assert.equal(await stranger.error('DELETE', '/api/me/2fa/ending'), null); assert.notEqual(await ends(a), null, 'nor does someone else');
+});
+
+test('on the last day, whoever comes first decides', async () => {
+  // Stopping it while the password of a sign-in is still being checked: the sign-in has to ask for the code after all.
+  const a = await (await someone()).protect(); await giveUp(a); time += WEEK; const late = a.elsewhere().login(); await soon(); assert.equal(await a.error('DELETE', '/api/me/2fa/ending'), null); assert.equal((await late).body.step, 'code'); assert.equal((await a.me()).twoFactor, true);
+  // The other way round: once it has ended, the session that could have stopped it is closed.
+  await giveUp(a); time += WEEK; const b = a.elsewhere(); assert.equal((await b.login()).body.profile.twoFactor, false); assert.equal(await a.error('DELETE', '/api/me/2fa/ending'), 'signed_out');
+  // Two sign-ins at once: it ends once, and the second one is an ordinary sign-in.
+  const c = await (await someone()).protect(); await giveUp(c); time += WEEK; const two = [c.elsewhere(), c.elsewhere()]; assert.deepEqual((await Promise.all(two.map((p) => p.login()))).map((r) => r.body.profile.twoFactor), [false, false]); assert.equal((await two[0]!.call('GET', '/api/me/sessions')).body.length, 2);
+  // Asking while the owner changes the password: the old one no longer starts anything.
+  const d = await (await someone()).protect(), change = d.error('PUT', '/api/me/password', { password: d.password, next: 'brand new one', code: d.fresh() }); await soon(); await giveUp(d); assert.equal(await change, null); assert.equal(await ends(d), null);
+});
+
 /* ---------- Changes ---------- */
 test('anything sensitive asks for the password, and for a code with two-step verification', async () => {
   const a = await (await someone()).protect(), changes: [string, string, object][] = [

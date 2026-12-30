@@ -66,9 +66,11 @@ database.
   work, because they are too long to guess. Otherwise anyone who knew the password could keep the owner out.
 - The secrets of the apps are sealed with AES-256-GCM and backup codes are stored as keyed hashes. The key is `SECRET_KEY` or
   `secret.key`. The server does not start with a different key from the one its database was used with.
-- The recovery code replaces the password, not the second step. Someone who loses the phone and the backup codes cannot get back in.
-  Whoever runs the server can turn it off for them, once sure of who is asking:
-  `DELETE FROM two_factor WHERE account = (SELECT id FROM accounts WHERE name = '…')`, with `PRAGMA foreign_keys = ON`.
+- The recovery code replaces the password, not the second step.
+- Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code.
+  The account shows it for 7 days, and any open session can stop it without a password. So does using a code for anything, since
+  whoever has one has not lost them. After that, the next sign-in with the password turns it off and closes the other sessions. A
+  request nobody uses expires after 30 days.
 
 ### Checks that take a while
 

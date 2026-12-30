@@ -23,6 +23,8 @@ export interface Profile {
   totals: Record<string, number>;
   protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
   twoFactor: boolean; backupLeft: number;
+  /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
+  twoFactorEnds: number | null;
   /** When the name may change again, or null if it can change now. */
   nameChange: number | null;
 }
@@ -75,11 +77,19 @@ export class Accounts {
   private credentials(name: string) { return this.db.prepare('SELECT id, password, recovery, password_changes AS changes FROM accounts WHERE name = ?').get(name) as { id: number; password: string; recovery: string; changes: number } | undefined; }
   private changesOf(id: number) { return (this.db.prepare('SELECT password_changes AS n FROM accounts WHERE id = ?').get(id) as { n: number } | undefined)?.n ?? null; }
 
-  /** With two-step verification a correct password only gives a ticket, to be exchanged for a session with a code. */
+  /**
+   * With two-step verification a correct password only gives a ticket, to be exchanged for a session with a code. Unless its owner lost everything, asked for it to
+   * end and nobody stopped it in time: then this is the moment it does.
+   */
   async signIn(name: unknown, password: unknown, browser: Browser): Promise<Entry | { ticket: string } | Refusal> {
     if (!isName(name) || !isSecret(password)) return 'wrong';
     const a = this.credentials(name); if (!(await checkSecret(password, a?.password ?? DECOY)) || !a) return 'wrong';
-    const r = transaction(this.db, () => (this.changesOf(a.id) !== a.changes ? 'wrong' : this.second.isOn(a.id) ? { ticket: this.tickets.issue(a.id, a.changes) } : this.sessions.open(a.id, browser)));
+    const r = transaction(this.db, () => {
+      if (this.changesOf(a.id) !== a.changes) return 'wrong';
+      if (!this.second.isOn(a.id)) return this.sessions.open(a.id, browser);
+      if (!this.second.hasEnded(a.id)) return { ticket: this.tickets.issue(a.id, a.changes) };
+      this.second.turnOff(a.id); return this.startOver(a.id, browser);
+    });
     if (r !== 'wrong' && isOutdated(a.password)) await this.strengthen(a.id, password, a.password);
     return r;
   }
@@ -101,7 +111,7 @@ export class Accounts {
 
   /** Replaces the password with the recovery code, closes every session and hands out a new code. It does not stand in for the second step. */
   async recover(name: unknown, code: unknown, password: unknown, second: unknown, browser: Browser): Promise<(Entry & { recovery: string }) | Refusal> {
-    if (!isName(name) || typeof code !== 'string' || code.length > 60) return 'wrong';
+    if (!isName(name) || !isSecret(code)) return 'wrong';
     const problem = passwordProblem(password, name); if (problem) return problem;
     const a = this.credentials(name); if (!(await checkSecret(asHandedOut(code), a?.recovery ?? DECOY)) || !a) return 'wrong';
     if (this.second.isOn(a.id) && isBlank(second)) return 'need_code';
@@ -113,6 +123,22 @@ export class Accounts {
       return { ...this.setPassword(a.id, hash, browser), recovery };
     });
   }
+
+  /**
+   * For someone who lost the phone and the backup codes. The password and the recovery code start a wait, and every open session shows it. Both are always checked,
+   * so nothing tells which one was wrong.
+   */
+  async endTwoFactor(name: unknown, password: unknown, code: unknown): Promise<{ until: number } | Refusal> {
+    if (!isName(name) || !isSecret(password) || !isSecret(code)) return 'wrong';
+    const a = this.credentials(name), right = await Promise.all([checkSecret(password, a?.password ?? DECOY), checkSecret(asHandedOut(code), a?.recovery ?? DECOY)]);
+    if (!a || right.includes(false)) return 'wrong';
+    return transaction(this.db, () => {
+      if (this.changesOf(a.id) !== a.changes || this.credentials(name)?.recovery !== a.recovery) return 'wrong';
+      return this.second.isOn(a.id) ? { until: this.second.askToEnd(a.id) } : 'not_found';
+    });
+  }
+  /** Stops it. Without a password: staying protected is always the safe side. */
+  keepTwoFactor({ account }: Session) { this.second.keep(account); }
 
   /* ---------- Managing the account ---------- */
   /**
@@ -191,7 +217,7 @@ export class Accounts {
     return {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, browser, system FROM sessions WHERE account = ? ORDER BY created'),
-      two_factor: all('SELECT since, failures, wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
+      two_factor: all('SELECT since, failures, wait, ending FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       reserved_names: all('SELECT name, until FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
       collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), protected: all('SELECT weapon, skin, until FROM protected WHERE account = ?'),
@@ -271,7 +297,7 @@ export class Accounts {
       collection: [...this.collection(id)],
       totals: Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), nameChange: this.nameChange(id),
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.ends(id), nameChange: this.nameChange(id),
     };
   }
 

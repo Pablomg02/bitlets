@@ -71,6 +71,10 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         const r = await guarded(`recover ${key(body.name)}`, () => accounts.recover(body.name, body.code, body.password, body.second, browser));
         return typeof r === 'string' ? refused(res, r) : welcome(r, { recovery: r.recovery });
       }
+      case 'POST /api/recover/2fa': {
+        const r = await guarded(`recover ${key(body.name)}`, () => accounts.endTwoFactor(body.name, body.password, body.code));
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, r);
+      }
       case 'POST /api/logout': if (session) rooms.disconnect(accounts.closeSession(session.account, session.id)); return json(res, 200, {}, cookie(req, '', 0));
       case 'POST /api/rooms': {
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
@@ -112,6 +116,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         const r = await guarded(name, () => accounts.dropTwoFactor(who, body));
         return typeof r === 'string' ? refused(res, r) : enter(r, {});
       }
+      case 'DELETE /api/me/2fa/ending': accounts.keepTwoFactor(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
