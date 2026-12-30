@@ -4,16 +4,18 @@ import { decayPush, slide } from '../movement.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import type { Sim } from './sim.ts';
 import type { Bug } from './types.ts';
+import { updateHelper } from './abilities.ts';
 import { steer } from './bots.ts';
 
 export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_REACH = 26;
 
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
-  hp: BUGS[type].hp, gone: false, respawn: 0, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null,
+  hp: BUGS[type].hp, gone: false, respawn: 0, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0,
 });
 
 export function updateBug(sim: Sim, bug: Bug, dt: number) {
+  if (bug.owner) { updateHelper(sim, bug, dt); return; }
   const spec = BUGS[bug.type], { rng } = sim;
   if (bug.gone) {
     if ((bug.respawn -= dt) > 0) return;

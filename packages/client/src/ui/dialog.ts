@@ -2,6 +2,7 @@ import { BOT_CHOICES, CLAIM_MINUTES, type BotChoice, type Look, type ServerMessa
 import { duration, fill, number, t, unlockName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
+import { abilityIcon } from './icons.ts';
 import { picture, reward } from './reward.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
@@ -25,7 +26,7 @@ export class Dialog {
     const tail = [won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
     if (m.how === 'uploaded') {
       const claim = m.claim ?? null;
-      this.show(h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : tokens(s.tokens, 'big'), m.weapon && !m.weapon.sold ? this.kept(o.studio, m.weapon, !!claim) : null, h('p', null, [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(m.weapon ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
+      this.show(h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : tokens(s.tokens, 'big'), this.kept(o.studio, m, !!claim), h('p', null, [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(m.weapon || m.ability ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
         claim ? h('button', { class: 'main', type: 'button', onclick: () => o.keep(claim) }, x.keepThem) : null, h('button', { class: claim ? '' : 'main', type: 'button', onclick: o.menu }, x.toMenu));
       return;
     }
@@ -35,8 +36,9 @@ export class Dialog {
     this.show(h('h2', null, who), h('p', null, m.by?.vest ? x.lostVest : s.lost > 9 ? fill(x.lostSome, { n: number(s.lost) }) : x.lostNothing), ...tail, entry ? box : null, h('button', { class: 'main', type: 'button', onclick: o.again }, x.again), h('button', { type: 'button', onclick: o.menu }, x.toMenu));
   }
 
-  private kept(studio: Studio, w: NonNullable<Ending['weapon']>, waits: boolean) {
-    const x = t(); return h('div', { class: 'found' }, h('h3', null, waits ? x.weaponWaits : x.weaponKept), h('div', null, h('figure', null, picture('gun', (c) => studio.gun(c, w.id, w.skin, true)), h('figcaption', null, weaponName(w.id, w.skin)))));
+  private kept(studio: Studio, { weapon: w, ability: a }: Ending, waits: boolean) {
+    const x = t(), things = [w && !w.sold ? h('figure', null, picture('gun', (c) => studio.gun(c, w.id, w.skin, true)), h('figcaption', null, weaponName(w.id, w.skin))) : null, a && !a.sold ? h('figure', null, abilityIcon(a.id), h('figcaption', null, x.ability[a.id])) : null].filter((f) => f !== null);
+    return things.length ? h('div', { class: 'found' }, h('h3', null, waits ? x.weaponWaits : x.weaponKept), h('div', null, things)) : null;
   }
 
   /** What the match to create will be like. */

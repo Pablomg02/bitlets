@@ -3,7 +3,7 @@ import type { Synth } from './synth.ts';
 /** Every sound in the game and how loud it is next to the others, in decibels. */
 export const LEVELS = {
   knife: -19, pistol: -16, shotgun: -11.5, rifle: -18, raygun: -13,
-  dash: -21, cloak: -22, hook: -18, pulse: -14, guard: -18,
+  dash: -21, cloak: -22, hook: -18, pulse: -14, guard: -18, meteor: -14,
   impact: -24, hurt: -17, gone: -14, blast: -9.5, blip: -24,
   firewall: -13, goose: -13,
   coin: -19, buy: -17, take: -18, denied: -19, upload: -15, deleted: -14,

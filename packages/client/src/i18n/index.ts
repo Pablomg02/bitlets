@@ -48,7 +48,7 @@ export function itemInfo(id: ItemId): string {
 const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
 export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
 /** The long descriptions of the cards. */
-export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0 }); }
+export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0, heal: a.heal ?? 0, count: a.count ?? 0 }); }
 export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], { hits: hitsOf(id), pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
 
 /** With its skin, when it has a special one. */

@@ -1,6 +1,7 @@
 import { ABILITIES, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { priceOf } from '../economy.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
+import { METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import type { Sim } from './sim.ts';
@@ -49,7 +50,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   if (boss && !b.traitor && boss.hp < 38 && boss.tokens > 120 && b.hp > 50 && rng.chance(0.06 * skill.react)) { b.traitor = true; brain.foe = boss; brain.foeFor = 9; }
 
   let foe: Foe | null = brain.foe;
-  if (!foe && boss) foe = sim.bugsNear(boss.x, boss.y, 420).find((m) => m.target) ?? null;
+  if (!foe && boss) foe = sim.bugsNear(boss.x, boss.y, 420).find((m) => !m.owner && m.target) ?? null;
   // Whoever is uploading does not go looking for trouble.
   if (!b.upload && (!foe || foe.kind === 'bug')) {
     const wanted = pickFight(sim, b, brain);
@@ -82,6 +83,8 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   }
   const near = sim.bugsNear(b.x, b.y, skill.sight * 1.2);
   for (const m of near) {
+    // The helpers of other bits are worth nothing.
+    if (m.owner) continue;
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
@@ -112,6 +115,8 @@ const ready = (b: Bit, ...ids: AbilityId[]) => ids.some((id) => slotOf(b, id) !=
 function patchUp(sim: Sim, b: Bit, brain: Brain) {
   const { craft } = brain.skill, t = brain.target, use = (p: PatchId) => { const i = b.patches.indexOf(p); if (i >= 0 && sim.rng.chance(craft)) sim.usePatch(b, i); };
   if (b.hp <= MAX_HP - PATCHES.patch.heal + (b.patches.length === MAX_PATCHES ? 10 : 0)) use('patch');
+  // Any hit stops it, so it takes a moment of peace.
+  const mend = slotOf(b, 'repair'); if (mend !== null && b.hp <= 65 && b.calm > 1 && (!t || gap(b, t) > 420 || !sim.world.sees(b, t)) && sim.rng.chance(craft)) sim.ability(b, mend);
   if (!t || t.kind === 'bug') return;
   const d = gap(b, t);
   if (b.encrypt <= 0 && b.calm < 1.5) use('encrypt');
@@ -129,9 +134,13 @@ function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
   const leap = (a: number) => { if (slotOf(b, 'dash') === null) return false; const to = steer(sim, b, a, brain.side); b.mx = Math.cos(to); b.my = Math.sin(to); return press('dash'); };
   const aimed = (id: AbilityId, a: number) => { const slot = slotOf(b, id); if (slot === null) return false; brain.trick = { slot, a, left: 0.5 }; return true; };
 
+  const serious = bit ? bit.shield <= 0 : t.r > 30;
+  if (serious && d < 450 && press('helper')) return;
+  if (d < ABILITIES.blades.reach + (melee ? 70 : 30) && b.cloak <= 0 && (serious || sim.bugsNear(b.x, b.y, 140).length > 1) && press('blades')) return;
+
   if (brain.fleeing) {
     if (blade && d < ABILITIES.pulse.reach && press('pulse')) return;
-    if (press('cloak')) return;
+    if (b.blades <= 0 && press('cloak')) return;
     if (d < 420 && aimed('blink', steer(sim, b, brain.exit, brain.side))) return;
     if (d < 420 && leap(brain.exit)) return;
     if (d < 350 && b.calm < 1) press('shield');
@@ -142,12 +151,14 @@ function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
   if (pressed && open && (b.fireWait > 0.3 || b.hp < 45 || (melee && d > w.range + t.r)) && press('shield')) return;
   if (d < ABILITIES.pulse.reach && (bit ? (!melee && blade) || bit.hp <= ABILITIES.pulse.damage : !melee && t.r < 40 && sim.bugsNear(b.x, b.y, 140).length > 1) && press('pulse')) return;
   if (!open) return;
+  // They land around a spot at a fixed distance, a moment later: it aims where the other one will be.
+  if (serious && Math.abs(d - ABILITIES.meteors.reach) < 110 && ready(b, 'meteors')) { const lead = METEOR_SECONDS * brain.skill.lead * 0.5; aimed('meteors', Math.atan2(t.y + brain.seenY * lead - b.y, t.x + brain.seenX * lead - b.x)); return; }
   const short = melee || b.weapon.id === 'shotgun';
   if (bit && short && d > w.range * (melee ? 1.4 : 0.6) && d < ABILITIES.hook.reach * 0.95 && bit.shield <= 0 && ready(b, 'hook') && brain.watched > 0.15) { const lead = d / 2600; aimed('hook', Math.atan2(t.y + brain.seenY * lead - b.y, t.x + brain.seenX * lead - b.x)); return; }
   if (melee && bit && d > 130) {
     if (!blade && d < 330 && d > 170 && aimed('blink', at)) return;
     if (!blade && d < 300 && leap(at)) return;
-    if (d > 200 && d < 480 && press('cloak')) return;
+    if (d > 200 && d < 480 && b.blades <= 0 && press('cloak')) return;
   }
   if (!melee && blade && d < 110) { const out = escape(sim, b, [t], at + Math.PI); if (aimed('blink', out) || leap(out)) return; }
 }
@@ -155,7 +166,10 @@ function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
 /* ---------- When nobody is around ---------- */
 const tierOf = (w: WeaponId) => WEAPONS[w].tier;
 /** The abilities it prefers, by how many duels each one wins in the tournament. */
-const TASTE: Record<'melee' | 'other', AbilityId[]> = { melee: ['shield', 'cloak', 'blink', 'hook', 'dash', 'pulse'], other: ['shield', 'cloak', 'dash', 'blink', 'pulse', 'hook'] };
+const TASTE: Record<'melee' | 'other', AbilityId[]> = {
+  melee: ['shield', 'cloak', 'hook', 'blink', 'dash', 'blades', 'repair', 'helper', 'meteors', 'pulse'],
+  other: ['blades', 'helper', 'dash', 'blink', 'cloak', 'shield', 'pulse', 'meteors', 'hook', 'repair'],
+};
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
   if (l.kind === 'patch') return b.patches.length < MAX_PATCHES;
@@ -258,10 +272,12 @@ function distanceTo(b: Bit, t: Foe): number {
 
 /** The way out of what is about to hit it, if it has noticed. */
 function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
-  if (!brain.alert) return null;
   const { react } = brain.skill;
+  // Everybody understands a red circle on the ground.
+  for (const m of sim.meteors) if (m.wait <= 0 && !m.off && m.by !== b && !m.friends.includes(b) && METEOR_SECONDS - m.left > react * 0.6 && gap(m, b) < m.r + 14) return facing(m, b);
+  if (!brain.alert) return null;
   if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.bugs) {
-    if (m.gone || m.windup <= 0 || Math.abs(m.x - b.x) > 200) continue;
+    if (m.gone || m.windup <= 0 || sim.friendly(m, b) || Math.abs(m.x - b.x) > 200) continue;
     const slam = m.type === 'firewall', reach = slam ? SLAM_RADIUS + 25 : m.r + b.r + BITE_REACH + 8;
     if ((slam ? SLAM_WARNING : BITE_WARNING) - m.windup > react * 0.6 && gap(m, b) < reach) return facing(m, b);
   }

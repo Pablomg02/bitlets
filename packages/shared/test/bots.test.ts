@@ -78,3 +78,13 @@ test('a bot comes back without the memory of its last life', () => {
   sim.hurt(b, 500, foe); assert.ok(b.gone); run(sim, 6.1); assert.ok(!b.gone);
   assert.deepEqual([b.brain!.foe, b.brain!.target, b.brain!.level, b.brain!.temper], [null, null, 'hard', temper]);
 });
+
+test('bots know how to use what they find, and step out of the red circles', () => {
+  const used = (ability: 'repair' | 'blades' | 'meteors' | 'helper', away: number, more: Partial<Bit> = {}) => {
+    const sim = new Sim({ seed: 5, bugs: false }), b = at(sim.spawn({ name: 'b', bot: 'hard', abilities: ['pulse', ability] }), 2820, more), foe = at(sim.spawn({ name: 'foe' }), 2820 + away); let uses = 0;
+    sim.events.ability = (_b, id) => { if (id === ability) uses++; }; if (away < 1000) { b.brain!.foe = foe; b.brain!.foeFor = 9; } run(sim, 2); return uses;
+  };
+  assert.equal(used('repair', 3000, { hp: 30 }), 1); assert.equal(used('blades', 90), 1); assert.equal(used('meteors', 300), 1); assert.equal(used('helper', 250), 1);
+  const sim = new Sim({ seed: 5, bugs: false }), b = at(sim.spawn({ name: 'b', bot: 'normal' }), 2820), by = at(sim.spawn({ name: 'by' }), 4400);
+  run(sim, 0.5); sim.meteors.push({ x: b.x, y: b.y, wait: 0, left: 0.9, r: 62, by, friends: [], off: false }); run(sim, 1.2); assert.equal(b.hp, 100);
+});

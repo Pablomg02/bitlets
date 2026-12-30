@@ -1,4 +1,4 @@
-import { ABILITY_IDS, BASE_WEAPONS, BOT_LEVELS, BOT_LEVEL_IDS, Rng, Sim, TICK_RATE, WORLD_H, WORLD_W, type AbilityId, type Bit, type BotLevel, type BotSkill, type WeaponId } from '@bitlets/shared';
+import { BASE_WEAPONS, BOT_LEVELS, BOT_LEVEL_IDS, FREE_ABILITIES, Rng, Sim, TICK_RATE, WORLD_H, WORLD_W, type AbilityId, type Bit, type BotLevel, type BotSkill, type WeaponId } from '@bitlets/shared';
 
 /** Somebody who takes part: a level, perhaps with something changed, such as `hard` or `hard:dodge=0,react=0.3`. */
 export function contestant(spec: string): BotSkill {
@@ -18,7 +18,7 @@ export interface DuelResult { kind: 'duel'; a: string; b: string; weapon: Weapon
 export const DUEL_SECONDS = 60;
 
 export function duel(job: DuelJob): DuelResult {
-  const rng = new Rng(job.seed), own = rng.pick(BASE_WEAPONS), swap = (job.seed >> 1) & 1, weapon = job.weapons ? job.weapons[swap % job.weapons.length]! : own, other = job.weapons ? job.weapons[(1 - swap) % job.weapons.length]! : own, first = rng.pick(ABILITY_IDS), abilities: [AbilityId, AbilityId] = [first, rng.pick(ABILITY_IDS.filter((x) => x !== first))];
+  const rng = new Rng(job.seed), own = rng.pick(BASE_WEAPONS), swap = (job.seed >> 1) & 1, weapon = job.weapons ? job.weapons[swap % job.weapons.length]! : own, other = job.weapons ? job.weapons[(1 - swap) % job.weapons.length]! : own, first = rng.pick(FREE_ABILITIES), abilities: [AbilityId, AbilityId] = [first, rng.pick(FREE_ABILITIES.filter((x) => x !== first))];
   let winner: 'a' | 'b' | null = null;
   const sim = new Sim({ seed: job.seed, bugs: false }); sim.vehicles = [];
   const put = (spec: string, id: WeaponId) => { const b = sim.spawn({ name: spec, bot: 'normal', weapon: { id, skin: 'stock' }, abilities: [...abilities] }); b.brain!.skill = contestant(spec); b.shield = 0; return b; };
