@@ -1,6 +1,6 @@
 import { ABILITIES, AMMO, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { priceOf } from '../economy.ts';
-import { isArmed } from '../gun.ts';
+import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
@@ -212,10 +212,13 @@ function roam(sim: Sim, b: Bit, brain: Brain) {
 /** What it would buy with what it carries, the most useful first. */
 function wish(b: Bit, brain: Brain): ItemId | null {
   const { stock } = brain.skill, spare = b.tokens - stock * PATCHES.patch.price * 0.5;
+  const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= AMMO[kind].price, best = foundOf(b) ?? b.base;
+  // Nothing is as useful as being able to shoot.
+  if (short && !isArmed(b, best)) return 'ammo';
   if (stock > 1 && !b.vest && b.tokens >= priceOf('vest')!) return 'vest';
   if (b.tokens >= PATCHES.patch.price && b.patches.length < stock) return 'patch';
   const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1); if (gun) return gun;
-  const kind = needs(b); if (kind && b.ammo[kind] < AMMO[kind].pack && b.tokens >= AMMO[kind].price) return 'ammo';
+  if (short) return 'ammo';
   return !b.vest && spare > priceOf('vest')! * 1.6 ? 'vest' : null;
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {

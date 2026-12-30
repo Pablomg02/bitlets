@@ -297,7 +297,8 @@ export class Sim {
   }
 
   /* ---------- What the `use` key does ---------- */
-  machineNear(b: Bit, reach = MACHINE_REACH): Machine | null { return this.world.machines.find((m) => Math.hypot(m.x - b.x, m.y + 20 - b.y) < reach) ?? null; }
+  /** The closest one: some stand next to each other. */
+  machineNear(b: Bit, reach = MACHINE_REACH): Machine | null { return closest(this.world.machines, { x: b.x, y: b.y - 20 }, reach); }
   private vehicleNear(b: Bit) {
     return closest(this.vehicles.filter((v) => (v.driver ? v.kind === 'moto' && !v.passenger && this.sameTeam(v.driver, b) : v.battery >= 0.06)), b, RIDE_REACH);
   }
