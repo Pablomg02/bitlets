@@ -49,6 +49,9 @@ Whoever opens a pull request merges it, with `gh pr merge --squash`, as soon as:
 - The checks pass on a branch that is up to date with `main`. GitHub enforces this.
 - For anything beyond a small change, an agent that did not write it has reviewed the diff and its findings are settled.
 
+After merging, look at the issues labelled `blocked`. If yours was the last thing one was waiting for, swap `blocked` for `ready` and
+comment what it can build on now.
+
 If the user has put an agent in charge of coordinating the work, tell it the pull request is ready and it merges instead of you.
 
 ### When work overlaps
