@@ -86,5 +86,5 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
   values than the ones of the menu. In `t_flow` they are apart, as `gear`, because it says nothing about where they end.
 - **How each weapon was obtained**, and what deleted those who held it. Most of those who have a raygun have already survived long enough to pay for it, and the rest brought it from their inventory.
 
-Bots help to find gross mistakes, but they are not small people. They aim equally well with everything and avoid whoever carries a better
+Bots help to find gross mistakes, but they are not small people. Those of all levels are added together. They aim equally well with everything and avoid whoever carries a better
 weapon, so dear weapons look safer than they are.

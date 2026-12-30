@@ -25,10 +25,22 @@ browser ──HTTP──> /            static client
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
 
+## Bots
+
+`packages/shared/src/sim/bots.ts` decides and acts, and `tactics.ts` does the sums: who would win, from how far to fight, where to run. A level is a
+row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
+
+- They think every 0.15 to 0.7 seconds, depending on the level, and only aim and move on every tick. They cost the server about a tenth more than the simpler ones they replaced, and a fifth if
+  all of them are hard.
+- `npm run arena` compares levels, or a level with something changed: `npm run arena -- hard hard:dodge=0`. Each change to how they think went through it,
+  and many that sounded good did not pass. Run it again when the balance changes.
+- The duels say who fights better, and the matches who does better on the island. Look at both, and at how often bits are deleted: bots that are
+  too eager win more duels and ruin the match for people.
+
 ## Rooms
 
 - **Play** joins the fullest public room with space, or opens one.
-- **Create match** opens a private room with a six-character code. Private rooms never write tokens, collection or telemetry, so
+- **Create match** opens a private room with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
 - Empty rooms close after a minute. One address may have two private rooms open at once.
 

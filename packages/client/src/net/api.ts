@@ -1,4 +1,4 @@
-import type { AbilityId, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AbilityId, BotChoice, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -80,5 +80,5 @@ export const api = {
   closeSession: (id: OpenSession['id']) => call<object>('DELETE', `/api/me/sessions/${encodeURIComponent(id)}`, {}),
   closeOthers: () => call<object>('DELETE', '/api/me/sessions', {}),
   exportData: () => call<unknown>('GET', '/api/me/export'),
-  createRoom: () => call<{ code: string }>('POST', '/api/rooms', {}),
+  createRoom: (bots: BotChoice) => call<{ code: string }>('POST', '/api/rooms', { bots }),
 };

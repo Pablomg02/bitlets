@@ -7,7 +7,7 @@ import type { Bug } from './types.ts';
 import { updateHelper } from './abilities.ts';
 import { steer } from './bots.ts';
 
-const SLAM_RADIUS = 150, SLAM_WARNING = 0.9;
+export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_REACH = 26;
 
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
@@ -36,7 +36,7 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     dir = Math.atan2(t.y - bug.y, t.x - bug.x);
     if (d >= (bug.type === 'firewall' ? 120 : bug.r + t.r + 10)) speed = spec.speed;
     else if (bug.recover <= 0) {
-      bug.windup = bug.type === 'firewall' ? SLAM_WARNING : 0.28;
+      bug.windup = bug.type === 'firewall' ? SLAM_WARNING : BITE_WARNING;
       if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a' });
     }
   } else if (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) > 40) {
@@ -78,5 +78,5 @@ function strike(sim: Sim, bug: Bug) {
   }
   bug.recover = 0.7;
   const t = bug.target;
-  if (t && Math.hypot(t.x - bug.x, t.y - bug.y) < bug.r + t.r + 26) { sim.hurt(t, spec.damage, bug); t.kx += Math.cos(bug.a) * 240; t.ky += Math.sin(bug.a) * 240; }
+  if (t && Math.hypot(t.x - bug.x, t.y - bug.y) < bug.r + t.r + BITE_REACH) { sim.hurt(t, spec.damage, bug); t.kx += Math.cos(bug.a) * 240; t.ky += Math.sin(bug.a) * 240; }
 }

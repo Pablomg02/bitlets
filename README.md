@@ -36,6 +36,7 @@ npm run dev
 | `npm start` | Runs the build: client, API and matches on port 8080 |
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
+| `npm run arena` | Makes bots of each level compete |
 | `npm run image` | Builds the image to [run a server](docs/self-hosting.md) with Podman |
 | `npm run showcase` | Builds the page that plays without a server |
 | `npm run check` | Type checks, tests and builds, before pushing |
