@@ -24,4 +24,6 @@ export const MOODS: Record<'morning' | 'sunset' | 'night', Mood> = {
 export const SKIN_TONES: Record<Exclude<WeaponSkin, 'stock'>, readonly [string, string, string]> = {
   mint: ['#2f8a7c', '#74d6b4', '#e6fff3'], sunset: ['#93406f', '#ff8d6e', '#ffe1a6'], glitch: ['#2c2464', '#ff4fa3', '#43e2ff'], firewall: ['#4d2f9c', '#a884f5', '#8df2ff'], goose: ['#ff9a35', '#ffd9a0', '#ffffff'],
 };
+/** The same as in the cards of the menu. */
+export const RARITY_COLORS = { basic: '#ded8ee', common: '#bfe6c4', rare: '#a9d3ff', ultra: '#d3b5ff', legendary: '#ffcf4a' } as const;
 export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2' } as const;
