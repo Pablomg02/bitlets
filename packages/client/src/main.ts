@@ -22,7 +22,7 @@ const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), st
 
 function start() {
   const view = new GameView(picture, 2720, 5000), studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog();
-  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, debt = 0, last = performance.now() / 1000;
+  let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, debt = 0, last = performance.now() / 1000;
 
   const act = (a: Action) => {
     if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
@@ -37,11 +37,11 @@ function start() {
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
-  function play(room: string | null) {
-    menu.working(true); dialog.close();
-    connection = new Connection(room, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
+  function play(code: string | null) {
+    menu.working(true); dialog.close(); room = code;
+    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry }, {
       message: (m) => receive(m),
-      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed') toMenu(t().error[error ?? 'offline']); },
+      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && !connection?.over) toMenu(t().error[error ?? 'offline']); },
     });
   }
   function receive(m: ServerMessage) {
@@ -53,7 +53,7 @@ function start() {
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
-      studio, menu: () => toMenu(), again: () => { dialog.close(); connection?.send({ t: 'again', entry: menu.entry }); hud.start(); },
+      studio, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
       keep: profile ? null : (claim) => { toMenu(); menu.keep(claim, m.summary.tokens); },
     });

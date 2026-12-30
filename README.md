@@ -10,7 +10,10 @@ wins: you join a running room, play for as long as you like and leave with whate
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.
 - Free software. Anyone can host their own server.
 
-> **Status:** early development. The design is settled; the networked game is being built.
+![Two bits meet next to a hardware machine](docs/images/match.jpg)
+
+> **Status:** early development. You can play online with accounts, bots and private matches. Sound, challenges and touch controls are
+> still to come.
 
 ## Run it
 

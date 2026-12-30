@@ -124,7 +124,7 @@ export class Menu {
       row(x.language, choice<Language>(x.language, (Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] })), s.language, (l) => { setLanguage(l); this.set('language', l); })),
       row(x.camera, choice(x.camera, [{ value: 'low' as const, label: x.cameraLow }, { value: 'tilted' as const, label: x.cameraTilted }], s.camera, (v) => this.set('camera', v))),
       row(x.names, choice(x.names, yes, Number(s.names), (v) => this.set('names', !!v))), row(x.shake, choice(x.shake, yes, Number(s.shake), (v) => this.set('shake', !!v))),
-      h('p', { class: 'note links' }, h('a', { href: 'https://github.com/Pablomg02/bitlets', target: '_blank', rel: 'noopener' }, x.source))];
+      ...(this.session.info ? [h('p', { class: 'note links' }, h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source))] : [])];
   }
   private account(): HTMLElement[] { return this.forms.render(); }
 

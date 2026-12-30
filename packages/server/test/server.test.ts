@@ -68,6 +68,7 @@ test('accounts: sign up, sign in, recover and delete', async () => {
 
 test('requests from other sites are refused', async () => {
   assert.equal((await api('POST', '/api/login', { name: 'x', password: 'y' }, '', { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await api('POST', '/api/login', { name: 'x', password: 'y' }, '', { origin: 'https://evil.example', 'x-forwarded-host': 'evil.example' })).status, 403, 'only a trusted proxy can say where it comes from');
   const c = new Client('', '', { origin: 'https://evil.example' });
   assert.equal(await c.closed, -1);
 });
@@ -139,7 +140,9 @@ test('a dropped connection keeps the bit, and leaving loses what it carried', as
 
 test('playing from a second tab takes over the same bit', async () => {
   const a = await signUp(), one = new Client(a.cookie), w = await one.join(), two = new Client(a.cookie);
-  assert.equal((await two.join()).id, w.id); assert.equal((await one.wait('error')).code, 'elsewhere'); two.ws.close();
+  assert.equal((await two.join()).id, w.id); assert.equal((await one.wait('error')).code, 'elsewhere');
+  const { room, p } = calm(w); room.sim.forfeit(p.bit); await two.wait('end');
+  const three = new Client(a.cookie); await three.join(); await three.wait('s', (m) => !!m.me); assert.equal(p.bit.gone, false, 'opening the game during the final screen starts again'); three.ws.close();
 });
 
 test('private rooms are reached by code and save nothing', async () => {

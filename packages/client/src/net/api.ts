@@ -1,6 +1,6 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; players: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];

@@ -14,6 +14,8 @@ export class Connection {
   private resume: string | undefined;
   private lostAt = 0;
   private finished = false;
+  /** The life has ended: there is no bit to go back to, so a cut is not worth repairing. */
+  over = false;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private room: string | null;
   private options: JoinOptions;
@@ -29,17 +31,19 @@ export class Connection {
       const m = JSON.parse(e.data as string) as ServerMessage;
       if (m.t === 'error') error = m.code;
       if (m.t === 'welcome') { this.resume = m.resume; this.room = m.room; this.lostAt = 0; this.events.status('playing'); }
+      if (m.t === 'end') this.over = true;
       this.events.message(m);
     };
     ws.onclose = () => {
       if (this.finished || ws !== this.ws) return;
       this.lostAt ||= Date.now();
-      if (error || !this.resume || Date.now() - this.lostAt > RESUME_SECONDS * 1000) { this.finished = true; this.events.status('closed', error ?? 'offline'); return; }
+      if (error || this.over || !this.resume || Date.now() - this.lostAt > RESUME_SECONDS * 1000) { this.finished = true; this.events.status('closed', error ?? 'offline'); return; }
       this.events.status('reconnecting'); this.retry = setTimeout(() => this.open(), 800);
     };
   }
 
-  send(m: ClientMessage) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  send(m: ClientMessage) { if (m.t === 'again') this.over = false; if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  get alive() { return !this.finished; }
   /** Back to the menu. */
   leave() { this.finished = true; clearTimeout(this.retry); this.send({ t: 'leave' }); this.ws?.close(); }
 }

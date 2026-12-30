@@ -112,10 +112,19 @@ export class Rooms implements RoomHost {
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, budget = MESSAGES_PER_SECOND, refill = Date.now();
     const deadline = setTimeout(() => { if (!seat) refuse('bad_join'); }, JOIN_DEADLINE_MS);
 
+    const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => {
+      const entry = isEntry(wanted) && this.bring(player, wanted) ? wanted : 0;
+      room.again(player, { ...this.spawnOptions(account, m), tokens: entry });
+    };
     const join = (m: Join) => {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
-      if (back) { chosen = m; seat = back; back.room.attach(back.player, ws); return; }
+      if (back) {
+        chosen = m; seat = back; back.room.attach(back.player, ws);
+        // Another tab was looking at the final screen: start a new life here.
+        if (back.player.bit.gone) restart(back, m, m.entry);
+        return;
+      }
       const entry = isEntry(m.entry) ? m.entry : 0, room = this.pick(code);
       if (typeof room === 'string') { refuse(room); return; }
       const paid = entry > 0 && account !== null && this.accounts.bring(account, entry) ? entry : 0;
@@ -132,9 +141,7 @@ export class Rooms implements RoomHost {
       const { room, player } = seat;
       if (player.ws !== ws) return;
       if (m.t === 'again') {
-        if (!player.bit.gone || !chosen) return;
-        const entry = isEntry(m.entry) && this.bring(player, m.entry) ? m.entry : 0;
-        room.again(player, { ...this.spawnOptions(account, chosen), tokens: entry });
+        if (player.bit.gone && chosen) restart(seat, chosen, m.entry);
       } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     });
     ws.on('close', () => {

@@ -21,7 +21,7 @@ export async function startServer(config: Config): Promise<RunningServer> {
 
   http.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
-    if (!/^\/ws(\?|$)/.test(req.url ?? '') || !sameOrigin(req)) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+    if (!/^\/ws(\?|$)/.test(req.url ?? '') || !sameOrigin(req, config.trustProxy)) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, addressOf(req, config.trustProxy), accounts.session(sessionOf(req))));
   });
   await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });

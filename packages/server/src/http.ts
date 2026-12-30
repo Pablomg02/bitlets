@@ -36,9 +36,10 @@ export function addressOf(req: IncomingMessage, trustProxy: boolean): string {
 }
 export function sessionOf(req: IncomingMessage): string | null { return new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? null; }
 /** Browsers always say which page a request comes from. Another site must not be able to act for a signed-in player. */
-export function sameOrigin(req: IncomingMessage): boolean {
-  const { origin } = req.headers; if (!origin) return true;
-  try { return new URL(origin).host === req.headers.host; } catch { return false; }
+export function sameOrigin(req: IncomingMessage, trustProxy: boolean): boolean {
+  const { origin, host } = req.headers; if (!origin) return true;
+  // Some proxies replace the host with their own target and put the real one in X-Forwarded-Host.
+  try { const from = new URL(origin).host; return from === host || (trustProxy && from === req.headers['x-forwarded-host']); } catch { return false; }
 }
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) {
@@ -59,11 +60,11 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms) 
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy), token = sessionOf(req), account = accounts.session(token), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, account === null ? null : accounts.profile(account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (req.method === 'GET') return json(res, 404, { error: 'not_found' });
-    if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+    if (!sameOrigin(req, config.trustProxy)) return json(res, 403, { error: 'origin' });
     const body = await read(req); if (!body) return json(res, 400, { error: 'bad_request' });
 
     const welcome = (id: number, extra: object = {}) => { const s = accounts.openSession(id); json(res, 200, { profile: accounts.profile(id), ...extra }, cookie(req, s.token, s.seconds)); };
