@@ -35,7 +35,7 @@ export const es: Texts = {
 
   notice: {
     welcome: 'Caza bugs para juntar tus primeros tokens', took_weapon: 'Ahora llevas: {weapon}', took_ability: 'Nueva habilidad: {ability}', bought: 'Comprado: {item}', not_enough: 'No te llegan los tokens', patches_full: 'Ya llevas tres parches', vest_worn: 'Ya llevas chaleco', already_yours: 'Ya llevas una', team_full: 'Tu equipo está completo',
-    pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_asked: 'Esperando a que {name} conteste', pact_offer: '{name} te quiere en su equipo. Compartís tokens, pero el chaleco explota si le traicionas', pact_silence: '{name} no ha contestado', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
+    pact_ready: 'Acércate a alguien y pulsa F para pactar', pact_asked: 'Esperando a que {name} conteste', pact_offer: '{name} te quiere en su equipo. Compartís tokens, pero el chaleco explota si le traicionas', pact_silence: '{name} no ha contestado', pact_yes: '{name} está en tu equipo', pact_no: '{name} no quiere: va mejor que tú', friendly_fire: 'Le estás dando a tu jefe. Si sigues, tu chaleco explota', betrayed: '{name} te ha traicionado y su chaleco ha explotado', you_deleted: 'Has borrado a {name}. Quédate su arma o su habilidad', big_bug: 'Has borrado a {bug}',
     upload_hit: 'Subida interrumpida', upload_moved: 'Te has movido: subida cancelada', battery_empty: 'Sin batería. Déjalo junto a una máquina y se recarga', discovered: 'Descubierta: {weapon}',
   },
   error: {

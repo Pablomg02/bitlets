@@ -75,7 +75,8 @@ seasons keep circulating. Each weapon has several skins; you discover a weapon o
 A team is one boss and up to four allies. The boss buys a bomb vest and offers it to another bit, who has 10 seconds to accept.
 
 - The ally takes 25% less damage and shares what the team earns.
-- The vest explodes only on betrayal: hurting the boss, or getting 25 m away for 3 seconds while the boss is under attack. The boss cannot trigger it.
+- The vest explodes only on betrayal: attacking the boss, or getting 25 m away for 3 seconds while the boss is under attack.
+  The boss cannot trigger it. The first hit on the boss only brings a warning, so a stray bullet is forgiven.
 - Earnings are split evenly between members nearby, and each vest costs twice the previous one.
 
 ## The island

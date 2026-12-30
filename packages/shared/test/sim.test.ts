@@ -88,6 +88,22 @@ test('allies cannot hurt each other, share what they earn, and explode if they b
   assert.ok(notices.some(([n, c]) => n === 'a' && c === 'betrayed'));
 });
 
+for (const weapon of ['pistol', 'rifle', 'shotgun', 'knife', 'raygun'] as const) {
+  test(`a person who keeps attacking its boss with a ${weapon} is warned and then explodes`, () => {
+    const { sim, a: boss, b, notices } = duel();
+    ally(sim, boss, b); b.weapon = { id: weapon, skin: 'stock' }; b.x = 2870; b.a = Math.PI; sim.shoot(b); run(sim, 0.4);
+    assert.ok(!b.gone, 'one shot is forgiven'); assert.ok(notices.some(([n, c]) => n === 'b' && c === 'friendly_fire'));
+    b.firing = true; run(sim, 3, () => { b.a = Math.atan2(boss.y - b.y, boss.x - b.x); });
+    assert.ok(b.gone); assert.equal(boss.hp, 100); assert.ok(notices.some(([n, c]) => n === 'a' && c === 'betrayed'));
+  });
+}
+
+test('the shots of a bot ally go past its boss', () => {
+  const { sim, a: boss, b } = duel(); ally(sim, boss, b); b.brain = { wait: 99, side: 1, goalX: 1, goalY: 1, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: 0 };
+  b.x = 2870; b.a = Math.PI; for (let i = 0; i < 5; i++) { b.fireWait = 0; sim.shoot(b); run(sim, 0.3); }
+  assert.ok(!b.gone); assert.equal(boss.hp, 100);
+});
+
 test('an ally who runs away while the boss is under attack explodes', () => {
   const { sim, a, b } = duel();
   ally(sim, a, b);

@@ -34,7 +34,7 @@ export const en = {
 
   notice: {
     welcome: 'Hunt bugs to collect your first tokens', took_weapon: 'Now carrying: {weapon}', took_ability: 'New ability: {ability}', bought: 'Bought: {item}', not_enough: 'Not enough tokens', patches_full: 'You already carry three patches', vest_worn: 'You already wear a vest', already_yours: 'You already carry one', team_full: 'Your team is full',
-    pact_ready: 'Get close to someone and press F to offer a pact', pact_asked: 'Waiting for {name} to answer', pact_offer: '{name} wants you on their team. You would share tokens, but the vest blows up if you betray them', pact_silence: '{name} did not answer', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
+    pact_ready: 'Get close to someone and press F to offer a pact', pact_asked: 'Waiting for {name} to answer', pact_offer: '{name} wants you on their team. You would share tokens, but the vest blows up if you betray them', pact_silence: '{name} did not answer', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', friendly_fire: 'You are hitting your boss. Keep going and your vest blows up', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
     upload_hit: 'Upload interrupted', upload_moved: 'You moved: upload cancelled', battery_empty: 'Out of battery. Leave it next to a machine to recharge', discovered: 'Discovered: {weapon}',
   },
   error: {
