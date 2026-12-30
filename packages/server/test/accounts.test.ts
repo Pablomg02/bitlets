@@ -494,10 +494,13 @@ test('closing a session ends its match at once, as leaving does', async () => {
 test('leaving by closing the session costs the same as leaving with the button', async () => {
   const ways: Record<string, (p: Person, m: Awaited<ReturnType<typeof play>>) => Promise<unknown>> = { button: async (_, m) => { m.ws.send('{"t":"leave"}'); await m.closed; }, session: (p) => p.error('POST', '/api/logout') }, seen: Record<string, unknown> = {};
   for (const [way, leave] of Object.entries(ways)) {
-    const p = await someone(), { id } = p, m = await play(p), { bit } = inMatch(id)!, { sim } = [...server.rooms.rooms.values()].find((room) => [...room.players].some((x) => x.account === id))!; Object.assign(bit, { tokens: 100, shield: 60 }); sim.loot = []; const left = sim.loot;
-    await leave(p, m); seen[way] = { gone: bit.gone, tokens: bit.tokens, spilled: left.filter((l) => l.kind === 'token' && Math.hypot(l.x - bit.x, l.y - bit.y) < 1).reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0), balance: server.accounts.profile(id)!.tokens, totals: Object.keys(server.accounts.profile(id)!.totals).filter((k) => k !== 'seconds' && k !== 'metres') };
+    const p = await someone(), { id } = p, m = await play(p), { bit } = inMatch(id)!, { sim } = [...server.rooms.rooms.values()].find((room) => [...room.players].some((x) => x.account === id))!, { events } = sim, { deleted } = events; let end: object | null = null;
+    // Looked at as it happens: one step later the loot has moved, or someone has taken it.
+    events.deleted = (b, by, lost) => { if (b === bit) end = { by, lost, spilled: sim.loot.reduce((n, l) => n + (l.kind === 'token' && Math.hypot(l.x - b.x, l.y - b.y) < 0.01 ? l.value : 0), 0) }; deleted(b, by, lost); };
+    Object.assign(bit, { tokens: 100, shield: 60 }); sim.loot = []; await leave(p, m); events.deleted = deleted;
+    seen[way] = { ...end!, gone: bit.gone, tokens: bit.tokens, balance: server.accounts.profile(id)!.tokens, totals: Object.keys(server.accounts.profile(id)!.totals).filter((k) => k !== 'seconds' && k !== 'metres') };
   }
-  assert.deepEqual(seen.session, seen.button); assert.deepEqual(seen.button, { ...(seen.button as object), gone: true, tokens: 0, balance: 0 });
+  assert.deepEqual(seen.session, seen.button); assert.deepEqual(seen.button, { by: null, lost: 100, spilled: 50, gone: true, tokens: 0, balance: 0, totals: (seen.button as { totals: string[] }).totals });
 });
 
 test('a session that expires during a match can still be closed', async () => {
