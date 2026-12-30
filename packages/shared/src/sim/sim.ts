@@ -1,0 +1,506 @@
+import {
+  ABILITIES, ABILITY_IDS, BUGS, COLORS, DEFAULT_LOOK, MACHINES, MAX_PATCHES, PATCHES, VESTS, WEAPONS,
+  type AbilityId, type BugId, type ItemId, type Look, type PatchId, type Weapon, type WeaponSkin,
+} from '../content.ts';
+import { MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
+import { Rng, TAU, angleTo, clamp } from '../math.ts';
+import { BIT_RADIUS, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
+import type { FxEvent, UseHint } from '../protocol.ts';
+import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
+import { botName, newBrain, think } from './bots.ts';
+import { newBug, updateBug } from './bugs.ts';
+import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, PlacedFx, SimEvents, Vehicle } from './types.ts';
+
+const MAX_HP = 100;
+const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
+/** An ally further than this from a boss under attack is running away. */
+const STRAY_REACH = 1000, STRAY_SECONDS = 3;
+
+const silent: SimEvents = {
+  notice() {}, deleted() {}, uploaded() {}, shot() {}, hit() {}, ability() {}, bought() {}, flow() {}, sample() {},
+};
+
+export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; protected?: boolean; abilities?: [AbilityId, AbilityId]; tokens?: number; bot?: boolean }
+
+export const newLife = (brought = 0): Life => ({ seconds: 0, kills: 0, brought, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
+
+/** One match. Advance it with `step`; everything that happens is reported through `events` and `fx`. */
+export class Sim {
+  readonly world: World = getWorld();
+  readonly rng: Rng;
+  readonly events: SimEvents;
+  bits: Bit[] = [];
+  bugs: Bug[] = [];
+  bullets: Bullet[] = [];
+  loot: Loot[] = [];
+  vehicles: Vehicle[] = [];
+  /** Effects since the list was last emptied by its reader. */
+  fx: PlacedFx[] = [];
+  time = 0;
+  /** 0 to 1: morning, sunset and night. A full day lasts eight minutes. */
+  day = 0.04;
+  private nextId = 1;
+  private sampleIn = 1;
+
+  constructor(options: SimOptions) {
+    this.rng = new Rng(options.seed);
+    this.events = { ...silent, ...options.events };
+    this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
+    if (options.bugs !== false) this.placeBugs();
+  }
+
+  id() { return this.nextId++; }
+  get night() { return this.day > 0.62 && this.day < 0.95; }
+  emit(x: number, y: number, e: FxEvent) { if (this.fx.length < 600) this.fx.push({ x, y, e }); }
+  private ring(x: number, y: number, r: number, c: string, wide = false) { this.emit(x, y, wide ? { k: 'ring', x, y, r, c, wide: 1 } : { k: 'ring', x, y, r, c }); }
+
+  /* ---------- Who is where ---------- */
+  static boss(b: Bit): Bit { return b.boss ?? b; }
+  sameTeam(a: Bit, b: Bit) { return Sim.boss(a) === Sim.boss(b) && !a.traitor && !b.traitor; }
+  allies(boss: Bit) { return this.bits.filter((b) => !b.gone && b.boss === boss); }
+  bitsNear(x: number, y: number, r: number) { return near(this.bits, x, y, r); }
+  bugsNear(x: number, y: number, r: number) { return near(this.bugs, x, y, r); }
+
+  /* ---------- Coming and going ---------- */
+  spawn(o: SpawnOptions): Bit {
+    const b: Bit = {
+      kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: o.bot ?? false,
+      x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
+      weapon: o.weapon ?? { id: 'pistol', skin: 'stock' }, protected: o.protected ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
+      patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, shield: 0, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
+      pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng) : null, life: newLife(), lastAbility: null,
+    };
+    this.bits.push(b);
+    this.place(b, o.tokens ?? 0);
+    return b;
+  }
+
+  /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. */
+  place(b: Bit, tokens: number) {
+    Object.assign(b, {
+      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
+      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens), lastAbility: null,
+    });
+    [b.x, b.y] = this.landing();
+    b.a = this.rng.range(0, TAU);
+    this.hold(b, b.weapon);
+    if (tokens) this.events.flow('entry', tokens);
+    this.ring(b.x, b.y, 60, COLORS[b.look.color] ?? COLORS[0]);
+  }
+
+  remove(b: Bit) { this.leaveTeam(b); if (b.ride) this.dismount(b); this.bits = this.bits.filter((o) => o !== b); }
+
+  /** Everybody arrives by the coast, away from other bits and from bugs. */
+  private landing(): [number, number] {
+    const { rng, world } = this;
+    for (let i = 0; i < 400; i++) {
+      const side = Math.floor(rng.next() * 4), d = rng.range(120, 1100);
+      const x = side === 0 ? d : side === 1 ? WORLD_W - d : rng.range(200, WORLD_W - 200);
+      const y = side === 2 ? d : side === 3 ? WORLD_H - d : rng.range(200, WORLD_H - 200);
+      if (world.free(x, y, 30) && !world.inPond(x, y) && !this.bitsNear(x, y, i < 250 ? 620 : 300).length && !this.bugsNear(x, y, 420).length) return [x, y];
+    }
+    return [2700, 5050];
+  }
+
+  private placeBugs() {
+    const packs: Record<string, BugId[]> = {
+      C: ['leak', 'leak', 'leak', 'leak'], B: ['daemon', 'daemon', 'daemon', 'leak'], O: ['leak', 'leak', 'daemon', 'daemon'], L: ['leak', 'leak', 'leak'],
+      R: ['daemon', 'daemon', 'leak'], X: ['firewall'], P: ['leak'], A: ['leak', 'leak'], G: ['leak'],
+    };
+    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) {
+      let pack: [number, number] | null = null;
+      for (const type of packs[TILE_MAP[j]![i]!]!) {
+        let x = 0, y = 0;
+        for (let k = 0; k < 80; k++) {
+          if (type === 'firewall') { x = i * TILE_W + 1000; y = j * TILE_H + 700; }
+          else if (type === 'daemon' && pack) { x = pack[0] + this.rng.range(-90, 90); y = pack[1] + this.rng.range(-90, 90); }
+          else { x = i * TILE_W + this.rng.range(120, TILE_W - 120); y = j * TILE_H + this.rng.range(120, TILE_H - 120); }
+          if (this.world.free(x, y, 30) && !this.world.inPond(x, y)) break;
+        }
+        if (type === 'daemon') pack = [x, y];
+        this.bugs.push(newBug(this, type, x, y));
+      }
+    }
+    this.bugs.push(newBug(this, 'goose', TILE_W * 3 + 300, TILE_H * 4 + 300));
+  }
+
+  /** Adds or removes bots until there are `total` bits. */
+  fillWithBots(total: number) {
+    const bots = this.bits.filter((b) => b.bot);
+    for (let n = this.bits.length; n > total && bots.length; n--) this.remove(bots.pop()!);
+    while (this.bits.length < total) {
+      const b = this.spawn({ name: botName(this), bot: true, look: this.randomLook(), abilities: [this.rng.pick(ABILITY_IDS), this.rng.pick(ABILITY_IDS)], weapon: this.botWeapon() });
+      b.tokens = Math.floor(this.rng.next() ** 3 * 300);
+      for (let k = 0; k < 60; k++) { b.x = this.rng.range(150, WORLD_W - 150); b.y = this.rng.range(150, WORLD_H - 150); if (this.world.free(b.x, b.y, 40) && !this.world.inPond(b.x, b.y) && !this.bitsNear(b.x, b.y, 300).some((o) => o !== b)) break; }
+    }
+  }
+  private randomLook(): Look {
+    const { rng } = this;
+    return { shape: rng.pick(['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri']), color: Math.floor(rng.next() * COLORS.length), eyes: rng.chance(0.75) ? 'dots' : rng.pick(['round', 'visor']), hat: rng.pick(['none', 'headband', 'cowboy', 'pirate', 'astronaut', 'duck', 'chef']) };
+  }
+  botWeapon(): Held {
+    const { rng } = this, id = rng.chance(0.12) ? 'shotgun' : rng.pick(['pistol', 'pistol', 'knife'] as const);
+    return { id, skin: rng.chance(0.55) ? 'stock' : rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]) };
+  }
+
+  /* ---------- Damage ---------- */
+  hurt(target: Bit | Bug, damage: number, by: Bit | Bug, x = target.x, y = target.y) {
+    if (target.gone) return;
+    const from = by.kind === 'bit' ? by : null;
+    if (target.kind === 'bug') {
+      target.hp -= damage;
+      if (from) { target.target = from; target.chase = Math.max(target.chase, 3); this.events.hit(from, from.weapon.id, damage); }
+      this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), me: 0 });
+      if (target.hp <= 0) this.deleteBug(target, from);
+      return;
+    }
+    if (from && this.sameTeam(target, from)) return;
+    if (target.shield > 0) { this.emit(x, y, { k: 'guard', x, y }); return; }
+    if (from?.traitor && from.boss === target) { this.explode(from); return; }
+    if (target.vest) damage *= target.vest === 2 ? VESTS.bomb.damageTaken : VESTS.vest.damageTaken;
+    if (target.encrypt > 0) damage *= PATCHES.encrypt.damageTaken;
+    target.hp -= damage; target.calm = 0;
+    if (target.upload) { target.upload = null; this.events.notice(target, 'upload_hit'); }
+    if (target.brain) { target.brain.foe = by; target.brain.foeFor = 5; }
+    if (from) this.events.hit(from, from.weapon.id, damage);
+    this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), me: 1 });
+    if (target.ride && damage > 9) { const { vx, vy } = target; this.dismount(target); target.kx = vx * 1.2; target.ky = vy * 1.2; }
+    if (target.hp <= 0) this.deleteBit(target, from ? { kind: 'bit', bit: from, weapon: from.weapon.id } : { kind: 'bug', bug: (by as Bug).type });
+  }
+
+  /** The bomb vest goes off. The boss is never hurt by it. */
+  explode(ally: Bit) {
+    const boss = ally.boss!, { x, y } = ally;
+    this.emit(x, y, { k: 'boom', x, y, r: 64 }); this.ring(x, y, 130, '#ff9a5a', true);
+    this.events.notice(boss, 'betrayed', { name: ally.name });
+    this.deleteBit(ally, { kind: 'bit', bit: boss, weapon: boss.weapon.id });
+    for (const o of this.bitsNear(x, y, 130)) if (o !== boss && o !== ally) this.hurt(o, 45, boss);
+  }
+
+  private deleteBug(bug: Bug, by: Bit | null) {
+    const spec = BUGS[bug.type], big = spec.abilityDrop === 1;
+    bug.gone = true; bug.respawn = big ? 90 : 22; bug.target = null;
+    this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff' }[bug.type] });
+    this.events.flow('bug', spec.tokens); this.spill(bug.x, bug.y, spec.tokens);
+    if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(ABILITY_IDS) });
+    if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
+    if (by) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
+  }
+
+  private deleteBit(b: Bit, by: DeletedBy) {
+    if (b.ride) this.dismount(b);
+    this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0] });
+    const lost = Math.floor(b.tokens), dropped = dropOnDeletion(lost), group = this.id();
+    this.events.flow('vanished', lost - dropped);
+    this.spill(b.x, b.y, dropped);
+    if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: b.weapon }, group);
+    this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.abilities) }, group);
+    b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+    this.weaponLife(b).deaths++;
+    if (by?.kind === 'bit' && by.bit !== b) { by.bit.life.kills++; this.weaponLife(by.bit).kills++; this.events.notice(by.bit, 'you_deleted', { name: b.name }); }
+    this.leaveTeam(b);
+    b.gone = true; b.hp = 0; b.upload = null; b.tokens = 0; b.respawn = b.bot ? 6 : Infinity;
+    this.events.deleted(b, by, lost);
+  }
+
+  private leaveTeam(b: Bit) {
+    for (const o of this.bits) if (o.boss === b) { o.boss = null; o.vest = 0; o.traitor = false; o.strayed = 0; }
+    b.boss = null; b.traitor = false; b.vest = 0;
+  }
+
+  weaponLife(b: Bit) { return (b.life.weapons[b.weapon.id] ??= { seconds: 0, kills: 0, deaths: 0 }); }
+  private hold(b: Bit, w: Held) { b.weapon = w; b.life.held.add(`${w.id}:${w.skin}`); }
+
+  /* ---------- Loot ---------- */
+  private drop(x: number, y: number, what: { kind: 'token'; value: number } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId }, group = 0, toX = x, toY = y) {
+    this.loot.push({ id: this.id(), x, y, toX, toY, age: 0, group, ...what });
+  }
+  private spill(x: number, y: number, tokens: number) {
+    const n = clamp(Math.ceil(tokens / 12), 1, 16);
+    for (let i = 0, left = tokens; i < n; i++) {
+      const value = i === n - 1 ? left : Math.floor(tokens / n), a = this.rng.range(0, TAU), d = this.rng.range(14, 34 + n * 3);
+      left -= value;
+      if (value > 0) this.drop(x, y, { kind: 'token', value }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+  }
+  nearLoot(b: Bit) { return closest(this.loot.filter((l) => l.kind === 'weapon' || l.kind === 'ability'), b, TAKE_REACH); }
+
+  take(b: Bit, l: Loot) {
+    if (l.kind !== 'weapon' && l.kind !== 'ability') return;
+    this.loot = this.loot.filter((o) => o !== l && !(l.group && o.group === l.group));
+    if (l.kind === 'weapon') { this.dropWeapon(b); this.hold(b, l.weapon); b.protected = false; this.events.notice(b, 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin }); }
+    else { b.abilities[1] = l.ability; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
+    this.ring(b.x, b.y, 44, '#ffcf5a');
+  }
+  private dropWeapon(b: Bit) { if (WEAPONS[b.weapon.id].tier && !b.protected) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: b.weapon }); }
+
+  /** Whoever picks up tokens shares them with the team members close by. */
+  private earn(b: Bit, tokens: number) {
+    const team = this.bits.filter((o) => !o.gone && Sim.boss(o) === Sim.boss(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
+    for (const o of team) o.tokens += tokens / team.length;
+  }
+
+  /* ---------- What the `use` key does ---------- */
+  machineNear(b: Bit, reach = MACHINE_REACH): Machine | null { return this.world.machines.find((m) => Math.hypot(m.x - b.x, m.y + 20 - b.y) < reach) ?? null; }
+  private vehicleNear(b: Bit) {
+    return closest(this.vehicles.filter((v) => (v.driver ? v.kind === 'moto' && !v.passenger && this.sameTeam(v.driver, b) : v.battery >= 0.06)), b, RIDE_REACH);
+  }
+  private recruit(b: Bit) {
+    if (!b.bombs || b.boss || this.allies(b).length >= MAX_TEAM - 1) return null;
+    return closest(this.bits.filter((o) => o !== b && !o.gone && !o.boss && !o.ride && !this.allies(o).length), b, PACT_REACH);
+  }
+  hint(b: Bit): UseHint | null {
+    if (b.gone) return null;
+    const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
+    if (b.ride) return { k: 'dismount' };
+    const pal = this.recruit(b); if (pal) return { k: 'pact', bit: pal.id };
+    const v = this.vehicleNear(b); if (v) return { k: 'ride', vehicle: v.id };
+    const m = this.machineNear(b); if (m) return { k: 'machine', machine: this.world.machines.indexOf(m) };
+    return null;
+  }
+  use(b: Bit) {
+    const h = this.hint(b);
+    if (h?.k === 'take') this.take(b, this.loot.find((l) => l.id === h.loot)!);
+    if (h?.k === 'dismount') this.dismount(b);
+    if (h?.k === 'pact') this.offerPact(b, this.bits.find((o) => o.id === h.bit)!);
+    if (h?.k === 'ride') this.mount(b, this.vehicles.find((v) => v.id === h.vehicle)!);
+  }
+
+  offerPact(boss: Bit, b: Bit) {
+    if (!boss.bombs || b.gone || b.boss || this.sameTeam(boss, b)) return;
+    // People answer through their own client in a later version; for now a person is treated like a bot that is doing worse.
+    if (b.tokens > boss.tokens + 60 || WEAPONS[b.weapon.id].tier > WEAPONS[boss.weapon.id].tier + 1) { this.events.notice(boss, 'pact_no', { name: b.name }); return; }
+    boss.bombs--; b.boss = boss; b.vest = 2; b.traitor = false; b.strayed = 0; boss.life.pacts++; b.life.pacts++;
+    if (b.brain) b.brain.foe = null;
+    this.ring(b.x, b.y, 80, '#ff9a5a');
+    this.events.notice(boss, 'pact_yes', { name: b.name }); this.events.notice(b, 'pact_yes', { name: boss.name });
+  }
+
+  mount(b: Bit, v: Vehicle) {
+    if (b.upload) b.upload = null;
+    if (v.driver) v.passenger = b; else { v.driver = b; v.speed = 0; }
+    b.ride = v; b.x = v.x; b.y = v.y; b.firing = false;
+  }
+  dismount(b: Bit) {
+    const v = b.ride; if (!v) return;
+    b.ride = null;
+    if (v.passenger === b) v.passenger = null;
+    else { v.driver = v.passenger; v.passenger = null; if (!v.driver) { v.speed = 0; v.x = b.x; v.y = b.y; } }
+    for (const s of [1, -1]) { const x = b.x + Math.cos(v.a + Math.PI / 2) * 34 * s, y = b.y + Math.sin(v.a + Math.PI / 2) * 34 * s; if (this.world.free(x, y, b.r)) { b.x = x; b.y = y; break; } }
+  }
+
+  price(b: Bit, item: ItemId) { return priceOf(item, this.allies(b).length + b.bombs); }
+  buy(b: Bit, item: ItemId): boolean {
+    const m = this.machineNear(b, MACHINE_REACH + 30), price = this.price(b, item);
+    if (b.gone || !m || price === null || !(MACHINES[m.kind] as readonly ItemId[]).includes(item)) return false;
+    const refuse = (code: 'not_enough' | 'patches_full' | 'vest_worn' | 'already_yours' | 'team_full') => { this.events.notice(b, code); return false; };
+    if (b.tokens < price) return refuse('not_enough');
+    if (item in PATCHES) { if (b.patches.length >= MAX_PATCHES) return refuse('patches_full'); b.patches.push(item as PatchId); }
+    else if (item === 'vest') { if (b.vest) return refuse('vest_worn'); b.vest = 1; }
+    else if (item === 'bomb') { if (b.boss || this.allies(b).length + b.bombs >= MAX_TEAM - 1) return refuse('team_full'); b.bombs++; }
+    else { if (b.weapon.id === item) return refuse('already_yours'); this.dropWeapon(b); this.hold(b, { id: item as Held['id'], skin: 'stock' }); b.protected = false; }
+    b.tokens -= price;
+    this.events.flow('machine', price); this.events.bought(b, item, price);
+    this.events.notice(b, item === 'bomb' ? 'pact_ready' : 'bought', { item });
+    this.ring(b.x, b.y, 50, '#ffcf5a');
+    return true;
+  }
+
+  usePatch(b: Bit, i: number) {
+    const p = b.patches[i]; if (!p || b.gone) return;
+    b.patches.splice(i, 1);
+    if (p === 'patch') b.hp = Math.min(MAX_HP, b.hp + PATCHES.patch.heal);
+    if (p === 'overclock') b.overclock = PATCHES.overclock.seconds;
+    if (p === 'encrypt') b.encrypt = PATCHES.encrypt.seconds;
+    if (p === 'reboot') b.cooldowns = [0, 0];
+    this.ring(b.x, b.y, 40, { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2' }[p]);
+  }
+
+  toggleUpload(b: Bit) {
+    if (b.gone) return;
+    if (b.upload) { b.upload = null; return; }
+    if (b.ride) this.dismount(b);
+    b.upload = { done: 0, total: uploadSeconds(b.tokens) };
+  }
+  private finishUpload(b: Bit) {
+    this.ring(b.x, b.y, 120, '#ffffff', true);
+    b.upload = null;
+    if (!b.protected) { b.life.sold = saleValue(b.weapon.id); b.tokens += b.life.sold; }
+    const tokens = Math.floor(b.tokens);
+    this.events.flow('upload', tokens);
+    this.leaveTeam(b); b.gone = true; b.tokens = 0; b.respawn = b.bot ? 6 : Infinity;
+    this.events.uploaded(b, tokens);
+  }
+
+  /* ---------- Weapons and abilities ---------- */
+  private canShoot(b: Bit) { return !b.ride || b.ride.passenger === b; }
+  shoot(b: Bit) {
+    if (b.fireWait > 0 || !this.canShoot(b)) return;
+    const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * 34, y = b.y + sa * 34;
+    b.fireWait = w.cooldown; b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
+    this.events.shot(b, b.weapon.id);
+    if (w.kind === 'melee') {
+      this.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a });
+      for (const o of this.targets(b, w.range + 60)) {
+        if (Math.hypot(o.x - b.x, o.y - b.y) >= w.range + o.r || Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) > 0.95) continue;
+        this.hurt(o, w.damage, b); if (o.r < 40) { o.kx += ca * 150; o.ky += sa * 150; }
+      }
+    } else if (w.kind === 'beam') {
+      const len = this.world.cast(b.x, b.y, b.a, w.range);
+      for (const o of this.targets(b, w.range + 60)) if (onRay(b, o, ca, sa, len, 7) !== null) this.hurt(o, w.damage, b);
+      this.emit(b.x, b.y, { k: 'beam', x, y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
+      b.kx -= ca * 90; b.ky -= sa * 90;
+    } else {
+      for (let i = 0; i < (w.pellets ?? 1); i++) {
+        const a = b.a + this.rng.range(-w.spread!, w.spread!);
+        this.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, damage: w.damage, by: b, weapon: b.weapon.id });
+        this.emit(b.x, b.y, { k: 'shot', x, y, a, w: b.weapon.id, o: b.id });
+      }
+    }
+  }
+  private targets(b: Bit, r: number): (Bit | Bug)[] { return [...this.bitsNear(b.x, b.y, r).filter((o) => o !== b && !this.sameTeam(o, b)), ...this.bugsNear(b.x, b.y, r)]; }
+
+  ability(b: Bit, i: 0 | 1): boolean {
+    if (b.cooldowns[i] > 0 || b.gone || b.ride) return false;
+    const id = b.abilities[i], ca = Math.cos(b.a), sa = Math.sin(b.a), color = COLORS[b.look.color] ?? COLORS[0];
+    b.cooldowns[i] = ABILITIES[id].cooldown; b.lastAbility = { id, at: this.time };
+    this.events.ability(b, id);
+    if (id === 'dash') { const m = Math.hypot(b.mx, b.my); b.dash = 0.17; b.dashX = m > 0.1 ? b.mx / m : ca; b.dashY = m > 0.1 ? b.my / m : sa; }
+    if (id === 'blink') {
+      let d = 5 * METRE;
+      while (d > 0 && !this.world.free(b.x + ca * d, b.y + sa * d, b.r)) d -= 8;
+      this.ring(b.x, b.y, 46, color); this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id });
+      if (d > 0) { b.x += ca * d; b.y += sa * d; }
+      this.ring(b.x, b.y, 60, '#ffffff');
+    }
+    if (id === 'shield') b.shield = 1.6;
+    if (id === 'cloak') { b.cloak = 2.6; for (let j = 0; j < 7; j++) this.emit(b.x, b.y, { k: 'puff', x: b.x + this.rng.range(-22, 22), y: b.y + this.rng.range(-22, 22) }); }
+    if (id === 'pulse') {
+      this.ring(b.x, b.y, 170, '#ffffff', true);
+      for (const o of this.targets(b, 170)) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1, push = o.r > 40 ? 120 : 620; this.hurt(o, 10, b); o.kx += (dx / d) * push; o.ky += (dy / d) * push; }
+    }
+    if (id === 'hook') {
+      let len = this.world.cast(b.x, b.y, b.a, 380), caught: Bit | Bug | null = null;
+      for (const o of this.targets(b, 400)) { const d = onRay(b, o, ca, sa, len, 14); if (d !== null) { len = d; caught = o; } }
+      this.emit(b.x, b.y, { k: 'hook', x: b.x, y: b.y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
+      if (caught) { this.hurt(caught, 8, b); if (caught.r < 40) caught.pull = { by: b, left: 0.28 }; }
+    }
+    return true;
+  }
+
+  /* ---------- One step ---------- */
+  step(dt: number) {
+    this.time += dt; this.day = (this.day + dt / 480) % 1;
+    for (const b of this.bits) this.stepBit(b, dt);
+    for (const bug of this.bugs) updateBug(this, bug, dt);
+    this.separate();
+    this.stepBullets(dt);
+    this.stepLoot(dt);
+    for (const v of this.vehicles) if (!v.driver && v.battery < 1 && this.world.machines.some((m) => Math.hypot(m.x - v.x, m.y - v.y) < 190)) v.battery = Math.min(1, v.battery + dt / 25);
+    if ((this.sampleIn -= dt) <= 0) { this.sampleIn += 1; for (const b of this.bits) if (!b.gone) { b.life.seconds++; this.weaponLife(b).seconds++; this.events.sample(b, zoneAt(b.x, b.y)); } }
+  }
+
+  private stepBit(b: Bit, dt: number) {
+    if (b.gone) {
+      if ((b.respawn -= dt) <= 0) { b.weapon = this.botWeapon(); this.place(b, 0); }
+      return;
+    }
+    if (b.brain) think(this, b, b.brain, dt);
+    for (const k of ['fireWait', 'shield', 'cloak', 'overclock', 'encrypt'] as const) b[k] = Math.max(-1, b[k] - dt);
+    b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
+    b.calm += dt; if (b.calm > 7 && b.hp < MAX_HP) b.hp = Math.min(MAX_HP, b.hp + dt * 5);
+    if (b.boss) {
+      const running = b.boss.calm < 4 && Math.hypot(b.x - b.boss.x, b.y - b.boss.y) > STRAY_REACH;
+      b.strayed = running ? b.strayed + dt : 0;
+      if (b.strayed > STRAY_SECONDS) { this.explode(b); return; }
+    }
+    if (b.upload) {
+      if (Math.hypot(b.mx, b.my) > 0.1 && !b.brain) { b.upload = null; this.events.notice(b, 'upload_moved'); }
+      else if ((b.upload.done += dt) >= b.upload.total) { this.finishUpload(b); return; }
+    }
+    const x = b.x, y = b.y;
+    if (b.pull && (b.pull.left -= dt) > 0 && Math.hypot(b.pull.by.x - b.x, b.pull.by.y - b.y) > 54) this.reel(b, dt);
+    else if (b.dash > 0) { b.pull = null; b.dash -= dt; slide(this.world, b, b.dashX * 1150, b.dashY * 1150, b.r, dt); if (Math.floor((b.dash + dt) / 0.03) !== Math.floor(b.dash / 0.03)) this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id }); }
+    else if (b.ride) { b.pull = null; this.stepRide(b, b.ride, dt); if (b.gone) return; }
+    else { b.pull = null; walk(this.world, b, b.mx, b.my, walkSpeed(b.weapon.id, b.overclock > 0), dt); }
+    b.life.metres += b.ride ? Math.hypot(b.x - x, b.y - y) / METRE : 0;
+    if (b.firing) this.shoot(b);
+  }
+
+  /** Drags something towards whoever hooked it. */
+  reel(e: Bit | Bug, dt: number) {
+    const by = e.pull!.by, dx = by.x - e.x, dy = by.y - e.y, d = Math.hypot(dx, dy) || 1;
+    slide(this.world, e, (dx / d) * 1050, (dy / d) * 1050, Math.min(e.r, 34), dt); decayPush(e, dt);
+  }
+
+  private stepRide(b: Bit, v: Vehicle, dt: number) {
+    if (v.passenger === b) { b.x = v.x - Math.cos(v.a) * 20; b.y = v.y - Math.sin(v.a) * 20; b.vx = b.vy = 0; return; }
+    drive(this.world, v, b, b.mx, b.my, dt); b.a = v.a;
+    if (v.battery <= 0 && v.speed < 30) { this.dismount(b); this.events.notice(b, 'battery_empty'); return; }
+    if (v.speed < 260) return;
+    for (const o of [...this.bitsNear(b.x, b.y, 90), ...this.bugsNear(b.x, b.y, 90)]) {
+      if (o === b || (o.kind === 'bit' && (o.ride === v || this.sameTeam(o, b))) || Math.hypot(o.x - b.x, o.y - b.y) > o.r + 26 || Math.hypot(o.kx, o.ky) > 200) continue;
+      this.hurt(o, 14, b); o.kx += b.vx * 0.9; o.ky += b.vy * 0.9;
+      if (o.r > 40) { const { vx, vy } = b; this.dismount(b); b.kx = -vx; b.ky = -vy; return; }
+    }
+  }
+
+  private separate() {
+    const on = this.bits.filter((b) => !b.gone && !b.ride);
+    for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
+      const a = on[i]!, b = on[j]!, dx = b.x - a.x; if (dx > 42 || dx < -42) continue;
+      const dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; if (d >= 42) continue;
+      const p = (42 - d) / 2; a.x -= (dx / d) * p; a.y -= (dy / d) * p; b.x += (dx / d) * p; b.y += (dy / d) * p;
+    }
+  }
+
+  private stepBullets(dt: number) {
+    this.bullets = this.bullets.filter((q) => {
+      if ((q.left -= dt) <= 0) return false;
+      for (let i = 0; i < 2; i++) {
+        q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
+        if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
+        for (const list of [this.bits, this.bugs]) for (const o of list) {
+          if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || (o.kind === 'bit' && this.sameTeam(o, q.by))) continue;
+          this.hurt(o, q.damage, q.by, q.x, q.y); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y });
+          if (o.r < 40) { o.kx += q.vx * 0.04; o.ky += q.vy * 0.04; }
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  private stepLoot(dt: number) {
+    const on = this.bits.filter((b) => !b.gone);
+    this.loot = this.loot.filter((l) => {
+      l.age += dt;
+      if (l.kind === 'weapon' || l.kind === 'ability') return l.age < 26;
+      if (l.age < 0.4) { l.x += (l.toX - l.x) * dt * 9; l.y += (l.toY - l.y) * dt * 9; return true; }
+      const b = closest(l.kind === 'patch' ? on.filter((o) => o.patches.length < MAX_PATCHES) : on, l, 95);
+      if (b) {
+        const k = 1 - Math.exp(-dt * 9); l.x += (b.x - l.x) * k; l.y += (b.y - l.y) * k;
+        if (Math.hypot(b.x - l.x, b.y - l.y) < 28) { if (l.kind === 'token') this.earn(b, l.value); else b.patches.push(l.patch); return false; }
+      }
+      if (l.age < 40) return true;
+      if (l.kind === 'token') this.events.flow('vanished', l.value);
+      return false;
+    });
+    if (this.loot.length > 400) for (const l of this.loot.splice(0, this.loot.length - 400)) if (l.kind === 'token') this.events.flow('vanished', l.value);
+  }
+}
+
+function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
+  return list.filter((e) => !e.gone && Math.abs(e.x - x) < r && Math.abs(e.y - y) < r && Math.hypot(e.x - x, e.y - y) < r);
+}
+function closest<T extends { x: number; y: number }>(list: readonly T[], to: { x: number; y: number }, reach: number): T | null {
+  let best: T | null = null, d = reach;
+  for (const e of list) { const dx = e.x - to.x; if (dx > d || dx < -d) continue; const q = Math.hypot(dx, e.y - to.y); if (q < d) { d = q; best = e; } }
+  return best;
+}
+/** Distance along a ray to a round body it touches, or null. */
+function onRay(from: { x: number; y: number }, o: { x: number; y: number; r: number }, ca: number, sa: number, len: number, slack: number): number | null {
+  const px = o.x - from.x, py = o.y - from.y, along = px * ca + py * sa;
+  return along > 0 && along < len && Math.abs(-px * sa + py * ca) < o.r + slack ? along : null;
+}

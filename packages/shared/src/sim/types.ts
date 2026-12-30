@@ -1,0 +1,99 @@
+import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { FxEvent, NoticeCode } from '../protocol.ts';
+
+export interface Held { id: WeaponId; skin: WeaponSkin }
+
+/** What one bit did between spawning and leaving. Feeds the player's profile and the telemetry. */
+export interface Life {
+  seconds: number; kills: number; brought: number; metres: number; pacts: number; sold: number;
+  bugs: Partial<Record<BugId, number>>;
+  weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
+  /** Every weapon and skin held, as "weapon:skin". */
+  held: Set<string>;
+}
+
+/** A bot's plans. */
+export interface Brain {
+  /** Seconds until it thinks again. */
+  wait: number;
+  side: 1 | -1;
+  goalX: number; goalY: number;
+  detour: [number, number] | null;
+  target: Bit | Bug | null;
+  foe: Bit | Bug | null;
+  foeFor: number;
+  fleeing: boolean;
+  /** 0 peaceful, 1 looks for trouble. */
+  temper: number;
+}
+
+export interface Bit {
+  kind: 'bit';
+  id: number; name: string; look: Look; bot: boolean;
+  x: number; y: number; vx: number; vy: number; kx: number; ky: number; r: number;
+  /** Intended movement, from -1 to 1. */
+  mx: number; my: number; a: number; firing: boolean;
+  hp: number; tokens: number;
+  weapon: Held;
+  /** The weapon comes from a challenge: it is never dropped. */
+  protected: boolean;
+  abilities: [AbilityId, AbilityId]; cooldowns: [number, number]; fireWait: number;
+  patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
+  boss: Bit | null; traitor: boolean; strayed: number;
+  shield: number; cloak: number; overclock: number; encrypt: number;
+  dash: number; dashX: number; dashY: number;
+  pull: { by: Bit; left: number } | null;
+  ride: Vehicle | null;
+  upload: { done: number; total: number } | null;
+  /** Seconds since it was last hurt. */
+  calm: number;
+  /** Not on the island: bots come back when `respawn` runs out, players when they ask. */
+  gone: boolean; respawn: number;
+  brain: Brain | null;
+  life: Life;
+  lastAbility: { id: AbilityId; at: number } | null;
+}
+
+export interface Bug {
+  kind: 'bug';
+  id: number; type: BugId;
+  x: number; y: number; vx: number; vy: number; kx: number; ky: number; r: number; a: number;
+  homeX: number; homeY: number; goalX: number; goalY: number;
+  hp: number; gone: boolean; respawn: number;
+  target: Bit | null; wait: number; windup: number; recover: number; chase: number; rest: number;
+  pull: { by: Bit; left: number } | null;
+}
+
+export interface Vehicle {
+  id: number; kind: VehicleId; x: number; y: number; a: number;
+  /** From 0 to 1. */
+  battery: number;
+  speed: number; driver: Bit | null; passenger: Bit | null;
+}
+
+export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit; weapon: WeaponId }
+
+export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (
+  | { kind: 'token'; value: number }
+  | { kind: 'weapon'; weapon: Held }
+  | { kind: 'ability'; ability: AbilityId }
+  | { kind: 'patch'; patch: PatchId }
+);
+
+export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | null;
+export type TokenFlow = 'bug' | 'entry' | 'machine' | 'vanished' | 'upload' | 'idle';
+
+/** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
+export interface SimEvents {
+  notice(bit: Bit, code: NoticeCode, p?: Record<string, string | number>): void;
+  deleted(bit: Bit, by: DeletedBy, lost: number): void;
+  uploaded(bit: Bit, tokens: number): void;
+  shot(bit: Bit, weapon: WeaponId): void;
+  hit(bit: Bit, weapon: WeaponId, damage: number): void;
+  ability(bit: Bit, ability: AbilityId): void;
+  bought(bit: Bit, item: ItemId, price: number): void;
+  flow(source: TokenFlow, tokens: number): void;
+  /** Once a second, for every bit on the island. */
+  sample(bit: Bit, zone: ZoneId): void;
+}
+export interface PlacedFx { x: number; y: number; e: FxEvent }
