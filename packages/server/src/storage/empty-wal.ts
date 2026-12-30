@@ -7,8 +7,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { emptyWal } from './file.ts';
 
 const db = new DatabaseSync((workerData as { file: string }).file);
-// It never waits for others. Emptying the file keeps everybody from writing, the matches too, so with a backup going on it is better to come back later.
-db.exec('PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 0;');
+db.exec('PRAGMA synchronous = NORMAL');
 parentPort!.on('message', () => {
   // Nearly everything is done here, without keeping anybody from writing. The second time there is next to nothing left.
   db.exec('PRAGMA wal_checkpoint(PASSIVE)');

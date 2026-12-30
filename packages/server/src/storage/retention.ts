@@ -45,14 +45,14 @@ export class Retention {
   private stopped = false; private last: Promise<unknown> = Promise.resolve(); private timers: { day?: NodeJS.Timeout; minute?: NodeJS.Timeout } = {};
   /** Changes that this server had made to the database when the job last ended. */
   private changes = -1;
-  /** What is still missing: everything, only writing the file again, or nothing. */
-  private untidy: 'wal' | 'file' | null = null;
+  /** Whether each file may still have something of what was deleted. */
+  private untidy = { file: false, wal: false };
 
   constructor(db: DatabaseSync, accounts: Accounts, around: Surroundings) { this.db = db; this.accounts = accounts; this.around = around; this.notePeriod(); }
 
   /** Does it now and every day from now on. */
   start() {
-    this.timers.minute = setInterval(() => { if (this.untidy) void this.inTurn(() => this.tidy()).catch((e) => console.error('The database file could not be cleaned:', e)); }, MINUTE).unref();
+    this.timers.minute = setInterval(() => { if (this.untidy.file || this.untidy.wal) void this.inTurn(() => this.tidy()).catch((e) => console.error('The database file could not be cleaned:', e)); }, MINUTE).unref();
     const today = () => {
       this.timers.day = setTimeout(today, DAY).unref();
       void this.run().catch((e) => console.error('Old data could not be deleted. The next try is tomorrow:', e));
@@ -60,7 +60,7 @@ export class Retention {
     today();
   }
   /** Finishes the slice it is in, and does not touch the database any more. */
-  async stop() { this.stopped = true; clearTimeout(this.timers.day); clearInterval(this.timers.minute); await this.last; }
+  async stop() { this.stopped = true; clearTimeout(this.timers.day); clearInterval(this.timers.minute); await this.idle(); }
 
   /** When it is not doing anything. */
   async idle() { await this.last; }
@@ -73,7 +73,7 @@ export class Retention {
       if (this.stopped) return;
       await this.around.forgetTelemetry();
       // Also what players deleted since yesterday. If nothing has changed there is nothing to clean.
-      const changes = this.countChanges(); if (changes !== this.changes) { this.changes = changes; this.untidy = 'wal'; }
+      const changes = this.countChanges(); if (changes !== this.changes) { this.changes = changes; this.untidy = { file: true, wal: true }; }
       await this.tidy();
     });
   }
@@ -128,10 +128,11 @@ export class Retention {
 
   /* ---------- Files ---------- */
   private async tidy() {
-    if (this.stopped || !this.untidy) return;
-    if (!this.around.isQuiet()) { if (this.untidy === 'wal' && (await this.emptyWal())) this.untidy = 'file'; return; }
-    // If this fails, for example because the disk is full, it is not tried again until tomorrow.
-    this.untidy = null; if (!rewrite(this.db)) this.untidy = 'wal';
+    if (this.stopped) return;
+    if (this.untidy.file && this.around.isQuiet()) {
+      // If it fails, for example because the disk is full, the next try is tomorrow.
+      this.untidy.file = false; this.untidy.wal = !rewrite(this.db);
+    } else if (this.untidy.wal) this.untidy.wal = !(await this.emptyWal());
   }
   private async emptyWal(): Promise<boolean> {
     if (!this.worker) {
