@@ -11,6 +11,7 @@ players ──443──> proxy (Caddy) ──> game ──> volume bitlets-data
 - [What you need](#what-you-need)
 - [First start](#first-start)
 - [Day to day](#day-to-day)
+- [Look after the accounts](#look-after-the-accounts)
 - [Update](#update)
 - [Back up](#back-up) and [restore](#restore)
 - [Use another proxy](#use-another-proxy)
@@ -117,6 +118,25 @@ shorten that. The sign-up form says the period, and nobody gets a warning later,
 comes back. [How long things are kept](architecture.md#how-long-things-are-kept) has the details.
 
 If you change the game, its licence asks you to offer your version to the people who play it: put its address in `SOURCE_URL`.
+
+## Look after the accounts
+
+When somebody complains about a name, or asks for their data and cannot sign in, this looks for an account and says whether it is there:
+
+```bash
+podman exec -it bitlets node packages/server/dist/admin/main.js find
+```
+
+Instead of `find` it can be `rename`, `hide`, `sign-out` or `delete`. It works while people play, and asks for everything it needs. To give someone
+their data the command is [a little different](privacy.md#the-tool).
+
+- **A name that breaks the rules:** `rename`. The owner can still sign in with it, reads that you changed it, and chooses another.
+- **Someone who asks for something about their account:** first [make sure that it is theirs](privacy.md#when-someone-asks-for-their-data).
+- **You were wrong about a name:** `rename` again and write the one it had. If the owner has not read it yet, it is as if nothing had happened.
+
+You cannot keep someone out for good. Whoever loses an account can create another or play as a guest, and the game does not keep addresses or
+anything else to recognise them. If somebody insists, `ALLOW_SIGNUP=false` closes the door to everybody new for a while. An address
+can only be blocked in the firewall, and other people may share it.
 
 ## Update
 

@@ -126,6 +126,13 @@ export class Rooms implements RoomHost {
     for (const s of sessions) for (const cut of this.cuts.get(s) ?? []) cut();
   }
 
+  /** The host has done something to an account from another program. Whoever has lost the session leaves, and whoever has another name shows it without leaving. */
+  refresh() {
+    const players = [...this.rooms.values()].flatMap((room) => [...room.players].map((p) => ({ room, p }))), open = new Set([...this.cuts.keys(), ...players.flatMap(({ p }) => p.session ?? [])]);
+    this.disconnect([...open].filter((s) => !this.accounts.hasSession(s)));
+    for (const { room, p } of players) { const name = p.account === null ? null : this.accounts.nameOf(p.account); if (name !== null && name !== p.bit.name) room.rename(p, name); }
+  }
+
   connect(ws: WebSocket, req: IncomingMessage, address: string, session: Session | null) {
     // First of all: an error without a listener would take the whole server down.
     ws.on('error', () => ws.terminate());

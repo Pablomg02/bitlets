@@ -4,12 +4,12 @@ import { h } from '../dom.ts';
 import { back, codeOf, date, field, form, newPasswordField, outcome, proof, row, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 import { saveFile } from './keep.ts';
-import { notice } from './notice.ts';
+import { newName, notice } from './notice.ts';
 
 export function home(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, p = a.session.profile!, waiting = !!p.nameChange && p.nameChange > Date.now(), said = outcome(a);
   return [
-    title(p.name), ...(said ? [said] : []), ...notice(a), h('p', { class: 'note' }, `${fill(y.since, { date: date(p.created) })} ${p.twoFactor ? y.guardedTwice : y.guarded}`),
+    title(p.name), ...(said ? [said] : []), ...notice(a), ...newName(a), h('p', { class: 'note' }, `${fill(y.since, { date: date(p.created) })} ${p.twoFactor ? y.guardedTwice : y.guarded}`),
     h('div', { class: 'rows' },
       row('rename', x.name, waiting ? fill(y.nameLater, { date: date(p.nameChange!) }) : '', y.change, () => a.go('rename'), waiting),
       row('password', x.password, '', y.change, () => a.go('password')),
