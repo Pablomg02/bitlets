@@ -97,7 +97,7 @@ ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no dis
 <p>The code of Bitlets is free. If you want your own rules, such as a different number of bits or no new accounts, anyone can run a server. The developer guide explains how.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'The island shipped with errors, and some of them came to life. They have tokens inside.', alt: 'Two leaks, two daemons, The Firewall and The Goose among the ruins, at sunset',
+      title: 'Bugs', lead: 'They are the errors of the island, they roam free and they have tokens inside.', alt: 'Two leaks, two daemons, The Firewall and The Goose among the ruins, at sunset',
       body: (p, to) => `
 ${p.bugs()}
 <p>Tokens drop to the ground when the bug is deleted, and whoever walks over them first keeps them. Even if you did the deleting.</p>

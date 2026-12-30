@@ -177,7 +177,7 @@ ${p.table(['Quieres cambiar', 'Archivo'], [
 <p>El código, los comentarios y los issues van en inglés. Lo demás está en ${p.doc('CONTRIBUTING.md', 'la guía para contribuir')}. Puedes usar herramientas de IA, si entiendes y has probado lo que envías.</p>
 <h2>Lo que no va a cambiar</h2>
 <ul class="plain">
-<li>Nada de cajas sorpresa ni de cosas que se compren con dinero real.</li><li>Las recompensas son distintas, nunca más fuertes.</li><li>Todos los cuerpos reciben los disparos igual. Las skins no dan ventaja.</li><li>El servidor decide el movimiento, el daño y los tokens.</li>
+<li>Nada de cajas sorpresa ni de cosas que se compren con dinero real.</li><li>Las recompensas permanentes son distintas, nunca más fuertes.</li><li>Todos los cuerpos reciben los disparos igual. Las skins no dan ventaja.</li><li>El servidor decide el movimiento, el daño y los tokens.</li>
 </ul>
 <h2>Un fallo de seguridad</h2>
 <p>No lo cuentes en un issue, que lo ve todo el mundo. ${p.advisory('Avísanos en privado')} y prueba solo en un servidor tuyo.</p>
