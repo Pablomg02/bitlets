@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
+import { ago } from '../src/i18n/index.ts';
 
 test('both languages use the same placeholders', () => {
   const holes = (s: string) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
@@ -12,4 +13,9 @@ test('both languages use the same placeholders', () => {
     }
   };
   walk(en, es, '');
+});
+
+test('says how long ago in the largest unit that fits', () => {
+  const at = (seconds: number) => ago(Date.now() - seconds * 1000);
+  assert.deepEqual([at(5), at(61), at(7300), at(86_500), at(9.5 * 86_400), at(-30)], ['now', '1 minute ago', '2 hours ago', 'yesterday', '9 days ago', 'now']);
 });

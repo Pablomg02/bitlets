@@ -4,7 +4,7 @@ import { api, type Profile, type ServerInfo } from '../net/api.ts';
 import { outlinePath } from '../render/models.ts';
 import type { Studio } from '../render/studio.ts';
 import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
-import { AccountForms } from './account.ts';
+import { AccountForms } from './account/index.ts';
 import { choice, faceOf, h, outline, plate, tokens } from './dom.ts';
 
 const DAY = 86_400_000;

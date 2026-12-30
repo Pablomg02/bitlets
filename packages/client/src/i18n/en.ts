@@ -12,11 +12,32 @@ export const en = {
   camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', sound: 'Sound', music: 'Music', soundLow: 'Low', soundMedium: 'Medium', soundHigh: 'High', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
   privacy: 'Privacy', source: 'Source code',
 
-  signIn: 'Sign in', signUp: 'Create account', signOut: 'Sign out', password: 'Password', passwordHelp: 'At least 8 characters', noEmail: 'No email needed.', haveAccount: 'I already have an account', noAccount: 'I have no account', forgot: 'I forgot my password',
-  recoverTitle: 'New password', recoveryCode: 'Recovery code', newPassword: 'New password', recoverDo: 'Change password',
-  recoveryTitle: 'Keep this code', recoveryText: 'It is the only way back in if you forget your password. We cannot show it again.', recoveryDone: 'I have it',
-  accountWhy: 'Keep your tokens, statistics and collection. As a guest you lose everything when you leave.', removeAccount: 'Delete account', removeText: 'Your tokens, statistics and collection are deleted for good. Type your password to confirm.', removed: 'Account deleted',
-  claimTitle: 'Keep your {n} tokens', since: 'Bit since {date}',
+  signIn: 'Sign in', signUp: 'Create account', password: 'Password', copy: 'Copy',
+  account: {
+    signOut: 'Sign out', noAccount: 'I have no account', haveAccount: 'I already have an account', forgot: 'I forgot my password',
+    why: 'Keep your tokens, statistics and collection. As a guest you lose everything when you leave. No email needed.', unused: 'An account nobody uses for 2 years is deleted.', claimTitle: 'Keep your {n} tokens',
+    passwordHelp: 'At least 10 characters', newPassword: 'New password', show: 'Show', hide: 'Hide',
+    appCode: 'Code from the app', backupCode: 'Backup code', backupCodes: 'Backup codes', useBackup: 'Use a backup code', useApp: 'Use the app',
+    secondTitle: 'One more step', secondText: 'Type the code your authenticator app shows right now.', secondBackup: 'Type one of the backup codes you saved. Each one works once.', backupSpent: 'You used up a backup code. Codes left: {n}.',
+    recoverTitle: 'Choose a new password', changePassword: 'Change password', wrongPassword: 'That is not your password. Try again.', wrongRecovery: 'The name and the recovery code do not match. Check them.',
+    recoveryTitle: 'Keep this code', recoveryText: 'It is the only way back in if you forget your password. We cannot show it again.', haveIt: 'I have it', recoveryFile: 'bitlets-recovery-code.txt', backupFile: 'bitlets-backup-codes.txt', fileTitle: '{what} for {name} on {server}',
+
+    since: 'Bit since {date}.', guarded: 'Protected by your password.', guardedTwice: 'Protected by your password and your phone.', change: 'Change', turnOn: 'Turn on', turnOff: 'Turn off', view: 'View', next: 'Continue', download: 'Download',
+    nameLater: 'You can change it again from {date}', renameTitle: 'Change your name', renameText: 'You can change it again after 30 days. Until then nobody else can take the old one.', newName: 'New name', renameDo: 'Change name', renamed: 'You are now {name}.',
+    passwordTitle: 'Change your password', closesOthers: 'Your other sessions will be closed.', passwordChanged: 'Password changed. Your other sessions are closed.',
+    recoveryCode: 'Recovery code', recoveryUse: 'Gets you back in if you forget your password', renew: 'Get another', renewTitle: 'Get another recovery code', renewText: 'The one you have now will stop working.', renewDo: 'Get code',
+    sessions: 'Open sessions', sessionsText: 'If there is one you do not recognise, close it and change your password.', sessionsOne: 'This is the only one.', sessionThis: 'The one you are using', sessionUsed: 'Used {ago}, open since {date}', sessionClose: 'Close', closeOthers: 'Close all the others', sessionClosed: 'Session closed.', othersClosed: 'The other sessions are closed.',
+    data: 'Your data', dataHelp: 'Everything we keep about you', dataFile: 'bitlets-my-data.json',
+    progress: 'Statistics and collection', startOver: 'Start over', progressTitle: 'Start my statistics over', progressText: 'Your statistics and your collection are deleted for good. You keep your saved tokens, your protected weapons, your name and your look.', progressDone: 'Your statistics and your collection start from zero.',
+    remove: 'Delete account', removeDo: 'Delete', removeText: 'Your tokens, statistics and collection are deleted for good.', removed: 'Account deleted.',
+
+    twoStep: 'Two-step verification', twoOff: 'Asks for a code from your phone as well as the password', twoOn: 'On. Backup codes left: {n}', offerText: 'We recommend it. As well as your password we ask for a code from your phone, so the password alone lets nobody in. You can also turn it on later from here.', notNow: 'Not now',
+    twoText: 'When you sign in we will also ask for a code that changes every 30 seconds. You need an authenticator app on your phone, such as Aegis or Google Authenticator.',
+    scanTitle: 'Scan this code', scanText: 'Scan it with your authenticator app and type the code the app gives you.', qr: 'QR code for your authenticator app', openApp: 'Open it in the app on this device', scanKey: 'If you cannot scan it, type this key into the app:',
+    backupTitle: 'Keep these codes', backupText: 'If you lose your phone, each one gets you in once. We cannot show them again.', haveThem: 'I have them', twoDone: 'Two-step verification is on. Your other sessions are closed.',
+    twoOnText: 'Signing in takes your password and a code from your phone. Backup codes left: {n}.', twoAgain: 'Change phone', twoAgainHelp: 'It also gives you new backup codes', twoAgainText: 'Your current phone and backup codes keep working until you finish. Then only the new ones do.',
+    twoStop: 'Sign in with just your password', twoStopText: 'Two-step verification will be turned off. Your backup codes will stop working and your other sessions will be closed.', twoStopped: 'Two-step verification is off. Your other sessions are closed.',
+  },
 
   mostUsed: 'Most used weapon', none: 'None yet', weaponsFound: 'Weapons found', skinsFound: 'Skins found', kills: 'Deletions', deaths: 'Times deleted', bugsKilled: 'Bugs', played: 'Time played', bestUpload: 'Best upload', uploads: 'Uploads', driven: 'Driven', collectionGuest: 'Create an account and every weapon and skin you hold stays here.',
   weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howFound: 'You discover a weapon the first time you hold it. Other bits carry the special skins.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
@@ -39,7 +60,7 @@ export const en = {
   },
   error: {
     version: 'There is a new version of the game. Reload the page.', full: 'The server is full. Try again in a moment.', no_room: 'That match no longer exists.', bad_join: 'The server did not understand us. Reload the page.', kicked: 'The server closed the connection.', elsewhere: 'You are playing in another tab.', offline: 'Cannot reach the server.',
-    bad_name: 'Use 3 to 16 letters, numbers, - or _.', bad_password: 'Use at least 8 characters.', name_taken: 'That name is taken.', wrong: 'The name and the password or code do not match.', slow_down: 'Too many tries. Wait a few minutes.', signup_closed: 'This server does not take new accounts.', rooms_closed: 'This server has no private matches.', rooms_full: 'Too many private matches are open. Try again in a minute.', playing: 'You are in a match. Leave it first.', signed_out: 'Your session has expired. Sign in again.',
+    bad_name: 'Use 3 to 16 letters, numbers, - or _.', bad_password: 'Use at least 10 characters, and not your name.', common_password: 'Too many people use that password. Choose another one.', name_taken: 'That name is taken.', wrong: 'The name and the password do not match.', need_code: 'This account has two-step verification. Type the code from the app too.', bad_code: 'That code is wrong or already used. Wait for the next one and type it.', ticket_expired: 'That took too long or had too many tries. Type your password again.', too_soon: 'You changed your name less than 30 days ago. Wait a little longer.', slow_down: 'Too many tries. Wait a few minutes.', signup_closed: 'This server does not take new accounts.', rooms_closed: 'This server has no private matches.', rooms_full: 'Too many private matches are open. Try again in a minute.', playing: 'You are in a match. Leave it first.', signed_out: 'Your session has ended. Sign in again.', server: 'Something broke on the server. Try again in a moment.',
   },
   noGraphics: 'Your browser cannot show 3D graphics', noGraphicsText: 'Try another browser, or turn on hardware acceleration.',
 
