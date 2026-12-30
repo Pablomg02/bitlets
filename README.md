@@ -10,8 +10,10 @@ wins: you join a running room, play for as long as you like and leave with whate
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.
 - Free software. Anyone can host their own server.
 
-> **Status:** early development, built in the open. There is nothing to play yet: the design is settled and the networked game
-> is being built.
+![Two bits meet next to a hardware machine](docs/images/match.jpg)
+
+> **Status:** early development. You can play online with accounts, bots and private matches. Challenges and touch controls are
+> still to come.
 
 ## Run it
 
@@ -30,8 +32,6 @@ npm run dev
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
 | `npm run check` | Type checks, tests and builds, before pushing |
-
-Until the server is merged, `npm run dev` only shows a placeholder page on port 5173 and `npm start` exits at once.
 
 ## Layout
 

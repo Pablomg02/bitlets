@@ -1,0 +1,129 @@
+import { ABILITIES, MACHINES, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { fill, itemInfo, itemName, number, t } from '../i18n/index.ts';
+import type { Match } from '../net/match.ts';
+import { PALETTE } from '../render/palette.ts';
+import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
+
+const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W), INK = PALETTE.ink;
+export interface HudActions { ability(i: 0 | 1): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
+
+/** Everything on screen during a match except the labels that follow characters. */
+export class Hud {
+  readonly root: HTMLElement;
+  /** The machine whose shop is open. */
+  shop: number | null = null;
+  private act: HudActions;
+  private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
+  private map = h('canvas', { width: MAP_W, height: MAP_H, class: 'minimap' }); private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.map, this.ranking);
+  private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
+  private status = h('span', null); private health = h('b', null); private charge = h('b', null); private battery = h('div', { class: 'meter battery', hidden: true }, this.charge);
+  private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: 'slot', type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
+  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onclick: () => this.act.patch(i) }));
+  private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
+  private store = plate({ class: 'shop', hidden: true });
+  private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
+
+  constructor(act: HudActions) {
+    this.act = act;
+    this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
+      h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.abilities.map((a) => a.button), this.slots),
+      h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store);
+  }
+
+  start() { this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.close(); this.keys.clear(); }
+  stop() { this.root.hidden = true; this.close(); }
+  close() { this.shop = null; this.store.hidden = true; this.side.hidden = false; this.keys.delete(this.store); }
+
+  say(text: string, seconds = 2.8) { this.toast.textContent = text; this.toastFor = seconds; }
+  notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
+    const words: Record<string, string | number> = { ...p }, x = t();
+    if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '');
+    if (typeof p.ability === 'string') words.ability = x.ability[p.ability as keyof typeof x.ability];
+    if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
+    if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
+    this.say(fill(x.notice[code], words), code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : 2.8);
+  }
+
+  /** Repaints an element only when what it shows has changed. */
+  private when(e: HTMLElement, key: string, paint: () => void) { if (this.keys.get(e) !== key) { this.keys.set(e, key); paint(); } }
+
+  hint(match: Match): { text: string; use: UseHint } | null {
+    const use = match.me?.use; if (!use || this.shop !== null) return null; const x = t();
+    switch (use.k) {
+      // Only once it has stopped: while riding it would cover the road.
+      case 'dismount': return match.me && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
+      case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
+      case 'machine': return { text: x.machine[getWorld().machines[use.machine]!.kind], use };
+      case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), use };
+      case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
+      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
+    }
+  }
+
+  /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
+  toggleShop(match: Match): boolean {
+    if (this.shop !== null) { this.close(); return true; }
+    const use = match.me?.use; if (use?.k !== 'machine') return false;
+    this.shop = use.machine; return true;
+  }
+  get stock(): readonly ItemId[] { return this.shop === null ? [] : MACHINES[getWorld().machines[this.shop]!.kind]; }
+
+  update(match: Match, map: HTMLCanvasElement | null, dt: number) {
+    this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
+    const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
+    const zone = zoneAt(bit.x, bit.y); if (zone !== this.lastZone) { this.lastZone = zone; if (zone !== 'sea') { this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; } }
+    if (this.shop !== null) { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
+    this.score(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
+    this.when(this.ranking, JSON.stringify([match.top, match.rank, me.tokens]), () => this.ranking.replaceChildren(...this.rows(match, me)));
+    this.minimap(match, map);
+  }
+
+  private score(me: Self, dt: number) {
+    const gained = me.tokens - this.lastTokens; this.lastTokens = me.tokens; if (gained > 0) { this.popped = (this.popFor > 0 ? this.popped : 0) + gained; this.popFor = 1.2; } this.popFor -= dt;
+    this.shown += Math.sign(me.tokens - this.shown) * Math.ceil(Math.abs(me.tokens - this.shown) * Math.min(1, dt * 18));
+    this.count.textContent = number(this.shown); this.gain.textContent = this.popFor > 0 ? `+${number(this.popped)}` : ''; this.coins.classList.toggle('pop', this.popFor > 1.05);
+  }
+  private vitals(me: Self, match: Match) {
+    const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
+    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[me.weapon], me.vest ? x.vest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
+    const cool = match.prediction?.cooldowns ?? me.cooldowns;
+    this.abilities.forEach(({ shade, text, button }, i) => {
+      const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
+      this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), h('br', null), x.ability[id]); button.title = x.abilityInfo[id]; });
+    });
+    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(...(p ? [bottle(p)] : []), String(i + 1)); b.classList.toggle('empty', !p); b.setAttribute('aria-label', p ? fill(x.usePatch, { name: x.patch[p] }) : x.emptySlot); }); });
+  }
+  private buttons(match: Match, me: Self) {
+    const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);
+    this.uploadButton.textContent = me.upload ? x.cancelUpload : x.upload; this.menuButton.textContent = x.menuKey; this.useButton.hidden = !hint; if (hint) this.useButton.textContent = hint.text;
+  }
+
+  private rows(match: Match, me: Self): HTMLElement[] {
+    const row = (n: number, name: string, amount: number, mine: boolean) => h('div', { class: mine ? 'mine' : '' }, h('span', null, `${n}. ${name}`), h('span', null, number(amount)));
+    const list = match.top.slice(0, 4).map(([id, name, amount], i) => row(i + 1, name, amount, id === match.id));
+    if (match.rank > 4) list.push(row(match.rank, match.people.get(match.id)?.name ?? '', me.tokens, true));
+    return list;
+  }
+
+  private shelves(me: Self) {
+    this.side.hidden = this.shop !== null; if (this.shop === null) return;
+    const kind: MachineId = getWorld().machines[this.shop]!.kind;
+    this.when(this.store, [kind, me.tokens, me.team + me.bombs, t().play].join(), () => {
+      this.store.hidden = false;
+      faceOf(this.store).replaceChildren(h('h2', null, t().machine[kind]), ...MACHINES[kind].map((id, i) => {
+        const price = priceOf(id, me.team + me.bombs)!;
+        return h('button', { class: 'item', type: 'button', disabled: me.tokens < price, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, itemInfo(id))), tokens(price));
+      }));
+    });
+  }
+
+  private minimap(match: Match, map: HTMLCanvasElement | null) {
+    const c = this.map.getContext('2d')!, k = MAP_W / WORLD_W; c.fillStyle = '#83c9e8'; c.fillRect(0, 0, MAP_W, MAP_H); if (map) c.drawImage(map, 0, 0, MAP_W, MAP_H);
+    const dot = (x: number, y: number, r: number, color: string) => { c.beginPath(); c.arc(x * k, y * k, r + 2, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fillStyle = color; c.fill(); };
+    for (const m of getWorld().machines) { c.fillStyle = INK; c.fillRect(m.x * k - 5, m.y * k - 6, 10, 12); c.fillStyle = m.kind === 'patches' ? '#ff8f7a' : '#7fa8f0'; c.fillRect(m.x * k - 3, m.y * k - 4, 6, 8); }
+    for (const b of match.scene.bits) if (b.ally) dot(b.x, b.y, 4, '#7ef0b0');
+    const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, '#ffcf4a');
+    const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, '#ff4b3e');
+  }
+}

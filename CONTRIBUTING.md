@@ -1,6 +1,6 @@
 # Contributing
 
-Bitlets is being built in the open and there is no playable game yet, so things move quickly and some issues wait for others.
+Bitlets is being built in the open. The game is playable but young, so things move quickly and some issues wait for others.
 
 ## Find something to do
 
@@ -33,8 +33,7 @@ decides what is merged.
 ## Language
 
 Code, comments, commits, issues and docs are in English. The game itself ships in English and Spanish: every string a player
-reads goes through `packages/client/src/i18n`, never inline. That folder arrives with the networked client. The server sends message
-codes, not sentences.
+reads goes through `packages/client/src/i18n`, never inline. The server sends message codes, not sentences.
 
 ## Rules of the game
 

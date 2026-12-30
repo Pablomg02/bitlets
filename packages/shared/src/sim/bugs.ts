@@ -1,0 +1,80 @@
+import { BUGS, type BugId } from '../content.ts';
+import { TAU, angleTo, clamp, lerp } from '../math.ts';
+import { decayPush, slide } from '../movement.ts';
+import { WORLD_H, WORLD_W } from '../world.ts';
+import type { Sim } from './sim.ts';
+import type { Bug } from './types.ts';
+import { steer } from './bots.ts';
+
+const SLAM_RADIUS = 150, SLAM_WARNING = 0.9;
+
+export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
+  kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
+  hp: BUGS[type].hp, gone: false, respawn: 0, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null,
+});
+
+export function updateBug(sim: Sim, bug: Bug, dt: number) {
+  const spec = BUGS[bug.type], { rng } = sim;
+  if (bug.gone) {
+    if ((bug.respawn -= dt) > 0) return;
+    // Never appear in front of a person.
+    if (sim.bitsNear(bug.homeX, bug.homeY, 900).some((b) => !b.bot)) { bug.respawn = 5; return; }
+    Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
+    return;
+  }
+  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt;
+  if (bug.wait <= 0) { bug.wait = rng.range(0.25, 0.45); decide(sim, bug); }
+
+  const t = bug.target;
+  let speed = 0, dir = bug.a;
+  if (bug.windup > 0) {
+    if ((bug.windup -= dt) <= 0) strike(sim, bug);
+  } else if (t) {
+    const d = Math.hypot(t.x - bug.x, t.y - bug.y);
+    dir = Math.atan2(t.y - bug.y, t.x - bug.x);
+    if (d >= (bug.type === 'firewall' ? 120 : bug.r + t.r + 10)) speed = spec.speed;
+    else if (bug.recover <= 0) {
+      bug.windup = bug.type === 'firewall' ? SLAM_WARNING : 0.28;
+      if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a' });
+    }
+  } else if (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) > 40) {
+    dir = Math.atan2(bug.goalY - bug.y, bug.goalX - bug.x); speed = spec.speed * 0.37;
+  }
+  bug.a += angleTo(bug.a, dir) * Math.min(1, dt * 7);
+  if (speed) { const s = steer(sim, bug, bug.a, 1); bug.vx = lerp(bug.vx, Math.cos(s) * speed, dt * 7); bug.vy = lerp(bug.vy, Math.sin(s) * speed, dt * 7); }
+  else { const k = 1 - Math.min(1, dt * 9); bug.vx *= k; bug.vy *= k; }
+  if (bug.pull && (bug.pull.left -= dt) > 0 && Math.hypot(bug.pull.by.x - bug.x, bug.pull.by.y - bug.y) > 60) { sim.reel(bug, dt); return; }
+  bug.pull = null;
+  slide(sim.world, bug, bug.vx + bug.kx, bug.vy + bug.ky, Math.min(bug.r, 34), dt); decayPush(bug, dt);
+}
+
+function decide(sim: Sim, bug: Bug) {
+  const spec = BUGS[bug.type], { rng } = sim, goose = bug.type === 'goose';
+  const strayed = Math.hypot(bug.x - bug.homeX, bug.y - bug.homeY) > spec.leash, t = bug.target;
+  if (t && (t.gone || t.cloak > 0 || Math.hypot(t.x - bug.x, t.y - bug.y) > spec.sight * 2.2 || (strayed && bug.chase <= 0))) bug.target = null;
+  if (!bug.target && !strayed && bug.rest <= 0) {
+    let d = spec.sight * (sim.night && bug.type === 'daemon' ? 1.5 : 1);
+    for (const b of sim.bitsNear(bug.x, bug.y, d)) if (b.cloak <= 0 && b.shield <= 0) { const q = Math.hypot(b.x - bug.x, b.y - bug.y); if (q < d) { d = q; bug.target = b; } }
+    if (bug.target) bug.chase = goose ? 9 : 5;
+  }
+  // The Goose gives up now and then, so there is always a way out.
+  if (goose && bug.target && bug.chase <= 0) { bug.target = null; bug.rest = 6; }
+  if (!bug.target && (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) < 40 || rng.chance(0.05))) {
+    const reach = goose ? 2600 : 260, cx = goose ? bug.x : bug.homeX, cy = goose ? bug.y : bug.homeY;
+    bug.goalX = clamp(cx + rng.range(-reach, reach), 80, WORLD_W - 80); bug.goalY = clamp(cy + rng.range(-reach, reach), 80, WORLD_H - 80);
+    if (goose) { bug.homeX = bug.goalX; bug.homeY = bug.goalY; }
+  }
+}
+
+function strike(sim: Sim, bug: Bug) {
+  const spec = BUGS[bug.type];
+  if (bug.type === 'firewall') {
+    sim.emit(bug.x, bug.y, { k: 'ring', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ffffff', wide: 1 });
+    for (const b of sim.bitsNear(bug.x, bug.y, SLAM_RADIUS)) { const dx = b.x - bug.x, dy = b.y - bug.y, d = Math.hypot(dx, dy) || 1; sim.hurt(b, spec.damage, bug); b.kx += (dx / d) * 520; b.ky += (dy / d) * 520; }
+    bug.recover = 1.4;
+    return;
+  }
+  bug.recover = 0.7;
+  const t = bug.target;
+  if (t && Math.hypot(t.x - bug.x, t.y - bug.y) < bug.r + t.r + 26) { sim.hurt(t, spec.damage, bug); t.kx += Math.cos(bug.a) * 240; t.ky += Math.sin(bug.a) * 240; }
+}

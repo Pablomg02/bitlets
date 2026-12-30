@@ -1,0 +1,198 @@
+import type { WebSocket } from 'ws';
+import {
+  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, TICK_RATE, clamp,
+  type Bit, type ClientMessage, type InputTick, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin,
+} from '@bitlets/shared';
+import type { Ending } from '../storage/accounts.ts';
+import { newToken } from '../storage/passwords.ts';
+import type { Telemetry } from '../telemetry/telemetry.ts';
+
+const TICKS_PER_SNAPSHOT = TICK_RATE / SNAPSHOT_RATE;
+/** Inputs waiting to be applied. More than this means a stalled or cheating client: the oldest are skipped. */
+const MAX_QUEUE = 12;
+const SPARE_INPUTS = 1;
+const SPECTATE_SECONDS = 90;
+/** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
+const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
+
+export interface Player {
+  ws: WebSocket | null; bit: Bit; account: number | null; address: string;
+  queue: InputTick[]; seq: number; ack: number; last: InputTick;
+  /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
+  slack: number;
+  known: Set<number>; resume: string; awaySince: number | null; endedAt: number | null;
+  /** The end of a life that nobody was connected to see. */
+  unseen: Extract<ServerMessage, { t: 'end' }> | null;
+  /** Everything the account had held before, to announce discoveries. */
+  collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
+}
+
+/** What a room needs from the rest of the server. */
+export interface RoomHost {
+  /** Saves a finished life and returns what to tell the player. */
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string };
+  /** Takes tokens from the account. False when it cannot pay. */
+  bring(player: Player, tokens: number): boolean;
+}
+
+export class Room {
+  readonly code: string;
+  readonly isPrivate: boolean;
+  /** Where the request for a private room came from. */
+  readonly owner: string;
+  readonly sim: Sim;
+  readonly players = new Set<Player>();
+  emptySince: number;
+  private host: RoomHost;
+  private size: number;
+  private ticks = 0;
+
+  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null) {
+    this.code = code; this.isPrivate = isPrivate; this.owner = owner; this.size = size; this.host = host; this.emptySince = Date.now();
+    const t = isPrivate ? null : telemetry;
+    this.sim = new Sim({
+      seed,
+      events: {
+        notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
+        deleted: (b, by, lost) => {
+          t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0);
+          const pl = this.playerOf(b);
+          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by?.kind === 'bug' ? { bug: by.bug } : by ? { vest: 1 } : undefined);
+        },
+        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
+        shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n) => t?.flow(s, n), sample: (b, z) => t?.sample(b, z),
+      },
+    });
+    this.sim.fillWithBots(size, true);
+  }
+
+  get full() { return this.players.size >= this.size; }
+  private playerOf(b: Bit) { if (b.bot) return null; for (const p of this.players) if (p.bit === b) return p; return null; }
+  send(p: Player, m: ServerMessage) { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(m)); }
+
+  /* ---------- Players ---------- */
+  join(ws: WebSocket, who: { account: number | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
+    this.makeSpace();
+    const bit = this.sim.spawn(spawn);
+    const p: Player = { ws, bit, account: who.account, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
+    this.players.add(p);
+    this.welcome(p); this.discover(p);
+    return p;
+  }
+
+  /** Puts a returning player back in the same bit. */
+  attach(p: Player, ws: WebSocket) {
+    if (p.ws && p.ws !== ws) { this.send(p, { t: 'error', code: 'elsewhere' }); p.ws.close(4001); }
+    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, known: new Set(), resume: newToken() });
+    this.welcome(p);
+  }
+  private welcome(p: Player) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume }); }
+
+  /** A dropped connection leaves the bit standing, and vulnerable, for a while. */
+  detach(p: Player, ws: WebSocket) {
+    if (p.ws !== ws) return;
+    p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = [0, 0, p.last[2], 0];
+    if (p.bit.gone) this.drop(p);
+  }
+
+  private drop(p: Player) {
+    this.sim.forfeit(p.bit);
+    this.players.delete(p); this.sim.remove(p.bit); this.sim.fillWithBots(this.size);
+    if (!this.players.size) this.emptySince = Date.now();
+  }
+
+  /** Makes room by removing the bot nobody will miss: one that is waiting to come back, or the furthest from every person. */
+  private makeSpace() {
+    if (this.sim.bits.length < this.size) return;
+    const people = [...this.players].map((p) => p.bit), lonely = (b: Bit) => (b.gone ? 1e9 : Math.min(1e8, ...people.map((o) => Math.hypot(o.x - b.x, o.y - b.y))));
+    const bot = this.sim.bits.filter((b) => b.bot && !b.boss).sort((a, b) => lonely(b) - lonely(a))[0];
+    if (bot) this.sim.remove(bot);
+  }
+
+  receive(p: Player, m: ClientMessage) {
+    const { sim } = this, b = p.bit;
+    switch (m.t) {
+      case 'in': {
+        if (!Array.isArray(m.q) || m.q.length > MAX_QUEUE || !Number.isSafeInteger(m.s) || m.s <= p.seq) return;
+        const ok = m.q.every((i) => Array.isArray(i) && i.length === 4 && i.every(Number.isFinite)); if (!ok) return;
+        p.seq = m.s; p.queue.push(...m.q);
+        if (p.queue.length > MAX_QUEUE) p.queue.splice(0, p.queue.length - MAX_QUEUE);
+        return;
+      }
+      case 'use': sim.use(b); return;
+      case 'buy': if (typeof m.item === 'string') sim.buy(b, m.item); return;
+      case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i); return;
+      case 'upload': sim.toggleUpload(b); return;
+      case 'leave': this.drop(p); return;
+      case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;
+    }
+  }
+
+  /** Back on the island after being deleted. The caller has checked the weapon, the abilities and the tokens. */
+  again(p: Player, spawn: SpawnOptions) {
+    const b = p.bit; if (!b.gone) return;
+    b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
+    this.sim.place(b, spawn.tokens ?? 0);
+    p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
+  }
+
+  private discover(p: Player) {
+    const { id, skin } = p.bit.weapon, item = `${id}:${skin}`;
+    if (p.collection.has(item)) return;
+    p.collection.add(item); p.discovered.push({ weapon: id, skin });
+    this.send(p, { t: 'notice', code: 'discovered', p: { weapon: id, skin } });
+  }
+
+  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by']) {
+    const { life } = p.bit, best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
+    const summary: MatchSummary = {
+      seconds: life.seconds, kills: life.kills, bugs: Object.values(life.bugs).reduce((n, v) => n + v, 0), tokens, lost, brought: life.brought, sold: life.sold,
+      bestWeapon: best && best[1].kills ? (best[0] as WeaponId) : null, discovered: p.discovered,
+    };
+    p.endedAt = Date.now();
+    const end = { t: 'end' as const, how, ...(by ? { by } : {}), summary, ...this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate) };
+    if (p.ws) this.send(p, end); else p.unseen = end;
+  }
+
+  /* ---------- Time ---------- */
+  tick() {
+    for (const p of this.players) {
+      const b = p.bit, i = p.queue.shift() ?? repeat(p.last);
+      p.slack = Math.min(p.slack, p.queue.length);
+      // After a hiccup the inputs arrive in a lump and would stay late for ever: skip the ones that are never needed.
+      if (this.ticks % TICK_RATE === 0) { if (p.slack > SPARE_INPUTS) p.queue.splice(0, p.slack - SPARE_INPUTS); p.slack = p.queue.length; }
+      p.last = i; p.ack = p.seq - p.queue.length;
+      b.mx = clamp(i[0], -100, 100) / 100; b.my = clamp(i[1], -100, 100) / 100; b.a = b.ride && b.ride.driver === b ? b.ride.a : i[2] / 100; b.firing = (i[3] & PRESS.fire) !== 0;
+      if (i[3] & PRESS.first) this.sim.ability(b, 0);
+      if (i[3] & PRESS.second) this.sim.ability(b, 1);
+    }
+    this.sim.step(1 / TICK_RATE);
+    if (++this.ticks % TICKS_PER_SNAPSHOT === 0) this.broadcast();
+  }
+
+  private broadcast() {
+    const now = Date.now();
+    for (const p of this.players) {
+      const away = p.awaySince !== null && now - p.awaySince > RESUME_SECONDS * 1000, idle = p.endedAt !== null && now - p.endedAt > SPECTATE_SECONDS * 1000;
+      if (away) this.drop(p);
+      else if (idle) { p.ws?.close(4002); this.drop(p); }
+    }
+    if (!this.players.size) { this.sim.fx = []; return; }
+    const lens = new Lens(this.sim), withTop = this.ticks % (TICK_RATE / 2) === 0;
+    for (const p of this.players) {
+      if (!p.ws) continue;
+      // A connection that cannot keep up skips snapshots instead of piling them up.
+      if (p.ws.bufferedAmount > 256 * 1024) continue;
+      this.send(p, lens.snapshot(p.bit, p.bit, this.ticks, p.ack, p.known, withTop));
+    }
+  }
+
+  /** The server is closing: nobody loses what they were carrying. */
+  close() {
+    for (const p of this.players) {
+      if (!p.bit.gone) this.host.finish(p, 'uploaded', Math.floor(p.bit.tokens), !this.isPrivate);
+      p.ws?.close(1012);
+    }
+    this.players.clear();
+  }
+}
