@@ -34,10 +34,14 @@ figure>img[src*="shapes"]{border-radius:0}
 .tip{filter:drop-shadow(0 4px 0 rgba(43,35,80,.28));margin:6px 0}.tip p{padding:20px 26px 22px;background:linear-gradient(104deg,#ffeab8 0 63%,#ffe09a 63.2%);clip-path:polygon(4px 8px,46% 0,calc(100% - 4px) 6px,100% calc(100% - 9px),58% 100%,0 calc(100% - 5px))}
 .tk{white-space:nowrap;font-weight:700}.coin{width:1.02em;height:1.02em;vertical-align:-.16em;margin-right:.24em}
 
+.text code{font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--cream);border-radius:5px;padding:.14em .36em;overflow-wrap:anywhere}
+.text pre{margin:0;background:var(--ink);color:#fff;border-radius:14px;padding:18px 22px;font-size:16.5px;line-height:1.65}.text pre code{background:none;padding:0;overflow-wrap:normal;white-space:pre}
+.paths{display:grid;gap:12px}.paths div{padding-bottom:12px;border-bottom:2px solid var(--line)}.paths dt{font-weight:600}
+
 /* Tables */
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:17px;line-height:1.4}
 th,td{text-align:left;padding:11px 14px 11px 0;border-bottom:2px solid var(--line);vertical-align:middle}thead th{font-size:15.5px;font-weight:700;border-bottom-color:var(--ink);white-space:nowrap}tbody th{font-weight:700}
-.wide{min-width:640px}.wide td{white-space:nowrap}.gun{display:flex;align-items:center;gap:10px;white-space:nowrap}.gun img{width:74px}
+.loose td,.loose th{vertical-align:top}.loose th code{white-space:nowrap}.wide{min-width:640px}.wide td{white-space:nowrap}.gun{display:flex;align-items:center;gap:10px;white-space:nowrap}.gun img{width:74px}
 
 /* Steps, cards, lists */
 .steps{list-style:none;padding:0;display:grid;gap:22px;counter-reset:s}.steps li{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:8px 24px;align-items:center;counter-increment:s}.steps img{width:100%;aspect-ratio:8/5;object-fit:cover;clip-path:polygon(1% 3%,52% 0,99% 2%,100% 96%,48% 100%,0 98%)}.steps h3{margin:0 0 6px;font-size:24px}.steps h3::before{content:counter(s) ". ";color:var(--red)}

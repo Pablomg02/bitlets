@@ -9,9 +9,6 @@ export const GROUPS = [
 ] as const;
 export type GroupId = (typeof GROUPS)[number]['id'];
 export type ChapterId = (typeof GROUPS)[number]['chapters'][number];
-export const CHAPTERS = GROUPS.flatMap((g) => g.chapters.map((id) => ({ id: id as ChapterId, group: g.id as GroupId })));
-/** Address of a chapter inside the guide. */
-export const slug = (id: ChapterId) => (id === 'start' ? '' : id);
 /** Picture at the top of each chapter. */
 export const COVER: Record<ChapterId, string> = { start: 'start', screen: 'screen', account: 'account', friends: 'friends', bugs: 'bugs', tokens: 'tokens', machines: 'machines', upload: 'upload', weapons: 'weapons', abilities: 'abilities', fights: 'fights', pacts: 'pacts', island: '', vehicles: 'vehicles', collection: 'collection' };
 

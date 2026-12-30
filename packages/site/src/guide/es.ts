@@ -77,7 +77,7 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>Tu cuenta y tus tokens son del servidor en el que juegas. Si mañana entras en el de otra persona, allí empiezas de cero.</p>
 <h2>Si se corta la conexión</h2>
 <p>Tu bit se queda en la isla ${p.RESUME_SECONDS} segundos, quieto y sin defenderse. Si vuelves antes, sigues donde estabas. Si no, lo pierdes todo, así que desconectarse no sirve para escapar de una pelea.</p>
-<p>Si es el servidor el que se apaga y tienes cuenta, no pierdes nada: lo que llevabas va directo a ella.</p>
+<p>Si es el servidor el que se apaga, no pierdes nada: lo que llevabas va directo a tu cuenta. Si juegas como invitado, tienes ${p.CLAIM_MINUTES} minutos desde que vuelva para crear una y quedártelo.</p>
 <p>Lo siguiente que querrás saber es ${to('tokens', 'qué hacer con los tokens guardados')}.</p>`,
     },
     friends: {

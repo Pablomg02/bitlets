@@ -1,5 +1,9 @@
-import { partsFor } from './parts.ts';
-import { CHAPTERS, COVER, GROUPS, slug, type ChapterId, type GuideTexts } from './guide/index.ts';
+import { partsFor, type Parts } from './parts.ts';
+import { COVER as DEVELOPER_COVER, GROUPS as DEVELOPER_GROUPS } from './developers/index.ts';
+import { en as enDevelopers } from './developers/en.ts';
+import { es as esDevelopers } from './developers/es.ts';
+import { developerParts } from './developers/parts.ts';
+import { COVER, GROUPS, type GuideTexts } from './guide/index.ts';
 import { en } from './guide/en.ts';
 import { es } from './guide/es.ts';
 import { en as enLanding } from './landing/en.ts';
@@ -11,6 +15,20 @@ import { LANGUAGES, ORIGIN, PLAY, REPOSITORY, folder, relative, type Language } 
 export const TEXTS: Record<Language, GuideTexts> = { en, es };
 /** Style sheets, each one built on top of `base.css`. */
 export const STYLES = ['styles.css', 'landing.css'] as const;
+export const DEVELOPERS = { en: enDevelopers, es: esDevelopers };
+type To = (id: string, text: string) => string;
+interface BookChapter { title: string; lead: string; alt: string; body(p: Parts, to: To, other: To): string }
+/** A guide: a menu of chapters, the first of which is its front page. `colour` is one of the four at the top of styles.css. */
+interface Book { id: 'guide' | 'developers'; groups: readonly { id: string; colour: string; chapters: readonly string[] }[]; cover: Record<string, string>; title(l: Language): string; group(l: Language, id: string): string; chapter(l: Language, id: string): BookChapter }
+export const BOOKS: Record<Book['id'], Book> = {
+  guide: { id: 'guide', groups: GROUPS.map((g) => ({ ...g, colour: g.id })), cover: COVER, title: (l) => TEXTS[l].site.title, group: (l, id) => TEXTS[l].groups[id as never], chapter: (l, id) => TEXTS[l].chapters[id as never] },
+  developers: {
+    id: 'developers', groups: DEVELOPER_GROUPS, cover: DEVELOPER_COVER, title: (l) => DEVELOPERS[l].title, group: (l, id) => DEVELOPERS[l].groups[id as never],
+    chapter: (l, id) => { const c: (typeof DEVELOPERS)['en']['chapters']['start'] = DEVELOPERS[l].chapters[id as never]; return { ...c, body: (p, to, other) => c.body({ ...p, ...developerParts(p, DEVELOPERS[l]) }, to, other) }; },
+  },
+};
+/** Address of a chapter inside its guide. */
+const slug = (id: string) => (id === 'start' ? '' : id);
 const LANDINGS = { en: enLanding, es: esLanding };
 export interface Page { path: string; html: string }
 const plain = (html: string) => html.replace(/<[^>]+>/g, '');
@@ -18,7 +36,7 @@ const anchor = (title: string) => plain(title).normalize('NFD').replace(/[\u0300
 const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 export function pages(viewer = false): Page[] {
-  return LANGUAGES.flatMap((l) => [landing(l, viewer), ...CHAPTERS.map((_, i) => chapter(l, i, viewer))]);
+  return LANGUAGES.flatMap((l) => [landing(l, viewer), ...Object.values(BOOKS).flatMap((book) => book.groups.flatMap((g) => g.chapters).map((_, i) => chapter(l, book, i, viewer)))]);
 }
 
 /** Everything a page says about itself. `same` gives the folder of the same page in another language, and `picture` is relative to `assets`. */
@@ -33,37 +51,37 @@ function head(l: Language, path: string, title: string, description: string, pic
 
 function landing(l: Language, viewer: boolean): Page {
   const { site, words } = TEXTS[l], path = folder(l), other = LANGUAGES.find((q) => q !== l)!, asset = (name: string) => relative(path, 'assets') + name, link = (to: string) => relative(path, to) + (viewer ? 'index.html' : '');
-  const p = partsFor(l, words, (name) => asset(`guide/${name}.webp`)), x = LANDINGS[l](p), guide = link(folder(l, 'guide')), source = `<a href="${REPOSITORY}">GitHub</a>`, play = `<a class="play" href="${PLAY}">${site.play}</a>`;
+  const p = partsFor(l, words, (name) => asset(`guide/${name}.webp`)), x = LANDINGS[l](p), guide = `<a href="${link(folder(l, 'guide'))}">${site.guide}</a>`, developers = `<a href="${link(folder(l, 'developers'))}">${site.developers}</a>`, source = `<a href="${REPOSITORY}">GitHub</a>`, play = `<a class="play" href="${PLAY}">${site.play}</a>`;
   return { path, html: `${head(l, path, x.title, x.description, 'landing/d0.webp', (q) => folder(q), 'landing.css')}
 <link rel="preload" as="image" href="${asset('landing/d0.webp')}" media="(min-width:861px)"><link rel="preload" as="image" href="${asset('landing/m0.webp')}" media="(max-width:860px)"><script type="module" src="${asset('landing/page.js')}"></script></head><body>
 <a class="skip" href="#story">${site.skip}</a>
 <div id="back" aria-hidden="true" data-pictures="${asset('landing/')}" data-play="${attribute(x.play)}" data-pause="${attribute(x.pause)}"><canvas></canvas><picture><source media="(max-width:860px)" srcset="${asset('landing/m0.webp')}"><img class="on" src="${asset('landing/d0.webp')}" alt="" fetchpriority="high"></picture></div>
-<header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">Bitlets</a><a href="${guide}">${site.guide}</a>${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
+<header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">Bitlets</a>${guide}${developers}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
 <main><section id="top"><div><h1>Bitlets</h1><p>${x.line}</p>${play}<small><span>${x.free}</span><span>${x.keyboard}</span></small></div></section>
-${sections(x, p, { source: REPOSITORY, docs: `${REPOSITORY}/blob/main/docs/architecture.md` })}</main>
-<footer><p class="brand">Bitlets</p>${play}<nav aria-label="${site.guide}, GitHub"><a href="${guide}">${site.guide}</a>${source}</nav><small>${site.licence}</small></footer>
+${sections(x, p, { source: REPOSITORY, docs: link(folder(l, 'developers')) })}</main>
+<footer><p class="brand">Bitlets</p>${play}<nav aria-label="${site.guide}, ${site.developers}, GitHub">${guide}${developers}${source}</nav><small>${site.licence}</small></footer>
 <button id="motion" type="button" hidden><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg><svg class="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1l14 9-14 9z"/></svg></button>
 </body></html>` };
 }
 
-function chapter(l: Language, index: number, viewer: boolean): Page {
-  const texts = TEXTS[l], { site } = texts, { id, group } = CHAPTERS[index]!, path = folder(l, 'guide', slug(id)), c = texts.chapters[id], other = LANGUAGES.find((q) => q !== l)!;
-  const link = (to: string) => relative(path, to) + (viewer ? 'index.html' : ''), asset = (name: string) => relative(path, 'assets') + name, to = (q: ChapterId) => link(folder(l, 'guide', slug(q)));
+function chapter(l: Language, book: Book, index: number, viewer: boolean): Page {
+  const texts = TEXTS[l], { site } = texts, all = book.groups.flatMap((g) => g.chapters.map((q) => ({ id: q, colour: g.colour }))), { id, colour } = all[index]!, path = folder(l, book.id, slug(id)), c = book.chapter(l, id), other = LANGUAGES.find((q) => q !== l)!;
+  const link = (to: string) => relative(path, to) + (viewer ? 'index.html' : ''), asset = (name: string) => relative(path, 'assets') + name, to = (q: string) => link(folder(l, book.id, slug(q))), front = (b: Book['id']) => link(folder(l, b));
   const p = partsFor(l, texts.words, (name) => asset(`guide/${name}.webp`));
   const headings: [string, string][] = [];
-  const body = c.body(p, (q, text) => `<a href="${to(q)}">${text}</a>`).trim().replace(/<h2>(.*?)<\/h2>/g, (_, title: string) => { const a = anchor(title); headings.push([a, plain(title)]); return `<h2 id="${a}">${title}</h2>`; });
-  const before = CHAPTERS[index - 1], after = CHAPTERS[index + 1], cover = COVER[id], title = id === 'start' ? site.title : `${c.title} · ${site.title}`;
+  const body = c.body(p, (q, text) => `<a href="${to(q)}">${text}</a>`, (q, text) => `<a href="${link(folder(l, 'guide', slug(q)))}">${text}</a>`).trim().replace(/<h2>(.*?)<\/h2>/g, (_, title: string) => { const a = anchor(title); headings.push([a, plain(title)]); return `<h2 id="${a}">${title}</h2>`; });
+  const before = all[index - 1], after = all[index + 1], cover = book.cover[id]!, title = id === 'start' ? book.title(l) : `${c.title} · ${book.title(l)}`;
   const picture = () => { const [w, h] = sizeOf(cover); return `<img src="${asset(`guide/${cover}.webp`)}" width="${w}" height="${h}" alt="${attribute(c.alt)}" fetchpriority="high">`; };
-  const menu = GROUPS.map((g) => `<div><h2>${texts.groups[g.id]}</h2><ul>${g.chapters.map((q) => `<li><a href="${to(q)}"${q === id ? ' aria-current="page"' : ''}>${texts.chapters[q].title}</a></li>`).join('')}</ul></div>`).join('');
-  const step = (q: typeof before, cls: string, label: string) => (q ? `<a class="${cls}" href="${to(q.id)}" style="--c:var(--${q.group})"><span>${label}</span><b>${texts.chapters[q.id].title}</b></a>` : '');
-  return { path, html: `${head(l, path, title, c.lead, cover ? `guide/${cover}.webp` : null, (q) => folder(q, 'guide', slug(id)), 'styles.css')}</head><body>
+  const menu = book.groups.map((g) => `<div><h2>${book.group(l, g.id)}</h2><ul>${g.chapters.map((q) => `<li><a href="${to(q)}"${q === id ? ' aria-current="page"' : ''}>${book.chapter(l, q).title}</a></li>`).join('')}</ul></div>`).join('');
+  const step = (q: typeof before, cls: string, label: string) => (q ? `<a class="${cls}" href="${to(q.id)}" style="--c:var(--${q.colour})"><span>${label}</span><b>${book.chapter(l, q.id).title}</b></a>` : '');
+  return { path, html: `${head(l, path, title, c.lead, cover ? `guide/${cover}.webp` : null, (q) => folder(q, book.id, slug(id)), 'styles.css')}</head><body>
 <a class="skip" href="#text">${site.skip}</a>
-<header class="top"><a class="brand" href="${link(folder(l))}">Bitlets</a><a class="hide" href="${to('start')}" aria-current="true">${site.guide}</a><a class="hide" href="${REPOSITORY}">GitHub</a><a class="lang" lang="${other}" hreflang="${other}" href="${link(folder(other, 'guide', slug(id)))}">${site.otherLanguage}</a><a class="play" href="${PLAY}">${site.play}</a></header>
+<header class="top"><a class="brand" href="${link(folder(l))}">Bitlets</a>${(['guide', 'developers'] as const).map((b) => `<a class="hide" href="${front(b)}"${b === book.id ? ' aria-current="true"' : ''}>${b === 'guide' ? site.guide : site.developers}</a>`).join('')}<a class="hide" href="${REPOSITORY}">GitHub</a><a class="lang" lang="${other}" hreflang="${other}" href="${link(folder(other, book.id, slug(id)))}">${site.otherLanguage}</a><a class="play" href="${PLAY}">${site.play}</a></header>
 <div class="frame"><details class="side" open><summary>${site.menu}: <span>${c.title}</span></summary><nav aria-label="${site.chapters}">${menu}</nav></details>
-<main style="--c:var(--${group})"><article><div class="head${cover ? '' : ' bare'}"><h1>${c.title}</h1><p>${c.lead}</p>${cover ? picture() : ''}</div>
+<main style="--c:var(--${colour})"><article><div class="head${cover ? '' : ' bare'}"><h1>${c.title}</h1><p>${c.lead}</p>${cover ? picture() : ''}</div>
 <div class="cols"><div class="text" id="text">${body}<nav class="pager" aria-label="${site.previous} / ${site.next}">${step(before, 'from', site.previous)}${step(after, 'to', site.next)}</nav></div>
 ${headings.length > 1 ? `<nav class="toc" aria-label="${site.onThisPage}"><b>${site.onThisPage}</b><ul>${headings.map(([a, h]) => `<li><a href="#${a}">${h}</a></li>`).join('')}</ul></nav>` : ''}</div></article></main></div>
-<footer><p>${site.licence}</p><a href="${REPOSITORY}">GitHub</a><a href="${PLAY}">${site.play}</a></footer>
+<footer><p>${site.licence}</p><a href="${front('guide')}">${site.guide}</a><a href="${front('developers')}">${site.developers}</a><a href="${REPOSITORY}">GitHub</a><a href="${PLAY}">${site.play}</a></footer>
 <script>{const d=document.querySelector('.side'),m=matchMedia('(max-width:900px)'),f=()=>{d.open=!m.matches};f();m.addEventListener('change',f);d.querySelector('summary').addEventListener('click',(e)=>{if(!m.matches)e.preventDefault()})}</script>
 </body></html>` };
 }
