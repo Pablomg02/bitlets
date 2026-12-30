@@ -8,7 +8,7 @@ import type { Reward, TimedId } from './challenges.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 8;
+export const PROTOCOL = 7;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
