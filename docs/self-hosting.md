@@ -221,6 +221,8 @@ Your proxy has to send everything to `http://127.0.0.1:8080` and:
 The game believes those headers because `bitlets.container` says `TRUST_PROXY=true`. If you ever publish it without a proxy, set it to
 `false`.
 
+It does not have to compress: the files of the game already are.
+
 Look at what your proxy logs, too: most of them write down the address of everyone who visits.
 
 ## When something goes wrong

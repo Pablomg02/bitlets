@@ -27,6 +27,7 @@
 # Caddy gets the certificate, renews it and sends visitors from HTTP to HTTPS. It also forwards WebSockets, keeps the Host header
 # and tells the game the address of each player, replacing whatever the player claims.
 {$DOMAIN} {
+	# The files of the game arrive compressed and pass as they are. This is for the rest, such as the ranking.
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8080
 }

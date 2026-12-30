@@ -1,6 +1,8 @@
 import type { Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; players: number; /** Days without use after which an account is deleted. */ inactiveDays: number }
+/** What to call this server, if whoever runs it gave it a name of its own. */
+export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
