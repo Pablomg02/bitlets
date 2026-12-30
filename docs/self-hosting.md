@@ -62,8 +62,9 @@ openssl rand -base64 32 | podman secret create bitlets-key -
 podman secret inspect --showsecret --format '{{.SecretData}}' bitlets-key
 ```
 
-**4. Say which domain is yours.** Copy the files that describe the service, open the settings and change `DOMAIN`. The
-[other settings](architecture.md#settings) go in the same file.
+**4. Say which domain is yours, and who you are.** Copy the files that describe the service, open the settings and change `DOMAIN`. If anyone
+can enter your server, fill in the rest too: [Privacy](privacy.md#before-you-open) says what each one is for and what else the law asks of
+you. The [other settings](architecture.md#settings) go in the same file.
 
 ```bash
 mkdir -p ~/.config/containers/systemd/bitlets
@@ -108,6 +109,10 @@ sudo mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nMaxRetentionSec=1month\nMaxFileSec=1day\n' | sudo tee /etc/systemd/journald.conf.d/90-retention.conf
 sudo systemctl restart systemd-journald
 ```
+
+Accounts that nobody uses for two years are deleted, and so are the counters of each match day. `INACTIVE_ACCOUNT_DAYS` and `TELEMETRY_DAYS`
+shorten that. The sign-up form says the period, and nobody gets a warning later, so an account keeps the period it was told until its owner
+comes back. [How long things are kept](architecture.md#how-long-things-are-kept) has the details.
 
 If you change the game, its licence asks you to offer your version to the people who play it: put its address in `SOURCE_URL`.
 
@@ -193,6 +198,9 @@ podman run --rm -i -v bitlets-data:/data localhost/bitlets node restore.ts < ~/b
 systemctl --user start bitlets
 ```
 
+Accounts that nobody has used for too long go again when the server starts. The ones that their owners deleted after the copy was made do not:
+delete those yourself.
+
 A copy that is damaged or incomplete is refused, and nothing changes. The accounts that were there are not deleted: they stay in the
 volume, in a folder called `before-restore-` and the date. Once everything is fine, delete it:
 
@@ -224,7 +232,7 @@ The game believes those headers because `bitlets.container` says `TRUST_PROXY=tr
 
 It does not have to compress: the files of the game already are.
 
-Look at what your proxy logs, too: most of them write down the address of everyone who visits.
+Look at what your proxy logs, too: most of them write down the address of everyone who visits. Say for how many days in `LOG_DAYS`.
 
 ## When something goes wrong
 

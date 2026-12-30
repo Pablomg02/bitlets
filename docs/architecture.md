@@ -38,6 +38,65 @@ SQLite through `node:sqlite`, in `DATA_DIR`: `bitlets.sqlite` for accounts and `
 one server and never move between servers. `secret.key` is there too unless `SECRET_KEY` is set: back it up, but not next to the
 database.
 
+Only the user who runs the server can read those files, also if they were open before. The server creates `DATA_DIR` closed to everyone
+else. If the folder was there already it stays as it is, because it may have other uses: then others can see the names of the files, but
+not what is in them.
+
+### How long things are kept
+
+| What | Until |
+|---|---|
+| Accounts, with everything about them | `INACTIVE_ACCOUNT_DAYS` without signing in, playing or coming back with an open session. A month more if the server has been stopped for over a week |
+| Sessions | A day after they expire, so that someone who is playing can finish and still close them |
+| Previous names, previous recovery codes, protected weapons | They expire |
+| Requests to end two-step verification | 30 days |
+| Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
+| What guests uploaded | 15 minutes |
+| Match counters | `TELEMETRY_DAYS` |
+| In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
+
+`src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
+expired stops counting at that moment, and its row goes the next time.
+
+- **Nobody loses the account while using it.** Not during a match, nor between typing the password and the code, nor while a request to end
+  two-step verification is waiting. Each account is looked at again in the same transaction that deletes it.
+- **The name goes with the account.** It leaves the ranking at once and anyone can take it. Keeping it from others would mean keeping it.
+- **A shorter period does not break a promise.** There is no email to warn anyone. So an account that was last used when the server said a
+  longer period keeps that one, and the new one counts from the next time it is used. If you type the wrong number, nothing is
+  lost for 90 days at least: put the right one back. The database notes every change in `inactive_periods`.
+- **Time when nobody could come back does not count against them.** If the job has not run for a week, because the server was stopped or a
+  backup was restored, unused accounts are left alone for 30 days more. The same happens when the clock of the computer jumps: one that is
+  years ahead would delete everybody, so there is a month, and a warning in the log, to put it right. Everything else in the table trusts the
+  clock.
+
+#### What stays on the disk
+
+- What is deleted is overwritten with zeros (`secure_delete`, which the official build of Node leaves off).
+- The pages from before stay in `bitlets.sqlite-wal` until it is emptied, a minute later. A backup that is reading delays it.
+- Now and then SQLite moves a row and leaves a copy of it behind, about one in a thousand in our tests. Those go once a day, when the file is
+  written again from the start. That stops the server for about 3 ms per megabyte, so it waits for a minute with nobody playing. It
+  needs as much free disk as the file takes, twice over.
+- A database from before version 4 is written again once, when it is opened.
+- This does not reach [backups](self-hosting.md#back-up), snapshots of the provider, or the blocks that the disk has not used again yet.
+
+#### What it costs
+
+SQLite works in the thread that runs the matches. Measured with 200,000 accounts (190 MB), half of them due, on the laptop of
+[Load](#load) with an NVMe disk that other programs were using:
+
+| | Longest pause for the matches |
+|---|---|
+| Deleting 100,000 accounts, in slices with a rest between them | 5.7 ms, with 40 and with 200 players |
+| The same if this thread also moved the changes to the main file | 57 ms, and over 16 ms from 18 to 76 times |
+| Writing the file again, with nobody playing | 0.6 s |
+
+- Snapshots arrive as evenly as without the job: 99 of 100 within 55 ms, against 53.
+- It takes half a minute with Ubuntu's Node, and some minutes in the container, where each account costs five times as much. The pauses are the
+  same. An ordinary day has a few accounts to delete, not half of them.
+- When other programs take all the processors, some slices last up to 30 ms. A loop that does nothing is held up just as long then.
+- `secure_delete` makes no difference to the end of a match: 0.2 ms with it and without it. Emptying `-wal` each time would take it to 1.2 ms
+  and make it wait for the disk always. That is why another thread does it, once a minute, and only if something has changed.
+
 ## Accounts
 
 - A name and a password. There is no email: signing up hands out a recovery code, shown once.
@@ -127,6 +186,8 @@ last: a refused request never costs one.
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 
+- The pages at `/legal` are the exception: they need the settings of the server and no JavaScript, so the server writes them
+  (`packages/server/src/legal`), texts included. The build of the client only gives them `src/legal.css`.
 - The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
   (`src/render/view.ts`), the bots behind the menu come out once it is prepared, and portraits load when a sheet asks for one
   (`src/render/studio.ts`).
@@ -183,6 +244,15 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
 | `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
 | `SECRET_KEY` | made on first start | At least 32 random characters that seal two-step verification, such as the output of `openssl rand -base64 32`. To move from the file to the variable, use what `secret.key` contains |
+| `INACTIVE_ACCOUNT_DAYS` | `730` | Days without use after which an account is deleted, from 90 to 730. [What happens when you shorten it](#how-long-things-are-kept) |
+| `TELEMETRY_DAYS` | `730` | Days that the match counters are kept, from 30 to 730 |
+| `OPERATOR_NAME`, `OPERATOR_CONTACT` | none | Who is responsible for the server and how to reach them, in 200 characters each. Without them the server warns when it starts, unless nobody can sign up |
+| `OPERATOR_DETAILS` | not said | Anything else the law asks of them, such as a tax number and an address |
+| `HOSTING_PROVIDER`, `SERVER_COUNTRY` | not said | Who rents out the machine, and its country in two letters |
+| `BACKUP_DAYS`, `LOG_DAYS` | not said | Days that backups, and logs with addresses, are kept. `0` means that there are none |
+| `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
+
+From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say. [Privacy](privacy.md) explains each one.
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.
