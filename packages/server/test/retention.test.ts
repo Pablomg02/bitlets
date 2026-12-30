@@ -63,7 +63,7 @@ const alone = (t: TestContext, many: number, more: Partial<Surroundings> = {}, u
   /** As if it had done it yesterday. */
   const ran = () => { db.prepare('UPDATE retention_job SET at = ?').run(time - DAY); }; ran();
   const job = new Retention(db, accounts, {
-    now: () => time, days: 730, isBusy: () => false, isQuiet: () => true, disconnect: () => {}, forgetTelemetry: async () => {}, file: join(at, 'bitlets.sqlite'), emptier: new URL('../src/storage/empty-wal.ts', import.meta.url), ...more,
+    now: () => time, days: 730, backupDays: 14, isBusy: () => false, isQuiet: () => true, disconnect: () => {}, forgetTelemetry: async () => {}, file: join(at, 'bitlets.sqlite'), emptier: new URL('../src/storage/empty-wal.ts', import.meta.url), ...more,
   });
   t.after(async () => { await job.stop(); if (db.isOpen) db.close(); });
   return { at, db, accounts, job, ids, ran, left: () => (db.prepare('SELECT id FROM accounts ORDER BY id').all() as { id: number }[]).map((a) => a.id) };
@@ -74,11 +74,11 @@ const spend = (ms = 4) => { for (const end = performance.now() + ms; performance
 /* ---------- Accounts nobody uses ---------- */
 test('an account goes after two years without use, with everything about it and its names', async () => {
   const a = await signUp('forgotten'), old = a.name; server.accounts.refund(a.id, 5_000_000); await protect(a);
-  outside(dir, (db) => { db.prepare('INSERT INTO reserved_names VALUES (?, ?, ?)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(a.id, 'raygun', 'mint', time + 9999 * DAY); });
+  outside(dir, (db) => { db.prepare('INSERT INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(a.id, 'raygun', 'mint', time + 9999 * DAY); });
   const ranking = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await ranking()).includes(old));
   time += 730 * DAY - 1; await daily(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
   time += 1; await daily(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
-  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
+  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job', 'deleted_accounts', 'host_actions'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
   assert.equal((await login(old)).status, 401); assert.ok((await signUp(old)).id > a.id, 'the name is free, and the number is not used again'); await signUp('before_that');
 });
 
@@ -149,7 +149,7 @@ test('whatever has expired goes, and nothing before its time', async () => {
   // More than the job deletes at a time.
   outside(dir, (db) => { for (const [id, late] of [[a.id, 0], [b.id, 1]] as const) for (let i = 0; i < 35; i++) {
     const n = `${late}_${i}`; db.prepare('INSERT INTO claims VALUES (?, ?, ?)').run(`claim ${n}`, time + late, String(id)); db.prepare('INSERT INTO sessions VALUES (?, ?, ?, 0, 0, ?, NULL, NULL, 0)').run(`token ${n}`, `id ${n}`, id, time - ENDS['sessions.expires']! + late);
-    db.prepare('INSERT INTO reserved_names VALUES (?, ?, ?)').run(`name_${n}`, id, time + late); db.prepare('INSERT INTO previous_recovery VALUES (?, ?, ?, ?)').run(id, `hash ${n}`, i, time + late); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(id, `weapon ${i}`, 'mint', time + late);
+    db.prepare('INSERT INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run(`name_${n}`, id, time + late); db.prepare('INSERT INTO previous_recovery VALUES (?, ?, ?, ?)').run(id, `hash ${n}`, i, time + late); db.prepare('INSERT INTO protected VALUES (?, ?, ?, ?)').run(id, `weapon ${i}`, 'mint', time + late);
     db.prepare('UPDATE two_factor SET ending = ? WHERE account = ?').run(time - ENDS['two_factor.ending']! + late, id); db.prepare("INSERT OR REPLACE INTO notices (account, kind, at) VALUES (?, 'end_requested', ?)").run(id, time - 700 * DAY);
   } });
   const count = (id: number) => ['(SELECT expires, CAST(haul AS INTEGER) AS account FROM claims) WHERE expires <', 'sessions WHERE expires <', 'reserved_names WHERE until <', 'previous_recovery WHERE until <', 'protected WHERE until <', 'two_factor WHERE ending <'].map((t) => rows(`SELECT count(*) AS n FROM ${t} ? AND account = ?`, time + 2, id)[0]!.n);
@@ -216,7 +216,7 @@ test('what is deleted cannot be read in the files', async (t) => {
 test('what guests uploaded leaves both files a minute after expiring or being taken, also while people play', async (t) => {
   const s = alone(t, 0, { isQuiet: () => false }), life = (mark: string) => ({ seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set([mark]) }) as never;
   t.mock.timers.enable({ apis: ['setInterval'] }); s.job.start(); await s.job.idle(); const minute = async () => { t.mock.timers.tick(MINUTE); await s.job.idle(); };
-  s.accounts.claims.keep('one', { weapon: null, tokens: 5, life: life('Expired') }); s.accounts.claims.keep('two', { weapon: null, tokens: 5, life: life('Taken') }); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [1, 0]]);
+  s.accounts.claims.keep('one', { weapon: null, ability: null, tokens: 5, life: life('Expired') }); s.accounts.claims.keep('two', { weapon: null, ability: null, tokens: 5, life: life('Taken') }); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [1, 0]]);
   assert.ok(s.accounts.claims.take('two')); assert.equal(traces(s.at, 'Taken')[0], 1, 'the main file does not know yet'); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [0, 0]]);
   time += 15 * MINUTE; await minute(); assert.deepEqual(traces(s.at, 'Expired'), [0, 0]);
 });
@@ -239,7 +239,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 
@@ -252,6 +252,26 @@ test('only whoever runs the server can read its files', { skip: process.platform
     mkdirSync(old, { mode: 0o755 }); const db = new DatabaseSync(join(old, 'bitlets.sqlite')); db.exec('PRAGMA journal_mode = WAL; CREATE TABLE x (y)'); writeFileSync(join(old, 'telemetry.sqlite'), ''); writeFileSync(join(old, 'mine.txt'), ''); assert.equal(modes(old)['bitlets.sqlite-wal'], '644');
     db.exec('DROP TABLE x'); const b = await another(t, old); await b.retention.run(); assert.deepEqual(modes(old), { ...all, 'mine.txt': '644' }); assert.equal(mode(old), '755', 'the folder may have other uses'); db.close();
   } finally { process.umask(umask); }
+});
+
+/* ---------- What backups leave ---------- */
+test('the number of a deleted account goes with the last backup that has the account', async (t) => {
+  const today = Math.floor(time / DAY), left = async (backupDays: number | null, copied: number | null, deleted: number[], now = time) => {
+    const s = alone(t, 0, { backupDays, now: () => now }); s.db.prepare('UPDATE retention_job SET copied = ?').run(copied); for (const d of deleted) s.db.prepare('INSERT INTO deleted_accounts VALUES (?, ?)').run(1000 + d, today - d); await s.job.run();
+    return s.db.prepare('SELECT id FROM deleted_accounts ORDER BY id').all().map((r) => Number(r.id) - 1000);
+  };
+  // One made just before midnight has the account, and lasts as many days as the others: the day of the deletion has to be over too.
+  const all = [0, 1, 13, 14, 15, 16, 400, 731, 732]; assert.deepEqual(await left(14, null, all), [0, 1, 13, 14]); assert.deepEqual(await left(14, time, all), [0, 1, 13, 14]); assert.deepEqual(await left(14, time, [14], (today + 1) * DAY - 1), [14]); assert.deepEqual(await left(14, time + DAY, [14], (today + 1) * DAY), []);
+  assert.deepEqual(await left(14, time - 10 * DAY, all), [0, 1, 13, 14, 15, 16], 'new ones have been failing for ten days, and the old ones are still there');
+  assert.deepEqual(await left(14, time + 5000 * DAY, all), [0, 1, 13, 14], 'the clock was wrong'); assert.deepEqual(await left(14, time - 9999 * DAY, all), [0, 1, 13, 14, 15, 16, 400, 731, 732]); assert.deepEqual(await left(14, time - 9999 * DAY, [745]), []);
+  assert.deepEqual(await left(0, time - 10 * DAY, all), [], 'without backups there is nothing to wait for'); assert.deepEqual(await left(null, null, all), [0, 1, 13, 14, 15, 16, 400], 'nobody knows');
+});
+
+test('what was there before restoring a backup lasts as long as one', async (t) => {
+  const at = (days: number) => `before-restore-${new Date(time - days * DAY).toISOString().slice(0, days ? 23 : 19).replaceAll(':', '-')}`, left = async (backupDays: number | null) => {
+    const s = alone(t, 0, { backupDays }); for (const f of [at(0), at(2), at(13.9), at(14), 'before-restore-by-hand', 'other']) { mkdirSync(join(s.at, f)); writeFileSync(join(s.at, f, 'bitlets.sqlite'), ''); } await s.job.run(); return [at(0), at(2), at(13.9), at(14), 'before-restore-by-hand', 'other'].map((f) => existsSync(join(s.at, f)));
+  };
+  assert.deepEqual(await left(14), [true, true, true, false, true, true]); assert.deepEqual(await left(0), [true, false, false, false, true, true], 'a day to find out that it was the wrong one'); assert.deepEqual(await left(null), [true, true, true, true, true, true], 'the host has not said');
 });
 
 /* ---------- What is only in memory ---------- */

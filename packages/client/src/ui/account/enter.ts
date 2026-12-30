@@ -6,9 +6,9 @@ import { back, codeField, codeOf, date, field, form, link, nameField, moment, ne
 import type { AccountForms } from './index.ts';
 
 type Claim = NonNullable<AccountForms['session']['claim']>;
-/** What is waiting for an account: tokens, a weapon or both. */
-const claimTitle = (c: Claim) => { const y = t().account; return fill(!c.weapon ? y.claimTitle : c.tokens ? y.claimBoth : y.claimWeapon, { n: number(c.tokens) }); };
-const claimLate = (c: Claim) => { const y = t().account; return fill(c.weapon ? y.claimLateAll : y.claimLate, { n: number(c.tokens), m: CLAIM_MINUTES }); };
+/** What is waiting for an account: tokens, things for the inventory or both. */
+const claimTitle = (c: Claim) => { const y = t().account; return fill(!c.things ? y.claimTitle : c.tokens ? y.claimBoth : y.claimThings, { n: number(c.tokens) }); };
+const claimLate = (c: Claim) => { const y = t().account; return fill(c.things ? y.claimLateAll : y.claimLate, { n: number(c.tokens), m: CLAIM_MINUTES }); };
 
 export function signIn(a: AccountForms): HTMLElement[] {
   const x = t(), v = a.typed;

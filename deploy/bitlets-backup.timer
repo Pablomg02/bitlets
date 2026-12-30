@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy the accounts of Bitlets every day
+
+[Timer]
+# When few people play, in the time of the computer.
+OnCalendar=*-*-* 05:00
+# If the computer was off then, as soon as it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

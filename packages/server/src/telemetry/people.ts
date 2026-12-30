@@ -25,6 +25,8 @@ export class People {
   count(w: WeaponId): number { return (this.#accounts.get(w)?.size ?? 0) + (this.#nameless.get(w) ?? 0); }
   /** The account has been deleted: its number goes at once, and the count does not change. */
   forgetWho(account: number) { for (const [w, l] of this.#accounts) if (l.delete(account)) this.#addNameless(w); }
+  /** The same for the ones that somebody deleted from another program, which did not say which. */
+  forgetMissing(exists: (account: number) => boolean) { for (const a of new Set([...this.#accounts.values()].flatMap((l) => [...l]))) if (!exists(a)) this.forgetWho(a); }
   /** The day is over. Whoever is still playing counts again in the next one. */
   forget() { this.#accounts = new Map(); this.#nameless = new Map(); this.#visits = new WeakMap(); }
 }

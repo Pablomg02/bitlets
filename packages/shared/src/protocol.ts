@@ -3,16 +3,18 @@
  * wire.ts. The server ignores binary messages, so nothing a client sends reaches that code.
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
-import type { AbilityId, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
 export const VIEW_RADIUS = 1500;
 export const RESUME_SECONDS = 20;
+/** From the warning on the ground to the blow. */
+export const METEOR_SECONDS = 0.9;
 export const CLAIM_MINUTES = 15;
 
 /** Bits of the last number of an InputTick. Abilities travel inside the tick so the client can predict them exactly. */
@@ -24,7 +26,9 @@ export type ClientMessage =
   /** First message. Accounts are recognised by the session cookie of the upgrade request, never by anything in here. */
   | { t: 'join'; v: number; name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number; resume?: string;
       /** The id of a stored weapon, to start with it instead of `weapon`. */
-      stored?: number }
+      stored?: number;
+      /** The id of a stored ability, to start with it instead of the second one of `abilities`. */
+      storedAbility?: number }
   /**
    * What the player pressed on each of the last ticks (1/60 s each). `s` is the number of the last one. Each entry is
    * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
@@ -44,14 +48,14 @@ export type ClientMessage =
 
 /* ---------- Server to client ---------- */
 /** Sent once per bit, when it first comes into view or among the richest. */
-export interface BitInfo { id: number; name: string; look: Look; bot: boolean }
+export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel }
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0 */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number];
-export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256 } as const;
+export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, chasing */
-export type BugRow = [number, number, number, number, number, number, number, 0 | 1];
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, chasing, id of the bit it helps or -1 */
+export type BugRow = [number, number, number, number, number, number, number, 0 | 1, number];
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
 /** id, kind (0 token, 1 weapon, 2 ability, 3 patch), x, y, value (tokens, or index in the matching id list), weapon skin index */
@@ -65,6 +69,8 @@ export type FxEvent =
   | { k: 'spark' | 'guard' | 'puff'; x: number; y: number }
   | { k: 'boom'; x: number; y: number; r: number; c?: string }
   | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
+  /** It lands METEOR_SECONDS later, and hits that far. */
+  | { k: 'meteor'; x: number; y: number; r: number }
   | { k: 'ghost'; x: number; y: number; o: number }
   /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. */
   | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number };
@@ -121,6 +127,8 @@ export type ServerMessage =
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId; vest?: 1 }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
       weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
+      /** The same for the ability, when it is one that has to be found. */
+      ability?: { id: AbilityId; sold: number };
       /** Challenges completed with this match. */
       unlocked?: Unlock[];
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */

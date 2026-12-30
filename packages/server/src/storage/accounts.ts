@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, idleCost, isDone, isUnlock, saleValue, statsOf, wearable, type Held, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, idleCost, isDone, isFree, isUnlock, saleValue, statsOf, wearable, type AbilityId, type Held, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { MOST_DAYS } from '../config.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
 import { Notices, type Notice } from './notices.ts';
@@ -13,12 +14,15 @@ import type { Vault } from './vault.ts';
 const DAY = 86_400_000;
 /** Days between changes of name, and days the old one is kept so nobody can pass for its owner. */
 const NAME_DAYS = 30;
+/** Days a name that the host took away is kept while its owner does not know. Longer than an account can go unused, so it is the account that ends first. */
+const UNREAD_NAME_DAYS = 2 * MOST_DAYS;
 export type Ending = 'deleted' | 'uploaded' | 'left';
-export interface Outcome { life: Life; ending: Ending; tokens: number; /** The weapon that goes to the inventory, when uploading. */ weapon?: Held | null }
-/** What a finished life left. `sold` is what the weapon was sold for because there was no room for it. */
-export interface Saved { unlocked: Unlock[]; sold: number }
+export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null }
+/** What a finished life left. `sold` and `abilitySold` are what the weapon and the ability were sold for because there was no room for them. */
+export interface Saved { unlocked: Unlock[]; sold: number; abilitySold: number }
 
 export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin }
+export interface StoredAbility { id: number; ability: AbilityId }
 export interface Profile {
   name: string; tokens: number; look: Look; rank: number; created: number;
   /** Tokens spent on idle compute since the last time the profile was read. */
@@ -29,7 +33,7 @@ export interface Profile {
   totals: Record<string, number>;
   protected: { weapon: WeaponId; skin: WeaponSkin; until: number }[];
   /** What is kept between matches. */
-  stored: Stored[];
+  stored: Stored[]; storedAbilities: StoredAbility[];
   twoFactor: boolean; backupLeft: number;
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
@@ -38,12 +42,14 @@ export interface Profile {
   previousRecoveryUntil: number | null;
   /** When the name may change again, or null if it can change now. */
   nameChange: number | null;
+  /** When the host took the name away and gave the account another, or null if that has not happened or the owner already knows. */
+  nameRemoved: number | null;
   /** Whether everybody can see this account in the ranking. */
   inRanking: boolean;
 }
 
 export type Refusal =
-  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | Paused;
+  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | Paused;
 /** Someone signed in, and what they sent to prove that it is them: `code` only counts when two-step verification is on. */
 export interface Signed extends Browser { session: Session }
 export interface Proof { password?: unknown; code?: unknown }
@@ -67,7 +73,7 @@ export class Accounts {
   readonly claims: Claims;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
-  /** Its owner has deleted it. */
+  /** Its owner has deleted it. What the host deletes from another program does not come through here: see `refresh` in rooms.ts. */
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
@@ -93,7 +99,10 @@ export class Accounts {
     });
   }
 
-  private credentials(name: string) { return this.db.prepare('SELECT id, password, recovery, password_changes AS changes FROM accounts WHERE name = ?').get(name) as { id: number; password: string; recovery: string; changes: number } | undefined; }
+  /** A name that the host took away is good here too: its owner does not know the new one yet. */
+  private credentials(name: string) {
+    return this.db.prepare('SELECT id, password, recovery, password_changes AS changes FROM accounts WHERE id = coalesce((SELECT id FROM accounts WHERE name = ?1), (SELECT account FROM reserved_names WHERE name = ?1 AND by_host = 1 AND until > ?2))').get(name, this.now()) as { id: number; password: string; recovery: string; changes: number } | undefined;
+  }
   private changesOf(id: number) { return (this.db.prepare('SELECT password_changes AS n FROM accounts WHERE id = ?').get(id) as { n: number } | undefined)?.n ?? null; }
 
   /**
@@ -149,10 +158,10 @@ export class Accounts {
       return { ...this.setPassword(id, hash, browser), recovery };
     });
   }
-  /** Undoes a change of name for whoever recovers with the name from before. The other one is free at once, and it is no reason to be able to change again. */
+  /** Undoes a change of name for whoever recovers with the name from before, unless it was the host who changed it. The other one is free at once, and it is no reason to be able to change again. */
   private takeNameBack(id: number, name: string) {
-    const old = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? AND until > ? RETURNING name').get(name, id, this.now()) as { name: string } | undefined;
-    if (old) this.db.prepare('UPDATE accounts SET name = ? WHERE id = ?').run(old.name, id);
+    const old = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? AND until > ? AND by_host = 0 RETURNING name').get(name, id, this.now()) as { name: string } | undefined;
+    if (old) { this.db.prepare('UPDATE accounts SET name = ? WHERE id = ?').run(old.name, id); this.nameSeen({ account: id }); }
   }
   private recoveryOf(id: number) { return (this.db.prepare('SELECT recovery FROM accounts WHERE id = ?').get(id) as { recovery: string } | undefined)?.recovery ?? null; }
   /** The account with that name, or the one that had it until recently. */
@@ -208,13 +217,19 @@ export class Accounts {
   async rename(who: Signed, name: unknown, proof: Proof): Promise<object | Refusal> {
     // The same rule as when choosing a password. It compares two things this person has just typed, so it gives nothing away.
     if (!isName(name) || (isSecret(proof.password) && isSame(name, proof.password))) return 'bad_name';
-    const id = who.session.account, refuse = () => (this.nameChange(id) !== null ? 'too_soon' : this.isTaken(name, id) || this.nameOf(id) === name ? 'name_taken' : null), no = refuse(); if (no) return no;
+    const id = who.session.account, refuse = () => (this.nameChange(id) !== null ? 'too_soon' : this.isRemoved(name, id) ? 'name_removed' : this.isTaken(name, id) || this.nameOf(id) === name ? 'name_taken' : null), no = refuse(); if (no) return no;
     return this.proven(who, proof, () => {
       const now = this.now(); this.db.prepare('DELETE FROM reserved_names WHERE until <= ?').run(now);
       this.db.prepare('INSERT OR REPLACE INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run(this.nameOf(id), id, now + NAME_DAYS * DAY);
-      this.db.prepare('UPDATE accounts SET name = ?, renamed = ? WHERE id = ?').run(name, now, id);
+      this.db.prepare('UPDATE accounts SET name = ?, renamed = ? WHERE id = ?').run(name, now, id); this.nameSeen(who.session);
       return {};
     }, { refuse });
+  }
+  private isRemoved(name: string, id: number) { return !!this.db.prepare('SELECT 1 FROM reserved_names WHERE name = ? AND account = ? AND by_host = 1 AND until > ?').get(name, id, this.now()); }
+  /** The owner knows that the host changed the name. The one from before is kept for as long as any other. */
+  nameSeen({ account }: Pick<Session, 'account'>) {
+    this.db.prepare('UPDATE accounts SET name_removed = NULL WHERE id = ?').run(account);
+    this.db.prepare('UPDATE reserved_names SET until = min(until, ?) WHERE account = ? AND by_host = 1').run(this.now() + NAME_DAYS * DAY, account);
   }
   private nameChange(id: number): number | null {
     const at = (this.db.prepare('SELECT renamed FROM accounts WHERE id = ?').get(id) as { renamed: number | null } | undefined)?.renamed ?? null, next = at === null ? 0 : at + NAME_DAYS * DAY;
@@ -254,8 +269,13 @@ export class Accounts {
 
   /** Deletes the account and everything about it. `playing` is asked after the wait: a match may have started meanwhile. */
   async erase(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
-    return this.proven(who, proof, () => { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(who.session.account); this.onDeleted(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
+    return this.proven(who, proof, () => { this.removeAccount(who.session.account); return {}; }, { refuse: () => (playing() ? 'playing' : null) });
   }
+  /**
+   * Deletes an account without asking its owner for anything. Its number stays for a while, with the day and nothing else: without it, restoring a backup would bring the
+   * account back (see retention.ts).
+   */
+  removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); this.onDeleted(id); }
   /** Statistics, totals and collection as in a new account. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;
@@ -285,13 +305,13 @@ export class Accounts {
   isReturning(id: number) { return this.tickets.has(id) || this.second.request(id) !== null; }
 
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
-  exportAll({ account }: Session) {
-    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, look, last_match, idle_base, idle_charged, in_ranking FROM accounts WHERE id = ?') as { look: string }[];
+  exportAll({ account }: Pick<Session, 'account'>) {
+    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, look, last_match, idle_base, idle_charged, in_ranking, name_removed FROM accounts WHERE id = ?') as { look: string }[];
     return {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, kept, browser, system FROM sessions WHERE account = ? ORDER BY created'),
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
-      previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until FROM reserved_names WHERE account = ?'),
+      previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
       collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), protected: all('SELECT weapon, skin, until FROM protected WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since FROM stored WHERE account = ?'),
     };
@@ -302,7 +322,33 @@ export class Accounts {
   exists(name: string) { return this.isTaken(name); }
   nameOf(id: number) { return (this.db.prepare('SELECT name FROM accounts WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? null; }
 
+  /* ---------- What the host can do ---------- */
+  /*
+   * For the tool in src/admin, which decides nothing about passwords: whoever runs it can already read the database. It puts each of these in a transaction, together with
+   * the line for the log. `removeAccount`, `exportAll` and `setInRanking` are the ones of the game.
+   */
+  /** The account with that name, or the one that had it until recently, and no more than what it takes to know that it is the one. */
+  find(name: string) {
+    const id = this.ownerOf(name); if (id === null) return null;
+    return { ...(this.db.prepare('SELECT id, name, created, used, (SELECT count(*) FROM sessions WHERE account = accounts.id AND expires > ?) AS sessions FROM accounts WHERE id = ?').get(this.now(), id) as { id: number; name: string; created: number; used: number; sessions: number }) };
+  }
+  /**
+   * Gives an account another name, and leaves its owner free to choose a third one. Nobody can take the old one, not even them. It still lets them in, for as long as it takes
+   * them to come back and read about it. To give back a name taken by mistake is as if nothing had happened, unless they have already read it.
+   */
+  replaceName(id: number, name: string): Refusal | null {
+    const old = this.nameOf(id), now = this.now(); if (old === null) return 'not_found'; if (!isName(name)) return 'bad_name'; if (isSame(name, old) || this.isTaken(name, id)) return 'name_taken';
+    this.db.prepare('DELETE FROM reserved_names WHERE until <= ?').run(now);
+    const undone = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? RETURNING by_host').get(name, id)?.by_host === 1 && !!this.db.prepare('SELECT 1 FROM accounts WHERE id = ? AND name_removed IS NOT NULL').get(id);
+    if (!undone) this.db.prepare('INSERT OR REPLACE INTO reserved_names (name, account, until, by_host) VALUES (?, ?, ?, 1)').run(old, id, now + UNREAD_NAME_DAYS * DAY);
+    this.db.prepare('UPDATE accounts SET name = ?, renamed = NULL, name_removed = ? WHERE id = ?').run(name, undone ? null : now, id);
+    return null;
+  }
+  closeSessions(account: number): string[] { return this.sessions.closeAll(account); }
+
   /* ---------- Sessions ---------- */
+  /** Whether it has not been closed. It may have expired: whoever was playing then can finish. */
+  hasSession(id: string) { return this.sessions.has(id); }
   session(token: string | null): Session | null { return this.sessions.of(token); }
   /** What a match calls while it is being played with that session. */
   follow(session: Session): () => void { return this.sessions.follow(session); }
@@ -354,11 +400,11 @@ export class Accounts {
   private stats(id: number): Stats { return statsOf(this.totals(id), this.db.prepare('SELECT weapon AS id, kills FROM weapon_stats WHERE account = ?').all(id) as { id: string; kills: number }[]); }
 
   /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
-  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const sold = this.write(id, outcome); return { sold, unlocked: this.nameOf(id) ? this.award(id) : [] }; }); }
-  /** Returns what the weapon was sold for. */
-  private write(id: number, { life, ending, tokens: carried, weapon: gun }: Outcome): number {
-    if (!this.nameOf(id)) return 0;
-    const sold = gun && !this.store(id, gun) ? saleValue(gun.id) : 0, tokens = carried + sold;
+  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const sold = this.write(id, outcome); return { ...sold, unlocked: this.nameOf(id) ? this.award(id) : [] }; }); }
+  /** Returns what did not fit was sold for. */
+  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability }: Outcome): Omit<Saved, 'unlocked'> {
+    if (!this.nameOf(id)) return { sold: 0, abilitySold: 0 };
+    const sold = gun && !this.store(id, 'weapon', gun.id, gun.skin) ? saleValue(gun.id) : 0, abilitySold = ability && !this.store(id, 'ability', ability) ? abilitySale(ability) : 0, tokens = carried + sold + abilitySold;
     this.settle(id);
     if (tokens > 0) this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(tokens, id);
     this.touch(id);
@@ -370,27 +416,30 @@ export class Accounts {
     for (const [bug, n] of Object.entries(life.bugs)) sums[`bug_${bug}`] = n;
     for (const [k, v] of Object.entries(sums)) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
-    return sold;
+    return { sold, abilitySold };
   }
 
   /* ---------- What is kept between matches ---------- */
-  /** False when there is no room. */
-  private store(id: number, w: Held): boolean {
-    const { n } = this.db.prepare("SELECT count(*) AS n FROM stored WHERE account = ? AND kind = 'weapon'").get(id) as { n: number }; if (n >= MAX_STORED) return false;
-    this.db.prepare("INSERT INTO stored (account, kind, item, skin, since) VALUES (?, 'weapon', ?, ?, ?)").run(id, w.id, w.skin, this.now()); return true;
+  /** False when there is no room. Weapons and abilities have their own places. */
+  private store(id: number, kind: 'weapon' | 'ability', item: WeaponId | AbilityId, skin: WeaponSkin = 'stock'): boolean {
+    const { n } = this.db.prepare('SELECT count(*) AS n FROM stored WHERE account = ? AND kind = ?').get(id, kind) as { n: number }; if (n >= MAX_STORED) return false;
+    this.db.prepare('INSERT INTO stored (account, kind, item, skin, since) VALUES (?, ?, ?, ?, ?)').run(id, kind, item, skin, this.now()); return true;
   }
   stored(id: number): Stored[] { return (this.db.prepare("SELECT id, item AS weapon, skin FROM stored WHERE account = ? AND kind = 'weapon' ORDER BY id").all(id) as unknown as Stored[]).filter((s) => s.weapon in WEAPONS).map((s) => ({ ...s })); }
-  /** A weapon to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts. */
+  storedAbilities(id: number): StoredAbility[] { return (this.db.prepare("SELECT id, item AS ability FROM stored WHERE account = ? AND kind = 'ability' ORDER BY id").all(id) as unknown as StoredAbility[]).filter((s) => Object.hasOwn(ABILITIES, s.ability) && !isFree(s.ability)).map((s) => ({ ...s })); }
+  /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts. */
   takeOut(id: number, which: unknown, copy = false): Held | null {
-    const found = this.stored(id).find((s) => s.id === which); if (!found) return null;
-    if (!copy && this.db.prepare('DELETE FROM stored WHERE id = ? AND account = ?').run(found.id, id).changes !== 1) return null;
-    return { id: found.weapon, skin: found.skin };
+    const found = this.stored(id).find((s) => s.id === which); return found && (copy || this.remove(id, found.id)) ? { id: found.weapon, skin: found.skin } : null;
   }
+  takeOutAbility(id: number, which: unknown, copy = false): AbilityId | null {
+    const found = this.storedAbilities(id).find((s) => s.id === which); return found && (copy || this.remove(id, found.id)) ? found.ability : null;
+  }
+  private remove(id: number, which: number) { return this.db.prepare('DELETE FROM stored WHERE id = ? AND account = ?').run(which, id).changes === 1; }
   /** Sells something stored. False when it is no longer there. */
   sell(id: number, which: unknown): boolean {
     return transaction(this.db, () => {
-      this.settle(id); const w = this.takeOut(id, which); if (!w) return false;
-      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(saleValue(w.id), id); return true;
+      this.settle(id); const w = this.takeOut(id, which), a = w ? null : this.takeOutAbility(id, which); if (!w && !a) return false;
+      this.db.prepare('UPDATE accounts SET tokens = tokens + ? WHERE id = ?').run(w ? saleValue(w.id) : abilitySale(a!), id); return true;
     });
   }
 
@@ -400,7 +449,7 @@ export class Accounts {
   profile(id: number): Profile | null {
     // Also here, for accounts that had already done a challenge when it was added.
     const idle = transaction(this.db, () => { const spent = this.settle(id); if (this.nameOf(id)) this.award(id); return spent; });
-    const a = this.db.prepare('SELECT name, tokens, look, created, in_ranking AS shown FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; look: string; created: number; shown: number } | undefined;
+    const a = this.db.prepare('SELECT name, tokens, look, created, in_ranking AS shown, name_removed AS removed FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; look: string; created: number; shown: number; removed: number | null } | undefined;
     if (!a) return null;
     // Whoever has left the ranking does not count for anybody: a place that skips a number would give away that someone is hidden.
     const { n } = this.db.prepare('SELECT count(*) AS n FROM accounts WHERE in_ranking = 1 AND tokens > ?').get(a.tokens) as { n: number };
@@ -409,9 +458,9 @@ export class Accounts {
       name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), collection), rank: n + 1, created: a.created, idle,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
-      totals: this.totals(id), stored: this.stored(id),
+      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), inRanking: !!a.shown,
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, inRanking: !!a.shown,
     };
   }
 

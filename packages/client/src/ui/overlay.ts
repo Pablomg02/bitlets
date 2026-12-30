@@ -1,4 +1,4 @@
-import { BUGS, clamp, type UseHint } from '@bitlets/shared';
+import { BUGS, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
@@ -9,6 +9,12 @@ const COIN: [Shape, string][] = [
   [[[-0.5, -1.12], [0.5, -1.12], [1.12, -0.5], [1.12, 0.5], [0.5, 1.12], [-0.5, 1.12], [-1.12, 0.5], [-1.12, -0.5]], INK], [[[-0.4, -0.9], [0.4, -0.9], [0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [-0.9, 0.4], [-0.9, -0.4]], '#ffcf4a'],
   [[[-0.4, -0.9], [0.4, -0.9], [0.2, -0.4], [-0.3, -0.3], [-0.9, 0.4], [-0.9, -0.4]], '#ffe48a'], [[[0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [0.3, 0.3], [0.4, -0.2]], '#e9a52c'],
 ];
+/** Wide open, half closed and frowning, so that they can be told apart without the colour. */
+const EYES: Record<BotLevel, [string, Shape[]]> = {
+  easy: ['#9fe8ff', [[[-4.5, -2.5], [-1.5, -2.5], [-1.5, 2.5], [-4.5, 2.5]], [[1.5, -2.5], [4.5, -2.5], [4.5, 2.5], [1.5, 2.5]]]],
+  normal: ['#ffcf5a', [[[-5, -0.5], [-1, -0.5], [-1, 2], [-5, 2]], [[1, -0.5], [5, -0.5], [5, 2], [1, 2]]]],
+  hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
+};
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150 };
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125 } as const;
 
@@ -27,7 +33,7 @@ export class Overlay {
         if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? '#7ef0b0' : '#ff8f7a');
         if (b.me || !b.name) continue;
         c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, y - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, y - 13);
-        if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, y - 19);
+        if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, y - 19, b.level);
         if (b.tokens >= 60) this.money(x, y - 32, b.tokens, 16);
       }
       for (const b of scene.bugs) if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
@@ -49,8 +55,8 @@ export class Overlay {
     for (const [p, f] of COIN) this.poly(p, left + r, y, r, f); this.outlined(String(n), left + r * 2.4, y + size * 0.05, size);
   }
   private bar(x: number, y: number, w: number, k: number, fill: string) { this.poly([[-w / 2 - 3, -4], [w / 2 + 3, -5], [w / 2 + 2, 5], [-w / 2 - 2, 5]], x, y, 1, INK); this.c.fillStyle = fill; this.c.fillRect(x - w / 2, y - 2, Math.max(2, w * clamp(k, 0, 1)), 4.5); }
-  /** The small face that marks a bot. */
-  private face(x: number, y: number) { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 11, 11); c.fillStyle = '#9fe8ff'; c.fillRect(x + 2, y + 4, 2.5, 3.5); c.fillRect(x + 6.5, y + 4, 2.5, 3.5); }
+  /** The small face that marks a bot. The better it plays, the worse it looks at you. */
+  private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }
   private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 44 + k * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
   private key(x: number, y: number, key: string, text: string) {
     const { c } = this; c.font = `17px ${TITLE}`; const left = x - (c.measureText(text).width + 33) / 2;

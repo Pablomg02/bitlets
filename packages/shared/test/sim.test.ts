@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, Rng, Sim, WEAPONS, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+import { Lens, Rng, Sim, WEAPONS, World, coast, saleValue, uploadSeconds, type Bit, type BotLevel, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
@@ -95,8 +95,11 @@ test('every weapon fires at the rate its data says', () => {
   }
 });
 
+/** What a bot of that level has in mind when it arrives. */
+const brain = (level: BotLevel) => new Sim({ seed: 1, bugs: false }).spawn({ name: '', bot: level }).brain!;
+
 test('a bot loses whoever cloaks, even in the middle of a fight', () => {
-  const { sim, a, b } = duel(); b.brain = { wait: 0, side: 1, goalX: 2900, goalY: 5060, detour: null, target: a, foe: a, foeFor: 9, fleeing: false, temper: 1 }; b.weapon = { id: 'rifle', skin: 'stock' };
+  const { sim, a, b } = duel(); b.brain = { ...brain('normal'), target: a, foe: a, foeFor: 9 }; b.weapon = { id: 'rifle', skin: 'stock' };
   run(sim, 1); assert.ok(a.hp < 100, 'it was fighting'); a.hp = 100; sim.bullets = []; a.cloak = 2.5; a.x = 2820; a.y = 5300; const at = a.hp;
   run(sim, 2.4, () => { assert.equal(b.firing, false); }); assert.equal(a.hp, at);
 });
@@ -158,7 +161,7 @@ for (const weapon of ['pistol', 'rifle', 'shotgun', 'knife', 'raygun'] as const)
 }
 
 test('the shots of a bot ally go past its boss', () => {
-  const { sim, a: boss, b } = duel(); ally(sim, boss, b); b.brain = { wait: 99, side: 1, goalX: 1, goalY: 1, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: 0 };
+  const { sim, a: boss, b } = duel(); ally(sim, boss, b); b.brain = { ...brain('normal'), wait: 99, goalX: 1, goalY: 1 };
   b.x = 2870; b.a = Math.PI; for (let i = 0; i < 5; i++) { b.fireWait = 0; sim.shoot(b); run(sim, 0.3); }
   assert.ok(!b.gone); assert.equal(boss.hp, 100);
 });

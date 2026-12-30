@@ -47,7 +47,7 @@ function start() {
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
@@ -61,7 +61,7 @@ function start() {
       // What is known here may be from before the last match. It is better to stop than to start with another weapon without a word.
       if (me.ok && me.value && !menu.refresh(me.value)) { if (match) toMenu(); menu.working(false); menu.say(t().inventory.gone); return; }
     }
-    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}) }, {
+    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: settings.weapon, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}) }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
@@ -89,7 +89,7 @@ function start() {
     dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },
       entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
-      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, m.weapon?.id); },
+      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, !!(m.weapon || m.ability)); },
     });
   }
   function toMenu(error = '') {
@@ -98,7 +98,7 @@ function start() {
     menu.show(error);
   }
   async function createRoom() {
-    menu.working(true); const r = await api.createRoom(); menu.working(false);
+    dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots); menu.working(false);
     if (r.ok) dialog.room(r.value.code, () => void play(r.value.code)); else menu.show(t().error[r.error]);
   }
 

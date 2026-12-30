@@ -20,32 +20,34 @@ ${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decide
     : `<p class="missing">${f.operator ? `<b>${f.operator}</b> runs this server, but has not said how to write to them` : f.contact ? `Whoever runs this server has not said their name. Their contact is ${f.contact}` : 'Whoever runs this server has not said their name or how to write to them'}. The law asks for both. While they are missing, you had better not create an account here.</p>`}
 <h2>What we keep, why, and for how long</h2>
 ${rows([
-    ['Your account', `Name, password, recovery code, look, tokens, weapons, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
+    ['Your account', `Name, password, recovery code, look, tokens, weapons, abilities, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
     ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>3 days</b> without using it. If you asked to stay signed in, <b>60 days</b>.'],
-    ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b>. Security notices, until you close them.'],
+    ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b> from when you know it changed. Security notices, until you close them.'],
     ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
     ['Matches', 'In memory while they last; nobody records them. What you upload without an account waits <b>15 minutes</b>, without your name, for you to create one.'],
     ['Counters', `Daily totals without names, to balance the game: where people go, which weapons are used and by how many. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>. To count you once, your account is noted in memory until the day ends.`],
-    ['Backups', f.noBackups ? 'There are none: if the server breaks, the accounts are lost.' : `Of the accounts, in case something breaks. What you delete stays in them for ${f.backups ? `<b>${f.backups}</b>` : 'a time that whoever runs the server has not said'}.`],
+    ['Backups', f.noBackups ? 'There are none: if the server breaks, the accounts are lost.' : `Of the accounts, in case something breaks. What you delete stays in them for ${f.backups ? `<b>${f.backups}</b>` : 'a time that whoever runs the server has not said'}. Your account number, without your name, stays until no backup has it, so none brings it back.`],
     ['Logs', f.noLogs ? 'None of them keeps your IP address.' : `The program that takes the connections may note your IP address to find faults. ${f.logs ? `They are kept for <b>${f.logs}</b>` : 'Whoever runs the server has not said for how long'}.`],
   ])}
 ${f.changed ? '<p>This server uses a changed version of the game. If it keeps anything else, whoever runs it has to tell you.</p>' : ''}
 <h2>Why the law lets us</h2>
-<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game and not losing data.</p>
+<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
 <h2>Who else sees it</h2>
-<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. Nobody else gets anything unless a law requires it. ${where(f)}</p>
+<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
 <h2>What stays in your browser</h2>
 <p>If you sign in, the cookie <code>bitlets_session</code> keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. If you change something in the menu, <code>bitlets</code> keeps your options, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
+<p><b>You can object</b> at any time to what we do for a legitimate interest, for reasons of your own situation. ${f.contact ? `Write to ${f.contact}.` : 'Except for the ranking, that takes a contact, and this server gives none.'}</p>
 ${rows([
-    ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect the account.'],
+    ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect it.'],
     ['Correct it', '<b>Account</b>, Name, <b>Change</b>. Your look, in <b>Your bit</b>.'],
     ['Delete what you played', '<b>Account</b>, Statistics and collection, <b>Start over</b>.'],
-    ['Delete everything', `<b>Account</b>, Delete account, <b>Delete</b>. At once, and there is no way back${f.noBackups ? '' : '. From the backups, when they expire'}.`],
-    ['Object or limit it', `To leave the ranking, <b>Account</b>, Ranking, <b>Hide me</b>. ${f.contact ? `For anything else, write to ${f.contact}.` : 'Anything else takes a contact, and this server gives none.'}`],
+    ['Delete everything', `<b>Account</b>, Delete account, <b>Delete</b>. At once and for good${f.noBackups ? '' : '. From the backups, when they expire'}.`],
+    ['Leave the ranking', '<b>Account</b>, Ranking, <b>Hide me</b>.'],
+    ['Limit its use', f.contact ? `Write to ${f.contact}.` : 'That takes a contact, and this server gives none.'],
     ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Others in Europe</a>.'],
   ])}
-<p>It is free. ${f.contact ? 'If you write, the answer takes a month at most, and your message is kept only to answer you and to prove it. ' : ''}Nobody will ask for your password or your codes.</p>`,
+<p>It is free. ${f.contact ? 'If you write, the answer takes a month at most. If it is complicated it can take two more, and we will tell you within the first. Your message is kept for three years at most. ' : ''}Nobody will ask for your password or your codes.</p>`,
 
   terms: (f) => `<h1>Terms of use</h1>
 <p>These are the rules of <b>${f.server}</b>. By playing here you accept them. Other Bitlets servers may have others.</p>

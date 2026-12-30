@@ -19,12 +19,12 @@ All rows are grouped by `day` (UTC) and `version` (the balance version). In `bot
 |---|---|---|
 | `t_weapon` | `weapon`, `bot` | `seconds` held, `shots`, `hits`, `damage`, `kills`, `deaths` while holding it, and `people`, how many different ones held it |
 | `t_duel` | `weapon`, `victim` (the weapon of whoever was deleted), `bot`, `victim_bot` | `kills` |
-| `t_ability` | `ability`, `bot` | `uses`, `kills` within 3 s of using it |
+| `t_ability` | `ability`, `bot` | `uses`, `kills` within 3 s of using it. The ones that last longer, like the helper, delete more than that |
 | `t_zone` | `zone`, `bot` | `seconds`, `kills`, `deaths` |
 | `t_heat` | `x`, `y` (10 m cells), `bot` | `seconds`, `deaths` |
 | `t_buy` | `item`, `bot` | `count`, `tokens` |
 | `t_flow` | `source`, `bot` | `tokens` |
-| `t_life` | `brought` (tokens and what a stored weapon would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
+| `t_life` | `brought` (tokens and what a stored weapon and ability would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
 
 ### Counting people
 
@@ -64,7 +64,7 @@ many as on its best day.
 | `removed` | What goes with the bots that make room for people and with matches that end | Whoever carried it or left it on the ground |
 | `upload` | Taken out of the island | Whoever uploads |
 | `idle` | Lost by accounts while away | People |
-| `gear` | What the stored weapons that they come in with would sell for | People |
+| `gear` | What the stored weapons and abilities that they come in with would sell for | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. For people alone, or for bots, they are not: each pick
 up what the others drop. A deleted bit drops 5 tokens even if it had none, and `vanished` is that much lower.
@@ -147,5 +147,5 @@ There are things that telemetry leaves out on purpose, and the report cannot mak
 
 What people do is mostly measured against bots. `Of people` says how many of the deletions were of people.
 
-Bots help to find gross mistakes, but they are not small people. They aim equally well with everything and avoid whoever carries a better
+Bots help to find gross mistakes, but they are not small people. Those of all levels are added together. They aim equally well with everything and avoid whoever carries a better
 weapon, so dear weapons look safer than they are.

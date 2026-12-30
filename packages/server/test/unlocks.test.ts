@@ -50,6 +50,6 @@ test('a challenge is won in the match that completes it, only once and for ever'
 });
 
 test('what a guest did counts when the account comes later', async () => {
-  const token = 'a'.repeat(43); server.accounts.claims.keep(token, { tokens: 20, weapon: null, life: life({ bugs: { goose: 1 } }) });
+  const token = 'a'.repeat(43); server.accounts.claims.keep(token, { tokens: 20, weapon: null, ability: null, life: life({ bugs: { goose: 1 } }) });
   assert.ok((await someone({ claim: token })).profile.collection.includes('hat:duck'));
 });

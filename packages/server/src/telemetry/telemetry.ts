@@ -77,6 +77,7 @@ export class Telemetry {
   }
   /** An account that has been deleted. */
   forgetWho(account: number) { this.#people.forgetWho(account); }
+  forgetMissing(exists: (account: number) => boolean) { this.#people.forgetMissing(exists); }
   /** Deletes the days before that one, such as 2027-01-31. */
   async forget(before: string) { if (!this.stopped) await ask(this.worker, { before }); }
   async close() {
