@@ -10,6 +10,8 @@ export const TABLES = {
   t_life: { keys: ['brought', 'ending', 'bot'], sums: ['count', 'seconds', 'kills', 'tokens'] },
 } as const;
 export type TableName = keyof typeof TABLES;
+/** Metres on each side of the squares that `x` and `y` count in `t_heat`. */
+export const HEAT_CELL_METRES = 10;
 /** Rows of one table: the keys joined with "|", then the sums in order. */
 export type Batch = { day: string; version: number; tables: Partial<Record<TableName, [string, number[]][]>> };
 
