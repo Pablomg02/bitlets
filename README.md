@@ -31,7 +31,7 @@ npm run dev
 | `npm start` | Runs the build: client, API and matches on port 8080 |
 | `npm test` | Unit and integration tests |
 | `npm run typecheck` | Type checks every package |
-| `npm run check` | All of the above, before pushing |
+| `npm run check` | Type checks, tests and builds, before pushing |
 
 ## Layout
 
@@ -42,7 +42,11 @@ npm run dev
 | `packages/client` | Rendering, input, menus and translations (English and Spanish) |
 | `docs` | [Design](docs/design.md), [architecture](docs/architecture.md) and [telemetry](docs/telemetry.md) |
 
-Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md).
+## Take part
+
+Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[issues that are ready](https://github.com/Pablomg02/bitlets/issues?q=is%3Aissue+is%3Aopen+label%3Aready). Report vulnerabilities
+privately, as [SECURITY.md](SECURITY.md) explains. Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
