@@ -91,7 +91,7 @@ export class Match {
   private fire(id: WeaponId) {
     const w: Weapon = WEAPONS[id], at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
     const a = this.aim, x = at.x + Math.cos(a) * 34, y = at.y + Math.sin(a) * 34;
-    this.fireWait = w.cooldown;
+    this.fireWait = Math.max(this.fireWait, -DT) + w.cooldown;
     if (w.kind === 'melee') this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
     else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
     else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }
