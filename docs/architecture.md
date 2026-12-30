@@ -32,15 +32,49 @@ browser ──HTTP──> /            static client
 ## Storage
 
 SQLite through `node:sqlite`, in `DATA_DIR`: `bitlets.sqlite` for accounts and `telemetry.sqlite` for match counters. Tokens belong to
-one server and never move between servers.
+one server and never move between servers. `secret.key` is there too unless `SECRET_KEY` is set: back it up, but not next to the
+database.
 
 ## Accounts
 
-- A name and a password, hashed with scrypt. There is no email: signing up hands out a recovery code, shown once.
-- The session is an HTTP-only cookie. The database only stores its hash.
+- A name and a password. There is no email: signing up hands out a recovery code, shown once.
+- Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
+  recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time and 40 can wait;
+  beyond that the answer is `slow_down`, so a flood of sign-ins never slows the matches down.
+- Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
+- The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
+- A name can change every 30 days. The old one stays reserved for as long, also against guests.
 - Guests need nothing. When one uploads, the server keeps the haul for 15 minutes and gives it to the account created with it.
 - One life at a time per account: opening a second tab moves the match there.
+- Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
 - When the server shuts down, everything players were carrying goes to their accounts.
+
+### Sessions
+
+- The session is an HTTP-only cookie that lasts 60 days. The database only stores its hash, when it was created and last used, and a
+  coarse device such as Firefox and Linux. Never an address.
+- Closing a session also cuts its connection to a match. The bit stays for the usual 20 seconds, so its owner can come back.
+- A new password, a change of the second step or a recovery closes every session and gives this browser a new cookie, so a stolen
+  copy of the old one stops working too. That also ends a match open in another tab.
+
+### Two-step verification
+
+- Optional. A code from an authenticator app (TOTP: SHA-1, 6 digits, 30 seconds, one step of tolerance) or one of 10 backup codes.
+  Each works once.
+- A correct password gives a ticket, not a session. The ticket lasts 5 minutes and allows 5 wrong codes.
+- 5 wrong app codes in a row pause them for that account: 5 minutes, then twice as long each time, up to a day. Backup codes always
+  work, because they are too long to guess. Otherwise anyone who knew the password could keep the owner out.
+- The secrets of the apps are sealed with AES-256-GCM and backup codes are stored as keyed hashes. The key is `SECRET_KEY` or
+  `secret.key`. The server does not start with a different key from the one its database was used with.
+- The recovery code replaces the password, not the second step. Someone who loses the phone and the backup codes cannot get back in.
+  Whoever runs the server can turn it off for them, once sure of who is asking:
+  `DELETE FROM two_factor WHERE account = (SELECT id FROM accounts WHERE name = '…')`, with `PRAGMA foreign_keys = ON`.
+
+### Checks that take a while
+
+Checking a password takes about a tenth of a second, and anything can happen meanwhile. Whatever was read before is read again
+afterwards, in the same transaction that writes. In `Accounts`, everything sensitive goes through `proven`, which also uses up the code
+last: a refused request never costs one.
 
 ## Client
 
@@ -72,6 +106,7 @@ costs under 1 ms of work per second, too little to notice in those figures.
 | `TRUST_PROXY` | `false` | Read the client address, host and protocol from the `X-Forwarded-*` headers. Turn it on behind a proxy, and only then |
 | `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
 | `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
+| `SECRET_KEY` | made on first start | At least 32 random characters that seal two-step verification, such as the output of `openssl rand -base64 32`. To move from the file to the variable, use what `secret.key` contains |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.
