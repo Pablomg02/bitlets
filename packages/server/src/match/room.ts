@@ -59,10 +59,11 @@ export class Room {
   private host: RoomHost;
   private size: number;
   private ticks = 0;
+  private telemetry: Telemetry | null;
 
   constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null) {
     this.code = code; this.isPrivate = isPrivate; this.owner = owner; this.size = size; this.host = host; this.emptySince = Date.now();
-    const t = isPrivate ? null : telemetry;
+    const t = this.telemetry = isPrivate ? null : telemetry;
     this.sim = new Sim({
       seed,
       events: {
@@ -73,7 +74,8 @@ export class Room {
           if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by?.kind === 'bug' ? { bug: by.bug } : by ? { vest: 1 } : undefined);
         },
         uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
-        shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n) => t?.flow(s, n), sample: (b, z) => t?.sample(b, z),
+        shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n, bot) => t?.flow(s, n, bot),
+        sample: (b, z) => t?.sample(b, z, this.playerOf(b)?.account ?? null),
       },
     });
     this.sim.fillWithBots(size, true);
@@ -197,12 +199,13 @@ export class Room {
     }
   }
 
-  /** The server is stopping, or this room has failed: nobody loses what they were carrying, and whoever is connected is told. */
+  /** The server is stopping, this room has failed or nobody is left. Nobody loses what they were carrying, and whoever is connected is told. */
   close() {
     for (const p of this.players) {
-      if (!p.bit.gone) this.end(p, 'uploaded', Math.floor(p.bit.tokens), 0, undefined, true);
+      const tokens = Math.floor(p.bit.tokens);
+      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); this.telemetry?.life(p.bit, 'stopped', tokens); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
       p.ws?.close(1012);
     }
-    this.players.clear();
+    this.players.clear(); this.sim.empty();
   }
 }

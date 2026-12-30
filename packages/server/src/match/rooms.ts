@@ -53,7 +53,7 @@ export class Rooms implements RoomHost {
       const t = performance.now();
       for (const [code, r] of this.rooms) {
         try { r.tick(); } catch (e) { console.error(`Room ${code} closed by an error:`, e); r.close(); this.rooms.delete(code); continue; }
-        if (!r.players.size && Date.now() - r.emptySince > EMPTY_ROOM_MS) this.rooms.delete(code);
+        if (!r.players.size && Date.now() - r.emptySince > EMPTY_ROOM_MS) { r.close(); this.rooms.delete(code); }
       }
       this.load += (performance.now() - t - this.load) * 0.02;
     }

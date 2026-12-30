@@ -78,14 +78,16 @@ export interface Vehicle {
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (
-  | { kind: 'token'; value: number }
+  | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }
   | { kind: 'patch'; patch: PatchId }
 );
 
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
-export type TokenFlow = 'bug' | 'entry' | 'machine' | 'vanished' | 'upload' | 'idle';
+/** Where tokens come from (the first line) and where they go. Between them they explain every token on the island. `idle` is what accounts lose while away. */
+export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
+  | 'machine' | 'vanished' | 'removed' | 'upload' | 'idle';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {
@@ -96,7 +98,8 @@ export interface SimEvents {
   hit(bit: Bit, weapon: WeaponId, damage: number): void;
   ability(bit: Bit, ability: AbilityId): void;
   bought(bit: Bit, item: ItemId, price: number): void;
-  flow(source: TokenFlow, tokens: number): void;
+  /** `bot` says whose they are: of who deleted the bug, came in, bought, uploaded, or left them on the ground. */
+  flow(source: TokenFlow, tokens: number, bot: boolean): void;
   /** Once a second, for every bit on the island. */
   sample(bit: Bit, zone: ZoneId): void;
 }

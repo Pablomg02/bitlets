@@ -42,19 +42,19 @@ test('two rooms with the same seed play out identically', () => {
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
-  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, machine: 0, vanished: 0, upload: 0, idle: 0 };
+  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, idle: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
   sim.fillWithBots(40, true);
-  // The minimum drop and weapon sales create a few tokens on purpose, so they are counted apart.
   const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
-  let created = 0; const deleted = sim.events.deleted, uploaded = sim.events.uploaded;
-  sim.events.deleted = (...a) => { deleted(...a); }; sim.events.uploaded = (b, n) => { created += b.life.sold; uploaded(b, n); };
-  const before = total();
+  const adds = (when: string) => { const off = total() - (flow.bug + flow.entry + flow.start + flow.sale - flow.machine - flow.vanished - flow.removed - flow.upload); assert.ok(Math.abs(off) < 1e-6, `${when}: off by ${off}`); };
+  assert.ok(flow.start > 1000); adds('at the start');
+  // Bots seldom upload in two minutes. Selling a weapon and sharing in a team, which leaves fractions, are here on purpose.
+  const rich = sim.bits[3]!; Object.assign(rich, { tokens: rich.tokens + 100 / 3, weapon: { id: 'raygun', skin: 'stock' }, protected: false, upload: { done: 1e9, total: 0 } }); flow.start += 100 / 3; sim.step(DT);
+  assert.equal(flow.sale, saleValue('raygun')); assert.ok(flow.upload > 0 && flow.vanished % 1 > 0); adds('after uploading');
   run(sim, 120);
   for (const e of [...sim.bits, ...sim.bugs]) assert.ok(Number.isFinite(e.x + e.y + e.hp), 'positions stay finite');
-  const expected = before + flow.bug + flow.entry + created - flow.machine - flow.vanished - flow.upload;
-  // Uploads round down, one token at most each time.
-  assert.ok(Math.abs(total() - expected) < 40, `off by ${total() - expected}`);
+  assert.ok(flow.bug > 0 && flow.machine > 0); adds('two minutes later');
+  sim.fillWithBots(30); assert.ok(flow.removed > 0); adds('with ten bots less'); sim.empty(); assert.equal(total(), 0); adds('at the end');
 });
 
 test('deleting a rich bit drops half of its tokens and lets you take only one thing', () => {
