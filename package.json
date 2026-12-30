@@ -18,7 +18,8 @@
     "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "check": "npm run typecheck && npm test && npm run build",
     "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p packages/server && tsc --noEmit -p packages/client && tsc --noEmit -p tools",
-    "loadtest": "tsx tools/loadtest/main.ts"
+    "loadtest": "tsx tools/loadtest/main.ts",
+    "image": "podman build -t localhost/bitlets ."
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

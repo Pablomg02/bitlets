@@ -1,0 +1,12 @@
+# Only what the build needs. Everything else, databases and keys included, stays out.
+*
+!LICENSE*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+!tools/backup
+**/node_modules
+**/dist
+**/test
+**/*.test.ts

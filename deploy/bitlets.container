@@ -1,0 +1,39 @@
+[Unit]
+Description=Bitlets game server
+
+[Container]
+ContainerName=bitlets
+Pod=bitlets.pod
+Image=localhost/bitlets:latest
+Pull=never
+Volume=bitlets-data:/data
+EnvironmentFile=./bitlets.env
+# The proxy says who each player is. Without a proxy in front this must be off, or anyone could pretend to be someone else.
+Environment=TRUST_PROXY=true
+Secret=bitlets-key,type=env,target=SECRET_KEY
+
+# The game only writes in its volume.
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+PodmanArgs=--memory=512m --cpus=2
+PidsLimit=100
+
+# While it starts it is asked every second, and the service counts as started once it answers.
+HealthStartupCmd=wget -q -O /dev/null http://127.0.0.1:8080/healthz
+HealthStartupInterval=1s
+HealthStartupRetries=60
+Notify=healthy
+# After that, a server that has not answered for about two minutes is ended, and systemd starts it again.
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/healthz
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+HealthOnFailure=kill
+
+# When it stops, the server gives players back what they carry. It takes less than a second; the rest is for a slow disk.
+StopTimeout=30
+
+[Service]
+Restart=always
+RestartSec=5

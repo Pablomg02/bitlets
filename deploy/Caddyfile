@@ -1,0 +1,15 @@
+{
+	admin off
+	persist_config off
+	# HTTP/3 would need one more port open.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# Caddy gets the certificate, renews it and sends visitors from HTTP to HTTPS. It also forwards WebSockets, keeps the Host header
+# and tells the game the address of each player, replacing whatever the player claims.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}
