@@ -213,7 +213,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
   const s = alone(t, 0); s.db.exec('PRAGMA secure_delete = OFF'); marked(s.db, 'Secret', 0); s.db.exec("DELETE FROM accounts WHERE name LIKE 'Secret%'; PRAGMA secure_delete = ON"); emptyWal(s.db); assert.ok(traces(s.at, 'Secret')[0]! > 100);
   await s.job.run(); assert.deepEqual(traces(s.at, 'Secret'), [0, 0]); assert.equal(traces(s.at, 'stays code')[0], 100);
   // The host may delete something with another program, which knows nothing about this.
-  outside(s.at, (db) => { db.exec('PRAGMA secure_delete = OFF'); marked(db, 'Other', 0); db.exec("DELETE FROM accounts WHERE name LIKE 'Other%'"); emptyWal(db); }); assert.ok(traces(s.at, 'Other')[0]! > 100); await s.job.run(); assert.deepEqual(traces(s.at, 'Other'), [0, 0]);
+  outside(s.at, (db) => { db.exec('PRAGMA secure_delete = OFF; DELETE FROM accounts'); marked(db, 'Other', 0); db.exec("DELETE FROM accounts WHERE name LIKE 'Other%'"); emptyWal(db); }); assert.ok(traces(s.at, 'Other')[0]! > 100); await s.job.run(); assert.deepEqual(traces(s.at, 'Other'), [0, 0]);
 });
 
 test('a database from before is cleaned once, when it is opened', () => {
