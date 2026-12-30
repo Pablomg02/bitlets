@@ -56,3 +56,25 @@ test('the bots of a team defend a boss who is a person', () => {
   sim.hurt(boss, 10, foe); assert.equal(ally.brain!.foe, foe);
   run(sim, 6); assert.ok(foe.hp < 100); assert.equal(boss.hp > 80, true);
 });
+
+test('a dash goes where it helps: away when fleeing', () => {
+  let wrong = 0, dashes = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const sim = new Sim({ seed, bugs: false }), foe = at(sim.spawn({ name: 'foe', weapon: { id: 'rifle', skin: 'stock' } }), 3000), b = at(sim.spawn({ name: 'b', bot: 'hard', abilities: ['dash', 'hook'], weapon: { id: 'knife', skin: 'stock' } }), 2820, { hp: 25, mx: 1 });
+    sim.events.ability = (who, id) => { if (who === b && id === 'dash' && b.brain!.fleeing) { dashes++; if (b.mx * (foe.x - b.x) + b.my * (foe.y - b.y) > 0) wrong++; } };
+    sim.hurt(b, 1, foe); b.mx = 1; run(sim, 1);
+  }
+  assert.ok(dashes >= 8, `${dashes} dashes`); assert.ok(wrong <= 1, `${wrong} towards the enemy`);
+});
+
+test('an ally does not leave its boss to go shopping', () => {
+  const sim = new Sim({ seed: 5, bugs: false }), m = sim.world.machines.find((o) => o.kind === 'patches')!, boss = sim.spawn({ name: 'boss' }), ally = sim.spawn({ name: 'ally', bot: 'hard' });
+  for (const b of [boss, ally]) Object.assign(b, { x: m.x + 900, y: m.y + 60, shield: 0 }); boss.bombs = 1; sim.offerPact(boss, ally); ally.tokens = 100;
+  let far = 0; run(sim, 25, () => { far = Math.max(far, Math.hypot(ally.x - boss.x, ally.y - boss.y)); }); assert.ok(far < 400, `it went ${far} away`);
+});
+
+test('a bot comes back without the memory of its last life', () => {
+  const sim = new Sim({ seed: 5, bugs: false }), foe = at(sim.spawn({ name: 'foe' }), 3000), b = at(sim.spawn({ name: 'b', bot: 'hard' }), 2820), { temper } = b.brain!;
+  sim.hurt(b, 500, foe); assert.ok(b.gone); run(sim, 6.1); assert.ok(!b.gone);
+  assert.deepEqual([b.brain!.foe, b.brain!.target, b.brain!.level, b.brain!.temper], [null, null, 'hard', temper]);
+});

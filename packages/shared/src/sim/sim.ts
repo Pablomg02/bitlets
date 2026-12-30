@@ -90,6 +90,8 @@ export class Sim {
       hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
     });
+    // It comes back with the same character and no memory of whoever deleted it.
+    if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
     [b.x, b.y] = this.landing();
     b.a = this.rng.range(0, TAU);
     this.hold(b, b.weapon);

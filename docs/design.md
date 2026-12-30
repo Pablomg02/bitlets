@@ -63,7 +63,7 @@ stop you, or bring a weapon you have stored. The amount is capped at 500 because
 | 1,000 | 6.4 | 3.7 |
 | 2,000 | 5.9 | 3.8 |
 
-These figures and those of the basic weapons, further down, come from the first bots, before they had levels.
+These figures, those of stored weapons and those of the basic weapons, further down, come from the first bots, before they had levels.
 
 With 500 you hit harder but are no harder to delete. From 1,000 you would do both. Entering with nothing is the only option that
 came out ahead on average, so newcomers are never forced to bet.
@@ -214,17 +214,17 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 - Some look for trouble and others leave you alone, whatever their level.
 - They do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
 
-`npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 77% of the time,
-hard beats normal 78% and hard beats easy 90%. In 12 matches of 15 minutes with the mix of the public ones:
+`npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 79% of the time,
+hard beats normal 76% and hard beats easy 91%. In 12 matches of 15 minutes with the mix of the public ones:
 
 | Every 10 minutes | Deletes | Is deleted | Tokens uploaded |
 |---|---|---|---|
-| Easy | 1.8 | 4.8 | 5 |
-| Normal | 4.3 | 5.4 | 75 |
-| Hard | 11.2 | 3.2 | 380 |
+| Easy | 2.0 | 4.7 | 15 |
+| Normal | 4.0 | 4.9 | 88 |
+| Hard | 9.9 | 3.0 | 402 |
 
-On average a bit is deleted as often as with the first bots, so the island is no more violent than before. It is with hard ones only: 6.5 times.
-Not even the easy ones are the first bots: they beat them in 73% of the duels.
+On average a bit is deleted as often as with the first bots, 4.4 times against 4.7, so the island is no more violent than before. It is a little
+with hard ones only: 5.9 times. The easy ones are already better than the first bots, which lost 7 out of 10 duels against them.
 
 ## Look
 

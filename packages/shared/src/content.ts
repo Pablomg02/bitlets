@@ -24,7 +24,7 @@ export interface Weapon {
   speed?: number;
   spread?: number;
   pellets?: number;
-  /** Distance bots like to keep. */
+  /** A good distance to show it from. Bots work out their own: see sim/tactics.ts. */
   prefer: number;
   /** Price in the hardware machine. Base weapons have none. */
   price?: number;
@@ -132,6 +132,12 @@ export const BOT_LEVELS: Record<BotLevel, BotSkill> = {
   normal: { react: 0.32, aim: 0.09, lead: 0.7, dodge: 0.35, craft: 0.6, judgement: 0.7, sight: 560, pace: 0.85, bank: 350, stock: 1 },
   hard: { react: 0.18, aim: 0.045, lead: 1, dodge: 0.85, craft: 0.95, judgement: 1, sight: 800, pace: 1, bank: 230, stock: 3 },
 };
+/**
+ * How sure a bot wants to be of winning before it starts a fight, from 0 to 1: less if it looks for trouble, and less if the other one is rich. Above 1
+ * it never starts one. It sets the pace of the whole island: with these numbers a bit is deleted as often as with the first bots, and lower ones
+ * turn it into a slaughter.
+ */
+export const BOT_CALM = { sure: 1.25, temper: 0.6, rich: 0.25 } as const;
 /** Bots of each level in a match that mixes them, out of ten. */
 export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
 /** What whoever creates a match can choose. */

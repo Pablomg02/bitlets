@@ -42,6 +42,8 @@ export interface Brain {
   trick: { slot: 0 | 1; a: number; left: number } | null;
   /** Where it was a moment ago, to find out that it is stuck. */
   markX: number; markY: number; markFor: number;
+  /** Seconds in which it does not go to any machine, because it could not get to the last one. */
+  shy: number;
 }
 
 export interface Bit {
