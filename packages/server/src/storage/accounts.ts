@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { BASE_WEAPONS, COLORS, DEFAULT_LOOK, EYES, HATS, SHAPES, WEAPONS, idleCost, type Look, type Life, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { transaction } from './database.ts';
 import { Notices, type Notice } from './notices.ts';
-import { Busy, DECOY, asHandedOut, checkBoth, checkSecret, hashBoth, hashSecret, isOutdated, isSame, isSecret, newRecoveryCode, passwordProblem } from './passwords.ts';
-import { PreviousRecovery } from './previous-recovery.ts';
+import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwordProblem } from './passwords.ts';
+import { MAX_PREVIOUS, PreviousRecovery } from './previous-recovery.ts';
 import { SecondStep, isBlank, type Paused } from './second-step.ts';
 import { Sessions, type Browser, type Entry, type Session, type SessionInfo } from './sessions.ts';
 import { Tickets } from './tickets.ts';
@@ -28,7 +28,7 @@ export interface Profile {
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
   notice: Notice | null;
-  /** Until when the recovery code from before the last changes still works, or null. */
+  /** Until when some recovery code from before still works, or null. */
   previousRecoveryUntil: number | null;
   /** When the name may change again, or null if it can change now. */
   nameChange: number | null;
@@ -53,12 +53,12 @@ export function cleanLook(v: unknown): Look {
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery;
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
-  constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null) {
-    this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now);
+  constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -70,7 +70,7 @@ export class Accounts {
     if (!isName(name)) return 'bad_name';
     const problem = passwordProblem(password, name); if (problem) return problem;
     if (this.exists(name)) return 'name_taken';
-    const recovery = newRecoveryCode(), [hash, code] = await hashBoth(password as string, recovery);
+    const recovery = newRecoveryCode(), [hash, code] = await this.passwords.hashBoth(password as string, recovery);
     return transaction(this.db, () => {
       if (this.exists(name)) return 'name_taken';
       const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, password, recovery, created, look, last_match, used) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, hash, code, now, JSON.stringify(cleanLook(look)), now, now);
@@ -88,17 +88,17 @@ export class Accounts {
    */
   async signIn(name: unknown, password: unknown, browser: Browser): Promise<Entry | { ticket: string } | Refusal> {
     if (!isName(name) || !isSecret(password)) return 'wrong';
-    const a = this.credentials(name); if (!(await checkSecret(password, a?.password ?? DECOY)) || !a) return 'wrong';
+    const a = this.credentials(name); if (!(await this.passwords.check(password, a?.password ?? this.passwords.decoy)) || !a) return 'wrong';
     const r = transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes) return 'wrong';
       return this.second.isOn(a.id) ? { ticket: this.tickets.issue(a.id, a.changes) } : this.sessions.open(a.id, browser);
     });
-    if (r !== 'wrong' && isOutdated(a.password)) await this.strengthen(a.id, password, a.password);
+    if (r !== 'wrong' && this.passwords.isOutdated(a.password)) await this.strengthen(a.id, password, a.password);
     return r;
   }
   /** Hashes the password again at today's cost. Not worth making anyone wait for: when the server is busy, the next time will do. */
   private async strengthen(id: number, password: string, old: string) {
-    try { this.db.prepare('UPDATE accounts SET password = ? WHERE id = ? AND password = ?').run(await hashSecret(password), id, old); } catch (e) { if (!(e instanceof Busy)) throw e; }
+    try { this.db.prepare('UPDATE accounts SET password = ? WHERE id = ? AND password = ?').run(await this.passwords.hash(password), id, old); } catch (e) { if (!(e instanceof Busy)) throw e; }
   }
   signInWithCode(ticket: unknown, code: unknown, browser: Browser): Entry | Refusal {
     return transaction(this.db, () => {
@@ -113,29 +113,32 @@ export class Accounts {
   }
 
   /**
-   * Replaces the password with the recovery code, closes every session and hands out a new code. It does not stand in for the second step. The code from before
-   * what the password alone changed does more: it undoes that, the second step included. A name that was changed is still good here, for the same reason.
+   * Replaces the password with the recovery code, closes every session and hands out a new code. It does not stand in for the second step. A code from before
+   * what the password alone changed does more: it undoes that, the second step included. The name from before is good here too, and comes back with such a code.
    */
   async recover(name: unknown, code: unknown, password: unknown, second: unknown, browser: Browser): Promise<(Entry & { recovery: string }) | Refusal> {
     if (!isName(name) || !isSecret(code)) return 'wrong';
     const problem = passwordProblem(password, name); if (problem) return problem;
-    // Both are always checked, against nothing if need be: how long it takes must not tell whether the name or a previous code exists.
-    const id = this.ownerOf(name), present = id === null ? null : this.recoveryOf(id), before = id === null ? null : this.previous.of(id)?.hash ?? null, typed = asHandedOut(code);
-    const [isPresent, isBefore] = await checkBoth([typed, present ?? DECOY], [typed, before ?? DECOY]), right = new Set([...(isPresent ? [present] : []), ...(isBefore ? [before] : [])]);
-    if (id === null || (!isPresent && !isBefore)) return 'wrong';
+    // A wrong code always takes the same, whether or not the name exists and however many codes it has.
+    const id = this.ownerOf(name), present = id === null ? null : this.recoveryOf(id), before = id === null ? [] : this.previous.of(id);
+    const right = await this.passwords.find(asHandedOut(code), [...new Set([...(present ? [present] : []), ...before])], MAX_PREVIOUS + 1); if (id === null || !right) return 'wrong';
     if (isSame(password as string, this.nameOf(id) ?? '')) return 'bad_password';
-    if (!isBefore && this.second.isOn(id) && isBlank(second)) return 'need_code';
-    const recovery = newRecoveryCode(), [hash, next] = await hashBoth(password as string, recovery);
+    if (!before.includes(right) && this.second.isOn(id) && isBlank(second)) return 'need_code';
+    const recovery = newRecoveryCode(), [hash, next] = await this.passwords.hashBoth(password as string, recovery);
     return transaction(this.db, () => {
-      // The code that was right may have become the previous one meanwhile. That is what the previous one is for.
-      const kept = this.previous.of(id);
-      if (kept && right.has(kept.hash)) { this.second.turnOff(id); this.previous.drop(id); } else {
-        if (!right.has(this.recoveryOf(id))) return 'wrong';
+      // The code that was right may have been replaced meanwhile. That is what the previous ones are for.
+      if (this.previous.of(id).includes(right)) { this.second.turnOff(id); this.previous.drop(id); this.takeNameBack(id, name); } else {
+        if (this.recoveryOf(id) !== right) return 'wrong';
         const no = this.second.spend(id, second, 'entry'); if (no) return no;
       }
       this.setRecovery(id, next);
       return { ...this.setPassword(id, hash, browser), recovery };
     });
+  }
+  /** Undoes a change of name for whoever recovers with the name from before. The other one is free at once, and it is no reason to be able to change again. */
+  private takeNameBack(id: number, name: string) {
+    const old = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? AND until > ? RETURNING name').get(name, id, this.now()) as { name: string } | undefined;
+    if (old) this.db.prepare('UPDATE accounts SET name = ? WHERE id = ?').run(old.name, id);
   }
   private recoveryOf(id: number) { return (this.db.prepare('SELECT recovery FROM accounts WHERE id = ?').get(id) as { recovery: string } | undefined)?.recovery ?? null; }
   /** The account with that name, or the one that had it until recently. */
@@ -149,7 +152,7 @@ export class Accounts {
    */
   async endTwoFactor(name: unknown, password: unknown, code: unknown, browser: Browser): Promise<Entry | { until: number; expires: number } | Refusal> {
     if (!isName(name) || !isSecret(password) || !isSecret(code)) return 'wrong';
-    const a = this.credentials(name), [isPassword, isCode] = await checkBoth([password, a?.password ?? DECOY], [asHandedOut(code), a?.recovery ?? DECOY]);
+    const a = this.credentials(name), [isPassword, isCode] = await this.passwords.checkBoth([password, a?.password ?? this.passwords.decoy], [asHandedOut(code), a?.recovery ?? this.passwords.decoy]);
     if (!a || !isPassword || !isCode) return 'wrong';
     return transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes || this.credentials(name)?.recovery !== a.recovery) return 'wrong';
@@ -172,9 +175,9 @@ export class Accounts {
    */
   private async proven<T extends object>({ session }: Signed, { password, code }: Proof, change: (hashed: string) => T, { hash = '', refuse = () => null }: { hash?: string; refuse?: () => Refusal | null } = {}): Promise<T | Refusal> {
     const a = this.db.prepare('SELECT password FROM accounts WHERE id = ?').get(session.account) as { password: string } | undefined;
-    if (!a || !isSecret(password) || !(await checkSecret(password, a.password))) return 'wrong';
+    if (!a || !isSecret(password) || !(await this.passwords.check(password, a.password))) return 'wrong';
     if (this.second.isOn(session.account) && isBlank(code)) return 'need_code';
-    const hashed = hash && (await hashSecret(hash));
+    const hashed = hash && (await this.passwords.hash(hash));
     // A new password closes every session, so an open one also means that the password checked above is still the right one.
     return transaction(this.db, () => (this.sessions.isOpen(session) ? (refuse() ?? this.second.spend(session.account, code, 'session') ?? change(hashed)) : 'signed_out'));
   }
@@ -211,7 +214,7 @@ export class Accounts {
   async newRecovery(who: Signed, proof: Proof): Promise<{ recovery: string; previousUntil: number | null } | Refusal> {
     const recovery = newRecoveryCode(), id = who.session.account;
     return this.proven(who, proof, (hash) => {
-      this.setAside(id); this.setRecovery(id, hash); return { recovery, previousUntil: this.previous.of(id)?.until ?? null };
+      this.setAside(id); this.setRecovery(id, hash); return { recovery, previousUntil: this.previous.until(id) };
     }, { hash: recovery });
   }
   /**
@@ -334,7 +337,7 @@ export class Accounts {
       collection: [...this.collection(id)],
       totals: Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.of(id)?.until ?? null, nameChange: this.nameChange(id),
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id),
     };
   }
 

@@ -78,7 +78,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         return typeof r === 'string' ? refused(res, r) : welcome(r);
       }
       case 'POST /api/recover': {
-        const r = await guarded(`recover ${key(body.name)}`, () => accounts.recover(body.name, body.code, body.password, body.second, browser), 2);
+        const r = await guarded(`recover ${key(body.name)}`, () => accounts.recover(body.name, body.code, body.password, body.second, browser), 4);
         return typeof r === 'string' ? refused(res, r) : welcome(r, { recovery: r.recovery });
       }
       case 'POST /api/recover/2fa': {

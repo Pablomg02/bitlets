@@ -86,17 +86,25 @@ database.
 
 ### Taking an account back
 
-What someone changed with nothing but the password, the owner can undo for 7 days with the recovery code the account had before.
+What someone changed with nothing but the password, the owner can undo with a recovery code the account had before.
 
-- Renewing the recovery code, or turning two-step verification on, sets that code aside when the password was the only proof. The 7
-  days run from the first such change. Later ones neither replace the code nor give it more time, because then changing things twice
-  would be enough to void it. Recovering with the present code, a new password and a new name do not void it either.
-- Recovering with it needs no second step, turns two-step verification off, closes every session and gives a new code. The name the
-  account had before also works there while it is reserved.
-- Nothing is set aside when a second step was proved, or when a notice says that somebody else has that code: then it stops working
-  as soon as it is replaced.
-- The cost: a recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification
-  during its first week.
+- When the password was the only proof, a recovery code that is replaced keeps working for 7 days, and so does the present one after
+  turning two-step verification on. Up to three are kept, and none is thrown out for a newer one: otherwise renewing a few times would
+  be enough to void the owner's. Recovering with the present code, a new password and a new name do not void them either.
+- Recovering with one of them needs no second step, turns two-step verification off, closes every session, gives a new code and drops
+  the others. The name the account had before also works there while it is reserved, and then the account gets it back. That does not
+  count as a change of name.
+- Nothing is kept when a second step was proved, or when a notice says that somebody else has that code: then it stops working as soon
+  as it is replaced.
+
+What this costs, or does not solve:
+
+- A recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification during its first
+  week.
+- Someone who has the password, renews the code quietly and waits a week keeps the account if the owner does not sign in meanwhile.
+  There is no email to warn them, and a notice would not help: whoever is inside could dismiss it.
+- Until the owner dismisses the notice about a request to end two-step verification, or renews the recovery code, that code is not kept.
+- Deleting the account takes only the password, and the code when two-step verification is on. It cannot be undone.
 
 ### Checks that take a while
 

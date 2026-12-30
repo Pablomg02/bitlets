@@ -12,10 +12,12 @@ import { PROTOCOL, SnapshotReader, type ClientMessage, type ServerMessage } from
 import { readConfig } from '../src/config.ts';
 import { networkOf } from '../src/http.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
+import { QuickPasswords } from './quick-passwords.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-'));
 let server: RunningServer, base: string;
-const boot = async () => { server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir, ROOM_SIZE: '12', MAX_PER_ADDRESS: '50', SIGNUPS_PER_HOUR: '1000' }, join(import.meta.dirname, 'site'))); base = `http://localhost:${server.port}`; };
+const passwords = new QuickPasswords();
+const boot = async () => { server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir, ROOM_SIZE: '12', MAX_PER_ADDRESS: '50', SIGNUPS_PER_HOUR: '1000' }, join(import.meta.dirname, 'site')), { passwords }); base = `http://localhost:${server.port}`; };
 before(boot);
 after(async () => { await server.close(); rmSync(dir, { recursive: true }); });
 
@@ -206,7 +208,7 @@ test('no message can bring the server down', async () => {
 });
 
 test('one address cannot fill the server, lock others out or multiply over IPv6', async () => {
-  const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'other'), TRUST_PROXY: '1', MAX_ROOMS: '4' }, dir));
+  const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'other'), TRUST_PROXY: '1', MAX_ROOMS: '4' }, dir), { passwords });
   const from = async (ip: string, path: string, body: object) => (await fetch(`http://localhost:${other.port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) })).status;
   assert.deepEqual([await from('1.1.1.1', '/api/rooms', {}), await from('1.1.1.1', '/api/rooms', {}), await from('1.1.1.1', '/api/rooms', {})], [200, 200, 503]);
   assert.deepEqual([await from('2.2.2.2', '/api/rooms', {}), await from('3.3.3.3', '/api/rooms', {})], [200, 503], 'one is kept for public matches');
@@ -220,8 +222,9 @@ test('one address cannot fill the server, lock others out or multiply over IPv6'
 
 test('deleting an account never leaves someone else paying for it', async () => {
   const a = await signUp(), c = new Client(a.cookie); await new Promise((ok) => c.ws.once('open', ok));
-  const gone = api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie); c.send({ t: 'join', v: PROTOCOL, name: 'late', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 });
-  await c.wait('welcome'); assert.equal((await gone).status, 409); c.send({ t: 'leave' }); await c.closed;
+  // The match starts while the password is being checked.
+  passwords.delay = 150; const gone = api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie); c.send({ t: 'join', v: PROTOCOL, name: 'late', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 });
+  await c.wait('welcome'); assert.equal((await gone).status, 409); passwords.delay = 0; c.send({ t: 'leave' }); await c.closed;
   const id = server.accounts.session(a.cookie.split('=')[1]!)!.account, d = new Client(a.cookie); await new Promise((ok) => d.ws.once('open', ok));
   assert.equal((await api('DELETE', '/api/me', { password: 'correct horse' }, a.cookie)).status, 200); assert.ok(server.accounts.session((await signUp()).cookie.split('=')[1]!)!.account > id, 'numbers are not reused');
   d.send({ t: 'join', v: PROTOCOL, name: 'ghost', look: {} as never, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 }); assert.equal((await d.wait('welcome')).guest, true); d.ws.close();
@@ -242,7 +245,7 @@ test('nothing counts after leaving', async () => {
 
 test('idle compute is charged once, however often the profile is read', async () => {
   const { Accounts } = await import('../src/storage/accounts.ts'), { openDatabase } = await import('../src/storage/database.ts');
-  let now = 0; const DAY = 86_400_000, browser = { device: null, session: null }, acc = new Accounts(openDatabase(':memory:'), () => now), r = await acc.signUp('saver', 'correct horse', {}, browser); assert.ok(typeof r === 'object');
+  let now = 0; const DAY = 86_400_000, browser = { device: null, session: null }, acc = new Accounts(openDatabase(':memory:'), () => now, null, passwords), r = await acc.signUp('saver', 'correct horse', {}, browser); assert.ok(typeof r === 'object');
   acc.refund(r.account, 11_000); now = 3 * DAY;
   assert.equal(acc.profile(r.account)!.idle, 199); assert.equal(acc.profile(r.account)!.idle, 0); assert.equal(acc.profile(r.account)!.tokens, 10_801);
   const v = await acc.signUp('careless', 'correct horse', {}, browser); assert.ok(typeof v === 'object'); acc.refund(v.account, 11_000); const start = now; now += 30 * DAY;
