@@ -1,3 +1,4 @@
+import { CLAIM_MINUTES } from '@bitlets/shared';
 import { days, fill, number, t } from '../../i18n/index.ts';
 import { api } from '../../net/api.ts';
 import { h } from '../dom.ts';
@@ -44,7 +45,7 @@ export function signUp(a: AccountForms): HTMLElement[] {
   return form(a, {
     title: claim ? fill(y.claimTitle, { n: number(claim.tokens) }) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password)], button: x.signUp,
     note: h('p', { class: 'note' }, a.session.info?.inactiveDays ? `${fill(y.unused, { time: days(a.session.info.inactiveDays) })} ` : null, h('a', { href: '/legal/privacy', target: '_blank', rel: 'noopener' }, x.privacy)),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? fill(y.claimLate, { n: number(claim.tokens), m: CLAIM_MINUTES }) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }

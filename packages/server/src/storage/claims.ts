@@ -1,0 +1,33 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { CLAIM_MINUTES, type Life } from '@bitlets/shared';
+import { digest } from './passwords.ts';
+
+const LIFE_MS = CLAIM_MINUTES * 60_000;
+/** What a guest took to the cloud, and the life in which it did. */
+export interface Haul { tokens: number; life: Life }
+
+/**
+ * Hauls of guests, waiting for an account. They are in the database because the server may stop with people inside. Nothing here says whose they are: the only copy of the
+ * token is in the guest's browser, so reading the database is no use for taking one.
+ */
+export class Claims {
+  private db: DatabaseSync; private now: () => number;
+  constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; }
+
+  /** Keeps only what an account would get. What was brought in is always zero for a guest, and what the weapon sold for is already in the tokens. */
+  keep(token: string, { tokens, life: { seconds, kills, metres, pacts, bugs, weapons, held } }: Haul) {
+    this.db.prepare('INSERT INTO claims (token, expires, haul) VALUES (?, ?, ?)').run(digest(token), this.now() + LIFE_MS, JSON.stringify({ tokens, seconds, kills, metres, pacts, bugs, weapons, held: [...held] }));
+  }
+  private read(sql: string, token: unknown): Haul | null {
+    const row = typeof token === 'string' ? this.db.prepare(sql).get(digest(token), this.now()) as { haul: string } | undefined : undefined; if (!row) return null;
+    const { tokens, held, ...life } = JSON.parse(row.haul) as { tokens: number; held: string[] } & Omit<Life, 'brought' | 'sold' | 'held'>;
+    return { tokens, life: { ...life, brought: 0, sold: 0, held: new Set(held) } };
+  }
+  find(token: unknown) { return this.read('SELECT haul FROM claims WHERE token = ? AND expires > ?', token); }
+  /** Whoever asks first gets it, and nobody after. Call it in the transaction that gives it to an account, so that it cannot get lost in between. */
+  take(token: unknown) { return this.read('DELETE FROM claims WHERE token = ? AND expires > ? RETURNING haul', token); }
+
+  /** For when the server starts: nobody could create an account while it was stopped, so the time counts again from now. */
+  startOver() { this.db.prepare('UPDATE claims SET expires = ?').run(this.now() + LIFE_MS); }
+  forgetExpired() { this.db.prepare('DELETE FROM claims WHERE expires <= ?').run(this.now()); }
+}

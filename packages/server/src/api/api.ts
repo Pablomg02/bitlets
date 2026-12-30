@@ -63,10 +63,9 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (!config.allowSignup) return json(res, 403, { error: 'signup_closed' });
         if (!attempts.ok(address) || !signups.ok(address)) return refused(res, 'slow_down');
         let r: Awaited<ReturnType<Accounts['signUp']>> | null = null;
-        try { r = await inTurn(address, 2, () => accounts.signUp(body.name, body.password, body.look, browser)); } finally { if (!r || typeof r === 'string') signups.undo(address); }
+        try { r = await inTurn(address, 2, () => accounts.signUp(body.name, body.password, body.look, browser, body.claim)); } finally { if (!r || typeof r === 'string') signups.undo(address); }
         if (typeof r === 'string') return refused(res, r);
-        rooms.claim(r.account, body.claim);
-        return welcome(r, { recovery: r.recovery });
+        return welcome(r, { recovery: r.recovery, claimed: r.claimed });
       }
       case 'POST /api/login': {
         const r = await guarded(body.name, () => accounts.signIn(body.name, body.password, browser));

@@ -23,7 +23,7 @@ export class Dialog {
     const tail = [facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
     if (m.how === 'uploaded') {
       const claim = m.claim ?? null;
-      this.show(h('h2', null, x.uploadedTitle), tokens(s.tokens, 'big'), h('p', null, [s.sold ? fill(x.uploadedSold, { n: number(s.sold) }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
+      this.show(h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : tokens(s.tokens, 'big'), h('p', null, [m.cut ? x.cutText : '', s.sold ? fill(x.uploadedSold, { n: number(s.sold) }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
         claim ? h('button', { class: 'main', type: 'button', onclick: () => o.keep(claim) }, x.keepThem) : null, h('button', { class: claim ? '' : 'main', type: 'button', onclick: o.menu }, x.toMenu));
       return;
     }

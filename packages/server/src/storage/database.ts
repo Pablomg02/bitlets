@@ -47,6 +47,8 @@ const MIGRATIONS = [
    ) STRICT;
    CREATE TABLE reserved_names (name TEXT PRIMARY KEY COLLATE NOCASE, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, until INTEGER NOT NULL) STRICT, WITHOUT ROWID;
    CREATE INDEX reserved_names_by_account ON reserved_names (account);`,
+  // What guests uploaded, until they create an account.
+  `CREATE TABLE claims (token TEXT PRIMARY KEY, expires INTEGER NOT NULL, haul TEXT NOT NULL) STRICT, WITHOUT ROWID;`,
 ];
 
 export function openDatabase(dir: string): DatabaseSync {
