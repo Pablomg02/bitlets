@@ -97,7 +97,7 @@ ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los token
 <p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'La isla salió con fallos y algunos cobraron vida. Llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
+      title: 'Bugs', lead: 'Son los fallos de la isla, andan sueltos y llevan tokens dentro.', alt: 'Dos fugas, dos daemons, El Cortafuegos y El Ganso entre las ruinas, al atardecer',
       body: (p, to) => `
 ${p.bugs()}
 <p>Los tokens caen al suelo al borrar el bug, y se los queda quien primero pase por encima. Aunque lo hayas borrado tú.</p>
