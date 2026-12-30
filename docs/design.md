@@ -92,6 +92,7 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
 | Protected | Weekly and monthly challenges (not built yet) | Kept for 7 days, and nobody can steal it; then it becomes normal |
 | Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
+| Special (not built yet) | Never sold: see "Where special weapons come from" | Lost |
 
 Better weapons weigh more and slow you down. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
@@ -105,6 +106,21 @@ Basic weapons are different, never better. Simulated over 10 rooms of half an ho
 | Katana | 6.4 | 6.6 |
 
 Bots aim worse with a pistol than people do, so compare the katana with the knife.
+
+### Where special weapons come from
+
+Not built yet. Machines sell the ordinary weapons. The special ones, such as a laser or one that freezes, and some others such as the sniper rifle, are
+never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
+
+| Way | What it does |
+|---|---|
+| Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. The strongest weapons are carried by big bugs |
+| Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
+| Deleting another bit | Makes no new ones: the weapon changes hands |
+
+- What a bug carries is in sight, so everyone can decide whether the fight is worth it.
+- Big bugs also give more of everything else, abilities included.
+- Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
 ### Rarity
 
@@ -124,7 +140,7 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 - Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
 - What is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
 - Everything a guest needs to look good is free: four bodies, two kinds of eyes, two skins and every colour. The rest needs an account.
-- Rewards are never stronger, and nothing random is ever paid for.
+- Permanent rewards are never stronger. The weapons of weekly and monthly challenges can be, because in the end they are lost. Nothing random is ever paid for.
 - Starting your statistics over keeps what you have unlocked.
 
 ## Inventory
@@ -171,6 +187,8 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with bots, marked with
 | Daemon | Hunts in packs; senses you from further away at night |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
+
+Bugs that carry weapons, some of them big, are not built yet: see "Where special weapons come from".
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.
