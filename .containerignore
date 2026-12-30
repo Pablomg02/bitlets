@@ -1,0 +1,15 @@
+# Only what the build needs. Everything else, databases and keys included, stays out.
+*
+!LICENSE*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+# The landing page is published apart. npm only needs to know that it exists.
+packages/site/*
+!packages/site/package.json
+!tools/backup
+**/node_modules
+**/dist
+**/test
+**/*.test.ts

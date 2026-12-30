@@ -1,0 +1,21 @@
+# The game and its proxy share this pod. Only the ports listed here can be reached from outside, and both belong to the proxy.
+[Unit]
+Description=Bitlets and its proxy
+
+[Pod]
+PodName=bitlets-pod
+# Unlike the other rootless networks, this one keeps the address of each player, and the limits per address need it.
+Network=pasta
+PublishPort=80:80
+PublishPort=443:443
+# The pod stays when the game ends unexpectedly, so systemd can start the game again.
+PodmanArgs=--exit-policy=continue
+
+[Service]
+# If it cannot start, for example because another program holds a port, it tries again every five seconds until it can.
+RestartMode=direct
+RestartSec=5
+
+[Install]
+# Starts with the computer. The user needs "loginctl enable-linger".
+WantedBy=default.target
