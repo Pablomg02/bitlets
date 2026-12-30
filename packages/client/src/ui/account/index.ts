@@ -7,11 +7,12 @@ import { lost, recover, secondStep, signIn, signUp, waiting } from './enter.ts';
 import { idOf, rowOf, type Key } from './form.ts';
 import { keep, type Kept } from './keep.ts';
 import { home, password, progress, recovery, remove, rename, sessions } from './manage.ts';
+import { renewOffer } from './notice.ts';
 import { newBackup, offer, twoScan, twoStart, twoStep, twoStop, type Pending } from './two-step.ts';
 
 /** Screens for someone who has not signed in. */
 const OUTSIDE = { signIn, secondStep, signUp, recover, lost, waiting };
-const INSIDE = { home, rename, password, recovery, sessions, progress, remove, twoStep, twoStart, twoScan, twoStop, newBackup, offer };
+const INSIDE = { home, rename, password, recovery, sessions, progress, remove, twoStep, twoStart, twoScan, twoStop, newBackup, offer, renewOffer };
 export type View = keyof typeof OUTSIDE | keyof typeof INSIDE;
 
 /** The account sheet: getting in, and everything about your account once inside. One screen at a time. */

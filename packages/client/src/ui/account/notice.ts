@@ -1,7 +1,7 @@
 import { fill, t } from '../../i18n/index.ts';
 import { api, type Profile } from '../../net/api.ts';
 import { h } from '../dom.ts';
-import { date, moment } from './form.ts';
+import { date, moment, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
 /** What the menu says without anyone opening the account, or nothing. */
@@ -19,5 +19,11 @@ export function notice(a: AccountForms): HTMLElement[] {
   }
   if (!n) return [];
   return [h('section', { class: 'warning' }, h('h3', null, x.wasItYou), h('p', null, fill(n.kind === 'ended' ? x.noticeEnded : x.noticeAsked, { date: date(n.at) })),
-    h('div', { class: 'pair' }, h('button', { type: 'button', onclick: () => void a.run(api.dismissNotice, () => a.to('home')) }, x.wasMe), h('button', { type: 'button', onclick: () => a.go('password') }, x.wasNotMe)))];
+    h('div', { class: 'pair' }, h('button', { type: 'button', onclick: () => void a.run(api.dismissNotice, () => a.to(n.kind === 'ended' ? 'renewOffer' : 'home')) }, x.wasMe), h('button', { type: 'button', onclick: () => a.go('password') }, x.wasNotMe)))];
+}
+
+/** The owner has just typed the recovery code to get in without the phone. A good moment for another one, but only if they want it. */
+export function renewOffer(a: AccountForms): HTMLElement[] {
+  const x = t().account;
+  return [title(x.recoveryCode), h('p', null, x.renewOffer), h('div', { class: 'pair' }, h('button', { type: 'button', onclick: () => a.go('recovery') }, x.renew), h('button', { type: 'button', onclick: () => a.go('home') }, x.notNow))];
 }

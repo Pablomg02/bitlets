@@ -14,7 +14,7 @@ export function home(a: AccountForms): HTMLElement[] {
       row('rename', x.name, waiting ? fill(y.nameLater, { date: date(p.nameChange!) }) : '', y.change, () => a.go('rename'), waiting),
       row('password', x.password, '', y.change, () => a.go('password')),
       row(p.twoFactor ? 'twoStep' : 'twoStart', y.twoStep, p.twoFactor ? fill(y.twoOn, { n: p.backupLeft }) : y.twoOff, p.twoFactor ? y.change : y.turnOn, () => a.go(p.twoFactor ? 'twoStep' : 'twoStart')),
-      row('recovery', y.recoveryCode, p.previousRecoveryUntil ? fill(y.previousCode, { date: date(p.previousRecoveryUntil) }) : y.recoveryUse, y.renew, () => a.go('recovery')),
+      row('recovery', y.recoveryCode, p.previousRecoveryUntil ? fill(y.recentChanges, { date: date(p.previousRecoveryUntil), forgot: y.forgot }) : y.recoveryUse, y.renew, () => a.go('recovery')),
       row('sessions', y.sessions, '', y.view, () => void a.run(api.sessions, (list) => { a.to('sessions'); a.open = list; })),
       row('export', y.data, y.dataHelp, y.download, () => void a.run(api.exportData, (data) => saveFile(y.dataFile, JSON.stringify(data, null, 2), 'application/json'))),
       row('progress', y.progress, '', y.startOver, () => a.go('progress')),
@@ -55,7 +55,7 @@ export function recovery(a: AccountForms): HTMLElement[] {
   return form(a, {
     title: x.renewTitle, text: alarm ? `${x.recoveryKnown} ${x.renewText}` : stays ? x.renewStays : x.renewText, fields: proof(a), button: x.renewDo,
     submit: () => void a.run(() => api.newRecovery(a.typed.password, codeOf(a)), (r) => {
-      const note = r.previousUntil ? `${fill(x.previousCode, { date: date(r.previousUntil) })}.` : '';
+      const note = r.previousUntil ? fill(x.keepBoth, { date: date(r.previousUntil) }) : '';
       if (warned(a)) a.showRecovery(r.recovery, 'password', '', note); else a.showRecovery(r.recovery, 'home', alarm ? secured(a) : '', note);
     }),
     links: back(a),
