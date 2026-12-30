@@ -36,7 +36,7 @@ test('the pages say what the settings say', () => {
 
 test('what the host has not said is not made up', () => {
   const nothing = plain(read('privacy', 'es', {})); assert.match(nothing, /no ha dicho cómo se llama ni cómo escribirle/); assert.match(nothing, /no ha dicho cuánto tiempo/); assert.match(nothing, /no ha dicho en qué país está/); assert.match(nothing, /un tiempo que quien lleva el servidor no ha dicho/);
-  assert.equal(plain(read('notice', 'en', {})).match(/have not said/g)?.length, 2); every((p, l) => assert.doesNotMatch(read(p, l, {}), /mailto:/));
+  assert.equal(plain(read('notice', 'en', {})).match(/have not said/g)?.length, 2); every((p, l) => assert.doesNotMatch(read(p, l, {}), /mailto:|If you write|Si escribes/));
   assert.match(plain(read('privacy', 'es', { OPERATOR_NAME: 'Marina Ejemplo' })), /no ha dicho cómo escribirle/); assert.match(plain(read('privacy', 'es', { OPERATOR_CONTACT: 'hola@example.com' })), /Su contacto es hola@example\.com/);
 });
 

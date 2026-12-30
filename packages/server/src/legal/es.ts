@@ -45,14 +45,14 @@ ${rows([
     ['Oponerte o limitarlos', f.contact ? `Escribe a ${f.contact} para que dejemos de usar algo, como tu nombre en la clasificación.` : 'Hace falta un contacto, y este servidor no lo da.'],
     ['Reclamar', 'Ante la autoridad de protección de datos de tu país. En España, la <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Otras de Europa</a>.'],
   ])}
-<p>Es gratis y tarda un mes como mucho. Si escribes, tu mensaje se guarda solo para contestarte y poder demostrarlo. Nadie te pedirá la contraseña ni los códigos.</p>`,
+<p>Es gratis. ${f.contact ? 'Si escribes, la respuesta tarda un mes como mucho, y tu mensaje se guarda solo para contestarte y poder demostrarlo. ' : ''}Nadie te pedirá la contraseña ni los códigos.</p>`,
 
   terms: (f) => `<h1>Condiciones de uso</h1>
 <p>Son las reglas de <b>${f.server}</b>. Al jugar aquí las aceptas. Otros servidores de Bitlets pueden tener otras.</p>
 <h2>Quién puede jugar</h2>
 <p>Sin cuenta, cualquiera. ${age(f)}</p>
 <h2>Nombres</h2>
-<p>Elige uno que podrías decir en clase. No valen los que insultan o atacan a alguien, los sexuales, los que se hacen pasar por otra persona ni los que cuentan datos de nadie. ${f.contact ? `Si ves uno así, escribe a ${f.contact} y di cuál es.` : ''}</p>
+<p>Elige uno que podrías decir en clase. No valen los que insultan o atacan a alguien, los sexuales, los que se hacen pasar por otra persona ni los que cuentan datos personales de alguien. ${f.contact ? `Si ves uno así, escribe a ${f.contact} y di cuál es.` : ''}</p>
 <h2>Juego limpio</h2>
 ${list([
     'Engañar y traicionar a otros bits está permitido. De eso va el juego.',

@@ -45,7 +45,7 @@ ${rows([
     ['Object or limit it', f.contact ? `Write to ${f.contact} for us to stop using something, such as your name in the ranking.` : 'It takes a contact, and this server gives none.'],
     ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Others in Europe</a>.'],
   ])}
-<p>It is free and takes a month at most. If you write, your message is kept only to answer you and to prove it. Nobody will ask for your password or your codes.</p>`,
+<p>It is free. ${f.contact ? 'If you write, the answer takes a month at most, and your message is kept only to answer you and to prove it. ' : ''}Nobody will ask for your password or your codes.</p>`,
 
   terms: (f) => `<h1>Terms of use</h1>
 <p>These are the rules of <b>${f.server}</b>. By playing here you accept them. Other Bitlets servers may have others.</p>
