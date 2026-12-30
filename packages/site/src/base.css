@@ -1,0 +1,9 @@
+@font-face{font-family:"Titan One";src:url(fonts/titan-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree-ext.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20C0}
+:root{color-scheme:light;--ink:#2b2350;--red:#d93a30;--red2:#9e231c;--paper:#fffaf4;--cream:#fff2df;--gold:#ffe4a3;--line:rgba(43,35,80,.16)}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+h1,h2,h3{font-family:"Titan One",Figtree,sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+p,ul,ol,dl,dd,figure{margin:0}p{text-wrap:pretty}a{color:inherit}img{max-width:100%;height:auto;display:block}
+.skip{position:absolute;left:12px;top:-60px;z-index:9;background:var(--ink);color:#fff;padding:10px 16px;border-radius:0 0 10px 10px}.skip:focus{top:0}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}

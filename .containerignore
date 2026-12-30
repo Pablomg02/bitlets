@@ -5,6 +5,9 @@
 !package-lock.json
 !tsconfig.base.json
 !packages
+# The landing page is published apart. npm only needs to know that it exists.
+packages/site/*
+!packages/site/package.json
 !tools/backup
 **/node_modules
 **/dist

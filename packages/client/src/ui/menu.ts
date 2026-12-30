@@ -5,7 +5,8 @@ import { outlinePath } from '../render/outlines.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
 import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
-import { AccountForms } from './account.ts';
+import { AccountForms } from './account/index.ts';
+import { warning } from './account/notice.ts';
 import { choice, faceOf, h, outline, plate, tokens } from './dom.ts';
 
 const DAY = 86_400_000;
@@ -24,7 +25,7 @@ export class Menu {
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
     this.settings = settings; this.studio = studio; this.act = act;
-    this.forms = new AccountForms(this.session, settings, () => { this.changed(); this.render(); });
+    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; this.changed(); this.render(); });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help);
   }
 
@@ -33,7 +34,7 @@ export class Menu {
     if (info.ok) this.session.info = info.value; else this.error = t().error.offline;
     // Signing in or out while this was on its way is newer than what it says.
     if (this.session.profile !== before) { this.render(); return; }
-    if (me.ok && !me.value) this.session.profile = null;
+    if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
     if (me.ok && me.value) { this.session.profile = me.value; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }
@@ -54,7 +55,7 @@ export class Menu {
 
   render() {
     this.renderStart(); const x = t();
-    const tabs: [Sheet, string][] = [['bit', x.tabBit], ['collection', x.tabCollection], ['ranking', x.tabRanking], ['options', x.tabOptions], ['account', this.session.profile ? x.tabAccount : x.signIn]];
+    const tabs: [Sheet, string][] = [['bit', x.tabBit], ['collection', x.tabCollection], ['ranking', x.tabRanking], ['options', x.tabOptions], ['account', this.session.profile ? `${x.tabAccount}${warning(this.session.profile) ? ' (1)' : ''}` : x.signIn]];
     this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)));
     this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet; this.root.classList.toggle('with-sheet', !!this.sheet); this.portrait = null;
     if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': x.close }, '✕'), ...this[this.sheet]());
@@ -73,6 +74,7 @@ export class Menu {
       h('h1', null, 'Bitlets'),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`)) : h('div', { class: 'field' }, name),
       this.session.idle > 0 ? h('p', { class: 'note' }, fill(x.idle, { n: number(this.session.idle), safe: number(IDLE.safe) })) : null,
+      warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : x.play),
       this.error ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
       h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, this.entryOptions(), this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)),

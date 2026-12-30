@@ -1,0 +1,47 @@
+/**
+ * Takes the screenshots of the real game used in the guide, in both languages. It starts its own server with a temporary database:
+ *   npm run build && CHROME=/path/to/chrome npx -p playwright-core -p tsx tsx packages/site/tools/game-shots.ts
+ * PLAYWRIGHT can point to an existing copy of playwright-core.
+ */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Bit } from '@bitlets/shared';
+import { readConfig } from '../../server/src/config.ts';
+import { startServer } from '../../server/src/server.ts';
+
+const here = import.meta.dirname, out = join(here, '../public/guide');
+const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--headless=new', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
+const LOOK = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };
+const COLLECTION = ['shotgun:stock', 'shotgun:mint', 'shotgun:glitch', 'rifle:stock', 'raygun:stock', 'raygun:firewall'];
+
+async function shoot(language: 'en' | 'es') {
+  const dir = mkdtempSync(join(tmpdir(), 'bitlets-guide-')), server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir }, join(here, '../../client/dist'))), base = `http://localhost:${server.port}`;
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, locale: language }), errors: string[] = [];
+  page.on('pageerror', (e: Error) => errors.push(e.message));
+  const save = async (name: string) => { const png = await page.screenshot(); const webp: string = await page.evaluate(async (src: string) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')!.drawImage(i, 0, 0); return c.toDataURL('image/webp', 0.86); }, `data:image/png;base64,${png.toString('base64')}`); writeFileSync(join(out, `${name}-${language}.webp`), Buffer.from(webp.split(',')[1]!, 'base64')); console.log(`${name}-${language}.webp`); };
+  await page.addInitScript((s: string) => localStorage.setItem('bitlets', s), JSON.stringify({ name: 'Nova', look: LOOK, weapon: 'pistol', abilities: ['dash', 'shield'], entry: 0, camera: 'low', names: true, shake: false, language }));
+  // A throwaway account in the temporary database, with a password nobody keeps.
+  const account = await page.request.post(`${base}/api/signup`, { data: { name: 'Nova', password: crypto.randomUUID(), look: LOOK }, headers: { origin: base } });
+  if (!account.ok()) throw new Error(await account.text());
+  const db = (server.accounts as any).db, { id } = db.prepare('SELECT id FROM accounts WHERE name = ?').get('Nova');
+  db.prepare('UPDATE accounts SET tokens = 1840, idle_base = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
+  await page.goto(base); await page.waitForTimeout(1500); await save('menu');
+  await page.locator('.menu nav button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
+  await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(1200);
+  const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
+  const { room, b } = player(), sim = room.sim, machine = sim.world.machines.find((m) => m.kind === 'hardware' && m.x > 8000)!;
+  const stage = () => { sim.bugs = sim.bugs.filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 1200); for (const o of sim.bits) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 1200) { o.x += 3000; if (o.x > 11000) o.x = 1500; } };
+  Object.assign(b, { x: machine.x - 160, y: machine.y + 210, a: 0.3, tokens: 340, hp: 72, shield: 0, patches: ['patch', 'overclock'], weapon: { id: 'shotgun', skin: 'stock' } }); stage(); sim.loot = []; sim.day = 0.1;
+  await page.mouse.move(820, 330); await page.waitForTimeout(6200);
+  // Something to look at: two leaks, some tokens on the ground and another bit.
+  const leaks = sim.bugs.filter((q) => q.type === 'leak').slice(0, 2), other = sim.bits.find((o) => o.bot)!; stage(); sim.bugs = [...sim.bugs.filter((q) => !leaks.includes(q)), ...leaks];
+  leaks.forEach((q, i) => Object.assign(q, { x: b.x + 190 + i * 70, y: b.y + 90 - i * 60, homeX: b.x + 200, homeY: b.y + 50, target: null, rest: 9, a: 2.6 })); Object.assign(other, { x: b.x - 330, y: b.y - 40, tokens: 120, hp: 80, shield: 9 });
+  for (let i = 0; i < 6; i++) sim.loot.push({ id: sim.id(), kind: 'token', value: 12, x: b.x + 110 + (i % 3) * 30, y: b.y + 150 + i * 9, toX: b.x + 110 + (i % 3) * 30, toY: b.y + 150 + i * 9, age: 1, group: 0 });
+  sim.day = 0.1; b.hp = 72; await page.waitForTimeout(260); await save('hud');
+  Object.assign(b, { x: machine.x + 10, y: machine.y + 70 }); await page.waitForTimeout(900); await page.keyboard.press('f'); await page.waitForTimeout(500); await save('shop');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200); sim.toggleUpload(b); b.upload!.done = b.upload!.total - 0.3; await page.waitForTimeout(1500); await save('uploaded');
+  if (errors.length) console.log('errors', errors); await page.close(); await server.close(); rmSync(dir, { recursive: true, force: true });
+}
+try { await Promise.all([shoot('en'), shoot('es')]); } finally { await browser.close(); }

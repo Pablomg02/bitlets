@@ -1,0 +1,17 @@
+{
+  "name": "@bitlets/site",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "tsx build.ts"
+  },
+  "dependencies": {
+    "@bitlets/shared": "*",
+    "three": "^0.149.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.149.0"
+  }
+}
