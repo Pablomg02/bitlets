@@ -272,8 +272,17 @@ test('whoever only has the password cannot keep the account from its owner', asy
 test('every replaced code works for a week, up to three of them', async () => {
   // Whoever renews theirs because it is wise must not be worse off if a thief comes the day after.
   const a = await someone(), { id } = a, codes = [a.recovery], left = () => rows('SELECT until FROM previous_recovery WHERE account = ? ORDER BY until', id).map((r) => r.until); await renew(a); codes.push(a.recovery); time += DAY; const thief = a.elsewhere(); await thief.login(); assert.equal(await renew(thief), time + WEEK); assert.deepEqual(left(), [time - DAY + WEEK, time + WEEK]);
-  codes.push(thief.recovery); time += DAY; await renew(thief); codes.push(thief.recovery); time += DAY; const until = time - DAY + WEEK; assert.equal(await renew(thief), until, 'the fourth is not kept, and none makes room for it'); assert.equal((await recover(a.elsewhere(), codes[3]!)).status, 401);
+  codes.push(thief.recovery); time += DAY; await renew(thief); codes.push(thief.recovery); time += DAY; assert.equal(await renew(thief), null, 'the fourth is not kept, and none makes room for it'); assert.equal((await thief.me()).previousRecoveryUntil, time - DAY + WEEK); assert.equal((await recover(a.elsewhere(), codes[3]!)).status, 401);
   time += 4 * DAY; assert.equal((await recover(a.elsewhere(), codes[0]!)).status, 401, 'the first has had its week'); assert.equal((await recover(a.elsewhere(), codes[1]!)).status, 200, 'the one the owner had'); assert.equal((await recover(a.elsewhere(), codes[2]!)).status, 401, 'and that drops the others'); assert.deepEqual(left(), []);
+});
+
+test('a thief who recovers with a code of their own does not void the one of the owner', async () => {
+  // Replacing the code twice gives the thief a previous one too. All of this happens in the same millisecond, the worst case for telling which came first.
+  const a = await someone(), written = a.recovery, thief = a.elsewhere(); await thief.login(); await renew(thief); const own = thief.recovery; await renew(thief);
+  assert.equal((await recover(thief, own, { password: 'stolen for good' })).status, 200); assert.equal((await recover(a, written)).status, 200); assert.equal(await thief.me(), null); assert.equal((await a.me()).name, a.name);
+  // The same after turning two-step verification on, which sets the present code aside as well.
+  const b = await someone(), mine = b.recovery, other = b.elsewhere(); await other.login(); await renew(other); await other.protect(false);
+  const r = await recover(other, other.recovery, { password: 'stolen for good' }); assert.equal(r.status, 200); assert.equal((await recover(b, mine)).status, 200); assert.equal((await recover(other, r.body.recovery)).status, 401);
 });
 
 test('the code from before works for seven days, and not a moment longer', async () => {
@@ -284,7 +293,7 @@ test('the code from before works for seven days, and not a moment longer', async
 test('for a week after turning two-step verification on, the recovery code still undoes it', async () => {
   const a = await someone(), b = await someone(); await a.protect(false); await b.protect(false); const ends = (await b.me()).previousRecoveryUntil; assert.equal(ends, time + WEEK);
   const r = await recover(a.elsewhere(), a.recovery); assert.deepEqual([r.status, r.body.profile.twoFactor, r.body.profile.backupLeft], [200, false, 0]);
-  assert.equal(await renew(b, b.fresh()), ends, 'a new code with a second step does not change that'); time = ends!; assert.equal((await b.me()).previousRecoveryUntil, null); assert.equal((await recover(b.elsewhere(), b.recovery)).body.error, 'need_code');
+  assert.equal(await renew(b, b.fresh()), ends, 'a new code with a second step does not change that'); assert.equal(await renew(b, b.fresh()), null, 'but the one in between was never kept, whatever the first one does'); assert.equal((await b.me()).previousRecoveryUntil, ends); time = ends!; assert.equal((await b.me()).previousRecoveryUntil, null); assert.equal((await recover(b.elsewhere(), b.recovery)).body.error, 'need_code');
   assert.equal(await renew(b, b.fresh()), null, 'proved with a second step: nothing to undo'); const phone = await b.call('POST', '/api/me/2fa', { password: b.password, code: b.fresh() }); b.secret = unbase32(phone.body.secret); assert.equal(await b.error('PUT', '/api/me/2fa', { code: b.fresh() }), null); assert.equal((await b.me()).previousRecoveryUntil, null, 'nor another phone');
 });
 
@@ -535,6 +544,12 @@ test('no password can keep the server thinking', () => {
   assert.equal(passwordProblem('\uFDFA'.repeat(20), 'x'), 'bad_password', 'too long once normalised');
 });
 
+test('a flood of wrong recovery codes from many addresses does not keep people from signing in', async () => {
+  const a = await someone(), b = a.elsewhere(); slowly(); let busy = 0;
+  const flood = Array.from({ length: 40 }, () => passwords.find('AAAAA-AAAAA-AAAAA-AAAAA', [], 4).catch((e) => { assert.ok(e instanceof Busy); busy++; }));
+  const from = performance.now(); assert.equal((await b.login()).status, 200); assert.ok(performance.now() - from < 1000, 'and without waiting for them'); assert.ok(busy >= 29); passwords.delay = 0; await Promise.all(flood);
+});
+
 test('one address cannot fill the queue, however fast it sends', async () => {
   const crowd = new Person(), victim = await someone(), at = (path: string, body: object, n: number) => Promise.all(Array.from({ length: n }, () => crowd.call('POST', path, body))), count = (all: { status: number }[], status: number) => all.filter((r) => r.status === status).length;
   slowly(); const [flood, inside] = await Promise.all([at('/api/login', { name: victim.name, password: 'guess number' }, 30), soon().then(() => victim.elsewhere().login())]); assert.equal(inside.status, 200, 'everybody else gets in');
@@ -545,7 +560,7 @@ test('one address cannot fill the queue, however fast it sends', async () => {
 test('nothing a stranger sends breaks a request, and strange names count as tries', async () => {
   const odd: unknown[] = [null, 0, true, '', 'x'.repeat(3000), [], {}, { toString: 1 }, { toString: null, valueOf: null }, '\u0000', '\ud800', '__proto__', { length: 5 }], a = await (await someone()).protect(), good: Record<string, unknown> = { name: a.name, password: a.password, code: '123456', next: 'a brand new one', second: '123456', ticket: 'x', look: {}, claim: 'x' };
   for (const [method, path, ...fields] of [['POST', '/api/signup', 'name', 'password', 'look', 'claim'], ['POST', '/api/login', 'name', 'password'], ['POST', '/api/login/code', 'ticket', 'code'], ['POST', '/api/recover', 'name', 'code', 'password', 'second'], ['POST', '/api/recover/2fa', 'name', 'password', 'code'], ['PUT', '/api/me/name', 'name'], ['PUT', '/api/me/password', 'password', 'next', 'code'], ['PUT', '/api/me/2fa', 'code'], ['DELETE', '/api/me', 'password', 'code']] as const)
-    for (const field of fields) await Promise.all(odd.map(async (v) => { const p = new Person(), r = await p.call(method, path, { ...Object.fromEntries(fields.map((f) => [f, good[f]])), ...(path.startsWith('/api/me') ? { password: a.password } : {}), [field]: v }, path.startsWith('/api/me') ? a.cookie : ''); assert.ok(r.status < 500, `${path} ${field} ${JSON.stringify(v)}: ${r.status}`); }));
+    for (const field of fields) await Promise.all(odd.map(async (v) => { const p = new Person(), r = await p.call(method, path, { ...Object.fromEntries(fields.map((f) => [f, good[f]])), ...(path.startsWith('/api/me') ? { password: a.password } : {}), [field]: v }, path.startsWith('/api/me') ? a.cookie : ''); assert.ok(r.status < 500 || r.body.error === 'slow_down', `${path} ${field} ${JSON.stringify(v)}: ${r.status}`); }));
   const p = new Person(), all = []; for (let i = 0; i < 45; i++) all.push((await p.call('POST', '/api/login', { name: { toString: 1 }, password: 'x' })).status); assert.deepEqual([all[0], all.at(-1)], [401, 429]);
 });
 

@@ -43,9 +43,10 @@ database.
 - A name and a password. There is no email: signing up hands out a recovery code, shown once.
 - Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
   recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time (one on
-  small machines) and 40 can wait, 4 of them from the same address; beyond that the answer is `slow_down`. A flood of sign-ins
-  leaves the matches their core, and one address cannot hold up the others. Hundreds of addresses at once can still keep people from
-  signing in while it lasts.
+  small machines) and 40 can wait, 4 of them from the same address; beyond that the answer is `slow_down`. Recovery codes have a
+  queue of their own, because a wrong one takes four checks. A flood leaves the matches their core, and one address cannot hold up the
+  others. Some dozens of addresses at once can still keep people from recovering an account, and a few hundred from signing in, while
+  it lasts.
 - A wrong name takes as long as a wrong password. The exception is accounts from the first version until they sign in again: their
   hash takes a third of the time. It only tells that the name exists, which signing up tells anyway.
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
@@ -92,7 +93,7 @@ What someone changed with nothing but the password, the owner can undo with a re
   turning two-step verification on. Up to three are kept, and none is thrown out for a newer one: otherwise renewing a few times would
   be enough to void the owner's. Recovering with the present code, a new password and a new name do not void them either.
 - Recovering with one of them needs no second step, turns two-step verification off, closes every session, gives a new code and drops
-  the others. The name the account had before also works there while it is reserved, and then the account gets it back. That does not
+  that one and the newer ones. The older ones stay: the owner's always came before a thief's. The name the account had before also works there while it is reserved, and then the account gets it back. That does not
   count as a change of name.
 - Nothing is kept when a second step was proved, or when a notice says that somebody else has that code: then it stops working as soon
   as it is replaced.
@@ -100,7 +101,8 @@ What someone changed with nothing but the password, the owner can undo with a re
 What this costs, or does not solve:
 
 - A recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification during its first
-  week.
+  week. The same goes for one that a thief got by renewing it with the password: an owner who only changes things from inside can still
+  lose the account that week. Getting in with the older code is what throws the thief out.
 - Someone who has the password, renews the code quietly and waits a week keeps the account if the owner does not sign in meanwhile.
   There is no email to warn them, and a notice would not help: whoever is inside could dismiss it.
 - Until the owner dismisses the notice about a request to end two-step verification, or renews the recovery code, that code is not kept.

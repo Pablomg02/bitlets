@@ -28,6 +28,8 @@ export class Passwords {
   private cost: typeof COST; private settings: string;
   /** scrypt uses the four threads that also read the game's files, and a whole core each. The matches need theirs. */
   private turn = queue(availableParallelism() > 2 ? 2 : 1, 40);
+  /** Looking for a recovery code takes four times as long. Apart, so that a flood of wrong ones does not keep people from signing in. */
+  private recoveries = queue(1, 10);
   /** Checked when there is nothing to compare with, so a wrong name takes as long as a wrong password. */
   readonly decoy: string;
 
@@ -57,7 +59,7 @@ export class Passwords {
   checkBoth(a: Pair, b: Pair): Promise<[boolean, boolean]> { return this.turn(async () => [await this.matches(a), await this.matches(b)]); }
   /** Which of these hashes a secret belongs to, or null. When it is none of them it always takes as long as checking `looks`, however many there are. */
   find(secret: string, stored: string[], looks: number): Promise<string | null> {
-    return this.turn(async () => { for (let i = 0; i < Math.max(looks, stored.length); i++) if (await this.matches([secret, stored[i] ?? this.decoy])) return stored[i] ?? null; return null; });
+    return this.recoveries(async () => { for (let i = 0; i < Math.max(looks, stored.length); i++) if (await this.matches([secret, stored[i] ?? this.decoy])) return stored[i] ?? null; return null; });
   }
   /** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
   isOutdated(stored: string) { return stored.split('$')[1] !== this.settings; }

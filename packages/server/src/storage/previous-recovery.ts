@@ -18,10 +18,19 @@ export class PreviousRecovery {
   /** Sets the present code aside for a week from now. If it was set aside already, the week starts again: only now is it being replaced. */
   keep(account: number) {
     const now = this.now(); this.db.prepare('DELETE FROM previous_recovery WHERE until <= ?').run(now);
-    this.db.prepare(`INSERT INTO previous_recovery (account, hash, since, until) SELECT id, recovery, ?1, ?2 FROM accounts WHERE id = ?3
+    this.db.prepare(`INSERT INTO previous_recovery (account, hash, since, until) SELECT id, recovery, max(?1, coalesce((SELECT max(since) + 1 FROM previous_recovery WHERE account = ?3), 0)), ?2
+      FROM accounts WHERE id = ?3
       AND (SELECT count(*) FROM previous_recovery WHERE account = ?3 AND hash != accounts.recovery) < ?4 ON CONFLICT DO UPDATE SET until = excluded.until`).run(now, now + LASTS, account, MAX_PREVIOUS);
   }
-  drop(account: number) { this.db.prepare('DELETE FROM previous_recovery WHERE account = ?').run(account); }
+  /** Until when one of them works, or null if it does not. */
+  untilOf(account: number, hash: string): number | null { return (this.db.prepare('SELECT until FROM previous_recovery WHERE account = ? AND hash = ? AND until > ?').get(account, hash, this.now()) as { until: number } | undefined)?.until ?? null; }
+  /**
+   * After recovering with one of them, it and the newer ones stop working. The older ones stay: a thief who replaces the code twice has a previous one too, and
+   * using it must not get rid of the owner's, which always came before. That is also why no two have the same `since`.
+   */
+  drop(account: number, used: string) {
+    this.db.prepare('DELETE FROM previous_recovery WHERE account = ?1 AND since >= (SELECT since FROM previous_recovery WHERE account = ?1 AND hash = ?2) OR until <= ?3').run(account, used, this.now());
+  }
   /** Only the present one, which is there after turning two-step verification on. */
   dropPresent(account: number) { this.db.prepare('DELETE FROM previous_recovery WHERE account = ? AND hash = (SELECT recovery FROM accounts WHERE id = ?)').run(account, account); }
 }
