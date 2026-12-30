@@ -134,6 +134,8 @@ last: a refused request never costs one.
   per frame before anything moves. A new kind of material needs its sample there, or its first appearance will stop a match.
 - Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
   the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
+- The build leaves a Brotli and a gzip copy next to each text file (`packages/client/compress.ts`), and the server sends the smallest one the
+  browser takes, so compressing never competes with the matches. Without those copies it sends the originals.
 - `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
 
 ## Load
@@ -172,7 +174,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 |---|---|---|
 | `PORT` | `8080` | Port for HTTP and WebSocket |
 | `DATA_DIR` | `./data` | Where the database lives |
-| `SERVER_NAME` | `Bitlets` | Shown in the menu |
+| `SERVER_NAME` | `Bitlets` | Shown in the menu, under the title, unless it is `Bitlets`. 40 letters at most |
 | `ROOM_SIZE` | `40` | Bits per room, bots included |
 | `MAX_ROOMS` | `8` | Rooms open at once. A quarter of them, at least one, is kept for public matches |
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |
