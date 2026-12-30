@@ -7,6 +7,8 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@bitlets/shared": "*",
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource/titan-one": "^6.0.1",
     "three": "^0.149.0"
   },
   "scripts": {

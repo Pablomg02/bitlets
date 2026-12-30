@@ -1,0 +1,42 @@
+import { CLAIM_MINUTES, type ServerMessage } from '@bitlets/shared';
+import { duration, fill, number, t } from '../i18n/index.ts';
+import type { Studio } from '../render/studio.ts';
+import { choice, faceOf, h, plate, tokens } from './dom.ts';
+
+type Ending = Extract<ServerMessage, { t: 'end' }>;
+
+/** The panel in the middle of the screen: one at a time. */
+export class Dialog {
+  readonly root = plate({ class: 'dialog', role: 'dialog', hidden: true });
+  get open() { return !this.root.hidden; }
+  close() { this.root.hidden = true; }
+  show(...children: (Node | null)[]) { faceOf(this.root).replaceChildren(...children.filter((c) => c !== null)); this.root.hidden = false; this.root.querySelector<HTMLElement>('input, button.main')?.focus({ preventScroll: true }); }
+
+  leave(carried: number, go: () => void) {
+    const x = t();
+    this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo));
+  }
+
+  ended(m: Ending, o: { entry: { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void } | null; studio: Studio; again(): void; menu(): void; keep: ((claim: string) => void) | null }) {
+    const x = t(), s = m.summary, found = s.discovered.map((d) => { const c = h('canvas', { class: 'gun' }); requestAnimationFrame(() => o.studio.gun(c, d.weapon, d.skin, true)); return h('figure', null, c, h('figcaption', null, `${x.weapon[d.weapon]}${d.skin === 'stock' ? '' : `, ${x.skin[d.skin]}`}`)); });
+    const facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
+    const tail = [facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
+    if (m.how === 'uploaded') {
+      const claim = m.claim && o.keep ? m.claim : null;
+      this.show(h('h2', null, x.uploadedTitle), tokens(s.tokens, 'big'), h('p', null, [s.sold ? fill(x.uploadedSold, { n: number(s.sold) }) : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : m.saved ? '' : x.uploadedPrivate].filter(Boolean).join(' ')), ...tail,
+        claim ? h('button', { class: 'main', type: 'button', onclick: () => o.keep!(claim) }, x.keepThem) : null, h('button', { class: claim ? '' : 'main', type: 'button', onclick: o.menu }, x.toMenu));
+      return;
+    }
+    const who = m.by?.bit ? fill(x.deletedBy, { name: m.by.bit }) : m.by?.bug ? x.deletedByBug[m.by.bug] : x.deletedPlain;
+    const entry = o.entry, draw = (value: number): HTMLElement => choice(x.bring, entry!.options, value, (n) => { entry!.pick(n); box.replaceChildren(h('small', null, x.bring), draw(n)); }), box = h('div', { class: 'field' });
+    if (entry) box.append(h('small', null, x.bring), draw(entry.value));
+    this.show(h('h2', null, who), h('p', null, s.lost > 9 ? fill(x.lostSome, { n: number(s.lost) }) : x.lostNothing), ...tail, entry ? box : null, h('button', { class: 'main', type: 'button', onclick: o.again }, x.again), h('button', { type: 'button', onclick: o.menu }, x.toMenu));
+  }
+
+  room(code: string, enter: () => void) {
+    const x = t(), link = `${location.origin}/r/${code}`, copy = h('button', { type: 'button', onclick: () => { void navigator.clipboard?.writeText(link).then(() => { copy.textContent = x.copied; }); } }, x.copyLink);
+    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), h('input', { readOnly: true, value: link, 'aria-label': x.copyLink, onfocus: (e) => (e.target as HTMLInputElement).select() }), copy, h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: () => this.close() }, x.back));
+  }
+
+  message(title: string, text: string, button: string) { this.show(h('h2', null, title), text ? h('p', null, text) : null, h('button', { class: 'main', type: 'button', onclick: () => this.close() }, button)); }
+}

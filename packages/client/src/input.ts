@@ -1,0 +1,41 @@
+import { PRESS } from '@bitlets/shared';
+import type { Controls } from './net/match.ts';
+
+const MOVES: Record<string, 'up' | 'down' | 'left' | 'right' | 'fire'> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'fire' };
+export type Action = { k: 'use' } | { k: 'upload' } | { k: 'menu' } | { k: 'slot'; i: number };
+
+/** Keyboard and mouse. Keys are read by position, so WASD works on every layout. */
+export class Input {
+  enabled = false;
+  mouse = { x: 0, y: 0, seen: false };
+  private held = new Set<string>();
+  private button = false;
+  private pressed = 0;
+  private act: (a: Action) => void;
+
+  constructor(surface: HTMLElement, act: (a: Action) => void) {
+    this.act = act;
+    addEventListener('keydown', (e) => {
+      if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, textarea')) return;
+      const move = MOVES[e.code]; if (move) { this.held.add(move); e.preventDefault(); }
+      if (e.repeat) return;
+      const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+      if (e.code === 'KeyQ') this.press(0); else if (e.code === 'KeyE') this.press(1); else if (e.code === 'KeyF') act({ k: 'use' }); else if (e.code === 'KeyT') act({ k: 'upload' }); else if (e.code === 'Escape') act({ k: 'menu' }); else if (digit) act({ k: 'slot', i: Number(digit[1]) - 1 });
+    });
+    addEventListener('keyup', (e) => { const move = MOVES[e.code]; if (move) this.held.delete(move); });
+    addEventListener('blur', () => this.release());
+    addEventListener('pointerup', () => { this.button = false; });
+    const at = (e: PointerEvent) => { const r = surface.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, seen: true }; };
+    surface.addEventListener('pointermove', at);
+    surface.addEventListener('pointerdown', (e) => { at(e); if (this.enabled && e.button === 0) this.button = true; });
+    surface.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
+  }
+  press(i: 0 | 1) { this.pressed |= i ? PRESS.second : PRESS.first; }
+  release() { this.held.clear(); this.button = false; this.pressed = 0; }
+
+  /** `aim` turns the mouse into an angle. Reading the controls consumes the abilities pressed. */
+  read(aim: (x: number, y: number) => number): Controls {
+    const on = (k: string) => (this.held.has(k) ? 1 : 0), mx = on('right') - on('left'), my = on('down') - on('up'), len = Math.hypot(mx, my) || 1, press = this.pressed; this.pressed = 0;
+    return { mx: mx / len, my: my / len, a: this.mouse.seen ? aim(this.mouse.x, this.mouse.y) : 0, fire: this.button || this.held.has('fire'), press };
+  }
+}

@@ -1,0 +1,319 @@
+/**
+ * The island. Generated from a fixed seed, so the server and every client build exactly the same one and it never travels over the
+ * network. Changing the order of random calls here moves things around: bump PROTOCOL if you do.
+ */
+import type { MachineId, VehicleId, ZoneId } from './content.ts';
+import { Rng, TAU, clamp } from './math.ts';
+
+/** World units in one metre. */
+export const METRE = 40;
+/** Size of a zone tile; the island is a grid of them. */
+export const TILE_W = 2000;
+export const TILE_H = 1400;
+export const TILES_X = 6;
+export const TILES_Y = 6;
+export const WORLD_W = TILE_W * TILES_X;
+export const WORLD_H = TILE_H * TILES_Y;
+
+/** B forest, O autumn, C farm, L lakes, R ruins, X the Firewall's home, A node, P motherboard, G power supply. */
+export const TILE_MAP = ['BBRROO', 'BABROC', 'CCBXGC', 'CPLLOA', 'BCLGCC', 'BBOOAB'] as const;
+export type TileCode = 'B' | 'O' | 'C' | 'L' | 'R' | 'X' | 'A' | 'P' | 'G';
+const ZONE_OF: Record<TileCode, ZoneId> = {
+  B: 'forest', O: 'autumn', C: 'farm', L: 'lakes', R: 'ruins', X: 'firewall', A: 'node', P: 'motherboard', G: 'power',
+};
+
+export const ROAD_X = 620;
+export const ROAD_Y = 640;
+export const ROAD_W = 140;
+export type Rect = readonly [x: number, y: number, w: number, h: number];
+export type Circle = readonly [x: number, y: number, r: number];
+export const ROADS: readonly Rect[] = [
+  [0, TILE_H + ROAD_Y, WORLD_W, ROAD_W],
+  [0, 3 * TILE_H + ROAD_Y, WORLD_W, ROAD_W],
+  [TILE_W + ROAD_X, 0, ROAD_W, WORLD_H],
+  [4 * TILE_W + ROAD_X, 0, ROAD_W, WORLD_H],
+  [3 * TILE_W + ROAD_X, 3 * TILE_H + ROAD_Y, ROAD_W, TILE_H + 200],
+];
+
+export interface House { x: number; y: number; w: number; h: number; height: number; tone: number }
+export interface Car { x: number; y: number; vertical: boolean; tone: number }
+/** Kinds: 0 mint, 1 pine, 2 coral, 3 peach, 4 light green. */
+export interface Tree { x: number; y: number; r: number; kind: number }
+export interface Pond { x: number; y: number; a: number; b: number }
+export interface Lamp { x: number; y: number; vertical: boolean; side: 1 | -1 }
+export interface Machine { x: number; y: number; kind: MachineId }
+
+export const onRoad = (x: number, y: number, margin = 0) =>
+  ROADS.some((r) => x > r[0] - margin && x < r[0] + r[2] + margin && y > r[1] - margin && y < r[1] + r[3] + margin);
+
+export function tileAt(x: number, y: number): TileCode {
+  const row = TILE_MAP[clamp(Math.floor(y / TILE_H), 0, TILES_Y - 1)]!;
+  return row[clamp(Math.floor(x / TILE_W), 0, TILES_X - 1)] as TileCode;
+}
+export const zoneAt = (x: number, y: number): ZoneId => (coast(x, y) < 0 ? 'sea' : ZONE_OF[tileAt(x, y)]);
+
+/** Distance to the shore: positive on land, negative at sea. */
+export function coast(x: number, y: number): number {
+  const corner = 1700;
+  const qx = Math.abs(x - WORLD_W / 2) - (WORLD_W / 2 - corner);
+  const qy = Math.abs(y - WORLD_H / 2) - (WORLD_H / 2 - corner);
+  const inside = corner - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
+  return inside - 270 - 170 * Math.sin(x * 0.0021 + 1.3) * Math.sin(y * 0.0026 + 0.4) - 90 * Math.sin(x * 0.0057 + y * 0.0043);
+}
+
+const CELL = 200;
+const COLS = Math.ceil(WORLD_W / CELL);
+const ROWS = Math.ceil(WORLD_H / CELL);
+
+/** Buckets shapes by area so collision checks only look at what is close. */
+class Grid<T> {
+  private cells: T[][] = Array.from({ length: COLS * ROWS }, () => []);
+  add(item: T, x: number, y: number, w: number, h: number) { this.visit(x, y, w, h, (c) => void c.push(item)); }
+  /** Calls `f` for each shape near the area. Stops, and returns false, as soon as `f` returns false. */
+  near(x: number, y: number, r: number, f: (item: T) => boolean | void): boolean {
+    let ok = true;
+    this.visit(x - r, y - r, r * 2, r * 2, (c) => { for (const item of c) if (f(item) === false) { ok = false; return false; } });
+    return ok;
+  }
+  private visit(x: number, y: number, w: number, h: number, f: (cell: T[]) => boolean | void) {
+    const x0 = clamp(Math.floor(x / CELL), 0, COLS - 1), x1 = clamp(Math.floor((x + w) / CELL), 0, COLS - 1);
+    const y0 = clamp(Math.floor(y / CELL), 0, ROWS - 1), y1 = clamp(Math.floor((y + h) / CELL), 0, ROWS - 1);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) if (f(this.cells[j * COLS + i]!) === false) return;
+  }
+}
+
+export class World {
+  readonly houses: House[] = [];
+  readonly crates: Circle[] = [];
+  readonly cars: Car[] = [];
+  readonly trees: Tree[] = [];
+  readonly bushes: Circle[] = [];
+  readonly ponds: Pond[] = [];
+  readonly fields: Rect[] = [];
+  readonly rocks: Circle[] = [];
+  readonly crystals: Circle[] = [];
+  readonly walls: Rect[] = [];
+  readonly machines: Machine[] = [];
+  readonly lamps: Lamp[] = [];
+  readonly benches: (readonly [number, number])[] = [];
+  readonly vehicles: { x: number; y: number; kind: VehicleId }[] = [];
+  private rects = new Grid<Rect>();
+  private circles = new Grid<Circle>();
+
+  constructor() { this.generate(new Rng(77)); }
+
+  inPond(x: number, y: number, k = 1): boolean {
+    return this.ponds.some((p) => ((x - p.x) / p.a) ** 2 + ((y - p.y) / p.b) ** 2 < k);
+  }
+
+  /** Whether a circle fits without touching anything solid or the sea. */
+  free(x: number, y: number, r: number): boolean {
+    if (coast(x, y) < r) return false;
+    return this.rects.near(x, y, r, (s) => {
+      const dx = x - clamp(x, s[0], s[0] + s[2]), dy = y - clamp(y, s[1], s[1] + s[3]);
+      return dx * dx + dy * dy >= r * r;
+    }) && this.circles.near(x, y, r + 60, (c) => Math.hypot(x - c[0], y - c[1]) >= r + c[2]);
+  }
+
+  /** Moves a circle out of whatever it is touching. */
+  pushOut(e: { x: number; y: number }, r: number): void {
+    this.rects.near(e.x, e.y, r, (s) => {
+      const cx = clamp(e.x, s[0], s[0] + s[2]), cy = clamp(e.y, s[1], s[1] + s[3]);
+      const dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy);
+      if (d === 0) {
+        const left = e.x - s[0], right = s[0] + s[2] - e.x, up = e.y - s[1], down = s[1] + s[3] - e.y;
+        const m = Math.min(left, right, up, down);
+        if (m === left) e.x = s[0] - r;
+        else if (m === right) e.x = s[0] + s[2] + r;
+        else if (m === up) e.y = s[1] - r;
+        else e.y = s[1] + s[3] + r;
+      } else if (d < r) { e.x = cx + (dx / d) * r; e.y = cy + (dy / d) * r; }
+    });
+    this.circles.near(e.x, e.y, r + 60, (c) => {
+      const dx = e.x - c[0], dy = e.y - c[1], d = Math.hypot(dx, dy) || 1, reach = r + c[2];
+      if (d < reach) { e.x = c[0] + (dx / d) * reach; e.y = c[1] + (dy / d) * reach; }
+    });
+    const shore = coast(e.x, e.y);
+    if (shore < r - 10) {
+      const gx = coast(e.x + 8, e.y) - coast(e.x - 8, e.y), gy = coast(e.x, e.y + 8) - coast(e.x, e.y - 8);
+      const g = Math.hypot(gx, gy) || 1, k = r - 10 - shore;
+      e.x += (gx / g) * k; e.y += (gy / g) * k;
+    }
+  }
+
+  insideWall(x: number, y: number): boolean {
+    return !this.rects.near(x, y, 0, (s) => !(x > s[0] && x < s[0] + s[2] && y > s[1] && y < s[1] + s[3]));
+  }
+
+  /** Distance along a ray until the first wall, or `max`. */
+  cast(x: number, y: number, a: number, max: number): number {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    let best = max;
+    const half = (Math.max(Math.abs(dx), Math.abs(dy)) * max) / 2 + 2;
+    this.rects.near(x + (dx * max) / 2, y + (dy * max) / 2, half, (s) => {
+      let t0 = 0, t1 = best;
+      for (const [o, d, lo, hi] of [[x, dx, s[0], s[0] + s[2]], [y, dy, s[1], s[1] + s[3]]] as const) {
+        if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return; continue; }
+        const a0 = (lo - o) / d, a1 = (hi - o) / d;
+        t0 = Math.max(t0, Math.min(a0, a1)); t1 = Math.min(t1, Math.max(a0, a1));
+        if (t0 > t1) return;
+      }
+      if (t0 < best) best = t0;
+    });
+    return best;
+  }
+
+  sees(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    return this.cast(a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), d) >= d - 1;
+  }
+
+  /* ---------- Generation ---------- */
+  private solid(x: number, y: number, w: number, h: number) { this.rects.add([x, y, w, h], x, y, w, h); }
+  private round(x: number, y: number, r: number) { this.circles.add([x, y, r], x - r, y - r, r * 2, r * 2); }
+
+  private generate(rng: Rng) {
+    const r = rng.next, pick = <T>(l: readonly T[]) => rng.pick(l);
+    const house = (x: number, y: number, w: number, h: number, height: number, tone: number) => {
+      this.houses.push({ x, y, w, h, height, tone }); this.solid(x, y, w, h);
+    };
+    const crate = (x: number, y: number, s = 46) => { this.crates.push([x, y, s]); this.solid(x, y, s, s); };
+    const car = (x: number, y: number, vertical: boolean, tone: number) => {
+      this.cars.push({ x, y, vertical, tone });
+      if (vertical) this.solid(x - 25, y - 48, 50, 96); else this.solid(x - 48, y - 25, 96, 50);
+    };
+    const tree = (x: number, y: number, radius: number, kind: number) => { this.trees.push({ x, y, r: radius, kind }); this.round(x, y, 11); };
+    const rock = (x: number, y: number, radius: number) => { this.rocks.push([x, y, radius]); this.round(x, y, radius * 0.82); };
+    const crystal = (x: number, y: number, radius: number) => { this.crystals.push([x, y, radius]); this.round(x, y, radius * 0.7); };
+    const wall = (x: number, y: number, w: number, h: number) => { this.walls.push([x, y, w, h]); this.solid(x, y, w, h); };
+    const machine = (x: number, y: number, kind: MachineId) => { this.machines.push({ x, y, kind }); this.solid(x - 32, y - 20, 64, 40); };
+    const vehicle = (x: number, y: number, kind: VehicleId) => void this.vehicles.push({ x, y, kind });
+    const bush = (x: number, y: number, radius: number) => void this.bushes.push([x, y, radius]);
+
+    /** Finds an empty spot inside a tile, away from roads, water and fields. */
+    const hole = (tx: number, ty: number, radius: number, margin = 40, road = 40): [number, number] | null => {
+      for (let i = 0; i < 60; i++) {
+        const x = tx + 60 + r() * (TILE_W - 120), y = ty + 60 + r() * (TILE_H - 120);
+        if (onRoad(x, y, road + radius) || this.inPond(x, y, 1.25) || !this.free(x, y, radius + margin)) continue;
+        if (this.fields.some((f) => x > f[0] - 30 && x < f[0] + f[2] + 30 && y > f[1] - 30 && y < f[1] + f[3] + 30)) continue;
+        return [x, y];
+      }
+      return null;
+    };
+    const many = (n: number, tx: number, ty: number, radius: number, f: (x: number, y: number, i: number) => void, margin?: number, road?: number) => {
+      for (let i = 0; i < n; i++) { const p = hole(tx, ty, radius, margin, road); if (p) f(p[0], p[1], i); }
+    };
+
+    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) {
+      const code = TILE_MAP[j]![i] as TileCode, tx = i * TILE_W, ty = j * TILE_H;
+      if (code === 'P') this.motherboard(tx, ty, { house, crate, car, tree, machine, vehicle, bush });
+      if (code === 'A') {
+        const lots = [[330, 330], [980, 300], [1420, 330], [1740, 320], [330, 1080], [1060, 1100], [1500, 1080]] as const;
+        let n = 0;
+        for (const [x, y] of lots) if (r() > 0.22 && n < 5 && coast(tx + x, ty + y) > 190) {
+          const w = 170 + r() * 100, h = 130 + r() * 50;
+          house(tx + x - w / 2, ty + y - h / 2, w, h, 90 + r() * 60, Math.floor(r() * 5)); n++;
+        }
+        machine(tx + 860, ty + 590, r() > 0.5 ? 'patches' : 'hardware'); vehicle(tx + 950, ty + 612, 'scooter');
+        if (r() > 0.4) {
+          const f: Rect = [tx + 1350, ty + 1240, 300, 110];
+          if (this.free(f[0] + 150, f[1] + 55, 100) && coast(f[0] + 150, f[1] + 55) > 220) this.fields.push(f);
+        }
+        many(4, tx, ty, 24, (x, y) => crate(x - 23, y - 23));
+        many(12, tx, ty, 24, (x, y, k) => tree(x, y, 34 + r() * 14, k % 3 === 0 ? 1 : pick([0, 2, 3, 4])));
+        many(5, tx, ty, 30, (x, y) => bush(x, y, 36 + r() * 12));
+        for (let k = 0; k < 2; k++) { const p = hole(tx, ty, 30); if (p) this.benches.push(p); }
+      }
+      if (code === 'G') {
+        house(tx + 880, ty + 180, 360, 190, 100, 3); house(tx + 1500, ty + 200, 260, 240, 150, 1);
+        machine(tx + 930, ty + 585, 'patches'); machine(tx + 1060, ty + 585, 'hardware');
+        vehicle(tx + 860, ty + 622, 'scooter'); vehicle(tx + 905, ty + 622, 'scooter'); vehicle(tx + 1150, ty + 622, 'moto');
+        for (let a = 0; a < 3; a++) for (let b = 0; b < 3 - a; b++) crate(tx + 1500 + b * 48, ty + 960 + a * 48);
+        for (let a = 0; a < 4; a++) crate(tx + 220 + a * 48, ty + 300);
+        car(tx + 1360, ty + 520, false, 0); car(tx + 1000, ty + 980, true, 2); car(tx + 340, ty + 1040, false, 3);
+        many(9, tx, ty, 24, (x, y, k) => tree(x, y, 32 + r() * 12, k % 2 ? 1 : 3));
+        many(5, tx, ty, 24, (x, y) => crate(x - 23, y - 23));
+      }
+      if (code === 'L') {
+        const a = 560 + r() * 160, b = 330 + r() * 90, crossed = onRoad(tx + 1000, ty + 700);
+        this.ponds.push({ x: tx + 1000 + (i === 2 ? 120 : -60), y: ty + (crossed ? 1110 : 700), a: crossed ? 520 : a, b: crossed ? 220 : b });
+        if (crossed) this.ponds.push({ x: tx + 1000, y: ty + 300, a: 560, b: 230 });
+        many(20, tx, ty, 24, (x, y, k) => tree(x, y, 36 + r() * 16, k % 3 ? 1 : pick([0, 4])));
+        many(8, tx, ty, 34, (x, y) => bush(x, y, 38 + r() * 14));
+        many(7, tx, ty, 26, (x, y) => rock(x, y, 14 + r() * 16));
+        many(3, tx, ty, 40, (x, y) => void this.benches.push([x, y]));
+      }
+      if (code === 'C') {
+        for (let k = 0; k < 3; k++) { const p = hole(tx, ty, 170, 10, 30); if (p) this.fields.push([p[0] - 160, p[1] - 110, 320, 220]); }
+        if (r() > 0.45) { const p = hole(tx, ty, 150, 10); if (p) house(p[0] - 125, p[1] - 80, 250, 160, 115, 4); }
+        many(10, tx, ty, 24, (x, y, k) => tree(x, y, 34 + r() * 14, k % 4 ? pick([0, 4, 3]) : 1));
+        many(4, tx, ty, 26, (x, y) => crate(x - 23, y - 23));
+        many(6, tx, ty, 34, (x, y) => bush(x, y, 34 + r() * 14));
+      }
+      if (code === 'B') {
+        many(56, tx, ty, 18, (x, y, k) => tree(x, y, 36 + r() * 22, k % 4 ? 1 : pick([0, 4])));
+        many(10, tx, ty, 34, (x, y) => bush(x, y, 38 + r() * 16));
+        many(7, tx, ty, 28, (x, y) => rock(x, y, 14 + r() * 18));
+        if (r() > 0.5) { const p = hole(tx, ty, 90, 10); if (p) house(p[0] - 70, p[1] - 55, 140, 110, 80, 4); }
+      }
+      if (code === 'O') {
+        many(42, tx, ty, 20, (x, y, k) => tree(x, y, 36 + r() * 20, k % 6 ? pick([2, 3]) : 1));
+        many(8, tx, ty, 34, (x, y) => bush(x, y, 36 + r() * 14));
+        many(6, tx, ty, 28, (x, y) => rock(x, y, 12 + r() * 16));
+      }
+      if (code === 'R' || code === 'X') {
+        const cx = tx + 1000, cy = ty + 700;
+        if (code === 'X') for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * TAU;
+          if (k % 7 === 3) continue;
+          if (k % 2) crystal(cx + Math.cos(a) * 470, cy + Math.sin(a) * 420, 34 + r() * 18);
+          else wall(cx + Math.cos(a) * 480 - 40, cy + Math.sin(a) * 430 - 16, 80 + r() * 40, 32);
+        }
+        const clear = (x: number, y: number) => code !== 'X' || Math.hypot(x - cx, y - cy) > 560;
+        many(12, tx, ty, 40, (x, y) => { if (clear(x, y)) rock(x, y, 20 + r() * 26); });
+        many(9, tx, ty, 40, (x, y) => { if (clear(x, y)) crystal(x, y, 22 + r() * 22); });
+        many(7, tx, ty, 60, (x, y) => { if (clear(x, y)) { if (r() > 0.5) wall(x - 50, y - 15, 100, 30); else wall(x - 15, y - 50, 30, 100); } });
+        many(9, tx, ty, 24, (x, y, k) => { if (clear(x, y)) tree(x, y, 32 + r() * 14, k % 2 ? 1 : 2); });
+      }
+    }
+
+    for (const [rx, ry, rw, rh] of ROADS) {
+      const across = rw > rh, n = Math.floor((across ? rw : rh) / 260);
+      for (let k = 0; k < n; k++) {
+        const far = k % 2 === 1;
+        const x = across ? rx + 120 + k * 260 : rx + (far ? -16 : rw + 16), y = across ? ry + (far ? -16 : rh + 16) : ry + 120 + k * 260;
+        if (!onRoad(x, y, 6) && coast(x, y) > 60 && ('PAG'.includes(tileAt(x, y)) || k % 3 === 0)) this.lamps.push({ x, y, vertical: !across, side: far ? 1 : -1 });
+      }
+    }
+    for (const [x, y] of [[900, 3 * TILE_H + 612], [9000, TILE_H + 800], [5200, TILE_H + 612], [10900, 3 * TILE_H + 800], [TILE_W + 600, 5 * TILE_H + 500], [4 * TILE_W + 780, 5 * TILE_H + 300]] as const) vehicle(x, y, 'scooter');
+  }
+
+  /** The hand-made town. */
+  private motherboard(tx: number, ty: number, put: {
+    house: (x: number, y: number, w: number, h: number, height: number, tone: number) => void; crate: (x: number, y: number) => void;
+    car: (x: number, y: number, vertical: boolean, tone: number) => void; tree: (x: number, y: number, r: number, kind: number) => void;
+    machine: (x: number, y: number, kind: MachineId) => void; vehicle: (x: number, y: number, kind: VehicleId) => void; bush: (x: number, y: number, r: number) => void;
+  }) {
+    for (const [x, y, w, h, height, tone] of [
+      [60, 80, 230, 150, 110, 0], [360, 70, 180, 210, 150, 1], [60, 350, 210, 150, 90, 2], [860, 80, 250, 150, 130, 3], [1210, 70, 190, 230, 160, 0],
+      [1520, 90, 300, 160, 110, 1], [870, 370, 210, 150, 100, 2], [1560, 400, 270, 130, 120, 3], [100, 1100, 250, 170, 110, 4],
+    ] as const) put.house(tx + x, ty + y, w, h, height, tone);
+    for (const [x, y] of [[430, 390], [476, 390], [430, 436], [1170, 430], [1262, 480], [1308, 480], [470, 890], [900, 890], [946, 890], [1190, 880], [440, 1000]] as const) put.crate(tx + x, ty + y);
+    for (const [x, y, v, tone] of [[660, 250, 1, 0], [722, 1020, 1, 1], [1000, 680, 0, 2], [1480, 742, 0, 3], [280, 742, 0, 1]] as const) put.car(tx + x, ty + y, v === 1, tone);
+    this.ponds.push({ x: 1390 + tx, y: 1100 + ty, a: 210, b: 115 });
+    this.fields.push([400 + tx, 1110 + ty, 170, 200]);
+    ([
+      [320, 560, 38], [566, 350, 34], [1460, 540, 36], [1910, 320, 40], [1905, 575, 36], [860, 1010, 42], [980, 1270, 46], [1120, 990, 40], [1190, 1310, 38], [1700, 940, 44],
+      [1830, 1100, 48], [1740, 1290, 42], [1560, 1320, 38], [1560, 880, 36], [1910, 880, 40], [1330, 890, 38], [60, 890, 40], [220, 950, 36], [540, 1060, 38], [430, 1360, 38],
+      [50, 1340, 44], [840, 1330, 40],
+    ] as const).forEach(([x, y, radius], k) => put.tree(tx + x, ty + y, radius, k % 3 === 1 ? 1 : [0, 2, 3, 4][k % 4]!));
+    for (const [x, y, radius] of [[1010, 1120, 46], [1066, 1150, 40], [1660, 1160, 44], [500, 560, 38], [1480, 420, 36], [330, 900, 40], [1850, 960, 40], [1130, 290, 34]] as const) put.bush(tx + x, ty + y, radius);
+    put.machine(tx + 1000, ty + 585, 'patches'); put.machine(tx + 1330, ty + 585, 'hardware');
+    for (const [x, y] of [[1160, 1170], [1250, 960], [1640, 1050]] as const) this.benches.push([tx + x, ty + y]);
+    put.vehicle(tx + 830, ty + 625, 'scooter'); put.vehicle(tx + 870, ty + 625, 'scooter'); put.vehicle(tx + 560, ty + 800, 'moto');
+  }
+}
+
+let shared: World | undefined;
+/** The island is immutable, so everybody uses the same instance. */
+export const getWorld = (): World => (shared ??= new World());

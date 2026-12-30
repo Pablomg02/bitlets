@@ -9,15 +9,23 @@ export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
 export const VIEW_RADIUS = 1500;
+export const RESUME_SECONDS = 20;
+export const CLAIM_MINUTES = 15;
+
+/** Bits of the last number of an InputTick. Abilities travel inside the tick so the client can predict them exactly. */
+export const PRESS = { fire: 1, first: 2, second: 4 } as const;
+export type InputTick = [x: number, y: number, a: number, press: number];
 
 /* ---------- Client to server ---------- */
 export type ClientMessage =
   /** First message. Accounts are recognised by the session cookie of the upgrade request, never by anything in here. */
-  | { t: 'join'; v: number; name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number }
-  /** What the player is pressing. `s` increases by one each time; `d` is how long it lasted, in milliseconds. */
-  | { t: 'in'; s: number; d: number; x: number; y: number; a: number; f: 0 | 1 }
-  | { t: 'ability'; i: 0 | 1 }
-  /** Take, ride, leave a vehicle or offer a pact: the server works out which from what is nearby. */
+  | { t: 'join'; v: number; name: string; look: Look; weapon: WeaponId; abilities: [AbilityId, AbilityId]; entry: number; resume?: string }
+  /**
+   * What the player pressed on each of the last ticks (1/60 s each). `s` is the number of the last one. Each entry is
+   * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
+   */
+  | { t: 'in'; s: number; q: InputTick[] }
+  /** Take, ride, leave a vehicle, offer a pact or accept one: the server works out which from what is nearby. */
   | { t: 'use' }
   | { t: 'buy'; item: ItemId }
   | { t: 'patch'; i: number }
@@ -25,6 +33,8 @@ export type ClientMessage =
   | { t: 'upload' }
   /** After being deleted. */
   | { t: 'again'; entry: number }
+  /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
+  | { t: 'leave' }
   | { t: 'ping'; n: number };
 
 /* ---------- Server to client ---------- */
@@ -37,8 +47,8 @@ export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encr
 
 /** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, chasing */
 export type BugRow = [number, number, number, number, number, number, number, 0 | 1];
-/** id, x, y, angle, battery in percent, rider id or -1 */
-export type VehicleRow = [number, number, number, number, number, number];
+/** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
+export type VehicleRow = [number, number, number, number, number, number, number, number];
 /** id, kind (0 token, 1 weapon, 2 ability, 3 patch), x, y, value (tokens, or index in the matching id list), weapon skin index */
 export type LootRow = [number, 0 | 1 | 2 | 3, number, number, number, number];
 
@@ -46,12 +56,13 @@ export type LootRow = [number, 0 | 1 | 2 | 3, number, number, number, number];
 export type FxEvent =
   | { k: 'shot'; x: number; y: number; a: number; w: WeaponId; o: number }
   | { k: 'beam' | 'hook'; x: number; y: number; x2: number; y2: number; o: number }
-  | { k: 'slash' | 'flash'; x: number; y: number; a: number }
+  | { k: 'slash' | 'flash'; x: number; y: number; a: number; o: number }
   | { k: 'spark' | 'guard' | 'puff'; x: number; y: number }
   | { k: 'boom'; x: number; y: number; r: number; c?: string }
   | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
   | { k: 'ghost'; x: number; y: number; o: number }
-  | { k: 'hurt'; x: number; y: number; n: number; me: 0 | 1 };
+  /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. */
+  | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number };
 
 /** The player's own state, exact and complete. */
 export interface Self {
@@ -59,6 +70,10 @@ export interface Self {
   hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; abilities: [AbilityId, AbilityId];
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; vest: 0 | 1 | 2; vehicle: number; upload: [number, number] | null;
   overclock: number; encrypt: number; shield: number; cloak: number;
+  /** Seconds left of the current dash and its direction. */
+  dash: [number, number, number] | null;
+  /** Allies in the team, needed to work out the price of the next bomb vest. */
+  team: number;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }
@@ -67,21 +82,25 @@ export type UseHint =
   | { k: 'ride'; vehicle: number }
   | { k: 'dismount' }
   | { k: 'pact'; bit: number }
+  | { k: 'accept'; bit: number }
   | { k: 'machine'; machine: number };
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'vest_worn' | 'already_yours' | 'team_full'
-  | 'pact_ready' | 'pact_yes' | 'pact_no' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
+  | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered';
 
 export interface MatchSummary {
-  seconds: number; kills: number; bugs: number; tokens: number; brought: number; bestWeapon: WeaponId | null;
+  seconds: number; kills: number; bugs: number;
+  /** What reached the cloud, and what was lost when deleted. */
+  tokens: number; lost: number; brought: number; sold: number; bestWeapon: WeaponId | null;
   discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
 
 export type ServerMessage =
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number }
+  /** `resume` lets the same player come back within RESUME_SECONDS if the connection drops. */
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string }
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; fx: FxEvent[];
@@ -89,7 +108,9 @@ export type ServerMessage =
       top?: [number, string, number, number, number][]; rank?: number;
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
-  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId }; saved: boolean; balance: number | null; summary: MatchSummary }
+  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId }; saved: boolean; balance: number | null; summary: MatchSummary;
+      /** For guests who upload: signing up with it within CLAIM_MINUTES keeps the haul. */
+      claim?: string }
   | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' }
   | { t: 'pong'; n: number };
 

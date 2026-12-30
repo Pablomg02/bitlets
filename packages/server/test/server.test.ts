@@ -1,0 +1,184 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { WebSocket } from 'ws';
+import { PROTOCOL, type ClientMessage, type ServerMessage } from '@bitlets/shared';
+import { readConfig } from '../src/config.ts';
+import { startServer, type RunningServer } from '../src/server.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'bitlets-'));
+let server: RunningServer, base: string;
+const boot = async () => { server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir, ROOM_SIZE: '12', MAX_PER_ADDRESS: '50', SIGNUPS_PER_HOUR: '1000' }, join(import.meta.dirname, 'site'))); base = `http://localhost:${server.port}`; };
+before(boot);
+after(async () => { await server.close(); rmSync(dir, { recursive: true }); });
+
+const api = async (method: string, path: string, body?: object, cookie = '', headers: Record<string, string> = {}) => {
+  const r = await fetch(base + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), cookie, ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? '', raw: r.headers.get('set-cookie') ?? '' };
+};
+type Of<T extends ServerMessage['t']> = Extract<ServerMessage, { t: T }>;
+
+class Client {
+  ws: WebSocket; log: ServerMessage[] = []; closed: Promise<number>; private waiting: (() => void)[] = [];
+  constructor(cookie = '', query = '', headers: Record<string, string> = {}) {
+    this.ws = new WebSocket(`ws://localhost:${server.port}/ws${query}`, { headers: { cookie, ...headers } });
+    this.ws.on('message', (d) => { this.log.push(JSON.parse(String(d))); for (const w of this.waiting.splice(0)) w(); });
+    this.closed = new Promise((ok) => { this.ws.on('close', ok); this.ws.on('error', () => ok(-1)); });
+  }
+  send(m: ClientMessage) { this.ws.send(JSON.stringify(m)); }
+  async wait<T extends ServerMessage['t']>(t: T, test: (m: Of<T>) => boolean = () => true): Promise<Of<T>> {
+    for (let i = 0, stop = Date.now() + 5000; ; ) {
+      for (; i < this.log.length; i++) { const m = this.log[i]!; if (m.t === t && test(m as Of<T>)) return m as Of<T>; }
+      if (Date.now() > stop) throw new Error(`No "${t}" message arrived`);
+      await Promise.race([new Promise<void>((ok) => this.waiting.push(ok)), new Promise((ok) => setTimeout(ok, 200))]);
+    }
+  }
+  async join(o: Partial<Extract<ClientMessage, { t: 'join' }>> = {}) {
+    await new Promise((ok) => this.ws.once('open', ok));
+    this.send({ t: 'join', v: PROTOCOL, name: 'Tester', look: { shape: 'pill', color: 1, eyes: 'dots', hat: 'none' }, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0, ...o });
+    return this.wait('welcome');
+  }
+}
+/** Ids are only unique inside a room. */
+const playerOf = (w: Of<'welcome'>) => { const room = server.rooms.rooms.get(w.room)!; for (const p of room.players) if (p.bit.id === w.id) return { room, p }; throw new Error('Not in a room'); };
+/** Moves a player somewhere quiet and removes the bugs, so nothing interferes. */
+const calm = (w: Of<'welcome'>) => { const { room, p } = playerOf(w); room.sim.bugs = []; room.sim.loot = []; room.sim.bits = room.sim.bits.filter((b) => !b.bot); Object.assign(p.bit, { x: 2820, y: 5060, shield: 60 }); return { room, p, bit: p.bit }; };
+let n = 0; const signUp = async (extra: object = {}) => { const name = `user_${++n}`, r = await api('POST', '/api/signup', { name, password: 'correct horse', ...extra }); return { name, ...r }; };
+
+test('accounts: sign up, sign in, recover and delete', async () => {
+  const a = await signUp();
+  assert.equal(a.status, 200); assert.equal(a.body.profile.tokens, 0); assert.deepEqual(a.body.profile.collection.sort(), ['knife:stock', 'pistol:stock']);
+  assert.match(a.raw, /HttpOnly; SameSite=Lax/); assert.match(a.body.recovery, /^(\w{5}-){3}\w{5}$/);
+  assert.equal((await api('GET', '/api/me', undefined, a.cookie)).body.name, a.name);
+  assert.equal((await api('GET', '/api/me')).body, null);
+  assert.equal((await api('POST', '/api/signup', { name: a.name.toUpperCase(), password: 'another one' })).body.error, 'name_taken');
+  assert.equal((await api('POST', '/api/login', { name: a.name, password: 'nope nope' })).status, 401);
+  assert.equal((await api('POST', '/api/login', { name: 'nobody_here', password: 'nope nope' })).status, 401);
+  const r = await api('POST', '/api/recover', { name: a.name, code: a.body.recovery.toLowerCase(), password: 'brand new one' });
+  assert.equal(r.status, 200);
+  assert.equal((await api('GET', '/api/me', undefined, a.cookie)).body, null, 'old sessions are closed');
+  assert.equal((await api('DELETE', '/api/me', { password: 'correct horse' }, r.cookie)).status, 401);
+  assert.equal((await api('DELETE', '/api/me', { password: 'brand new one' }, r.cookie)).status, 200);
+  assert.equal((await api('POST', '/api/login', { name: a.name, password: 'brand new one' })).status, 401);
+});
+
+test('requests from other sites are refused', async () => {
+  assert.equal((await api('POST', '/api/login', { name: 'x', password: 'y' }, '', { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await api('POST', '/api/login', { name: 'x', password: 'y' }, '', { origin: 'https://evil.example', 'x-forwarded-host': 'evil.example' })).status, 403, 'only a trusted proxy can say where it comes from');
+  const c = new Client('', '', { origin: 'https://evil.example' });
+  assert.equal(await c.closed, -1);
+});
+
+test('only files of the client are served', async () => {
+  const get = (path: string) => new Promise<number>((ok) => request({ port: server.port, path }, (r) => { r.resume(); ok(r.statusCode!); }).end());
+  assert.equal(await get('/../server.test.ts'), 404); assert.equal(await get('/%2e%2e/server.test.ts'), 404); assert.equal(await get('/%ZZ'), 400);
+});
+
+test('a guest plays: the server moves the bit and confirms the inputs', async () => {
+  const c = new Client(), w = await c.join(); assert.equal(w.guest, true);
+  const { bit } = calm(w), x = bit.x;
+  for (let s = 6; s <= 60; s += 6) { c.send({ t: 'in', s, q: Array.from({ length: 6 }, () => [100, 0, 0, 0] as [number, number, number, 0]) }); await new Promise((ok) => setTimeout(ok, 90)); }
+  const snap = await c.wait('s', (m) => m.ack >= 50);
+  assert.ok(snap.me!.x > x + 100, `moved ${snap.me!.x - x}`);
+  assert.ok(c.log.some((m) => m.t === 's' && m.info?.some((i) => i.id === w.id && i.name === 'Tester')));
+  c.ws.close();
+});
+
+test('abilities travel inside the inputs and are pressed once', async () => {
+  const c = new Client(), w = await c.join(), { bit } = calm(w), x = bit.x;
+  c.send({ t: 'in', s: 1, q: [[100, 0, 0, 2]] });
+  await c.wait('s', (m) => !!m.me && m.me.x > x + 150 && m.me.cooldowns[0] > 2);
+  c.ws.close();
+});
+
+test('sending inputs faster than time passes does not make anyone faster', async () => {
+  const c = new Client(), w = await c.join(), { bit } = calm(w), x = bit.x, t = Date.now();
+  for (let k = 1; k <= 60; k++) { c.send({ t: 'in', s: k * 10, q: Array.from({ length: 10 }, () => [100, 0, 0, 0] as [number, number, number, 0]) }); await new Promise((ok) => setTimeout(ok, 15)); }
+  const speed = (bit.x - x) / ((Date.now() - t) / 1000);
+  assert.ok(speed < 230, `went at ${speed}`);
+  c.ws.close();
+});
+
+test('tokens brought in are taken from the account, and uploading brings them back with the haul', async () => {
+  const a = await signUp(), id = server.accounts.session(a.cookie.split('=')[1]!)!;
+  const poor = new Client(a.cookie), pw = await poor.join({ entry: 250 });
+  assert.equal(playerOf(pw).p.bit.tokens, 0, 'cannot bring what it does not have');
+  poor.send({ t: 'leave' }); await poor.closed;
+  server.accounts.record(id, { life: { seconds: 0, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'uploaded', tokens: 600 });
+  const c = new Client(a.cookie), w = await c.join({ entry: 500 }), { bit } = calm(w);
+  assert.equal(bit.tokens, 500); assert.equal(server.accounts.profile(id)!.tokens, 100);
+  bit.tokens = 540; bit.weapon = { id: 'raygun', skin: 'mint' }; bit.life.held.add('raygun:mint'); bit.life.bugs.daemon = 3;
+  c.send({ t: 'upload' }); await c.wait('s', (m) => !!m.me?.upload); bit.upload!.done = bit.upload!.total;
+  const end = await c.wait('end');
+  assert.equal(end.how, 'uploaded'); assert.equal(end.summary.sold, 160); assert.equal(end.balance, 100 + 540 + 160);
+  const me = (await api('GET', '/api/me', undefined, a.cookie)).body;
+  assert.ok(me.collection.includes('raygun:mint')); assert.equal(me.totals.bug_daemon, 3); assert.equal(me.totals.best_upload, 700);
+  c.ws.close();
+});
+
+test('a guest who uploads can keep the haul by signing up, once', async () => {
+  const c = new Client(), w = await c.join(), { bit } = calm(w);
+  bit.tokens = 77; c.send({ t: 'upload' }); await c.wait('s', (m) => !!m.me?.upload); bit.upload!.done = bit.upload!.total;
+  const end = await c.wait('end'); assert.equal(end.saved, false); assert.ok(end.claim);
+  assert.equal((await signUp({ claim: end.claim })).body.profile.tokens, 77);
+  assert.equal((await signUp({ claim: end.claim })).body.profile.tokens, 0);
+  c.ws.close();
+});
+
+test('a dropped connection keeps the bit, and leaving loses what it carried', async () => {
+  const c = new Client(), w = await c.join(), { p, bit } = calm(w); bit.tokens = 40;
+  c.ws.terminate(); await c.closed; await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(p.ws, null); assert.equal(bit.gone, false);
+  const back = new Client(), w2 = await back.join({ resume: w.resume }); assert.equal(w2.id, w.id);
+  assert.equal((await back.wait('s')).me!.tokens, 40);
+  back.send({ t: 'leave' }); await back.closed; assert.equal(bit.gone, true);
+});
+
+test('playing from a second tab takes over the same bit', async () => {
+  const a = await signUp(), one = new Client(a.cookie), w = await one.join(), two = new Client(a.cookie);
+  assert.equal((await two.join()).id, w.id); assert.equal((await one.wait('error')).code, 'elsewhere');
+  const { room, p } = calm(w); room.sim.forfeit(p.bit); await two.wait('end');
+  const three = new Client(a.cookie); await three.join(); await three.wait('s', (m) => !!m.me); assert.equal(p.bit.gone, false, 'opening the game during the final screen starts again'); three.ws.close();
+});
+
+test('private rooms are reached by code and save nothing', async () => {
+  const { code } = (await api('POST', '/api/rooms', {})).body, a = await signUp(), c = new Client(a.cookie, `?room=${code}`), w = await c.join();
+  assert.equal(w.private, true); assert.equal(w.room, code);
+  const { bit } = calm(w); bit.tokens = 300; c.send({ t: 'upload' }); await c.wait('s', (m) => !!m.me?.upload); bit.upload!.done = bit.upload!.total;
+  assert.equal((await c.wait('end')).saved, false);
+  assert.equal((await api('GET', '/api/me', undefined, a.cookie)).body.tokens, 0);
+  const lost = new Client('', '?room=NOPE99'); await new Promise((ok) => lost.ws.once('open', ok)); lost.send({ t: 'join', v: PROTOCOL } as ClientMessage);
+  assert.equal((await lost.wait('error')).code, 'no_room'); c.ws.close();
+});
+
+test('broken messages do not break the room', async () => {
+  const c = new Client(), w = await c.join();
+  for (const bad of ['{', 'null', '[]', '{"t":"in","s":1,"q":[[1,2]]}', '{"t":"in","s":2,"q":[[null,1,1,1]]}', '{"t":"buy","item":"__proto__"}', '{"t":"buy","item":"toString"}', '{"t":"patch","i":-1}', '{"t":"in","s":3,"q":[[1e9,-1e9,1e300,1e9]]}', '{"t":"what"}']) c.ws.send(bad);
+  const last = c.log.length; await new Promise((ok) => setTimeout(ok, 200));
+  assert.ok(c.log.slice(last).some((m) => m.t === 's')); assert.ok(Number.isFinite(playerOf(w).p.bit.x)); c.ws.close();
+});
+
+test('idle compute is charged once, however often the profile is read', async () => {
+  const { Accounts } = await import('../src/storage/accounts.ts'), { openDatabase } = await import('../src/storage/database.ts');
+  let now = 0; const DAY = 86_400_000, acc = new Accounts(openDatabase(':memory:'), () => now), r = await acc.signUp('saver', 'correct horse', {}); assert.ok(typeof r === 'object');
+  acc.refund(r.id, 11_000); now = 3 * DAY;
+  assert.equal(acc.profile(r.id)!.idle, 199); assert.equal(acc.profile(r.id)!.idle, 0); assert.equal(acc.profile(r.id)!.tokens, 10_801);
+  now = 900 * DAY; assert.equal(acc.profile(r.id)!.tokens, 8_000, 'never more than 30% of what is over 1000');
+  assert.ok(acc.bring(r.id, 500)); assert.equal(acc.profile(r.id)!.tokens, 7_500);
+});
+
+test('telemetry reaches the disk without names, and closing gives back what players carried', async () => {
+  const a = await signUp(), c = new Client(a.cookie), w = await c.join(), { bit } = calm(w); bit.tokens = 123;
+  await new Promise((ok) => setTimeout(ok, 1200));
+  await server.close();
+  const db = new DatabaseSync(join(dir, 'telemetry.sqlite'), { readOnly: true });
+  assert.ok((db.prepare('SELECT sum(seconds) AS n FROM t_zone WHERE bot = 0').get() as { n: number }).n > 0);
+  assert.ok((db.prepare("SELECT sum(tokens) AS n FROM t_life WHERE ending = 'uploaded' AND bot = 0").get() as { n: number }).n > 0);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM t_life').all()).includes(a.name)); db.close();
+  await boot();
+  assert.equal((await api('GET', '/api/me', undefined, a.cookie)).body.tokens, 123);
+});

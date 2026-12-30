@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Sim, World, coast, saleValue, uploadSeconds, type Bit, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+
+const DT = 1 / 60;
+const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
+
+/** An empty island with two bits face to face in a clear spot, and everything that was reported. */
+function duel(events: Partial<SimEvents> = {}) {
+  const notices: [string, NoticeCode][] = [], deleted: [string, DeletedBy, number][] = [], uploaded: [string, number][] = [];
+  const sim = new Sim({ seed: 1, bugs: false, events: { notice: (b, c) => void notices.push([b.name, c]), deleted: (b, by, lost) => void deleted.push([b.name, by, lost]), uploaded: (b, n) => void uploaded.push([b.name, n]), ...events } });
+  const put = (name: string, x: number) => { const b = sim.spawn({ name }); Object.assign(b, { x, y: 5060, shield: 0, a: 0 }); return b; };
+  return { sim, a: put('a', 2820), b: put('b', 2900), notices, deleted, uploaded };
+}
+
+test('the island is the same every time and nobody can stand in the sea', () => {
+  const [one, two] = [new World(), new World()];
+  assert.deepEqual(one.trees, two.trees);
+  assert.ok(one.houses.length > 25 && one.trees.length > 900 && one.machines.length === 9);
+  for (const m of one.machines) assert.ok(coast(m.x, m.y) > 60 && one.free(m.x, m.y + 48, 20), 'every machine can be reached');
+  const swimmer = { x: -500, y: 4000 };
+  for (let i = 0; i < 40; i++) one.pushOut(swimmer, 20);
+  assert.ok(coast(swimmer.x, swimmer.y) > 0);
+});
+
+test('two rooms with the same seed play out identically', () => {
+  const play = () => { const s = new Sim({ seed: 42 }); s.fillWithBots(40, true); run(s, 40); return JSON.stringify([s.bits.map((b) => [b.name, b.x, b.y, b.hp, b.tokens]), s.bugs.map((m) => [m.x, m.y, m.hp])]); };
+  assert.equal(play(), play());
+});
+
+test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
+  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, machine: 0, vanished: 0, upload: 0, idle: 0 };
+  const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
+  sim.fillWithBots(40, true);
+  // The minimum drop and weapon sales create a few tokens on purpose, so they are counted apart.
+  const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
+  let created = 0; const deleted = sim.events.deleted, uploaded = sim.events.uploaded;
+  sim.events.deleted = (...a) => { deleted(...a); }; sim.events.uploaded = (b, n) => { created += b.life.sold; uploaded(b, n); };
+  const before = total();
+  run(sim, 120);
+  for (const e of [...sim.bits, ...sim.bugs]) assert.ok(Number.isFinite(e.x + e.y + e.hp), 'positions stay finite');
+  const expected = before + flow.bug + flow.entry + created - flow.machine - flow.vanished - flow.upload;
+  // Uploads round down, one token at most each time.
+  assert.ok(Math.abs(total() - expected) < 40, `off by ${total() - expected}`);
+});
+
+test('deleting a rich bit drops half of its tokens and lets you take only one thing', () => {
+  const { sim, a, b, deleted } = duel();
+  b.tokens = 400; b.weapon = { id: 'raygun', skin: 'mint' };
+  sim.hurt(b, 500, a);
+  assert.deepEqual([deleted[0]![0], deleted[0]![2]], ['b', 400]);
+  assert.equal(sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0), 200);
+  const gun = sim.loot.find((l) => l.kind === 'weapon')!;
+  sim.take(a, gun);
+  assert.deepEqual(a.weapon, { id: 'raygun', skin: 'mint' });
+  assert.ok(!sim.loot.some((l) => l.kind === 'ability'), 'the ability is gone');
+  assert.ok(a.life.held.has('raygun:mint'));
+});
+
+test('a protected weapon is never dropped', () => {
+  const { sim, a, b } = duel();
+  b.weapon = { id: 'rifle', skin: 'stock' }; b.protected = true;
+  sim.hurt(b, 500, a);
+  assert.ok(!sim.loot.some((l) => l.kind === 'weapon'));
+});
+
+const ally = (sim: Sim, boss: Bit, b: Bit) => { boss.bombs = 1; sim.offerPact(boss, b); sim.use(b); };
+
+test('nobody joins a team without accepting', () => {
+  const { sim, a, b, notices } = duel();
+  a.bombs = 1; sim.offerPact(a, b);
+  assert.equal(b.boss, null); assert.deepEqual(sim.hint(b), { k: 'accept', bit: a.id });
+  run(sim, 11); assert.equal(b.boss, null); assert.equal(a.bombs, 1); assert.ok(notices.some(([n, c]) => n === 'a' && c === 'pact_silence'));
+  sim.offerPact(a, b); sim.use(b); assert.equal(b.boss, a); assert.equal(a.bombs, 0);
+});
+
+test('allies cannot hurt each other, share what they earn, and explode if they betray', () => {
+  const { sim, a, b, notices } = duel();
+  ally(sim, a, b);
+  assert.equal(b.boss, a); assert.equal(b.vest, 2);
+  sim.hurt(b, 50, a); assert.equal(b.hp, 100);
+  sim.loot.push({ id: 999, kind: 'token', value: 30, x: a.x, y: a.y, toX: a.x, toY: a.y, age: 1, group: 0 });
+  sim.step(DT);
+  assert.deepEqual([a.tokens, b.tokens], [15, 15]);
+  b.traitor = true;
+  sim.hurt(a, 10, b);
+  assert.equal(a.hp, 100, 'the boss is unharmed'); assert.ok(b.gone);
+  assert.ok(notices.some(([n, c]) => n === 'a' && c === 'betrayed'));
+});
+
+test('an ally who runs away while the boss is under attack explodes', () => {
+  const { sim, a, b } = duel();
+  ally(sim, a, b);
+  b.x = 5200; b.y = 5000;
+  run(sim, 4, () => { a.calm = 0; });
+  assert.ok(b.gone);
+});
+
+test('uploading takes its time, stops if you move, and sells the weapon', () => {
+  const { sim, a, uploaded, notices } = duel();
+  a.tokens = 250; a.weapon = { id: 'rifle', skin: 'stock' };
+  sim.toggleUpload(a); a.mx = 1; sim.step(DT);
+  assert.equal(a.upload, null); assert.ok(notices.some(([, c]) => c === 'upload_moved'));
+  a.mx = 0; sim.toggleUpload(a);
+  run(sim, uploadSeconds(250) - 0.5); assert.equal(uploaded.length, 0);
+  run(sim, 1); assert.deepEqual(uploaded, [['a', 250 + saleValue('rifle')]]);
+  assert.ok(a.gone);
+});
+
+test('machines only sell what they stock, to whoever is next to them and can pay', () => {
+  const { sim, a } = duel();
+  const hardware = sim.world.machines.find((m) => m.kind === 'hardware')!;
+  a.tokens = 1000;
+  assert.equal(sim.buy(a, 'raygun'), false, 'too far');
+  a.x = hardware.x; a.y = hardware.y + 48;
+  assert.equal(sim.buy(a, 'patch'), false, 'wrong machine');
+  assert.equal(sim.buy(a, 'raygun'), true); assert.equal(a.tokens, 680); assert.equal(a.weapon.id, 'raygun');
+  assert.equal(sim.buy(a, 'bomb'), true); assert.equal(sim.price(a, 'bomb'), 200);
+  a.tokens = 10; assert.equal(sim.buy(a, 'vest'), false);
+});
+
+test('the driver cannot shoot but the passenger of a motorbike can', () => {
+  const { sim, a, b } = duel();
+  ally(sim, a, b);
+  const moto = sim.vehicles.find((v) => v.kind === 'moto')!;
+  sim.mount(a, moto); sim.mount(b, moto);
+  sim.shoot(a); assert.equal(sim.bullets.length, 0);
+  sim.shoot(b); assert.equal(sim.bullets.length, 1);
+  sim.dismount(a); assert.equal(moto.driver, b, 'the passenger takes over');
+});

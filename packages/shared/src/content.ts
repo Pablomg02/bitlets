@@ -88,6 +88,7 @@ export const VEHICLES = {
   moto: { speed: 640, battery: 42, acceleration: 1.9 },
 } as const;
 export type VehicleId = keyof typeof VEHICLES;
+export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[];
 
 export const ZONES = ['forest', 'autumn', 'farm', 'lakes', 'ruins', 'firewall', 'node', 'motherboard', 'power', 'sea'] as const;
 export type ZoneId = (typeof ZONES)[number];

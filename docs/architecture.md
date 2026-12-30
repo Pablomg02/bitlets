@@ -14,8 +14,13 @@ browser ──HTTP──> /            static client
 
 - The simulation in `packages/shared` advances in fixed steps of 1/60 s. The server runs it; the client uses the same movement code to
   predict its own bit.
-- The client sends what the player presses. The server sends 20 snapshots per second with only what is near that player.
-- Other entities are drawn about 100 ms in the past and interpolated. Bullets are announced once and flown locally.
+- The client sends what was pressed on each tick, abilities included, two ticks per message. The server applies one per tick, so
+  sending faster never makes anyone faster, and says in every snapshot which one it has reached. The client applies the later ones
+  again on top: that is why walking, dashing and blinking never wait for the network.
+- The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits are left out entirely.
+- Other entities are drawn slightly in the past (70 to 250 ms, depending on how steady the connection is) and interpolated. Bullets
+  are announced once and flown locally, only for show: the server decides who is hit.
+- If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
 
 ## Rooms
 
@@ -26,7 +31,31 @@ browser ──HTTP──> /            static client
 
 ## Storage
 
-SQLite through `node:sqlite`, in `DATA_DIR`. Tokens belong to one server and never move between servers.
+SQLite through `node:sqlite`, in `DATA_DIR`: `bitlets.sqlite` for accounts and `telemetry.sqlite` for match counters. Tokens belong to
+one server and never move between servers.
+
+## Accounts
+
+- A name and a password, hashed with scrypt. There is no email: signing up hands out a recovery code, shown once.
+- The session is an HTTP-only cookie. The database only stores its hash.
+- Guests need nothing. When one uploads, the server keeps the haul for 15 minutes and gives it to the account created with it.
+- One life at a time per account: opening a second tab moves the match there.
+- When the server shuts down, everything players were carrying goes to their accounts.
+
+## Client
+
+| Path | Contents |
+|---|---|
+| `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
+| `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
+| `src/ui` | Menu, match interface and the labels over characters |
+| `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
+| `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
+
+## Load
+
+200 people in 5 rooms take about a quarter of one core of a laptop (2.9 ms of every 16.7 ms tick) and 18 kB per second each. Telemetry
+costs under 1 ms of work per second, too little to notice in those figures.
 
 ## Settings
 
@@ -39,7 +68,9 @@ SQLite through `node:sqlite`, in `DATA_DIR`. Tokens belong to one server and nev
 | `MAX_ROOMS` | `8` | Rooms open at once |
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |
 | `ALLOW_SIGNUP` | `true` | Whether new accounts can be created |
-| `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` |
-| `ADMIN_TOKEN` | unset | Enables `/api/admin/*` |
+| `TRUST_PROXY` | `false` | Read the client address, host and protocol from the `X-Forwarded-*` headers. Turn it on behind a proxy, and only then |
+| `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
+| `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
+| `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.

@@ -33,7 +33,7 @@ If you are deleted you lose everything you carry and come back with your base we
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account |
+| You upload | All of them go to your account, plus half the price of the weapon in your hands |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's patches and choose **one** thing: their weapon or one of their abilities.
@@ -72,10 +72,10 @@ seasons keep circulating. Each weapon has several skins; you discover a weapon o
 
 ## Pacts
 
-A team is one boss and up to four allies. The boss buys a bomb vest and offers it to another bit, who may refuse.
+A team is one boss and up to four allies. The boss buys a bomb vest and offers it to another bit, who has 10 seconds to accept.
 
 - The ally takes 25% less damage and shares what the team earns.
-- The vest explodes only on betrayal: hurting the boss, or running away mid-fight. The boss cannot trigger it.
+- The vest explodes only on betrayal: hurting the boss, or getting 25 m away for 3 seconds while the boss is under attack. The boss cannot trigger it.
 - Earnings are split evenly between members nearby, and each vest costs twice the previous one.
 
 ## The island
