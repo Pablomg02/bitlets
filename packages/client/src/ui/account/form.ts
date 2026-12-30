@@ -1,4 +1,4 @@
-import { language, t } from '../../i18n/index.ts';
+import { days, fill, language, t } from '../../i18n/index.ts';
 import { h } from '../dom.ts';
 import type { AccountForms, View } from './index.ts';
 
@@ -41,6 +41,11 @@ export function codeField(a: AccountForms, onlyApp = false): HTMLElement {
     autocomplete: backup ? 'off' : 'one-time-code', className: 'digits', max: 40, typing: backup ? { autocapitalize: 'characters' } : { inputMode: 'numeric' },
     ...(onlyApp ? {} : { aside: () => link(backup ? x.useApp : x.useBackup, () => a.swapCode()) }),
   });
+}
+/** The cookie ends with the browser unless the player says otherwise here. It has to start empty: a box that someone forgot to untick is not a yes. */
+export function stayBox(a: AccountForms): HTMLElement {
+  const x = t().account, { info } = a.session, input = h('input', { type: 'checkbox', id: 'account-stay', checked: a.stay, onchange: () => { a.stay = input.checked; } });
+  return h('label', { class: 'check' }, input, h('span', null, info ? fill(x.stayFor, { time: days(info.keptDays) }) : x.stay));
 }
 /** Codes are shown in groups, and copying one often brings the spaces along. */
 export const codeOf = (a: AccountForms) => a.typed.code.replace(/\s/g, '') || undefined;

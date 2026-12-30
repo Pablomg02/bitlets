@@ -15,6 +15,7 @@ export function home(a: AccountForms): HTMLElement[] {
       row('password', x.password, '', y.change, () => a.go('password')),
       row(p.twoFactor ? 'twoStep' : 'twoStart', y.twoStep, p.twoFactor ? fill(y.twoOn, { n: p.backupLeft }) : y.twoOff, p.twoFactor ? y.change : y.turnOn, () => a.go(p.twoFactor ? 'twoStep' : 'twoStart')),
       row('recovery', y.recoveryCode, p.previousRecoveryUntil ? fill(y.recentChanges, { date: date(p.previousRecoveryUntil), forgot: y.forgot }) : y.recoveryUse, y.renew, () => a.go('recovery')),
+      row('ranking', x.tabRanking, p.inRanking ? y.rankingShown : y.rankingHidden, p.inRanking ? y.hideMe : y.showMe, () => void a.run(() => api.showInRanking(!p.inRanking), () => { a.said = ''; })),
       row('sessions', y.sessions, '', y.view, () => void a.run(api.sessions, (list) => { a.to('sessions'); a.open = list; })),
       row('export', y.data, y.dataHelp, y.download, () => void a.run(api.exportData, (data) => saveFile(y.dataFile, JSON.stringify(data, null, 2), 'application/json'))),
       row('progress', y.progress, '', y.startOver, () => a.go('progress')),
@@ -71,7 +72,7 @@ export function sessions(a: AccountForms): HTMLElement[] {
   return [
     title(x.sessions), h('p', null, others ? x.sessionsText : x.sessionsOne), ...(said ? [said] : []),
     h('div', { class: 'rows' }, [...a.open].sort((p, q) => Number(q.current) - Number(p.current) || q.seen - p.seen).map((s, i) =>
-      row(`session-${i}`, s.device ? fill(x.device, s.device) : x.deviceUnknown, s.current ? x.sessionThis : fill(x.sessionUsed, { ago: ago(s.seen), date: date(s.created, 'medium') }), s.current ? '' : x.sessionClose, () => close(s.id)))),
+      row(`session-${i}`, s.device ? fill(x.device, s.device) : x.deviceUnknown, `${s.current ? x.sessionThis : fill(x.sessionUsed, { ago: ago(s.seen), date: date(s.created, 'medium') })}${s.kept ? `. ${x.sessionKept}` : ''}`, s.current ? '' : x.sessionClose, () => close(s.id)))),
     ...(others ? [h('button', { type: 'button', onclick: () => void a.run(api.closeOthers, () => { a.to('sessions', x.othersClosed); a.open = a.open.filter((s) => s.current); }) }, x.closeOthers)] : []),
     back(a),
   ];

@@ -33,6 +33,8 @@ export interface Profile {
   previousRecoveryUntil: number | null;
   /** When the name may change again, or null if it can change now. */
   nameChange: number | null;
+  /** Whether everybody can see this account in the ranking. */
+  inRanking: boolean;
 }
 
 export type Refusal =
@@ -95,7 +97,7 @@ export class Accounts {
     const a = this.credentials(name); if (!(await this.passwords.check(password, a?.password ?? this.passwords.decoy)) || !a) return 'wrong';
     const r = transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes) return 'wrong';
-      return this.second.isOn(a.id) ? { ticket: this.tickets.issue(a.id, a.changes) } : this.sessions.open(a.id, browser);
+      return this.second.isOn(a.id) ? { ticket: this.tickets.issue(a.id, a.changes, browser.keep ?? false) } : this.sessions.open(a.id, browser);
     });
     if (r !== 'wrong' && this.passwords.isOutdated(a.password)) await this.strengthen(a.id, password, a.password);
     return r;
@@ -112,7 +114,7 @@ export class Accounts {
       const no = this.second.spend(t.account, code, 'entry');
       if (no) { if (no === 'bad_code') this.tickets.fail(ticket); return no; }
       this.tickets.use(ticket);
-      return this.sessions.open(t.account, browser);
+      return this.sessions.open(t.account, { ...browser, keep: t.keep });
     });
   }
 
@@ -274,10 +276,10 @@ export class Accounts {
 
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Session) {
-    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, look, last_match, idle_base, idle_charged FROM accounts WHERE id = ?') as { look: string }[];
+    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, look, last_match, idle_base, idle_charged, in_ranking FROM accounts WHERE id = ?') as { look: string }[];
     return {
       account: { ...a, look: JSON.parse(a!.look) },
-      sessions: all('SELECT id, created, seen, expires, browser, system FROM sessions WHERE account = ? ORDER BY created'),
+      sessions: all('SELECT id, created, seen, expires, kept, browser, system FROM sessions WHERE account = ? ORDER BY created'),
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
@@ -292,6 +294,8 @@ export class Accounts {
 
   /* ---------- Sessions ---------- */
   session(token: string | null): Session | null { return this.sessions.of(token); }
+  /** What a match calls while it is being played with that session. */
+  follow(session: Session): () => void { return this.sessions.follow(session); }
   listSessions(session: Session): SessionInfo[] { return this.sessions.list(session); }
   /** Both return the sessions they closed. Another account's look the same as ones that do not exist. */
   closeSession(account: number, id: string): string[] { return this.sessions.close(account, id); }
@@ -344,23 +348,25 @@ export class Accounts {
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', tokens);
   }
 
+  setInRanking(id: number, show: boolean) { this.db.prepare('UPDATE accounts SET in_ranking = ? WHERE id = ?').run(Number(show), id); }
   setLook(id: number, look: unknown) { this.db.prepare('UPDATE accounts SET look = ? WHERE id = ?').run(JSON.stringify(cleanLook(look)), id); }
 
   profile(id: number): Profile | null {
     const idle = transaction(this.db, () => this.settle(id));
-    const a = this.db.prepare('SELECT name, tokens, look, created FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; look: string; created: number } | undefined;
+    const a = this.db.prepare('SELECT name, tokens, look, created, in_ranking AS shown FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; look: string; created: number; shown: number } | undefined;
     if (!a) return null;
-    const { n } = this.db.prepare('SELECT count(*) AS n FROM accounts WHERE tokens > ?').get(a.tokens) as { n: number };
+    // Whoever has left the ranking does not count for anybody: a place that skips a number would give away that someone is hidden.
+    const { n } = this.db.prepare('SELECT count(*) AS n FROM accounts WHERE in_ranking = 1 AND tokens > ?').get(a.tokens) as { n: number };
     return {
       name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look)), rank: n + 1, created: a.created, idle,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...this.collection(id)],
       totals: Object.fromEntries((this.db.prepare('SELECT stat, value FROM totals WHERE account = ?').all(id) as { stat: string; value: number }[]).map((t) => [t.stat, t.value])),
       protected: (this.db.prepare('SELECT weapon, skin, until FROM protected WHERE account = ? AND until > ?').all(id, this.now()) as Profile['protected']).map((p) => ({ ...p })),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id),
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), inRanking: !!a.shown,
     };
   }
 
-  /** The richest accounts. Idle compute is charged as each account is read, so a long absence may lag behind here. */
-  richest(n = 20): { name: string; tokens: number }[] { return (this.db.prepare('SELECT name, tokens FROM accounts WHERE tokens > 0 ORDER BY tokens DESC, id LIMIT ?').all(n) as { name: string; tokens: number }[]).map((r) => ({ ...r })); }
+  /** The richest accounts, except those that have left the ranking. Idle compute is charged as each account is read, so a long absence may lag behind here. */
+  richest(n = 20): { name: string; tokens: number }[] { return (this.db.prepare('SELECT name, tokens FROM accounts WHERE in_ranking = 1 AND tokens > 0 ORDER BY tokens DESC, id LIMIT ?').all(n) as { name: string; tokens: number }[]).map((r) => ({ ...r })); }
 }

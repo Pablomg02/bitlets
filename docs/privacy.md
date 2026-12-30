@@ -58,8 +58,8 @@ Whoever can read the file sees everything in it. What other people see is in [th
 
 | Table | What it has | Until |
 |---|---|---|
-| `accounts` | `id`, `name`, `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
-| `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, and `browser` and `system`, one word each. Never an address | Signing out, closing it, or 60 days and a couple more to finish what was going on |
+| `accounts` | `id`, `name`, `created`, `used` (last use), `renamed` (last change of name), `look`, `tokens` and `last_match`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `idle_base` and `idle_charged` work out the tokens lost while away. `in_ranking`, whether the ranking shows them | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
+| `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, `kept` (whether they asked to stay signed in), and `browser` and `system`, one word each. Never an address | Signing out or closing it. By itself it ends a day after its last use, or 60 days after signing in if they asked to stay. The row goes within two days more |
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
 | `collection` | Each `item` ever held and `since` when | Starting over, or with the account |
@@ -92,7 +92,7 @@ only one person played on a day, the totals are theirs, and `sessions.seen` may 
 
 ### What is public
 
-- **The ranking**, `/api/leaderboard`: name and tokens of the 20 accounts with most. No account is needed to see it.
+- **The ranking**, `/api/leaderboard`: name and tokens of the 20 accounts with most, except those that have left it. No account is needed to see it.
 - **In a match**, for those who play it: name, look, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
   place on the map of the first five. The final screen says who deleted you.
 - **How many people play**, in `/api/config` and `/healthz`.
@@ -112,7 +112,7 @@ Gone when the server stops, and never written to the disk.
 
 | What | When it appears | Until |
 |---|---|---|
-| Cookie `bitlets_session`: a random key, out of reach of scripts, `SameSite=Lax` and `Secure` behind HTTPS | Signing in or creating an account | 60 days or signing out |
+| Cookie `bitlets_session`: a random key, out of reach of scripts, `SameSite=Lax` and `Secure` behind HTTPS | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
 | Local storage, `bitlets`: guest name, look, weapon, abilities, tokens to bring, camera, picture quality, names, shake, volume, music and language | Changing something in the menu, or when the game lowers the picture quality by itself | The player clears it |
 
 Nothing else: no session storage, no other databases, no service worker, and no request to any other site. The files with codes or data are
@@ -151,9 +151,9 @@ authority, or a player.
 | Activity | Purpose | Legal basis | People and data | Who receives it | Until |
 |---|---|---|---|---|---|
 | Accounts | Keep the progress of each player | Contract, 6.1.b | Players: name, password hash, look, progress, dates | The provider of the machine | Deletion, or `INACTIVE_ACCOUNT_DAYS` |
-| Account security | Keep others out and give accounts back | Legitimate interest, 6.1.f | Players: sessions, browser and system, second step, previous name and codes | The same | From 7 to 60 days, or turning it off |
+| Account security | Keep others out and give accounts back | Legitimate interest, 6.1.f | Players: sessions, browser and system, second step, previous name and codes | The same | From 3 to 60 days, or turning it off |
 | Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
-| Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20 |
+| Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names | The provider | `TELEMETRY_DAYS` |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
@@ -173,7 +173,7 @@ message and your answer: proving that you answered is up to you (LOPDGDD, articl
 | See or take their data | Your data, Download | [Show an account](#commands) |
 | Correct it | Name, Change | Change the name |
 | Delete everything | Delete account | Delete the account |
-| Stop appearing in the ranking | Not possible yet. A new name separates them from it | Change the name, or delete the account |
+| Stop appearing in the ranking | Ranking, Hide me | Hide them: the command to change a name, with `UPDATE accounts SET in_ranking = 0 WHERE name = ?` |
 
 **2. Make sure it is theirs.** With no email, this is hard, and giving an account to a stranger is a leak.
 
@@ -281,7 +281,7 @@ A leak is also losing the data or someone changing it. The clock starts when you
 | Can a minor have an account? | They can make everyday contracts proper of their age. That a free game is one of them is our reading | [Civil Code, article 1263](https://www.boe.es/buscar/act.php?id=BOE-A-1889-4763) | Fairly |
 | Are two years a fair limit for unused accounts? | The French authority recommends two years from the last action, and warning people first. It is guidance, not law. The game cannot warn anyone, so it says so at sign-up. We found no figure from the AEPD | [CNIL, 2022](https://www.cnil.fr/fr/questions-reponses-sur-les-referentiels-relatifs-la-gestion-des-activites-commerciales-et-des) and [2025](https://www.cnil.fr/fr/achat-de-contenus-numeriques-quelle-duree-de-conservation-des-comptes-inactifs) | Sure of what it says |
 | Must a personal project publish name, address and tax number? | Not if it is no economic activity. It is one as soon as there is income, direct or from advertising or sponsors, even if it does not cover the costs. **Donations are not mentioned anywhere we looked.** If you take them, being on the safe side means filling in `OPERATOR_DETAILS` | [LSSI, article 10 and annex](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758), [the ministry's answers](https://lssi.digital.gob.es/lssi/la-ley/preguntas-frecuentes) | Sure without income, in doubt with donations |
-| Is a cookie banner needed? | No. Options that the player chooses need no consent, even if they last. Neither do sign-in cookies that end with the browser. **Ours lasts 60 days,** and those are not exempt: the usual answer is a "keep me signed in" box, not a banner. The game does not have it yet | [LSSI, article 22.2](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758#a22), [AEPD's guide, May 2024](https://www.aepd.es/guias/guia-cookies.pdf), pages 9 to 13, [Opinion 4/2012](https://ec.europa.eu/justice/article-29/documentation/opinion-recommendation/files/2012/wp194_en.pdf), 3.2 | Sure |
+| Is a cookie banner needed? | No. Options that the player chooses need no consent, even if they last. Neither do sign-in cookies that end with the browser. Ours does, unless the player ticks "Keep me signed in", which starts empty: then it lasts 60 days, because they asked for it | [LSSI, article 22.2](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758#a22), [AEPD's guide, May 2024](https://www.aepd.es/guias/guia-cookies.pdf), pages 9 to 13, [Opinion 4/2012](https://ec.europa.eu/justice/article-29/documentation/opinion-recommendation/files/2012/wp194_en.pdf), 3.2 | Sure |
 | Does the Digital Services Act apply? | It covers services "normally provided for remuneration", so probably not to a server without income. If it did, names chosen by players would make you a small host: a contact, clear rules, a way to report and reasons when you remove something (articles 11 to 18). The pages already do that. The rest leaves out small companies (article 19) | [Regulation (EU) 2022/2065](https://eur-lex.europa.eu/eli/reg/2022/2065/oj), [Directive (EU) 2015/1535](https://eur-lex.europa.eu/eli/dir/2015/1535/oj), article 1.1.b | Fairly |
 | Are there rules for online games? | We found none in force that ask anything of a free game with nothing for sale. See what is coming below | | Fairly |
 

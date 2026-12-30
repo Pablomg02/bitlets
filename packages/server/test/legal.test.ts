@@ -50,12 +50,12 @@ test('both languages tell the same', () => {
   for (const p of LEGAL_PAGES) for (const env of [HOST, {}]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes about two minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 650, `${words} words in ${l}`); } });
+test('privacy takes about two minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 670, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {
     const text = plain(read('privacy', l)).replace(/ ([,.])/g, '$1'), a = x.account;
-    for (const way of [[x.tabAccount, a.data, a.download], [x.tabAccount, x.name, a.change], [x.tabAccount, a.progress, a.startOver], [x.tabAccount, a.remove, a.removeDo]]) assert.ok(text.includes(`${way.join(', ')}.`), way.join(', '));
+    for (const way of [[x.tabAccount, a.data, a.download], [x.tabAccount, x.name, a.change], [x.tabAccount, a.progress, a.startOver], [x.tabAccount, a.remove, a.removeDo], [x.tabAccount, x.tabRanking, a.hideMe]]) assert.ok(text.includes(`${way.join(', ')}.`), way.join(', '));
     assert.ok(text.includes(x.tabBit));
   }
 });
@@ -77,7 +77,7 @@ test('they open without an account or JavaScript', async () => {
 
 test('the periods on the page are the ones of the server', async () => {
   const send = async (method: string, path: string, body: object, cookie = '') => fetch(base + path, { method, headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
-  const DAY = 86_400_000, password = 'nubes-verdes-42', r = await send('POST', '/api/signup', { name: 'Zarapito', password }), cookie = r.headers.get('set-cookie')!;
+  const DAY = 86_400_000, password = 'nubes-verdes-42', r = await send('POST', '/api/signup', { name: 'Zarapito', password, keep: true }), cookie = r.headers.get('set-cookie')!;
   assert.match(cookie, new RegExp(`^bitlets_session=.*Max-Age=${60 * 86_400}`)); const mine = cookie.split(';')[0]!;
   assert.equal((await send('PUT', '/api/me/name', { name: 'Correlimos', password }, mine)).status, 200); const { previousUntil } = (await (await send('POST', '/api/me/recovery', { password }, mine)).json()) as { previousUntil: number }; assert.equal(previousUntil - time, 7 * DAY);
   const data = (await (await fetch(`${base}/api/me/export`, { headers: { cookie: mine } })).json()) as { reserved_names: { until: number }[] }; assert.equal(data.reserved_names[0]!.until - time, 30 * DAY); assert.equal(CLAIM_MINUTES, 15);

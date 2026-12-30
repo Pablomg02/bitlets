@@ -4,7 +4,7 @@ import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
 import { Busy } from '../storage/passwords.ts';
-import type { Entry } from '../storage/sessions.ts';
+import { KEPT_DAYS, type Entry } from '../storage/sessions.ts';
 import { totpUri } from '../storage/totp.ts';
 import { Limiter } from './limiter.ts';
 import { COOKIE, addressOf, deviceOf, json, readBody, sameOrigin, sessionOf } from './request.ts';
@@ -18,9 +18,10 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
   const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now);
 
-  const cookie = (req: IncomingMessage, token: string, seconds: number) => {
+  /** Without `seconds` it has no end date, and browsers forget it when they close. */
+  const cookie = (req: IncomingMessage, token: string, seconds: number | null) => {
     const secure = (config.trustProxy && req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : '';
-    return { 'Set-Cookie': `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure}` };
+    return { 'Set-Cookie': `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax${seconds === null ? '' : `; Max-Age=${seconds}`}${secure}` };
   };
   const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
   /** A pause on app codes says when it ends. It can only come after a correct password, so it tells nothing to strangers. */
@@ -35,7 +36,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req)), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, minimumAge: config.minimumAge, players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
@@ -44,7 +45,8 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     if (!sameOrigin(req, config.trustProxy)) return json(res, 403, { error: 'origin' });
     const body = await readBody(req); if (!body) return json(res, 400, { error: 'bad_request' });
 
-    const browser = { device: deviceOf(req.headers['user-agent']), session };
+    // Only a plain yes keeps anyone signed in. With two-step verification it is asked next to the password, and the ticket remembers it.
+    const device = deviceOf(req.headers['user-agent']), browser = { device, session, keep: body.keep === true };
     /** Hands over the cookie of a new session. The matches of the ones it replaces end first, because that changes the profile. */
     const enter = (e: Entry, answer: () => object) => { rooms.disconnect(e.closed); json(res, 200, answer(), cookie(req, e.token, e.seconds)); };
     const welcome = (e: Entry, extra: object = {}) => enter(e, () => ({ profile: accounts.profile(e.account), ...extra }));
@@ -94,9 +96,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
     // The body took a while to arrive, and the session may have been closed meanwhile.
     if (!session || !accounts.session(sessionOf(req))) return refused(res, 'signed_out');
-    const who: Signed = { ...browser, session }, id = session.account, name = accounts.nameOf(id), playing = () => rooms.playing(id);
+    // Without `keep`: changes made from inside do not ask, so the new cookie lasts what the player chose when signing in, whatever the request says.
+    const who: Signed = { device, session }, id = session.account, name = accounts.nameOf(id), playing = () => rooms.playing(id);
     switch (route) {
       case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
+      case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
