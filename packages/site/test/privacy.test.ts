@@ -24,6 +24,10 @@ test('it only says that addresses are not written down when that is what the hos
   for (const l of LANGUAGES) { const none = l === 'es' ? 'no la apunta' : 'does not write it down'; assert.ok(notice(l, ALL).includes(none)); for (const LOG_DAYS of ['', '30']) assert.ok(!notice(l, { ...ALL, LOG_DAYS }).includes(none), LOG_DAYS); assert.match(notice(l, { ...ALL, LOG_DAYS: '30' }), /<strong>30 (días|days)<\/strong>/); }
 });
 
+test('it says who else receives the data, and only names a company if there is one', () => {
+  for (const l of LANGUAGES) { const company = l === 'es' ? 'Esa empresa trata' : 'That company handles'; assert.ok(notice(l, ALL).includes(company)); assert.ok(!notice(l, { ...ALL, HOSTING_PROVIDER: '' }).includes(company)); }
+});
+
 test('every page links to it, and it links to the one of the game', () => {
   for (const { path, html } of pages()) assert.match(html, /<footer>.*href="[^"]*privacy\/"|<footer>.*href="\.\/" aria-current/s, path);
   for (const l of LANGUAGES) assert.ok(notice(l).includes(`href="${PLAY}legal/privacy?lang=${l}"`));
@@ -41,7 +45,9 @@ test('what it says is true: nothing is stored in the browser, asked of others or
     }
   } finally { rmSync(out, { recursive: true, force: true }); }
   const site = read('packages/site/deploy/site.caddy'), proxy = read('deploy/Caddyfile');
-  assert.match(site, /Content-Security-Policy "default-src 'self';(?![^"]*https?:)/); assert.doesNotMatch(site, /^\s*log\b|set-cookie/im);
+  // The whole policy: it is what stops a page from asking anything of other hosts.
+  assert.ok(site.includes(`"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"`)); assert.doesNotMatch(site, /^\s*log\b|set-cookie/im);
+  assert.equal(proxy.match(/^\s*log\b/gm)?.length, 1, 'only the one at the top, which is about failures'); assert.match(proxy, /^\{[^]*?\n\tlog \{[^]*?\n\}/); assert.ok(proxy.includes('error regexp `->\\S*\\d` `->(hidden)`'));
   for (const field of ['request>remote_ip', 'request>client_ip', 'request>headers', 'remote_ip', 'remote_addr', 'user_agent']) assert.ok(proxy.includes(`\t${field} delete`), field);
 });
 

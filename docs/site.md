@@ -70,7 +70,8 @@ Updating the game as its guide says leaves the website as it is. The proxy keeps
 
 `src/privacy` has the text in both languages. Who runs the website, how to reach them and where the server is come from the same settings as
 in the game: `OPERATOR_NAME`, `OPERATOR_CONTACT`, `HOSTING_PROVIDER`, `SERVER_COUNTRY` and `LOG_DAYS`. They are never in the repository.
-Whatever is missing, the build warns about it and the page says that it is not known.
+Whatever is missing, the build warns about it and the page says that it is not known. Leave `HOSTING_PROVIDER` out if the computer is
+yours: with the country alone, the page does not mention any company.
 
 It is true as long as the website sets no cookies, stores nothing in the browser, asks nothing of other hosts and is served by the proxy of
 the game. `test/privacy.test.ts` looks for all of that in the code and in the settings of the proxy. If you change any of it, change the text

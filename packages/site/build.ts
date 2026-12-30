@@ -24,6 +24,6 @@ await build({ entryPoints: { page: join(here, 'src/landing/page.ts') }, outdir: 
 // The fonts are the ones the game already uses.
 const client = createRequire(join(here, '../client/package.json'));
 for (const [pack, name, file] of FONTS) cpSync(join(dirname(client.resolve(`${pack}/package.json`)), 'files', file), join(out, 'assets/fonts', name));
-const missing = SAID.filter((k) => !process.env[k]);
+const missing = SAID.filter((k) => !process.env[k] && !(k === 'HOSTING_PROVIDER' && process.env.SERVER_COUNTRY));
 if (missing.length) console.warn(`The privacy page says that these are not known: ${missing.join(', ')}. docs/site.md says where they come from`);
 console.log(`Site built in ${out}`);
