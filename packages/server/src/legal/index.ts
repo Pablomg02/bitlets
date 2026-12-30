@@ -57,7 +57,7 @@ export interface Answer { status: number; headers: Record<string, string>; body:
 export function createLegal(config: Config) {
   // Both come from the build of the client. Without it, as in the tests, the pages are plain but complete.
   const assets = join(config.clientDir, 'assets'), game = join(config.clientDir, 'index.html');
-  const style = existsSync(assets) ? readdirSync(assets).find((f) => /^legal-[\w-]+\.css$/.test(f)) : undefined, icon = existsSync(game) ? /<link rel="icon"[^>]*>/.exec(readFileSync(game, 'utf8'))?.[0] : undefined;
+  const style = existsSync(assets) ? readdirSync(assets).find((f) => /^legal-[\w-]+\.css$/.test(f)) : undefined, icon = existsSync(game) ? /<link rel="icon"[^>]*svg[^>]*>/.exec(readFileSync(game, 'utf8'))?.[0] : undefined;
   const written = new Map<string, string>();
 
   /** Links keep the language only when it was chosen, so an address passed on opens in the language of whoever gets it. */

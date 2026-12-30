@@ -22,7 +22,7 @@ h1,h2,h3{line-height:1.05}h3{font-size:clamp(22px,2.2vw,28px)}p{max-width:60ch}
 
 main{position:relative;z-index:2}section{padding:0 max(5vw,16px);min-height:175vh;position:relative}
 #top{min-height:150vh}#top>div{position:sticky;top:0;height:100vh;height:100svh;display:grid;justify-items:center;align-content:start;text-align:center;gap:clamp(8px,1.6vh,18px);padding-top:58px}
-h1{font-size:clamp(84px,min(15vw,22vh),230px);letter-spacing:-.015em;line-height:.88;color:#fff;-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill}
+h1{font-size:clamp(84px,min(14vw,20vh),215px)}h1 img{height:1.222em}
 #top p{font-weight:700;font-size:clamp(17px,1.55vw,22px);max-width:46ch;line-height:1.35}
 #top .play{--d:8px;--o:6px;font-size:clamp(34px,3.4vw,46px);min-height:78px;padding:12px 64px 16px}
 #top small{position:absolute;bottom:22px;font-weight:700;font-size:16px;background:var(--cream);padding:7px 18px;clip-path:polygon(1% 8%,100% 0,99% 92%,0 100%)}#top small span+span{display:none}
@@ -50,9 +50,9 @@ h1{font-size:min(25vw,20vh)}#top small{bottom:16px;width:min(330px,calc(100vw - 
 .plate{align-items:flex-end;padding-bottom:78px;width:100%}.plate>div{padding:22px 22px 24px;gap:10px;font-size:15.5px;line-height:1.42}.plate h2{font-size:28px}.plate h3{font-size:19px;margin-bottom:0}.stack{gap:10px}.button{font-size:17px;padding:10px 18px 12px}.go{gap:12px}}
 /* Four links do not fit in one line. This one is also in the footer and next to the code. */
 @media(max-width:640px){.top .roomy.roomy{display:none}}
-@media(max-width:359px){.top nav{gap:0 9px;font-size:12.5px}.top a:not(.play){-webkit-text-stroke-width:3px}.top .brand{font-size:22px}}
+@media(max-width:379px){.top nav{gap:0 9px;font-size:12.5px}.top a:not(.play){-webkit-text-stroke-width:3px}.top .brand{font-size:22px}}
 @media(pointer:coarse){#top small span{display:none}#top small span+span{display:inline}}
 @media(max-width:860px) and (pointer:coarse){.controls{display:none}}
-@media(max-height:480px){section,#top{min-height:0}#top>div{height:auto;min-height:100vh;position:relative}.plate{position:static;min-height:0;padding:110px 0 90px}h1{font-size:30vh}#top>div{gap:12px;padding-bottom:16px}#top p{background:var(--cream);padding:8px 20px;font-size:16px;clip-path:polygon(1% 5%,100% 0,99% 96%,0 100%)}#top .play{min-height:58px;font-size:28px;padding:8px 48px 11px}#top small{position:static;width:auto;font-size:15px}}
+@media(max-height:480px){section,#top{min-height:0}#top>div{height:auto;min-height:100vh;position:relative}.plate{position:static;min-height:0;padding:110px 0 90px}h1{font-size:22vh}#top>div{gap:12px;padding-bottom:16px}#top p{background:var(--cream);padding:8px 20px;font-size:16px;clip-path:polygon(1% 5%,100% 0,99% 96%,0 100%)}#top .play{min-height:58px;font-size:28px;padding:8px 48px 11px}#top small{position:static;width:auto;font-size:15px}}
 @media(scripting:none){.dark .plate{color:inherit}}
 @media print{#back,#motion,.top{display:none}section,#top,.plate{min-height:0;opacity:1!important}.dark .plate{color:inherit}}
