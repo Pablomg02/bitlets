@@ -85,6 +85,11 @@ test('the periods on the page are the ones of the server', async () => {
   assert.equal(((await (await fetch(`${base}/api/leaderboard`)).json()) as unknown[]).length, 20);
 });
 
+test('a server set up with the guide starts with nothing filled in', () => {
+  const env = Object.fromEntries(readFileSync(join(import.meta.dirname, '../../../deploy/bitlets.env'), 'utf8').split('\n').filter((l) => /^\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), text = plain(read('privacy', 'en', env));
+  assert.match(text, /has not said their name or how to write to them/); assert.match(text, /None of them keeps your IP address/);
+});
+
 test('the guide for hosts leaves out no table and no column', () => {
   const guide = readFileSync(join(import.meta.dirname, '../../../docs/privacy.md'), 'utf8'), inventory = guide.slice(guide.indexOf('## What the game stores'), guide.indexOf('## Your record of processing activities')), db = new DatabaseSync(join(dir, 'bitlets.sqlite'), { readOnly: true });
   for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]) {

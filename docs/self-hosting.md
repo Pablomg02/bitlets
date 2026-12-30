@@ -62,8 +62,9 @@ openssl rand -base64 32 | podman secret create bitlets-key -
 podman secret inspect --showsecret --format '{{.SecretData}}' bitlets-key
 ```
 
-**4. Say which domain is yours.** Copy the files that describe the service, open the settings and change `DOMAIN`. The
-[other settings](architecture.md#settings) go in the same file.
+**4. Say which domain is yours, and who you are.** Copy the files that describe the service, open the settings and change `DOMAIN`. If anyone
+can enter your server, fill in the rest too: [Privacy](privacy.md#before-you-open) says what each one is for and what else the law asks of
+you. The [other settings](architecture.md#settings) go in the same file.
 
 ```bash
 mkdir -p ~/.config/containers/systemd/bitlets
@@ -221,7 +222,7 @@ Your proxy has to send everything to `http://127.0.0.1:8080` and:
 The game believes those headers because `bitlets.container` says `TRUST_PROXY=true`. If you ever publish it without a proxy, set it to
 `false`.
 
-Look at what your proxy logs, too: most of them write down the address of everyone who visits.
+Look at what your proxy logs, too: most of them write down the address of everyone who visits. Say for how many days in `LOG_DAYS`.
 
 ## When something goes wrong
 

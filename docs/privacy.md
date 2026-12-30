@@ -30,7 +30,7 @@ A server that only you and your friends can reach may be a "purely personal or h
    | `HOSTING_PROVIDER` | `Example Hosting` | Whoever rents you the machine also handles the data. Leave it out if the computer is yours |
    | `SERVER_COUNTRY` | `DE` | Two letters. Outside the European Economic Area you need more than this page (GDPR, articles 44 to 49) |
    | `BACKUP_DAYS` | `14` | How long you keep each copy. `0` if you make none |
-   | `LOG_DAYS` | `7` | How long logs with addresses last. `0` if no log has them |
+   | `LOG_DAYS` | `0` | How long logs with addresses last. `0` if no log has them, as with the proxy that comes with the game |
    | `MINIMUM_AGE` | `14` | Age to create an account without asking a parent. 14 is right for Spain |
    | `OPERATOR_DETAILS` | tax number and address | Only if you [earn something](#what-the-law-says) with the server |
    | `INACTIVE_ACCOUNT_DAYS`, `TELEMETRY_DAYS` | `730` | You can shorten both |
@@ -116,12 +116,13 @@ only saved if the player asks for them.
 
 - **Backups** have the accounts as they were that day, also those deleted since. Counters and the key are not in them. Keep them private and
   delete them on time.
+- **Restoring** one leaves the accounts that were there in a folder called `before-restore-` and the date, next to the database. Delete it
+  when everything is fine.
 - **The game's log** says that it has started, and the errors. No names or addresses: we looked for them after playing with a guest and an
   account.
-- **The proxy** sees every address. The Caddy of [Run your own server](self-hosting.md) keeps no list of visits, though it writes down
-  requests that fail. Others, such as nginx, usually note every visit.
-- **The system's journal** deletes by size, not by date. For a week, put `MaxRetentionSec=1week` in `/etc/systemd/journald.conf` and run
-  `sudo systemctl restart systemd-journald`.
+- **The proxy** sees every address. The one that comes with the game keeps no list of visits, and leaves addresses and browsers out of the
+  failures it writes down. Others, such as nginx, usually note every visit: then say how long in `LOG_DAYS`.
+- **The computer** deletes logs by size and not by age, until you [tell it otherwise](self-hosting.md#day-to-day).
 
 ### What the download leaves out
 
