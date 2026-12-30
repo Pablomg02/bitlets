@@ -334,7 +334,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <h2>Stored weapons</h2>
 <p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons: the ones you had in your hands when you uploaded.</p>
 <ul class="plain">
-<li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload, it comes back. If you get deleted or leave, you lose it.</li>
+<li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it in your hands, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
 <li><strong>Sell the ones you do not want</strong> for half of what they cost.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>

@@ -73,8 +73,9 @@ export class Rooms implements RoomHost {
     this.rooms.set(code, room);
     return room;
   }
-  private pick(code: string | null): Room | Refused {
-    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r ? 'no_room' : r.full ? 'full' : r; }
+  /** A code is an invitation to a private match. Only someone who was already in a public one can name it. */
+  private pick(code: string | null, returning: boolean): Room | Refused {
+    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r || (!r.isPrivate && !returning) ? 'no_room' : r.full ? 'full' : r; }
     const open = [...this.rooms.values()].filter((r) => !r.isPrivate && !r.full).sort((a, b) => b.players.size - a.players.size)[0];
     return open ?? this.open(false) ?? 'full';
   }
@@ -138,7 +139,7 @@ export class Rooms implements RoomHost {
     if (session && cuts) this.cuts.set(session.id, cuts.add(cut));
     const playing = session ? this.accounts.follow(session) : () => {};
 
-    const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => { room.again(player, this.spawnOptions(player.account, m, wanted, room.isPrivate)); };
+    const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: number) => { room.again(player, this.spawnOptions(player.account, m, wanted, room.isPrivate)); remember(m); };
     /** What it chose, for the next lives of this connection. A stored weapon is only for the first one. */
     const remember = ({ stored: _, ...m }: Join) => { chosen = m; };
     const join = (m: Join) => {
@@ -150,8 +151,9 @@ export class Rooms implements RoomHost {
       const kept = account === null ? this.accounts.claims.find(m.resume) : null;
       const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}) };
       if (back) {
-        remember(m); seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
-        const { bit, unseen } = back.player; if (!bit.gone) return;
+        // Until a new life starts, what it has chosen is still to be used.
+        chosen = m; seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
+        const { bit, unseen } = back.player; if (!bit.gone) { remember(m); return; }
         // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
         // last case start a new one here.
         const end = unseen ?? haul;
@@ -160,7 +162,7 @@ export class Rooms implements RoomHost {
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
-      const room = this.pick(code);
+      const room = this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
       remember(m);
       seat = { room, player: room.join(ws, { account, session: account !== null ? session!.id : null, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, this.spawnOptions(account, m, m.entry, room.isPrivate)) };

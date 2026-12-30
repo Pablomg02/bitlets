@@ -42,7 +42,7 @@ test('two rooms with the same seed play out identically', () => {
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
-  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, machine: 0, vanished: 0, upload: 0, idle: 0 };
+  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, machine: 0, vanished: 0, upload: 0, idle: 0, gear: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
   sim.fillWithBots(40, true);
   // The minimum drop and weapon sales create a few tokens on purpose, so they are counted apart.

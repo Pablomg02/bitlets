@@ -102,3 +102,13 @@ test('when the server stops, what was out comes back', async () => {
   const a = await someone([RAY]), p = await play(a.cookie, { stored: a.first() }); await server.close(); const end = await p.wait('end'); assert.deepEqual([end.cut, end.weapon], [1, { ...RAY, sold: 0 }]);
   await start(); assert.deepEqual(a.has(), ['raygun:mint']);
 });
+
+test('a weapon chosen while the last life was still ending waits for the next one', async () => {
+  const a = await someone([RAY]), p = await play(a.cookie); p.ws.terminate(); await p.closed; for (let i = 0; i < 100 && [...server.rooms.rooms.values()].some((r) => [...r.players].some((q) => q.bit === p.bit && q.ws)); i++) await sleep(5);
+  p.bit!.shield = 0; p.sim!.hurt(p.bit!, 999, p.sim!.spawn({ name: 'Foe' }));
+  const back = await play(a.cookie, { stored: a.first() }); await back.wait('end'); assert.equal(a.has().length, 1); back.send({ t: 'again', entry: 0 }); await back.wait('resume'); assert.deepEqual([back.bit!.weapon, a.has()], [RAY, []]); await back.leave();
+});
+
+test('the code of a public match is not an invitation', async () => {
+  const a = await someone([RAY]), p = await play(), q = await play(a.cookie, { stored: a.first() }, p.welcome!.room); assert.equal((await q.wait('error')).code, 'no_room'); await q.closed; assert.equal(a.has().length, 1); await p.leave();
+});

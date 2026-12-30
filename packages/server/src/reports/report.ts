@@ -138,7 +138,7 @@ type LifeSum = { brought: number; ending: string; bot: number; count: number; se
 
 function tokens(flows: { source: string; tokens: number }[], lives: LifeSum[], hours: number): Tokens {
   const flow = (s: string) => total(flows.filter((f) => f.source === s), (f) => f.tokens), uploaded = (bot: number) => lives.filter((l) => l.ending === 'uploaded' && l.bot === bot);
-  const home = total(uploaded(0), (l) => l.tokens), uploads = total(uploaded(0), (l) => l.count), brought = flow('entry'), idle = flow('idle'), out = brought + idle, range = scale(countRange(uploads, HAUL_STREAK, MOST.people), per(home, uploads));
+  const home = total(uploaded(0), (l) => l.tokens), uploads = total(uploaded(0), (l) => l.count), brought = flow('entry'), idle = flow('idle'), out = brought + flow('gear') + idle, range = scale(countRange(uploads, HAUL_STREAK, MOST.people), per(home, uploads));
   const used: Range = home ? { value: out / home, low: out / range.high, high: range.low ? out / range.low : Infinity } : UNKNOWN, perHour = per(home - out, hours);
   const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, MOST.people), hours), raygun = priceOf('raygun')!;
   let answer = nobody('people');

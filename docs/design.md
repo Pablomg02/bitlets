@@ -133,6 +133,7 @@ An account keeps up to 10 weapons between matches. Skins come with them.
 | You start a match with a stored one | It leaves the inventory and is yours to lose |
 | You upload again | It comes back |
 | You are deleted or leave | It is lost. Whoever deleted you can take it |
+| You swap it for another | You drop it, and only what is in your hands is uploaded |
 | The server stops | It comes back |
 
 - Its price counts towards the 500 tokens that can be brought in.

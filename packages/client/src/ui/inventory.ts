@@ -15,10 +15,12 @@ type Tab = 'ready' | 'collection' | 'challenges';
 
 /** What you have and can use, everything you have ever held, and what is left to win. */
 export class Inventory {
-  private tab: Tab = 'ready'; /** The weapon that will be sold with one more click. */ private selling: number | null = null; private studio: Studio; private card: Card; private act: InventoryActions;
+  private tab: Tab = 'ready'; /** The weapon that will be sold with one more click. */ private selling: number | null = null; private asked = 0; /** The one being sold right now. */ private going: number | null = null; private studio: Studio; private card: Card; private act: InventoryActions;
   constructor(studio: Studio, card: Card, act: InventoryActions) { this.studio = studio; this.card = card; this.act = act; }
 
   reset() { this.selling = null; }
+  /** The server has answered. */
+  sold() { this.going = null; }
   /** Goes back to what can be used now. */
   home() { this.tab = 'ready'; }
 
@@ -38,7 +40,12 @@ export class Inventory {
     const filled = list.map((s) => {
       const on = chosen?.id === s.id, sure = this.selling === s.id, name = weaponName(s.weapon, s.skin), price = fill(y.sell, { n: number(saleValue(s.weapon)) });
       return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: () => { this.reset(); this.act.take(on ? null : s.id); } }, this.gun(s.weapon, s.skin, true), h('b', null, name), rarityTag(rarityOf(s.weapon, s.skin))), { weapon: s.weapon }),
-        h('button', { type: 'button', class: sure ? 'sell sure' : 'sell', 'aria-label': `${sure ? `${y.sellSure} ` : ''}${price}: ${name}`, onclick: () => { if (sure) { this.reset(); this.act.sell(s.id); } else { this.selling = s.id; this.act.redraw(); } } }, sure ? y.sellSure : price));
+        h('button', { type: 'button', class: sure ? 'sell sure' : 'sell', 'aria-label': `${sure ? `${y.sellSure} ` : ''}${price}: ${name}`, disabled: this.going === s.id, onclick: (e) => {
+          if (!sure) { this.selling = s.id; this.asked = performance.now(); this.act.redraw(); return; }
+          // The second click of a double click is not an answer.
+          if (e.detail > 1 || performance.now() - this.asked < 400) return;
+          this.reset(); this.going = s.id; this.act.redraw(); this.act.sell(s.id);
+        } }, sure ? y.sellSure : price));
     });
     return h('section', { class: 'shelf' }, h('div', { class: 'title' }, h('h3', null, y.stored), h('small', null, fill(y.storedCount, { n: list.length, total: MAX_STORED }))), h('p', { class: 'note' }, y.storedHelp),
       h('div', { class: 'things' }, filled, Array.from({ length: Math.max(0, MAX_STORED - list.length) }, () => h('div', { class: 'thing vacant', 'aria-hidden': true }, y.emptyPlace))));

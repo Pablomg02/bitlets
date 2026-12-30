@@ -334,7 +334,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <h2>Armas guardadas</h2>
 <p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas: las que tenías en la mano al subir a la nube.</p>
 <ul class="plain">
-<li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube, vuelve. Si te borran o te sales, la pierdes.</li>
+<li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella en la mano, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
 <li><strong>Vende las que no quieras</strong> por la mitad de lo que cuestan.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>

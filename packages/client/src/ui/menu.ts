@@ -57,18 +57,26 @@ export class Menu {
   /** The stored weapon chosen for the next match, while it is still in the inventory. It is never remembered: it can be lost, so taking it is a choice of each time. */
   private chosen: number | null = null;
   get stored(): Stored | null { return this.session.profile?.stored.find((s) => s.id === this.chosen) ?? null; }
+  /** Takes in a newer profile. False when the chosen weapon is no longer there. */
+  refresh(p: Profile): boolean { const there = this.chosen === null || p.stored.some((s) => s.id === this.chosen); this.session.profile = p; if (!there) this.chosen = null; return there; }
+  say(error: string) { this.error = error; this.render(); }
   /** The match has it now. */
   taken() { this.chosen = null; }
   private arm(w: WeaponId) { this.chosen = null; this.set('weapon', w); }
   private async sell(id: number) {
-    const r = await api.sell(id); if (r.ok) this.session.profile = r.value.profile; else { this.error = t().error[r.error]; if (r.error === 'not_found') void this.load(); }
-    this.render();
+    const before = this.session.profile, r = await api.sell(id); this.bag.sold();
+    // Signing in or out while the answer was on its way is newer than what it says.
+    if (this.session.profile !== before) { void this.load(); return; }
+    if (r.ok) this.session.profile = r.value.profile; else { this.error = t().error[r.error]; if (r.error === 'not_found') void this.load(); }
+    const inside = this.panel.contains(document.activeElement); this.render();
+    // The next thing in the same place would be another weapon to sell.
+    if (inside) this.panel.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
   }
 
   /** The most tokens the player can bring along with the chosen weapon. */
   private get most() { return Math.min(this.session.profile?.tokens ?? 0, entryWith(this.stored?.weapon ?? null)); }
-  /** What they want to bring, or as much of it as they can. */
-  get entry() { const { most } = this; return Math.max(...ENTRY_OPTIONS.filter((n) => n === 0 || (n <= most && n <= this.settings.entry))); }
+  /** What they want to bring. Nothing when it is more than they have saved, so nobody bets another amount without choosing it. The price of a weapon only lowers it. */
+  get entry() { const { most } = this, { entry } = this.settings; return entry > (this.session.profile?.tokens ?? 0) ? 0 : Math.max(...ENTRY_OPTIONS.filter((n) => n === 0 || (n <= most && n <= entry))); }
   entryOptions() { const saved = this.most; return ENTRY_OPTIONS.map((n) => ({ value: n, label: n ? number(n) : t().bringNone, disabled: n > saved })); }
   setEntry(n: number) { this.settings.entry = n; saveSettings(this.settings); }
 

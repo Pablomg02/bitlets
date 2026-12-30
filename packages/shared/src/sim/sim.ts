@@ -92,7 +92,7 @@ export class Sim {
     [b.x, b.y] = this.landing();
     b.a = this.rng.range(0, TAU);
     this.hold(b, b.weapon);
-    if (tokens + gear) this.events.flow('entry', tokens + gear);
+    if (tokens) this.events.flow('entry', tokens); if (gear) this.events.flow('gear', gear);
     this.ring(b.x, b.y, 60, COLORS[b.look.color] ?? COLORS[0]);
   }
 
