@@ -26,7 +26,9 @@ const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take
 
 function start() {
   const view = new GameView(picture, 2720, 5000), studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog(), audio = createAudio();
-  audio.setVolume(settings.volume); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => audio.unlock());
+  /** A hidden tab keeps quiet, but the song goes on underneath instead of starting over. */
+  const levels = () => { audio.setVolume(settings.volume); audio.setMusicVolume(document.hidden ? 0 : settings.music); };
+  levels(); audio.music('menu'); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => audio.unlock());
   let attract: Attract | null = new Attract(settings.look), match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
 
   const act = (a: Action) => {
@@ -38,7 +40,7 @@ function start() {
   };
   const input = new Input(stage, act);
   const hud = new Hud({ ability: (i) => input.press(i), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
-  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); audio.setVolume(settings.volume); } });
+  const menu = new Menu(settings, studio, { play: () => play(menu.session.room), createRoom: () => void createRoom(), changed: () => { attract?.dress(settings.look); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
 
@@ -57,7 +59,7 @@ function start() {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.session.profile = null;
       isPrivate = m.private;
-      const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
+      const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
     if (m.t === 'notice') { hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
@@ -73,7 +75,7 @@ function start() {
     });
   }
   function toMenu(error = '') {
-    connection?.leave(); connection = null; match = null; attract ??= new Attract(settings.look); input.enabled = false; hud.stop(); dialog.close();
+    connection?.leave(); connection = null; match = null; attract ??= new Attract(settings.look); input.enabled = false; hud.stop(); dialog.close(); audio.music('menu');
     if (error && location.pathname !== '/') { menu.session.room = null; history.replaceState(null, '', '/'); }
     menu.show(error);
   }
