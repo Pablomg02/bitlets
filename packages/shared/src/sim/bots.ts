@@ -46,7 +46,7 @@ export function think(sim: Sim, b: Bit, brain: Brain, dt: number) {
 /* ---------- What to do ---------- */
 function plan(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain, boss = b.boss, before = brain.target;
-  handle(sim, b, !brain.target);
+  handle(sim, b, brain.target, brain.fleeing);
   if (brain.foeFor <= 0 || (brain.foe && (brain.foe.gone || hidden(brain.foe) || gap(b, brain.foe) > Math.max(700, skill.sight)))) brain.foe = null;
   brain.alert = rng.chance(skill.dodge); brain.detour = null;
   // Tempting: a rich boss who is about to fall.
@@ -239,8 +239,9 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   const turn = (to: number, k: number) => { b.a += angleTo(b.a, to) * Math.min(1, k * dt); return Math.abs(angleTo(b.a, to)); };
   const aside = sidestep(sim, b, brain); let dir: number, speed = skill.pace;
   b.firing = false;
-  // The hand is never still, and it corrects itself little by little.
-  brain.slip += -brain.slip * dt * 3 + skill.aim * Math.sqrt(6 * dt) * (rng.next() + rng.next() + rng.next() - 1.5) * 2;
+  // The hand is never still, and it corrects itself little by little. With a line to look at, it is steadier.
+  const hand = skill.aim * ((WEAPONS[b.weapon.id] as Weapon).sight ? 0.4 : 1);
+  brain.slip += -brain.slip * dt * 3 + hand * Math.sqrt(6 * dt) * (rng.next() + rng.next() + rng.next() - 1.5) * 2;
   if (t) {
     const k = Math.min(1, dt / skill.react), w = inHands(b), melee = w.kind === 'melee', d = gap(b, t), at = facing(b, t), blade = t.kind === 'bit' && WEAPONS[t.weapon.id].kind === 'melee';
     brain.seenX = brain.watched ? lerp(brain.seenX, t.vx, k) : 0; brain.seenY = brain.watched ? lerp(brain.seenY, t.vy, k) : 0; brain.watched += dt;
@@ -250,7 +251,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     } else {
       const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d < w.range * 0.95;
       const keep = b.cloak > 0 ? melee && within : b.shield <= 0 || !brain.fleeing;
-      b.firing = keep && within && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
+      b.firing = keep && within && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
     }
     if (brain.fleeing) { dir = brain.exit; speed = 1; }
     else {
@@ -280,6 +281,7 @@ function distanceTo(b: Bit, t: Foe): number {
   const w = inHands(b);
   // Reloading is the moment to be further away.
   if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
+  if (w.sight && t.kind === 'bit') return w.range * 0.75;
   if (t.kind === 'bit') return Math.min(bestDistance(b.weapon.id, t.weapon.id) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
   return w.kind === 'melee' ? w.range * 0.6 + t.r * 0.8 : t.r > 40 ? 215 : 160;
 }

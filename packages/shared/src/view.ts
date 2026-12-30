@@ -1,5 +1,5 @@
 import { ABILITIES, ABILITY_IDS, AMMO_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
-import { backOf, loadedOf } from './gun.ts';
+import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BugRow, type FxEvent, type LootRow, type Self, type Snapshot, type VehicleRow } from './protocol.ts';
 import type { Sim } from './sim/sim.ts';
@@ -10,7 +10,7 @@ export const BUG_IDS = Object.keys(BUGS) as BugId[];
 const cents = (a: number) => Math.round(angleTo(0, a) * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (b.cloak > 0 ? FLAG.cloak : 0) | (b.vest === 1 ? FLAG.vest : 0) | (b.vest === 2 ? FLAG.bomb : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
-  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0);
+  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0);
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}) });
 const bitRow = (b: Bit): BitRow => [

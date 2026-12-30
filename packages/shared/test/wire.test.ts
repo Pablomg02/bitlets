@@ -4,7 +4,9 @@ import { ABILITY_IDS, Lens, PATCH_IDS, Rng, Sim, SnapshotReader, SnapshotWriter,
 
 const byId = <T extends readonly unknown[]>(rows: T[]) => [...rows].sort((a, b) => (a[0] as number) - (b[0] as number));
 /** Snapshots carry positions of effects in full: the format rounds them. Through JSON, so that 0 and -0 are the same. */
-const rounded = (e: FxEvent) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === 'a' ? Math.round(Math.atan2(Math.sin(v as number), Math.cos(v as number)) * 1000) / 1000 : typeof v === 'number' ? Math.round(v) : v]));
+/** Twice, because rounding can take an angle just past half a turn. */
+const angle = (v: number): number => Math.round(Math.atan2(Math.sin(v), Math.cos(v)) * 1000) / 1000;
+const rounded = (e: FxEvent) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === 'a' ? angle(angle(v as number)) : typeof v === 'number' ? Math.round(v) : v]));
 const plain = (s: Snapshot) => JSON.parse(JSON.stringify({ ...s, bits: byId(s.bits), bugs: byId(s.bugs), vehicles: byId(s.vehicles), loot: byId(s.loot), fx: s.fx.map(rounded) }));
 
 /** People who do a bit of everything, seen through one connection each. */

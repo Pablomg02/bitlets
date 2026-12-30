@@ -121,7 +121,7 @@ function start() {
       match.update(performance.now() / 1000, dt, debt / step);
     } else attract?.update(performance.now() / 1000, dt);
     const star = m.scene.bits.find((b) => b.id === m.id);
-    if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0 };
+    if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0, ...(match ? { far: !!star.line, show: match.threat } : {}) };
     const wide = stage.clientWidth > 860;
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }

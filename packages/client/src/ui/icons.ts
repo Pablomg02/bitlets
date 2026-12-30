@@ -29,6 +29,7 @@ const WEAPON: Record<WeaponId, readonly [string, readonly Face[]]> = {
   shotgun: ['M3 13l9-6h32v7H30v3H20v-3h-7l-7 6H3Z', [['#e6b283', 'M3 13l9-6v5l-6 8H3Z'], ['#c98c66', 'M12 12v2l-6 6Z'], ['#a7a4cf', 'M12 7h32v3H12Z'], ['#6a6796', 'M12 10h32v4H12Z'], ['#e6b283', 'M20 12h10v5H20Z']]],
   rifle: ['M3 8h7V5h16v3h18v5H26v2h-3v6h-8v-6h-5v-1H3Z', [['#5f8cc4', 'M3 8h7v6H3Z'], ['#9cc6f2', 'M10 5h16v4H10Z'], ['#7fb0e8', 'M10 9h16v6H10Z'], ['#a7a4cf', 'M26 8h18v2H26Z'], ['#6a6796', 'M26 10h18v3H26Z'], ['#f7cd74', 'M15 15h8v6h-8Z']]],
   raygun: ['M6 7h18V5h3v2h4V5h3v2h4l5 5-5 5h-4v2h-3v-2h-4v2h-3v-2H15l-2 6H6l2-8Z', [['#cdb8f2', 'M6 7h32v4H7Z'], ['#a38ad8', 'M7 11h31v6H8Z'], ['#7a6aa8', 'M8 17h7l-2 6H6Z'], ['#fff4e2', 'M24 5h3v14h-3ZM31 5h3v14h-3Z'], ['#7df3ff', 'M38 7l5 5-5 5Z']]],
+  sniper: ['M2 12h8V9h5V5h12v4h2v2h15v3H27v2h-3v5h-5v-5h-7l-5 5H2Z', [['#c98c66', 'M2 12h8l2 4-5 5H2Z'], ['#7cc0aa', 'M10 9h17v4H11Z'], ['#5fa08c', 'M11 13h16v3H12Z'], ['#8f86c4', 'M15 5h12v3H15Z'], ['#ff5a5a', 'M25 5h2v3h-2Z'], ['#6a6796', 'M27 11h17v3H27Z'], ['#f7cd74', 'M19 16h5v5h-5Z']]],
   katana: ['M3 19l10-4-1-3 3-1 1 3c10-3 19-6 28-11-6 8-16 13-27 15l1 3-3 1-1-4-10 4Z', [['#e86a5e', 'M3 19l10-4 1 3-10 4Z'], ['#f6cf7a', 'M12 12l3-1 3 10-3 1Z'], ['#f5f9ff', 'M16 14c10-3 19-6 28-11C36 10 27 14 16.6 16Z'], ['#b9cbea', 'M16.6 16C27 14 36 10 44 3c-6 8-16 13-27 15Z']]],
 };
 export const abilityIcon = (id: AbilityId) => draw('32 32', ...ABILITY[id]);

@@ -107,6 +107,11 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const bells = tune(s, [-2, 3, 7, 10, 15, 19, 22, 27, 34], 0.085, KALIMBA), pads = [3, 10, 15, 19].map((n) => [note(n), s.sine()] as const), a = air(s);
     return s.room(s.make(1.5, (t) => 0.8 * bells(t) + 0.2 * pads.reduce((x, [f, o]) => x + o(f * (1 + 0.003 * Math.sin(TAU * 5 * t))), 0) * ramp(t, 0.1, 0.75) * (1 - ramp(t, 0.9, 1.5)) + 0.5 * a(600 + 3800 * ramp(t, 0, 0.8), 2) * Math.sin(Math.PI * ramp(t, 0, 0.95))), 4, 0.9, 0.45);
   },
+  sniper(s) {
+    // A big cork, and the hill that answers.
+    const p = pop(s, 150, 900, 0.045), body = thump(s, 230, 58, 0.05, 0.16), a = air(s), crack = s.struck(1900, WOOD);
+    return s.room(s.make(0.7, (t) => p(t) + 1.4 * body(t) + 0.5 * crack(t) + 1.2 * a(1300, 0.6) * decay(t, 0.02) + 0.3 * a(500, 0.8) * env(t - 0.16, 0.03, 0.12)), 4, 0.5, 0.4);
+  },
   reload(s) {
     // The old magazine out and the new one in: two pieces of wood that fit.
     const out = s.struck(640, WOOD), into = s.struck(980, WOOD), click = s.struck(1500, WOOD), a = air(s);

@@ -22,6 +22,7 @@ const EVENTS = {
   shotgun: (at) => { shooter++; times(WEAPONS.shotgun.pellets, 0, () => send({ k: 'shot', w: 'shotgun', o: shooter }, at)); },
   rifle: (at) => times(9, WEAPONS.rifle.cooldown, () => send({ k: 'shot', w: 'rifle', o: 1 }, at)),
   reload: (at) => send({ k: 'reload', o: 1 }, at),
+  sniper: (at) => send({ k: 'shot', w: 'sniper', o: 1 }, at),
   raygun: (at) => send({ k: 'beam', o: 1 }, at),
   dash: (at) => { shooter++; const o = shooter; times(6, 0.03, () => send({ k: 'ghost', o }, at)); },
   cloak: (at) => times(7, 0, () => send({ k: 'puff', x: Math.random() * 44 - 22, y: Math.random() * 44 - 22 }, at)),
@@ -42,7 +43,7 @@ const EVENTS = {
 const GROUPS: [string, [SoundName, string, string][]][] = [
   ['Weapons', [
     ['knife', 'Knife', 'A swing'], ['pistol', 'Pistol', 'One shot'], ['shotgun', 'Shotgun', 'Many pellets, one sound'],
-    ['rifle', 'Rifle', 'A burst'], ['raygun', 'Raygun', 'One beam'], ['reload', 'Reload', 'A new magazine'],
+    ['rifle', 'Rifle', 'A burst'], ['raygun', 'Raygun', 'One beam'], ['sniper', 'Sniper rifle', 'One shot, from far away'], ['reload', 'Reload', 'A new magazine'],
   ]],
   ['Abilities', [
     ['dash', 'Dash', 'A burst of speed'], ['cloak', 'Cloak', 'Fading from view'], ['hook', 'Hook', 'Thrown'],
