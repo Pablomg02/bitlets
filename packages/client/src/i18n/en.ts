@@ -77,7 +77,7 @@ export const en = {
   weapon: { knife: 'Knife', pistol: 'Pistol', shotgun: 'Shotgun', rifle: 'Fast rifle', raygun: 'Raygun', katana: 'Katana' },
   weaponInfo: { knife: 'Hits hard, up close, and you run faster', pistol: 'Reliable at any distance', shotgun: '{pellets} pellets, up close', rifle: '{rate} bullets per second, heavy', raygun: 'Goes through everyone', katana: 'Slow and strong, and it reaches further' },
   skin: { stock: 'Stock', mint: 'Mint', sunset: 'Sunset', glitch: 'Glitch', firewall: 'Firewall', goose: 'Goose' },
-  ability: { dash: 'Dash', blink: 'Blink', shield: 'Shield', pulse: 'Pulse', hook: 'Hook', cloak: 'Cloak', repair: 'Repair', blades: 'Blade ring', meteors: 'Meteor shower', helper: 'Helper' },
+  ability: { dash: 'Dash', blink: 'Blink', shield: 'Shield', pulse: 'Pulse', hook: 'Hook', cloak: 'Cloak', repair: 'Repair', blades: 'Blades', meteors: 'Meteors', helper: 'Helper' },
   abilityInfo: { dash: 'A quick burst the way you walk', blink: 'Teleport 5 metres ahead', shield: 'Blocks everything for a moment', pulse: 'Pushes everyone away', hook: 'Pulls someone to you', cloak: 'Nobody can see you', repair: 'You recover health, unless someone hits you', blades: 'Katanas spin around you', meteors: 'Meteors fall where you aim', helper: 'A tame leak fights by your side' },
   patch: { patch: 'Patch', overclock: 'Overclock', encrypt: 'Encryption', reboot: 'Reboot' },
   patchInfo: { patch: 'Restores {heal} health', overclock: '{speed}% faster, {seconds} s', encrypt: '{less}% less damage, {seconds} s', reboot: 'Recharges your abilities' },

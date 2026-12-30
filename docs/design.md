@@ -137,11 +137,11 @@ Six can always be chosen before a match, whatever their rarity: dash, blink, shi
 | Ability | Rarity | Value | What it does |
 |---|---|---|---|
 | Repair | Rare | 90 | Heals 45 in 3 s. Any hit stops it |
-| Blade ring | Ultra rare | 180 | Three katanas spin around you for 4 s and cut for 13. It ends the cloak, and the cloak ends it |
-| Meteor shower | Legendary | 320 | Six fall around the place you aim at. The ground warns 0.9 s before each one, which takes 30 |
+| Blades | Ultra rare | 180 | Three katanas spin around you for 4 s and cut for 13. It ends the cloak, and the cloak ends it |
+| Meteors | Legendary | 320 | Six fall around the place you aim at. The ground warns 0.9 s before each one, which takes 30 |
 | Helper | Legendary | 320 | A tame leak attacks whoever you are fighting for 15 s. It can be deleted, and is worth nothing |
 
-- They are meant to be combined: the hook brings someone into the ring, a shield keeps the healing going.
+- They are meant to be combined: the hook brings someone among the blades, a shield keeps the healing going.
 - They always go on the second key, so nobody carries two of them.
 - Nothing they do hurts the team, nor whoever used them.
 - The helper never starts a fight with a bit.
@@ -155,14 +155,14 @@ None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6
 | Repair | 4.9 | 5.2 |
 | Shield | 4.6 | 5.0 |
 | Hook | 4.8 | 5.6 |
-| Meteor shower | 4.6 | 5.6 |
+| Meteors | 4.6 | 5.6 |
 | Blink | 4.5 | 5.9 |
-| Blade ring | 4.4 | 5.7 |
+| Blades | 4.4 | 5.7 |
 | Helper | 5.0 | 6.9 |
 | Pulse | 4.3 | 6.5 |
 
 Bots use them at random moments, except repair, which they save for when nobody is hitting them. People will get more out of the ones that need timing, so
-watch meteors and the ring with real players.
+watch meteors and blades with real players.
 
 ## Challenges
 

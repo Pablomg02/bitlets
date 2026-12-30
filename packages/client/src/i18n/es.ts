@@ -78,7 +78,7 @@ export const es: Texts = {
   weapon: { knife: 'Cuchillo', pistol: 'Pistola', shotgun: 'Escopeta', rifle: 'Fusil rápido', raygun: 'Rayo', katana: 'Katana' },
   weaponInfo: { knife: 'Pega fuerte, de cerca, y corres más', pistol: 'Cumple a cualquier distancia', shotgun: '{pellets} perdigones, de cerca', rifle: '{rate} balas por segundo, pesa', raygun: 'Atraviesa a todos', katana: 'Lenta y fuerte, y llega más lejos' },
   skin: { stock: 'De serie', mint: 'Menta', sunset: 'Atardecer', glitch: 'Glitch', firewall: 'Cortafuegos', goose: 'Ganso' },
-  ability: { dash: 'Dash', blink: 'Salto', shield: 'Escudo', pulse: 'Onda', hook: 'Gancho', cloak: 'Niebla', repair: 'Reparación', blades: 'Corro de katanas', meteors: 'Meteoritos', helper: 'Ayudante' },
+  ability: { dash: 'Dash', blink: 'Salto', shield: 'Escudo', pulse: 'Onda', hook: 'Gancho', cloak: 'Niebla', repair: 'Reparación', blades: 'Torbellino', meteors: 'Meteoritos', helper: 'Ayudante' },
   abilityInfo: { dash: 'Un acelerón hacia donde andas', blink: 'Te teletransportas 5 metros', shield: 'Lo para todo un momento', pulse: 'Empuja a todos los de alrededor', hook: 'Trae a alguien hacia ti', cloak: 'Nadie te ve', repair: 'Recuperas vida, si nadie te da', blades: 'Giran katanas a tu alrededor', meteors: 'Caen meteoritos donde apuntas', helper: 'Una fuga domesticada pelea a tu lado' },
   patch: { patch: 'Parche', overclock: 'Overclock', encrypt: 'Cifrado', reboot: 'Reinicio' },
   patchInfo: { patch: 'Recupera {heal} de vida', overclock: '{speed} % más rápido, {seconds} s', encrypt: '{less} % menos de daño, {seconds} s', reboot: 'Recarga tus habilidades' },

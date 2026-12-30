@@ -224,7 +224,7 @@ ${p.foundAbilities({
 <h2>Parejas que funcionan</h2>
 <ul class="plain">
 <li><strong>${p.t.ability.hook} y cuchillo o escopeta:</strong> tú decides la distancia.</li>
-<li><strong>${p.t.ability.hook} y ${p.t.ability.blades}:</strong> lo que traigas se queda dentro del corro.</li>
+<li><strong>${p.t.ability.hook} y ${p.t.ability.blades}:</strong> lo que traigas se queda dentro del torbellino.</li>
 <li><strong>${p.t.ability.shield} y ${p.t.ability.repair}:</strong> nadie te corta la cura mientras dura la burbuja.</li>
 <li><strong>${p.t.ability.cloak} y ${p.t.ability.dash}:</strong> para quien prefiere no pelear.</li>
 <li><strong>${p.t.ability.shield} y ${p.t.ability.pulse}:</strong> para aguantar mientras ${to('upload', 'subes a la nube')}.</li>
