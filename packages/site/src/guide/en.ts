@@ -13,7 +13,7 @@ export const en: GuideTexts = {
     start: {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
-<p>You are a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
+<p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up.` },
@@ -97,7 +97,7 @@ ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no dis
 <p>The code of Bitlets is free. If you want your own rules, such as a different number of bits or no new accounts, anyone can run a server. The developer guide explains how.</p>`,
     },
     bugs: {
-      title: 'Bugs', lead: 'They are the errors of the island, they roam free and they have tokens inside.', alt: 'Two leaks, two daemons, The Firewall and The Goose among the ruins, at sunset',
+      title: 'Bugs', lead: 'They are AIs that turn up on the island just as bugs do in the real world. They have tokens inside.', alt: 'Two leaks, two daemons, The Firewall and The Goose among the ruins, at sunset',
       body: (p, to) => `
 ${p.bugs()}
 <p>Tokens drop to the ground when the bug is deleted, and whoever walks over them first keeps them. Even if you did the deleting.</p>

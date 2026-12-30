@@ -4,9 +4,9 @@
 
 A casual multiplayer extraction game for the browser: fight other bits, collect resources and rule Cache Island.
 
-You are a **bit**, and everyone on the island is after the same thing: its **tokens**. Hunt **bugs** for them or take them from other
-bits, buy gear from vending machines, team up or betray, and upload yourself to the cloud before someone deletes you, because then
-you lose what you carry. Matches never end: you join a running room, play for as long as you like and leave with whatever you
+You play as a **bit**, and everyone on the island is after the same thing: its **tokens**. Hunt **bugs** for them or take them from
+other bits, buy gear from vending machines, team up or betray, and upload yourself to the cloud before someone deletes you, because
+then you lose what you carry. Matches never end: you join a running room, play for as long as you like and leave with whatever you
 managed to keep.
 
 - Plays in the browser. No install and no sign-up needed.
