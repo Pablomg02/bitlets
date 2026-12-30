@@ -40,7 +40,11 @@ database.
 - A name and a password. There is no email: signing up hands out a recovery code, shown once.
 - Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
   recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time (one on
-  small machines) and 40 can wait; beyond that the answer is `slow_down`, so a flood of sign-ins leaves the matches their core.
+  small machines) and 40 can wait, 4 of them from the same address; beyond that the answer is `slow_down`. A flood of sign-ins
+  leaves the matches their core, and one address cannot hold up the others. Hundreds of addresses at once can still keep people from
+  signing in while it lasts.
+- A wrong name takes as long as a wrong password. The exception is accounts from the first version until they sign in again: their
+  hash takes a third of the time. It only tells that the name exists, which signing up tells anyway.
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.
@@ -53,7 +57,7 @@ database.
 
 - The session is an HTTP-only cookie that lasts 60 days. The database only stores its hash, when it was created and last used, and a
   coarse device such as Firefox and Linux. Never an address.
-- Closing a session also cuts its connection to a match. The bit stays for the usual 20 seconds, so its owner can come back.
+- Closing a session also ends its match, exactly as leaving it does: what the bit carried is lost.
 - A new password, a change of the second step or a recovery closes every session and gives this browser a new cookie, so a stolen
   copy of the old one stops working too. That also ends a match open in another tab.
 
@@ -62,16 +66,17 @@ database.
 - Optional. A code from an authenticator app (TOTP: SHA-1, 6 digits, 30 seconds, one step of tolerance) or one of 10 backup codes.
   Each works once.
 - A correct password gives a ticket, not a session. The ticket lasts 5 minutes and allows 5 wrong codes.
-- 5 wrong app codes in a row pause them for that account: 5 minutes, then twice as long each time, up to a day. Backup codes always
-  work, because they are too long to guess. Otherwise anyone who knew the password could keep the owner out.
+- 5 wrong app codes in a row pause them for that account: 5 minutes, then twice as long each time, up to a day. Getting in and
+  open sessions are counted apart, so nobody outside can stop someone who is inside. Backup codes always work, because they are too
+  long to guess: while some are left, knowing the password is not enough to keep the owner out.
 - The secrets of the apps are sealed with AES-256-GCM and backup codes are stored as keyed hashes. The key is `SECRET_KEY` or
   `secret.key`. The server does not start with a different key from the one its database was used with. If the key is lost for good,
   `DELETE FROM backup_codes; DELETE FROM two_factor;` turns two-step verification off for everyone and lets it start.
 - The recovery code replaces the password, not the second step.
 - Someone who loses the phone and the backup codes can ask for two-step verification to end, with the password and the recovery code
   (`POST /api/recover/2fa`). The account shows it for 7 days, and any open session can stop it without a password
-  (`DELETE /api/me/2fa/ending`). So does using a code for anything, since whoever has one has not lost them. After that, the next
-  sign-in with the password turns it off and closes the other sessions. A request nobody uses expires after 30 days.
+  (`DELETE /api/me/2fa/ending`). So does using a code for anything, since whoever has one has not lost them. After that, asking again
+  with both turns it off, closes the other sessions and signs in. The password alone never does. A request expires after 30 days.
 - Either way the account keeps a notice, because someone knew both secrets and the owner may not have been there to see it. It goes
   away when the owner dismisses it (`DELETE /api/me/notice`, which does nothing while the request is pending) or once both the
   password and the recovery code are new.

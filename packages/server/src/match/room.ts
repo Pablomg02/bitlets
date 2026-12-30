@@ -17,6 +17,8 @@ const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRE
 
 export interface Player {
   ws: WebSocket | null; bit: Bit; account: number | null; address: string;
+  /** The session it plays with, also while the connection is down: closing the session ends the match. */
+  session: string | null;
   queue: InputTick[]; seq: number; ack: number; last: InputTick;
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
@@ -71,10 +73,10 @@ export class Room {
   send(p: Player, m: ServerMessage) { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(m)); }
 
   /* ---------- Players ---------- */
-  join(ws: WebSocket, who: { account: number | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
+  join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
     this.players.add(p);
     this.welcome(p); this.discover(p);
     return p;

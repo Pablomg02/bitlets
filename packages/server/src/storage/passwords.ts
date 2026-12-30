@@ -25,17 +25,24 @@ export function queue(atOnce: number, maxWaiting: number) {
 const turn = queue(availableParallelism() > 2 ? 2 : 1, 40);
 
 const derive = (secret: string, salt: Buffer, [N, r = 8, p = 1]: number[]) =>
-  turn(() => new Promise<Buffer>((ok, fail) => scrypt(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : ok(key)))));
+  new Promise<Buffer>((ok, fail) => scrypt(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : ok(key))));
+/** Several of the same request take one place in the queue, one after another. With a place each, a request could be let in halfway and its work thrown away. */
+const eachInTurn = <T, R>(all: T[], one: (t: T) => Promise<R>) => turn(async () => { const done: R[] = []; for (const t of all) done.push(await one(t)); return done; });
 
 /** scrypt runs in a separate thread, so signing in never pauses a match. */
-export async function hashSecret(secret: string): Promise<string> {
+const hash = async (secret: string) => {
   const salt = randomBytes(16);
   return `scrypt$${SETTINGS}$${salt.toString('base64url')}$${(await derive(secret, salt, [COST.N, COST.r, COST.p])).toString('base64url')}`;
-}
-export async function checkSecret(secret: string, stored: string): Promise<boolean> {
+};
+const matches = async ([secret, stored]: [secret: string, stored: string]) => {
   const [, settings, salt, key] = stored.split('$');
   return timingSafeEqual(Buffer.from(key!, 'base64url'), await derive(secret, Buffer.from(salt!, 'base64url'), settings!.split(',').map(Number)));
-}
+};
+export const hashSecret = async (secret: string): Promise<string> => (await eachInTurn([secret], hash))[0]!;
+export const hashBoth = (a: string, b: string) => eachInTurn([a, b], hash) as Promise<[string, string]>;
+export const checkSecret = async (secret: string, stored: string): Promise<boolean> => (await eachInTurn([[secret, stored]], matches)).every(Boolean);
+/** Checks both even when the first one is wrong, so the time it takes does not tell which it was. */
+export const checkBoth = async (a: [secret: string, stored: string], b: [secret: string, stored: string]): Promise<boolean> => (await eachInTurn([a, b], matches)).every(Boolean);
 /** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
 export const isOutdated = (stored: string) => stored.split('$')[1] !== SETTINGS;
 /** Checked when the name does not exist, so a wrong name takes as long as a wrong password. */
@@ -45,10 +52,12 @@ export const DECOY = `scrypt$${SETTINGS}$${Buffer.alloc(16).toString('base64url'
 export const isSecret = (p: unknown): p is string => typeof p === 'string' && p.length <= MAX_LENGTH;
 /** Why a new password is not good enough, or null. Length counts characters as people do, not as UTF-16 does. */
 export function passwordProblem(password: unknown, name: string): 'bad_password' | 'common_password' | null {
-  if (!isSecret(password) || [...password].length < MIN_LENGTH) return 'bad_password';
-  const plain = (s: string) => s.normalize('NFKC').toLowerCase();
-  return plain(password) === plain(name) ? 'bad_password' : isCommon(password) ? 'common_password' : null;
+  // One character can become eighteen when it is normalised, so the limit counts again afterwards.
+  if (!isSecret(password) || [...password].length < MIN_LENGTH || password.normalize('NFKC').length > MAX_LENGTH) return 'bad_password';
+  return isSame(password, name) ? 'bad_password' : isCommon(password) ? 'common_password' : null;
 }
+/** Whether a name and a password are the same but for capitals. */
+export const isSame = (a: string, b: string) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 
 export const newToken = () => randomBytes(32).toString('base64url');
 /** Session tokens are random, so a plain hash is enough to make a stolen database useless for signing in. */

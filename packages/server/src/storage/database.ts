@@ -36,7 +36,8 @@ const MIGRATIONS = [
    CREATE INDEX sessions_by_expiry ON sessions (expires);
    CREATE TABLE two_factor (
      account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, secret BLOB NOT NULL, since INTEGER NOT NULL,
-     step INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0, wait INTEGER NOT NULL DEFAULT 0, ending INTEGER
+     step INTEGER NOT NULL, ending INTEGER,
+     entry_failures INTEGER NOT NULL DEFAULT 0, entry_wait INTEGER NOT NULL DEFAULT 0, session_failures INTEGER NOT NULL DEFAULT 0, session_wait INTEGER NOT NULL DEFAULT 0
    ) STRICT;
    CREATE TABLE backup_codes (account INTEGER NOT NULL REFERENCES two_factor ON DELETE CASCADE, hash BLOB NOT NULL, PRIMARY KEY (account, hash)) STRICT, WITHOUT ROWID;
    CREATE TABLE notices (

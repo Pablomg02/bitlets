@@ -13,6 +13,11 @@ const ENDS_AFTER = 7 * DAY, REQUEST_LASTS = 30 * DAY;
 
 export const isBlank = (code: unknown) => typeof code !== 'string' || !bare(code);
 
+/** Where a code comes from: someone getting in, or a session that is already open. Wrong ones are counted apart, so nobody at the door can stop who is inside. */
+export type Side = 'entry' | 'session';
+/** App codes do not work until that moment, because there were too many wrong ones. */
+export type Paused = `paused until ${number}`;
+
 /** Two-step verification: codes from an authenticator app, and backup codes for when there is no phone. */
 export class SecondStep {
   private db: DatabaseSync; private now: () => number; private vault: Vault | null;
@@ -34,22 +39,22 @@ export class SecondStep {
    * Uses up a code. Returns why not, or null when it is right or none is needed. Call it only after a correct password and inside the transaction of
    * whatever the code is for. Whoever has a code has not lost everything, so a right one also stops a request to end two-step verification.
    */
-  spend(account: number, code: unknown): 'need_code' | 'bad_code' | 'slow_down' | null {
-    const a = this.db.prepare('SELECT secret, step, failures, wait FROM two_factor WHERE account = ?').get(account) as { secret: Uint8Array; step: number; failures: number; wait: number } | undefined;
+  spend(account: number, code: unknown, side: Side): 'need_code' | 'bad_code' | Paused | null {
+    const a = this.db.prepare(`SELECT secret, step, ${side}_failures AS failures, ${side}_wait AS wait FROM two_factor WHERE account = ?`).get(account) as { secret: Uint8Array; step: number; failures: number; wait: number } | undefined;
     if (!a) return null;
     if (isBlank(code)) return 'need_code';
     const typed = bare(code as string), now = this.now();
-    // Backup codes work even during a wait. They cannot be guessed, and otherwise whoever has the password could keep the owner out for ever.
+    // Backup codes work even during a wait, because they cannot be guessed. While there are some left, whoever has the password cannot keep the owner out.
     if (!/^\d{6}$/.test(typed)) return this.spendBackup(account, typed) ? null : 'bad_code';
-    if (a.wait > now) return 'slow_down';
+    if (a.wait > now) return `paused until ${a.wait}`;
     const step = matchingStep(this.key.open(a.secret, account), typed, now, a.step);
     if (step === null) {
       const failures = a.failures + 1, wait = failures % ROUND ? 0 : now + Math.min(LONGEST_WAIT, FIRST_WAIT * 2 ** (failures / ROUND - 1));
-      this.db.prepare('UPDATE two_factor SET failures = ?, wait = ? WHERE account = ?').run(failures, wait, account);
+      this.db.prepare(`UPDATE two_factor SET ${side}_failures = ?, ${side}_wait = ? WHERE account = ?`).run(failures, wait, account);
       return 'bad_code';
     }
     // A right code forgives one round, not all of them: the owner signing in every day must not give an intruder a fresh start.
-    this.db.prepare('UPDATE two_factor SET step = ?, failures = max(0, failures - ?), wait = 0, ending = NULL WHERE account = ?').run(step, ROUND, account);
+    this.db.prepare(`UPDATE two_factor SET step = ?, ${side}_failures = max(0, ${side}_failures - ?), ${side}_wait = 0, ending = NULL WHERE account = ?`).run(step, ROUND, account);
     return null;
   }
   private spendBackup(account: number, typed: string): boolean {
@@ -59,17 +64,12 @@ export class SecondStep {
     this.keep(account); return true;
   }
 
-  /** When two-step verification may end because someone asked for it, or null. */
-  ends(account: number): number | null {
+  /** The request to end two-step verification: from when it can be carried out and when it stops counting. Null if there is none. */
+  request(account: number): { until: number; expires: number } | null {
     const at = (this.db.prepare('SELECT ending FROM two_factor WHERE account = ?').get(account) as { ending: number | null } | undefined)?.ending ?? null;
-    return at !== null && this.now() <= at + REQUEST_LASTS ? at + ENDS_AFTER : null;
+    return at !== null && this.now() <= at + REQUEST_LASTS ? { until: at + ENDS_AFTER, expires: at + REQUEST_LASTS } : null;
   }
-  /** Call it only for someone with the password and the recovery code. Asking again changes nothing: the wait neither starts over nor gets shorter. */
-  askToEnd(account: number): number {
-    const pending = this.ends(account); if (pending !== null) return pending;
-    const now = this.now(); this.db.prepare('UPDATE two_factor SET ending = ? WHERE account = ?').run(now, account); return now + ENDS_AFTER;
-  }
-  hasEnded(account: number) { const at = this.ends(account); return at !== null && at <= this.now(); }
+  askToEnd(account: number) { this.db.prepare('UPDATE two_factor SET ending = ? WHERE account = ?').run(this.now(), account); }
   /** Two-step verification stays, whatever was asked. */
   keep(account: number) { this.db.prepare('UPDATE two_factor SET ending = NULL WHERE account = ?').run(account); }
 
@@ -99,7 +99,7 @@ export class SecondStep {
     return codes;
   }
   /** After a new password whoever was guessing is out, so the count starts again. */
-  forgive(account: number) { this.db.prepare('UPDATE two_factor SET failures = 0, wait = 0 WHERE account = ?').run(account); }
+  forgive(account: number) { this.db.prepare('UPDATE two_factor SET entry_failures = 0, entry_wait = 0, session_failures = 0, session_wait = 0 WHERE account = ?').run(account); }
   /** The backup codes hang from this row and go with it. */
   turnOff(account: number) { this.db.prepare('DELETE FROM two_factor WHERE account = ?').run(account); }
 }
