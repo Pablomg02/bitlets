@@ -147,6 +147,8 @@ export class Room {
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0);
     p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
+    // The one of the life before may have a haul waiting under it.
+    p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume });
   }
 
   private discover(p: Player) {
