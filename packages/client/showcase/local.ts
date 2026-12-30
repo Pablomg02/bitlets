@@ -21,10 +21,10 @@ export class LocalSocket {
   private timer: ReturnType<typeof setInterval> | undefined;
   private last = performance.now();
   private debt = 0;
-  /** The end that the room holds. Messages arrive a moment later, as they would from a server. */
+  /** The end that the room holds. Messages arrive a moment later, as they would from a server, and none after closing. */
   private far = {
     readyState: 1, bufferedAmount: 0, close: () => this.close(),
-    send: (data: string | Uint8Array) => { const copy = typeof data === 'string' ? data : data.slice().buffer; queueMicrotask(() => this.onmessage?.({ data: copy })); },
+    send: (data: string | Uint8Array) => { const copy = typeof data === 'string' ? data : data.slice().buffer; queueMicrotask(() => { if (this.readyState === 1) this.onmessage?.({ data: copy }); }); },
   } as unknown as NonNullable<Player['ws']>;
 
   constructor() { setTimeout(() => { if (this.readyState !== 0) return; this.readyState = 1; this.timer = setInterval(() => this.advance(), 1000 / TICK_RATE); this.onopen?.(); }, 0); }
