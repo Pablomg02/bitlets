@@ -155,7 +155,8 @@ export class Rooms implements RoomHost {
     ws.on('message', (raw, binary) => {
       const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
       if (this.closed) return;
-      if (binary || --budget < 0) { if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return; }
+      // Players only send text. Binary messages are ignored, but they count: a flood of them is still a flood.
+      if (--budget < 0 || binary) { if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return; }
       let m: unknown; try { m = JSON.parse(String(raw)); } catch { return; }
       if (!m || typeof m !== 'object') return;
       // A message nobody foresaw must only cost its sender the connection.

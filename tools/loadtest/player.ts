@@ -1,7 +1,6 @@
 import { WebSocket } from 'ws';
-import { ABILITY_IDS, MACHINES, PATCHES, PRESS, PROTOCOL, Rng, TICK_RATE, getWorld, priceOf, type ClientMessage, type InputTick, type ServerMessage } from '@bitlets/shared';
+import { ABILITY_IDS, MACHINES, PATCHES, PRESS, PROTOCOL, Rng, SnapshotReader, TICK_RATE, getWorld, priceOf, type ClientMessage, type InputTick, type ServerMessage, type Snapshot } from '@bitlets/shared';
 
-type Snapshot = Extract<ServerMessage, { t: 's' }>;
 /** What all the players have seen since `recording` was turned on. */
 export interface Tally { recording: boolean; snapshots: number; received: number; sent: number; gaps: number[]; errors: Map<string, number> }
 export const newTally = (): Tally => ({ recording: false, snapshots: 0, received: 0, sent: 0, gaps: [], errors: new Map() });
@@ -17,6 +16,7 @@ export class FakePlayer {
   private tally: Tally;
   private rng: Rng;
   private id = -1;
+  private reader = new SnapshotReader();
   private view: Snapshot | null = null;
   private lastSnapshot = 0;
   private started = 0; private ticks = 0;
@@ -31,7 +31,7 @@ export class FakePlayer {
     this.deadline = setTimeout(() => { this.fail('no welcome'); this.ws.terminate(); }, JOIN_SECONDS * 1000);
     const first = this.rng.pick(ABILITY_IDS), second = this.rng.pick(ABILITY_IDS.filter((a) => a !== first));
     this.ws.on('open', () => this.send({ t: 'join', v: PROTOCOL, name: `Load-${number}`, look: { shape: 'pill', color: number % 9, eyes: 'dots', hat: 'none' }, weapon: this.rng.chance(0.8) ? 'pistol' : 'knife', abilities: [first, second], entry: 0 }));
-    this.ws.on('message', (data) => this.receive(data as Buffer));
+    this.ws.on('message', (data, binary) => this.receive(data as Buffer, binary));
     this.ws.on('error', (e) => this.fail((e as NodeJS.ErrnoException).code ?? e.message));
     this.ws.on('close', (code) => { clearTimeout(this.deadline); clearInterval(this.timer); this.playing = false; this.fail(`closed with ${code}`); });
   }
@@ -48,9 +48,9 @@ export class FakePlayer {
   }
   private countGap(now: number) { if (this.tally.recording && this.lastSnapshot) this.tally.gaps.push(now - this.lastSnapshot); this.lastSnapshot = now; }
 
-  private receive(data: Buffer) {
+  private receive(data: Buffer, binary: boolean) {
     if (this.tally.recording) this.tally.received += data.length;
-    const m = JSON.parse(String(data)) as ServerMessage;
+    const m = binary ? this.reader.read(data) : (JSON.parse(String(data)) as ServerMessage);
     if (m.t === 'welcome') { clearTimeout(this.deadline); this.playing = true; this.id = m.id; this.started = performance.now(); this.timer = setInterval(() => this.play(), (1000 / TICK_RATE) * TICKS_PER_MESSAGE); }
     else if (m.t === 's') { this.countGap(performance.now()); if (this.tally.recording) this.tally.snapshots++; this.view = m; }
     else if (m.t === 'error') this.fail(`refused: ${m.code}`);
