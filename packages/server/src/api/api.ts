@@ -12,7 +12,7 @@ import { COOKIE, addressOf, deviceOf, json, readBody, sameOrigin, sessionOf } fr
 const MINUTE = 60_000;
 /** Slow hashes one address may have waiting or running. Enough for a household, too few to fill the queue or to keep everyone else waiting. */
 const HASHES_PER_ADDRESS = 4;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, playing: 409, too_soon: 409, not_found: 404, slow_down: 429 };
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
@@ -132,6 +132,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       }
       case 'DELETE /api/me/2fa/ending': accounts.keepTwoFactor(session); return json(res, 200, {});
       case 'DELETE /api/me/notice': accounts.dismissNotice(session); return json(res, 200, {});
+      case 'DELETE /api/me/name/notice': accounts.nameSeen(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });

@@ -22,7 +22,7 @@ ${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decide
 ${rows([
     ['Your account', `Name, password, recovery code, look, tokens, weapons, abilities, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
     ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>3 days</b> without using it. If you asked to stay signed in, <b>60 days</b>.'],
-    ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b>. Security notices, until you close them.'],
+    ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b> from when you know it changed. Security notices, until you close them.'],
     ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
     ['Matches', 'In memory while they last; nobody records them. What you upload without an account waits <b>15 minutes</b>, without your name, for you to create one.'],
     ['Counters', `Daily totals without names, to balance the game: which weapons are used, where people go. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>.`],
@@ -39,10 +39,10 @@ ${f.changed ? '<p>This server uses a changed version of the game. If it keeps an
 <h2>Your rights and where to use them</h2>
 <p><b>You can object</b> at any time to what we do for a legitimate interest, for reasons of your own situation. ${f.contact ? `Write to ${f.contact}.` : 'Except for the ranking, that takes a contact, and this server gives none.'}</p>
 ${rows([
-    ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect the account.'],
+    ['See and take your data', '<b>Account</b>, Your data, <b>Download</b>. Everything but the keys that protect it.'],
     ['Correct it', '<b>Account</b>, Name, <b>Change</b>. Your look, in <b>Your bit</b>.'],
     ['Delete what you played', '<b>Account</b>, Statistics and collection, <b>Start over</b>.'],
-    ['Delete everything', `<b>Account</b>, Delete account, <b>Delete</b>. At once, and there is no way back${f.noBackups ? '' : '. From the backups, when they expire'}.`],
+    ['Delete everything', `<b>Account</b>, Delete account, <b>Delete</b>. At once and for good${f.noBackups ? '' : '. From the backups, when they expire'}.`],
     ['Leave the ranking', '<b>Account</b>, Ranking, <b>Hide me</b>.'],
     ['Limit its use', f.contact ? `Write to ${f.contact}.` : 'That takes a contact, and this server gives none.'],
     ['Complain', 'To the data protection authority of your country. In Spain, the <a href="https://www.aepd.es">AEPD</a>. <a href="https://www.edpb.europa.eu/about-edpb/our-members_en">Others in Europe</a>.'],

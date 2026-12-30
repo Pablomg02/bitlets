@@ -151,6 +151,9 @@ export class Room {
     p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume });
   }
 
+  /** Everybody hears the new name with the next snapshot, as if they had just met. */
+  rename({ bit }: Player, name: string) { bit.name = name; for (const p of this.players) p.known.delete(bit.id); }
+
   private discover(p: Player) {
     const { id, skin } = p.bit.weapon, item = `${id}:${skin}`;
     if (p.collection.has(item)) return;

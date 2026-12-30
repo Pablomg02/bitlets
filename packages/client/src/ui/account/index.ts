@@ -88,7 +88,7 @@ export class AccountForms {
     this.own = until ? fill(t().account.paused, { when: soon(until) }) : '';
     this.error = e; this.blamed = null; this.said = '';
     if (view !== this.view) return;
-    const key: Key | null = until ? 'code' : e === 'wrong' ? (view === 'recover' ? 'recovery' : 'password') : e === 'bad_code' || e === 'need_code' ? 'code' : e === 'bad_name' || e === 'name_taken' ? 'name' : e === 'bad_password' || e === 'common_password' ? 'next' : null;
+    const key: Key | null = until ? 'code' : e === 'wrong' ? (view === 'recover' ? 'recovery' : 'password') : e === 'bad_code' || e === 'need_code' ? 'code' : e === 'bad_name' || e === 'name_taken' || e === 'name_removed' ? 'name' : e === 'bad_password' || e === 'common_password' ? 'next' : null;
     // Hidden text and codes that change every 30 seconds are typed again. Anything the player can see and correct stays.
     if (key === 'password' || (key === 'code' && /^[\d\s]*$/.test(typed.code))) typed[key] = '';
     if (key) { if (e !== 'need_code') this.blamed = key; this.aim = idOf(key); }
