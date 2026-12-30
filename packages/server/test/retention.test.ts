@@ -86,8 +86,9 @@ test('signing in, playing and coming back with an open session keep an account',
 });
 
 test('nobody loses the account during a match, not even while the connection is down', async () => {
-  const a = await signUp(), b = await signUp(), m = await play(a.cookie), n = await play(b.cookie); n.ws.terminate(); await n.closed; time += 800 * DAY;
-  await server.retention.run(); assert.ok(has(a.id)); assert.ok(has(b.id));
+  const a = await signUp(), b = await signUp(), c = await signUp(), m = await play(a.cookie), n = await play(b.cookie); n.ws.terminate(); await n.closed;
+  // Straight in the database: in a match this long the session would end first.
+  outside(dir, (db) => db.prepare('UPDATE accounts SET used = 0 WHERE id IN (?, ?, ?)').run(a.id, b.id, c.id)); await server.retention.run(); assert.deepEqual([a, b, c].map((p) => has(p.id)), [true, true, false]);
   // The end of the match counts as using the account.
   await m.leave(); await server.retention.run(); assert.ok(has(a.id)); time += 730 * DAY; await server.retention.run(); assert.ok(!has(a.id));
 });
@@ -118,7 +119,7 @@ test('a shorter period is only for the ones that use the account from then on, a
   let s = await another(t, at); const told730 = await up(s, 'told_730'), returned = await up(s, 'returned'); assert.equal(await sent(s), 730); await s.close(); time += DAY;
   s = await another(t, at, { INACTIVE_ACCOUNT_DAYS: '90' }); assert.equal(await sent(s), 90); assert.match(said.mock.calls.map((c) => String(c.arguments[0])).join('\n'), /after 90 days without use. It was 730/); await s.accounts.signIn('returned', PASSWORD, browser); const told90 = await up(s, 'told_90');
   time += 90 * DAY - 1; await s.retention.run(); assert.deepEqual(left(s, told730, returned, told90), [true, true, true]); time += 1; await s.retention.run(); assert.deepEqual(left(s, told730, returned, told90), [true, false, false]);
-  const mistaken = await up(s, 'mistaken'); await s.close(); s = await another(t, at); time += 200 * DAY; await s.retention.run(); assert.deepEqual(left(s, told730, mistaken), [true, true], 'the longest of the two'); time += 730 * DAY; await s.retention.run(); assert.deepEqual(left(s, told730, mistaken), [false, false]);
+  const mistaken = await up(s, 'mistaken'); await s.close(); time += DAY; s = await another(t, at); time += 200 * DAY; await s.retention.run(); assert.deepEqual(left(s, told730, mistaken), [true, true], 'the longest of the two'); time += 730 * DAY; await s.retention.run(); assert.deepEqual(left(s, told730, mistaken), [false, false]);
 });
 
 /* ---------- Everything else with an end ---------- */
