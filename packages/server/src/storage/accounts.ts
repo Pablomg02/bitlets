@@ -127,7 +127,7 @@ export class Accounts {
     const recovery = newRecoveryCode(), [hash, next] = await this.passwords.hashBoth(password as string, recovery);
     return transaction(this.db, () => {
       // The code that was right may have been replaced meanwhile. That is what the previous ones are for.
-      if (this.previous.of(id).includes(right)) { this.second.turnOff(id); this.previous.drop(id); this.takeNameBack(id, name); } else {
+      if (this.previous.of(id).includes(right)) { this.second.turnOff(id); this.previous.drop(id, right); this.takeNameBack(id, name); } else {
         if (this.recoveryOf(id) !== right) return 'wrong';
         const no = this.second.spend(id, second, 'entry'); if (no) return no;
       }
@@ -210,11 +210,11 @@ export class Accounts {
     const problem = passwordProblem(next, this.nameOf(who.session.account) ?? ''); if (problem) return problem;
     return this.proven(who, proof, (hash) => this.setPassword(who.session.account, hash, who), { hash: next as string });
   }
-  /** `previousUntil` is until when an earlier code still works, or null. */
+  /** `previousUntil` is until when the code that has just been replaced still works, or null. */
   async newRecovery(who: Signed, proof: Proof): Promise<{ recovery: string; previousUntil: number | null } | Refusal> {
     const recovery = newRecoveryCode(), id = who.session.account;
     return this.proven(who, proof, (hash) => {
-      this.setAside(id); this.setRecovery(id, hash); return { recovery, previousUntil: this.previous.until(id) };
+      const replaced = this.recoveryOf(id)!; this.setAside(id); this.setRecovery(id, hash); return { recovery, previousUntil: this.previous.untilOf(id, replaced) };
     }, { hash: recovery });
   }
   /**
