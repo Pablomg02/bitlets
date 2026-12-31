@@ -132,3 +132,20 @@ test('a bot that sees a weapon that nobody sells either goes for it or goes on h
     const goes = bot.brain!.detour?.[0] === gun.x; fetched += +goes; hunts += +(bot.brain!.target === prey); assert.ok(goes || bot.brain!.target === prey, `${level} at ${away}`);
   } assert.ok(fetched > 20 && hunts > 10, `${fetched} ${hunts}`);
 });
+
+test('friends share what falls, and what happens to one of them does not happen to the other', () => {
+  for (const type of BIG) {
+    const { sim, bug, me, put, notices } = meet(type, 200, 3, 300), friend = put(170, 40, 300), other = put(-600, 0, 0); me.crew = friend.crew = 7;
+    if (type === 'ransomware') {
+      Object.assign(bug, { target: me, chase: 9, drawn: true, aimedAt: me }); me.frozen = FROZEN.seconds; run(sim, 2, () => { me.hp = friend.hp = MAX_HP; friend.chills = 0; });
+      assert.deepEqual([me.tokens, friend.tokens, bug.pile], [150, 300, 150]); assert.equal(friend.frozen <= 0, true); assert.equal(notices.filter((c) => c === 'ransomed').length, 1);
+    }
+    // Whoever picks the tokens up shares them, also those that it had taken, and not with who is not a friend.
+    const [mine, theirs] = [me.tokens, friend.tokens]; sim.loot = []; sim.hurt(bug, 9999, me); sim.bugs = []; const all = sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0); assert.equal(all, BUGS[type].tokens + (type === 'ransomware' ? 150 : 0));
+    for (const b of [me, friend]) { b.x = AT.x; b.y = AT.y + (b === me ? -100 : 100); } for (const l of sim.loot) if (l.kind === 'token') Object.assign(l, { x: me.x, y: me.y, toX: me.x, toY: me.y, age: 1 }); const gun = sim.loot.find((l) => l.kind === 'weapon')!; run(sim, 0.1);
+    assert.deepEqual([me.tokens - mine, friend.tokens - theirs, other.tokens], [all / 2, all / 2, 0]);
+    // The weapon is for whoever takes it, and does nothing to a friend.
+    sim.take(friend, gun); assert.equal(foundOf(friend)!.id, WEAPON[type]); Object.assign(friend, { a: -Math.PI / 2, firing: true }); run(sim, 3, () => { Object.assign(me, { x: friend.x, y: friend.y - 200 }); }); assert.deepEqual([me.hp, me.frozen <= 0, me.frost <= 0], [MAX_HP, true, true]);
+    Object.assign(other, { x: friend.x, y: friend.y - 200 }); me.x += 600; friend.weapon.loaded = 15; friend.reload = friend.fireWait = 0; run(sim, 0.5); assert.ok(other.hp < MAX_HP, 'it does shoot');
+  }
+});
