@@ -4,6 +4,12 @@
 	# HTTP/3 would need one more port open.
 	servers {
 		protocols h1 h2
+		# A connection that asks for nothing is let go soon. Otherwise a single computer could fill the memory of the proxy with them. Matches are not
+		# affected: these times end once a WebSocket is open.
+		timeouts {
+			read_header 10s
+			idle 1m
+		}
 	}
 	# Caddy keeps no record of visits. But when something fails, such as a page asked for while the game restarts, it would write down
 	# who asked. This leaves out addresses and browsers, and keeps what was asked for and what went wrong.

@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type ServerOptions } from 'ws';
 import { getWorld } from '@bitlets/shared';
 import { listenToHost } from './admin/actions.ts';
 import type { Config } from './config.ts';
@@ -23,6 +23,10 @@ export interface RunningServer { port: number; rooms: Rooms; accounts: Accounts;
 export interface Inside { now?: () => number; passwords?: Passwords; lookEvery?: number }
 
 const DAY = 86_400_000;
+/** How long a connection that we close has to say goodbye. Until then it takes up room, and the ones that are refused have no other limit. */
+const CLOSE_MS = 3000;
+/** How long a request may take to arrive, which is never more than a few kilobytes, and how often it looks at that. */
+const REQUEST_TIMES = { headersTimeout: 15_000, requestTimeout: 30_000, connectionsCheckingInterval: 10_000 };
 /** A script for another thread. Once built they are JavaScript, in the same folders. */
 const script = (name: string) => new URL(import.meta.url.endsWith('.ts') ? `./${name}.ts` : `./${name}.js`, import.meta.url);
 
@@ -33,17 +37,19 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.onBought = (n) => telemetry.flow('looks', n, false);
   accounts.onDeleted = (id) => telemetry.forgetWho(id);
   accounts.claims.startOver();
-  const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(createHandler(config, accounts, rooms, now));
+  const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now));
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
     forgetTelemetry: () => telemetry.forget(new Date(now() - config.telemetryDays * DAY).toISOString().slice(0, 10)), file: join(config.dataDir, 'bitlets.sqlite'), emptier: script('storage/empty-wal'),
   });
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false, closeTimeout: CLOSE_MS } as ServerOptions);
 
   http.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
-    if (!/^\/ws(\?|$)/.test(req.url ?? '') || !sameOrigin(req, config.trustProxy)) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
-    sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, addressOf(req, config.trustProxy), accounts.session(sessionOf(req))));
+    // Closed on both sides: one that only we have closed stays open for as long as the other end likes, and nobody counts them.
+    if (!/^\/ws(\?|$)/.test(req.url ?? '') || !sameOrigin(req, config.trustProxy)) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n', () => socket.destroy()); return; }
+    // As in http.ts, an error here would end every match.
+    try { const session = accounts.session(sessionOf(req, config.trustProxy)); sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, addressOf(req, config.trustProxy), session)); } catch (e) { console.error('A connection to a match failed:', e); socket.destroy(); }
   });
   await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });
   retention.start();

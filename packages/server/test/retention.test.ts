@@ -18,6 +18,7 @@ import { Retention, type Surroundings } from '../src/storage/retention.ts';
 import { stepAt, totp } from '../src/storage/totp.ts';
 import { Vault } from '../src/storage/vault.ts';
 import { BEFORE_SHOP } from './before-shop.ts';
+import { BEFORE_NAMES } from './before-names.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 1440 * MINUTE, PASSWORD = 'correct horse', browser = { device: null, session: null };
@@ -75,7 +76,7 @@ const spend = (ms = 4) => { for (const end = performance.now() + ms; performance
 /* ---------- Accounts nobody uses ---------- */
 test('an account goes after two years without use, with everything about it and its names', async () => {
   const a = await signUp('forgotten'), old = a.name; server.accounts.refund(a.id, 5_000_000); await protect(a);
-  outside(dir, (db) => { db.prepare('INSERT INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO challenges VALUES (?, ?, ?, ?, NULL)').run(a.id, 'w_kills', time + 9999 * DAY, 1); });
+  outside(dir, (db) => { db.prepare('INSERT INTO reserved_names (name, name_key, account, until) VALUES (?1, ?1, ?2, ?3)').run('before_that', a.id, time + 9999 * DAY); db.prepare('INSERT INTO challenges VALUES (?, ?, ?, ?, NULL)').run(a.id, 'w_kills', time + 9999 * DAY, 1); });
   const ranking = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await ranking()).includes(old));
   time += 730 * DAY - 1; await daily(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
   time += 1; await daily(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
@@ -240,7 +241,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec(BEFORE_NAMES); db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

@@ -36,7 +36,7 @@ ${f.changed ? '<p>This server uses a changed version of the game. If it keeps an
 <h2>Who else sees it</h2>
 <p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
 <h2>What stays in your browser</h2>
-<p>If you sign in, the cookie <code>bitlets_session</code> keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. When you play or change something in the menu, <code>bitlets</code> keeps your options, the explanations you have seen, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
+<p>If you sign in, the cookie <code>bitlets_session</code>, or <code>__Host-bitlets_session</code> with HTTPS, keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. When you play or change something in the menu, <code>bitlets</code> keeps your options, the explanations you have seen, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
 <p><b>You can object</b> at any time to what we do for a legitimate interest, for reasons of your own situation. ${f.contact ? `Write to ${f.contact}.` : 'Except for the ranking, that takes a contact, and this server gives none.'}</p>
 ${rows([

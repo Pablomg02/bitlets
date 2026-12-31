@@ -80,7 +80,7 @@ test('whoever lost the name gets in with it, reads why and chooses another witho
   // Weeks later, somewhere else and with the only name they know.
   ahead = 300 * DAY; assert.equal((await signIn('Palabrota2', 'not this one')).body.error, 'wrong'); const back = await signIn('palabrota2'); assert.equal(back.status, 200); const { profile } = back.body;
   assert.equal(profile.name, 'Neutro'); assert.ok(Math.abs(profile.nameRemoved - Date.now()) < 60_000); assert.equal((await works('find', ['Palabrota2'])).says.includes('It has another name now: Neutro'), true);
-  assert.equal((await rename(back.cookie, 'PALABROTA2')).body.error, 'name_removed'); assert.equal((await call('POST', '/api/signup', { name: 'Palabrota2', password: PASSWORD })).body.error, 'name_taken'); assert.equal((await me(back.cookie)).name, 'Neutro');
+  assert.equal((await rename(back.cookie, 'PALABROTA2')).body.error, 'name_removed'); assert.equal((await rename(back.cookie, 'Palabr0ta2')).body.error, 'name_removed', 'nor one that looks the same'); assert.equal((await call('POST', '/api/signup', { name: 'Palabrota2', password: PASSWORD })).body.error, 'name_taken'); assert.equal((await me(back.cookie)).name, 'Neutro');
   const third = await rename(back.cookie, 'Correlimos'); assert.equal(third.status, 200); assert.equal(third.body.profile.nameRemoved, null); assert.ok(third.body.profile.nameChange > Date.now() + ahead);
   ahead += 30 * DAY - 60_000; assert.equal((await signIn('Palabrota2')).status, 200, 'a month more, as with any other name'); ahead += 120_000; assert.equal((await signIn('Palabrota2')).body.error, 'wrong'); assert.ok(!server.accounts.exists('Palabrota2')); ahead = 0;
 });

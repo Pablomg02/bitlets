@@ -10,6 +10,7 @@ import { readConfig } from '../../packages/server/src/config.ts';
 import { Accounts } from '../../packages/server/src/storage/accounts.ts';
 import { openDatabase } from '../../packages/server/src/storage/database.ts';
 import { BEFORE_SHOP } from '../../packages/server/test/before-shop.ts';
+import { BEFORE_NAMES } from '../../packages/server/test/before-names.ts';
 import { QuickPasswords } from '../../packages/server/test/quick-passwords.ts';
 
 const folder = (t: TestContext) => { const dir = mkdtempSync(join(tmpdir(), 'bitlets-backup-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
@@ -137,6 +138,6 @@ test('without the database from before, a newer copy tells who left', async (t) 
 
 test('a copy from before there was a list still goes through it', async (t) => {
   const s = await server(t, 'Ada', 'Leo'), before = folder(t), copy = run('backup.ts', s.dir).out; writeFileSync(join(before, 'bitlets.sqlite'), copy);
-  const old = new DatabaseSync(join(before, 'bitlets.sqlite')); old.exec(BEFORE_SHOP); old.exec('DROP TABLE suggestions; ALTER TABLE stored DROP COLUMN until; DROP INDEX stored_amounts; ALTER TABLE stored DROP COLUMN amount; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; DROP TABLE deleted_accounts; ALTER TABLE retention_job DROP COLUMN copied; PRAGMA user_version = 6'); old.close();
+  const old = new DatabaseSync(join(before, 'bitlets.sqlite')); old.exec(BEFORE_NAMES); old.exec(BEFORE_SHOP); old.exec('DROP TABLE suggestions; ALTER TABLE stored DROP COLUMN until; DROP INDEX stored_amounts; ALTER TABLE stored DROP COLUMN amount; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; DROP TABLE deleted_accounts; ALTER TABLE retention_job DROP COLUMN copied; PRAGMA user_version = 6'); old.close();
   await s.erase('Leo'); s.db.close(); restore(s.dir, readFileSync(join(before, 'bitlets.sqlite'))); assert.deepEqual(names(s.dir), ['Ada']);
 });

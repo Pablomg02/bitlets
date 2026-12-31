@@ -115,8 +115,8 @@ function start() {
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
-      const back = !!match; isPrivate = m.private; menu.taken(isPrivate);
-      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
+      const back = !!match, together = !!match?.friends.length; isPrivate = m.private; menu.taken(isPrivate);
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
     }
     if (m.t === 's') {
       match?.receive(m, performance.now() / 1000);

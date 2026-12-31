@@ -60,6 +60,8 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
 - **Create match** opens a private room with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
 - Empty rooms close after a minute. One address may have two private rooms open at once.
+- Nobody chooses a public room by its code. Whoever comes back too late to one goes to the fullest, like everybody else.
+- [Security](security.md) has all the limits, and what a changed client can and cannot do.
 
 ### Friends
 
@@ -169,15 +171,16 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - A name and a password. There is no email: signing up hands out a recovery code, shown once.
 - Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
   recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time (one on
-  small machines) and 40 can wait, 4 of them from the same address; beyond that the answer is `slow_down`. Recovery codes have a
-  queue of their own, because a wrong one takes four checks. A flood leaves the matches their core, and one address cannot hold up the
-  others. Some dozens of addresses at once can still keep people from recovering an account, and a few hundred from signing in, while
-  it lasts.
+  small machines) and 40 can wait, 4 of them from the same address. Whoever has asked for least lately goes first, and when there is no
+  room whoever has asked for most gets a `slow_down`. Recovery codes have a queue of their own, because a wrong one takes four checks. A flood
+  leaves the matches their core, and has to bring new addresses all the time to keep people out.
 - A wrong name takes as long as a wrong password. The exception is accounts from the first version until they sign in again: their
   hash takes a third of the time. It only tells that the name exists, which signing up tells anyway.
 - Wrong passwords are limited per address and name, so nobody can lock another player out by failing on purpose.
 - The database knows when each account was last used: signing in, playing or coming back with an open session (`accounts.used`).
 - A name can change every 30 days. The old one stays reserved for as long, also against guests.
+- Names that look the same share a key (`src/storage/names.ts`), and only one account can have it: capitals and accents, letters of other alphabets, and i, l and 1. New names cannot have invisible letters, nor mix
+  Latin ones with those of an alphabet that has the same shapes. When the server starts it works out the keys again, so more letters can be added.
 - The host can take a name away. Its owner does not know the new one, so the old one still lets them in, with their password. They read it in the
   menu and in **Account**, and can choose another at once, but not that one. It stays reserved until 30 days after they have read it, and
   recovering the account does not bring it back.
@@ -211,7 +214,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 
 ### Sessions
 
-- The session is an HTTP-only cookie that ends with the browser, unless the player ticks "Keep me signed in": then it lasts 60 days. The
+- The session is an HTTP-only cookie, tied to the host behind HTTPS (`__Host-`), that ends with the browser, unless the player ticks "Keep me signed in": then it lasts 60 days. The
   box starts empty when signing in, signing up and recovering. With two-step verification it is next to the password, and the ticket
   remembers the answer.
 - The server never hears that a browser was closed, and some bring these cookies back when they open again. So a session nobody asked to

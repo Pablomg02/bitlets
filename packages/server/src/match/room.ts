@@ -20,6 +20,8 @@ const SPECTATE_SECONDS = 90;
 const MAX_BACKLOG = 8 * 1024;
 /** What a browser closes with when it leaves the page. */
 const GOING_AWAY = 1001;
+/** With this much, nobody is reading at the other end, and the answers to what they ask for would pile up here. They have the usual time to come back. */
+const DEAF_BACKLOG = 64 * 1024;
 /** Looking the same way, without moving or firing. */
 const still = ([, , a]: InputTick): InputTick => [0, 0, a, 0];
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
@@ -68,6 +70,8 @@ export interface RoomHost {
   finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary' | 'lent'>;
   /** Somebody who came with an invitation is no longer in the match. */
   left?(player: Player): void;
+  /** The invitation of somebody who comes back to their bit after giving up their place, if there is still one. */
+  back?(player: Player): string | null;
 }
 
 export class Room {
@@ -109,7 +113,7 @@ export class Room {
   private playerOf(b: Bit) { if (b.bot) return null; for (const p of this.players) if (p.bit === b) return p; return null; }
   /** Tells the friends of a player what has happened to them. */
   private tell(p: Player, code: NoticeCode) { if (p.bit.crew) for (const o of this.players) if (o !== p && o.bit.crew === p.bit.crew) this.send(o, { t: 'notice', code, p: { name: p.bit.name } }); }
-  send(p: Player, m: ServerMessage) { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(m)); }
+  send(p: Player, m: ServerMessage) { if (p.ws?.readyState !== 1) return; if (p.ws.bufferedAmount > DEAF_BACKLOG) p.ws.terminate(); else p.ws.send(JSON.stringify(m)); }
 
   /* ---------- Players ---------- */
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: SpawnOptions): Player {
@@ -128,6 +132,8 @@ export class Room {
   attach(p: Player, ws: WebSocket, token: string | null) {
     if (p.ws && p.ws !== ws) { this.send(p, { t: 'error', code: 'elsewhere' }); p.ws.close(4001); }
     Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, last: still(p.last), heard: this.ticks, deaf: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: token });
+    // It left the page and its place went to whoever came next: there is one for it or it is not in the team any more.
+    if (!p.friends && p.bit.crew) { p.friends = this.host.back?.(p) ?? null; if (!p.friends) { this.tell(p, 'friend_left'); p.bit.crew = 0; } }
     this.welcome(p);
   }
   /** What its account has less of now. In a private match it is a copy. */

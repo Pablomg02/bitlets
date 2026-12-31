@@ -11,6 +11,7 @@ import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
 import { openDatabase } from '../src/storage/database.ts';
 import { BEFORE_SHOP } from './before-shop.ts';
+import { BEFORE_NAMES } from './before-names.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-supplies-')), sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -192,7 +193,7 @@ test('it is in the download, survives starting over and goes with the account', 
 
 test('a database from version 10 keeps everything, and the new one refuses impossible amounts', () => {
   const at = join(dir, 'old'); mkdirSync(at); openDatabase(at).close(); const old = new DatabaseSync(join(at, 'bitlets.sqlite'));
-  old.exec(BEFORE_SHOP); old.exec(`DROP INDEX stored_amounts; ALTER TABLE stored DROP COLUMN amount; PRAGMA user_version = 10;
+  old.exec(BEFORE_NAMES); old.exec(BEFORE_SHOP); old.exec(`DROP INDEX stored_amounts; ALTER TABLE stored DROP COLUMN amount; PRAGMA user_version = 10;
     INSERT INTO accounts (id, name, password, recovery, created, tokens, look, last_match) VALUES (1, 'Veteran', 'x', 'x', 1, 640, '{}', 1), (2, 'Other', 'x', 'x', 1, 5, '{}', 1);
     INSERT INTO stored (id, account, kind, item, skin, since, until) VALUES (4, 1, 'weapon', 'raygun', 'mint', 5, 0), (5, 1, 'weapon', 'raygun', 'mint', 6, 0), (7, 1, 'ability', 'blades', 'stock', 7, 9000000000000), (9, 2, 'ability', 'helper', 'stock', 8, 0)`);
   const rows = (db: DatabaseSync) => (db.prepare('SELECT id, account, kind, item, skin, since, until FROM stored ORDER BY id').all() as object[]).map((r) => ({ ...r })), before = rows(old); assert.equal(before.length, 4); old.close();

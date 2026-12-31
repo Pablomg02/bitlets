@@ -13,6 +13,7 @@ players ──443──> proxy (Caddy) ──> game ──> volume bitlets-data
 - [Day to day](#day-to-day)
 - [Look after the accounts](#look-after-the-accounts)
 - [Read what players suggest](#read-what-players-suggest)
+- [What protects it, and what is up to you](security.md)
 - [Update](#update)
 - [Back up](#back-up) and [restore](#restore)
 - [Use another proxy](#use-another-proxy)
@@ -314,8 +315,9 @@ Your proxy has to send everything to `http://127.0.0.1:8080` and:
 - Forward WebSockets, which the game uses at `/ws`.
 - Keep the `Host` header, or put the original in `X-Forwarded-Host`. Otherwise the server takes players for another website and
   refuses them.
-- Set `X-Forwarded-Proto`, and add the address of the player at the end of `X-Forwarded-For`. Without the address, all players look
-  like one, and the thirteenth is refused.
+- Set `X-Forwarded-Proto`, which the protection of the [cookie](security.md#what-you-have-to-do) depends on, and add the address of the player at the end of `X-Forwarded-For`. Without the
+  address, all players look like one, and the thirteenth is refused.
+- Give up connections that ask for nothing, as the `timeouts` of our `Caddyfile` do.
 
 The game believes those headers because `bitlets.container` says `TRUST_PROXY=true`. If you ever publish it without a proxy, set it to
 `false`.

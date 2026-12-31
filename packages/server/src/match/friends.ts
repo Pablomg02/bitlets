@@ -40,6 +40,11 @@ export class Friends {
     if (!this.members(team).length) { if (team.room !== room) { team.room = room; team.crew = room.sim.id(); } team.keeps = this.now() + KEEP_MS; }
     team.seen = this.now(); return team.crew;
   }
+  /** The code of the team that a bit is still in, if it has a place for its player. */
+  back({ bit }: Player): string | null {
+    for (const team of this.teams.values()) if (team.crew === bit.crew && team.room?.sim.bits.includes(bit)) return this.members(team).length < FRIENDS.most ? team.code : null;
+    return null;
+  }
   left(code: string | null) { const team = code && this.teams.get(code); if (team) { team.seen = this.now(); team.keeps = team.seen + KEEP_MS; } }
 
   /** Places of a match kept for friends of those who are in it, without counting those of one team. Never more than a part of it, nor for two teams of the same address. */

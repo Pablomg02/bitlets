@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { createApi } from './api/api.ts';
-import { SECURITY, json, ownAddress } from './api/request.ts';
+import { json, ownAddress, protect } from './api/request.ts';
 import type { Config } from './config.ts';
 import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
@@ -32,14 +32,14 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
   function file(req: IncomingMessage, res: ServerResponse, path: string) {
     const root = normalize(config.clientDir);
     let full = normalize(join(root, path === '/' ? 'index.html' : path));
-    if (!full.startsWith(root + sep)) { res.writeHead(404, SECURITY).end(); return; }
+    if (!full.startsWith(root + sep)) { res.writeHead(404).end(); return; }
     // Links to private rooms (/r/CODE), to play with friends (/f/CODE) and to the form for suggestions open the same page.
     if (/^\/([rf]\/\w+|suggest)$/.test(path)) full = join(root, 'index.html');
-    if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }).end('Not found'); return; }
+    if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); return; }
     if (full === join(root, 'index.html')) {
       // Whoever shows a preview of a link needs the whole address of the picture. It goes without compressing: it is a couple of kilobytes, and different for each address.
       const page = readFileSync(full, 'utf8'), address = page.includes(PICTURE) ? ownAddress(req, config.trustProxy) : null;
-      if (address) { res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache', ...SECURITY }).end(req.method === 'HEAD' ? undefined : page.replace(PICTURE, `property="og:image" content="${address}/`)); return; }
+      if (address) { res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache' }).end(req.method === 'HEAD' ? undefined : page.replace(PICTURE, `property="og:image" content="${address}/`)); return; }
     }
     const copies = COPIES.filter(([, end]) => existsSync(full + end)), copy = copies.find(([encoding]) => takes(String(req.headers['accept-encoding'] ?? ''), encoding));
     // Only names with a hash can be kept: under any other, the next version of the game is different. There is no ETag on purpose. It would save half a
@@ -47,20 +47,23 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
     const hashed = path.startsWith('/assets/');
     res.writeHead(200, {
       'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream', 'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
-      ...(copies.length ? { Vary: 'Accept-Encoding' } : {}), ...(copy ? { 'Content-Encoding': copy[0] } : {}), ...SECURITY,
+      ...(copies.length ? { Vary: 'Accept-Encoding' } : {}), ...(copy ? { 'Content-Encoding': copy[0] } : {}),
     });
     if (req.method === 'HEAD') { res.end(); return; }
     // `pipeline` also closes the file when the browser goes away halfway.
     pipeline(createReadStream(copy ? full + copy[1] : full), res, () => {});
   }
 
-  return (req: IncomingMessage, res: ServerResponse) => {
+  function answer(req: IncomingMessage, res: ServerResponse) {
+    protect(req, res, config.trustProxy);
     let path: string; try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
     if (path === '/healthz') { json(res, 200, { ok: true, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
     if (path.startsWith('/api/')) { void api(req, res, path); return; }
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY).end(); return; }
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);
-    if (page) { res.writeHead(page.status, { ...page.headers, ...SECURITY }).end(page.body); return; }
+    if (page) { res.writeHead(page.status, page.headers).end(page.body); return; }
     file(req, res, path);
-  };
+  }
+  // Out here nobody else would catch an error, and it would end every match. A disk can fail while it is being read.
+  return (req: IncomingMessage, res: ServerResponse) => { try { answer(req, res); } catch (e) { console.error('A request failed:', e); if (!res.headersSent) res.writeHead(500); res.end(); } };
 }
