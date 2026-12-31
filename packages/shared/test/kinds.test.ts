@@ -75,6 +75,9 @@ test('a miner calls the small bugs around when it is attacked, unless it cannot 
 test('the hook and the cold work on them, and a helper leaves the miner alone', () => {
   for (const type of ['shell', 'worm', 'miner'] as const) { const { sim, bug, me } = meet([type], 250); me.abilities = ['hook', 'dash']; bug.hp = 500; sim.ability(me, 0); const from = bug.x; run(sim, 0.4); assert.ok(bug.x - from > 100, `${type} is dragged`); }
   { const turned = (frost: number) => { const { sim, bug, me } = meet(['shell'], -150); bug.frost = frost; bug.target = me; bug.chase = 9; bug.a = 0.1; run(sim, 0.5); return Math.abs(bug.a - 0.1); }; assert.ok(turned(5) < turned(0) * 0.7, 'the cold also slows it when it turns'); }
+  // The laser burns the armour in front and the skin behind, and the cold of the freezer slows down like the other one.
+  { const shot = (side: number, id: 'laser' | 'freezer') => { const { sim, bug, me } = meet(['shell'], 150 * side); bug.worn = { id: 'medium', points: 50 }; me.weapon = { id, skin: 'stock' }; me.a = side > 0 ? Math.PI : 0; me.firing = true; run(sim, 0.6, () => { bug.a = 0; bug.target = null; bug.wait = 9; me.a = Math.atan2(bug.y - me.y, bug.x - me.x); }); return [bug.worn.points < 50, bug.hp < BUGS.shell.hp, bug.frost > 0]; };
+    assert.deepEqual([shot(1, 'laser'), shot(-1, 'laser'), shot(1, 'freezer')], [[true, false, false], [false, true, false], [true, false, true]]); }
   const { sim, bug, me } = meet(['miner'], 150); me.abilities = ['dash', 'helper']; sim.ability(me, 1); run(sim, 3); assert.equal(bug.hp, BUGS.miner.hp);
 });
 

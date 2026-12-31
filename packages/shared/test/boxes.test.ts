@@ -9,6 +9,8 @@ function meet(seed = 5) {
   const box = sim.boxes[0]!, put = (name: string, dx: number) => { const b = sim.spawn({ name }); Object.assign(b, { x: box.x + dx, y: box.y + 10, shield: 0, a: 0 }); return b; };
   return { sim, box, me: put('me', 10), other: put('other', -35), notices };
 }
+/** Whoever is opening something walks away. */
+const stopAll = (sim: Sim) => { for (const b of sim.bits) if (b.opening) { b.mx = 1; sim.step(DT); b.mx = 0; } };
 const see = (sim: Sim, b: Bit) => new Lens(sim).snapshot(b, b, 1, 0, new Set(), false);
 
 test('there are boxes next to houses, in ruins and in farms, where one can stand', () => {
@@ -29,6 +31,7 @@ test('what stops it: walking, being hit, shooting, dashing, uploading and being 
   ];
   for (const [what, code, act] of stops) { const { sim, box, me, other, notices } = meet(); sim.use(me); run(sim, 1); act(sim, me, other); run(sim, 0.1); assert.equal(me.opening, null, what); assert.equal(box.by, null, what); assert.equal(box.done, 0, 'it starts again from nothing'); assert.deepEqual(notices.filter((n) => n.startsWith('open')), code ? [code] : [], what); if (what !== 'being deleted') assert.equal(sim.hint(other)?.k, 'open', what); }
   const { sim, me, other } = meet(); me.shield = 9; sim.use(me); sim.hurt(me, 10, other); assert.ok(me.opening, 'a shield keeps it going'); sim.toggleUpload(other); assert.equal(sim.hint(other), null, 'nobody opens anything while uploading');
+  sim.toggleUpload(other); stopAll(sim); assert.equal(sim.hint(other)?.k, 'open'); other.frozen = 1; assert.equal(sim.hint(other), null, 'nor frozen');
 });
 
 test('who opens it from inside smoke or cloaked is heard, and never named', () => {
@@ -45,7 +48,7 @@ test('an opened one goes, and the next is somewhere else and never close to anyb
 });
 
 test('only what machines sell is inside, and the cheaper the likelier', () => {
-  const rng = new Rng(4), seen: Record<string, number> = {}; for (let i = 0; i < 6000; i++) { const id = gunInside(rng); assert.ok(isSold(id), id); seen[id] = (seen[id] ?? 0) + 1; } assert.ok(seen.smg! > seen.shotgun! && seen.shotgun! > seen.rifle! && seen.rifle! > seen.raygun!); assert.ok(!seen.sniper);
+  const rng = new Rng(4), seen: Record<string, number> = {}; for (let i = 0; i < 6000; i++) { const id = gunInside(rng); assert.ok(isSold(id), id); seen[id] = (seen[id] ?? 0) + 1; } assert.ok(seen.smg! > seen.shotgun! && seen.shotgun! > seen.rifle! && seen.rifle! > seen.raygun!); for (const id of ['sniper', 'freezer', 'laser']) assert.ok(!seen[id], id);
   let guns = 0, opened = 0; for (let seed = 1; seed <= 60; seed++) { const { sim, box, me } = meet(seed); sim.use(me); run(sim, BOXES.seconds + 0.05); assert.ok(box.open); opened++; for (const l of sim.loot) { if (l.kind === 'weapon') { guns++; assert.ok(isSold(l.weapon.id)); } if (l.kind === 'armor') assert.equal(l.armor, 'light'); } } assert.ok(guns < opened * 0.25, `${guns} of ${opened}`);
 });
 
