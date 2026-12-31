@@ -66,7 +66,7 @@ export const es: Texts = {
 
   cancelUpload: 'Cancelar (T)', upload: 'Subir a la nube (T)', menuKey: 'Menú (Esc)', leaveTitle: '¿Salir de la partida?', leaveText: 'Pierdes lo que llevas encima: {n} tokens. Para conservarlos, súbelos antes a la nube.', leaveDo: 'Salir', stay: 'Seguir jugando',
   dismount: 'Bajarte', pactWith: 'Pactar con {name}', acceptPact: 'Unirte a {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', vest: 'chaleco', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
-  moveKeys: 'Moverte', aimKeys: 'Apuntar y disparar', abilityKeys: 'Habilidades', useKey: 'Coger, montar, comprar, pactar', reloadKey: 'Recargar', swapKey: 'Cambiar de arma', reloading: 'Recargando', otherWeapon: 'Cambiar a {weapon}', patchKeys: 'Usar parches', uploadKey: 'Subir a la nube lo que llevas', mouse: 'Ratón',
+  moveKeys: 'Moverte', aimKeys: 'Apuntar y disparar', abilityKeys: 'Habilidades', useKey: 'Coger, montar, comprar, pactar', reloadKey: 'Recargar', swapKey: 'Cambiar de arma', reloading: 'Recargando', otherWeapon: 'Cambiar a {weapon}', patchKeys: 'Usar parches', uploadKey: 'Subir a la nube lo que llevas', mapKey: 'Ver el mapa', mouse: 'Ratón',
 
   deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso', trojan: 'Te ha borrado un troyano', sniffer: 'Te ha borrado un sniffer' }, deletedPlain: 'Te han borrado', deletedByVest: 'Tu chaleco ha explotado', lostVest: 'Has traicionado a tu jefe. La explosión ha destruido todo lo que llevabas.',
   lostNothing: 'Apenas llevabas tokens, así que poco has perdido.', lostSome: 'Llevabas {n} tokens. La mitad ha caído al suelo y la otra mitad ha desaparecido.', again: 'Reiniciar', toMenu: 'Ir al menú',
@@ -114,7 +114,8 @@ export const es: Texts = {
   },
   challenge: { 'shape:toast': 'Que te borren {n} veces', 'shape:mushroom': 'Borra {n} fugas', 'shape:star': 'Sube {n} tokens de una vez', 'shape:onigiri': 'Juega {n} horas', 'eyes:visor': 'Borra {n} daemons', 'hat:cowboy': 'Recorre {n} km sobre ruedas', 'hat:pirate': 'Borra {n} bits', 'hat:duck': 'Borra a El Ganso', 'hat:chef': 'Haz {n} pactos', 'weapon:katana': 'Borra {n} bits con el cuchillo en la mano' },
   trying: 'Solo te lo estás probando', locked: 'bloqueado', unlockedNow: 'Has desbloqueado',
-  machine: { patches: 'Parches', hardware: 'Hardware' },
+  machine: { patches: 'Parches', hardware: 'Hardware' }, machineSells: { patches: 'vida y mejoras', hardware: 'armas, balas y chalecos' },
+  openMap: 'Abrir el mapa (M)', closeMap: 'Cerrar el mapa', mapMe: 'Tú', mapAlly: 'Aliados cercanos', mapFirst: 'Va en cabeza',
   vehicle: { scooter: 'Patinete', moto: 'Moto' },
   bug: { leak: 'una fuga', daemon: 'un daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'un troyano', sniffer: 'un sniffer' },
   zone: { forest: 'Bosque Aleatorio', autumn: 'Árboles de Decisión', farm: 'Granja de Servidores', lakes: 'Lagos de Datos', ruins: 'Código Heredado', firewall: 'El Cortafuegos', node: 'Nodo', motherboard: 'Placa Base', power: 'Fuente de Alimentación', sea: 'El Mar' },

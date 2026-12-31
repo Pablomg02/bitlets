@@ -39,7 +39,7 @@ ${p.keys()}
 <h2>What you see while playing</h2>
 ${p.tour('hud-en', 'Game screen during a match', [
   { x: 15.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted.' },
-  { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Below are the bits carrying the most tokens right now.` },
+  { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below are the bits carrying the most tokens right now.` },
   { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. The bar above is its health, and the crown goes to whoever is in the lead.' },
   { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
   { x: 28.5, y: 91, title: 'Weapon and health', text: `You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },

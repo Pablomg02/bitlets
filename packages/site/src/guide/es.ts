@@ -39,7 +39,7 @@ ${p.keys()}
 <h2>Lo que ves al jugar</h2>
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 15.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran.' },
-  { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Debajo salen los bits que más tokens llevan ahora mismo.` },
+  { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo salen los bits que más tokens llevan ahora mismo.` },
   { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
   { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
   { x: 28.5, y: 91, title: 'Vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },

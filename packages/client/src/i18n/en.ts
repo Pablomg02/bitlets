@@ -65,7 +65,7 @@ export const en = {
 
   cancelUpload: 'Cancel (T)', upload: 'Upload (T)', menuKey: 'Menu (Esc)', leaveTitle: 'Leave the match?', leaveText: 'You lose what you carry: {n} tokens. To keep them, upload first.', leaveDo: 'Leave', stay: 'Stay',
   dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', vest: 'vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
-  moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', reloadKey: 'Reload', swapKey: 'Change weapon', reloading: 'Reloading', otherWeapon: 'Change to {weapon}', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mouse: 'Mouse',
+  moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', reloadKey: 'Reload', swapKey: 'Change weapon', reloading: 'Reloading', otherWeapon: 'Change to {weapon}', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mapKey: 'See the map', mouse: 'Mouse',
 
   deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you', trojan: 'A Trojan deleted you', sniffer: 'A Sniffer deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',
   lostNothing: 'You carried next to nothing, so not much is lost.', lostSome: 'You carried {n} tokens. Half dropped and the other half is gone.', again: 'Reboot', toMenu: 'Back to menu',
@@ -113,7 +113,8 @@ export const en = {
   },
   challenge: { 'shape:toast': 'Get deleted {n} times', 'shape:mushroom': 'Delete {n} leaks', 'shape:star': 'Upload {n} tokens in one go', 'shape:onigiri': 'Play for {n} hours', 'eyes:visor': 'Delete {n} daemons', 'hat:cowboy': 'Ride {n} km', 'hat:pirate': 'Delete {n} bits', 'hat:duck': 'Delete The Goose', 'hat:chef': 'Make {n} pacts', 'weapon:katana': 'Delete {n} bits with the knife in hand' },
   trying: 'You are only trying it on', locked: 'locked', unlockedNow: 'Unlocked',
-  machine: { patches: 'Patches', hardware: 'Hardware' },
+  machine: { patches: 'Patches', hardware: 'Hardware' }, machineSells: { patches: 'health and boosts', hardware: 'weapons, bullets and vests' },
+  openMap: 'Open the map (M)', closeMap: 'Close the map', mapMe: 'You', mapAlly: 'Allies nearby', mapFirst: 'In the lead',
   vehicle: { scooter: 'Scooter', moto: 'Motorbike' },
   bug: { leak: 'a leak', daemon: 'a daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'a Trojan', sniffer: 'a Sniffer' },
   zone: { forest: 'Random Forest', autumn: 'Decision Trees', farm: 'Server Farm', lakes: 'Data Lakes', ruins: 'Legacy Code', firewall: 'The Firewall', node: 'Node', motherboard: 'Motherboard', power: 'Power Supply', sea: 'The Sea' },

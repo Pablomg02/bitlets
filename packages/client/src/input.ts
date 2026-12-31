@@ -2,7 +2,7 @@ import { PRESS } from '@bitlets/shared';
 import type { Controls } from './net/match.ts';
 
 const MOVES: Record<string, 'up' | 'down' | 'left' | 'right' | 'fire'> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'fire' };
-export type Action = { k: 'use' } | { k: 'upload' } | { k: 'menu' } | { k: 'slot'; i: number };
+export type Action = { k: 'use' } | { k: 'upload' } | { k: 'menu' } | { k: 'map' } | { k: 'slot'; i: number };
 
 /** Keyboard and mouse. Keys are read by position, so WASD works on every layout. */
 export class Input {
@@ -20,7 +20,7 @@ export class Input {
       const move = MOVES[e.code]; if (move) { this.held.add(move); e.preventDefault(); }
       if (e.repeat) return;
       const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
-      if (e.code === 'KeyQ') this.press(0); else if (e.code === 'KeyE') this.press(1); else if (e.code === 'KeyR') this.reload(); else if (e.code === 'KeyX') this.swap(); else if (e.code === 'KeyF') act({ k: 'use' }); else if (e.code === 'KeyT') act({ k: 'upload' }); else if (e.code === 'Escape') act({ k: 'menu' }); else if (digit) act({ k: 'slot', i: Number(digit[1]) - 1 });
+      if (e.code === 'KeyQ') this.press(0); else if (e.code === 'KeyE') this.press(1); else if (e.code === 'KeyR') this.reload(); else if (e.code === 'KeyX') this.swap(); else if (e.code === 'KeyF') act({ k: 'use' }); else if (e.code === 'KeyT') act({ k: 'upload' }); else if (e.code === 'KeyM') act({ k: 'map' }); else if (e.code === 'Escape') act({ k: 'menu' }); else if (digit) act({ k: 'slot', i: Number(digit[1]) - 1 });
     });
     addEventListener('keyup', (e) => { const move = MOVES[e.code]; if (move) this.held.delete(move); });
     addEventListener('blur', () => this.release());

@@ -140,7 +140,7 @@ export class Menu {
     if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': x.close }, '✕'), ...this[this.sheet]());
     this.help.replaceChildren(...this.keys());
   }
-  private keys() { const x = t(); return ([['WASD', x.moveKeys], [x.mouse, x.aimKeys], ['Q  E', x.abilityKeys], ['F', x.useKey], ['R', x.reloadKey], ['X', x.swapKey], ['1  2  3', x.patchKeys], ['T', x.uploadKey]] as const).map(([k, v]) => h('div', null, h('b', null, k), h('span', null, v))); }
+  private keys() { const x = t(); return ([['WASD', x.moveKeys], [x.mouse, x.aimKeys], ['Q  E', x.abilityKeys], ['F', x.useKey], ['R', x.reloadKey], ['X', x.swapKey], ['1  2  3', x.patchKeys], ['T', x.uploadKey], ['M', x.mapKey]] as const).map(([k, v]) => h('div', null, h('b', null, k), h('span', null, v))); }
 
   /* ---------- Left panel ---------- */
   private renderStart() {
