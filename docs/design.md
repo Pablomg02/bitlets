@@ -30,8 +30,8 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 ## A match
 
 1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
-2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield.
-3. **Hunt bugs** for tokens and the odd ability. The further inland, the better they pay and the harder they are.
+2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
+3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
 5. **Meet other bits.** Fight, run, or offer a pact.
 6. **Upload.** Stand still for 8 seconds, plus 1 for every 100 tokens you carry. A beam gives you away. Moving or being hit cancels.
@@ -163,6 +163,42 @@ Bots aim worse with a pistol than people do, so compare the katana with the knif
 
 The basic weapon always stays with you. Besides it you can carry another one: bought, taken from the ground or stored. Taking a new one drops the one you had
 found before. Changing takes a moment, and both share the wait between shots, so it is never a way to shoot sooner.
+
+### The first weapon
+
+Whoever has only a basic weapon meets others who already carry something better, so everybody gets a first step. **Every five bugs that somebody with nothing but a basic weapon deletes in a life, the last one drops a machine
+pistol or a shotgun,** with a magazine to spare.
+
+- **It is lent.** It never goes to the inventory, nobody gets tokens for it, and it stays lent when somebody else takes it. Otherwise it would be made out of nothing, like [the Patch of the first bug](#bullets-consumables-and-armour).
+  The game says so when it is taken and after uploading. Buying the same one in a machine is the way to keep it.
+- **It comes again** after five more for whoever did not take it. A Trojan or a big bug lends nothing: it already drops its own.
+- **Bots follow the same rule.**
+
+With 40 bots, over 20 rooms of 14 minutes for each column, how many bugs it takes. The rows about lives are those that start with a basic weapon:
+
+| | Never | 3 bugs | 5 bugs | 8 bugs | Once they have been worth 40 tokens |
+|---|---|---|---|---|---|
+| Ends without having had another weapon | 47% | 5% | 10% | 19% | 23% |
+| Seconds until the first one | 88 | 13 | 24 | 38 | 35 |
+| Median life, in seconds | 133 | 144 | 142 | 133 | 140 |
+| Uploads | 11% | 11% | 12% | 11% | 12% |
+| Times that a bit is deleted per 10 min | 2.4 | 2.2 | 2.2 | 2.3 | 2.2 |
+| Machine pistols and shotguns bought in a match | 28 | 0 | 0 | 2 | 4 |
+| The dearer weapons bought in a match | 49 | 50 | 48 | 47 | 50 |
+
+- **Five is a step that one earns.** With three it is there before having looked around, and with eight one life out of five still ends without it.
+- **Arming everybody does not make it more violent.** Deletions go down a little.
+- **The basic weapons keep their place.** Those who start with a knife delete 2.6 times and are deleted 2.5 every 10 minutes, and with a pistol 1.7 and 2.1. Without the lent weapon it was 3.0 and 2.9, and 1.9 and 2.2.
+- **Nobody needs to buy the two cheap ones any more,** and bots do not. They buy as many of the dearer ones as before. Watch whether people buy them to keep them.
+- Bots delete five bugs much sooner than somebody who is learning: watch how long people take.
+
+**The truce.** For 10 s bots do not start a fight with whoever has just landed. It ends with the first shot at a bit, with anything else that hurts one, and when taking what somebody else had earned: what falls from their bugs, from
+whoever they delete or from their boxes. So it is no way of robbing them. Bugs know nothing about it, and people do as they like. Nobody is told how long is left.
+
+With bots it changes hardly anything, because everybody already lands far from the rest: about 4 out of 100 are gone after in those 10 s, too few to tell the difference. It is there for the unlucky ones.
+
+**What to go for next.** Under the tokens, one short line says it: the weapon and how many bugs are left, then the armour and what the cheapest costs, and then uploading. It goes while fighting with somebody close and during the
+explanation of what uploading is for, and it never comes back once the player has uploaded something: by then they know.
 
 ### Bullets
 
@@ -492,7 +528,7 @@ They follow the same rules as weapons, so the inventory is where the next match 
 | Selling them | Never | Half of what it is worth |
 
 - **What everybody gets is only for that match.** Of the bullets, only what goes over the ones that came with the first weapons is kept, also after shooting some. The Patch of the first
-  bug is not kept either. Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
+  bug is not kept either, nor [the weapon that bugs lend](#the-first-weapon). Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
   them into something to keep.
 - **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
 - **The menu remembers** which consumables and classes of bullets went the last time, and takes them again while there are any left. After being deleted, the final screen shows them
@@ -538,7 +574,7 @@ A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island
 | Of the way along the coast, with a bug in sight | 52% | 90% |
 | Tokens from bugs for each bit in 10 min: coast, inland and middle | 659, 455 and 741 | 862, 1,009 and 1,481 |
 
-- **It gives time to grow, not a weapon.** Lives last twice as long, but as many as before end with the basic weapon. That needs something else.
+- **It gives time to grow, not a weapon.** Lives last twice as long, but as many as before end with the basic weapon. That is what [the first weapon](#the-first-weapon) is for, which came later.
 - **Half of the stretches of coast without a bug in sight take under 2 s to walk,** and nine out of ten under 6 s. Before it was 5 and 17.
 - **More tokens go around,** about 70% more for each bit, because there are more bugs for the same people. Prices have not changed: watch whether things get too cheap.
 - **Bots go in as they grow:** 86% of the time of those with nothing goes on the coast. Those with a weapon and armour spend 54% inland and 26% in the middle.

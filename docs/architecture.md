@@ -176,7 +176,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   takes everything out. `welcome` and `resume` say what has left (`took`), because a page cannot know whether it went back to a life that had already started. A piece of armour is a row like those of weapons, and its `amount` is
   the points it has left.
 - What cannot be kept is counted in the bit (`packages/shared/src/sim/given.ts`): the bullets it started with, and the given ones it has picked up from others. The loot
-  on the ground says how much of it was given.
+  on the ground says how much of it was given. A weapon that a bug has lent says so itself (`given` in `Held`), wherever it goes: in the hands, on the back and on the ground.
 - Weekly and monthly challenges (`packages/shared/src/challenges.ts`) are drawn from the date alone, so there is nothing to schedule and the browser of a guest
   can show them too. `challenges` keeps how far each account is and what it won, until the week or the month ends.
 - A row of `stored` whose `until` has not come is protected: it stays there when the match starts and nothing comes back. After that it is a row like the rest,
