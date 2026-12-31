@@ -510,9 +510,10 @@ have no boxes: an icon and an outlined number.
 
 ## Sound
 
-The world looks kind and sounds like it is not. Dissonance, dark tones and materials nobody would make an instrument of: iron, bone and
-breath. The menu plays a cheerful tune on a music box that something got to: it sticks, goes sour and winds down. Matches play a chase in
-seven quavers, behind the fight. At Christmas both add chains, a church bell and a carol in a minor key.
+Atmospheric drum and bass: weightless on top, fast underneath. Wide chords, a clean electric piano and a deep bass, beautiful and a little cold.
+The menu is slow, and matches go twice as fast with the same harmony, behind the fight, so that the drums push and nothing nags. The effects are
+well-made equipment: a clean click, a tight body with weight under it and a short tail of air, and taps on glass for tokens and menus.
+It should sound neither like a party nor like Halloween: both have been tried. At Christmas there are sleigh bells, and both play a carol.
 
 ## Accounts and guests
 

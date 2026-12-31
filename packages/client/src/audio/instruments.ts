@@ -1,6 +1,7 @@
-/** The band: one short recording of each instrument every few notes, stretched to play the ones in between. */
-import type { Drum, Tuned } from './song.ts';
-import { BONE, IRON, type Partial, type Synth, TAU, decay, env, glide, note, ramp } from './synth.ts';
+/** The band: air, an electric piano made of sines, a lead with soft edges, a deep bass and one breakbeat kit, all in the same large room. */
+import { air, drive, fm, phaser, spread, tail, weight } from './parts.ts';
+import type { Drum, Tuned } from './score.ts';
+import { type Synth, TAU, decay, env, gate, glide, note, ramp } from './synth.ts';
 
 /** Enough for the drums. The rest say how much they need: most are so dull that more would only be time and memory. */
 const DRUM_RATE = 32000;
@@ -8,80 +9,118 @@ const EVERY = 4;
 type Buffer = Float32Array<ArrayBuffer>;
 /** Lowest and highest note, how loud it is and where it sits, from left to right. The held ones stop with their note; the others ring. */
 interface TunedVoice { rate: number; from: number; to: number; level: number; pan: number; held?: true; play: (s: Synth, f: number) => Buffer }
-interface DrumVoice { level: number; pan: number; takes?: number; play: (s: Synth) => Buffer }
+interface DrumVoice { level: number; pan: number; takes?: number; rate?: number; play: (s: Synth) => Buffer }
 
-/** A string that is not quite harmonic, and a second one next to it that has slipped out of tune. */
-const strings = (n: number, stiff: number, tau: number, sour: number): Partial[] => Array.from({ length: n }, (_, i) => i + 1).flatMap((k) => {
-  const ratio = k * Math.sqrt(1 + stiff * k * k), level = k ** -1.05, ring = tau * k ** -0.75;
-  return [[ratio, level, ring], [ratio * sour, level * 0.6, ring * 0.9]] as Partial[];
+/** Two of these on either side, with the notches of their phasers half a turn apart, are what makes mono recordings wide. */
+const pad = (pan: number, cents: number[], turn: number): TunedVoice => ({
+  rate: 16000, from: 50, to: 70, level: 0.15, pan, held: true,
+  play(s, f) {
+    const saws = spread(s, cents), o = s.sine(), breath = air(s), a = s.low(), b = s.low(), swirl = phaser();
+    return s.make(3.4, (t) => {
+      const turning = 0.5 - 0.5 * Math.cos(TAU * (t / 5.6 + turn));
+      return (swirl(b(a(saws(f), 750 + 1150 * turning, 0.8), 3000), 0.15 + 0.7 * turning) + 0.22 * o(f) + 0.5 * breath(f * 4, 9)) * Math.sin((Math.PI / 2) * ramp(t, 0, 0.55)) * decay(t, 9);
+    });
+  },
+});
+/**
+ * The hammer of an electric piano is a very high partial that is gone at once, and its body a sine that starts bright and calms down.
+ * The two carriers are three cents apart, so a held note turns slowly instead of standing still.
+ */
+const piano = (pan: number, level: number, bright: number, ring: number, wet: number, rate: number, from = 49): TunedVoice => ({
+  rate, from, to: 89, level, pan,
+  play(s, f) {
+    const top = Math.max(3, Math.min(14, Math.floor(6200 / f))), a = fm(s, 1), b = fm(s, 2), hammer = fm(s, top), tau = ring * (330 / f) ** 0.45;
+    return s.room(s.make(tau * 3.2, (t) => {
+      const shape = 0.35 * decay(t, 0.09) + 0.65 * decay(t, tau);
+      return ((a(f, bright * (0.9 * decay(t, 0.3) + 0.25)) + 0.55 * b(f * 1.0018, bright * 0.5 * decay(t, 0.18))) * shape + 0.24 * bright * hammer(f, 0.5) * decay(t, 0.035)) * Math.min(1, t * 450);
+    }), 14, 1.4, wet, 2600);
+  },
+});
+/** Small lights that blink: a short glassy pluck. */
+const dot = (pan: number): TunedVoice => ({
+  rate: 20000, from: 61, to: 89, level: 0.12, pan,
+  play(s, f) { const a = fm(s, 3); return s.room(s.make(0.5, (t) => a(f, 1.1 * decay(t, 0.03)) * env(t, 0.003, 0.085)), 11, 0.9, 0.5, 2200); },
 });
 
 export const TUNED: Record<Tuned, TunedVoice> = {
-  piano: {
-    rate: 16000, from: 32, to: 77, level: 0.42, pan: -0.15,
-    play(s, f) { const x = s.struck(f, strings(9, 0.0009, 1.5, 1.0055)), felt = s.struck(170, BONE), b = s.low(), n = s.noise(); return s.room(s.make(2.2, (t) => 0.5 * x(t) + 0.35 * felt(t) + 0.3 * b(n(), 700) * decay(t, 0.02)), 13, 1.6, 0.4, 1700); },
-  },
-  box: {
-    rate: 32000, from: 64, to: 92, level: 0.24, pan: 0.15,
-    // A music box left out in the damp: two teeth for each note, a fifth of a semitone apart.
-    play(s, f) { const a = s.struck(f, [[1, 1, 0.6], [1.0115, 0.65, 0.5], [2.76, 0.2, 0.2], [5.4, 0.2, 0.06], [8.9, 0.1, 0.02]]), pin = s.struck(2300, BONE); return s.room(s.make(1.8, (t) => a(t) + 0.1 * pin(t)), 7, 1.1, 0.35, 2300); },
-  },
-  bow: {
-    rate: 24000, from: 56, to: 86, level: 0.16, pan: 0.3, held: true,
+  padL: pad(-0.6, [-8, 1, 9], 0.05),
+  padR: pad(0.6, [-9, -2, 7], 0.55),
+  keys: piano(-0.08, 0.34, 1, 1, 0.3, 24000, 61),
+  soft: piano(0.22, 0.2, 0.55, 0.75, 0.3, 16000),
+  echoL: piano(-0.65, 0.2, 0.45, 0.4, 0.5, 14000, 61),
+  echoR: piano(0.65, 0.2, 0.35, 0.4, 0.5, 14000, 61),
+  // Not a whistle and not a voice: a dull saw with a slow start, that opens a little in each note and only trembles when it has been there for a while.
+  float: {
+    rate: 20000, from: 60, to: 88, level: 0.3, pan: 0.06, held: true,
     play(s, f) {
-      const saws = [0.9935, 1, 1.008].map((d) => [d, s.saw()] as const), n = s.noise(), hair = s.band(), low = s.low(), body = s.band();
-      return s.make(4.2, (t) => {
-        const shake = 1 + 0.004 * Math.sin(TAU * 0.7 * t) + 0.005 * ramp(t, 0.8, 2) * Math.sin(TAU * 5.7 * t);
-        const x = saws.reduce((sum, [d, o]) => sum + o(f * d * shake), 0) / 3, rough = 1 + 0.25 * Math.sin(TAU * 13 * t) * ramp(t, 0.5, 3);
-        return (low(x, 900 + 900 * ramp(t, 0, 2)) * 0.7 + body(x, 1150, 3) + 0.25 * hair(n(), f * 3, 3)) * rough * env(t, 0.55, 9);
-      });
+      const saws = spread(s, [-7, 0, 6]), under = s.sine(), a = s.low(), b = s.low();
+      return s.room(s.make(3, (t) => {
+        const g = f * 2 ** ((0.1 * ramp(t, 0.45, 1.1) * Math.sin(TAU * 4.8 * t)) / 12);
+        return (b(a(saws(g), 350 + f * 1.25 + 900 * env(t, 0.07, 0.35), 0.8), 3200) + 0.25 * under(g / 2)) * (0.65 * env(t, 0.045, 3.5) + 0.35 * env(t, 0.045, 0.4));
+      }), 15, 1.6, 0.36, 2200);
     },
   },
-  voice: {
-    rate: 16000, from: 58, to: 77, level: 0.24, pan: -0.3, held: true,
-    // Nobody in particular, with the mouth almost shut.
+  dotL: dot(-0.5),
+  dotR: dot(0.5),
+  // Its second and third harmonics are written in, because on a phone they are the whole bass.
+  sub: {
+    rate: 12000, from: 29, to: 49, level: 0.33, pan: 0, held: true,
     play(s, f) {
-      const saws = [0.992, 1, 1.0065].map((d, i) => [d, s.saw(), 4.3 + i * 0.6] as const), n = s.noise(), a = s.band(), b = s.band(), c = s.band(), air = s.band();
-      return s.room(s.make(4.2, (t) => {
-        const x = saws.reduce((sum, [d, o, v]) => sum + o(f * d * (1 + 0.009 * ramp(t, 0.4, 1.4) * Math.sin(TAU * v * t) - 0.03 * decay(t, 0.12))), 0) / 3;
-        return (1.2 * a(x, 340, 3.5) + 0.8 * b(x, 720 + 120 * ramp(t, 0, 2), 5) + 0.12 * c(x, 2500, 6) + 0.16 * air(n(), 1100, 1.2)) * env(t, 0.4, 7);
-      }), 15, 1.8, 0.4, 1800);
+      const o = s.sine(), two = s.sine(), three = s.sine(), four = s.sine();
+      return s.make(2.9, (t) => drive(0.85 * o(f) + (0.42 + 0.2 * decay(t, 0.25)) * two(f * 2) + (0.3 + 0.2 * decay(t, 0.2)) * three(f * 3) + (0.12 + 0.12 * decay(t, 0.15)) * four(f * 4),
+        1.3) * env(t, 0.008, 2));
     },
   },
-  growl: {
-    rate: 16000, from: 28, to: 55, level: 0.25, pan: 0,
-    play(s, f) { const o = s.saw(), p = s.pulse(), sub = s.sine(), low = s.low(); return s.make(0.7, (t) => (Math.tanh(3.2 * low(o(f) + 0.7 * p(f * 1.006, 0.3), glide(t, 1500, 260, 0.09), 1.6)) * 0.7 + 0.5 * sub(f)) * env(t, 0.003, 0.2)); },
-  },
-  toll: {
-    rate: 16000, from: 48, to: 52, level: 0.2, pan: -0.2,
-    // What makes a church bell sad is a minor third that nobody plays.
-    play(s, f) { const bell = s.struck(f, [[0.5, 0.5, 2.6], [1, 0.6, 1.9], [1.006, 0.4, 1.9], [1.19, 0.8, 2], [1.5, 0.3, 1.1], [2, 0.9, 1.3], [2.52, 0.3, 0.6], [3.01, 0.3, 0.45], [4.1, 0.25, 0.25], [5.4, 0.15, 0.12]]); return s.room(s.make(4, (t) => bell(t)), 16, 2.2, 0.35, 2000); },
-  },
-  drone: {
-    rate: 12000, from: 28, to: 44, level: 0.085, pan: 0,
-    // Fades in and out, so that one lies over the next without a seam. The semitone on top is what never lets it rest.
+  roll: {
+    rate: 12000, from: 29, to: 53, level: 0.37, pan: 0,
     play(s, f) {
-      const o = [[1, 1], [1.004, 0.8], [1.996, 0.6], [2.12, 0.28], [3.01, 0.25]].map(([r, l]) => [r, l, s.saw()] as const), low = s.low(), wind = s.band(), n = s.noise(), turn = s.range(0, TAU);
-      return s.make(12, (t) => (Math.tanh(1.4 * low(o.reduce((x, [r, l, saw]) => x + l * saw(f * r), 0), 330 + 190 * Math.sin(TAU * 0.11 * t + turn), 1.2)) + 0.22 * wind(n(), 520 + 260 * Math.sin(TAU * 0.07 * t), 2.5)) * Math.sin((Math.PI / 2) * Math.min(ramp(t, 0, 3), 1 - ramp(t, 8.5, 12))) ** 2);
+      const o = s.sine(), two = s.sine(), three = s.sine(), four = s.sine();
+      return s.make(0.3, (t) => drive(0.85 * o(f) + 0.6 * two(f * 2) * decay(t, 0.3) + 0.5 * three(f * 3) * decay(t, 0.2) + 0.3 * four(f * 4) * decay(t, 0.12), 1.5) * env(t, 0.005,
+        0.16) * (1 - ramp(t, 0.2, 0.3)));
+    },
+  },
+  reese: {
+    rate: 12000, from: 41, to: 57, level: 0.15, pan: 0, held: true,
+    play(s, f) {
+      const saws = spread(s, [-13, 0, 12]), a = s.low(), b = s.low(), swirl = phaser(6);
+      return s.make(2.9, (t) => { const open = 0.5 - 0.5 * Math.cos((TAU * t) / 1.4); return swirl(b(a(saws(f), 320 + 420 * open, 0.9), 1100), 0.1 + 0.4 * open) * env(t, 0.05, 6); });
     },
   },
 };
 
-const chain = (s: Synth, seconds: number, knocks: number): Buffer => {
-  const links = Array.from({ length: knocks }, () => [s.range(0, seconds * 0.6) ** 1.2, s.struck(s.range(900, 2600), IRON), s.range(0.2, 1)] as const);
-  return s.room(s.make(seconds, (t) => links.reduce((x, [at, l, v]) => x + v * l(t - at), 0)), 6, 0.6, 0.3, 2600);
+/** Paper more than metal, with the drum under it: it cannot be mistaken for a shot, because nothing in it is above 4 kHz and it starts round. */
+const snare = (s: Synth, dull: number, ring: number, length: number) => {
+  const a = s.sine(), b = s.sine(), n = s.noise(), l = s.low(), m = s.low(), h = s.high(), v = s.range(0.985, 1.015);
+  return s.make(length, (t) => drive(0.85 * a(glide(t, 235, 188, 0.015) * v) * env(t, 0.002, ring) + 0.35 * b(331 * v) * env(t, 0.002, ring * 0.6)
+    + 1.45 * m(l(h(n(), 420), dull), dull * 1.3) * (0.6 * env(t, 0.003, 0.035) + 0.4 * env(t, 0.004, 0.085)), 1.25));
 };
+const hat = (s: Synth, tau: number, edge: number) => { const n = s.noise(), h = s.high(), g = s.high(), l = s.low(), c = edge * s.range(0.95, 1.05); return s.make(tau * 6, (t) => l(g(h(n(), c),
+  c), 11500) * env(t, 0.0015, tau)); };
+
 export const DRUMS: Record<Drum, DrumVoice> = {
-  heart: { level: 0.5, pan: 0, play(s) { const o = s.sine(), h = s.sine(), n = s.noise(), l = s.low(); return s.room(s.make(0.4, (t) => Math.tanh(2 * o(glide(t, 105, 44, 0.04)) * env(t, 0.006, 0.1)) + 0.35 * h(glide(t, 210, 95, 0.05)) * env(t, 0.004, 0.06) + 0.4 * l(n(), 260) * decay(t, 0.04)), 5, 0.5, 0.25, 700); } },
-  kick: { level: 0.42, pan: 0, play(s) { const o = s.sine(), n = s.noise(), l = s.low(); return s.make(0.35, (t) => Math.tanh(3.4 * o(glide(t, 190, 43, 0.035)) * env(t, 0.001, 0.1)) + 0.5 * l(n(), 1700) * decay(t, 0.009)); } },
-  snare: { level: 0.36, pan: 0.1, play(s) { const n = s.noise(), b = s.band(), o = s.sine(), plate = s.struck(410, IRON); return s.room(s.make(0.3, (t) => Math.tanh(2.4 * b(n(), 1100, 0.8) * env(t, 0.001, 0.05)) + 0.6 * o(glide(t, 230, 120, 0.02)) * env(t, 0.001, 0.05) + 0.25 * plate(t)), 6, 0.7, 0.35, 2000); } },
-  anvil: { level: 0.28, pan: 0.45, takes: 2, play(s) { const a = s.struck(s.range(330, 350), IRON), b = s.struck(s.range(505, 530), IRON), n = s.noise(), h = s.band(); return s.room(s.make(0.7, (t) => a(t) + 0.8 * b(t) + 0.7 * h(n(), 2600, 1) * decay(t, 0.012)), 11, 1.4, 0.45, 2300); } },
-  clack: { level: 0.17, pan: -0.35, takes: 3, play(s) { const a = s.struck(s.range(300, 330), BONE), b = s.struck(s.range(1000, 1200), BONE), n = s.noise(), h = s.band(); return s.room(s.make(0.2, (t) => a(t) + 0.5 * b(t - 0.018) + 0.6 * h(n(), 1500, 1.5) * decay(t, 0.01)), 4, 0.35, 0.3, 2000); } },
-  tick: { level: 0.12, pan: 0.4, takes: 3, play(s) { const a = s.struck(s.range(1700, 1900), IRON.map(([r, l, t]) => [r, l, t * 0.2] as const)); return s.make(0.12, (t) => a(t)); } },
-  scrape: { level: 0.24, pan: -0.45, takes: 2, play(s) { const n = s.noise(), a = s.band(), b = s.band(), rust = s.saw(), speed = s.range(22, 34), base = s.range(480, 700); return s.room(s.make(2.6, (t) => { const grip = Math.max(0, rust(speed * (1 + 0.8 * Math.sin(TAU * 0.35 * t)))) ** 2, x = n() * grip; return (a(x, base * (1 + 0.5 * ramp(t, 0, 2.4)), 9) + 0.7 * b(x, base * 2.7 * (1 + 0.3 * ramp(t, 0, 2.4)), 11)) * Math.sin(Math.PI * ramp(t, 0, 2.5)); }), 13, 1.6, 0.5, 2400); } },
-  breath: { level: 0.17, pan: 0.2, play(s) { const n = s.noise(), a = s.band(), b = s.band(); return s.make(3.2, (t) => { const x = n(), inn = Math.sin(Math.PI * ramp(t, 0, 1.2)) ** 2, out = Math.sin(Math.PI * ramp(t, 1.4, 3.1)) ** 1.5; return a(x, 1250 + 500 * ramp(t, 0, 1.2), 3) * inn * 0.7 + (a(x, 620, 2) * 0.4 + b(x, 480, 3)) * out; }); } },
-  chain: { level: 0.09, pan: 0.35, takes: 4, play: (s) => chain(s, 0.5, 9) },
-  chains: { level: 0.12, pan: -0.1, play: (s) => chain(s, 1.6, 34) },
+  kick: { level: 0.43, pan: 0, rate: 20000, play(s) { const w = weight(s, 170, 52, 0.022, 0.075, 1.6), n = s.noise(), l = s.low(); return s.make(0.28, (t) => w(t) + 0.16 * l(n(),
+    1700) * decay(t, 0.006)); } },
+  low: { level: 0.46, pan: 0, rate: 20000, play(s) { const w = weight(s, 125, 46, 0.035, 0.14, 1.5), n = s.noise(), l = s.low(); return s.make(0.5, (t) => w(t) + 0.1 * l(n(), 1100) * decay(t,
+    0.008)); } },
+  snare: { level: 0.37, pan: 0.03, takes: 3, rate: 24000, play: (s) => snare(s, 3000, 0.045, 0.3) },
+  wide: { level: 0.36, pan: 0, takes: 2, rate: 20000, play(s) { return s.room(snare(s, 2800, 0.055, 0.4), 12, 1.3, 0.34, 1700); } },
+  ghost: { level: 0.2, pan: -0.12, takes: 4, rate: 24000, play: (s) => snare(s, 2300, 0.022, 0.12) },
+  hat: { level: 0.27, pan: 0.28, takes: 4, play: (s) => hat(s, 0.014, 6800) },
+  shake: { level: 0.17, pan: -0.32, takes: 4, play(s) { const n = s.noise(), b = s.band(), c = s.range(5400, 6200); return s.make(0.11, (t) => b(n(), c, 0.9) * Math.sin(Math.PI * ramp(t, 0,
+    0.055)) ** 1.5); } },
+  open: { level: 0.17, pan: 0.3, takes: 2, play: (s) => hat(s, 0.06, 6200) },
+  ride: { level: 0.12, pan: -0.38, takes: 3, play: (s) => hat(s, 0.12, 5600) },
+  tick: { level: 0.13, pan: 0.4, takes: 3, rate: 24000, play(s) { const o = s.sine(), f = s.range(1050, 1250); return s.room(s.make(0.06, (t) => o(f) * env(t, 0.001, 0.009)), 13, 0.9, 0.7, 2400); } },
+  // Air that arrives, for the way into a section. Nothing in it has a pitch that rises: that would be an alarm.
+  rise: { level: 0.13, pan: 0, rate: 20000, play(s) { const a = air(s), swirl = phaser(6); return s.make(2.78, (t) => swirl(a(500 + 3300 * ramp(t, 0, 2.7) ** 1.7, 0.9), 0.5
+    + 0.45 * Math.sin(TAU * 0.55 * t)) * ramp(t, 0, 2.6) ** 2 * (1 - ramp(t, 2.62, 2.76))); } },
+  wash: { level: 0.13, pan: 0, rate: 22000, play(s) { const w = tail(s, 8500, 2600, 0.8, 0.75, 0.012), h = s.high(), swirl = phaser(6); return s.make(3, (t) => swirl(h(w(t), 1500), ramp(t, 0,
+    3)) * gate(t, 0, 3, 0.01)); } },
+  // Only at Christmas: a handful of small bells shaken together, far too high and short to be chains.
+  sleigh: { level: 0.16, pan: 0.22, takes: 4, play(s) {
+    const bells = Array.from({ length: 7 }, () => [s.range(0, 0.028), s.range(3900, 8200), s.sine(), s.range(0.03, 0.06)] as const), n = s.noise(), h = s.high();
+    return s.make(0.26, (t) => bells.reduce((x, [at, f, o, tau]) => x + o(f) * env(t - at, 0.002, tau), 0) + 0.5 * h(n(), 6000) * env(t, 0.004, 0.02));
+  } },
 };
 
 /** The notes that are recorded; the last one is never above `to`. */
@@ -97,7 +136,7 @@ export function recordingOf(by: Tuned | Drum, pitch: number): { key: string; spe
 }
 export const placeOf = (by: Tuned | Drum): { level: number; pan: number; held?: true } => (by in DRUMS ? DRUMS[by as Drum] : TUNED[by as Tuned]);
 
-export const rateOf = (key: string) => { const by = key.split(':')[0]; return by in DRUMS ? DRUM_RATE : TUNED[by as Tuned].rate; };
+export const rateOf = (key: string) => { const by = key.split(':')[0]; return by in DRUMS ? (DRUMS[by as Drum].rate ?? DRUM_RATE) : TUNED[by as Tuned].rate; };
 
 export function playInstrument(s: Synth, key: string): Buffer {
   const [by, pitch] = key.split(':'), x = by in DRUMS ? DRUMS[by as Drum].play(s) : TUNED[by as Tuned].play(s, note(Number(pitch) - 69));
