@@ -11,13 +11,13 @@
 import { ABILITY_IDS, AMMO_IDS, ARMOR_IDS, PATCH_IDS, WEAPON_IDS, WEAPON_SKINS, type ItemId } from './content.ts';
 import { angleTo } from './math.ts';
 import { packArmor, unpackArmor } from './sim/armor.ts';
-import type { BitInfo, BitRow, BoxRow, BugRow, FxEvent, LootRow, MegaRow, Self, SmokeRow, Snapshot, UseHint, VehicleRow } from './protocol.ts';
+import type { BitInfo, BitRow, BoxRow, BugRow, FriendRow, FxEvent, LootRow, MegaRow, Self, SmokeRow, Snapshot, UseHint, VehicleRow } from './protocol.ts';
 
 type Row = readonly number[];
 /** The parts that come in the first byte. */
-const HAS = { me: 1, info: 2, top: 4, boxes: 8, mega: 16 } as const;
+const HAS = { me: 1, info: 2, top: 4, boxes: 8, mega: 16, friends: 32 } as const;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 30, gear: 14 + AMMO_IDS.length, bits: 13, bugs: 12, vehicles: 8, loot: 6, smokes: 4, boxes: 4, top: 4, mega: 6 } as const;
+const COLUMNS = { me: 30, gear: 14 + AMMO_IDS.length, bits: 13, bugs: 12, vehicles: 8, loot: 6, smokes: 4, boxes: 4, top: 4, mega: 6, friends: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const ITEMS: readonly ItemId[] = [...WEAPON_IDS, ...PATCH_IDS, ...ARMOR_IDS, 'bomb', 'ammo', 'charge'];
@@ -92,12 +92,12 @@ const NEW = new Int32Array(32);
 export class SnapshotWriter {
   private head = new Int32Array(3);
   private me = new Int32Array(COLUMNS.me); private gear = new Int32Array(COLUMNS.gear);
-  private top: Int32Array[] = []; private mega = new Int32Array(COLUMNS.mega);
+  private top: Int32Array[] = []; private mega = new Int32Array(COLUMNS.mega); private friends: Int32Array[] = [];
   private tables = [COLUMNS.bits, COLUMNS.bugs, COLUMNS.vehicles, COLUMNS.loot, COLUMNS.smokes, COLUMNS.boxes].map((width) => ({ width, length: 0, rows: new Int32Array(width * 16), next: new Int32Array(width * 16) }));
 
   write(s: Snapshot): Uint8Array {
     start = at;
-    uint((s.me ? HAS.me : 0) | (s.info ? HAS.info : 0) | (s.top ? HAS.top : 0) | (s.mega ? HAS.mega : 0));
+    uint((s.me ? HAS.me : 0) | (s.info ? HAS.info : 0) | (s.top ? HAS.top : 0) | (s.mega ? HAS.mega : 0) | (s.friends ? HAS.friends : 0));
     this.single(this.head, [s.n, s.ack, to(s.day, 1000)]);
     if (s.me) { this.single(this.me, selfRow(s.me)); this.single(this.gear, gearRow(s.me)); }
     if (s.info) { const text = JSON.stringify(s.info); uint(text.length); for (let i = 0; i < text.length; i++) uint(text.charCodeAt(i)); }
@@ -108,6 +108,7 @@ export class SnapshotWriter {
     // Names are not repeated: they come in `info`.
     if (s.top) { uint(s.rank ?? 0); uint(s.top.length); s.top.forEach(([id, , tokens, x, y], i) => this.single((this.top[i] ??= new Int32Array(COLUMNS.top)), [id, tokens, x, y])); }
     if (s.mega) this.single(this.mega, s.mega);
+    if (s.friends) { uint(s.friends.length); s.friends.forEach(([id, , x, y, hp], i) => this.single((this.friends[i] ??= new Int32Array(COLUMNS.friends)), [id, x, y, hp])); }
     return bytes.subarray(start, at);
   }
 
@@ -138,7 +139,7 @@ export class SnapshotWriter {
 export class SnapshotReader {
   private head: Row = [0, 0, 0];
   private me: Row | undefined; private gear: Row | undefined;
-  private top: Row[] = []; private mega: Row | undefined;
+  private top: Row[] = []; private mega: Row | undefined; private friends: Row[] = [];
   private names = new Map<number, string>();
   private tables = [new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>(), new Map<number, Row>()];
   private bytes: Uint8Array = new Uint8Array(0); private at = 0;
@@ -160,6 +161,10 @@ export class SnapshotReader {
       for (let i = 0, count = this.uint(); i < count; i++) { const row = (this.top[i] = this.difference(this.top[i], COLUMNS.top, 0)); s.top.push([row[0], this.names.get(row[0]) ?? '', row[1], row[2], row[3]]); }
     }
     if (has & HAS.mega) s.mega = (this.mega = this.difference(this.mega, COLUMNS.mega, 0)) as unknown as MegaRow;
+    if (has & HAS.friends) {
+      s.friends = [];
+      for (let i = 0, count = this.uint(); i < count; i++) { const [id, x, y, hp] = (this.friends[i] = this.difference(this.friends[i], COLUMNS.friends, 0)) as [number, number, number, number]; s.friends.push([id, this.names.get(id) ?? '', x, y, hp] satisfies FriendRow); }
+    }
     return s;
   }
 

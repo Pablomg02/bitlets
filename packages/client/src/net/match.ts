@@ -1,7 +1,7 @@
 import {
   ATTACKS, BITE_WARNING, MEGA, SLAM_RADIUS, ARMOR_IDS, unpackArmor,
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type MegaRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MegaRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { FLASH, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
@@ -40,6 +40,8 @@ export class Match {
   rank = 0;
   /** Where The Monolith is, or is going to be. */
   mega: MegaRow | null = null;
+  /** The friends it plays with, wherever they are. */
+  friends: FriendRow[] = [];
   day = 0.05;
   numbers: FloatingNumber[] = [];
   shake = 0;
@@ -54,7 +56,7 @@ export class Match {
   onFx: (e: FxEvent) => void = () => {};
   readonly people = new Map<number, BitInfo>();
 
-  private controlled: boolean;
+  private controlled: boolean; private mates = new Set<number>();
   private bits = new Timeline<BitRow>(1, 2); private bugs = new Timeline<BugRow>(2, 3); private vehicles = new Timeline<VehicleRow>(1, 2); private loot = new Timeline<LootRow>(2, 3);
   private anims = new Map<number, Anim>();
   private lootBorn = new Map<number, number>();
@@ -81,7 +83,7 @@ export class Match {
     this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
     if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; }
-    this.day = m.day;
+    this.day = m.day; this.friends = m.friends ?? []; this.mates = new Set(this.friends.map(([id]) => id));
     this.me = m.me;
     if (!m.me) this.prediction = null;
     else if (this.controlled) {
@@ -139,8 +141,10 @@ export class Match {
 
   private sameTeam(a: number, b: number) {
     const p = this.bits.latest(a), q = this.bits.latest(b); if (a === b) return true; if (!p || !q || (p[7] | q[7]) & FLAG.traitor) return false;
-    return (p[10] >= 0 ? p[10] : a) === (q[10] >= 0 ? q[10] : b);
+    return this.side(p) === this.side(q);
   }
+  /** Whose team it is in: that of its boss, or its own. Our friends are in ours, and so are their allies. Nobody says who the friends of others are. */
+  private side(row: BitRow): number { const boss = row[10] >= 0 ? row[10] : row[0]; return this.mates.has(boss) ? this.id : boss; }
   /** Where a ray ends, and who it is on. */
   private reach(b: { id: number; x: number; y: number; a: number }, range: number): { length: number; on: number | null } {
     let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);
@@ -225,11 +229,11 @@ export class Match {
   private settle(id: number, speed: number, dt: number): Anim { const a = this.anim(id); a.phase += speed * dt * 0.06; a.recoil *= Math.exp(-dt * 14); a.flash -= dt; a.burning -= dt; a.squash += (1 - a.squash) * Math.min(1, dt * 12); return a; }
 
   private addBits(t: number, dt: number, k: number, rides: Map<number, VehicleView>) {
-    const s = this.scene; s.bits = []; const best = this.top[0], boss = this.bits.latest(this.id)?.[10] ?? -1;
+    const s = this.scene; s.bits = []; const best = this.top[0];
     this.bits.at(t, (id, m) => {
       const who = this.people.get(id); if (!who) return;
       const mine = id === this.id && this.controlled; if (mine && !this.prediction) return;
-      const b = m.b, flags = b[7], allied = !mine && !(flags & FLAG.traitor) && (b[10] === this.id || id === boss || (boss >= 0 && b[10] === boss));
+      const b = m.b, flags = b[7], allied = id !== this.id && this.sameTeam(id, this.id);
       let x = b[1], y = b[2], a = b[3] / 100, { vx, vy } = m, ride = b[9] >= 0 ? rides.get(b[9]) ?? null : null;
       if (mine) {
         const p = this.prediction!, at = p.position(k, dt), angle = p.vehicleAngle; [vx, vy] = p.velocity; ({ x, y } = at); a = angle ?? this.aim;

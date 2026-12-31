@@ -85,8 +85,15 @@ ${p.table(['', 'Guest', 'Account'], [
 <p>Next you will want to know ${to('tokens', 'what to do with saved tokens')}.</p>`,
     },
     friends: {
-      title: 'Playing with friends', lead: 'Create a private match and send the link. There is no need to set up a server.', alt: 'Five colourful bits in a row, on the shore of the island',
+      title: 'Playing with friends', lead: 'Send a link and play on the same team. There is no need to set up a server.', alt: 'Five colourful bits in a row, on the shore of the island',
       body: (p, to) => `
+<h2>On the same team</h2>
+<ol class="plain">
+<li>In the menu, press <strong>${p.t.withFriend}</strong>. The link is copied: send it.</li>
+<li>Go in whenever you like, before or after your friends. Whoever opens the link lands next to you.</li>
+</ol>
+<p>There can be up to ${p.FRIENDS.most} of you, in a public match. You cannot hurt each other, you share the tokens you pick up close together, and you always see where the others are. What you upload is saved, as always.</p>
+<p>If you are deleted or you upload, you can come back to your friends. The link works while any of you is playing, and for ${p.FRIENDS.minutes} minutes more.</p>
 <h2>A private match</h2>
 <ol class="plain">
 <li>In the menu, press <strong>${p.t.createRoom}</strong> and choose how well the bots play.</li>
@@ -95,8 +102,8 @@ ${p.table(['', 'Guest', 'Account'], [
 </ol>
 <p>It is the same island with the same bugs. Bots fill the empty places. They can be a mix, as in public matches, or all easy, normal or hard.</p>
 ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no discoveries, no statistics. Otherwise two friends could take turns losing on purpose to get rich. If you bring tokens from your account, you get them back when you leave.')}
-<h2>In the same public match</h2>
-<p>Pressing Play puts you in the fullest public match with room left, so it is easy to end up together. What you win there does count, but every bit is a rival until ${to('pacts', 'you make a pact')}.</p>
+<h2>If there are more of you</h2>
+<p>Pressing Play puts you in the fullest public match with room left, so it is easy to end up together. Whoever is not on your team is a rival until ${to('pacts', 'you make a pact')}.</p>
 <h2>A server of your own</h2>
 <p>The code of Bitlets is free. If you want your own rules, such as a different number of bits or no new accounts, anyone can run a server. The developer guide explains how.</p>`,
     },

@@ -33,7 +33,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
-5. **Meet other bits.** Fight, run, [say that you are not shooting](#the-sign-of-peace) or offer a pact.
+5. **Meet other bits.** Fight, run, [say that you are not shooting](#the-sign-of-peace) or offer a pact. Or come with [friends](#friends).
 6. **Upload.** Stand still for 8 seconds, plus 1 for every 100 tokens you carry. A beam gives you away. Moving or being hit cancels.
 
 If you are deleted you lose everything you carry and come back with your basic weapon and abilities.
@@ -582,6 +582,23 @@ With 40 bots, over 24 rooms of 10 minutes after 4 of warming up, and the same wi
   a fight, 2% of the answers they get are yes. They do not take more home.
 - About a tenth fewer deletions is what peace costs the island. If it turns too quiet with people, `PEACE.yes` and `PEACE.ask` in `content.ts` are the first ones to move.
 - **To be seen with people:** whether they use it to get close and shoot first, and whether a flag that means so little is still worth raising.
+
+## Friends
+
+"Play with a friend" gives a link. Whoever opens it plays in the same public match and in the same team, up to three. What they upload counts, as for anybody.
+
+- **A team without a boss.** Friends cannot hurt each other, so there is nothing to betray: no vest, no explosion, no less damage. Each one goes wherever they like, and leaves when they
+  like. Coming back is opening the link again.
+- **They share as in a pact:** what either of them picks up is split between those who are close.
+- **They land together.** Next to a friend who is on the coast or, when all of them are inland, on the coast closest to the one nearest to the sea. That also goes for coming back after being
+  deleted. It is always as far from everybody else as any other landing, and 50 m from a friend who has fought another bit in the last 15 seconds. Coming to help takes a walk.
+- **They see each other:** on the map wherever they are, with an arrow at the edge of the picture, and also when they are cloaked or inside smoke.
+- **They can still make pacts.** One of them buys the vest, and the ally is on the side of all of them. Its boss is still whoever gave it the vest. The three places of the friends are always taken,
+  so there is room for two allies. Nobody can offer a pact to somebody who came with an invitation: they would end up against their own friends.
+- **The rest do not know who came together.** Watch whether that feels unfair.
+
+What two people could do with it is what they already could in a pact or by meeting in a match: leave a weapon on the ground for the other, or be deleted by a bug so that the other takes half of
+the tokens. Being together from the start makes it quicker. Half is always lost, nobody wins deletions that way, and it does not count as a pact for any challenge.
 
 ## The island
 

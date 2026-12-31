@@ -26,7 +26,7 @@ browser ──HTTP──> /            static client
 - Boxes are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
 - The Monolith is in `sim/mega.ts`: when and where it falls, its attacks, who has helped, and what bots make of it. Loot with `only` is for a single bit: `Lens` sends it to nobody else. Where The Monolith is goes to everybody twice a
   second, with the richest, because it is usually further than what a snapshot reaches.
-- The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits, and those inside smoke, are left out entirely, with what they
+- The server sends 20 snapshots per second with only what is within 1,500 units of that player, and where its [friends](#friends) are. Cloaked bits, and those inside smoke, are left out entirely, with what they
   drive, their helper and the effects that would say where they are.
 - Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends
   remember it. A connection that cannot keep up skips snapshots, and the next one starts from what it really got. Everything else is JSON,
@@ -60,6 +60,21 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
 - **Create match** opens a private room with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
 - Empty rooms close after a minute. One address may have two private rooms open at once.
+
+### Friends
+
+`match/friends.ts` keeps the invitations to play together in a public match, in memory only. `POST /api/friends` makes one and `/f/CODE` is its link.
+
+- **The code is the key.** It has 79 random bits. Whoever has it is one of the team and can ask who is playing with it. It goes in the first message and not in the address of the connection, and
+  only those who came with it are sent it.
+- **It ends with the team:** 15 minutes after the last of them has left, or if nobody goes in. A server that stops forgets them all.
+- **The first to go in decides the match:** the fullest one where the three fit. An invitation that nobody has used takes up nothing.
+- **Places are kept for whoever is missing** for 3 minutes from then, and again each time one leaves. Bots use them meanwhile. Never more than a quarter of a match, nor for two teams invited from the same
+  address, so nobody can close a server like that. Afterwards, whoever does not fit is told so and the link is still good.
+- **In the simulation a team is a number,** `crew`, that its bits share from one life to the next (`Sim.side`). There is no boss, so nothing about vests applies.
+- **An account that already has a bit goes back to it,** whatever link it opens, and the page says so. If that life is over, it goes to its friends.
+- **A guest who closes the page cannot return to their bit,** so it gives up its place in the team at once. It stays on the island for 20 seconds, like any other, and it is still nobody's rival among them.
+- Each snapshot has a row for each friend, from anywhere. One who does not move costs about two bytes.
 
 ## Storage
 

@@ -10,7 +10,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 20;
+export const PROTOCOL = 21;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -40,6 +40,8 @@ export type ClientMessage =
       storedArmor?: number;
       /** Bullets and consumables from the inventory. As many go as there are and fit. */
       supplies?: Supplies;
+      /** The code of an invitation, to play in the public match and the team of whoever has it. */
+      friends?: string;
       /** The skin of a basic `weapon`, when a challenge has given it. */
       skin?: WeaponSkin }
   /**
@@ -87,6 +89,8 @@ export type BoxRow = [number, number, number, number];
 
 /** The Monolith, wherever it is: state (1 coming, 2 here, 3 fallen, only for whoever has loot there), x, y, seconds left of it, health in thousandths, tokens that this player would get now or has there */
 export type MegaRow = [number, number, number, number, number, number];
+/** id, name, x, y and health of a friend, which is 0 while it is not on the island */
+export type FriendRow = [number, string, number, number, number];
 
 /** Things that happen once: the client draws them and forgets them. */
 export type FxEvent =
@@ -152,7 +156,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -166,7 +170,7 @@ export type ServerMessage =
    * `resume` lets the same player come back within RESUME_SECONDS if the connection drops. When the match of a guest ended meanwhile with something to keep, the answer to
    * it is an `end` and not a `welcome`.
    */
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies }
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies }
   /** Another life has started. The token to return with from now on, because each one has its own, and `took` as in `welcome`. */
   | { t: 'resume'; resume: string; took?: Supplies }
   | {
@@ -176,6 +180,8 @@ export type ServerMessage =
       top?: [number, string, number, number, number][]; rank?: number;
       /** With `top`, when there is one. */
       mega?: MegaRow;
+      /** The friends it plays with, wherever they are. */
+      friends?: FriendRow[];
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
@@ -203,7 +209,9 @@ export type ServerMessage =
       cut?: 1;
       /** For guests who upload, and the same as the `resume` of that life: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */
       claim?: string }
-  | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere' }
+  | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere'
+      /** The invitation is not good any more, everybody who fits has already come, or they do not fit in the match. */
+      | 'no_team' | 'team_full' | 'match_full' }
   | { t: 'pong'; n: number };
 export type Snapshot = Extract<ServerMessage, { t: 's' }>;
 

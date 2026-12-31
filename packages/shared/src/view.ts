@@ -3,7 +3,7 @@ import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
-import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FxEvent, type LootRow, type MegaRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
+import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MegaRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
 import { hunted } from './sim/given.ts';
 import { fullHp } from './sim/kinds.ts';
 import { sharesOf } from './sim/mega.ts';
@@ -102,11 +102,14 @@ export class Lens {
     const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b)); } };
     for (const { b } of seen) meet(b);
     if (withTop) for (const b of this.order.slice(0, this.top.length)) meet(b);
+    // A friend is on the map wherever they are, also while they wait to come back.
+    const friends = me.crew ? sim.bits.filter((b) => b !== me && b.crew === me.crew) : []; for (const b of friends) meet(b);
     const visible = <R>(list: { x: number; y: number; row: R }[]) => list.filter(inView).map((e) => e.row);
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
       bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot.filter((l) => !l.only || l.only === me)), smokes: visible(this.smokes), boxes: visible(this.boxes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
       ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1, ...this.mega(me) } : {}),
+      ...(friends.length ? { friends: friends.map((b): FriendRow => [b.id, b.name, Math.round(b.x), Math.round(b.y), b.gone ? 0 : Math.max(1, Math.ceil(b.hp))]) } : {}),
     };
   }
 }

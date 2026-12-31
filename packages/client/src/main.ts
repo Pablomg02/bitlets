@@ -5,7 +5,7 @@ import './touch/touch.css';
 import { RESUME_SECONDS, TICK_RATE, clamp, type ItemId, type NoticeCode, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
-import { setLanguage, t } from './i18n/index.ts';
+import { fill, list, setLanguage, t } from './i18n/index.ts';
 import { Input, type Action } from './input.ts';
 import { api } from './net/api.ts';
 import { Connection } from './net/connection.ts';
@@ -25,7 +25,7 @@ const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
 
 /** What each notice sounds like. The rest are silent. */
-const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', lent_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied', mega_coming: 'call', mega_share: 'take' };
+const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { friend_in: 'take', took_weapon: 'take', lent_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied', mega_coming: 'call', mega_share: 'take' };
 
 /** What the picture has to itself after being deleted, so that one sees what happened before reading it. */
 const LAST_LOOK_MS = 700;
@@ -42,7 +42,7 @@ function start() {
   levels(); audio.music('menu'); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => audio.unlock());
   /** An empty island, until the bots of the menu can come out. */
   let nobody: Match | null = null;
-  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
+  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000;
 
   const hailed = () => { if (!settings.hailed) { settings.hailed = true; saveSettings(settings); } };
   const act = (a: Action): boolean => {
@@ -54,7 +54,7 @@ function start() {
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
-    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); thumbs.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); thumbs.release(); dialog.leave(match.me.tokens, () => toMenu(), menu.session.friends); } }
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
@@ -70,11 +70,22 @@ function start() {
   /** Says that a button can also be aimed, once. */
   let told = false;
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(thumbs.root, hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
+  menu.session.friends = /^\/f\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
   if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
+
+  /** Keeps an invitation, or forgets the one there was. It goes in the address, so that opening the page again leads to the same friends. */
+  function befriend(code: string | null) { if (menu.session.friends !== code) menu.session.mates = []; menu.session.friends = code; if (!menu.session.room) history.replaceState(null, '', code ? `/f/${code}` : '/'); }
+  async function invite() {
+    menu.working(true); let code = menu.session.friends;
+    // The one from before may not be good any more.
+    if (code) { const r = await api.friends(code); if (!r.ok && r.error === 'not_found') code = null; }
+    if (!code) { const r = await api.invite(); if (!r.ok) { menu.working(false); menu.say(t().error[r.error]); return; } befriend((code = r.value.code)); }
+    menu.working(false); dialog.friends(code, () => menu.look(), () => void play(null));
+  }
 
   async function play(code: string | null) {
     dialog.close();
@@ -88,10 +99,10 @@ function start() {
       // What is known here may be from before the last match. It is better to stop than to start with another weapon without a word.
       const problem = me.ok && me.value ? menu.refresh(me.value) : null; if (problem) { if (match) toMenu(); menu.working(false); menu.say(problem); return; }
     }
-    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies }, {
+    const friends = code ? null : menu.session.friends; greeting = !!friends; connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies, ...(friends ? { friends } : {}) }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
-      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'playing' && match) hud.say('', 0); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
+      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'playing' && match) hud.say('', 0); if (error === 'no_team' || error === 'team_full') befriend(null); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
     });
   }
   function heard(e: Parameters<Match['onFx']>[0]) {
@@ -105,9 +116,12 @@ function start() {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
       const back = !!match; isPrivate = m.private; menu.taken(isPrivate);
-      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release(); thumbs.release();
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
     }
-    if (m.t === 's') match?.receive(m, performance.now() / 1000);
+    if (m.t === 's') {
+      match?.receive(m, performance.now() / 1000);
+      if (greeting && match?.friends.length) { greeting = false; hud.say(fill(t().together, { names: list(match.friends.map((f) => f[1])) }), 6); }
+    }
     if (m.t === 'notice') { hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
     if (m.t === 'end') ended(m);
   }
@@ -124,7 +138,7 @@ function start() {
   }
   function toMenu(error = '') {
     connection?.leave(); connection = null; match = null; input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
-    if (error && location.pathname !== '/') { menu.session.room = null; history.replaceState(null, '', '/'); }
+    if (error && menu.session.room) { menu.session.room = null; history.replaceState(null, '', '/'); }
     menu.show(error);
   }
   async function createRoom() {

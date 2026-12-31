@@ -335,6 +335,11 @@ export const BOX_COUNT = RINGS.reduce((n, ring) => n + BOX_KINDS[ring].count, 0)
  * and `few` of the small ones are within `sight`, on the screen, so that there is something to do at once. The big ones and those with a weapon are `far`.
  */
 export const LANDING = { shore: [70, 750], alone: [1000, 620, 300], clear: 240, sight: 520, few: 2, far: 900 } as const;
+/**
+ * Friends who play together: how many there can be, and the minutes that an invitation lasts with none of them in a match. Whoever arrives lands `beside` a friend or, when that one has
+ * fought with another bit in the last `fight` seconds, `away` from there: coming to help takes a walk. It looks for a place up to `near` from there, and then as far as `reach`.
+ */
+export const FRIENDS = { most: 3, minutes: 15, beside: 140, away: 2000, fight: 15, near: 1500, reach: 7000 } as const;
 /** Seconds after landing in which no bot starts a fight with whoever has just landed. Shooting at a bit, or taking what somebody else had earned, ends them. */
 export const TRUCE = 10;
 /** Somebody who only carries a basic weapon gets one of these every so many `bugs` of the same life, with a magazine to spare. It is lent: see sim/given.ts. */

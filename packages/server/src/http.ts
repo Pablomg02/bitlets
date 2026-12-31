@@ -33,8 +33,8 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
     const root = normalize(config.clientDir);
     let full = normalize(join(root, path === '/' ? 'index.html' : path));
     if (!full.startsWith(root + sep)) { res.writeHead(404, SECURITY).end(); return; }
-    // Links to private rooms (/r/CODE) and to the form for suggestions open the same page.
-    if (/^\/(r\/\w+|suggest)$/.test(path)) full = join(root, 'index.html');
+    // Links to private rooms (/r/CODE), to play with friends (/f/CODE) and to the form for suggestions open the same page.
+    if (/^\/([rf]\/\w+|suggest)$/.test(path)) full = join(root, 'index.html');
     if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }).end('Not found'); return; }
     if (full === join(root, 'index.html')) {
       // Whoever shows a preview of a link needs the whole address of the picture. It goes without compressing: it is a couple of kilobytes, and different for each address.
