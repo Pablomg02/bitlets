@@ -7,7 +7,8 @@ import { join, posix } from 'node:path';
 import { BOOKS, BRAND, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
 import { FONTS } from '../src/fonts.ts';
-import { LANGUAGES, ORIGIN, REPOSITORY, folder, placeFrom, relative, type Language } from '../src/site.ts';
+import { LANGUAGES, ORIGIN, PLAY, REPOSITORY, folder, placeFrom, relative, type Language } from '../src/site.ts';
+import { PAGES } from '../src/privacy/index.ts';
 import { guideIn, type ServerInfo } from '../../client/src/net/api.ts';
 
 const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', 'assets/menu.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`), ...BRAND.map((name) => `assets/brand/${name}`)]);
@@ -84,6 +85,16 @@ test('the build takes the settings, and warns when the Play button goes to anoth
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
 
+test('on GitHub Pages, before the game opens, it is still the official one and sends nobody to a server', () => {
+  // The settings of the workflow. What GitHub fills in is the address of this repository.
+  const flow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/pages.yml'), 'utf8'), settings = Object.fromEntries([...flow.matchAll(/^ {10}([A-Z_]+): (.+)$/gm)].map(([, k, v]) => [k!, v!.includes('github.repository') ? REPOSITORY : v!.includes('${{') ? '' : v!.replaceAll("'", '')]));
+  const soon = pages(false, settings), landing = { en: 'you will be able to create a private match', es: 'podrás crear una partida privada' };
+  assert.equal(settings.HOSTING_PROVIDER, PAGES); assert.ok(placeFrom(settings).original); assert.equal(placeFrom({ ...settings, SUGGESTIONS: 'true' }).suggest, null);
+  for (const { path, html } of soon) { assert.ok(!html.includes(PLAY) && !/>(Play|Jugar)<\/a>/.test(html) && !html.includes('demo/'), path); assert.match(html, /<span class="play soon">(Coming soon|Próximamente)<\/span>/, path); }
+  for (const l of LANGUAGES) assert.ok(soon.find((p) => p.path === folder(l))!.html.includes(landing[l]));
+  for (const { path, html } of all) assert.ok(!html.includes('soon"'), path);
+});
+
 test('the landing page asks for suggestions only when the server takes them', () => {
   const links = (list: typeof all) => list.flatMap(({ path, html }) => [...html.matchAll(/<a [^>]*href="([^"]*suggest)">([^<]*)/g)].map((m) => [path, m[1], m[2]]));
   assert.deepEqual(links(all), []); assert.deepEqual(links(pages(false, { ...THEIRS, SUGGESTIONS: 'false' })), []);
@@ -96,5 +107,6 @@ test('with half of the settings, and with wrong ones', () => {
   assert.equal(placeFrom({ DOMAIN: ' Play.Example.com:8443 ' }).play, 'https://play.example.com:8443/'); assert.equal(placeFrom({ SITE_DOMAIN: 'xn--and-6ma2c.example' }).origin, 'https://xn--and-6ma2c.example'); assert.equal(placeFrom({ SOURCE_URL: ' HTTPS://GitHub.com/someone/isle ' }).github, true);
   for (const bad of ['https://example.com', 'example.com/web', '"><script>', 'a b', '-example.com', 'example..com', 'example.com:99999', 'ñandú.example']) assert.throws(() => placeFrom({ SITE_DOMAIN: bad }), /Expected SITE_DOMAIN to be a domain/, bad);
   for (const bad of ['github.com/me/isle', 'git@github.com:me/isle.git', 'ftp://example.com', 'javascript:alert(1)', 'https://', 'https://a b.com']) assert.throws(() => placeFrom({ SOURCE_URL: bad }), /Expected SOURCE_URL to be an address/, bad);
+  assert.equal(placeFrom({ COMING_SOON: 'false' }).play, PLAY); assert.throws(() => placeFrom({ COMING_SOON: 'yes' }), /Expected COMING_SOON/);
   for (const game of ['example.com', 'www.example.com', 'EXAMPLE.com']) assert.throws(() => placeFrom({ SITE_DOMAIN: 'example.com', DOMAIN: game }), /need different domains/, game);
 });

@@ -14,7 +14,7 @@ export const en: DeveloperTexts = {
       body: (p, to, guide) => `
 <h2>What do you want to do?</h2>
 ${p.table(['You want to', 'Go to'], [
-  ['Play with friends', `${guide('friends', 'Playing with friends')}. You do not need a server: the official one has private matches.`],
+  ['Play with friends', `${guide('friends', 'Playing with friends')}. You do not need a server: the official one ${p.soon ? 'will have' : 'has'} private matches.`],
   ['Have your own server', to('host', 'Running a server')], ['Set your own rules', to('rules', 'Your rules')], ['Change the game', to('change', 'Changing the game')], ['Help the project', to('join', 'Sending a change')], ['Know what the licence allows', to('rights', 'What you can do')],
 ], 'loose')}
 <h2>Try it on your computer</h2>

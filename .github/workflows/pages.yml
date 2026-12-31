@@ -1,5 +1,6 @@
-name: Showcase
-# Publishes the game as it is in `main`, without a server. Never run this for pull requests: it can write to the public page.
+name: Pages
+# Publishes the website and, in /demo/, the game as it is in `main`, without a server. docs/site.md explains it.
+# Never run this for pull requests: it can write to the public page.
 on:
   push:
     branches: [main]
@@ -19,9 +20,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm run site
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+          COMING_SOON: 'true'
+          # For the privacy page. The last two are variables of the repository, and the page shows them.
+          HOSTING_PROVIDER: GitHub Pages
+          OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
+          OPERATOR_CONTACT: ${{ vars.OPERATOR_CONTACT }}
       - run: npm run showcase
+      - run: cp -r packages/client/dist-showcase packages/site/dist/demo
       - uses: actions/upload-pages-artifact@v3
-        with: { path: packages/client/dist-showcase }
+        with: { path: packages/site/dist }
   publish:
     needs: build
     runs-on: ubuntu-latest

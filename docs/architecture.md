@@ -345,9 +345,9 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 
 ## Without a server
 
-`packages/client/showcase` is the page that shows the current state of the game, published on GitHub Pages after every change in `main`
-(`.github/workflows/pages.yml`). It is the usual client with a stand-in for the network: a `Room` with bots runs in the page, and
-`/api` has a few fixed answers. There are no accounts, ranking or other players, and nothing is saved. So `room.ts` must not need Node:
+`packages/client/showcase` is the page that shows the current state of the game, published after every change in `main` in the folder
+`/demo/` of the [website on GitHub Pages](site.md#before-the-game-opens). It is the usual client with a stand-in for the network: a
+`Room` with bots runs in the page, and `/api` has a few fixed answers. There are no accounts, ranking or other players, and nothing is saved. So `room.ts` must not need Node:
 the build of the page fails if it does.
 
 ## Load

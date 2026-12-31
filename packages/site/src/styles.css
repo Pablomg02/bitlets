@@ -11,6 +11,8 @@ strong{font-weight:700}
 .top a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}.top a:hover{text-decoration:underline;text-decoration-thickness:3px}.top [aria-current]{color:#ffe4a3}
 .brand{font-size:27px}.top .lang{margin-left:auto}
 .top .play{background:var(--red);font-size:20px;padding:4px 24px 7px;border-radius:11px;box-shadow:0 4px 0 var(--red2);min-height:42px;font-weight:400}.top .play:hover{text-decoration:none;transform:translateY(-1px);box-shadow:0 5px 0 var(--red2)}.top .play:active{transform:translateY(3px);box-shadow:0 1px 0 var(--red2)}
+/* Until the game opens. It is not a link, so it does not look like something to press. */
+.top .play.soon{background:none;color:#ffe4a3;padding-inline:0;box-shadow:none;transform:none;display:inline-flex;align-items:center}
 .top :focus-visible{outline-color:#ffe4a3}
 
 /* Frame: chapters, text, headings of the page */
