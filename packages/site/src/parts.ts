@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
   ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
+  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -12,7 +12,7 @@ import type { Language } from './site.ts';
 
 /** Words of the tables. Names of weapons, bugs and so on come from the game itself. */
 export interface Words {
-  weapon: string; price: string; free: string; notSold: string; damage: string; rate: string; reach: string; walking: string; hits: string; health: string; drops: string; speed: string; recharge: string; seconds: string; metres: string; perSecond: string; perShot: string;
+  weapon: string; price: string; free: string; notSold: string; byWeapon: string; damage: string; rate: string; reach: string; walking: string; hits: string; health: string; drops: string; speed: string; recharge: string; seconds: string; metres: string; perSecond: string; perShot: string;
   same: string; faster: string; slower: string; carried: string; time: string; battery: string; ability: string; effect: string; keyMouse: string; most: string; patchesHere: string; hardwareHere: string; pellets: string; sold: string; zoom: string; bugNames: Record<BugId, string>;
 }
 const GAME = { en, es };
@@ -61,7 +61,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
-    bugs: () => table([t.bugsKilled, words.health, words.damage, words.speed, words.drops, words.ability], (Object.keys(BUGS) as BugId[]).map((id) => { const b = BUGS[id]; return [words.bugNames[id], n(b.hp), n(b.damage), `${n(b.speed / METRE, 1)} m/s`, tokens(b.tokens), percent(b.abilityDrop)]; }), 'wide'),
+    bugs: () => table([t.bugsKilled, words.health, words.damage, words.speed, words.drops, words.ability], (Object.keys(BUGS) as BugId[]).map((id) => { const b: BugSpec = BUGS[id]; return [words.bugNames[id], n(b.hp), b.arms ? words.byWeapon : n(b.damage), `${n(b.speed / METRE, 1)} m/s`, tokens(b.tokens), percent(b.abilityDrop)]; }), 'wide'),
     abilities: (more: Record<Exclude<AbilityId, FoundAbility>, { alt: string; text: string }>) => cards(ABILITY_IDS.filter(isFree).map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
     foundAbilities: (more: Record<FoundAbility, { alt: string; text: string }>) => cards(FOUND_ABILITIES.map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${t.rarity[ABILITIES[id].rarity]}. ${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
     patches: () => `<ul class="items">${PATCH_IDS.map((id) => `<li>${img(`patch-${id}`, '')}<div><h3>${t.patch[id]}</h3><p>${patchText(id)}</p></div>${tokens(PATCHES[id].price)}</li>`).join('')}</ul>`,

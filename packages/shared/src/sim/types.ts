@@ -93,6 +93,8 @@ export interface Bug {
   /** Only for helpers: who they help, what they are after and the seconds they have left. */
   owner: Bit | null; prey: Bit | Bug | null; left: number;
   pull: { by: Bit; left: number } | null;
+  /** For those that fight with a weapon: what they carry, whether it is in their hands, the shots left in a row, which way they step aside and the seconds without anybody. */
+  gun: Gunner | null; drawn: boolean; burst: number; side: 1 | -1; calm: number;
 }
 
 export interface Vehicle {
@@ -104,7 +106,7 @@ export interface Vehicle {
 
 /** One that is about to fall. `wait` is what is left until it is announced. */
 export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
-export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit; weapon: WeaponId }
+export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (
   | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }

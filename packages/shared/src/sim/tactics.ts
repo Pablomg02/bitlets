@@ -1,5 +1,5 @@
 /** What a bot works out before it acts. Pure calculations, with nothing a person on the island could not see too. */
-import { BUGS, PATCHES, VESTS, WEAPONS, WEAPON_IDS, type Weapon, type WeaponId } from '../content.ts';
+import { BUGS, PATCHES, VESTS, WEAPONS, WEAPON_IDS, WIELD, type Weapon, type WeaponId } from '../content.ts';
 import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
 import { backOf } from '../gun.ts';
@@ -67,14 +67,19 @@ export const oddsOf = (e: number) => (e * e) / (1 + e * e);
 /** Seconds of shooting that a bug takes, and the damage it does meanwhile to somebody who does not dodge. */
 export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
   const w = inHands(b), most = w === WEAPONS[b.weapon.id] ? peak(b.weapon.id) : w.damage / w.cooldown, seconds = m.hp / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
+  if (m.gun) {
+    const theirs: Weapon = WEAPONS[m.gun.weapon.id], { burst, rest, draw } = WIELD[m.gun.weapon.id]!;
+    return { seconds, damage: Math.max(0, seconds - draw) * ((burst * theirs.damage * (theirs.pellets ?? 1) * 0.6) / (burst * theirs.cooldown + rest)) };
+  }
   const free = w.kind === 'melee' ? 0 : big ? 6 : 1.6;
   return { seconds, damage: Math.max(0, seconds - free) * (spec.damage / (big ? 1.9 : 1)) };
 }
 
+/** What a weapon that somebody else carries is worth to it. */
+export const covets = (b: Bit, id: WeaponId) => { const w: Weapon = WEAPONS[id]; return w.tier > tierOf(b) ? (w.price ?? 0) * 0.5 : 0; };
 /** What deleting a bit would leave. */
 export function prizeOf(b: Bit, o: Bit): number {
-  const theirs: Weapon = WEAPONS[o.weapon.id], gun = theirs.tier > tierOf(b) ? (theirs.price ?? 0) * 0.5 : 0;
-  return 22 + dropOnDeletion(o.tokens) + gun;
+  return 22 + dropOnDeletion(o.tokens) + covets(b, o.weapon.id);
 }
 
 /** The best direction to run from everybody in `from`: far from them, with something in between if possible, and never into a dead end. */
