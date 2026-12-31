@@ -87,7 +87,7 @@ ${p.run('SERVER_NAME="La isla de Ana" ROOM_SIZE=20 npm start')}
 <p>Donde la tabla dice Sí o No, escribe <code>true</code> o <code>false</code>. Hay algunos más, sobre todo técnicos, en ${p.doc('docs/architecture.md#settings', 'la lista completa')}.</p>
 <h2>En el código</h2>
 <p>Los precios, el daño de las armas, la velocidad de los vehículos, lo que suelta cada bug o los tokens que se pierden al ser borrado no tienen ajuste. Están juntos en dos archivos fáciles de leer:</p>
-${p.paths([['packages/shared/src/content.ts', 'Armas, habilidades, parches, vehículos y bugs, con sus números.'], ['packages/shared/src/economy.ts', 'Los tokens: cuántos puedes meter, cuántos caen y cuánto se tarda en subirlos.']])}
+${p.paths([['packages/shared/src/content.ts', 'Armas, habilidades, consumibles, vehículos y bugs, con sus números.'], ['packages/shared/src/economy.ts', 'Los tokens: cuántos puedes meter, cuántos caen y cuánto se tarda en subirlos.']])}
 <p>En ${to('change', 'Cambiar el juego')} hay un ejemplo. Recuerda que entonces tienes que ${to('rights', 'ofrecer tu código')} a quien juegue.</p>
 <h2>Cada servidor es un mundo</h2>
 <p>Las cuentas y los tokens son de cada servidor y no pasan de uno a otro. Por eso puedes regalar mil tokens en el tuyo sin estropearle la partida a nadie.</p>`,

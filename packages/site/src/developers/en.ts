@@ -87,7 +87,7 @@ ${p.run('SERVER_NAME="Ana\'s island" ROOM_SIZE=20 npm start')}
 <p>Where the table says Yes or No, write <code>true</code> or <code>false</code>. There are a few more, mostly technical, in ${p.doc('docs/architecture.md#settings', 'the full list')}.</p>
 <h2>In the code</h2>
 <p>Prices, the damage of weapons, the speed of vehicles, what each bug drops or the tokens you lose when you are deleted have no setting. They are together in two files that are easy to read:</p>
-${p.paths([['packages/shared/src/content.ts', 'Weapons, abilities, patches, vehicles and bugs, with their numbers.'], ['packages/shared/src/economy.ts', 'Tokens: how many you can bring, how many drop and how long they take to upload.']])}
+${p.paths([['packages/shared/src/content.ts', 'Weapons, abilities, consumables, vehicles and bugs, with their numbers.'], ['packages/shared/src/economy.ts', 'Tokens: how many you can bring, how many drop and how long they take to upload.']])}
 <p>There is an example in ${to('change', 'Changing the game')}. Remember that you then have to ${to('rights', 'offer your code')} to whoever plays.</p>
 <h2>Each server is a world of its own</h2>
 <p>Accounts and tokens belong to each server and never move between them. So you can give away a thousand tokens on yours without spoiling the game for anyone else.</p>`,

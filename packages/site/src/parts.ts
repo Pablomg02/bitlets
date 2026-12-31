@@ -30,7 +30,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
   const table = (head: string[], rows: string[][], cls = '') => `<div class="scroll" tabindex="0" role="region" aria-label="${head.filter(Boolean).join(', ')}"><table${cls ? ` class="${cls}"` : ''}><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
   const pace = (k: number) => (Math.abs(k - 1) < 0.005 ? words.same : `${percent(Math.abs(k - 1))} ${k > 1 ? words.faster : words.slower}`);
   const cards = (list: { picture: string; alt: string; title: string; text: string; note?: string }[], cls = '') => `<div class="cards ${cls}">${list.map((c) => `<div>${img(c.picture, c.alt)}<h3>${c.title}</h3><p>${c.text}</p>${c.note ? `<p class="n">${c.note}</p>` : ''}</div>`).join('')}</div>`;
-  const patchText = (id: PatchId) => fill(t.patchInfo[id], { heal: PATCHES.patch.heal, speed: Math.round((PATCHES.overclock.speed - 1) * 100), less: Math.round((1 - PATCHES.encrypt.damageTaken) * 100), seconds: id === 'encrypt' ? PATCHES.encrypt.seconds : PATCHES.overclock.seconds });
+  const patchText = (id: PatchId) => { const q = PATCHES[id]; return fill(t.patchInfo[id], { heal: PATCHES.patch.heal, speed: Math.round((PATCHES.overclock.speed - 1) * 100), less: Math.round((1 - PATCHES.encrypt.damageTaken) * 100), seconds: 'seconds' in q ? q.seconds : 0 }); };
 
   const gives = (id: Unlock) => { const [kind, name] = id.split(':') as [string, string]; return ({ shape: t.shapes, eyes: t.eyeKinds, hat: t.hats, weapon: t.weapon } as Record<string, Record<string, string>>)[kind]![name]!; };
 

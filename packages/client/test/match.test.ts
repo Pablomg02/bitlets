@@ -108,3 +108,22 @@ test('whoever aims at us with a sniper rifle is known until a moment after', () 
   const { frame, match, other } = connect(3); other.weapon = other.found = { id: 'sniper', skin: 'stock' }; other.a = Math.PI; for (let i = 0; i < 60; i++) frame(still);
   assert.equal(match.threat?.id, other.id); assert.ok(match.scene.bits.find((b) => b.id === other.id)!.line!.hot); other.a = 0; for (let i = 0; i < 20; i++) frame(still); assert.equal(match.threat?.id, other.id, 'not yet'); for (let i = 0; i < 80; i++) frame(still); assert.equal(match.threat, null);
 });
+
+test('the cold slows our own bit down without jerks, on foot and driving', () => {
+  for (const rides of [false, true]) {
+    const { frame, bit, sim } = connect(6); if (rides) { const v = sim.vehicles.find((q) => q.kind === 'moto')!; Object.assign(v, { x: bit.x, y: bit.y, a: 0, battery: 1 }); sim.mount(bit, v); }
+    for (let i = 0; i < 90; i++) frame(still); for (let i = 0; i < 40; i++) frame({ ...still, mx: 1 });
+    bit.frost = 1.5; let before = frame({ ...still, mx: 1 })!, worst = 0; const steps: number[] = [];
+    for (let i = 0; i < 150; i++) { const me = frame({ ...still, mx: 1 })!; steps.push(Math.hypot(me.x - before.x, me.y - before.y)); before = me; }
+    // What is seen changes little by little: the correction when it starts is spread over a few frames.
+    for (let i = 1; i < steps.length; i++) worst = Math.max(worst, Math.abs(steps[i]! - steps[i - 1]!)); assert.ok(worst < 4, `${rides}: ${worst}`);
+    for (let i = 0; i < 240; i++) before = frame(still)!; assert.ok(Math.hypot(before.x - bit.x, before.y - bit.y) < 2, 'ends where the server says');
+  }
+});
+
+test('smoke is drawn for whoever arrives later too, and whoever is inside stops being drawn', () => {
+  const { frame, bit, other, sim, match } = connect(3); other.patches = ['smoke']; for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 2);
+  sim.usePatch(other, 0); for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 1); assert.equal(match.scene.smokes.length, 1); assert.equal(match.scene.smokes[0]!.inside, false);
+  const x = bit.x; bit.x = 9000; for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.smokes.length, 0); bit.x = x; for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.smokes[0]!.k, 1, 'already grown');
+  for (let i = 0; i < 400; i++) frame(still); assert.equal(match.scene.smokes.length, 0); assert.equal(match.scene.bits.length, 2);
+});

@@ -1,5 +1,5 @@
 /** What each picture of the guide shows. Positions are world units; 40 are one metre. */
-import type { FxEvent } from '@bitlets/shared';
+import { PATCH_IDS, type FxEvent } from '@bitlets/shared';
 
 const P = Math.PI, look = (shape: string, color: number, hat = 'none') => ({ shape, color, hat, eyes: 'dots' });
 const RED = look('pill', 0, 'astronaut'), CHEF = look('toast', 2, 'chef'), PIRATE = look('ghost', 3, 'pirate'), PINK = look('mushroom', 5), COWBOY = look('star', 4, 'cowboy'), DUCK = look('onigiri', 7, 'duck'), BLUE = look('cube', 1);
@@ -14,7 +14,7 @@ export interface Shot {
   map?: boolean;
   /** Radius around the scene without trees or crates. */
   clear?: number;
-  bits?: object[]; bugs?: object[]; loot?: object[]; bullets?: object[]; fx?: object[]; machines?: object[]; vehicles?: object[];
+  bits?: object[]; bugs?: object[]; loot?: object[]; bullets?: object[]; smokes?: object[]; fx?: object[]; machines?: object[]; vehicles?: object[];
 }
 const TOWN = { x: 3290, y: 5080 }, AUTUMN = { x: 9400, y: 960 }, RUINS = { x: 5150, y: 900 }, FARM = { x: 9700, y: 6620 }, LAKE = { x: 5120, y: 6720 }, BEACH = { x: 1290, y: 7970 };
 const wide = { w: 1600, h: 640, tilt: 14, fov: 30, up: 40, shift: [0, 0.1] as [number, number] }, card = { w: 960, h: 600, tilt: 22, fov: 30, up: 22 };
@@ -57,12 +57,15 @@ export const SHOTS: Record<string, Shot> = {
   meteors: { ...card, ...AUTUMN, dist: 640, up: 60, clear: 360, bits: [{ x: 9220, y: 1010, a: 0.1, look: PIRATE }, { x: 9590, y: 1040, a: 0.6, look: CHEF, vx: 240, vy: 90, phase: 0.8, mood: 'scared' }], fx: [[9450, 960, 1.05], [9530, 1050, 0.83], [9370, 1060, 0.78], [9560, 910, 0.73]].map(([x, y, at]) => ({ e: { k: 'meteor', x, y, r: 62 }, age: at, life: 1.4, seed: x })) },
   helper: { ...card, ...FARM, y: 6640, dist: 420, clear: 300, bits: [{ x: 9620, y: 6640, a: 0.1, look: BLUE }, { x: 9810, y: 6640, a: 3, look: COWBOY, vx: 160, phase: 0.8, mood: 'scared', flash: 0.1 }], bugs: [{ type: 'leak', id: 5, x: 9735, y: 6650, a: 0.1, speed: 90, phase: 0.6, helper: 'ours' }] },
 
+  frost: { ...card, ...LAKE, y: 6740, dist: 460, clear: 300, bits: [{ x: 5190, y: 6745, a: 2.9, look: COWBOY, frost: true, weapon: 'knife', vx: -60, phase: 0.6 }, { x: 5000, y: 6760, a: 3, look: PINK, vx: -200, phase: 0.8 }], fx: [{ e: { k: 'frost', x: 5000, y: 6760, x2: 5190, y2: 6745, r: 110, o: 9 }, age: 0.62, life: 1.15, seed: 1 }] },
+  smoke: { ...card, ...FARM, y: 6640, dist: 600, up: 40, clear: 330, bits: [{ x: 9900, y: 6690, a: 3, look: CHEF, weapon: 'shotgun' }], smokes: [{ id: 2, x: 9670, y: 6640, k: 1, inside: false }] },
+
   ...Object.fromEntries((['morning', 'sunset', 'night'] as const).map((time) => [`day-${time}`, { w: 800, h: 560, x: 3290, y: 4990, dist: 820, tilt: 24, fov: 30, up: 30, clear: 300, time, bits: [{ x: 3290, y: 5110, look: RED }] }])),
   map: { w: 1800, h: 1260, x: 6000, y: 4200, dist: 0, map: true },
 
   shapes: { cut: true, w: 1600, h: 330, x: 0, y: 0, dist: 760, fov: 11, tilt: 12, up: 26, bits: ['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri'].map((shape, i) => ({ x: (i - 3.5) * 84, y: 0, a: P / 2 + (3.5 - i) * -0.06, look: look(shape, i, ['headband', 'none', 'chef', 'pirate', 'cowboy', 'none', 'astronaut', 'duck'][i]) })) },
   vest: { cut: true, w: 420, h: 320, x: 0, y: 0, dist: 260, fov: 18, tilt: 14, up: 26, bits: [{ look: BLUE, vest: 1, a: 1.3 }] },
   bomb: { cut: true, w: 420, h: 320, x: 0, y: 0, dist: 260, fov: 18, tilt: 14, up: 26, bits: [{ look: PINK, vest: 2, a: 1.3 }] },
-  ...Object.fromEntries((['patch', 'overclock', 'encrypt', 'reboot'] as const).map((patch) => [`patch-${patch}`, { cut: true, w: 240, h: 240, x: 0, y: 0, dist: 150, fov: 20, tilt: 10, up: 21, t: 0.9, plain: true, loot: [{ kind: 'patch', patch, x: 0, y: 0 }] }])),
+  ...Object.fromEntries(PATCH_IDS.map((patch) => [`patch-${patch}`, { cut: true, w: 240, h: 240, x: 0, y: 0, dist: 150, fov: 20, tilt: 10, up: 21, t: 0.9, plain: true, loot: [{ kind: 'patch', patch, x: 0, y: 0 }] }])),
   ...Object.fromEntries([['ammo', { cut: true, w: 240, h: 240, x: 0, y: 0, dist: 150, fov: 20, tilt: 10, up: 21, t: 0.9, plain: true, loot: [{ kind: 'ammo', ammo: 'rifle', value: 1, x: 0, y: 0 }] }]]),
 };

@@ -23,7 +23,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Patches / Hardware | The two vending machines: consumables, and weapons, bullets and vests |
+| Consumables / Hardware | The two vending machines: consumables, and weapons, bullets and vests |
 | Upload to the cloud | Leaving the match with what you carry |
 
 ## A match
@@ -48,7 +48,7 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
-You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities.
+You also take the victim's consumables and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities.
 
 ### Bringing tokens in
 
@@ -143,8 +143,8 @@ Two hits from further away than anything else. It is the heaviest weapon and use
 
 - **It never deletes with one shot** someone who has all their health.
 - **A thin line shows where it aims,** as far as it reaches, to everyone who can see it. It goes when it reloads, changes weapon, drives or runs out.
-- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak there
-  is no line, so pulling the trigger only ends the cloak, and then it warns like everybody else.
+- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak or by
+  smoke there is no line, so pulling the trigger only gives away whoever is hidden, and then it warns like everybody else.
 - **Whoever it aims at sees who it is.** The line gets thicker and the camera goes further away until both are in the picture. It only moves to a side when that is not
   enough, on a phone held upright or with the tilted camera, because moving it would turn the weapon of whoever is aiming.
 
@@ -254,7 +254,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 ## Inventory
 
 What is yours, in one place: the basic, stored and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
-challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
+challenges. Abilities, weapons and consumables have a card with a demonstration, played with the real rules of the game.
 
 ### Stored weapons and abilities
 
@@ -310,8 +310,8 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 | Level | How it plays | Face next to its name |
 |---|---|---|
 | Easy | It knows what everything is for, but reacts late, aims so-so and does not dodge | Wide open eyes |
-| Normal | It dodges now and then, carries a patch and keeps out of fights that it would lose | Half closed eyes |
-| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and patches, and uploads before it gets greedy | A frown |
+| Normal | It dodges now and then, carries a Patch and keeps out of fights that it would lose | Half closed eyes |
+| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and consumables, and uploads before it gets greedy | A frown |
 
 - **Public matches** have 4 easy ones, 4 normal and 2 hard out of every 10, so there is always somebody to beat and somebody to fear.
 - **Whoever creates a match** chooses that mix or a single level.

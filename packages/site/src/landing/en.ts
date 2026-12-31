@@ -13,7 +13,7 @@ export const en = (p: Parts): LandingTexts => ({
   match: ['How a match goes', 'Matches never end and nobody wins. You join one that is already going, play for as long as you like and leave with whatever you manage to save.'],
   prepare: ['Get ready', `Choose a basic weapon and two abilities. With an account, you can bring up to ${p.n(Math.max(...p.ENTRY))} of your saved tokens.`],
   hunt: ['Hunt bugs', 'They drop tokens and, sometimes, a new ability. It all stays on the ground, and anyone can take it.'],
-  machines: ['Spend or save', 'The machines sell patches, weapons, bullets and vests. Whatever you buy comes out of your score.'],
+  machines: ['Spend or save', 'The machines sell consumables, weapons, bullets and vests. Whatever you buy comes out of your score.'],
   pacts: ['Deal with other bits', 'Shoot, run or offer a pact. Your ally wears a bomb vest that goes off if they betray you.'],
   cloud: ['Upload to the cloud', `Stand still for ${p.n(p.uploadSeconds(0))} seconds, plus one for every ${p.uploadStep} tokens you carry. A beam of light tells everyone nearby where you are.`],
   lose: 'If you are deleted, you lose what you were carrying. What you had already uploaded to your account stays safe.', controls: 'Controls',
