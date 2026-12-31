@@ -188,3 +188,47 @@ test('the heat of our own ray is the one it hurts with: a pause and a shield coo
   run(40, false); run(90, true); assert.equal(shown.at(-1), 10); run(60, false); shown.length = real.length = 0; run(15, true); assert.equal(shown[0], 0); assert.equal(real[0], WEAPONS.laser.damage);
   run(90, true); run(50, true, 9); assert.equal(shown.at(-1), 0, 'nothing gets hot against a shield');
 });
+
+/** Every hurt that arrives, and the numbers that they end up as. */
+function hits(gun: 'shotgun' | 'double' | 'rifle', setup: (o: ReturnType<typeof connect>) => void = () => {}, jitter = 0) {
+  const o = connect(3, jitter), { frame, bit, other, match } = o; bit.weapon = bit.found = { id: gun, skin: 'stock' }; Object.assign(bit.ammo, { shotgun: 20, rifle: 120 }); other.x = bit.x + 110; setup(o);
+  for (let i = 0; i < 90; i++) frame(still); bit.shield = other.shield = 0;
+  const events: { n: number; v: number; armor: boolean }[] = [], numbers = new Set<Match['numbers'][number]>(); match.onFx = (e) => { if (e.k === 'hurt') events.push({ n: e.n, v: e.v, armor: !!e.armor }); };
+  const run = (ticks: number, fire: boolean) => { for (let i = 0; i < ticks; i++) { frame({ ...still, fire }); for (const n of match.numbers) numbers.add(n); } };
+  return { ...o, events, numbers, run };
+}
+const total = (list: Iterable<{ n: number }>) => [...list].reduce((a, q) => a + q.n, 0);
+
+for (const jitter of [0, 5]) test(`the pellets of a shot are one number that says what they add up to${jitter ? ', on an unstable connection too' : ''}`, () => {
+  const { events, numbers, run, other } = hits('shotgun', undefined, jitter); run(2, true); run(40, false);
+  assert.ok(events.length > 1, `${events.length} pellets`); assert.equal(numbers.size, 1); assert.deepEqual([total(numbers), 100 - other.hp], [total(events), total(events)]);
+  // The next shot is another number.
+  const before = total(events); other.hp = 100; run(30, true); run(40, false); assert.equal(numbers.size, 2); assert.equal(total(numbers), total(events)); assert.ok(total(events) > before);
+});
+
+test('what armour takes from a shot is apart from what gets through, and neither covers the other', () => {
+  const { events, numbers, run } = hits('shotgun', ({ other }) => { other.armor = { id: 'light', points: 20 }; }); run(2, true); run(40, false);
+  const [armor, health] = [true, false].map((k) => events.filter((e) => e.armor === k)); assert.deepEqual([armor!.length, total(armor!)], [2, 20]); assert.ok(health!.length > 1);
+  const shown = [...numbers]; assert.deepEqual(shown.map((q) => [q.kind, q.n]).sort(), [['armor', 20], ['dealt', total(health!)]]); assert.ok(Math.abs(shown[0]!.dx - shown[1]!.dx) > 30);
+});
+
+test('pellets that reach two bits are a number for each', () => {
+  const { sim, bit, events, numbers, run, other } = hits('shotgun', (o) => { o.other.y -= 24; }), third = sim.spawn({ name: 'third' }); Object.assign(third, { x: other.x, y: bit.y + 24 }); run(30, false); third.shield = 0; run(2, true); run(40, false);
+  assert.deepEqual(new Set(events.map((e) => e.v)), new Set([other.id, third.id])); assert.equal(numbers.size, 2); for (const q of numbers) assert.equal(q.n, total(events.filter((e) => e.v === q.of)));
+});
+
+test('both barrels say all the damage they do, and each bullet of a rifle its own', () => {
+  const double = hits('double'); double.run(14, true); double.run(40, false); assert.equal(total(double.numbers), total(double.events)); assert.ok(double.numbers.size <= 2);
+  const rifle = hits('rifle'); rifle.run(30, true); rifle.run(40, false); assert.ok(rifle.events.length > 3); assert.deepEqual([...rifle.numbers].map((q) => q.n), rifle.events.map((e) => e.n));
+});
+
+test('whoever is under constant fire looks like itself between two hits', () => {
+  const { frame, match, other } = hits('rifle'); let lit = 0, plain = 0; for (let i = 0; i < 60; i++) { other.hp = 100; frame({ ...still, fire: true }); if (i > 20) { if (match.scene.bits.find((b) => b.id === other.id)!.flash > 0) lit++; else plain++; } }
+  assert.ok(lit > 10 && plain > 5, `${lit} frames lighter and ${plain} not`);
+});
+
+test('the bullets of our team are known from those of anybody else', () => {
+  const { frame, bit, other, match, sim } = connect(3); const third = sim.spawn({ name: 'third' }); Object.assign(third, { x: bit.x, y: bit.y + 200 }); other.boss = bit; Object.assign(other, { x: bit.x, y: bit.y - 200 }); for (let i = 0; i < 60; i++) frame(still);
+  const seen = new Set<string>(); for (let i = 0; i < 40; i++) { other.firing = third.firing = true; other.a = third.a = 0; frame({ ...still, fire: true }); for (const b of match.scene.bullets) seen.add(`${Math.round((b.y - bit.y) / 200)} ${b.mine} ${b.ours}`); }
+  assert.deepEqual([...seen].sort(), ['-1 false true', '0 true true', '1 false false']);
+});

@@ -2,6 +2,8 @@
 import type { AbilityId, AmmoId, ArmorId, BotLevel, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin, Worn } from '@bitlets/shared';
 import type { Expression } from './models.ts';
 
+/** Seconds that somebody who is hit stays lighter. */
+export const FLASH = 0.08;
 export interface VehicleView { id: number; kind: VehicleId; x: number; y: number; a: number; battery: number; driver: number; passenger: number }
 /** The line that shows where somebody aims, and whether it points at us. */
 export interface Line { length: number; hot: boolean }
@@ -21,7 +23,7 @@ export interface BugView { id: number; type: BugId; x: number; y: number; a: num
   /** What a shell wears, the tokens that a miner has next to it and whether it is only half a worm. */
   armor?: Worn | null; pile?: number; half?: boolean }
 export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number } | { kind: 'armor'; armor: ArmorId; points: number });
-export interface BulletView { x: number; y: number; a: number; mine: boolean; cold?: boolean }
+export interface BulletView { x: number; y: number; a: number; mine: boolean; /** From our team. */ ours?: boolean; cold?: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
 export interface Bit3 { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }
 

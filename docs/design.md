@@ -605,6 +605,10 @@ Low-poly 3D in pastel colours without textures: warm light, cool shadows. The wo
 default, tilted as an option. The day moves through morning, sunset and night. Bits are simple shapes with dot eyes. In-world labels
 have no boxes: an icon and an outlined number.
 
+A fight has to be readable at a glance. A shot is one number, with what armour takes apart in blue. A hit makes its target lighter for an instant,
+without hiding its shape. Bullets have an outline: ours are bars, cream or, from the team, mint, and everybody else's are red darts, so the shape says it
+too. Under 30 of health the edge of the picture turns red and beats slowly. Turning off "Camera shake" also stops that beat and the push of each shot.
+
 ## Sound
 
 Atmospheric drum and bass: weightless on top, fast underneath. Wide chords, a clean electric piano and a deep bass, beautiful and a little cold.

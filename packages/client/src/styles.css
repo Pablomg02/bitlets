@@ -22,6 +22,7 @@ input { width: 100%; min-height: 44px; padding: 8px 12px; border: 2px solid var(
 
 .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .labels { pointer-events: none; }
+.danger { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 22vmin 3vmin #d4241c; will-change: opacity; }
 
 /* Panels are cut in two flat faces, like everything else in this world. */
 .plate { filter: drop-shadow(0 5px 0 rgb(43 35 80 / 0.42)); }

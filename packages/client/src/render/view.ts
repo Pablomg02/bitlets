@@ -10,7 +10,7 @@ import { emptyScene, type SceneState } from './scene.ts';
 const BUILDING = 4;
 const NOBODY = emptyScene();
 export interface Focus { x: number; y: number; a: number; /** From 0 on foot to about 1.3 at full speed. */ ride: number; /** Holding a weapon that reaches far: the camera looks further ahead. */ far?: boolean; /** Somebody who has to be in sight, because of what is about to come from there. */ show?: { x: number; y: number } | null }
-export interface ViewOptions { tilt: number; shake: number; /** Moves the centre of the picture to the right, to leave room for a panel. */ aside: number; lookAhead: boolean }
+export interface ViewOptions { tilt: number; shake: number; /** Whether whoever shoots is pushed back. */ kick: boolean; /** Moves the centre of the picture to the right, to leave room for a panel. */ aside: number; lookAhead: boolean }
 
 /** The 3D picture of a match: camera, island and everything on it. */
 export class GameView {
@@ -67,7 +67,7 @@ export class GameView {
     c.aspect = aspect; c.position.set(this.x + sx, D * sin, this.y + off + D * cos + sy); c.lookAt(this.x + sx, 0, this.y + off + sy);
     if (o.aside) c.setViewOffset(aspect * 1000, 1000, -o.aside * aspect * 1000, 0, aspect * 1000, 1000); else c.clearViewOffset();
     c.updateProjectionMatrix(); c.updateMatrixWorld();
-    this.island.setDay(day); this.island.follow(this.x, this.y, t, D); this.actors.glow = this.island.glow;
+    this.island.setDay(day); this.island.follow(this.x, this.y, t, D); this.actors.glow = this.island.glow; this.actors.kick = o.kick;
     this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
   }
 

@@ -143,10 +143,10 @@ function start() {
     const star = m.scene.bits.find((b) => b.id === m.id);
     if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0, ...(match ? { far: !!star.line, show: match.threat } : {}) };
     const wide = stage.clientWidth > 860;
-    view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
+    view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view.map, dt); else menu.animate(now);
-    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null });
+    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null, still: !settings.shake });
   }
   void document.fonts.load('20px "Titan One"'); menu.show();
   world.then(({ GameView }) => requestAnimationFrame(() => {
