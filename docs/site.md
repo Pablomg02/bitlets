@@ -32,6 +32,7 @@ Without settings the build makes the official website. These, with the same name
 | `DOMAIN` | The domain of the game, such as `play.example.com`. The Play buttons go there |
 | `SOURCE_URL` | The code of your version. If you changed the game or this website, their licence asks you to offer it |
 | `ROOM_SIZE` | How many bits the guide says that an island has |
+| `SUGGESTIONS` | With `true`, the landing page has a button to the form for suggestions of the game. Set it once the server has it on |
 | `OPERATOR_NAME` and others | [Who answers for the website](#the-privacy-page) |
 
 Prices, damage and the rest of the numbers come from the code, so a changed game gets a guide with its own numbers. The developer guide is
@@ -105,7 +106,7 @@ Node.js 22.13 or newer, and `npm install` once. Build it with your settings in f
 SITE_DOMAIN=example.com DOMAIN=play.example.com OPERATOR_NAME="Marina Ejemplo" OPERATOR_CONTACT=hello@example.com npm run site
 ```
 
-Add `SOURCE_URL` if you changed anything, and `ROOM_SIZE` if you changed it on the server.
+Add `SOURCE_URL` if you changed anything, and `ROOM_SIZE` and `SUGGESTIONS` if you changed them on the server.
 
 If another company serves the files, it probably writes down the addresses of the visitors. Set `HOSTING_PROVIDER`,
 `SERVER_COUNTRY` and `LOG_DAYS` to what is true of that place, and read [the privacy page](#the-privacy-page) before you open. Show

@@ -23,6 +23,7 @@ ${rows([
     ['Your account', `Name, password, recovery code, look, tokens, weapons, abilities, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
     ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>3 days</b> without using it. If you asked to stay signed in, <b>60 days</b>.'],
     ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b> from when you know it changed. Security notices, until you close them.'],
+    f.suggestions ? ['Your suggestions', 'What you write and when, to improve the game. If you send it signed in, with your account, so that we can thank you. Only whoever runs the server reads it, and may pass the idea on to those who make the game, without your name. <b>1 year</b>, or until you delete your account.'] : null,
     ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
     ['Matches', 'In memory while they last; nobody records them. What you upload without an account waits <b>15 minutes</b>, without your name, for you to create one.'],
     ['Counters', `Daily totals without names, to balance the game: where people go, which weapons are used and by how many. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>. To count you once, your account is noted in memory until the day ends.`],
@@ -31,7 +32,7 @@ ${rows([
   ])}
 ${f.changed ? '<p>This server uses a changed version of the game. If it keeps anything else, whoever runs it has to tell you.</p>' : ''}
 <h2>Why the law lets us</h2>
-<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
+<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game${f.suggestions ? ', a better one with your suggestions' : ''}${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
 <h2>Who else sees it</h2>
 <p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
 <h2>What stays in your browser</h2>
@@ -64,7 +65,7 @@ ${list([
   ])}
 <h2>Tokens</h2>
 <p>They are points. They are worth no money: we do not sell them and never will, and you cannot sell them either. The same goes for weapons, skins and accounts. You can lose them by playing, and if you save more than ${f.safeTokens}, those above that shrink a little every day you do not play. The rules and the numbers can change to keep the game balanced.</p>
-<h2>If someone breaks the rules</h2>
+${f.suggestions ? '<h2>Suggestions</h2>\n<p>If you send us an idea, you let this server and those who make Bitlets use it, for free and without asking you again. We do not promise to do it, or any reward. Do not send anything that belongs to somebody else.</p>\n' : ''}<h2>If someone breaks the rules</h2>
 <p>Depending on how serious it is, ${operator(f)} can change their name, delete their account or keep them out. If it happens to you and you think it is a mistake, write${f.contact ? ` to ${f.contact}` : ''}: they will tell you why and look at it again.</p>
 <h2>What we cannot promise</h2>
 <p>This server is free. It can fail, lose data or close. If it is going to close for good, we will try to say so first, so that you can download your data. None of this takes away the rights the law gives you.</p>
