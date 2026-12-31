@@ -13,7 +13,7 @@ export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_RE
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
   hp: BUGS[type].hp, gone: false, respawn: 0, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0,
-  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0,
+  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null,
 });
 
 export function updateBug(sim: Sim, bug: Bug, dt: number) {

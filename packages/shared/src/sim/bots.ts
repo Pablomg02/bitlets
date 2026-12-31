@@ -89,11 +89,13 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   for (const m of near) {
     // The helpers of other bits are worth nothing.
     if (m.owner || (!armed && m.type !== 'leak')) continue;
+    // From afar a Trojan looks like a leak to them too.
+    const fooled = m.type === 'trojan' && !m.drawn && gap(b, m) > 260;
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
     if (pain > b.hp * 0.8 || (big && b.hp < 60)) continue;
-    consider(m, (BUGS[m.type].tokens + (big ? 90 : 0) + (m.gun ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
+    consider(m, (BUGS[fooled ? 'leak' : m.type].tokens + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
   return best;
 }

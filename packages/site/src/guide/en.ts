@@ -116,7 +116,7 @@ ${p.figure('trojan', 'A green leak and two Trojans next to it: a closed one with
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line at a bit that runs away')}
 <p>All nose. It smells you from far away, keeps its distance and aims at you with a ${p.t.weapon.sniper.toLowerCase()}. The red line gives it away, as it does anyone who carries that weapon. It shoots, steps aside and aims again: keep moving, put something in between or go and get it, because up close it defends itself badly.</p>
-<p>There are ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
+<p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
@@ -368,7 +368,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots, Trojans and Sniffers bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the two big bugs')} drop them. Sometimes a monthly challenge gives one too.</li>
 </ul>
 <h2>Stored weapons and abilities</h2>

@@ -35,13 +35,24 @@ test('nobody is shot by a bug that has not shown its weapon for a while', () => 
 });
 
 test('it has a magazine like everybody else, and stops between shots', () => {
-  const { sim, bug, me } = meet('trojan', 150, 'rifle'); let reloads = 0, before = 0, least = 99; run(sim, 20, () => { me.hp = MAX_HP; me.x = bug.x + 180; me.y = bug.y; if (bug.gun!.reload > before) reloads++; before = bug.gun!.reload; least = Math.min(least, loadedOf(bug.gun!.weapon)); });
-  assert.ok(reloads >= 1 && least === 0, `${reloads} reloads`);
+  const { sim, bug, me } = meet('trojan', 150, 'rifle'); let reloads = 0, before = 0, least = 99, quiet = 0, longest = 0, shots = 0; run(sim, 20, () => { const { fx } = sim; sim.fx = []; if (fx.some(({ e }) => e.k === 'shot')) { shots++; quiet = 0; } else if (shots && bug.gun!.reload <= 0) longest = Math.max(longest, quiet += DT);  me.hp = MAX_HP; me.x = bug.x + 180; me.y = bug.y; if (bug.gun!.reload > before) reloads++; before = bug.gun!.reload; least = Math.min(least, loadedOf(bug.gun!.weapon)); });
+  assert.ok(reloads >= 1 && least === 0, `${reloads} reloads`); assert.ok(longest > WIELD.rifle!.rest * 0.8, `${longest} s of rest`);
 });
 
 test('its bullets hurt bits and helpers, never other bugs', () => {
   const { sim, bug, me } = meet('trojan', 190, 'rifle'), leak = new Sim({ seed: 3 }).bugs.find((b) => b.type === 'leak')!; Object.assign(leak, { id: sim.id(), x: 2095, y: 4910, homeX: 2095, homeY: 4910 }); sim.bugs.push(leak);
   let hurt = 0; run(sim, 8, () => { hurt += MAX_HP - me.hp; me.hp = MAX_HP; Object.assign(leak, { x: (bug.x + me.x) / 2, y: (bug.y + me.y) / 2 }); }); assert.equal(leak.hp, BUGS.leak.hp); assert.ok(hurt > 0);
+  me.abilities = ['dash', 'helper']; sim.ability(me, 1); const helper = sim.bugs.find((b) => b.owner === me)!, full = helper.hp; let least = full;
+  run(sim, 8, () => { me.hp = MAX_HP; if (!helper.gone) { least = Math.min(least, helper.hp); Object.assign(helper, { x: (bug.x + me.x) / 2, y: (bug.y + me.y) / 2 }); } }); assert.ok(least < full, 'the helper does stop them');
+});
+
+test('it loses whoever hides or is deleted at once, and warns the next one', () => {
+  for (const [type, arm] of [['trojan', 'rifle'], ['trojan', 'shotgun'], ['sniffer', 'sniper']] as const) for (let seed = 1; seed <= 12; seed++) {
+    const { sim, bug, me } = meet(type, 180, arm, { seed }), shots = () => { const { fx } = sim; sim.fx = []; return fx.filter(({ e }) => e.k === 'shot').length; };
+    run(sim, 2 + seed * 0.13, () => { me.hp = MAX_HP; }); shots(); me.cloak = 1; run(sim, 0.8); assert.equal(shots(), 0, `${arm} at somebody hidden`); assert.equal(bug.target, null);
+    const other = sim.spawn({ name: 'other' }); Object.assign(other, { x: bug.x + 150, y: bug.y + 20, shield: 0 }); me.gone = true; bug.target = other; bug.wait = 1; run(sim, 0.65); assert.equal(shots(), 0, `${arm} at the next one`);
+    run(sim, 4, () => { other.hp = MAX_HP; }); assert.ok(shots() > 0, `${arm} goes on`); other.gone = true; run(sim, 1); assert.equal(shots(), 0, `${arm} at nobody`);
+  }
 });
 
 test('another one comes after a while, somewhere else and maybe with another weapon', () => {

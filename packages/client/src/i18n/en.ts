@@ -51,7 +51,7 @@ export const en = {
   },
 
   mostUsed: 'Most used weapon', none: 'None yet', weaponsFound: 'Weapons found', skinsFound: 'Skins found', kills: 'Deletions', deaths: 'Times deleted', bugsKilled: 'Bugs', played: 'Time played', bestUpload: 'Best upload', uploads: 'Uploads', driven: 'Driven', collectionGuest: 'Create an account and every weapon and skin you hold stays here.',
-  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howRare: 'Never sold: Sniffers carry it, and some challenges give it', howFound: 'You discover a weapon the first time you hold it. Other bits carry the special skins, and some challenges give them.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
+  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howRare: 'Never sold: Sniffers carry it, and some challenges give it', howFound: 'You discover a weapon the first time you hold it. Other bits, and some bugs, carry the special skins, and some challenges give them.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
   rankingEmpty: 'Nobody has saved a token yet. You could be first.', rankingHelp: 'Tokens saved on this server', rankingAway: 'You are not in it. Your place would be #{n}.',
   idle: 'While you were away, existing cost you {n} tokens. The first {safe} are always safe.',
 

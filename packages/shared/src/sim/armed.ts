@@ -22,11 +22,15 @@ export const showsLine = (bug: Bug) => !!bug.gun && bug.drawn && isAiming(bug.gu
 
 /** Seconds without anybody to shoot at until it puts the weapon away. */
 const CALM = 4;
+/** Seconds before it shoots at somebody else with the weapon already out. */
+const TURNING = 0.7;
 
 /** What it does with its hands, and where it wants to go: null if nobody is around. */
 export function updateArmed(sim: Sim, bug: Bug, dt: number): { dir: number; speed: number } | null {
-  const gun = bug.gun!, kind = ammoOf(gun.weapon.id)!, w: Weapon = WEAPONS[gun.weapon.id], style = WIELD[gun.weapon.id]!, spec = BUGS[bug.type], t = bug.target;
-  gun.ammo[kind] = AMMO[kind].max; stepGun(gun, dt);
+  const gun = bug.gun!, kind = ammoOf(gun.weapon.id)!, w: Weapon = WEAPONS[gun.weapon.id], style = WIELD[gun.weapon.id]!, spec = BUGS[bug.type];
+  // Whoever hides is lost at once: following it any longer would say where it is.
+  if (bug.target && (bug.target.gone || bug.target.cloak > 0)) bug.target = null;
+  const t = bug.target; gun.ammo[kind] = AMMO[kind].max; stepGun(gun, dt);
   if (!t) {
     if (bug.drawn && (bug.calm += dt) > CALM) bug.drawn = false;
     if (bug.drawn && loadedOf(gun.weapon) < w.magazine! && startReload(gun)) heard(sim, bug);
@@ -34,6 +38,8 @@ export function updateArmed(sim: Sim, bug: Bug, dt: number): { dir: number; spee
   }
   bug.calm = 0;
   if (!bug.drawn) { bug.drawn = true; bug.burst = 0; bug.recover = 0; gun.reload = 0; gun.fireWait = style.draw; takeAim(gun); heard(sim, bug); }
+  else if (bug.aimedAt !== t) gun.fireWait = Math.max(gun.fireWait, TURNING);
+  bug.aimedAt = t;
 
   const d = Math.hypot(t.x - bug.x, t.y - bug.y), open = sim.world.sees(bug, t), flight = (d / w.speed!) * style.lead;
   const aim = Math.atan2(t.y + t.vy * flight - bug.y, t.x + t.vx * flight - bug.x), off = Math.abs(angleTo(bug.a, aim));

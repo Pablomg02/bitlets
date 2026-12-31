@@ -14,6 +14,8 @@ import { newBug, updateBug } from './bugs.ts';
 import { bulletsOf, change, classFor, hasRoom, reload, sellBullets, shoot, tierOf } from './weapons.ts';
 import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Vehicle } from './types.ts';
 
+/** Nobody lands in sight of a bug with a weapon. */
+const FAR_SIGHT = 700;
 const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
@@ -132,7 +134,7 @@ export class Sim {
       const side = Math.floor(rng.next() * 4), d = rng.range(120, 1100);
       const x = side === 0 ? d : side === 1 ? WORLD_W - d : rng.range(200, WORLD_W - 200);
       const y = side === 2 ? d : side === 3 ? WORLD_H - d : rng.range(200, WORLD_H - 200);
-      if (world.free(x, y, 30) && !world.inPond(x, y) && !this.bitsNear(x, y, i < 250 ? 620 : 300).length && !this.bugsNear(x, y, 420).length) return [x, y];
+      if (world.free(x, y, 30) && !world.inPond(x, y) && !this.bitsNear(x, y, i < 250 ? 620 : 300).length && !this.bugsNear(x, y, 420).length && !this.bugsNear(x, y, FAR_SIGHT).some((m) => m.gun)) return [x, y];
     }
     return [2700, 5050];
   }
@@ -194,7 +196,7 @@ export class Sim {
     const { rng } = this, id = rng.chance(0.12) ? 'shotgun' : rng.pick(['pistol', 'pistol', 'knife'] as const);
     return { id, skin: this.botSkin() };
   }
-  /** Bots are where the special skins come from: they carry them on whatever weapon they hold. */
+  /** Bots, and bugs that carry weapons, are where the special skins come from: they have them on whatever weapon they hold. */
   botSkin(): WeaponSkin { return this.rng.chance(0.55) ? 'stock' : this.rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]); }
 
   /* ---------- Damage ---------- */

@@ -165,7 +165,7 @@ export const BUGS = {
   daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85 },
   firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1 },
   goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1 },
-  trojan: { hp: 110, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, arms: ['shotgun', 'rifle'], count: 5, back: 240 },
+  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, arms: ['shotgun', 'rifle'], count: 6, back: 150 },
   sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, arms: ['sniper'], count: 2, back: 300 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;

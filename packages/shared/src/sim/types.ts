@@ -95,6 +95,8 @@ export interface Bug {
   pull: { by: Bit; left: number } | null;
   /** For those that fight with a weapon: what they carry, whether it is in their hands, the shots left in a row, which way they step aside and the seconds without anybody. */
   gun: Gunner | null; drawn: boolean; burst: number; side: 1 | -1; calm: number;
+  /** The last one it aimed at: the next one has to be warned too. */
+  aimedAt: Bit | null;
 }
 
 export interface Vehicle {

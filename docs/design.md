@@ -166,8 +166,9 @@ Machines sell the ordinary weapons. The sniper rifle, and the special ones that 
 - **It works like ours in their hands:** the same damage, magazine and line. They are easier than a bit because of how they use it: they take about a second to draw, in
   sight and with a noise, stop between shots and stand still to aim.
 - They come back somewhere else, so nobody can wait for them.
-- There are few and they change hands: in simulated matches with 40 bots there were never more than 3 sniper rifles on the island at once, and they were taken from the
-  ground 36 times an hour for every 21 that Sniffers brought.
+- There are few and they change hands: in simulated matches with 40 bots there were never more than 4 sniper rifles on the island at once, and they were taken from the
+  ground 37 times an hour for every 22 that Sniffers brought. Bots delete these bugs soon: on average there is one Trojan alive, and half of the time a Sniffer.
+- They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
 ### Rarity
@@ -291,8 +292,8 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 |---|---|
 | Leak | Slow and nearly harmless |
 | Daemon | Hunts in packs; senses you from further away at night |
-| Trojan | Five, anywhere. Looks like a leak from afar, but a shotgun or a rifle sticks out of its back. Up close, it draws |
-| Sniffer | Two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
+| Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun or a rifle sticks out of its back. Up close, it draws |
+| Sniffer | Up to two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
 

@@ -52,7 +52,7 @@ export const es: Texts = {
   },
 
   mostUsed: 'Arma más usada', none: 'Ninguna todavía', weaponsFound: 'Armas descubiertas', skinsFound: 'Skins descubiertas', kills: 'Borrados', deaths: 'Veces que te borran', bugsKilled: 'Bugs', played: 'Tiempo jugado', bestUpload: 'Mejor subida', uploads: 'Subidas', driven: 'Sobre ruedas', collectionGuest: 'Crea una cuenta y aquí se quedan todas las armas y skins que lleves alguna vez.',
-  weaponStats: '{time} en la mano, borrados: {kills}', howStock: 'En las máquinas de Hardware', howRare: 'No se vende: la llevan los sniffers, y la dan algunos desafíos', howFound: 'Descubres un arma la primera vez que la llevas. Las skins especiales las llevan otros bits, y las dan algunos desafíos.', howFirewall: 'La tiene El Cortafuegos', howGoose: 'La tiene El Ganso',
+  weaponStats: '{time} en la mano, borrados: {kills}', howStock: 'En las máquinas de Hardware', howRare: 'No se vende: la llevan los sniffers, y la dan algunos desafíos', howFound: 'Descubres un arma la primera vez que la llevas. Las skins especiales las llevan otros bits y algunos bugs, y las dan algunos desafíos.', howFirewall: 'La tiene El Cortafuegos', howGoose: 'La tiene El Ganso',
   rankingEmpty: 'Nadie ha guardado un token todavía. Puedes ser el primero.', rankingHelp: 'Tokens guardados en este servidor', rankingAway: 'No apareces. Tu puesto sería el n.º {n}.',
   idle: 'Mientras no estabas, existir te ha costado {n} tokens. Los primeros {safe} están siempre a salvo.',
 
