@@ -64,9 +64,9 @@ export const WEAPONS = {
   raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, ammo: 'energy', magazine: 5, reload: 2.4, price: 320 },
   katana: { damage: 50, cooldown: 1.05, range: 90, weight: 1.03, tier: 0, kind: 'melee', prefer: 60 },
   sniper: { damage: 75, cooldown: 1.5, range: 720, weight: 0.7, tier: 3, kind: 'bullet', speed: 1500, spread: 0, prefer: 480, ammo: 'sniper', magazine: 4, reload: 2.6, sight: 0.6, price: 320 },
-  smg: { damage: 7, cooldown: 0.075, range: 330, weight: 0.96, tier: 1, kind: 'bullet', speed: 800, spread: 0.14, prefer: 150, ammo: 'pistol', magazine: 24, reload: 1.4, price: 60 },
+  smg: { damage: 8, cooldown: 0.08, range: 330, weight: 0.96, tier: 1, kind: 'bullet', speed: 800, spread: 0.14, prefer: 150, ammo: 'pistol', magazine: 24, reload: 1.4, price: 70 },
   double: { damage: 11, cooldown: 0.16, range: 270, weight: 0.88, tier: 2, kind: 'bullet', speed: 780, spread: 0.34, pellets: 6, prefer: 110, ammo: 'shotgun', magazine: 2, reload: 2.4, price: 160 },
-  burst: { damage: 14, cooldown: 0.46, burst: { shots: 3, gap: 0.07 }, range: 600, weight: 0.72, tier: 2, kind: 'bullet', speed: 1000, spread: 0.025, prefer: 330, ammo: 'rifle', magazine: 24, reload: 1.9, price: 220 },
+  burst: { damage: 14, cooldown: 0.43, burst: { shots: 3, gap: 0.07 }, range: 600, weight: 0.72, tier: 2, kind: 'bullet', speed: 1000, spread: 0.025, prefer: 260, ammo: 'rifle', magazine: 24, reload: 1.9, price: 220 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
