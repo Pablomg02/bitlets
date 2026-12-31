@@ -503,13 +503,13 @@ With the three new bugs and the boxes, over 40 rooms of 12 minutes with 40 bots,
 | | Before | After |
 |---|---|---|
 | Times deleted per 10 min | 4.2 | 4.3 |
-| Tokens that bugs drop, for each bit in 10 min | 496 | 535 |
+| Tokens that bugs drop, for each bit in 10 min | 496 | 534 |
 | Tokens on the island | 2,870 | 3,120 |
 | Consumables that a bit carries | 1.2 | 1.3 |
 | Wearing armour | 53% of the time | 57% |
 
 - Chance alone moves the deletions by a tenth, so the island is as violent as before.
-- In an hour, bots delete 484 worms, 117 shells and 71 miners, and open 302 boxes, with some 24 weapons inside. Bugs bring 200 weapons in that time.
+- In an hour, bots delete 483 worms, 117 shells and 71 miners, and open 302 boxes. At 8% that is 24 weapons, when bugs bring about 200.
 - A miner has 22 tokens next to it when a bot gets to it. Bots leave alone the ones that have hardly any. With fewer bits around the heaps should be bigger: watch it with people.
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
