@@ -9,11 +9,14 @@ export class Input {
   enabled = false;
   mouse = { x: 0, y: 0, seen: false };
   private held = new Set<string>();
-  private button = false;
+  /** The one that holds the trigger: a mouse or, on a computer, a finger. */
+  private button: number | null = null;
   private pressed = 0;
   /** Returns whether it did something with it. */
   private act: (a: Action) => boolean;
-  /** Asked before shooting with the mouse or a finger. True when that place was for something else. */
+  /** Whether the fingers have their own controls, in `touch/`. Then only the keys and a mouse count here. */
+  fingers: () => boolean = () => false;
+  /** Asked before shooting at a place. True when it was for something else. */
   onPoint: () => boolean = () => false;
 
   constructor(surface: HTMLElement, act: (a: Action) => boolean) {
@@ -29,22 +32,23 @@ export class Input {
     });
     addEventListener('keyup', (e) => { const move = MOVES[e.code]; if (move) this.held.delete(move); });
     addEventListener('blur', () => this.release());
-    addEventListener('pointerup', () => { this.button = false; });
-    const at = (e: PointerEvent) => { const r = surface.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, seen: true }; };
+    for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => { if (e.pointerId === this.button) this.button = null; });
+    const thumb = (e: PointerEvent) => e.pointerType !== 'mouse' && this.fingers();
+    const at = (e: PointerEvent) => { if (thumb(e)) return; const r = surface.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, seen: true }; };
     surface.addEventListener('pointermove', at);
     surface.addEventListener('pointerdown', (e) => {
       // Pressing a button of the screen is neither aiming at it nor shooting.
-      if ((e.target as Element).closest?.('button')) return;
-      at(e); if (this.enabled && e.button === 0 && !this.onPoint()) this.button = true;
+      if ((e.target as Element).closest?.('button') || thumb(e)) return;
+      at(e); if (this.enabled && e.button === 0 && !this.onPoint()) this.button = e.pointerId;
     });
     surface.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
   }
   /** Whether it is asking to shoot. */
-  get firing() { return this.button || this.held.has('fire'); }
+  get firing() { return this.button !== null || this.held.has('fire'); }
   press(i: 0 | 1) { this.pressed |= i ? PRESS.second : PRESS.first; }
   reload() { this.pressed |= PRESS.reload; }
   swap() { this.pressed |= PRESS.swap; }
-  release() { this.held.clear(); this.button = false; this.pressed = 0; }
+  release() { this.held.clear(); this.button = null; this.pressed = 0; }
 
   /** `aim` turns the mouse into an angle. Reading the controls consumes what was pressed. */
   read(aim: (x: number, y: number) => number): Controls {

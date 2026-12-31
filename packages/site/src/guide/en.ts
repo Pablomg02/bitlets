@@ -52,6 +52,8 @@ ${p.tour('hud-en', 'Game screen during a match', [
 <h2>The keys</h2>
 ${p.keys()}
 <p>You can also move with the arrow keys and shoot with the space bar. Keys go by position, so they work the same on every keyboard.</p>
+<h3>On a phone or a tablet</h3>
+<p>The left thumb walks and the right one aims, wherever you put them. Push the right one further to shoot, or tap to shoot once. A yellow button says what F would do. Tap an ability or a consumable to use it, or drag from the ones that go somewhere to aim them; go back to the button to change your mind.</p>
 <h3>F does what makes sense</h3>
 <p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, offer a pact, get on a vehicle and open a machine.</p>
 <h2>Before you go in</h2>

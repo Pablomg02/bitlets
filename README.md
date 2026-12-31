@@ -15,7 +15,7 @@ managed to keep.
 
 ![Two bits meet next to a machine](docs/images/match.jpg)
 
-> **Status:** early development. You can play online with accounts, bots and private matches. Touch controls are still to come.
+> **Status:** early development. You can play online with accounts, bots and private matches. It works on phones and tablets too.
 >
 > [**Try it as it is today**](https://pablomg02.github.io/bitlets/): a match against bots, in your browser. Nothing is saved.
 

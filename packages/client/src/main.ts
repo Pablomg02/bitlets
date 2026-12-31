@@ -1,6 +1,7 @@
 import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
+import './touch/touch.css';
 import { RESUME_SECONDS, TICK_RATE, clamp, type ItemId, type NoticeCode, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
@@ -12,10 +13,11 @@ import { Match } from './net/match.ts';
 import { Studio } from './render/studio.ts';
 import type { Focus, GameView } from './render/view.ts';
 import { loadSettings, saveSettings } from './settings.ts';
+import { watchHands } from './touch/hands.ts';
+import { Thumbs } from './touch/thumbs.ts';
 import { Dialog } from './ui/dialog.ts';
 import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { askForKeyboard, needsKeyboard } from './ui/keyboard.ts';
 import { Menu } from './ui/menu.ts';
 import { Overlay } from './ui/overlay.ts';
 
@@ -33,7 +35,7 @@ const world = import('./render/view.ts');
 const failed = (e: unknown) => { console.error(e); stage.append(h('div', { class: 'plate dialog' }, h('div', { class: 'face' }, h('h2', null, t().noGraphics), h('p', null, t().noGraphicsText)))); };
 
 function start() {
-  let view: GameView | null = null, waiting: (() => void) | null = null, lost = false, /** It cannot draw. */ blind = false, warned = false;
+  let view: GameView | null = null, waiting: (() => void) | null = null, lost = false, /** It cannot draw. */ blind = false;
   const studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog(), audio = createAudio();
   /** A hidden tab keeps quiet, but the song goes on underneath instead of starting over. */
   const levels = () => { audio.setVolume(settings.volume); audio.setMusicVolume(document.hidden ? 0 : settings.music); };
@@ -50,20 +52,24 @@ function start() {
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
-    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); thumbs.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
   const buy = (item: ItemId) => { if (hud.shop !== 'portable') connection?.send({ t: 'buy', item }); else { connection?.send({ t: 'order', item }); hud.close(); } };
   /** Where the mouse or the finger points, on the ground. */
   const pointed = () => { if (!view || !input.mouse.seen) return {}; const [x, y] = view.ground(input.mouse.x, input.mouse.y); return { x: Math.round(x), y: Math.round(y) }; };
-  const usePatch = (i: number) => { hud.throwing = null; connection?.send({ t: 'patch', i, ...(match?.me?.patches[i] === 'frost' ? pointed() : {}) }); };
+  const usePatch = (i: number, at: { x?: number; y?: number } = pointed()) => { hud.throwing = null; connection?.send({ t: 'patch', i, ...(match?.me?.patches[i] === 'frost' ? at : {}) }); };
   const input = new Input(stage, act);
-  // With the mouse or a finger, throwing takes two steps: the button and then the place.
+  const hands = watchHands(() => { stage.classList.toggle('fingers', hands.fingers); hud.throwing = null; input.release(); thumbs.release(); }); stage.classList.toggle('fingers', hands.fingers); input.fingers = () => hands.fingers;
+  // With the mouse, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); } });
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, fingers: () => hands.fingers });
+  /** Says that a button can also be aimed, once. */
+  let told = false;
+  const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
-  stage.append(hud.root, menu.root, dialog.root);
+  stage.append(thumbs.root, hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
   if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
@@ -71,7 +77,6 @@ function start() {
   async function play(code: string | null) {
     dialog.close();
     if (blind) { menu.working(false); dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; }
-    if (!warned && needsKeyboard()) { askForKeyboard(dialog, code, () => { warned = true; void play(code); }); return; }
     menu.working(true); room = code;
     if (!view) { waiting = () => void play(code); if (lost) location.reload(); return; }
     // The session may have ended with the page open, overnight for example. It is better to say so than to let someone play as a guest without knowing it.
@@ -98,7 +103,7 @@ function start() {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
       const back = !!match; isPrivate = m.private; menu.taken(isPrivate);
-      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release(); thumbs.release();
     }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
     if (m.t === 'notice') { hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
@@ -107,7 +112,7 @@ function start() {
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
     hud.over();
-    hud.close(); input.release(); const earlier = menu.waiting(), { profile } = menu.session; menu.received(m);
+    hud.close(); input.release(); thumbs.release(); const earlier = menu.waiting(), { profile } = menu.session; menu.received(m);
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(),
@@ -116,7 +121,7 @@ function start() {
     if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }
   function toMenu(error = '') {
-    connection?.leave(); connection = null; match = null; input.enabled = false; hud.stop(); dialog.close(); audio.music('menu');
+    connection?.leave(); connection = null; match = null; input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
     if (error && location.pathname !== '/') { menu.session.room = null; history.replaceState(null, '', '/'); }
     menu.show(error);
   }
@@ -125,7 +130,7 @@ function start() {
     if (r.ok) dialog.room(r.value.code, () => void play(r.value.code)); else menu.show(t().error[r.error]);
   }
 
-  const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); };
+  const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); thumbs.release(); };
   new ResizeObserver(resize).observe(stage); resize();
 
   function frame(ms: number) {
@@ -138,7 +143,9 @@ function start() {
       debt = Math.min(debt + dt, step * 8);
       for (; debt >= step; debt -= step) {
         const bit = match.scene.bits.find((b) => b.me), free = dialog.open || !!connection?.over || !!connection?.cut;
-        const c = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
+        const keys = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), touch = hands.fingers ? thumbs.read(match, view, step) : null;
+        // A keyboard next to the screen can walk for a thumb.
+        const c = touch ? { ...(touch.mx || touch.my ? touch : { ...touch, mx: keys.mx, my: keys.my }), fire: touch.fire || keys.fire, press: touch.press | keys.press } : keys, out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
         if (out) connection?.send(out);
       }
       match.update(performance.now() / 1000, dt, debt / step);
@@ -148,8 +155,9 @@ function start() {
     const wide = stage.clientWidth > 860;
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
-    if (match) hud.update(match, view, dt, input.firing); else menu.animate(now);
-    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null, still: !settings.shake });
+    if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
+    const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
+    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
   }
   void document.fonts.load('20px "Titan One"'); menu.show();
   world.then(({ GameView }) => requestAnimationFrame(() => {

@@ -5,7 +5,7 @@ export const es = (p: Parts): LandingTexts => ({
   title: 'Bitlets, un juego de extracción casual para el navegador',
   description: 'Juego de extracción casual y multijugador, gratis y de código abierto. Lucha contra otros bits, consigue recursos y domina Isla Caché desde el navegador.',
   line: 'Un juego de extracción casual: lucha contra otros bits, consigue recursos y domina Isla Caché. Sal a tiempo o perderás lo que lleves encima.',
-  free: 'Gratis y en el navegador, sin instalar nada ni registrarte.', keyboard: 'Gratis y en el navegador. Para jugar necesitas teclado y ratón.',
+  free: 'Gratis y en el navegador, sin instalar nada ni registrarte.',
   story: ['La humanidad se ha dormido', 'Los humanos creamos una IA tan avanzada que tomó conciencia y empezó a tener deseos. Se llama Root, y uno de sus deseos fue dormir a la humanidad.', 'No le hizo falta la fuerza. Nos dejó en casa, enganchados a cualquier cosa que diera dopamina. Una de ellas es este juego, con el que las IA se reparten el cómputo.', 'Cada bit representa a una IA y tú juegas por ella: los recursos que consigas en Isla Caché son suyos. A las IA les sale redondo, porque mientras juegas no las molestas en la vida real. Que te diviertas.'],
   bugs: ['La isla tiene bugs', 'En el mundo real salen bichos y en la isla salen bugs: IA que aparecen sin que nadie las llame. Llevan tokens dentro, así que todo el mundo los busca.'],
   cast: { leak: 'Lenta y casi inofensiva. Perfecta para empezar.', daemon: 'Caza en manada y de noche te detecta desde más lejos.', firewall: 'Solo hay uno, en las ruinas. Pinta el suelo de rojo antes de golpear.', goose: 'No para quieto y corre más que tú. Nadie sabe quién lo programó.' },

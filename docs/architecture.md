@@ -295,10 +295,14 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
 | `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
 | `src/ui` | Menu, match interface and the labels over characters |
+| `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
+- `src/input.ts` and `src/touch` give the same `Controls`, so the rest does not know what is being used. `hands.ts` decides it from what was touched last and puts
+  the class `fingers` on the page, which is what the styles follow: not the size of the screen, because there are tablets with a mouse and computers with a touch screen.
+  Browsers only click for the first finger, so during a match every button answers to its own pointer.
 - The pages at `/legal` are the exception: they need the settings of the server and no JavaScript, so the server writes them
   (`packages/server/src/legal`), texts included. The build of the client only gives them `src/legal.css`.
 - The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
@@ -311,7 +315,8 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - The build leaves a Brotli and a gzip copy next to each text file (`packages/client/compress.ts`), and the server sends the smallest one the
   browser takes, so compressing never competes with the matches. Without those copies it sends the originals. `index.html` is the exception: a
   preview of the link needs the whole address of its picture (`og:image`), so the server writes there the one it was asked by and sends it as it is.
-- `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
+- `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls. `--touch --size 844x390`
+  does it as a phone, with two thumbs on the screen.
 
 ## Without a server
 
