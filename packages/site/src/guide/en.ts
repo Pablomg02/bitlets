@@ -7,7 +7,7 @@ export const en: GuideTexts = {
   words: {
     weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', points: 'Points', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', machinesHere: 'Machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
-    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer', shell: 'Shell', worm: 'Worm', miner: 'Miner' },
+    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer', shell: 'Shell', worm: 'Worm', miner: 'Miner', monolith: 'The Monolith' },
   },
   chapters: {
     start: {
@@ -138,7 +138,14 @@ ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bi
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
 <p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour, its own ${p.t.weapon.raygun.toLowerCase()} and, now and then, a ${p.t.weapon.freezer.toLowerCase()}. Nobody knows who wrote it.</p>
-${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
+<h2>The Monolith</h2>
+${p.figure('monolith', 'The Monolith, a giant made of old computers with a screen for a face, about to strike three bits')}
+<p>Every ${p.n(p.megaMinutes)} minutes or so, the map marks a place inland and counts down a minute. That is where The Monolith falls. If nobody deletes it, it leaves after ${p.n(p.MEGA.stays / 60)} minutes.</p>
+<p>It mends itself all the time, so alone you will not get anywhere: it takes four or five of you. While it lives, whoever is next to you is more use alive. Bits that you do not know are too, and most bots think so.</p>
+<ul><li><strong>It raises its arms:</strong> it is going to hit everything around it. Get out of the circle.</li><li><strong>Its eyes go blue:</strong> it shoots along the ground at those who are furthest away. Step aside.</li><li><strong>Its face goes yellow:</strong> things fall where each of you stands, three times in a row. Keep moving.</li></ul>
+<p>Its ${p.tokens(p.BUGS.monolith.tokens)} are for everybody who helped. Half is shared out equally and the other half by how much each one did, from ${p.percent(p.MEGA.loot.least)} of its health up. There is also a weapon that nobody sells, a heavy armour and a legendary ability, for three of you at random. Only you can see and take your share, even if you were deleted during the fight: you have ${p.n(p.MEGA.loot.seconds)} seconds to come and get it. The top of the screen says what you would get.</p>
+<p>Once you pick it up, it is like anything else you carry. From then on, each of you decides whether to leave in peace.</p>
+${p.tip(`<strong>Take on the big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
     tokens: {
       title: 'Tokens', lead: 'A token is compute, and existing costs compute. They are your money and also your score.', alt: 'Two bits fight over a pile of tokens by a wheat field',
@@ -278,11 +285,11 @@ ${p.abilities({
   blink: { alt: 'A green bit vanishes from one spot and appears in another', text: `Teleports you ${p.facts.blinkMetres} metres the way you aim. It goes through walls if there is room on the other side.` },
   shield: { alt: 'A bubble stops the bullets going towards a bit', text: `A bubble that stops all damage for ${p.s(p.facts.shield)}. It breaks if you shoot.` },
   pulse: { alt: 'A wave pushes a bit and two bugs away', text: `Pushes everyone around you away and takes ${p.facts.pulseDamage} health from them. Perfect when a pack surrounds you.` },
-  hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The Firewall is too heavy to pull: it only loses the health.` },
+  hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The Firewall and The Monolith are too heavy to pull: they only lose the health.` },
   cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs and bots stop chasing you. Shooting gives you away.` },
 })}
 <h2>The ones you have to find</h2>
-<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'The Firewall and The Goose')}. Some ${to('collection', 'challenges')} give them too. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
+<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'the big bugs')}. Some ${to('collection', 'challenges')} give them too. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
 ${p.foundAbilities({
   repair: { alt: 'A bit heals, surrounded by green crosses', text: `You recover ${p.ABILITIES.repair.heal} health in ${p.s(p.ABILITIES.repair.seconds)}. Any hit stops it, so hide first or put up a shield.` },
   blades: { alt: 'Three katanas spin around a bit and reach another one', text: `Three katanas spin around you for ${p.s(p.ABILITIES.blades.seconds)}. Each cut takes ${p.ABILITIES.blades.damage} health. They do not go through walls.` },
@@ -311,7 +318,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
-${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it, and so do the blue shells.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it, and so do the blue shells.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
 <p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. If you upload with it on, it goes to ${to('collection', 'your inventory')} with the points it has left.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
