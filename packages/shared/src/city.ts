@@ -56,10 +56,10 @@ export function* read(diary: string): Generator<PlotAction> {
 }
 /** Time between two steps, so that nothing is still new when it is sold. Any that is long enough gives the same. */
 export const STEP = 3_600_000;
-/** What a bot has built with so many tokens: its diary, up to where they last. */
+/** What a bot has built with so many tokens: its diary, up to where they last. If the rules have changed and a step breaks them, it ends there: a city never fails to open because of one bot. */
 export function replay(diary: string, tokens: number): Plot {
   let plot = newPlot(), left = tokens, now = 0;
-  for (const o of read(diary)) { const r = act(plot, o, (now += STEP)); if (typeof r === 'string') throw new Error(`${r}: ${JSON.stringify(o)}`); if (r.cost > left) break; left -= r.cost; plot = r.plot; }
+  for (const o of read(diary)) { const r = act(plot, o, (now += STEP)); if (typeof r === 'string' || r.cost > left) break; left -= r.cost; plot = r.plot; }
   return plot;
 }
 
@@ -90,4 +90,4 @@ export const seen = ({ house, things, paint: { roof, walls } }: Plot): SeenPlot 
 export const unseen = ({ house, things, paint }: SeenPlot): Plot => ({ house, things: [...things], next: things.reduce((n, t) => Math.max(n, t.id), 0) + 1, paint: { ...paint, has: [] } });
 export interface Resident { seat: number; name: string; look: Look; plot: SeenPlot }
 /** What the server says of a city: only the people. Whoever draws it puts a bot in every other seat. */
-export interface CityState { city: number; /** One's own seat, or null for whoever has none. */ seat: number | null; /** Whether the others see one's plot. */ shown: boolean; people: readonly Resident[]; /** The time of the server. */ now: number }
+export interface CityState { /** Both are null for whoever has no seat, and then there are no people either. */ city: number | null; seat: number | null; /** Whether the others see one's plot. */ shown: boolean; people: readonly Resident[]; /** The time of the server. */ now: number }

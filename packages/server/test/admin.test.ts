@@ -108,7 +108,7 @@ test('closing the sessions ends the match, and the password still works', async 
 });
 
 test('someone who cannot sign in can leave the ranking', async () => {
-  const a = await signUp(); server.accounts.refund(a.id, 9_000_000); const list = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await list()).includes(a.name)); await works('hide', [a.name]); assert.ok(!(await list()).includes(a.name)); assert.equal((await me(a.cookie)).inRanking, false);
+  const a = await signUp(); server.accounts.refund(a.id, 9_000_000); const list = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await list()).includes(a.name)); await works('hide', [a.name]); assert.ok(!(await list()).includes(a.name)); assert.equal((await me(a.cookie)).inRanking, false); assert.equal(((await (await fetch(`http://localhost:${server.port}/api/me/export`, { headers: { cookie: a.cookie } })).json()) as { account: { in_city: number } }).account.in_city, 0, 'nor its plot in the city');
 });
 
 test('deleting asks for the name again, ends the match and leaves only a number', async (t) => {

@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv6 } from 'node:net';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import type { Device } from '../storage/sessions.ts';
 
 const COOKIE = 'bitlets_session';
@@ -25,6 +27,17 @@ export function protect(req: IncomingMessage, res: ServerResponse, trustProxy: b
 }
 
 export const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }).end(JSON.stringify(body)); };
+/** Whether a browser takes an encoding, given its `Accept-Encoding`: it says so by name or with a `*`, and a weight of zero means no. */
+export function takes(accepted: string, encoding: string): boolean {
+  const said = new Map(accepted.toLowerCase().split(',').map((e) => { const [name = '', weight = ''] = e.split(';').map((s) => s.trim()); return [name, !/^q=0(\.0*)?$/.test(weight)]; }));
+  return said.get(encoding) ?? said.get('*') ?? false;
+}
+const squeeze = promisify(gzip);
+/** The same for a long answer that is already text. It goes compressed to whoever takes it, and another thread does that. Nothing secret may be in it next to what others have written: its size would give it away. */
+export async function longJson(req: IncomingMessage, res: ServerResponse, text: string) {
+  const small = takes(String(req.headers['accept-encoding'] ?? ''), 'gzip'), body = small ? await squeeze(text) : text;
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', 'Content-Length': Buffer.byteLength(body), ...(small ? { 'Content-Encoding': 'gzip' } : {}) }).end(body);
+}
 /** The body of a request, or null when it is not a JSON object. Asking for the type keeps forms of other sites out. */
 export async function readBody(req: IncomingMessage): Promise<Record<string, unknown> | null> {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return null;

@@ -30,6 +30,11 @@ test('who lives where depends only on the city and the time', () => {
   }
 });
 
+test('a bot whose diary breaks the rules has what it built until then', () => {
+  const good: PlotAction[] = [{ a: 'grow' }, { a: 'put', kind: 'rack', floor: 0, x: 1, y: 0, turn: 0 }], as = (l: PlotAction[]) => replay(l.map(write).join(''), 1e9), whole = as(good); assert.equal(whole.house, 1); assert.equal(whole.things.length, newPlot().things.length + 1);
+  for (const bad of [{ a: 'put', kind: 'blade', floor: 9, x: 0, y: 0, turn: 0 }, { a: 'sell', id: 900 }, { a: 'put', kind: 'rack', floor: 0, x: 1, y: 0, turn: 0 }] as PlotAction[]) assert.deepEqual(as([...good, bad, { a: 'grow' }]), whole);
+});
+
 test('a bot stays for weeks, builds while it is there and then another one starts from nothing', () => {
   let moves = 0, before = neighbourAt(3, 5, NOW); for (let h = 6; h < 400 * 24; h += 6) { const n = neighbourAt(3, 5, NOW + h * 3_600_000); if (n.since === before.since) { assert.deepEqual([n.name, n.look, n.diary], [before.name, before.look, before.diary]); assert.ok(n.earned >= before.earned); } else { moves++; assert.ok(n.earned < CITY.pace[1]); assert.notEqual(n.name, before.name); } before = n; } assert.ok(moves >= 1 && moves <= 8, String(moves));
 });
