@@ -7,6 +7,7 @@
  *   --quality high  fix the quality instead of letting the game choose
  *   --mbps 10       speed of the connection, with 40 ms of delay
  *   --size 1280x760 window
+ *   --touch         as a phone: three dots for each point, and two thumbs walking and shooting during the match
  *   --json          every run instead of the medians
  * Chrome cannot slow workers down, so what they do looks faster than it would be: count their time apart.
  */
@@ -18,7 +19,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sleep, withPage, type Page } from './browser.ts';
 
-const { values: args } = parseArgs({ options: { cpu: { type: 'string', default: '1,4,6' }, runs: { type: 'string', default: '5' }, software: { type: 'boolean', default: false }, quality: { type: 'string' }, mbps: { type: 'string' }, size: { type: 'string', default: '1280x760' }, json: { type: 'boolean', default: false } } });
+const { values: args } = parseArgs({ options: { cpu: { type: 'string', default: '1,4,6' }, runs: { type: 'string', default: '5' }, software: { type: 'boolean', default: false }, quality: { type: 'string' }, mbps: { type: 'string' }, size: { type: 'string', default: '1280x760' }, touch: { type: 'boolean', default: false }, json: { type: 'boolean', default: false } } });
 const [width, height] = args.size.split('x').map(Number) as [number, number];
 
 /** Runs in the page before the game: counts what it draws and times every frame. */
@@ -65,7 +66,7 @@ async function hidden(page: Page): Promise<number> {
 }
 
 async function once(url: string, cpu: number): Promise<Row> {
-  return withPage({ software: args.software, width, height }, async (page) => {
+  return withPage({ software: args.software, width, height, touch: args.touch }, async (page) => {
     await page.send('Network.enable'); await page.send('Performance.enable'); await page.send('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (args.mbps) await page.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: Number(args.mbps) * 125000, uploadThroughput: 125000 });
     const look = { shape: 'toast', color: 0, eyes: 'dots', hat: 'none' };
@@ -81,6 +82,7 @@ async function once(url: string, cpu: number): Promise<Row> {
     if (args.software) await sleep(8000);
     const menu = await watch(page, 'menu', 2000), menuHidden = await hidden(page);
     await page.run(`document.querySelector('.play').click()`); for (let i = 0; i < 100 && !(await page.run(`!!document.querySelector('.hud:not([hidden]) .ranking div')`)); i++) await sleep(100);
+    if (args.touch) for (const [type, by] of [['touchStart', 0], ['touchMove', 40]] as const) await page.send('Input.dispatchTouchEvent', { type, touchPoints: [{ id: 1, x: width * 0.12, y: height * 0.75 - by }, { id: 2, x: width * 0.88 - by, y: height * 0.75 }] });
     await sleep(1500); const match = await watch(page, 'match', 3000);
     return { ...size, ...start, ...menu, ...match, 'menu hidden': menuHidden, 'match hidden': await hidden(page) };
   });

@@ -33,7 +33,7 @@ export class Page {
 }
 
 /** Opens a fresh browser, with nothing cached, and hands over its only page. */
-export async function withPage<T>(o: { software: boolean; width: number; height: number }, use: (page: Page) => Promise<T>): Promise<T> {
+export async function withPage<T>(o: { software: boolean; width: number; height: number; /** As a phone, with its sharp screen and fingers. */ touch: boolean }, use: (page: Page) => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'clientperf-'));
   const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--mute-audio', `--window-size=${o.width},${o.height}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(o.software ? ['--use-angle=swiftshader'] : process.platform === 'linux' ? ['--use-angle=gl', '--enable-gpu'] : []), 'about:blank'], { stdio: 'ignore' });
   const gone = new Promise<void>((r) => chrome.once('exit', () => r()));
@@ -42,7 +42,7 @@ export async function withPage<T>(o: { software: boolean; width: number; height:
     const file = join(dir, 'DevToolsActivePort'); for (let i = 0; i < 100 && !existsSync(file); i++) await sleep(100);
     await sleep(100); const port = readFileSync(file, 'utf8').split('\n')[0], pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json() as { type: string; webSocketDebuggerUrl: string }[];
     const socket = new WebSocket(pages.find((p) => p.type === 'page')!.webSocketDebuggerUrl); await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = fail; });
-    const page = new Page(socket); close = () => void page.send('Browser.close').catch(() => {}); await page.send('Page.enable'); await page.send('Runtime.enable'); await page.send('Emulation.setDeviceMetricsOverride', { width: o.width, height: o.height, deviceScaleFactor: 1, mobile: false });
+    const page = new Page(socket); close = () => void page.send('Browser.close').catch(() => {}); await page.send('Page.enable'); await page.send('Runtime.enable'); await page.send('Emulation.setDeviceMetricsOverride', { width: o.width, height: o.height, deviceScaleFactor: o.touch ? 3 : 1, mobile: o.touch }); if (o.touch) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     return await use(page);
   } finally {
     close(); await Promise.race([gone, sleep(3000)]); chrome.kill(); await gone; process.off('exit', stop);
