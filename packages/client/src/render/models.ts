@@ -203,9 +203,9 @@ export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
 }, true, 1);
 export const tokenModel = () => model('token', (m) => { m.add('cylinder', '#ffcf4a', { rx: Math.PI / 2, sy: 0.34, jitter: 0.1 }).add('cylinder', '#ffe48a', { rx: Math.PI / 2, z: 0.1, sx: 0.66, sy: 0.3, sz: 0.66 }); });
 export const gemModel = () => model('gem', (m) => { m.add('octahedron', '#b99bff', { sy: 1.3, jitter: 0.16 }).add('octahedron', '#fff4e2', { s: 0.5, y: 1.1 }); });
-/** Something to open. Nothing like the wooden crates that are only in the way: dark, with golden straps and a lock that shines. The lid opens from the front and turns around its back edge. */
-export const boxModel = (part: 'chest' | 'lid') => model(`box:${part}`, (m) => {
-  const A = '#6a5aa6', D = '#4d4778', Y = '#ffcf4a', L = '#9384d0';
+/** Something to open. Nothing like the wooden crates that are only in the way: dark, with golden straps and a lock that shines. The lid opens from the front and turns around its back edge. The `rich` ones, in the middle of the island, are the other way round: golden with dark straps. */
+export const boxModel = (part: 'chest' | 'lid', rich = false) => model(`box:${part}:${rich}`, (m) => {
+  const [A, D, Y, L] = rich ? ['#ffc23d', '#d98f2b', '#5d4d9c', '#ffe08a'] as const : ['#6a5aa6', '#4d4778', '#ffcf4a', '#9384d0'] as const;
   if (part === 'lid') { m.box(0, 0, 17, 52, 6, 36, A).box(0, 6, 17, 46, 5, 28, L); for (const x of [-16, 16]) m.box(x, -0.5, 17, 7, 13, 37.5, Y); m.box(0, -7, 35, 13, 13, 4, Y).box(0, -4, 36.5, 6, 7, 3, '#7df3ff', { jitter: 0 }); return; }
   m.box(0, 0, 0, 52, 22, 34, D).box(0, 3, 0, 53.5, 15, 35.5, A).box(0, 20, 0, 48, 2.4, 30, '#2b2350'); for (const x of [-16, 16]) m.box(x, 0, 0, 7, 21, 37, Y); for (const s of [-1, 1]) m.box(s * 28, 10, 0, 4, 5, 15, Y);
 });

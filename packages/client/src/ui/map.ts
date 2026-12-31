@@ -1,16 +1,31 @@
-import { PLACES, WORLD_H, WORLD_W, getWorld } from '@bitlets/shared';
+import { PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type RingId } from '@bitlets/shared';
 import { t } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import { faceOf, h, plate } from './dom.ts';
 
 const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0' } as const;
+/** More or less the colour of the ground in each one. */
+const RING_COLORS: Record<RingId, string> = { coast: '#cbe49c', inland: '#f3cfa0', middle: '#a99be8' };
 const WIDTH = 1200, HEIGHT = Math.round((WIDTH * WORLD_H) / WORLD_W);
 
 /** The letter of the machines on the big map, for whoever does not tell them by the colour. */
 const letter = () => t().machine[0]!;
 
-const drawIsland = (canvas: HTMLCanvasElement, picture: HTMLCanvasElement | null) => { const c = canvas.getContext('2d')!; c.fillStyle = '#83c9e8'; c.fillRect(0, 0, canvas.width, canvas.height); if (picture) c.drawImage(picture, 0, 0, canvas.width, canvas.height); };
+const drawIsland = (canvas: HTMLCanvasElement, picture: HTMLCanvasElement | null) => { const c = canvas.getContext('2d')!; c.fillStyle = '#83c9e8'; c.fillRect(0, 0, canvas.width, canvas.height); if (picture) { c.drawImage(picture, 0, 0, canvas.width, canvas.height); drawRings(c, canvas.width / WORLD_W); } };
+/** A dotted line around the inland and another around the middle, with the corners of the tiles made round. */
+function drawRings(c: CanvasRenderingContext2D, k: number) {
+  c.save(); c.scale(k, k); c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let n = 1; n < RINGS.length; n++) {
+    const rows = new Map<number, [number, number]>(); for (const ring of RINGS.slice(n)) for (const [i, j] of RING_TILES[ring]) { const r = rows.get(j) ?? [i, i]; rows.set(j, [Math.min(r[0], i), Math.max(r[1], i)]); }
+    // Down by the right and up by the left.
+    const lines = [...rows].sort((a, b) => a[0] - b[0]), right = lines.flatMap(([j, [, i]]) => [[i + 1, j], [i + 1, j + 1]]), left = lines.reverse().flatMap(([j, [i]]) => [[i, j + 1], [i, j]]);
+    const all = [...right, ...left] as [number, number][], turns = all.filter(([x, y], q) => { const [a, b] = all.at(q - 1)!, [e, f] = all[(q + 1) % all.length]!; return (x !== a || y !== b) && !((a === x && x === e) || (b === y && y === f)); }), at = (q: number) => { const [x, y] = turns[q % turns.length]!; return [x * TILE_W, y * TILE_H] as const; };
+    c.beginPath(); c.moveTo((at(0)[0] + at(1)[0]) / 2, (at(0)[1] + at(1)[1]) / 2); for (let q = 1; q <= turns.length; q++) c.arcTo(...at(q), (at(q)[0] + at(q + 1)[0]) / 2, (at(q)[1] + at(q + 1)[1]) / 2, 600); c.closePath();
+    c.setLineDash([1, 190]); c.lineWidth = 90; c.strokeStyle = INK; c.globalAlpha = 0.55; c.stroke(); c.lineWidth = 50; c.strokeStyle = '#ffffff'; c.globalAlpha = 0.95; c.stroke();
+  }
+  c.restore();
+}
 /** The machines and everybody we may know about. `size` is how big the marks are. With `big`, the machines are too, and carry their letter. */
 function drawMarks(canvas: HTMLCanvasElement, match: Match, size = 1, big = false) {
   const c = canvas.getContext('2d')!, k = canvas.width / WORLD_W;
@@ -49,6 +64,7 @@ export class BigMap {
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
       h('div', { class: 'island' }, this.island,
         PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
+      h('div', { class: 'legend' }, RINGS.map((ring) => mark(RING_COLORS[ring], x.ring[ring]))),
       h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst)), this.ranking);
     this.root.hidden = false;
   }

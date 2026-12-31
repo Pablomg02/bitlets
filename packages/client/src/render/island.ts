@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
+import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, farIn, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
 import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 
@@ -84,8 +84,8 @@ export class Island {
     cam.position.set(WORLD_W / 2, 9000, WORLD_H / 2); cam.up.set(0, 0, -1); cam.lookAt(WORLD_W / 2, 0, WORLD_H / 2);
     this.light(MOODS.morning); hide(true);
     // Out of reach instead of removed: without fog every shader would have to be written again just for this.
-    this.fog.near = 1e6; this.fog.far = 2e6; Object.assign(s, { left: -7400, right: 7400, top: 7400, bottom: -7400, far: 24000 }); s.updateProjectionMatrix();
-    const k = 11000 / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
+    this.fog.near = 1e6; this.fog.far = 2e6; const half = Math.hypot(WORLD_W, WORLD_H) / 2 + 80; Object.assign(s, { left: -half, right: half, top: half, bottom: -half, far: half * 3.2 }); s.updateProjectionMatrix();
+    const k = (half * 1.5) / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
     renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.render(this.scene, cam);
     const out = document.createElement('canvas'); out.width = width; out.height = height; out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
     renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
@@ -164,6 +164,8 @@ export class Island {
         // Zones meet along a wavy line instead of the edge of the tile.
         const wx = clamp(x + Math.sin(y * 0.0031 + 1) * 190 + Math.sin(y * 0.011) * 80, 0, WORLD_W - 1), wy = clamp(y + Math.sin(x * 0.0027 + 2) * 170 + Math.sin(x * 0.013) * 60, 0, WORLD_H - 1), z = zoneAt(wx, wy), [a, b] = GROUND[z === 'sea' ? zoneAt(x, y) as 'forest' : z];
         tint = mix(a, b, clamp((Math.sin(x * 0.006) + Math.cos(y * 0.007 + x * 0.002)) * 0.4 + 0.45, 0, 1));
+        // The further in, the deeper the colour of the ground: one can tell without the map.
+        tint = mix(tint, P.deepest, clamp((3.6 - farIn(wx, wy)) / 3.6, 0, 1) ** 1.6 * 0.5);
       }
       if (half) m.tri(at(i, j), at(i + 1, j + 1), at(i + 1, j), tint, 0.035); else m.tri(at(i, j), at(i, j + 1), at(i + 1, j + 1), tint, 0.035);
     }

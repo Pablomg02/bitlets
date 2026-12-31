@@ -5,7 +5,7 @@ export const PALETTE = {
   walk: '#f7e4cd', curb: '#e9cdb4', road: '#8f97c0', line: '#fff1cf', plaza: '#f3d3bf', plaza2: '#f9dfc8', water: '#8ad3ee', shallow: '#a9e4f2', deep: '#74c4ea', shore: '#f6dfb4', crop: '#f6cf7a', crop2: '#eebb62', soil: '#d9a27e',
   walls: ['#f8bfa6', '#f5dca6', '#a8c9ef', '#f3a9b8', '#ee8d79'], roofs: ['#6fa0d8', '#ef8b70', '#f6c48a', '#79c3bb', '#b9566a'], trim: '#fff4e2', door: '#7a6aa8', glass: '#7fb2e0',
   leaves: ['#7cc9a4', '#5fb3a6', '#f6a58c', '#f7c07c', '#93d39a'], trunk: '#a8776a', bush: '#74c49a', crate: '#e6b283', crate2: '#c98c66', cars: ['#f28b7b', '#7fb0e8', '#f7cd74', '#b49be2'], dark: '#5a5480', rock: '#b9b4d4',
-  flowers: ['#ff9d8a', '#fff1b8', '#c7a8f2'], metal: '#7d7aa6', ink: '#2b2350',
+  deepest: '#7d6cc8', flowers: ['#ff9d8a', '#fff1b8', '#c7a8f2'], metal: '#7d7aa6', ink: '#2b2350',
 } as const;
 
 export const GROUND: Record<Exclude<ZoneId, 'sea'>, readonly [string, string]> = {

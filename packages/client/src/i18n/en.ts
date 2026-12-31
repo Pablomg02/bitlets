@@ -124,7 +124,7 @@ export const en = {
   trying: 'You are only trying it on', locked: 'locked', unlockedNow: 'Unlocked',
   machine: 'Machine', machineSells: 'weapons, armour and consumables', shelf: { hardware: 'Weapons', armor: 'Defence', patches: 'Consumables' },
   portable: 'Shop', portableTitle: 'Portable shop', portableHelp: 'Dearer than a machine. It takes {n} s to arrive, and you pay then. If you are hit, it is cancelled.', arriving: '{item}: {n} s', shopKey: 'Portable shop',
-  openMap: 'Open the map (M)', closeMap: 'Close the map', mapMe: 'You', mapAlly: 'Allies nearby', mapFirst: 'In the lead',
+  openMap: 'Open the map (M)', closeMap: 'Close the map', mapMe: 'You', mapAlly: 'Allies nearby', mapFirst: 'In the lead', ring: { coast: 'Coast: small bugs', inland: 'Inland: packs and machines', middle: 'Middle: the worst bugs and the best boxes' },
   vehicle: { scooter: 'Scooter', moto: 'Motorbike' },
   bug: { leak: 'a leak', daemon: 'a daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'a Trojan', sniffer: 'a Sniffer', shell: 'a shell', worm: 'a worm', miner: 'a miner' },
   zone: { forest: 'Random Forest', autumn: 'Decision Trees', farm: 'Server Farm', lakes: 'Data Lakes', ruins: 'Legacy Code', firewall: 'The Firewall', node: 'Node', motherboard: 'Motherboard', power: 'Power Supply', sea: 'The Sea' },
