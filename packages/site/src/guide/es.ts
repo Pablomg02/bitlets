@@ -7,7 +7,7 @@ export const es: GuideTexts = {
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', points: 'Puntos', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', machinesHere: 'Máquina', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
-    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer', shell: 'Caparazón', worm: 'Gusano', miner: 'Minero' },
+    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer', shell: 'Caparazón', worm: 'Gusano', miner: 'Minero', monolith: 'El Monolito' },
   },
   chapters: {
     start: {
@@ -145,7 +145,14 @@ ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientr
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
 <p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada, su propio ${p.t.weapon.raygun.toLowerCase()} y, de vez en cuando, un ${p.t.weapon.freezer.toLowerCase()}. Nadie sabe quién lo programó.</p>
-${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
+<h2>El Monolito</h2>
+${p.figure('monolith', 'El Monolito, un gigante hecho de ordenadores viejos con una pantalla por cara, a punto de golpear a tres bits')}
+<p>Cada ${p.n(p.megaMinutes)} minutos, más o menos, el mapa marca un sitio del interior y cuenta un minuto atrás. Ahí cae El Monolito. Si nadie lo borra, se va a los ${p.n(p.MEGA.stays / 60)} minutos.</p>
+<p>Se repara solo todo el rato, así que por tu cuenta no vas a ninguna parte: hacéis falta cuatro o cinco. Mientras viva, quien tienes al lado te sirve más vivo. También los bits que no conoces, y casi todos los bots piensan lo mismo.</p>
+<ul><li><strong>Levanta los brazos:</strong> va a golpear todo lo que tiene alrededor. Sal del círculo.</li><li><strong>Se le ponen los ojos azules:</strong> dispara por el suelo a los que están más lejos. Apártate a un lado.</li><li><strong>Se le pone la cara amarilla:</strong> caen cosas donde está cada uno, tres veces seguidas. No te pares.</li></ul>
+<p>Sus ${p.tokens(p.BUGS.monolith.tokens)} son para todos los que ayudaron. La mitad se reparte a partes iguales y la otra mitad según lo que hizo cada uno, a partir del ${p.percent(p.MEGA.loot.least)} de su vida. Además hay un arma de las que no se venden, una armadura pesada y una habilidad legendaria, para tres de vosotros al azar. Tu parte solo la ves y la coges tú, aunque te borrasen durante la pelea: tienes ${p.n(p.MEGA.loot.seconds)} segundos para ir a por ella. Arriba, en la pantalla, pone cuánto te tocaría.</p>
+<p>Cuando la recoges es como todo lo que llevas. A partir de ahí, cada uno decide si se va en paz.</p>
+${p.tip(`<strong>A los grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
       title: 'Tokens', lead: 'Un token es cómputo, que es lo que quiere toda IA. Son tu dinero y también tu puntuación.', alt: 'Dos bits se disputan un montón de tokens junto a un campo de trigo',
@@ -287,11 +294,11 @@ ${p.abilities({
   blink: { alt: 'Un bit verde desaparece de un sitio y aparece en otro', text: `Te teletransportas ${p.facts.blinkMetres} metros hacia donde apuntas. Cruza paredes, si al otro lado hay sitio.` },
   shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
   pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },
-  hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A El Cortafuegos no lo mueve: solo le quita la vida.` },
+  hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A El Cortafuegos y a El Monolito no los mueve: solo les quita la vida.` },
   cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
 })}
 <h2>Las que hay que encontrar</h2>
-<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'El Cortafuegos y El Ganso')}. También las dan algunos ${to('collection', 'desafíos')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
+<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'los bugs grandes')}. También las dan algunos ${to('collection', 'desafíos')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
 ${p.foundAbilities({
   repair: { alt: 'Un bit se cura rodeado de cruces verdes', text: `Recuperas ${p.ABILITIES.repair.heal} de vida en ${p.s(p.ABILITIES.repair.seconds)}. Cualquier golpe la corta, así que escóndete antes o ponte un escudo.` },
   blades: { alt: 'Tres katanas giran alrededor de un bit y alcanzan a otro', text: `Tres katanas giran a tu alrededor durante ${p.s(p.ABILITIES.blades.seconds)}. Cada corte quita ${p.ABILITIES.blades.damage} de vida. No atraviesan paredes.` },
@@ -320,7 +327,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
-${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers y los caparazones azules.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers y los caparazones azules.`, heavy: `No se vende. La sueltan El Cortafuegos, El Ganso y El Monolito. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.cost('charge')}. Aunque se quede a cero la sigues llevando puesta.</p>
 <p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Si subes a la nube con ella puesta, se guarda en ${to('collection', 'tu inventario')} con los puntos que le queden.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>
@@ -332,7 +339,10 @@ ${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los capa
 <li><strong>Fíjate en los ojos.</strong> Un bit con poca vida pone cara de susto.</li>
 <li><strong>Huir también es ganar.</strong> Si llevas ${p.tokens(300)} y el otro lleva ${p.tokens(20)}, tú tienes mucho más que perder.</li>
 </ul>
-<p>Y si no puedes con alguien, siempre puedes ${to('pacts', 'proponerle un pacto')}.</p>`,
+<h2>No pelear</h2>
+<p>Pulsa <kbd>G</kbd> y sale una bandera blanca encima de ti durante ${p.PEACE.up} segundos. Significa: <strong>no disparo</strong>. No cuesta nada ni promete nada: no impide que te disparen, y se va en cuanto disparas a un bit.</p>
+<p>Quien quiera lo mismo contesta con su bandera. Los bots también lo hacen. Los tranquilos y los que perderían suelen aceptar, y entonces te dejan en paz un rato. Los que te están ganando casi nunca aceptan, y de vez en cuando alguno miente. Si disparas después de hacer las paces, quienes lo hayan visto no te vuelven a creer hasta que empieces de nuevo.</p>
+<p>Y si quieres algo más, ${to('pacts', 'proponle un pacto')}.</p>`,
     },
     pacts: {
       title: 'Pactos', lead: `Un jefe, hasta ${MAX_TEAM - 1} aliados y un chaleco bomba para que nadie se arrepienta.`, alt: 'Un bit con dos aliados que llevan chaleco bomba, junto al lago, de noche',

@@ -127,7 +127,7 @@ not enough: we tried it.
 | What | When it appears | Until |
 |---|---|---|
 | Cookie `bitlets_session`: a random key, out of reach of scripts, `SameSite=Lax` and `Secure` behind HTTPS | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
-| Local storage, `bitlets`: guest name, look, weapon, abilities, tokens, bullets and consumables to bring, the look they are saving for, camera, picture quality, names, shake, volume, music, language, whether it has explained what uploading is for and whether anything has been uploaded yet | Changing something in the menu, when the game lowers the picture quality by itself, when it has given that explanation, or with the first upload | The player clears it |
+| Local storage, `bitlets`: guest name, look, weapon, abilities, tokens, bullets and consumables to bring, the look they are saving for, camera, picture quality, names, shake, volume, music, language, whether it has explained what uploading is for, whether it has explained the sign of peace and whether anything has been uploaded yet | Changing something in the menu, when the game lowers the picture quality by itself, when it has given one of those explanations, when making the sign of peace for the first time, or with the first upload | The player clears it |
 
 Nothing else: no session storage, no other databases, no service worker, and no request to any other site. The files with codes or data are
 only saved if the player asks for them.

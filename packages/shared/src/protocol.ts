@@ -10,7 +10,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 21;
+export const PROTOCOL = 22;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -58,6 +58,8 @@ export type ClientMessage =
   | { t: 'patch'; i: number; x?: number; y?: number }
   /** Starts or cancels the upload. */
   | { t: 'upload' }
+  /** Makes the sign of peace. */
+  | { t: 'peace' }
   /** Another life after being deleted or uploading. What is stored is as in `join`: a number asks for it and `null` for nothing. Without either, only what is protected goes again. */
   | { t: 'again'; entry: number; supplies?: Supplies; stored?: number | null; storedAbility?: number | null; storedArmor?: number | null }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
@@ -70,9 +72,9 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
-export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192 } as const;
+export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192, peace: 16384 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor) or the tokens of a miner */
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor), the tokens of a miner or the attack of The Monolith (see ATTACKS) */
 export type BugRow = [number, number, number, number, number, number, number, number, number, number, number, number];
 export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4, half: 8 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
@@ -85,6 +87,8 @@ export type SmokeRow = [number, number, number, number];
 /** id, x, y, state (0 closed, 1 somebody is opening it, 2 open) */
 export type BoxRow = [number, number, number, number];
 
+/** The Monolith, wherever it is: state (1 coming, 2 here, 3 fallen, only for whoever has loot there), x, y, seconds left of it, health in thousandths, tokens that this player would get now or has there */
+export type MegaRow = [number, number, number, number, number, number];
 /** id, name, x, y and health of a friend, which is 0 while it is not on the island */
 export type FriendRow = [number, string, number, number, number];
 
@@ -105,6 +109,10 @@ export type FxEvent =
   | { k: 'meteor'; x: number; y: number; r: number }
   /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
   | { k: 'frost'; x: number; y: number; x2: number; y2: number; r: number; o: number }
+  /** The Monolith falls there MEGA.landing seconds later, and hits that far. With no `r`, it leaves. */
+  | { k: 'fall'; x: number; y: number; r: number }
+  /** Its ray goes from one place to the other MEGA.lane.warning seconds later, and hits that far from the line. */
+  | { k: 'lane'; x: number; y: number; x2: number; y2: number; r: number }
   | { k: 'ghost' | 'reload' | 'freeze'; x: number; y: number; o: number }
   /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. With `armor`, the armour took it all. */
   | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number; armor?: 1 };
@@ -149,7 +157,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -171,6 +179,8 @@ export type ServerMessage =
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; boxes: BoxRow[]; fx: FxEvent[];
       /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while hidden), and the player's own rank. Sent twice a second. */
       top?: [number, string, number, number, number][]; rank?: number;
+      /** With `top`, when there is one. */
+      mega?: MegaRow;
       /** The friends it plays with, wherever they are. */
       friends?: FriendRow[];
     }

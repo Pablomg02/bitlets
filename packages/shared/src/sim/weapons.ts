@@ -1,8 +1,9 @@
-import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
+import { AMMO, AMMO_IDS, SHOVE, WEAPONS, WIDEST_BUG, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
 import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedOf, magazineOf, pull, startReload, swap, takeAim } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
 import { giveAway, isHidden } from './patches.ts';
+import { breakPeace } from './peace.ts';
 import { burn } from './special.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Bug, Held } from './types.ts';
@@ -19,7 +20,7 @@ export function shoot(sim: Sim, b: Bit) {
   const w: Weapon = WEAPONS[b.weapon.id];
   giveAway(b); b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
-  if (b.truce > 0 && goesFor(sim, b, w.range)) b.truce = 0;
+  const rival = b.truce > 0 || b.sign.up > 0 || b.sign.word > 0 ? goesFor(sim, b, w.range) : null; if (rival) { b.truce = 0; breakPeace(sim, b, rival); }
   sim.events.shot(b, b.weapon.id);
   if (w.kind === 'melee') swing(sim, b, w.damage, w.range);
   else if (w.kind === 'beam') {
@@ -33,11 +34,11 @@ export function shoot(sim: Sim, b: Bit) {
   if (!isArmed(b, b.weapon)) { const other = backOf(b); sim.events.notice(b, other && isArmed(b, other) ? 'no_bullets_swap' : 'no_bullets'); }
 }
 
-/** Whether a shot is for somebody: the first thing in front is a bit. Hunting next to one is not starting a fight. */
-function goesFor(sim: Sim, b: Bit, range: number): boolean {
+/** The bit that a shot is for, if the first thing in front is one. Hunting next to somebody is not starting a fight. */
+function goesFor(sim: Sim, b: Bit, range: number): Bit | null {
   let first: Bit | Bug | null = null, near = Infinity;
   for (const o of sim.targets(b, range)) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < near && Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) < 0.1 + o.r / Math.max(o.r, d)) { near = d; first = o; } }
-  return first?.kind === 'bit';
+  const it = first as Bit | Bug | null; return it?.kind === 'bit' ? it : null;
 }
 
 /** The bullets of one shot, whoever makes it. */
@@ -53,7 +54,7 @@ export function fire(sim: Sim, by: Bit | Bug, id: WeaponId) {
 function swing(sim: Sim, b: Bit, damage: number, range: number) {
   const ca = Math.cos(b.a), sa = Math.sin(b.a);
   sim.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a, o: b.id });
-  for (const o of sim.targets(b, range + 60, true)) {
+  for (const o of sim.targets(b, range + WIDEST_BUG, true)) {
     if (Math.hypot(o.x - b.x, o.y - b.y) >= range + o.r || Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) > 0.95) continue;
     const push = o.r < 40 && !(o.kind === 'bit' && sim.turnsOn(b, o));
     sim.hurt(o, damage, b); if (push) { o.kx += ca * 150; o.ky += sa * 150; }

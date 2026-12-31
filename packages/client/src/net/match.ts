@@ -1,7 +1,7 @@
 import {
-  BITE_WARNING, SLAM_RADIUS, ARMOR_IDS, unpackArmor,
+  ATTACKS, BITE_WARNING, MEGA, SLAM_RADIUS, ARMOR_IDS, unpackArmor,
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MegaRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
@@ -23,7 +23,9 @@ const PLACES = [0, 38, -38], ROOM = 0.22;
 const CLOSE_CALL = 50;
 /** Seconds that somebody who stops aiming at us stays in the picture. */
 const CALM_DOWN = 0.8;
-const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7, fall: MEGA.landing, lane: MEGA.lane.warning + 0.35 };
+/** The same one has a time of its own when it comes from somebody else. */
+const lifeOf = (e: FxEvent) => (e.k === 'warn' && e.r !== SLAM_RADIUS ? (e.r < SLAM_RADIUS ? BITE_WARNING : MEGA.slam.warning) : e.k === 'fall' && !e.r ? 1.3 : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k]);
 const radiusOf = (b: BugView) => BUGS[b.type].radius * (b.half ? BUGS.worm.splits : 1);
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: -1, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
@@ -36,6 +38,8 @@ export class Match {
   id: number;
   top: [number, string, number, number, number][] = [];
   rank = 0;
+  /** Where The Monolith is, or is going to be. */
+  mega: MegaRow | null = null;
   /** The friends it plays with, wherever they are. */
   friends: FriendRow[] = [];
   day = 0.05;
@@ -78,7 +82,7 @@ export class Match {
     // One that was already there does not grow again in front of us.
     this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
-    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; }
+    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; }
     this.day = m.day; this.friends = m.friends ?? []; this.mates = new Set(this.friends.map(([id]) => id));
     this.me = m.me;
     if (!m.me) this.prediction = null;
@@ -92,7 +96,7 @@ export class Match {
       if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'ray' || e.k === 'slash' || (e.k === 'reload' && this.sinceReload < 0.9))) continue;
       // It started for something that only the server knew, such as an upload that has just been cancelled.
       if (own && e.k === 'reload') this.sinceReload = 0;
-      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn' || e.k === 'frost')) this.show(e); else this.waiting.push({ t, e });
+      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn' || e.k === 'frost' || e.k === 'fall' || e.k === 'lane')) this.show(e); else this.waiting.push({ t, e });
     }
   }
   private drivable(me: Self): Drivable | null {
@@ -179,7 +183,7 @@ export class Match {
       case 'ring': if (e.wide && e.r > 140 && this.distance(e.x, e.y) < 900) this.shake = Math.max(this.shake, 6); break;
       default: break;
     }
-    if (fx.length < 260) fx.push({ e, age: 0, life: e.k === 'warn' && e.r < SLAM_RADIUS ? BITE_WARNING : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k], seed: Math.random() * 6 });
+    if (fx.length < 260) fx.push({ e, age: 0, life: lifeOf(e), seed: Math.random() * 6 });
   }
   /** Shows damage that involves us. A shot is one number whatever it is made of, and so is a ray while it burns: only what armour takes goes apart. */
   private count(e: Extract<FxEvent, { k: 'hurt' }>, ray: boolean) {
@@ -196,6 +200,8 @@ export class Match {
     const has = (w?: string) => !!(WEAPONS as Record<string, Weapon>)[w ?? '']?.pellets;
     return id < 0 ? this.scene.bugs.some((b) => b.gun?.drawn && has(b.gun.id)) : (id === this.id && has(this.lastShot)) || has(this.scene.bits.find((b) => b.id === id)?.weapon);
   }
+  /** Close enough to The Monolith, or to where it is about to fall, to need to see further. */
+  get nearMega(): { x: number; y: number } | null { const m = this.mega; return m && (m[0] === 2 || (m[0] === 1 && m[3] <= MEGA.landing + 1)) && this.distance(m[1], m[2]) < MEGA.reach * 0.9 ? { x: m[1], y: m[2] } : null; }
   private distance(x: number, y: number) { const b = this.scene.bits.find((q) => q.id === this.id); return b ? Math.hypot(b.x - x, b.y - y) : Infinity; }
 
   /* ---------- Every frame ---------- */
@@ -238,7 +244,7 @@ export class Match {
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
-        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
+        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), peace: !!(flags & FLAG.peace), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,
@@ -267,7 +273,7 @@ export class Match {
     this.scene.bugs = []; const friends = new Set(this.scene.bits.filter((b) => b.ally || b.id === this.id).map((b) => b.id));
     this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
       const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
-      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' ? b[11] : 0, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, skin: WEAPON_SKINS[b[10]]!, drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
+      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, skin: WEAPON_SKINS[b[10]]!, drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
     });
     if (this.anims.size > 400) { const alive = new Set([...this.scene.bugs, ...this.scene.bits].map((e) => e.id)); for (const id of this.anims.keys()) if (!alive.has(id)) this.anims.delete(id); }
   }

@@ -4,6 +4,7 @@ import type { AmmoId, ArmorId, BugId, ExtraId, Eyes, Hat, MachineId, PatchId, Sh
 import { Mesher, cached, color, hull, mix, model, type Point } from './geometry.ts';
 import { decorate, isPaint, painterOf, pattern, soldBody, soldEyes, soldHat } from './goods.ts';
 import { OUTLINES, soften } from './outlines.ts';
+import { monolithModel } from './monolith.ts';
 import { AMMO_COLORS, ARMOR_COLORS, PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
 
 const INK = PALETTE.ink, TAU = Math.PI * 2;
@@ -176,7 +177,7 @@ const miner = () => model('miner', (m) => {
   for (const s of [-1, 1]) m.add('ico1', INK, { x: s * 0.3, y: 1.12, z: 0.8, sx: 0.11, sy: 0.16, sz: 0.08, jitter: 0 }).box(s * 0.92, 0.5, 0.36, 0.28, 0.3, 0.6, D, { rx: 0.3 });
 });
 export const pickModel = () => model('pick', (m) => { m.box(0, 0, 0, 0.12, 1.7, 0.12, '#a8776a'); for (const s of [-1, 1]) m.box(0, 1.52, s * 0.36, 0.17, 0.2, 0.62, '#dfeaf8', { rx: s * 0.3 }).add('cone4', '#f7fbff', { y: 1.46, z: s * 0.84, rx: s * (Math.PI / 2 + 0.45), sx: 0.1, sy: 0.4, sz: 0.1 }); });
-export const bugModel = (type: BugId, id: number) => ({ leak: () => leak(id % 4), daemon, firewall, goose, trojan: () => trojanModel(id, false), sniffer, shell: () => shellModel('light', false), worm: () => wormModel('head'), miner })[type]();
+export const bugModel = (type: BugId, id: number) => ({ leak: () => leak(id % 4), daemon, firewall, goose, trojan: () => trojanModel(id, false), sniffer, shell: () => shellModel('light', false), worm: () => wormModel('head'), miner, monolith: monolithModel })[type]();
 /** Two diagonal legs, so they can swing in turns. */
 export const legsModel = (pair: 0 | 1) => model(`legs:${pair}`, (m) => { for (const [x, z] of pair ? [[0.34, 0.55], [-0.34, -0.85]] : [[-0.34, 0.55], [0.34, -0.85]]) m.box(x!, -0.62, z!, 0.24, 0.74, 0.26, '#6770a8').box(x!, -0.62, z! + 0.05, 0.28, 0.14, 0.34, '#dcd9f2'); });
 export const armsModel = () => model('arms', (m) => { for (const s of [-1, 1]) m.add('ico0', '#a89dda', { x: s * 0.98, y: 0.1, z: 0.1, s: 0.36 }).add('ico0', '#b7ade0', { x: s * 1.12, y: -0.36, z: 0.24, s: 0.42, jitter: 0.1 }).add('octahedron', '#7df0ff', { x: s * 1.3, y: -0.05, z: 0.2, sx: 0.12, sy: 0.3, sz: 0.12, rz: s * -0.6 }); });

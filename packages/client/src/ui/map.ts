@@ -1,10 +1,10 @@
-import { PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type RingId } from '@bitlets/shared';
+import { PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type MegaRow, type RingId } from '@bitlets/shared';
 import { t } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import { faceOf, h, plate } from './dom.ts';
 
-const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0' } as const;
+const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0', mega: '#e0559f' } as const;
 /** More or less the colour of the ground in each one. */
 const RING_COLORS: Record<RingId, string> = { coast: '#cbe49c', inland: '#f3cfa0', middle: '#a99be8' };
 const WIDTH = 1200, HEIGHT = Math.round((WIDTH * WORLD_H) / WORLD_W);
@@ -44,7 +44,18 @@ function drawMarks(canvas: HTMLCanvasElement, match: Match, size = 1, big = fals
     const half = c.measureText(name).width / 2 + 4 * size, at = Math.min(canvas.width - half, Math.max(half, x * k)), up = y * k > 34 * size ? -18 : 18; c.strokeText(name, at, y * k + up * size); c.fillStyle = COLORS.ally; c.fillText(name, at, y * k + up * size);
   }
   const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, COLORS.first);
+  if (match.mega) drawMega(c, match.mega, k, size);
   const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, COLORS.me);
+}
+
+/** The Monolith: a face, with rings and the seconds left until it falls, its health while it is here and a coin where our part waits. */
+function drawMega(c: CanvasRenderingContext2D, [state, px, py, left, hp]: MegaRow, k: number, size: number) {
+  const x = px * k, y = py * k, r = 13 * size, box = (dx: number, dy: number, w: number, tall: number, color: string) => { c.fillStyle = color; c.fillRect(x + dx * size - (w * size) / 2, y + dy * size - (tall * size) / 2, w * size, tall * size); };
+  const say = (text: string, dy: number) => { c.font = `400 ${26 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 8 * size; c.strokeStyle = INK; c.strokeText(text, x, y + dy * size); c.fillStyle = '#fff'; c.fillText(text, x, y + dy * size); };
+  if (state === 1) for (const late of [0, 0.5]) { const q = (performance.now() / 1600 + late) % 1; c.beginPath(); c.arc(x, y, r + q * 26 * size, 0, 7); c.lineWidth = 5 * size; c.strokeStyle = COLORS.mega; c.globalAlpha = 1 - q; c.stroke(); c.globalAlpha = 1; }
+  if (state === 3) { c.beginPath(); c.arc(x, y, r + 3 * size, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x, y, r - 1 * size, 0, 7); c.fillStyle = '#ffcf4a'; c.fill(); say(String(left), 32); return; }
+  box(0, 0, 32, 28, INK); box(0, 0, 26, 22, COLORS.mega); for (const s of [-1, 1]) box(s * 6, -3, 5, 6, '#fff'); box(0, 5, 16, 3, '#fff');
+  if (state === 1) say(String(left), 34); else { box(0, 23, 44, 12, INK); c.fillStyle = '#ffcf5a'; c.fillRect(x - 19 * size, y + 20 * size, 38 * size * (hp / 1000), 6 * size); }
 }
 
 export function drawMap(canvas: HTMLCanvasElement, match: Match, picture: HTMLCanvasElement | null) { drawIsland(canvas, picture); drawMarks(canvas, match); }
@@ -70,7 +81,7 @@ export class BigMap {
       h('div', { class: 'island' }, this.island,
         PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
       h('div', { class: 'legend' }, RINGS.map((ring) => mark(RING_COLORS[ring], x.ring[ring]))),
-      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst)), this.ranking);
+      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.mega, x.mapMega)), this.ranking);
     this.root.hidden = false;
   }
   hide() { this.root.hidden = true; }

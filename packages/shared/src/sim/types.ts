@@ -2,6 +2,7 @@ import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Loo
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
 import type { Given } from './given.ts';
+import type { Manners, Sign } from './peace.ts';
 import type { Order } from './shop.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
@@ -50,6 +51,9 @@ export interface Brain {
   markX: number; markY: number; markFor: number;
   /** Seconds in which it does not go to any machine, because it could not get to the last one. */
   shy: number;
+  /** It goes to The Monolith. */
+  raid: boolean;
+  manners: Manners;
 }
 
 export interface Bit extends Gunner {
@@ -83,6 +87,8 @@ export interface Bit extends Gunner {
   quarrel: { with: Bit | Bug; at: number } | null;
   /** Seconds left in which bots do not start a fight with it, because it has just landed. */
   truce: number;
+  /** Of peace. */
+  sign: Sign;
   shield: number; cloak: number; overclock: number; encrypt: number; /** Seconds of cold left: see `thaw`. */ frost: number;
   /** Seconds left frozen on the spot, and without anybody being able to do it again. `chills` are the hits in a row, and when the last one was. */
   frozen: number; immune: number; chills: number; chilledAt: number;
@@ -141,12 +147,24 @@ export interface Vehicle {
 export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
 /** A frost grenade in the air, and where it will land. */
 export interface Frost { x: number; y: number; left: number; by: Bit; /** Who was in the team when it was thrown, as with meteors. */ friends: Bit[] }
+/** One blow of The Monolith on its way: it hits whoever is closer than `r` to the line between its two ends, which in a circle are the same. */
+export interface Blow { x: number; y: number; x2: number; y2: number; r: number; left: number; warning: number; damage: number; push: number }
+export type Attack = 'slam' | 'lane' | 'rain';
+/** The Monolith. `left` is what is left of what it is doing: until it is announced, until it falls, until it leaves and until the loot goes. */
+export interface Mega {
+  state: 'away' | 'coming' | 'here' | 'fallen'; x: number; y: number; left: number; next: number; bug: Bug | null;
+  /** What each one has taken from it, and when they last did. */
+  help: Map<Bit, { damage: number; at: number }>;
+  blows: Blow[]; attack: Attack | null; last: Attack; rest: number; /** Seconds left of the attack, waves left of the rain and seconds until the next. */ busy: number; waves: number; wave: number;
+  /** Parts of its health that have already given bullets. */
+  crumbs: number;
+}
 /** `by` is who is opening it and `done` for how long. `quiet` is the seconds until it can be heard again, whoever tries. `left` is the seconds until it goes, once open, and until there is another one, once `gone`. */
 export interface Box { id: number; ring: RingId; x: number; y: number; by: Bit | null; done: number; quiet: number; open: boolean; gone: boolean; left: number }
 export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
-export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; /** Who had earned it: whoever deleted the bug or the bit, or opened the box. */ whose?: number } & (
+export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; /** Who had earned it: whoever deleted the bug or the bit, or opened the box. */ whose?: number; /** The only one who can see it and take it. */ only?: Bit } & (
   | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }

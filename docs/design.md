@@ -33,7 +33,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
-5. **Meet other bits.** Fight, run, or offer a pact. Or come with [friends](#friends).
+5. **Meet other bits.** Fight, run, [say that you are not shooting](#the-sign-of-peace) or offer a pact. Or come with [friends](#friends).
 6. **Upload.** Stand still for 8 seconds, plus 1 for every 100 tokens you carry. A beam gives you away. Moving or being hit cancels.
 
 If you are deleted you lose everything you carry and come back with your basic weapon and abilities.
@@ -128,7 +128,7 @@ Again, now that bullets, consumables and armour can come from the inventory, ove
 
 - Bullets and consumables help to fight and change little of how often one is deleted.
 - **Armour does make whoever brings it harder to delete,** which no weapon or token did. The most is with a rifle and the heavy one, 2.5 times against 4.2. The heavy one is never sold, so each of
-  those lives costs a piece that only The Firewall and The Goose drop.
+  those lives costs a piece that only the big bugs drop.
 - Whoever carries tokens is deleted more, because they are worth chasing. That is why 500 tokens come out worse than the same in things.
 - If it is too much with people, the first thing to try is that armour counts for more than what it is worth.
 
@@ -162,10 +162,10 @@ falls is the plain one. A weapon with a skin of its own keeps it, so finding ski
 
 ### How long it takes
 
-In 16 simulated matches of 15 minutes, a bot uploads 148 tokens every 10 minutes if it is an easy one, 276 if it is normal and 292 if it is hard. A person who is still learning is taken here for 100. The mega boss, which is not on
-the island yet, would pay 190 to 400 to each of about seven, every 7 to 9 minutes: the last column is for whoever plays well and helps with every other one. Hours are of playing.
+In 16 simulated matches of 15 minutes, a bot uploads 148 tokens every 10 minutes if it is an easy one, 276 if it is normal and 292 if it is hard. A person who is still learning is taken here for 100. The Monolith usually pays 190 to 400 to each
+of about seven, every 7 to 9 minutes: the last column is for whoever plays well and helps with every other one. Hours are of playing.
 
-| Price | Things up to it | Still learning: 100 every 10 min | Plays well: 275 | With the mega boss: 460 |
+| Price | Things up to it | Still learning: 100 every 10 min | Plays well: 275 | With The Monolith: 460 |
 |---|---|---|---|---|
 | 200, the first one | 1 | 20 min | 7 min | 4 min |
 | 1,000 | 10 | 1.7 h | 35 min | 20 min |
@@ -175,7 +175,7 @@ the island yet, would pay 190 to 400 to each of about seven, every 7 to 9 minute
 | Everything: 276,150 | 43 | 460 h | 167 h | 100 h |
 
 - **The first evening** gives for something, whoever plays. At five hours a week, the dearest takes ten weeks of whoever is learning and between two and four of whoever plays well.
-- With the mega boss and the sign of peace, 8 simulated matches of 14 minutes gave 199 every 10 minutes on average, about what a mix of bots does without them. It shares tokens out more than it adds.
+- With The Monolith and the sign of peace, 8 simulated matches of 14 minutes gave 199 every 10 minutes on average, about what a mix of bots does without them. It shares tokens out more than it adds.
 - These are figures of bots, who bring nothing in. People do, and lose it: watch in the [balance report](telemetry.md) what they save and what goes to looks. If it is too fast, raise the prices from 3,000 on and leave the first ones alone.
 
 ## Weapons
@@ -355,7 +355,7 @@ Machines sell the ordinary weapons. The sniper rifle, the freezer and the laser 
 | Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
 | Deleting another bit | Makes no new ones: the weapon changes hands |
 
-Until there are big bugs that fight with them, The Goose drops a freezer and The Firewall a laser about one time out of three, besides what they always drop.
+[The Monolith](#the-monolith) leaves one of the three each time that it is beaten. Until there are big bugs that fight with them, The Goose drops a freezer and The Firewall a laser about one time out of three, besides what they always drop.
 
 - What a bug carries is in sight, so everyone can decide whether the fight is worth it.
 - Big bugs also give more of everything else, abilities included.
@@ -375,7 +375,7 @@ Points that are spent before health. Everybody can see what somebody wears and h
 |---|---|---|---|
 | Light | 25 | Common | Machines, shells, boxes, Trojans and, now and then, daemons |
 | Medium | 50 | Rare | Machines, Trojans, Sniffers and one shell out of three |
-| Heavy | 75, and walks 5% slower | Ultra rare | The Firewall and The Goose. Never sold |
+| Heavy | 75, and walks 5% slower | Ultra rare | The Firewall, The Goose and The Monolith. Never sold |
 
 - **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
 - **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
@@ -404,7 +404,7 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 - **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry on the island is legendary.
 - **Armour:** the better the piece, the harder it is to find.
 - **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. On the island, the legendary ones only come
-  from The Firewall and The Goose, which always drop one.
+  from The Firewall and The Goose, which always drop one, and from The Monolith.
 
 ### Abilities
 
@@ -585,6 +585,45 @@ A team is one boss and up to four allies. The boss buys a bomb vest and offers i
 - The boss cannot trigger it and gains nothing from it: the blast destroys everything the ally carried.
 - Earnings are split evenly between members nearby, and each vest costs twice the previous one.
 
+## The sign of peace
+
+Meeting somebody is a choice between getting on and fighting. `G`, or its button, raises a white flag over your bit for 5 s: "I am not shooting". A flag and not a colour, so that everybody can tell it
+from afar.
+
+- **It costs nothing and binds nobody.** It stops no shot, and it goes at once with your first shot at a bit, with anything else of yours that hurts one, and not with hunting. It can be raised again 8 s
+  after the last time. What was already in the air does not count, and neither does the first stray shot at somebody while you hunt.
+- **It says nothing about whoever is hidden:** nobody can see the flag of somebody they cannot see.
+- **It is not the truce** of whoever [has just landed](#the-first-weapon), which nobody has to ask for. A shot at a bit ends both.
+- The first time that somebody close raises it, one line says what it means and how to answer.
+
+Bots that see it within 13 m decide once. Those that say yes raise theirs, so that one learns that it works, and leave you alone for 20 to 40 s. How likely that is:
+
+- More with a good temper and the likelier they are to lose. Less for each token and weapon they could win, and much less in the middle of a fight that they are winning.
+- **Whoever says no does not think again for 30 s,** so insisting is no use.
+- A few of those who look for trouble say yes, wait a second and a half and attack.
+- **Going back on it is remembered.** The bots that see somebody shoot with the flag up do not believe them again in that life, nor does whoever had accepted and is shot at a moment later. A new life starts clean.
+- They raise it themselves too: the ones that would lose, the ones with more than 150 tokens and those next to a bug with a weapon in its hands. While it is up they keep their word, unless somebody hurts
+  them. The bots of a team keep the peace of their boss.
+
+With 40 bots, over 24 rooms of 10 minutes after 4 of warming up, and the same without the sign:
+
+| Every 10 minutes, for each bit | Without | With |
+|---|---|---|
+| Is deleted | 2.21 ± 0.07 | 1.96 ± 0.06 |
+| By another bit | 1.95 | 1.70 |
+| Tokens uploaded | 248 | 279 |
+| Flags that go up on its screen | 0 | 4.7 |
+
+| When it sees a flag | Yes | No | Yes, and attacks |
+|---|---|---|---|
+| Not fighting with them | 49% | 50% | 1% |
+| Fighting with them | 9% | 91% | 0.1% |
+
+- **It is a help and not a shield.** Eight peaceful bots that raise it every time they can are deleted 1.35 ± 0.07 times, against 1.75 ± 0.15 for the same eight if they never do, over 12 rooms each. In the middle of
+  a fight, 2% of the answers they get are yes. They do not take more home.
+- About a tenth fewer deletions is what peace costs the island. If it turns too quiet with people, `PEACE.yes` and `PEACE.ask` in `content.ts` are the first ones to move.
+- **To be seen with people:** whether they use it to get close and shoot first, and whether a flag that means so little is still worth raising.
+
 ## Friends
 
 "Play with a friend" gives a link. Whoever opens it plays in the same public match and in the same team, up to three. What they upload counts, as for anybody.
@@ -649,8 +688,9 @@ A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island
 | Miner | Up to ten, inland and in the middle. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
 | The Firewall | One, at the centre of the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Nobody knows who wrote it |
+| [The Monolith](#the-monolith) | Now and then, inland or in the middle. Announced on the map. Takes several bits, and pays all of them |
 
-Big bugs that carry special weapons are not built yet: see "Where special weapons come from". Neither is one that is announced on the map.
+Big bugs that carry special weapons are not built yet: see "Where special weapons come from".
 
 - **Shell.** Its armour takes what hits it from the front. From behind nothing does, and it hurts half as much again. It drops the piece that everybody sees on it, with what
   is left, or half charged: whoever gets behind it takes the piece whole.
@@ -658,6 +698,66 @@ Big bugs that carry special weapons are not built yet: see "Where special weapon
 - **Miner.** It finds a token every 2 s, up to 60, and they lie next to it for everybody to see. It stops while somebody is within 13 m, so waiting next to one is good for
   nothing. At the first blow the small bugs within 20 m come for 8 s, but not the ones with a weapon. It does not see whoever is hidden, so then nobody comes.
 - All of them come back somewhere else in their ring, like the ones with weapons, and never close to anybody.
+
+### The Monolith
+
+A pile of old computers with a screen for a face, over four times as wide as a bit. It is there so that meeting others can also be good news: nobody can beat it alone, and everybody who helps is paid.
+Nobody is made to get on, and once the loot is picked up it is like anything else one carries.
+
+- **It is announced a minute before,** with one notice, and a mark and a countdown on the map. The first one comes two and a half minutes after a match opens, and then there is one every 7 to 9 minutes.
+- **It falls on open ground,** inland or in the middle: far from the coast, from the villages, from everybody and from where the last one fell. The ground is red for the last 3 s. If nobody beats it, it leaves after 3 minutes.
+- **It hardly moves,** at most 3 m from where it fell. Hooks and pushes do nothing to it, and the cold only slows down its steps.
+- **It has 6,000 health and gets back 30 every second.** That is most of what one bit takes from it, so alone nobody gets anywhere, and with each one more it goes much faster.
+- **It gives bullets as it breaks:** each twelfth of its health that it loses, everybody who is at it gets a magazine. Otherwise they would run out first.
+
+It has three attacks, always in the same order. The rest between two of them goes from 1.6 s to 0.9 as it loses health.
+
+| Attack | Whom it is for | Warning | Damage |
+|---|---|---|---|
+| Raises its arms and hits all around, 6.7 m | Whoever is close. If nobody is, it skips this one | 1.2 s | 40 |
+| A ray along the ground, 26 m long and 3 m wide | The three who are furthest | 1 s | 34 |
+| Something falls where each one stands, three times in a row | Everybody, so nobody can stay still | 0.9 s each | 20 each |
+
+It answers whoever hits it from up to 25 m, further than any weapon reaches. Who only passes by is left alone from 15 m on. A wall stops the ray, but not what falls.
+
+**The loot.** 2,000 tokens, whoever comes, and three prizes: a sniper rifle, a freezer or a laser, a heavy armour and a legendary ability.
+
+- **Who has a share:** whoever has taken at least 4% of its health from it, which is a bit more than a magazine of the pistol. One shot from afar gets nothing. What their helper and their meteors do counts as theirs. Being hit or healing does not
+  count, to keep it simple.
+- **How much:** half of the tokens is the same for all of them, so that it is not a race, and the other half goes by what each one did. The more they are, the less for each, so bringing friends to stand around does not pay. While it lives, everybody
+  sees at the top of the screen what their share would be.
+- **The prizes** go to three of them at random, or to fewer if they are fewer.
+- **Each one can only see and take their own.** It waits for 90 s, with a mark on their map.
+- **Whoever is deleted during the fight keeps their share,** and can come back for it. Otherwise deleting the others just before the end would be the best way to get more. Whoever has left the match has none, and the rest share it. A connection that
+  drops has the usual 20 s to come back.
+- **In a team,** each one has a share, and the tokens are split between those close by, as always.
+- It counts as a deleted bug for all of them.
+
+**Bots** go to it if they are close enough and have a weapon to speak of, more of them the more they look for trouble. Next to it they leave the others alone and let a stray bullet pass, except one out of ten, who never does. Once it has fallen
+that is over, and they do as always: whoever carries a lot is worth chasing.
+
+Bots of the usual mix, alone with it on an open island, with whatever weapon they happen to have, over 40 tries for each number:
+
+| How many | Beat it | Seconds | Deleted |
+|---|---|---|---|
+| 1 | 0% | | 0.0 |
+| 2 | 8% | 122 | 0.1 |
+| 3 | 38% | 101 | 0.4 |
+| 4 | 63% | 76 | 0.8 |
+| 5 | 88% | 66 | 1.2 |
+| 6 | 98% | 50 | 1.2 |
+| 8 | 100% | 40 | 1.7 |
+
+One hard bot with a laser, heavy armour and consumables never takes more than a fifth of its health. Two like that do beat it, 37 times out of 40.
+
+In 16 simulated matches of 25 minutes with 40 bots, and as many without it:
+
+- **It fell 33 times out of 48.** Never with up to four around it, 11 times out of 18 with five or six, and 22 out of 25 with more. The usual is six or seven at once and 50 s, from the first hit to the end.
+- **Seven have a share,** those who were deleted meanwhile included. The one who did the most gets about 400 tokens, and the one who did the least 190.
+- **Half of the tokens stay on the ground,** nearly all from bots who were deleted and do not make it back in time. People should do better: watch it with them.
+- **Each time, three or four bits are deleted around it** while it lives, seldom by it, and three more in the minute after it falls.
+- A bit is deleted 2.4 times every 10 minutes, against 2.3 without it. Bugs drop 3% more tokens.
+- A step takes about 5% longer, measured side by side on a busy computer.
 
 ### Boxes
 
@@ -714,7 +814,7 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 - **Whoever creates a match** chooses that mix or a single level.
 - A better bot is not worth more: what it drops is what it carries, as with everybody.
 - Some look for trouble and others leave you alone, whatever their level.
-- They do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
+- They [make peace](#the-sign-of-peace), but do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
 
 `npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 79% of the time,
 hard beats normal 76% and hard beats easy 91%. In 12 matches of 15 minutes with the mix of the public ones:

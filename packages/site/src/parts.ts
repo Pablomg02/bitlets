@@ -1,6 +1,6 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  MAX_STORED_PATCHES, STORED_RESERVES, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
+  MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
   cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
@@ -41,7 +41,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,
     steps: (list: { picture: string; alt: string; title: string; text: string }[]) => `<ol class="steps">${list.map((x) => `<li>${img(x.picture, x.alt)}<div><h3>${x.title}</h3><p>${x.text}</p></div></li>`).join('')}</ol>`,
-    keys: () => `<dl class="keys">${([[['W', 'A', 'S', 'D'], t.moveKeys], [[words.keyMouse], t.aimKeys], [['Q', 'E'], t.abilityKeys], [['F'], t.useKey], [['R'], t.reloadKey], [['X'], t.swapKey], [['1', '2', '3'], t.patchKeys], [['T'], t.uploadKey], [['B'], t.shopKey], [['M'], t.mapKey]] as [string[], string][]).map(([k, v]) => `<div><dt>${k.map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
+    keys: () => `<dl class="keys">${([[['W', 'A', 'S', 'D'], t.moveKeys], [[words.keyMouse], t.aimKeys], [['Q', 'E'], t.abilityKeys], [['F'], t.useKey], [['R'], t.reloadKey], [['X'], t.swapKey], [['1', '2', '3'], t.patchKeys], [['T'], t.uploadKey], [['G'], t.peaceKey], [['B'], t.shopKey], [['M'], t.mapKey]] as [string[], string][]).map(([k, v]) => `<div><dt>${k.map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
     /** A screenshot with numbered points, explained in the list below it. */
     tour: (name: string, alt: string, points: { x: number; y: number; title: string; text: string }[]) => `<figure class="tour"><div>${img(name, alt)}${points.map((p, i) => `<b aria-hidden="true" style="left:${p.x}%;top:${p.y}%">${i + 1}</b>`).join('')}</div></figure><ol class="points">${points.map((p) => `<li><strong>${p.title}.</strong> ${p.text}</li>`).join('')}</ol>`,
     weapons: () => table([words.weapon, words.price, words.damage, words.rate, words.reach, words.walking], WEAPON_IDS.map((id) => {
@@ -54,7 +54,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** What each kind of bullet costs in the machine. */
     bulletPrices: () => AMMO_IDS.map((id) => `${n(costOf('ammo', 'machine', 0, id)!)} (${t.ammo[id]})`).join(', '),
     magazines: () => table([words.weapon, t.card.magazine, t.card.reload, words.most], WEAPON_IDS.filter((id) => magazineOf(id)).map((id) => { const w: Weapon = WEAPONS[id]; return [t.weapon[id], n(w.magazine!), s(w.reload!), n(AMMO[w.ammo!].max * cellOf(id))]; })),
-    START_MAGAZINES, FIRST_WEAPON, TRUCE, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, MAX_STORED_PATCHES, STORED_RESERVES, entryWith,
+    MEGA, megaMinutes: Math.round((MEGA.every[0] + MEGA.every[1]) / 120), START_MAGAZINES, FIRST_WEAPON, TRUCE, PEACE, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, MAX_STORED_PATCHES, STORED_RESERVES, entryWith,
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,

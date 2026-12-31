@@ -95,7 +95,8 @@ test('nobody is offered a pact from inside smoke', () => {
 
 test('the first bug of each life drops a Patch, the big ones always drop something and the rest now and then', () => {
   const kills = (type: BugId, seed: number, first = false) => { const sim = new Sim({ seed }), by = sim.spawn({ name: 'b' }); if (!first) by.life.bugs.leak = 1; const bug = sim.bugs.find((m) => m.type === type)!; sim.hurt(bug, 9999, by); for (const half of bug.halves ?? []) sim.hurt(half, 9999, by); return sim.loot.flatMap((l) => (l.kind === 'patch' ? [l.patch] : [])); };
-  for (const type of Object.keys(BUGS) as BugId[]) assert.ok(kills(type, 1, true).includes('patch'), type);
+  // The Monolith is not there all the time: see mega.test.ts.
+  for (const type of Object.keys(BUGS) as BugId[]) if (type !== 'monolith') assert.ok(kills(type, 1, true).includes('patch'), type);
   for (const type of ['firewall', 'goose'] as const) for (let seed = 0; seed < 8; seed++) assert.equal(kills(type, seed).length, 1);
   const rng = new Rng(5), by = new Sim({ seed: 1, bugs: false }).spawn({ name: 'b' }), seen = new Set<PatchId>(), many = (type: BugId) => { let n = 0; for (let i = 0; i < 4000; i++) { by.life.bugs.leak = 1; const p = patchOf(rng, BUGS[type], by); if (p) { n++; seen.add(p); } } return n / 4000; };
   const rate = { leak: many('leak'), daemon: many('daemon'), trojan: many('trojan'), sniffer: many('sniffer') }; assert.equal(seen.size, PATCH_IDS.length); assert.ok(rate.leak > 0 && rate.leak < rate.daemon && rate.daemon < rate.trojan && rate.trojan < rate.sniffer && rate.sniffer < 0.5, JSON.stringify(rate));

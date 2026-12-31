@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS, clamp, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
 import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
 import { Trails, type Piece } from './trails.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
+import { MONOLITH_SIZE, monolithArm, monolithFace, monolithFoot, monolithModel, poseOf } from './monolith.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
 import { FLASH, type BitView, type BugView, type Line, type SceneState } from './scene.ts';
 
@@ -184,6 +185,7 @@ export class Actors {
 
   /* ---------- Bugs ---------- */
   private bug(b: BugView, t: number) {
+    if (b.type === 'monolith') { this.monolith(b, t); return; }
     const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, b.speed / 90), pace = Math.min(1, b.speed / 90), winding = b.windup > 0, size = BUGS[b.type].radius;
     const place = (m: Part, g: THREE.BufferGeometry, scale: number, y: number, pitch: number) => { m.geometry = g; m.material = b.flash > 0 ? this.hurt[Math.min(2, Math.floor((b.flash / FLASH) * 3))]! : this.matte; m.position.set(b.x, y, b.y); m.rotation.order = 'YXZ'; m.rotation.set(pitch, Math.PI / 2 - b.a, 0); m.scale.setScalar(scale); return m; };
     const body = this.solid('bug'), g = bugModel(b.type, b.id);
@@ -216,6 +218,22 @@ export class Actors {
       if (b.line) this.line(b, b.line);
     }
     if (b.type === 'goose') place(body, g, size * 1.05, hop * 8, winding ? 0.4 : b.chasing ? 0.12 : 0).rotation.z = Math.sin(b.phase) * 0.12 * pace;
+  }
+
+  /** The Monolith, so far above the ground. */
+  private monolith(b: Pick<BugView, 'x' | 'y' | 'a' | 'hp' | 'windup' | 'attack' | 'phase' | 'speed' | 'flash'>, t: number, above = 0) {
+    const s = MONOLITH_SIZE, p = poseOf({ attack: b.attack ?? null, left: b.windup, hp: b.hp, phase: b.phase, speed: b.speed }, t), ca = Math.cos(b.a), sa = Math.sin(b.a), sway = p.step * 0.035, jolt = p.shake * Math.sin(t * 71);
+    const skin = b.flash > 0 ? this.hurt[Math.min(2, Math.floor((b.flash / FLASH) * 3))]! : this.matte;
+    // `side` and `ahead` turn with it, and what is higher leans further.
+    const place = (m: Part, g: THREE.BufferGeometry, side: number, y: number, ahead: number, pitch: number, roll: number, leans = true) => {
+      const z = ahead + (leans ? p.lean * y : 0), x = side - (leans ? sway * y : 0) + jolt / s; m.geometry = g; m.position.set(b.x + (ca * z + sa * x) * s, y * s + (leans ? p.lift : 0) + above, b.y + (sa * z - ca * x) * s); m.rotation.order = 'YXZ'; m.rotation.set(pitch, Math.PI / 2 - b.a, roll); m.scale.setScalar(s); return m;
+    };
+    place(this.solid('bug', this.matte), monolithModel(), 0, 0, 0, p.lean, sway).material = skin;
+    place(this.solid('screen', this.lit, false), monolithFace(p.face), 0, 2.28, 0.6, p.lean - 0.05, sway);
+    for (const side of [-1, 1]) {
+      place(this.solid('bug'), monolithArm(), side * 1.02, 1.62, 0.05, p.arms + (side * p.step) * 0.25, side * p.spread).material = skin;
+      place(this.solid('bug'), monolithFoot(), side * 0.5, Math.max(0, side * p.step) * 0.16, 0.1 + side * p.step * 0.12, 0, 0, false).material = skin;
+    }
   }
 
   /* ---------- Vehicles, machines, bullets and loot ---------- */
@@ -267,6 +285,20 @@ export class Actors {
         }
         case 'ring': this.flat(e.wide ? this.wideRing : this.ringShape, e.x, 5, e.y, e.r * (1 - o ** 3) + 1, e.c, o * 0.9); break;
         case 'warn': this.flat(this.disc, e.x, 4, e.y, e.r * (0.25 + 0.75 * k), e.c, 0.42); this.flat(this.ringShape, e.x, 4.5, e.y, e.r, e.c, 0.9); break;
+        case 'fall': {
+          const up = 900, seen = 0.45, body = (above: number) => this.monolith({ x: e.x, y: e.y, a: Math.PI / 2, hp: 1, windup: 0, attack: e.r ? 'rain' : null, phase: 0, speed: 0, flash: 0 }, t, above);
+          if (!e.r) { this.flat(this.disc, e.x, 4, e.y, MONOLITH_SIZE * (1.1 - k * 0.6), '#3a2f5c', 0.3 * o); body(up * k ** 2 * 1.4); break; }
+          // Its shadow grows, and it is only seen at the very end.
+          this.flat(this.disc, e.x, 4, e.y, e.r, '#ff6a5a', 0.16 + 0.22 * k); this.flat(this.disc, e.x, 4.3, e.y, MONOLITH_SIZE * (0.3 + 0.9 * k), '#3a2f5c', 0.2 + 0.4 * k); this.flat(this.ringShape, e.x, 4.6, e.y, e.r, '#ff6a5a', 0.95); this.flat(this.ringShape, e.x, 4.7, e.y, e.r * (1 - ((age * 1.4) % 1)), '#ff6a5a', 0.6);
+          const late = life - age; if (late < seen) body(up * (late / seen)); break;
+        }
+        case 'lane': {
+          // The ground says where first, and then all of it lights up.
+          const { warning } = MEGA.lane, dx = e.x2 - e.x, dy = e.y2 - e.y, len = Math.hypot(dx, dy) || 1, turn = Math.PI / 2 - Math.atan2(dy, dx), x = (e.x + e.x2) / 2, y = (e.y + e.y2) / 2, bar = (side: number, z: number, w: number, tall: number, color: string, opacity: number) => { const m = this.flat(primitive('box'), x - (dy / len) * side, z, y + (dx / len) * side, 1, color, opacity); m.scale.set(w, tall, len); m.rotation.y = turn; };
+          if (age < warning) { const q = age / warning; bar(0, 4, e.r * 2, 0.4, '#ff6a5a', 0.2); bar(0, 4.4, e.r * 2 * q, 0.4, '#ff6a5a', 0.32); for (const side of [-1, 1]) bar(side * e.r, 5, 5, 1, '#ff6a5a', 0.95); }
+          else { const q = 1 - (age - warning) / (life - warning); bar(0, 26, e.r * 1.7 * q, 34 * q, '#8df2ff', 0.55 * q); bar(0, 26, e.r * 0.8 * q, 18 * q, '#ffffff', 0.95 * q); }
+          break;
+        }
         case 'slash': this.flat(this.arc, e.x, 22, e.y, WEAPONS[s.bits.find((q) => q.id === e.o)?.weapon ?? 'knife'].range, '#ffffff', o * 0.85).rotation.y = -e.a - (k - 0.5) * 0.9; break;
         case 'beam': case 'hook': {
           const len = Math.hypot(e.x2 - e.x, e.y2 - e.y) || 1, w = e.k === 'beam' ? 12 * o + 0.5 : 4, m = this.flat(primitive('box'), (e.x + e.x2) / 2, 21, (e.y + e.y2) / 2, 1, e.k === 'hook' ? '#8d7fc0' : k < 0.3 ? '#ffffff' : '#74ecff', e.k === 'hook' ? 1 : Math.min(1, o * 1.6));

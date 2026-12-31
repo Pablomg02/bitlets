@@ -30,6 +30,8 @@ const isIdle = (m: Bug) => m.gone || (!m.target && !m.owner && !m.drawn && !m.pu
 
 export function updateBug(sim: Sim, bug: Bug, dt: number) {
   if (bug.owner) { updateHelper(sim, bug, dt); return; }
+  // It has its own way: see mega.ts.
+  if (bug === sim.mega?.bug) return;
   const spec: BugSpec = BUGS[bug.type], { rng } = sim, pace = thaw(bug.frost); bug.frost -= dt;
   if (bug.gone) {
     // There is never another worm while a half of this one is left.
