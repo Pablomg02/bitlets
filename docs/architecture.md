@@ -256,11 +256,11 @@ last: a refused request never costs one.
 
 With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and `POST /api/suggestions` keeps what it sends.
 
-- A suggestion goes with the account only when the form has said so. If the session has ended meanwhile it is refused, and never kept without the
-  name that the player was counting on.
+- A suggestion goes with the account only when the form has said so. If the session has ended meanwhile, or another
+  account is signed in now, it is refused: it is never kept without the name that the player saw, or with another.
 - It has from 20 to 1,000 characters. `packages/shared/src/suggestion.ts` cleans the text and decides, both in the form and in the server.
-- Text that is clearly not a sentence is refused, without a dictionary, because that would stop other languages, slang and typos. On 17,481 phrases in
-  about 200 languages, taken from the menus and descriptions of desktop programs, it was wrong with 14. It stops keys pressed at random
+- Text that is clearly not a sentence is refused, without a dictionary, because that would stop other languages, slang and typos. On 17,480 phrases in
+  about 200 languages, taken from the menus and descriptions of desktop programs, it was wrong with 10. It stops keys pressed at random
   about two times in three, and says nothing about whether an idea is any good.
 - One address sends 5 in an hour. There is no limit for a day, because addresses are forgotten after an hour. One account sends 20 in a day. Those
   refused do not count, and the same text twice is kept once.

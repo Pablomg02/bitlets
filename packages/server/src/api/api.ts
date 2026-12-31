@@ -96,8 +96,9 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       }
       case 'POST /api/suggestions': {
         if (!config.suggestions) return json(res, 403, { error: 'suggestions_closed' });
-        // It only goes with a name if the form said so, and then never without it: they may be counting on being thanked. The session may have been closed while the body arrived.
-        const from = body.named === true ? accounts.session(sessionOf(req)) : null; if (body.named === true && !from) return refused(res, 'signed_out');
+        // `as` is the name that the form showed. It goes with that account or it does not go: they may have signed out, or changed accounts in another tab, and they count on being thanked.
+        const from = body.as === undefined ? null : accounts.session(sessionOf(req)); if (body.as !== undefined && !from) return refused(res, 'signed_out');
+        if (from && accounts.nameOf(from.account) !== body.as) return json(res, 409, { error: 'other_account' });
         if (!suggested.ok(address)) return json(res, 429, { error: 'sent_many' });
         const no = accounts.suggestions.add(from?.account ?? null, body.text); if (!no) return json(res, 200, {});
         suggested.undo(address); return json(res, no === 'sent_many' ? 429 : no === 'suggestions_full' ? 503 : 400, { error: no });

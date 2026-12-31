@@ -32,8 +32,8 @@ export class Menu {
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
     this.settings = settings; this.act = act;
-    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); if (this.returning && this.session.profile && this.forms.view === 'home' && !this.forms.kept) this.askForIdeas(); else this.render(); });
-    this.ideas = new SuggestForm(this.session, { enter: (view) => { this.open('account'); this.forms.go(view); this.returning = true; }, signedOut: () => { this.signedOut(); this.changed(); }, redraw: () => this.render() });
+    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); if (this.returning && this.session.profile && this.forms.view === 'home' && !this.forms.kept) { const { said } = this.forms; this.open('suggest'); this.ideas.say(said); } this.render(); });
+    this.ideas = new SuggestForm(this.session, { enter: (view) => { this.open('account'); this.forms.go(view); this.returning = true; }, signedOut: () => { this.signedOut(); this.changed(); }, look: () => void this.load(), redraw: () => this.render() });
     this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
     this.wardrobe = new Wardrobe(studio, (look) => this.wear(look), redraw);
     this.bag = new Inventory(studio, this.card, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });

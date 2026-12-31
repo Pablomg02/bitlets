@@ -38,7 +38,7 @@ export interface OpenSession { id: string; created: number; seen: number; device
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
   | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed'
-  | 'too_short' | 'too_long' | 'nonsense' | 'sent_many' | 'suggestions_full' | 'suggestions_closed';
+  | 'too_short' | 'too_long' | 'nonsense' | 'sent_many' | 'suggestions_full' | 'suggestions_closed' | 'other_account';
 /** `until` comes with `slow_down` when the pause is on the codes from the app. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError; until?: number };
 
@@ -90,7 +90,7 @@ export const api = {
   closeSession: (id: OpenSession['id']) => call<object>('DELETE', `/api/me/sessions/${encodeURIComponent(id)}`, {}),
   closeOthers: () => call<object>('DELETE', '/api/me/sessions', {}),
   exportData: () => call<unknown>('GET', '/api/me/export'),
-  /** `named` is whether it goes with the account. If the session has ended, then it is not sent. */
-  suggest: (text: string, named: boolean) => call<object>('POST', '/api/suggestions', { text, named }),
+  /** `as` is the name of the account that it goes with, if any. When that is no longer who is signed in, it is not sent. */
+  suggest: (text: string, as?: string) => call<object>('POST', '/api/suggestions', { text, as }),
   createRoom: (bots: BotChoice) => call<{ code: string }>('POST', '/api/rooms', { bots }),
 };

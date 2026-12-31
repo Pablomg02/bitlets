@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { SUGGESTION, cleanSuggestion, suggestionProblem, type SuggestionProblem } from '@bitlets/shared';
 
@@ -18,18 +19,20 @@ export class Suggestions {
   /** `account` is null when it is sent without a name. */
   add(account: number | null, said: unknown): SuggestionRefusal | null {
     const text = cleanSuggestion(said), problem = suggestionProblem(text); if (problem) return problem;
-    // Pressing twice, or sending it again because the answer was lost, is not another idea. The first letters are there for the index.
-    if (this.db.prepare('SELECT 1 FROM suggestions WHERE substr(text, 1, 40) = substr(?1, 1, 40) AND text = ?1 AND account IS ?2').get(text, account)) return null;
+    // Pressing twice, or sending it again because the answer was lost, is not another idea.
+    const hash = createHash('sha256').update(text).digest();
+    if (this.db.prepare('SELECT 1 FROM suggestions WHERE hash = ? AND account IS ?').get(hash, account)) return null;
     if (account !== null && this.count('WHERE account = ? AND at > ?', account, this.now() - DAY) >= MOST_A_DAY) return 'sent_many';
     if (this.count('') >= this.most) {
       if (!this.warned) console.warn(`There are ${this.most} suggestions, and no more fit. Read them and delete some: see docs/self-hosting.md`);
       this.warned = true; return 'suggestions_full';
     }
-    this.warned = false; this.db.prepare('INSERT INTO suggestions (account, at, text) VALUES (?, ?, ?)').run(account, this.now(), text);
+    this.warned = false; this.db.prepare('INSERT INTO suggestions (account, at, text, hash) VALUES (?, ?, ?, ?)').run(account, this.now(), text, hash);
     return null;
   }
   private count(where: string, ...values: number[]) { return (this.db.prepare(`SELECT count(*) AS n FROM suggestions ${where}`).get(...values) as { n: number }).n; }
 
+  any(): boolean { return !!this.db.prepare('SELECT 1 FROM suggestions LIMIT 1').get(); }
   /** Returns how many it has deleted, `most` at most. */
   forgetExpired(most: number): number { return Number(this.db.prepare('DELETE FROM suggestions WHERE id IN (SELECT id FROM suggestions WHERE at <= ? LIMIT ?)').run(this.now() - SUGGESTION.days * DAY, most).changes); }
 

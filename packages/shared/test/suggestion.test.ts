@@ -16,20 +16,21 @@ test('a suggestion has from 20 to 1,000 characters, both included', () => {
 
 test('gaps and characters that nobody sees do not make it longer', () => {
   for (const text of ['', ' '.repeat(50), 'mapa\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nnuevo', `mapa${' '.repeat(40)}nuevo`, `mapa${'\u0000\u0007\u202e'.repeat(20)}nuevo`, null, undefined, 7, {}, ['a map with caves and a boat']]) assert.equal(problem(text), 'too_short');
+  assert.equal(problem(`Mapas y bots${'\u200b'.repeat(20)}`), 'too_short'); assert.equal(cleanSuggestion(`a map${[...'obey'].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('')} 👩‍🚀`), 'a map 👩‍🚀', 'nothing is hidden, and emojis stay whole');
   assert.equal(cleanSuggestion('  One idea:\r\n\r\n\r\n\r\n a\tboat \u001b[31m \n with  oars\u202e \ud800'), 'One idea:\n\na boat [31m\nwith oars');
   const once = cleanSuggestion(' a \r\n\r\n b \u0000 \n\n\n c \u2028 d'); assert.equal(cleanSuggestion(once), once, 'cleaning it again changes nothing');
 });
 
 test('an emoji counts as one, and the longest text fits in a request in any alphabet', () => {
   assert.equal(lengthOf('🚤🚤'), 2);
-  for (const c of ['a', '"', 'ñ', '武', '🚤', '\n']) assert.ok(new TextEncoder().encode(JSON.stringify({ text: cleanSuggestion(`x${c.repeat(SUGGESTION.most - 2)}x`), named: true })).length <= 4096, JSON.stringify(c));
+  for (const c of ['a', '"', 'ñ', '武', '🚤', '\n']) assert.ok(new TextEncoder().encode(JSON.stringify({ text: cleanSuggestion(`x${c.repeat(SUGGESTION.most - 2)}x`), as: '🚤'.repeat(16) })).length <= 4096, JSON.stringify(c));
 });
 
 test('ideas are welcome in any language, with slang, typos and abbreviations', () => {
   for (const text of [
     'Pondría un mapa más grande con cuevas', 'the raygun is too strong, please nerf it', 'Que se pueda jugar con mando estaría genial', 'Más armas!!! una katana por ejemplo', 'No me gusta que el ganso ataque sin avisar',
     'plz add pvp 1v1 tdm and ctf thx', 'kiero k aya un modo por ekipos xfa', 'xq no poneis tb 1v1 pls q mola', 'pls nerf rpg n smg dmg thx bro', 'hw abt vhcls w/ guns tht cn fly', 'jajajaja muy bueno el juego, más mapas', 'nooooooo pongan mas armas porfavor',
-    'El juego va lento en mi móvil (Samsung A12), 15 fps', 'Bug: 1) entro 2) muero 3) pantalla negra', 'WASD keys dont work on azerty kbd', 'hdr mode, 144fps cap, fsr/dlss, ssr', 'Añadid multijugador cooperativo', 'wifi drops => me saca del server siempre',
+    'El juego va lento en mi móvil (Samsung A12), 15 fps', 'Bug: 1) entro 2) muero 3) pantalla negra', 'WASD keys dont work on azerty kbd', 'Support for AZERTY and QWERTZ keyboards', 'Let me remap WASD, CTRL and SHIFT', 'Mehr Schwerter und bessere Wertung', 'Controllerunterstützung!', 'hdr mode, 144fps cap, fsr/dlss, ssr', 'Añadid multijugador cooperativo', 'wifi drops => me saca del server siempre',
     'Ich möchte mehr Waffen und eine größere Karte', 'Mehr Geschwindigkeitsbegrenzungsschilder bitte sehr', 'J’aimerais pouvoir jouer en équipe avec mes amis', 'Chciałbym więcej broni i większą mapę, dzięki', 'Víc zbraní, prosím, a čtvrtá mapa', 'Daha fazla silah ve daha büyük harita lütfen', 'Thêm nhiều vũ khí và bản đồ lớn hơn nhé',
     'Добавьте больше оружия и новую карту', 'もっと武器を追加してください、お願いします、地図も', '请增加更多的武器和更大的地图，谢谢你们的努力工作和游戏', '더 많은 무기와 더 큰 지도를 추가해 주세요', 'أضف المزيد من الأسلحة وخريطة أكبر', 'अधिक हथियार और एक बड़ा नक्शा जोड़ें', 'กรุณาเพิ่มอาวุธและแผนที่ใหม่ให้มากขึ้น',
   ]) assert.equal(problem(text), null, text);

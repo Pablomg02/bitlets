@@ -25,7 +25,7 @@ function takes(accepted: string, encoding: string): boolean {
 }
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now) {
-  const api = createApi(config, accounts, rooms, now), legal = createLegal(config);
+  const api = createApi(config, accounts, rooms, now), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
 
   function file(req: IncomingMessage, res: ServerResponse, path: string) {
     const root = normalize(config.clientDir);

@@ -21,7 +21,7 @@ const HELP = `Reads what players suggest to the server in DATA_DIR (./data by de
   useful <number>…     Marks them as useful
   discard <number>…    Marks them as discarded
   unmark <number>…     Takes the mark away
-  delete <number>…     Deletes them for good
+  delete <number>…     Deletes them. Copies of the accounts keep theirs until they expire
 
 They are deleted by themselves when they are a year old, whatever their mark, and when their account is.`;
 
@@ -32,14 +32,14 @@ function command() {
   try { return parseArgs({ allowPositionals: true, options: { useful: { type: 'boolean' }, discarded: { type: 'boolean' }, all: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean' } } }); } catch (e) { return stop(`${(e as Error).message}\n\n${HELP}`); }
 }
 const { values: o, positionals: [what = 'list', ...numbers] } = command(); if (o.help) { console.log(HELP); process.exit(0); }
-const TO_MARK: Record<string, Mark | null> = { useful: 'useful', discard: 'discarded', unmark: null }, marks = what in TO_MARK;
+const TO_MARK: Record<string, Mark | null> = { useful: 'useful', discard: 'discarded', unmark: null }, marks = Object.hasOwn(TO_MARK, what);
 if (what !== 'list' && what !== 'delete' && !marks) stop(`There is no "${what}"\n\n${HELP}`);
 if (what === 'list' ? numbers.length : !numbers.length) stop(what === 'list' ? 'list takes no numbers' : `Say which: ${what} 12 15`);
 if (what !== 'list' && Object.keys(o).length) stop(`${what} only takes numbers`);
 if ([o.useful, o.discarded, o.all].filter(Boolean).length > 1) stop('Choose one of --useful, --discarded and --all');
 const ids = numbers.map((n) => (/^[1-9]\d{0,14}$/.test(n) ? Number(n) : stop(`"${n}" is not the number of a suggestion`)));
 
-const { dataDir } = readConfig(process.env, ''), file = join(dataDir, 'bitlets.sqlite'); if (!existsSync(file)) stop(`There is no database in ${dataDir}. Set DATA_DIR to the folder of the server`);
+const { dataDir, backupDays } = readConfig(process.env, ''), file = join(dataDir, 'bitlets.sqlite'); if (!existsSync(file)) stop(`There is no database in ${dataDir}. Set DATA_DIR to the folder of the server`);
 // Opening it with the code of the game would bring it up to date, under a server that may still be running and does not know.
 const look = new DatabaseSync(file, { readOnly: true }); look.exec('PRAGMA busy_timeout = 5000');
 if ((look.prepare('PRAGMA user_version').get() as { user_version: number }).user_version !== VERSION) stop('This tool and the database are from different versions. Start the server with the version of the tool, and then come back');
@@ -57,5 +57,7 @@ if (what === 'list') {
   // What was deleted is in -wal until it is emptied. The server only does it soon when it was the one who changed something.
   if (!marks) for (const end = Date.now() + PATIENCE_MS; Date.now() < end; await pause(200)) { db.exec('PRAGMA wal_checkpoint(PASSIVE)'); if (emptyWal(db)) break; }
   db.close(); const done = new Set(ids).size - new Set(missing).size;
-  say(`${done} ${{ useful: 'marked as useful', discard: 'discarded', unmark: 'without a mark now', delete: 'deleted' }[what]}`); if (missing.length) stop(`Not there: ${[...new Set(missing)].join(', ')}`);
+  say(`${done} ${{ useful: 'marked as useful', discard: 'discarded', unmark: 'without a mark now', delete: 'deleted' }[what]}`);
+  if (!marks && done && backupDays !== 0) say(`The copies of the accounts still have them${backupDays ? ` for ${backupDays} days` : ''}, and restoring one brings them back`);
+  if (missing.length) stop(`Not there: ${[...new Set(missing)].join(', ')}`);
 }
