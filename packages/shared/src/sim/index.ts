@@ -4,6 +4,7 @@ export * from './armor.ts';
 export { BITE_WARNING, SLAM_RADIUS } from './bugs.ts';
 export { boxPlaces, gunInside } from './boxes.ts';
 export { suppliesOut } from './given.ts';
+export { fullHp } from './kinds.ts';
 export { isHidden } from './patches.ts';
 export { machineBeside, type Order } from './shop.ts';
 export { classFor } from './weapons.ts';

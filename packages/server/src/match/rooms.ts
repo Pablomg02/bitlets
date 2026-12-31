@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
   ABILITIES, AMMO_IDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
-  type AbilityId, type BotChoice, type ClientMessage, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
+  type AbilityId, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
@@ -18,7 +18,7 @@ const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
 type Refused = Extract<ServerMessage, { t: 'error' }>['code'];
 type Join = Extract<ClientMessage, { t: 'join' }>;
 /** What each life says that it brings. A browser wrote it, so it can be anything. */
-type Wanted = { entry: unknown; supplies?: unknown };
+type Wanted = { entry: unknown; supplies?: unknown; stored?: unknown; storedAbility?: unknown; storedArmor?: unknown };
 /** The part of the final screen about armour and supplies. `asked` is what was uploaded, and `kept` what fitted. */
 const report = (armor: Worn | null, sold: number, asked: Supplies, kept = asked) => { const many = ({ patches, ammo }: Supplies) => patches.length + AMMO_IDS.reduce((n, id) => n + ammo[id], 0), full = many(kept) < many(asked); return { ...(armor ? { armor: { ...armor, sold } } : {}), ...(full || hasSupplies(kept) ? { supplies: { ...kept, ...(full ? { full: 1 as const } : {}) } } : {}) }; };
 
@@ -94,14 +94,18 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();
-    if (p.account !== null) { const { unlocked, won, sold, abilitySold, armorSold, supplies: kept } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}) }; }
-    // Nothing is kept for an account that cannot be created, or to give it nothing.
-    if (ending !== 'uploaded' || (tokens < 1 && !weapon && !ability && !armor && !hasSupplies(supplies)) || !this.config.allowSignup) return { saved: false, balance: null };
+    if (p.account !== null) { const { unlocked, won, sold, abilitySold, armorSold, supplies: kept, best, next, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
+    // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
+    if (!this.config.allowSignup) return { saved: false, balance: null };
+    const next = this.nextFor(p.bit.life, ending, tokens);
+    if (ending !== 'uploaded' || (tokens < 1 && !weapon && !ability && !armor && !hasSupplies(supplies))) return { saved: false, balance: null, ...next };
     // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
     // connection can be down for a while before anyone notices. The browser tries to return, and finds the haul, as `join` does below. Each life has its own token.
     this.accounts.claims.keep(p.resume, { tokens, weapon, ability, armor, supplies, life: p.bit.life });
-    return { saved: false, balance: null, claim: p.resume, ...(weapon ? { weapon: { ...weapon, sold: 0 } } : {}), ...(ability ? { ability: { id: ability, sold: 0 } } : {}), ...report(armor, 0, supplies) };
+    return { saved: false, balance: null, claim: p.resume, ...next, ...(weapon ? { weapon: { ...weapon, sold: 0 } } : {}), ...(ability ? { ability: { id: ability, sold: 0 } } : {}), ...report(armor, 0, supplies) };
   }
+
+  private nextFor(life: Life, ending: Ending, tokens: number) { const next = this.accounts.nextFor(life, ending, tokens); return next ? { next } : {}; }
 
   /* ---------- Connections ---------- */
   /**
@@ -159,12 +163,12 @@ export class Rooms implements RoomHost {
     const playing = session ? this.accounts.follow(session) : () => {};
 
     /**
-     * Another life with what it chose. What is stored is only for the first one, unless it is still protected when the next one starts: taking something that can be lost
-     * is a choice of each time.
+     * Another life with what it chose. What is stored is only for the first one, unless it is still protected when the next one starts or it is asked for again: taking
+     * something that can be lost is a choice of each time.
      */
     const restart = ({ room, player }: { room: Room; player: Player }, m: Join, wanted: Wanted) => {
       const { stored, storedAbility, storedArmor: _, ...rest } = m, safe = (list: { id: number; until: number }[], id: unknown) => list.some((s) => s.id === id && this.accounts.isProtected(s)), id = player.account;
-      const next = waits ? m : { ...rest, ...(id !== null && safe(this.accounts.stored(id), stored) ? { stored: stored! } : {}), ...(id !== null && safe(this.accounts.storedAbilities(id), storedAbility) ? { storedAbility: storedAbility! } : {}) };
+      const asked = Object.fromEntries((['stored', 'storedAbility', 'storedArmor'] as const).filter((k) => typeof wanted[k] === 'number' || (wanted[k] === null && !waits)).map((k) => [k, wanted[k]])), next: Join = { ...(waits ? m : { ...rest, ...(id !== null && safe(this.accounts.stored(id), stored) ? { stored: stored! } : {}), ...(id !== null && safe(this.accounts.storedAbilities(id), storedAbility) ? { storedAbility: storedAbility! } : {}) }), ...asked };
       room.again(player, this.spawnOptions(id, next, wanted, room.isPrivate)); waits = false;
     };
     const join = (m: Join) => {
@@ -174,7 +178,7 @@ export class Rooms implements RoomHost {
       const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && (p.resume === m.resume || p.before === m.resume)) : null;
       // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
       const kept = account === null ? this.accounts.claims.find(m.resume) : null;
-      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}), ...(kept.ability ? { ability: { id: kept.ability, sold: 0 } } : {}), ...report(kept.armor, 0, kept.supplies) };
+      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...this.nextFor(kept.life, 'uploaded', kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}), ...(kept.ability ? { ability: { id: kept.ability, sold: 0 } } : {}), ...report(kept.armor, 0, kept.supplies) };
       if (back) {
         // Until a new life starts, what it has chosen is still to be used.
         chosen = m; waits = true; seat = back; back.player.session = session?.id ?? null; const returns = typeof m.resume === 'string'; back.room.attach(back.player, ws, account === null ? m.resume! : null);

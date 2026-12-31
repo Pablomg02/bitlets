@@ -1,9 +1,9 @@
 import type { WebSocket } from 'ws';
 import {
-  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, armorSale, clamp, foundOf, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
+  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
-import type { Ending, Won } from '../storage/accounts.ts';
+import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 
@@ -23,6 +23,8 @@ const still = ([, , a]: InputTick): InputTick => [0, 0, a, 0];
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
 const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
 
+type End = Extract<ServerMessage, { t: 'end' }>;
+
 export interface Player {
   ws: WebSocket | null; bit: Bit; account: number | null; address: string;
   /** The session it plays with, also while the connection is down: closing the session ends the match. */
@@ -34,7 +36,7 @@ export interface Player {
   slack: number;
   known: Set<number>; writer: SnapshotWriter; resume: string; /** The token it came back with, until it shows that it has the new one: the message with it may get lost in another cut. */ before: string | null; awaySince: number | null; endedAt: number | null;
   /** The end of its life, until it starts another one, and whether nobody was connected to see it. */
-  end: Extract<ServerMessage, { t: 'end' }> | null; unseen: boolean;
+  end: End | null; unseen: boolean;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
@@ -45,6 +47,8 @@ export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return
 export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id, points: Math.floor(armor.points) };
 /** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */
 const gearWorth = (b: Bit) => { if (b.bot) return 0; const w = weaponOut(b), a = abilityOut(b), worn = armorOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0) + (worn ? armorSale(worn.id, worn.points) : 0) + suppliesValue(suppliesOut(b)); };
+/** How much health whoever deleted it has left, in percent. It is always the last one that hurt it. */
+const leftTo = ({ quarrel }: Bit) => { const o = quarrel?.with; return o && !o.gone && o.hp > 0 ? { hp: Math.min(100, Math.ceil((o.hp / (o.kind === 'bit' ? MAX_HP : fullHp(o))) * 100)) } : {}; };
 /** What the player reads about a life that has ended. */
 export function summaryOf(life: Life, tokens: number, lost = 0, discovered: MatchSummary['discovered'] = []): MatchSummary {
   const best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
@@ -57,7 +61,7 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 /** What a room needs from the rest of the server. */
 export interface RoomHost {
   /** Saves a finished life, and what goes to the inventory when it was uploaded, and returns what to tell the player. */
-  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string; unlocked?: Unlock[]; weapon?: { id: WeaponId; skin: WeaponSkin; sold: number }; ability?: { id: AbilityId; sold: number }; armor?: Worn & { sold: number }; supplies?: Supplies & { full?: 1 }; won?: Won[] };
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary'>;
 }
 
 export class Room {
@@ -83,7 +87,7 @@ export class Room {
         deleted: (b, by, lost) => {
           t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0);
           const pl = this.playerOf(b);
-          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon } : by?.kind === 'bug' ? { bug: by.bug } : by ? { vest: 1 } : undefined);
+          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon, ...leftTo(b) } : by?.kind === 'bug' ? { bug: by.bug, ...leftTo(b) } : by ? { vest: 1 } : undefined);
         },
         uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens + gearWorth(b)); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
         shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n, bot) => t?.flow(s, n, bot),
@@ -165,7 +169,7 @@ export class Room {
   /** What was pressed before a cut and arrives after it. Whoever has never sent an input has not been cut. */
   private isLate(p: Player) { if (p.seq && this.ticks - p.heard > SILENT) p.deaf = this.ticks + LUMP; return this.ticks < p.deaf; }
 
-  /** Back on the island after being deleted. The caller has checked the weapon, the abilities and the tokens. */
+  /** Back on the island after being deleted or uploading. The caller has checked the weapon, the abilities and the tokens. */
   again(p: Player, spawn: SpawnOptions) {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
@@ -186,7 +190,7 @@ export class Room {
     }
   }
 
-  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by'], cut = false) {
+  private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
     p.endedAt = Date.now();
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...saved };
