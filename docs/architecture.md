@@ -24,6 +24,8 @@ browser ──HTTP──> /            static client
   where everything starts and comes back in `sim/places.ts`.
 - A bug that is only strolling moves at every third tick, as often as positions are sent, and half as often if nobody has it on the screen (`rests` in `sim/bugs.ts`). What it owes is added up, so it goes as far.
 - Boxes are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
+- The Monolith is in `sim/mega.ts`: when and where it falls, its attacks, who has helped, and what bots make of it. Loot with `only` is for a single bit: `Lens` sends it to nobody else. Where The Monolith is goes to everybody twice a
+  second, with the richest, because it is usually further than what a snapshot reaches.
 - The server sends 20 snapshots per second with only what is within 1,500 units of that player, and where its [friends](#friends) are. Cloaked bits, and those inside smoke, are left out entirely, with what they
   drive, their helper and the effects that would say where they are.
 - Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends

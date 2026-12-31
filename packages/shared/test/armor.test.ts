@@ -79,7 +79,9 @@ test('only the big bugs drop the heavy one', () => {
   const got = Object.fromEntries((Object.keys(BUGS) as BugId[]).map((t) => [t, of(t)]));
   assert.deepEqual(got, { leak: ['none'], daemon: ['light', 'none'], firewall: ['heavy'], goose: ['heavy'], trojan: ['light', 'medium'], sniffer: ['medium'],
     // The one that a shell drops is the one it wears: see kinds.test.ts.
-    shell: ['none'], worm: ['none'], miner: ['none'] });
+    shell: ['none'], worm: ['none'], miner: ['none'],
+    // One of its three prizes: see mega.test.ts.
+    monolith: ['none'] });
 });
 
 test('no weapon deletes somebody in full health and full armour with less than two hits', () => {

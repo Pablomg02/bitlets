@@ -1,4 +1,4 @@
-import { ABILITIES, COLORS, isFree, type AbilityId } from '../content.ts';
+import { ABILITIES, COLORS, WIDEST_BUG, isFree, type AbilityId } from '../content.ts';
 import { cutsBurst, endBurst } from '../gun.ts';
 import { TAU, angleTo, lerp } from '../math.ts';
 import { DASH, blink, dashDirection, decayPush, slide, thaw } from '../movement.ts';
@@ -61,7 +61,7 @@ export function stepAbilities(sim: Sim, b: Bit, dt: number, maxHp: number) {
   if (b.blades <= 0) return;
   b.blades -= dt; if (b.ride) { b.blades = 0; return; }
   const { reach, damage, every } = ABILITIES.blades;
-  for (const o of sim.targets(b, reach + 60)) {
+  for (const o of sim.targets(b, reach + WIDEST_BUG)) {
     const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1; if (d > reach + o.r || sim.time - (b.cuts.get(o.id) ?? -9) < every || !sim.world.sees(b, o)) continue;
     b.cuts.set(o.id, sim.time); sim.hurt(o, damage, b); if (o.r < 40) { o.kx += (dx / d) * 90; o.ky += (dy / d) * 90; }
   }
@@ -79,7 +79,7 @@ export function stepMeteors(sim: Sim, dt: number) {
     if (m.wait > 0) { m.wait -= dt; if (m.wait > 0) return true; }
     if (m.left === METEOR_SECONDS) sim.emit(m.x, m.y, { k: 'meteor', x: m.x, y: m.y, r: m.r });
     if ((m.left -= dt) > 0) return true;
-    for (const o of [...sim.bitsNear(m.x, m.y, m.r + 20), ...sim.bugsNear(m.x, m.y, m.r + 60)]) {
+    for (const o of [...sim.bitsNear(m.x, m.y, m.r + 20), ...sim.bugsNear(m.x, m.y, m.r + WIDEST_BUG)]) {
       const dx = o.x - m.x, dy = o.y - m.y, d = Math.hypot(dx, dy) || 1; if (d > m.r + (o.r > 40 ? o.r : 0) || (o.kind === 'bug' ? sim.friendly(o, m.by) || m.friends.includes(o.owner!) : o === m.by || m.friends.includes(o) || sim.sameTeam(o, m.by))) continue;
       // Armour may take it all, and it still pushes. A shield does not let it.
       const left = () => o.hp + ((o.kind === 'bit' ? o.armor : o.worn)?.points ?? 0), before = left(), at = o.kind === 'bug' ? m : o; sim.hurt(o, ABILITIES.meteors.damage, m.by, at.x, at.y); if (o.r < 40 && left() < before) { o.kx += (dx / d) * 260; o.ky += (dy / d) * 260; }

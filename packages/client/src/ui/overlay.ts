@@ -1,4 +1,5 @@
 import { ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
+import { t } from '../i18n/index.ts';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
@@ -22,7 +23,7 @@ const TEAM = '#7ef0b0';
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
 /** Health under which the picture warns, and seconds of each beat. */
 const LOW_HEALTH = 30, BEAT = 1.5;
-const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88 } as const;
+const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88, monolith: 320 } as const;
 
 /** How high what is written over a bit starts. */
 const headOf = (b: BitView) => 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0);
@@ -57,7 +58,7 @@ export class Overlay {
         const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
         if (b.armor) { const full = ARMOR[b.armor.id].points; this.bar(x - 17 + full * 0.2, y - 9, full * 0.4, b.armor.points / full, ARMOR_BLUE); } if (b.pile) this.money(x, y - 16, b.pile, 14);
       }
-      for (const b of scene.bugs) if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
+      for (const b of scene.bugs) if (b.type === 'monolith') { if (match.nearMega) this.mega(b.hp, match.mega![5]); } else if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
     if (o.signs) this.signs(match, view, o.names, o.still);
     for (const n of match.numbers) this.damage(n, view);
@@ -109,6 +110,10 @@ export class Overlay {
     c.lineWidth = 2.5; c.strokeStyle = INK; c.fillStyle = '#fff8ec'; c.globalAlpha = skill ? 0.8 : 0.34; c.fill(); if (skill) c.stroke();
     if (radius) { path(Array.from({ length: 24 }, (_, i) => [length + Math.cos((i / 24) * Math.PI * 2) * radius, Math.sin((i / 24) * Math.PI * 2) * radius] as const)); c.globalAlpha = 0.3; c.fill(); c.globalAlpha = 0.8; c.stroke(); }
     c.globalAlpha = 1;
+  }
+  /** The Monolith is so big that its health would cover its face or be out of the picture: it goes at the top, with what our part would be if it fell now. */
+  private mega(hp: number, share: number) {
+    const { c } = this, wide = Math.min(320, this.w * 0.34), x = this.w / 2; c.textAlign = 'center'; this.outlined(t().bug.monolith, x, 22, 19); this.bar(x, 43, wide, hp, hp < 0.25 ? '#ff7a6a' : '#ffcf5a'); if (share) this.money(x, 64, share, 20);
   }
   /** The browser draws it by itself once, and then only how strong it is changes. It beats slowly unless it has to be still. */
   private warn(hp: number, still: boolean) {

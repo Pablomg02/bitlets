@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
@@ -8,6 +8,7 @@ import { isBetter, outranks } from './armor.ts';
 import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import { spoils, tokensOf } from './kinds.ts';
+import { forgives, isRaiding, outOfBlow, raidTarget, raidWay, shareRaid } from './mega.ts';
 import { inSmoke } from './patches.ts';
 import { atPeace, holdsBack, inTheWay, isAccident, mind, newManners, wrong } from './peace.ts';
 import { costFor } from './shop.ts';
@@ -26,7 +27,7 @@ export function botName(sim: Sim) {
 }
 export const newBrain = (rng: Rng, level: BotLevel): Brain => ({
   level, skill: BOT_LEVELS[level], wait: rng.range(0, 0.3), side: rng.chance(0.5) ? 1 : -1, goalX: 0, goalY: 0, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: rng.next(),
-  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, manners: newManners(),
+  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, raid: false, manners: newManners(),
 });
 
 /** The direction closest to `dir` that is not blocked right ahead. */
@@ -39,7 +40,7 @@ export function steer(sim: Sim, e: { x: number; y: number; r: number }, dir: num
 export function alarm(sim: Sim, b: Bit, by: Foe) {
   if (by.kind === 'bit') { if (atPeace(sim, b, by) && isAccident(sim, by)) return; wrong(b, by); }
   const warn = (brain: Brain | null) => { if (!brain) return; if (!brain.foe || brain.foe.gone || brain.foe === by || brain.foe.kind === 'bug' || by.kind === 'bit') brain.foe = by; brain.foeFor = 5; };
-  warn(b.brain);
+  if (!forgives(sim, b, by)) warn(b.brain);
   if (!b.brain) for (const o of sim.allies(b)) if (o !== by && o.brain && !o.brain.foe && gap(o, b) < 700) warn(o.brain);
 }
 
@@ -63,8 +64,9 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
 
   let foe: Foe | null = brain.foe;
   if (!foe && boss) foe = sim.bugsNear(boss.x, boss.y, 420).find((m) => !m.owner && m.target) ?? null;
+  if (!foe || (foe.kind === 'bug' && foe.r > 30)) foe = raidTarget(sim, b, brain) ?? foe;
   // Whoever is uploading does not go looking for trouble.
-  if (!b.upload && (!foe || foe.kind === 'bug')) {
+  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug')) {
     const wanted = pickFight(sim, b, brain);
     if (wanted && (!foe || wanted.kind === 'bit')) { foe = wanted; if (foe.kind === 'bit') { brain.foe = foe; brain.foeFor = 6; } }
   }
@@ -88,7 +90,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   const consider = (o: Foe, v: number) => { if (o === brain.target) v *= 1.4; if (v > most && sim.world.sees(b, o)) { most = v; best = o; } };
   for (const o of sim.bitsNear(b.x, b.y, skill.sight)) {
     // Without bullets it only looks for more, and leaks have them.
-    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0 || o.truce > 0 || holdsBack(sim, b, o)) continue;
+    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0 || o.truce > 0 || shareRaid(sim, b, o) || holdsBack(sim, b, o)) continue;
     const e = lerp(edge(b, o), b.hp > 60 ? 1.2 : 0.6, blind * 0.7), win = oddsOf(e), eager = 0.5 + brain.temper;
     // Peaceful ones only fight when it is easy or worth a lot.
     if (win < BOT_CALM.sure - brain.temper * BOT_CALM.temper - Math.min(BOT_CALM.rich, o.tokens / 1200)) continue;
@@ -97,7 +99,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   const near = sim.bugsNear(b.x, b.y, skill.sight * 1.2);
   for (const m of near) {
     // The helpers of other bits are worth nothing.
-    if (m.owner || (!armed && m.type !== 'leak')) continue;
+    if (m.owner || m.type === 'monolith' || (!armed && m.type !== 'leak')) continue;
     // With hardly anything next to it, a miner is not worth the bugs that it calls.
     if (m.type === 'miner' && tokensOf(m) < 40 * skill.judgement) continue;
     // From afar a Trojan looks like a leak to them too.
@@ -220,8 +222,9 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
 function errands(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain;
   let l: Loot | null = null, near = (200 + skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2);
-  for (const o of sim.loot) { const d = gap(b, o); if (d < near && worth(b, brain, o)) { near = d; l = o; } }
+  for (const o of sim.loot) { const d = gap(b, o); if (d < near && (!o.only || o.only === b) && worth(b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
+  const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
   const box = boxFor(sim, b, 200 + skill.sight * 0.6, skill.judgement > 0.5); if (box) { if (box === boxNear(sim, b)) openBox(sim, b, box); else brain.detour = [box.x, box.y]; return; }
   shop(sim, b, brain); if (brain.detour) return;
   if (!b.boss && b.tokens > skill.bank * (0.8 + brain.temper * 0.5) && !b.upload && b.calm > 3 && !sim.bitsNear(b.x, b.y, 600 * skill.judgement).some((o) => o !== b && !hidden(o))) { sim.toggleUpload(b); return; }
@@ -292,7 +295,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     brain.seenX = brain.watched ? lerp(brain.seenX, t.vx, k) : 0; brain.seenY = brain.watched ? lerp(brain.seenY, t.vy, k) : 0; brain.watched += dt;
     const flight = w.speed ? (d / w.speed) * skill.lead : 0, aim = Math.atan2(t.y + brain.seenY * flight - b.y, t.x + brain.seenX * flight - b.x) + brain.slip;
     if (!trick) {
-      const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d < w.range * 0.95;
+      const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d - (t.r > 60 ? t.r : 0) < w.range * 0.95;
       // Whoever runs into smoke does not give itself away.
       const keep = b.cloak > 0 ? melee && within : !brain.fleeing || (b.shield <= 0 && !b.fogged);
       b.firing = keep && within && !(t.kind === 'bit' && holdsBack(sim, b, t)) && !inTheWay(sim, b, t) && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
@@ -328,6 +331,8 @@ function distanceTo(b: Bit, t: Foe): number {
   if (w.sight && t.kind === 'bit') return w.range * 0.75;
   if (t.kind === 'bit') return Math.min(bestDistance(b.weapon.id, t.weapon.id) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
   if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.min(bestDistance(b.weapon.id, t.gun.weapon.id), w.range * 0.6);
+  // Out of the blow around it, if the weapon reaches.
+  if (t.type === 'monolith' && w.kind !== 'melee') return Math.min(MEGA.slam.radius + 80, w.range * 0.75 + t.r);
   return w.kind === 'melee' ? w.range * 0.6 + t.r * 0.8 : t.r > 40 ? 215 : 160;
 }
 
@@ -336,6 +341,7 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   const { react } = brain.skill;
   // Everybody understands a red circle on the ground.
   for (const m of sim.meteors) if (m.wait <= 0 && !m.off && m.by !== b && !m.friends.includes(b) && METEOR_SECONDS - m.left > react * 0.6 && gap(m, b) < m.r + 14) return facing(m, b);
+  const out = outOfBlow(sim, b, react * (brain.alert ? 0.6 : 1.3), brain.side); if (out !== null) return out;
   if (!brain.alert) return null;
   for (const f of sim.frosts) if (f.by !== b && !f.friends.includes(b) && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
   if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.striking) {

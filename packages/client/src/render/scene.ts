@@ -1,5 +1,5 @@
 /** What the renderer draws. The network layer fills these in; nothing here knows about servers. */
-import type { AbilityId, AmmoId, ArmorId, BotLevel, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin, Worn } from '@bitlets/shared';
+import type { AbilityId, AmmoId, ArmorId, Attack, BotLevel, BugId, FxEvent, Look, Machine, PatchId, VehicleId, WeaponId, WeaponSkin, Worn } from '@bitlets/shared';
 import type { Expression } from './models.ts';
 
 /** Seconds that somebody who is hit stays lighter. */
@@ -21,7 +21,9 @@ export interface BugView { id: number; type: BugId; x: number; y: number; a: num
   /** What it fights with, and whether it is in its hands. */
   gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null;
   /** What a shell wears, the tokens that a miner has next to it and whether it is only half a worm. */
-  armor?: Worn | null; pile?: number; half?: boolean }
+  armor?: Worn | null; pile?: number; half?: boolean;
+  /** What The Monolith is doing. `windup` says for how long. */
+  attack?: Attack | null }
 export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number } | { kind: 'armor'; armor: ArmorId; points: number });
 export interface BulletView { x: number; y: number; a: number; mine: boolean; /** From our team. */ ours?: boolean; cold?: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
