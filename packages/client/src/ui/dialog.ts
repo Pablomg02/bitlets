@@ -1,5 +1,5 @@
-import { ARMOR, BOT_CHOICES, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
-import { challengeCount, challengeText, duration, fill, itemName, number, rewardName, suppliesNames, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
+import { ARMOR, BOT_CHOICES, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
+import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon, armorIcon } from './icons.ts';
@@ -23,6 +23,9 @@ export interface EndingActions {
 }
 /** What the tokens of an upload take to go up. */
 const COUNT_MS = 900;
+/** How often it looks whether anybody has used the invitation that it shows. */
+const LOOK_MS = 4000;
+const linkOf = (code: string) => `${location.origin}/f/${code}`;
 
 /** The panel in the middle of the screen: one at a time. */
 export class Dialog {
@@ -37,9 +40,10 @@ export class Dialog {
   hurry() { const { coming } = this; this.forget(); coming?.(); return !!coming; }
   show(...children: (Node | null)[]) { this.forget(); faceOf(this.root).replaceChildren(...children.filter((c) => c !== null)); this.root.hidden = false; this.root.querySelector<HTMLElement>('input, button.main')?.focus({ preventScroll: true }); }
 
-  leave(carried: number, go: () => void) {
+  /** `friends` is the invitation of its team, if it has one. */
+  leave(carried: number, go: () => void, friends: string | null) {
     const x = t();
-    this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo));
+    this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo), friends ? this.copier(linkOf(friends), x.friendsLink) : null);
   }
 
   ended(m: Ending, o: EndingActions) {
@@ -112,9 +116,27 @@ export class Dialog {
     this.show(h('h2', null, x.roomTitle), h('p', null, x.roomBots), box, h('button', { class: 'main', type: 'button', onclick: go }, x.createRoom), h('button', { type: 'button', onclick: () => this.close() }, x.back));
   }
 
+  /** A button that copies a link and says so. */
+  private copier(link: string, text = t().copyLink) { const b = h('button', { type: 'button', onclick: () => { void navigator.clipboard?.writeText(link).then(() => { b.textContent = t().copied; }, () => {}); } }, text); return b; }
+  private linkField = (link: string) => h('input', { readOnly: true, value: link, 'aria-label': t().copyLink, onfocus: (e) => (e.target as HTMLInputElement).select() });
+
+  /** The invitation to play in the same team. `look` says who is already playing with it, or null when it could not find out. */
+  friends(code: string, look: () => Promise<string[] | null>, enter: () => void) {
+    const x = t(), link = linkOf(code), copy = this.copier(link), who = h('p', { class: 'note', role: 'status' }, x.friendsNone);
+    // On a phone, straight to the people one talks to.
+    const send = matchMedia('(pointer: coarse)').matches && navigator.share ? h('button', { type: 'button', onclick: () => { void navigator.share({ title: 'Bitlets', text: x.friendsMessage, url: link }).catch(() => {}); } }, x.friendsSend) : null;
+    this.show(h('div', { class: 'told' }, h('h2', null, x.withFriend), h('p', null, fill(x.friendsText, { n: FRIENDS.most })), this.linkField(link), send ? h('div', { class: 'pair' }, send, copy) : copy, h('p', { class: 'note' }, fill(x.friendsLasts, { n: FRIENDS.minutes })), who),
+      // On a phone lying on its side, always in sight.
+      h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: enter }, x.play), h('button', { type: 'button', onclick: () => this.close() }, x.back)));
+    // It has just been asked for with a click, so most browsers let it be copied at once.
+    copy.click();
+    const ask = async () => { if (!who.isConnected || !this.open) return; const names = await look(); if (names) who.textContent = names.length ? fill(x.friendsIn, { names: list(names) }) : x.friendsNone; setTimeout(() => void ask(), LOOK_MS); };
+    void ask();
+  }
+
   room(code: string, enter: () => void) {
-    const x = t(), link = `${location.origin}/r/${code}`, copy = h('button', { type: 'button', onclick: () => { void navigator.clipboard?.writeText(link).then(() => { copy.textContent = x.copied; }); } }, x.copyLink);
-    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), h('input', { readOnly: true, value: link, 'aria-label': x.copyLink, onfocus: (e) => (e.target as HTMLInputElement).select() }), copy, h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: () => this.close() }, x.back));
+    const x = t(), link = `${location.origin}/r/${code}`;
+    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), this.linkField(link), this.copier(link), h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: () => this.close() }, x.back));
   }
 
   message(title: string, text: string, button: string) { this.show(h('h2', null, title), text ? h('p', null, text) : null, h('button', { class: 'main', type: 'button', onclick: () => this.close() }, button)); }

@@ -2,10 +2,12 @@
  * Where everything starts, and where it comes back. The island gets more dangerous, and worth more, from the sea inwards: each bug belongs to a ring and never moves to another one, and
  * everybody lands on the coast.
  */
-import { BUGS, LANDING, PACKS, RINGS, type BugId, type BugSpec, type RingId } from '../content.ts';
-import { RING_TILES, TILE_H, TILE_MAP, TILE_W, coast, ringOf } from '../world.ts';
+import { BUGS, FRIENDS, LANDING, PACKS, RINGS, type BugId, type BugSpec, type RingId } from '../content.ts';
+import { TAU } from '../math.ts';
+import { RING_TILES, TILE_H, TILE_MAP, TILE_W, coast, ringAt, ringOf } from '../world.ts';
 import { newBug } from './bugs.ts';
 import type { Sim } from './sim.ts';
+import type { Bit } from './types.ts';
 
 type Spot = [number, number];
 /** The first place that will do of so many tries. If there is none, the last one where one can stand; null if not even that. */
@@ -17,8 +19,26 @@ function find(sim: Sim, tries: number, r: number, at: () => Spot, will: (x: numb
 /** Anywhere in one of its tiles, all of them just as likely. */
 const within = (sim: Sim, ring: RingId): Spot => { const [i, j] = sim.rng.pick(RING_TILES[ring]); return [(i + sim.rng.next()) * TILE_W, (j + sim.rng.next()) * TILE_H]; };
 
+/**
+ * As close as possible to the friend who is nearest to the sea, on the coast. It is still far from everybody else, and further from a friend in the middle of a fight, so nobody
+ * drops into one.
+ */
+function besideFriend(sim: Sim, b: Bit): Spot | null {
+  const { shore, alone, clear, far } = LANDING, { beside, away, fight, near, reach } = FRIENDS;
+  const friend = sim.bits.filter((o) => o !== b && !o.gone && o.crew === b.crew).sort((o, q) => coast(o.x, o.y) - coast(q.x, q.y))[0]; if (!friend) return null;
+  const { quarrel } = friend, from = quarrel?.with.kind === 'bit' && sim.time - quarrel.at < fight ? away : beside;
+  // As when landing alone, it settles for less room before going far.
+  for (const [most, tries] of [[near, 400], [reach, 2000]] as const) for (const room of alone.slice(0, 2)) for (let i = 0; i < tries; i++) {
+    const d = from + (i / tries) ** 2 * most, a = sim.rng.range(0, TAU), x = friend.x + Math.cos(a) * d, y = friend.y + Math.sin(a) * d, sea = coast(x, y);
+    if (sea < shore[0] || sea > shore[1] || ringAt(x, y) !== 'coast' || !sim.world.free(x, y, 30) || sim.world.inPond(x, y) || sim.bitsNear(x, y, room).some((o) => o !== b && !sim.sameTeam(o, b))) continue;
+    if (!sim.bugsNear(x, y, clear).length && !sim.bugsNear(x, y, far).some((m) => m.gun || m.r > 30)) return [x, y];
+  }
+  return null;
+}
+
 /** Everybody arrives by the coast, close to the water: away from other bits, with a few small bugs in sight and what is dangerous far away. */
-export function landing(sim: Sim): Spot {
+export function landing(sim: Sim, b: Bit): Spot {
+  const spot = b.crew ? besideFriend(sim, b) : null; if (spot) return spot;
   const { shore, alone, clear, sight, few, far } = LANDING, TRIES = 200;
   const will = (x: number, y: number, i: number) => {
     const stage = Math.floor(i / TRIES), sea = coast(x, y); if (sea < shore[0] || sea > shore[1] || sim.bitsNear(x, y, alone[stage]!).length) return false;

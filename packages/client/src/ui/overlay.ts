@@ -1,4 +1,4 @@
-import { ARMOR, BUGS, MAX_HP, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
+import { ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
@@ -17,6 +17,8 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
   normal: ['#ffcf5a', [[[-5, -0.5], [-1, -0.5], [-1, 2], [-5, 2]], [[1, -0.5], [5, -0.5], [5, 2], [1, 2]]]],
   hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
 };
+/** The colour of our team on the map, too. */
+const TEAM = '#7ef0b0';
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
 /** Health under which the picture warns, and seconds of each beat. */
 const LOW_HEALTH = 30, BEAT = 1.5;
@@ -46,7 +48,7 @@ export class Overlay {
         // On the same scale as health. An empty one is still in sight: it can be taken.
         const top = b.armor ? y - 9 : y; if (b.armor && (!b.me || b.armor.points < ARMOR[b.armor.id].points)) { const w = ARMOR[b.armor.id].points * 0.4; this.bar(x - 20 + w / 2, top, w, b.armor.points / ARMOR[b.armor.id].points, ARMOR_BLUE); }
         if (b.me || !b.name) continue;
-        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, top - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, top - 13);
+        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, top - 13); c.fillStyle = b.ally ? TEAM : '#fff'; c.fillText(b.name, x, top - 13);
         if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, top - 19, b.level);
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }
@@ -59,6 +61,7 @@ export class Overlay {
     }
     if (o.signs) this.signs(match, view, o.names, o.still);
     for (const n of match.numbers) this.damage(n, view);
+    if (me) this.friends(match, me, view);
     this.warn(match.me?.hp ?? MAX_HP, o.still);
     if (o.hint && me && !(o.button && o.hint.use.k === 'dismount')) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); if (o.button) this.poly([[-11, -13], [11, -14], [1, 8]], x, y, 1, INK), this.poly([[-6.5, -10], [6.5, -10.5], [0.5, 3]], x, y, 1, '#ffcf4a'); else this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
@@ -81,6 +84,22 @@ export class Overlay {
     const cloth: Shape = [...top, notch, ...low.toReversed()], pole: Shape = [[-2, -43], [2, -43], [2, 0], [-2, 0]];
     c.lineWidth = 6.5; c.strokeStyle = INK; for (const p of [pole, cloth]) { c.beginPath(); p.forEach(([a, b], i) => (i ? c.lineTo(x + a * k, y + b * k) : c.moveTo(x + a * k, y + b * k))); c.closePath(); c.stroke(); }
     this.poly(pole, x, y, k, '#c98c66'); for (let i = 0; i < 3; i++) this.poly([top[i]!, top[i + 1]!, ...(i === 2 ? [notch] : []), low[i + 1]!, low[i]!], x, y, k, i === 1 ? '#dfe3fb' : '#ffffff');
+  }
+
+  /** Whoever is out of the picture: which way and how far. They go around an oval, which leaves the corners to the map and the buttons. */
+  private friends(match: Match, me: { x: number; y: number }, view: GameView) {
+    const { c, w, h } = this;
+    for (const [id, name, fx, fy, hp] of match.friends) {
+      if (!hp) continue; const { x, y } = match.scene.bits.find((b) => b.id === id) ?? { x: fx, y: fy }, dx = x - me.x, dy = y - me.y, far = Math.hypot(dx, dy);
+      // Far behind the camera the projection makes no sense.
+      if (far < 1200) { const [px, py] = view.project(x, y, 30); if (px > 0 && py > 0 && px < w && py < h) continue; }
+      const a = Math.atan2(dy * 0.75, dx), ca = Math.cos(a), sa = Math.sin(a), px = w / 2 + ca * (w / 2 - 64), py = h / 2 + sa * (h / 2 - Math.min(96, h * 0.17));
+      const turned = (list: Shape): Shape => list.map(([p, q]) => [p * ca - q * sa, p * sa + q * ca]);
+      this.poly(turned([[17, 0], [-10, -14], [-5, 0], [-10, 14]]), px, py, 1, INK); this.poly(turned([[11, 0], [-5, -8], [-1, 0], [-5, 8]]), px, py, 1, TEAM);
+      c.textAlign = 'center'; const ty = py + (sa > 0.3 ? -34 : 22); c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK;
+      const text = c.measureText(name).width / 2 + 6, tx = clamp(px, text, w - text); c.strokeText(name, tx, ty); c.fillStyle = TEAM; c.fillText(name, tx, ty);
+      this.outlined(`${Math.round(far / METRE)} m`, tx, ty + 15, 12);
+    }
   }
   /** Thumbs have no cursor: a strip on the ground shows where they aim, as far as it reaches. For what lands somewhere, the circle that it takes. */
   private guide(me: { x: number; y: number }, { a, length, radius, skill }: Guide, view: GameView) {

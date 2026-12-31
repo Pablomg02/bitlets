@@ -18,7 +18,7 @@ const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, b
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
-  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now);
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now);
 
   /** Without `seconds` it has no end date, and browsers forget it when they close. */
   const cookie = (req: IncomingMessage, token: string, seconds: number | null) => {
@@ -38,7 +38,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req)), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, friends: true, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
@@ -93,6 +93,15 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
         if (!opened.ok(address)) return refused(res, 'slow_down');
         const room = rooms.open(true, address, BOT_CHOICES.find((c) => c === body.bots)); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
+      }
+      case 'POST /api/friends': {
+        if (!invited.ok(address)) return refused(res, 'slow_down');
+        const code = rooms.friends.invite(address); return code ? json(res, 200, { code }) : json(res, 503, { error: 'slow_down' });
+      }
+      case 'POST /api/friends/look': {
+        // Only for whoever has the link: it says who is playing with it.
+        if (!looked.ok(address)) return refused(res, 'slow_down');
+        const team = rooms.friends.find(body.code); return team ? json(res, 200, { names: rooms.friends.members(team).map((p) => p.bit.name) }) : json(res, 404, { error: 'not_found' });
       }
       case 'POST /api/suggestions': {
         if (!config.suggestions) return json(res, 403, { error: 'suggestions_closed' });
