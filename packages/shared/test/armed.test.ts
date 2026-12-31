@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, BUGS, BUG_FLAG, Lens, MAX_HP, Sim, WEAPONS, WIELD, foundOf, loadedOf, type Bug, type BugId, type BugSpec, type SimOptions, type WeaponId } from '../src/index.ts';
+import { AMMO, BUGS, BUG_FLAG, Lens, MAX_HP, Sim, WEAPONS, WIELD, foundOf, loadedOf, looseOf, type Bug, type BugId, type BugSpec, type SimOptions, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
 const ARMED = (Object.keys(BUGS) as BugId[]).filter((id) => (BUGS[id] as BugSpec).arms);
@@ -62,6 +62,6 @@ test('another one comes after a while, somewhere else and maybe with another wea
 });
 
 test('there are as many as there should be, and a weapon each of them knows how to use', () => {
-  for (const seed of [1, 2, 3]) { const { bugs } = new Sim({ seed }); for (const type of ARMED) assert.equal(bugs.filter((b) => b.type === type).length, (BUGS[type] as BugSpec).count); assert.ok(bugs.every((b) => !!b.gun === ARMED.includes(b.type))); }
+  for (const seed of [1, 2, 3]) { const { bugs } = new Sim({ seed }); for (const type of ARMED) assert.equal(bugs.filter((b) => b.type === type).length, looseOf(type)); assert.ok(bugs.every((b) => !!b.gun === ARMED.includes(b.type))); }
   for (const type of ARMED) for (const arm of (BUGS[type] as BugSpec).arms!) { assert.ok(WIELD[arm]!.reach < WEAPONS[arm].range); assert.ok(WEAPONS[arm].kind === 'bullet'); }
 });

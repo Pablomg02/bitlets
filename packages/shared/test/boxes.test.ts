@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, BOXES, Lens, MAX_HP, Rng, Sim, boxPlaces, getWorld, gunInside, isSold, suppliesOut, zoneAt, type Bit, type NoticeCode } from '../src/index.ts';
+import { ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, Lens, MAX_HP, Rng, Sim, boxPlaces, getWorld, gunInside, isSold, suppliesOut, zoneAt, type Bit, type NoticeCode } from '../src/index.ts';
 
 const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
 /** Somebody next to a box and somebody else a few metres away, with no bugs. */
@@ -14,8 +14,8 @@ const stopAll = (sim: Sim) => { for (const b of sim.bits) if (b.opening) { b.mx 
 const see = (sim: Sim, b: Bit) => new Lens(sim).snapshot(b, b, 1, 0, new Set(), false);
 
 test('there are boxes next to houses, in ruins and in farms, where one can stand', () => {
-  const places = boxPlaces(), zones = new Set(places.map(([x, y]) => zoneAt(x, y))); assert.ok(places.length > BOXES.count * 4, `${places.length} places`); for (const z of ['ruins', 'farm', 'node', 'motherboard'] as const) assert.ok(zones.has(z), z);
-  for (const [x, y] of places) assert.ok(getWorld().free(x, y, 20)); for (const seed of [1, 2, 3]) assert.equal(new Sim({ seed }).boxes.length, BOXES.count);
+  const places = boxPlaces(), zones = new Set(places.map(([x, y]) => zoneAt(x, y))); assert.ok(places.length > BOX_COUNT * 4, `${places.length} places`); for (const z of ['ruins', 'farm', 'node', 'motherboard'] as const) assert.ok(zones.has(z), z);
+  for (const [x, y] of places) assert.ok(getWorld().free(x, y, 20)); for (const seed of [1, 2, 3]) assert.equal(new Sim({ seed }).boxes.length, BOX_COUNT);
 });
 
 test('opening one takes two seconds of standing still, and everybody hears it', () => {
@@ -64,7 +64,7 @@ test('who opens it from inside smoke or cloaked is heard, and never named', () =
 test('an opened one goes, and the next is somewhere else and never close to anybody', () => {
   const { sim, box, me, other } = meet(), at = [box.x, box.y], { id } = box; sim.remove(other); sim.use(me); run(sim, BOXES.seconds + 0.1); assert.ok(box.open); run(sim, BOXES.stays + 0.1); assert.ok(box.gone); assert.ok(!see(sim, me).boxes.some((o) => o[0] === id));
   run(sim, BOXES.back - 1); assert.ok(box.gone); run(sim, 8); assert.ok(!box.gone && !box.open); assert.notEqual(box.id, id); assert.notDeepEqual([box.x, box.y], at); assert.ok(Math.hypot(box.x - me.x, box.y - me.y) >= 900);
-  assert.equal(sim.boxes.filter((o) => !o.gone).length, BOXES.count);
+  assert.equal(sim.boxes.filter((o) => !o.gone).length, BOX_COUNT);
 });
 
 test('only what machines sell is inside, and the cheaper the likelier', () => {

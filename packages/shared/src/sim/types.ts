@@ -1,4 +1,4 @@
-import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
 import type { Given } from './given.ts';
@@ -107,7 +107,7 @@ export interface Bug {
   id: number; type: BugId;
   x: number; y: number; vx: number; vy: number; kx: number; ky: number; r: number; a: number;
   homeX: number; homeY: number; goalX: number; goalY: number;
-  hp: number; gone: boolean; respawn: number;
+  hp: number; gone: boolean; respawn: number; /** Seconds that have gone by since it last moved. See `rests`. */ owed: number; /** Nobody would have it on the screen. */ alone: boolean;
   target: Bit | null; wait: number; windup: number; recover: number; chase: number; rest: number;
   /** Only for helpers: who they help, what they are after and the seconds they have left. */
   owner: Bit | null; prey: Bit | Bug | null; left: number;
@@ -138,11 +138,11 @@ export interface Meteor { x: number; y: number; wait: number; left: number; r: n
 /** A frost grenade in the air, and where it will land. */
 export interface Frost { x: number; y: number; left: number; by: Bit; /** Who was in the team when it was thrown, as with meteors. */ friends: Bit[] }
 /** `by` is who is opening it and `done` for how long. `quiet` is the seconds until it can be heard again, whoever tries. `left` is the seconds until it goes, once open, and until there is another one, once `gone`. */
-export interface Box { id: number; x: number; y: number; by: Bit | null; done: number; quiet: number; open: boolean; gone: boolean; left: number }
+export interface Box { id: number; ring: RingId; x: number; y: number; by: Bit | null; done: number; quiet: number; open: boolean; gone: boolean; left: number }
 export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
-export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (
+export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; } & (
   | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }

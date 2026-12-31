@@ -1,12 +1,12 @@
 /**
  * Boxes to open. They hold what machines sell and never tokens, so they are a reason to go around the island and not another way of getting rich. The noise tells everybody
- * where somebody is standing still. One that has been opened goes, and another one turns up somewhere else.
+ * where somebody is standing still. One that has been opened goes, and another one turns up somewhere else in the same ring: the further in, the more there is inside.
  */
-import { AMMO, BOXES, MAX_PATCHES, PATCH_IDS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
+import { AMMO, BOXES, BOX_KINDS, MAX_PATCHES, PATCH_IDS, RINGS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
 import { ammoOf } from '../gun.ts';
 import type { Rng } from '../math.ts';
 import type { NoticeCode } from '../protocol.ts';
-import { getWorld, onRoad, zoneAt } from '../world.ts';
+import { getWorld, onRoad, ringAt, zoneAt } from '../world.ts';
 import { fullArmor } from './armor.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
@@ -28,14 +28,14 @@ export function boxPlaces() {
   return (places = out);
 }
 
-/** Puts it where nobody is, never where it was. False if there is no such place now. */
+/** Puts it where nobody is, in its ring and never where it was. False if there is no such place now. */
 function move(sim: Sim, box: Box): boolean {
-  const free = boxPlaces().filter(([x, y]) => (x !== box.x || y !== box.y) && !sim.bitsNear(x, y, BOXES.unseen).length && !sim.boxes.some((o) => o !== box && !o.gone && Math.hypot(o.x - x, o.y - y) < BOXES.apart));
+  const free = boxPlaces().filter(([x, y]) => ringAt(x, y) === box.ring && (x !== box.x || y !== box.y) && !sim.bitsNear(x, y, BOXES.unseen).length && !sim.boxes.some((o) => o !== box && !o.gone && Math.hypot(o.x - x, o.y - y) < BOXES.apart));
   if (!free.length) return false;
   const [x, y] = sim.rng.pick(free); Object.assign(box, { id: sim.id(), x, y, by: null, done: 0, quiet: 0, open: false, gone: false, left: 0 }); return true;
 }
 export function placeBoxes(sim: Sim) {
-  for (let i = 0; i < BOXES.count; i++) { const box: Box = { id: 0, x: 0, y: 0, by: null, done: 0, quiet: 0, open: false, gone: true, left: 0 }; if (move(sim, box)) sim.boxes.push(box); }
+  for (const ring of RINGS) for (let i = 0; i < BOX_KINDS[ring].count; i++) { const box: Box = { id: 0, ring, x: 0, y: 0, by: null, done: 0, quiet: 0, open: false, gone: true, left: 0 }; if (move(sim, box)) sim.boxes.push(box); }
 }
 
 /* ---------- Opening one ---------- */
@@ -65,19 +65,22 @@ export function stepBoxes(sim: Sim, dt: number) {
 }
 
 /* ---------- What is inside ---------- */
-/** What machines sell and nothing else: the cheaper, the likelier. */
-const GUNS = WEAPON_IDS.filter(isSold), priceOf = (id: WeaponId) => (WEAPONS[id] as Weapon).price!, ALL = GUNS.reduce((n, id) => n + 1 / priceOf(id), 0);
-export function gunInside(rng: Rng): WeaponId { let left = rng.next() * ALL; return GUNS.find((id) => (left -= 1 / priceOf(id)) < 0) ?? GUNS[0]!; }
+const GUNS = WEAPON_IDS.filter(isSold), priceOf = (id: WeaponId) => (WEAPONS[id] as Weapon).price!;
+/** What machines sell and nothing else: the cheaper, the likelier, or the other way round. */
+export function gunInside(rng: Rng, dear = false): WeaponId {
+  const odds = (id: WeaponId) => (dear ? priceOf(id) : 1 / priceOf(id)); let left = rng.next() * GUNS.reduce((n, id) => n + odds(id), 0);
+  return GUNS.find((id) => (left -= odds(id)) < 0) ?? GUNS[0]!;
+}
 
 function unpack(sim: Sim, box: Box, b: Bit) {
-  const { rng } = sim, { holds } = BOXES, { x, y } = box, side = Math.atan2(b.y - y, b.x - x);
+  const { rng } = sim, holds = BOX_KINDS[box.ring], { x, y } = box, side = Math.atan2(b.y - y, b.x - x);
   // Everything falls on the side of whoever opens it: behind there may be a house. Where there is no room it stays on top.
   const beside = (turn: number): [number, number] => { const a = side + turn, p = [x + Math.cos(a) * 42, y + Math.sin(a) * 42] as const; return sim.world.free(p[0], p[1], 10) ? [...p] : [x, y]; };
   b.opening = null; box.by = null; box.open = true; box.left = BOXES.stays;
   sim.emit(x, y, { k: 'lid', x, y });
-  const gun = rng.chance(holds.weapon) ? gunInside(rng) : null, armor = rng.chance(holds.armor), kind = gun && ammoOf(gun);
+  const gun = rng.chance(holds.weapon) ? gunInside(rng, holds.dear) : null, armor = rng.chance(holds.armor), kind = gun && ammoOf(gun);
   if (gun) sim.drop(...beside(0), { kind: 'weapon', weapon: { id: gun, skin: 'stock' } });
-  if (armor) sim.leave(...beside(1.6), fullArmor('light'));
+  if (armor) sim.leave(...beside(1.6), fullArmor(rng.pick(holds.wears)));
   const ammo = rng.chance(holds.ammo) || kind ? bulletsOf(rng, b, kind) : null; if (ammo) sim.drop(x, y, { kind: 'ammo', ...ammo }, 0, ...beside(-0.8));
   // It is never empty.
   if (rng.chance(holds.patch) || !(gun || armor || ammo)) sim.drop(x, y, { kind: 'patch', patch: rng.pick(PATCH_IDS), given: false }, 0, ...beside(0.8));

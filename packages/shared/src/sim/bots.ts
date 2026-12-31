@@ -1,9 +1,9 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, PORTABLE, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
-import { WORLD_H, WORLD_W } from '../world.ts';
+import { WORLD_H, WORLD_W, ringAt } from '../world.ts';
 import { isBetter, outranks } from './armor.ts';
 import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
@@ -224,10 +224,17 @@ function errands(sim: Sim, b: Bit, brain: Brain) {
   if (!b.boss && b.tokens > skill.bank * (0.8 + brain.temper * 0.5) && !b.upload && b.calm > 3 && !sim.bitsNear(b.x, b.y, 600 * skill.judgement).some((o) => o !== b && !hidden(o))) { sim.toggleUpload(b); return; }
   if (gap(b, { x: brain.goalX, y: brain.goalY }) < 60 || rng.chance(0.016 * skill.react) || !brain.goalX) roam(sim, b, brain);
 }
+/** How far in it dares to go, as an index of RINGS. With nothing it hunts by the sea, with something to spend it looks for a machine, and what it carries takes it inwards: more so whoever looks for trouble. */
+function nerve(b: Bit, brain: Brain): number {
+  const tier = tierOf(b), shielded = (b.armor?.points ?? 0) >= ARMOR.light.points;
+  return clamp(Math.floor((tier ? 1 : b.tokens / 80) * (tier > 1 ? 1.4 : 1) + (shielded ? 0.5 : 0) + brain.temper * 0.6), 0, tier ? RINGS.length - 1 : 1);
+}
 function roam(sim: Sim, b: Bit, brain: Brain) {
+  const want = nerve(b, brain), off = (x: number, y: number) => Math.abs(RINGS.indexOf(ringAt(x, y)) - want), here = off(b.x, b.y);
+  // Somewhere around that is no further from where it wants to be. Anywhere else if there is no such place.
   for (let i = 0; i < 12; i++) {
     brain.goalX = clamp(b.x + sim.rng.range(-1500, 1500), 120, WORLD_W - 120); brain.goalY = clamp(b.y + sim.rng.range(-1100, 1100), 120, WORLD_H - 120);
-    if (sim.world.free(brain.goalX, brain.goalY, 40)) return;
+    if (sim.world.free(brain.goalX, brain.goalY, 40) && (i > 8 || off(brain.goalX, brain.goalY) <= Math.max(0, here - 1))) return;
   }
 }
 
@@ -328,7 +335,7 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   for (const m of sim.meteors) if (m.wait <= 0 && !m.off && m.by !== b && !m.friends.includes(b) && METEOR_SECONDS - m.left > react * 0.6 && gap(m, b) < m.r + 14) return facing(m, b);
   if (!brain.alert) return null;
   for (const f of sim.frosts) if (f.by !== b && !f.friends.includes(b) && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
-  if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.bugs) {
+  if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.striking) {
     if (m.gone || m.windup <= 0 || sim.friendly(m, b) || Math.abs(m.x - b.x) > 200) continue;
     const slam = m.type === 'firewall', reach = slam ? SLAM_RADIUS + 25 : m.r + b.r + BITE_REACH + 8;
     if ((slam ? SLAM_WARNING : BITE_WARNING) - m.windup > react * 0.6 && gap(m, b) < reach) return facing(m, b);
