@@ -465,7 +465,7 @@ export class Sim {
       return;
     }
     if (b.brain) think(this, b, b.brain, dt);
-    const reloads = b.reload > 0; stepGun(b, dt); if (reloads && b.reload <= 0) spendGiven(b); stepOrder(this, b, dt);
+    const kind = b.reload > 0 ? ammoOf(b.weapon.id) : null, had = kind ? b.ammo[kind] : 0; stepGun(b, dt); if (kind && b.ammo[kind] < had) spendGiven(b, kind, had - b.ammo[kind]); stepOrder(this, b, dt);
     for (const k of ['shield', 'cloak', 'overclock', 'encrypt', 'frost', 'frozen', 'immune'] as const) b[k] = Math.max(-1, b[k] - dt);
     // Hidden, nobody sees its line: it warns when it comes out.
     if (isHidden(b) && isAiming(b)) takeAim(b);

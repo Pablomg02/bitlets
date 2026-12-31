@@ -1,4 +1,4 @@
-import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, MAX_PATCHES, armorPrice, hasSupplies, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { LANGUAGES, fill, itemName, language, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
@@ -71,28 +71,33 @@ export class Menu {
   private leaves = false;
   /** The bullets and consumables that go: what was chosen the last time, as far as there is any left and it fits with the rest. These are remembered. */
   get supplies(): Supplies {
-    const p = this.session.profile, { patches, ammo } = this.settings.supplies; if (!p || this.leaves) return noSupplies();
-    return packSupplies({ patches, ammo: Object.fromEntries(ammo.map((k) => [k, maxStoredBullets(k)])) }, p.supplies, [...(this.stored ? [this.stored.weapon] : []), this.basic.weapon], this.room(this.worn));
+    const p = this.session.profile; return !p || this.leaves ? noSupplies() : packSupplies(this.choice, p.supplies, this.weapons, this.room(this.worn));
   }
+  private get choice(): Supplies { const { patches, ammo } = this.settings.supplies, all = noSupplies(); for (const k of ammo) all.ammo[k] = maxStoredBullets(k); return { patches, ammo: all.ammo }; }
+  private get weapons() { return [...(this.stored ? [this.stored.weapon] : []), this.basic.weapon]; }
+  /** After choosing something: says that some bullets or consumables had to stay because of what all of it is worth. */
+  private warn() { const p = this.session.profile; if (p && !this.error && isCutShort(this.choice, p.supplies, this.weapons, this.room(this.worn))) this.error = fill(t().inventory.cutShort, { max: MAX_ENTRY }); }
   /** What can still come along with the chosen weapon and ability, besides so much. */
   private room(rest = 0) { return entryWith(this.stored?.weapon ?? null, this.found?.ability ?? null, rest); }
   private get worn() { const { armor } = this; return armor ? armorPrice(armor.armor, armor.points) : 0; }
   /** The match has them now. */
-  spent() { const p = this.session.profile, { patches, ammo } = this.supplies; if (!p) return; for (const q of patches) p.supplies.patches[q]--; for (const k of AMMO_IDS) p.supplies.ammo[k] -= ammo[k]; }
+  spent({ patches, ammo }: Supplies) { const s = this.session.profile?.supplies; if (!s) return; for (const q of patches) s.patches[q] = Math.max(0, s.patches[q] - 1); for (const k of AMMO_IDS) s.ammo[k] = Math.max(0, s.ammo[k] - ammo[k]); }
   /** For the final screen: what would go to the next life, and whether to take it. */
   packing() { const on = !this.leaves; this.leaves = false; const all = this.supplies; this.leaves = !on; return { all, on }; }
   pack(on: boolean) { this.leaves = !on; }
   /** One more or one less of a consumable. */
   private takePatch(id: PatchId, n: 1 | -1) {
-    const now = [...this.supplies.patches], at = now.lastIndexOf(id); if (n > 0) now.push(id); else if (at >= 0) now.splice(at, 1);
-    this.remember({ patches: now, ammo: this.settings.supplies.ammo }, () => this.supplies.patches.length === now.length);
+    const p = this.session.profile; if (!p) return;
+    const now = [...this.supplies.patches], at = now.lastIndexOf(id), no = n > 0 ? whyNot(id, this.supplies, p.supplies, this.room(this.worn)) : null;
+    if (no) { this.say(no === 'none' ? t().inventory.noMore : no === 'full' ? t().notice.patches_full : fill(t().inventory.tooDear, { max: MAX_ENTRY })); return; }
+    if (n > 0) now.push(id); else if (at >= 0) now.splice(at, 1); this.remember({ patches: now, ammo: this.settings.supplies.ammo }, n > 0);
   }
   /** All that fit of a class of bullets, or none. */
-  private takeBullets(id: AmmoId) { const { ammo } = this.settings.supplies, on = this.supplies.ammo[id] > 0; this.remember({ patches: this.supplies.patches, ammo: on ? ammo.filter((k) => k !== id) : [...ammo.filter((k) => k !== id), id] }, () => on || this.supplies.ammo[id] > 0); }
-  private remember(next: Settings['supplies'], fits: () => boolean) {
-    const before = this.settings.supplies; this.settings.supplies = next; this.error = '';
-    if (!fits()) { this.settings.supplies = before; this.error = fill(t().inventory.noFit, { n: MAX_PATCHES, max: MAX_ENTRY }); } saveSettings(this.settings); this.render();
+  private takeBullets(id: AmmoId) {
+    const before = this.settings.supplies, on = this.supplies.ammo[id] > 0, others = before.ammo.filter((k) => k !== id); this.remember({ patches: this.supplies.patches, ammo: on ? others : [...others, id] }, !on);
+    if (!on && !this.supplies.ammo[id]) { this.remember(before, false); this.say(fill(t().inventory.tooDear, { max: MAX_ENTRY })); }
   }
+  private remember(next: Settings['supplies'], more: boolean) { this.settings.supplies = next; this.error = ''; if (more) this.warn(); saveSettings(this.settings); this.render(); }
   /** What was protected when it was chosen. When that ends it can be lost, so it has to be chosen again. */
   private safe = new Set<number>();
   /** Takes in a newer profile. Says so when something chosen is no longer there or no longer protected. */
@@ -114,6 +119,7 @@ export class Menu {
     const last = things.find((s) => s.slot === what), out: string[] = []; let left = MAX_ENTRY - (last?.price ?? 0);
     for (const s of things) if (s !== last) { if (s.price <= left) left -= s.price; else { this[s.slot] = null; out.push(s.name); } }
     if (last && out.length) this.error = fill(t().inventory.tooMuch, { a: last.name, b: out.join(', '), max: MAX_ENTRY });
+    if (last) this.warn();
     this.render();
   }
   say(error: string) { this.error = error; this.render(); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, CHARGE, MAX_ENTRY, MAX_PATCHES, PATCHES, PATCH_IDS, SHELVES, SHOP, WEAPON_IDS, Sim, armorPrice, armorSale, bulletsPrice, costOf, entryWith, hasSupplies, isBase, isSold, maxStoredBullets, noStock, noSupplies, packSupplies, saleValue, startBullets, suppliesOf, suppliesOut, suppliesPrice, type AmmoId, type Bit, type Bullets, type Loot, type Stock, type Supplies } from '../src/index.ts';
+import { AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, CHARGE, MAX_ENTRY, MAX_PATCHES, PATCHES, PATCH_IDS, SHELVES, SHOP, WEAPON_IDS, Sim, armorPrice, armorSale, bulletsPrice, costOf, entryWith, hasSupplies, isBase, isCutShort, isSold, maxStoredBullets, noStock, noSupplies, packSupplies, saleValue, startBullets, suppliesOf, suppliesOut, suppliesPrice, whyNot, type AmmoId, type Bit, type Bullets, type Loot, type Stock, type Supplies } from '../src/index.ts';
 
 const plenty = (): Stock => { const s = noStock(); for (const p of PATCH_IDS) s.patches[p] = 9; for (const k of AMMO_IDS) s.ammo[k] = maxStoredBullets(k); return s; };
 const ammo = (o: Partial<Bullets>): Bullets => ({ ...noSupplies().ammo, ...o });
@@ -37,6 +37,12 @@ test('the bullets that somebody starts with are nobody’s, but what was found o
   assert.deepEqual([boss.ammo.pistol, suppliesOut(boss).ammo.energy, suppliesOut(boss).patches], [27, 5, ['frost']]); assert.ok(suppliesOut(boss).ammo.pistol <= 15, 'half of what was its own');
 });
 
+test('the bullets that were given are spent before its own', () => {
+  const sim = quiet(), b = enter(sim, { patches: [], ammo: ammo({ rifle: 30 }) }, 'knife'); sim.loot.push({ id: sim.id(), x: b.x, y: b.y, toX: b.x, toY: b.y, age: 1, group: 0, kind: 'ammo', ammo: 'rifle', value: 30, given: 30 }); collect(sim, b); assert.deepEqual([b.ammo.rifle, suppliesOut(b).ammo.rifle], [60, 30]);
+  sim.hold(b, { id: 'rifle', skin: 'stock', loaded: 0 }); sim.reload(b); for (let i = 0; i < 150; i++) sim.step(DT); assert.deepEqual([b.ammo.rifle, suppliesOut(b).ammo.rifle], [30, 30]);
+  b.weapon.loaded = 20; sim.reload(b); for (let i = 0; i < 150; i++) sim.step(DT); assert.equal(suppliesOut(b).ammo.rifle, 20, 'and then its own');
+});
+
 test('nothing is made by passing it around', () => {
   // Several people bring things, lose them, take them from each other and reload. In the end nobody can have more than what was brought and what bugs dropped.
   for (let seed = 1; seed <= 40; seed++) {
@@ -47,7 +53,7 @@ test('nothing is made by passing it around', () => {
       const b = rng.pick(people), what = rng.pick(['bug', 'die', 'reload', 'use', 'find']);
       if (what === 'bug') { killBug(sim, b); total += patches(sim).filter((l) => !l.given).length; }
       if (what === 'find') { sim.loot.push({ id: sim.id(), x: b.x, y: b.y, toX: b.x, toY: b.y, age: 1, group: 0, kind: 'ammo', ammo: 'pistol', value: 12 }); own.pistol += 12; }
-      if (what === 'reload') { b.weapon.loaded = Math.floor(rng.next() * 12); sim.reload(b); for (let i = 0; i < 70; i++) sim.step(DT); }
+      if (what === 'reload') { const mine = suppliesOut(b).ammo; b.weapon.loaded = Math.floor(rng.next() * 12); sim.reload(b); for (let i = 0; i < 70; i++) sim.step(DT); for (const k of AMMO_IDS) assert.ok(suppliesOut(b).ammo[k] <= mine[k], `reloading makes nothing its own, seed ${seed}`); }
       if (what === 'use') sim.usePatch(b, 0);
       if (what === 'die') { sim.forfeit(b); sim.remove(b); people.splice(people.indexOf(b), 1); }
       if (people.length) collect(sim, rng.pick(people)); sim.loot = [];
@@ -62,6 +68,12 @@ test('nobody brings more than there is, than fits or than the limit', () => {
   assert.deepEqual(packSupplies(all, noStock(), ['pistol'], 1e6), noSupplies()); assert.deepEqual(packSupplies(all, plenty(), ['pistol'], 0), noSupplies()); assert.deepEqual(packSupplies(all, plenty(), ['pistol'], -50), noSupplies());
   for (let most = 0; most <= MAX_ENTRY; most += 7) { const s = packSupplies(all, plenty(), ['knife'], most); assert.ok(suppliesPrice(s) <= most, String(most)); }
   const few = plenty(); few.patches.patch = 1; few.ammo.pistol = 5; assert.deepEqual(packSupplies({ patches: ['patch', 'patch', 'smoke'], ammo: { pistol: 9 } }, few, ['knife'], 500), { patches: ['patch', 'smoke'], ammo: ammo({ pistol: 5 }) });
+});
+
+test('the reason why one more does not go is the real one', () => {
+  const few = noStock(); few.patches.patch = 2; few.patches.frost = 9; const go = (...patches: Supplies['patches']): Supplies => ({ patches, ammo: ammo({}) });
+  assert.deepEqual([whyNot('patch', go('patch'), few, 500), whyNot('patch', go('patch', 'patch'), few, 500), whyNot('smoke', go(), few, 0), whyNot('patch', go('frost', 'frost', 'frost'), few, 500), whyNot('frost', go('patch'), few, 74), whyNot('frost', go('patch'), few, 75)], [null, 'none', 'none', 'full', 'price', null]);
+  const all: Supplies = { patches: ['patch', 'patch'], ammo: ammo({ energy: 15 }) }, stock = plenty(); assert.deepEqual([isCutShort(all, stock, ['knife'], 110), isCutShort(all, stock, ['knife'], 109), packSupplies(all, stock, ['knife'], 109).patches.length], [false, true, 2], 'bullets are the first to stay'); assert.equal(isCutShort(all, few, ['knife'], 50), false, 'what there is none of is another matter');
 });
 
 test('whatever a browser sends is harmless', () => {

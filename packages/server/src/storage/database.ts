@@ -115,7 +115,11 @@ export function openDatabase(dir: string): DatabaseSync {
   return db;
 }
 
+/** The databases that are in the middle of one. */
+const busy = new WeakSet<DatabaseSync>();
+/** All or nothing. One inside another is part of it. */
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try { const r = work(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  if (busy.has(db)) return work();
+  db.exec('BEGIN IMMEDIATE'); busy.add(db);
+  try { const r = work(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } finally { busy.delete(db); }
 }

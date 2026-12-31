@@ -148,6 +148,20 @@ test('the next life brings what the browser says then, and what was left', async
   a.give({ supplies: PACK }); await p.again({}, 1); assert.deepEqual([p.bit!.patches, a.has()], [[], PACKED], 'nothing goes without asking for it'); await p.leave();
 });
 
+test('the browser is told what has left the inventory, and only when it has', async () => {
+  const a = await someone(some(['patch', 'patch', 'smoke'])), p = await play(a.cookie, { supplies: some(['patch', 'frost']) }); assert.deepEqual(p.welcome!.took, some(['patch']), 'what really went');
+  const q = await play(a.cookie, { supplies: some(['smoke']) }); assert.equal(q.bit, p.bit); assert.equal(q.welcome!.took, undefined, 'a page that is loaded again goes back to the same life'); await q.die(); await q.again({ supplies: some(['smoke']) }); assert.deepEqual((await q.wait('resume')).took, some(['smoke'])); await q.die(1); await q.again({}, 1); assert.equal((await q.wait('resume', 1)).took, undefined); await q.die(2);
+  // Nobody touches the final screen, and the server closes the connection. The next one is a new life.
+  q.player!.endedAt = Date.now() - 1e6; await q.closed; const r = await play(a.cookie, { supplies: some(['patch']) }); assert.notEqual(r.bit, q.bit); assert.deepEqual([r.welcome!.took, a.has()], [some(['patch']), noStock()]); await r.leave();
+  const b = await someone(PACK), { code } = (await call('POST', '/api/rooms', {}, b.cookie)).body, s = await play(b.cookie, { supplies: PACK }, code); assert.deepEqual([carries(s.bit!), s.welcome!.took], [PACK, undefined], 'a copy takes nothing'); await s.leave();
+});
+
+test('if something fails halfway, nothing has left the inventory', async (t) => {
+  const a = await someone(PACK, { tokens: 300, armor: [fullArmor('light')] }); server.accounts.record(a.id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon: { id: 'shotgun', skin: 'mint' }, ability: 'repair' }); const { stored, storedAbilities } = server.accounts.profile(a.id)!, gun = stored.find((s) => !s.until)!.id, ability = storedAbilities.find((s) => !s.until)!.id, chosen = { stored: gun, storedAbility: ability, storedArmor: a.piece(), supplies: PACK, entry: 100 }, before = JSON.stringify([stored, storedAbilities]);
+  t.mock.method(console, 'error', () => {}); const broken = t.mock.method(server.accounts, 'bring', () => { throw new Error('The disk is full'); }), p = await play(a.cookie, chosen); await p.wait('error'); await p.closed; assert.equal(broken.mock.callCount(), 1); broken.mock.restore();
+  const now = server.accounts.profile(a.id)!; assert.deepEqual([a.has(), a.worn().length, JSON.stringify([now.stored, now.storedAbilities]), a.tokens()], [PACKED, 1, before, 300]); const q = await play(a.cookie, { ...chosen, storedAbility: -1, entry: 0 }); assert.deepEqual([q.bit!.weapon.id, q.bit!.patches.length], ['shotgun', 3]); await q.leave();
+});
+
 test('private matches lend a copy and never touch the inventory', async () => {
   const a = await someone(PACK, { armor: [fullArmor('medium')] }), { code } = (await call('POST', '/api/rooms', {}, a.cookie)).body, p = await play(a.cookie, { supplies: PACK, storedArmor: a.piece() }, code); assert.deepEqual([carries(p.bit!), p.bit!.armor, a.has()], [PACK, fullArmor('medium'), PACKED]);
   p.bit!.patches = ['frost', 'frost', 'frost']; const end = await upload(p); assert.deepEqual([end.supplies, end.armor], [undefined, undefined]); await p.leave(); assert.deepEqual([a.has(), a.worn()], [PACKED, [fullArmor('medium')]]);

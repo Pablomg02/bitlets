@@ -403,7 +403,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
 <li><strong>Vende las que no quieras</strong> por la mitad de su valor.</li>
 <li><strong>La armadura</strong> funciona igual y tiene otros ${p.MAX_STORED} huecos. Conserva los puntos que le quedaran, y sin ellos vale menos.</li>
-<li><strong>Las balas y los consumibles</strong> también se guardan, pero no se venden. Caben hasta ${p.MAX_STORED_PATCHES} consumibles, y de cada tipo de balas, ${p.storedReserves} veces las que puede llevar un bit. Lo que no cabe se pierde.</li>
+<li><strong>Las balas y los consumibles</strong> también se guardan, pero no se venden. Caben hasta ${p.MAX_STORED_PATCHES} consumibles, y de cada tipo de balas, ${p.STORED_RESERVES} veces las que puede llevar un bit. Lo que no cabe se pierde.</li>
 <li><strong>Hay cosas que solo valen para esa partida:</strong> las balas con las que empieza todo el mundo y el ${p.t.patch.patch.toLowerCase()} del primer bug. Te llevas las balas que pasen de las que tenías al empezar.</li>
 <li><strong>El menú recuerda</strong> las balas y los consumibles que elegiste la última vez, y los vuelve a llevar mientras queden.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>

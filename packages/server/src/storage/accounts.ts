@@ -380,6 +380,8 @@ export class Accounts {
   /** Marks the account as active: the idle clock starts over from what it has now. */
   private touch(id: number) { this.db.prepare('UPDATE accounts SET last_match = ?, used = ?, idle_base = tokens, idle_charged = 0 WHERE id = ?').run(this.now(), this.now(), id); }
 
+  /** For taking several things out: if one fails, they all stay. */
+  together<T>(work: () => T): T { return transaction(this.db, work); }
   /** Takes tokens to bring into a match. All or nothing. */
   bring(id: number, tokens: number): boolean {
     return transaction(this.db, () => {

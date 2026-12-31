@@ -146,9 +146,9 @@ export type ServerMessage =
    * `resume` lets the same player come back within RESUME_SECONDS if the connection drops. When the match of a guest ended meanwhile with something to keep, the answer to
    * it is an `end` and not a `welcome`.
    */
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string }
-  /** The token to return with from now on: each life has its own. */
-  | { t: 'resume'; resume: string }
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies }
+  /** Another life has started. The token to return with from now on, because each one has its own, and `took` as in `welcome`. */
+  | { t: 'resume'; resume: string; took?: Supplies }
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; fx: FxEvent[];

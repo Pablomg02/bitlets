@@ -86,8 +86,8 @@ export class Inventory {
     const x = t(), y = x.inventory, shelf = (title: string, count: string, help: string, things: HTMLElement[]) => h('section', { class: 'shelf extras' }, h('div', { class: 'title' }, h('h3', null, title), count ? h('small', null, count) : null), h('p', { class: 'note' }, help), h('div', { class: 'things' }, things));
     const says = (n: number, total: number) => h('small', null, n ? fill(y.taking, { n: number(n), total: number(total) }) : fill(y.have, { n: number(total) }));
     const patches = PATCH_IDS.map((p) => {
-      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, pick = total ? { 'aria-pressed': n > 0, onclick: () => { this.reset(); this.act.takePatch(p, 1); } } : {};
-      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: total || !profile ? 'thing flask' : 'thing flask none', ...pick }, bottle(p), h('b', null, x.patch[p]), profile ? says(n, total) : null), { patch: p }),
+      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, pick = total ? { onclick: () => { this.reset(); this.act.takePatch(p, 1); } } : {};
+      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: `thing flask${n ? ' going' : total || !profile ? '' : ' none'}`, ...pick }, bottle(p), h('b', null, x.patch[p]), profile ? says(n, total) : null), { patch: p }),
         n ? h('button', { type: 'button', class: 'sell', 'aria-label': `${y.takeOut}: ${x.patch[p]}`, onclick: () => { this.reset(); this.act.takePatch(p, -1); } }, y.takeOut) : null);
     });
     if (!profile) return [shelf(y.patches, '', fill(y.patchesGuest, { n: MAX_PATCHES }), patches)];

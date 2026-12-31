@@ -109,7 +109,8 @@ export class Rooms implements RoomHost {
    * call it only when the match is certain. In a private one it is a copy: nothing in it counts. What does not fit in the limit stays where it was: the weapon goes
    * first, then the ability, the armour, the consumables, the bullets and the tokens.
    */
-  private spawnOptions(account: number | null, m: Join, { entry: asked, supplies: extra }: Wanted, isPrivate: boolean): SpawnOptions {
+  private spawnOptions(account: number | null, m: Join, wanted: Wanted, isPrivate: boolean): SpawnOptions { const work = () => this.takeWhat(account, m, wanted, isPrivate); return account === null ? work() : this.accounts.together(work); }
+  private takeWhat(account: number | null, m: Join, { entry: asked, supplies: extra }: Wanted, isPrivate: boolean): SpawnOptions {
     const { accounts } = this, gun = account !== null ? accounts.takeOut(account, m.stored, isPrivate) : null, stored = gun?.weapon ?? null;
     const waiting = account !== null ? accounts.storedAbilities(account).find((s) => s.id === m.storedAbility) : undefined, taken = waiting && entryWith(stored?.id ?? null, waiting.ability) >= 0 ? accounts.takeOutAbility(account!, waiting.id, isPrivate) : null, found = taken?.ability ?? null;
     const owned = account !== null ? this.accounts.collection(account) : undefined, base: WeaponId = canStartWith(m.weapon, owned) ? m.weapon : 'pistol', left = (rest = 0) => entryWith(stored?.id ?? null, found, rest);

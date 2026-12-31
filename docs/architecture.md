@@ -160,7 +160,8 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - What is stored (`stored`), such as a weapon or an ability, leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
   So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
 - Bullets and consumables have one row for each kind, with an `amount`. A browser says how many it wants, and `packSupplies` (`packages/shared/src/supplies.ts`) says how many go: the menu
-  shows its answer and the server asks it again with what there really is, in the transaction that takes them out. A piece of armour is a row like those of weapons, and its `amount` is
+  shows its answer and the server asks it again with what there really is, in the transaction that
+  takes everything out. `welcome` and `resume` say what has left (`took`), because a page cannot know whether it went back to a life that had already started. A piece of armour is a row like those of weapons, and its `amount` is
   the points it has left.
 - What cannot be kept is counted in the bit (`packages/shared/src/sim/given.ts`): the bullets it started with, and the given ones it has picked up from others. The loot
   on the ground says how much of it was given.

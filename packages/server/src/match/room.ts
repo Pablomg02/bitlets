@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import {
-  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, armorSale, clamp, foundOf, isStorable, saleValue, suppliesOut, suppliesValue,
+  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, armorSale, clamp, foundOf, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending, Won } from '../storage/accounts.ts';
@@ -95,7 +95,7 @@ export class Room {
     const bit = this.sim.spawn(spawn);
     const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
     this.players.add(p);
-    this.welcome(p); this.discover(p);
+    this.welcome(p, this.took(p, spawn)); this.discover(p);
     return p;
   }
 
@@ -105,7 +105,9 @@ export class Room {
     Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken() });
     this.welcome(p);
   }
-  private welcome(p: Player) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume }); }
+  /** What its account has less of now. In a private match it is a copy. */
+  private took(p: Player, { supplies }: SpawnOptions) { return p.account !== null && !this.isPrivate && supplies && hasSupplies(supplies) ? { took: supplies } : {}; }
+  private welcome(p: Player, took: { took?: Supplies } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...took }); }
 
   /** A dropped connection leaves the bit standing, and vulnerable, for a while. */
   detach(p: Player, ws: WebSocket) {
@@ -155,7 +157,7 @@ export class Room {
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
     p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
     // The one of the life before may have a haul waiting under it.
-    p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume });
+    p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) });
   }
 
   /** Everybody hears the new name with the next snapshot, as if they had just met. */

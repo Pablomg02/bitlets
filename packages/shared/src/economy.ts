@@ -13,6 +13,10 @@ export const PROTECTED_DAYS = 7;
 export const MAX_ENTRY = Math.max(...ENTRY_OPTIONS);
 /** Weapons an account can keep between matches, and abilities apart. */
 export const MAX_STORED = 10;
+/** Consumables that it can keep, whatever their kind. */
+export const MAX_STORED_PATCHES = 20;
+/** Bullets of each class that it can keep: as many times what a bit carries outside the magazine. */
+export const STORED_RESERVES = 4;
 /** Basic weapons are always there, so there is nothing to keep. */
 export const isStorable = (w: WeaponId) => !isBase(w);
 export const abilityPrice = (id: AbilityId): number => { const a: Ability = ABILITIES[id]; return a.price ?? 0; };

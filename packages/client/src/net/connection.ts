@@ -32,7 +32,7 @@ export class Connection {
       const m = JSON.parse(e.data) as ServerMessage;
       if (m.t === 'error') error = m.code;
       if (m.t === 'welcome') { this.resume = m.resume; this.room = m.room; this.lostAt = 0; this.events.status('playing'); }
-      if (m.t === 'resume') { this.resume = m.resume; return; }
+      if (m.t === 'resume') this.resume = m.resume;
       if (m.t === 'end') this.over = true;
       this.events.message(m);
     };

@@ -403,7 +403,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
 <li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>
 <li><strong>Armour</strong> works the same way, with ${p.MAX_STORED} places of its own. It keeps the points it had left, and is worth less without them.</li>
-<li><strong>Bullets and consumables</strong> too, but they cannot be sold. Up to ${p.MAX_STORED_PATCHES} consumables fit, and ${p.storedReserves} times the bullets of each kind that a bit can carry. What does not fit is lost.</li>
+<li><strong>Bullets and consumables</strong> too, but they cannot be sold. Up to ${p.MAX_STORED_PATCHES} consumables fit, and ${p.STORED_RESERVES} times the bullets of each kind that a bit can carry. What does not fit is lost.</li>
 <li><strong>Some things are only for that match:</strong> the bullets everybody starts with, and the ${p.t.patch.patch.toLowerCase()} of the first bug. You take home the bullets you have over the ones you started with.</li>
 <li><strong>The menu remembers</strong> the bullets and consumables you chose the last time, and takes them again while there are any left.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>

@@ -84,10 +84,12 @@ function start() {
     const me = match?.scene.bits.find((b) => b.me); if (me) audio.play(e, Math.hypot(e.x - me.x, e.y - me.y), clamp((e.x - me.x) / 700, -1, 1));
   }
   function receive(m: ServerMessage) {
+    // Only the server knows what a new life has taken: this page may be going back to one that had already started.
+    if ((m.t === 'welcome' || m.t === 'resume') && m.took) menu.spent(m.took);
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
-      const back = !!match; isPrivate = m.private; if (!back && !isPrivate) menu.spent(); menu.taken();
+      const back = !!match; isPrivate = m.private; menu.taken();
       match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
@@ -100,7 +102,7 @@ function start() {
     if (m.how === 'uploaded') hud.say('', 0);
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
-      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies }); if (!isPrivate) menu.spent(); },
+      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies }); },
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on),
       isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, !!(m.weapon || m.ability || m.armor || m.supplies)); },
     });

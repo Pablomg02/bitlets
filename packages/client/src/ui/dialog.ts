@@ -32,10 +32,11 @@ export class Dialog {
     }
     const who = m.by?.bit ? fill(x.deletedBy, { name: m.by.bit }) : m.by?.bug ? x.deletedByBug[m.by.bug] : m.by?.vest ? x.deletedByVest : x.deletedPlain;
     const { entry } = o, box = h('div', { class: 'again' });
-    // Each one takes room from the other, so both are painted again.
-    const draw = () => {
+    // Each one takes room from the other, so both are painted again. Whoever uses the keyboard stays in the row where they were.
+    const draw = (row = -1) => {
       const e = entry!(), { all, on } = o.packing(), y = x.inventory;
-      box.replaceChildren(h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, e.options, e.value, (n) => { e.pick(n); draw(); })), ...(hasSupplies(all) ? [h('div', { class: 'field' }, h('small', null, y.bringThem), choice(y.bringThem, [{ value: 1, label: packed(all), title: suppliesNames(all).join(', ') }, { value: 0, label: y.bringNothing }], Number(on), (n) => { o.pack(!!n); draw(); }))] : []));
+      box.replaceChildren(h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, e.options, e.value, (n) => { e.pick(n); draw(0); })), ...(hasSupplies(all) ? [h('div', { class: 'field' }, h('small', null, y.bringThem), choice(y.bringThem, [{ value: 1, label: packed(all), title: suppliesNames(all).join(', ') }, { value: 0, label: y.bringNothing }], Number(on), (n) => { o.pack(!!n); draw(1); }))] : []));
+      box.children[row]?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
     };
     if (entry) draw();
     this.show(h('h2', null, who), h('p', null, m.by?.vest ? x.lostVest : s.lost > 9 ? fill(x.lostSome, { n: number(s.lost) }) : x.lostNothing), ...tail, entry ? box : null, h('button', { class: 'main', type: 'button', onclick: o.again }, x.again), h('button', { type: 'button', onclick: o.menu }, x.toMenu));

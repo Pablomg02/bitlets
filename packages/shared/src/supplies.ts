@@ -1,15 +1,14 @@
 /** Bullets, consumables and armour that go from the inventory to a match and back: how much fits and what it is worth. The menu and the server ask the same questions. */
 import { AMMO, AMMO_IDS, ARMOR, CHARGE, MAX_PATCHES, PATCHES, PATCH_IDS, type AmmoId, type ArmorId, type PatchId, type WeaponId } from './content.ts';
+import { STORED_RESERVES } from './economy.ts';
 import { ammoOf, noBullets, suppliesOf, type Bullets } from './gun.ts';
 
 /** What goes into a match, or comes out of it. */
 export interface Supplies { patches: PatchId[]; ammo: Bullets }
 /** What an account has of each thing. */
 export interface Stock { patches: Record<PatchId, number>; ammo: Bullets }
-/** Consumables that an account can keep, whatever their kind. */
-export const MAX_STORED_PATCHES = 20;
-/** Bullets of a class that it can keep: as many as four bits can carry. */
-export const maxStoredBullets = (id: AmmoId) => AMMO[id].max * 4;
+/** Bullets of a class that an account can keep. */
+export const maxStoredBullets = (id: AmmoId) => AMMO[id].max * STORED_RESERVES;
 
 export const noSupplies = (): Supplies => ({ patches: [], ammo: noBullets() });
 export const noStock = (): Stock => ({ patches: Object.fromEntries(PATCH_IDS.map((id) => [id, 0])) as Stock['patches'], ammo: noBullets() });
@@ -46,4 +45,14 @@ export function packSupplies(wanted: unknown, stock: Stock, weapons: readonly We
     out.ammo[id] = Math.max(0, Math.min(n, stock.ammo[id], AMMO[id].max - start[id], Math.floor((left * AMMO[id].pack * 2) / AMMO[id].price))); left -= bulletsPrice(id, out.ammo[id]);
   }
   return out;
+}
+/** Why one more of a consumable cannot go with those, if there is a reason. `most` is what all the supplies can be worth: bullets make room for consumables. */
+export function whyNot(id: PatchId, { patches }: Supplies, stock: Stock, most: number): 'none' | 'full' | 'price' | null {
+  if (patches.filter((p) => p === id).length >= stock.patches[id]) return 'none';
+  if (patches.length >= MAX_PATCHES) return 'full';
+  return suppliesPrice({ patches: [...patches, id], ammo: noBullets() }) > most ? 'price' : null;
+}
+/** Whether something of what is wanted stays only because of its price. */
+export function isCutShort(wanted: unknown, stock: Stock, weapons: readonly WeaponId[], most: number) {
+  const size = ({ patches, ammo }: Supplies) => patches.length + AMMO_IDS.reduce((n, id) => n + ammo[id], 0); return size(packSupplies(wanted, stock, weapons, most)) < size(packSupplies(wanted, stock, weapons, Infinity));
 }

@@ -27,7 +27,7 @@ export function takeBullets(b: Bit, l: Loot & { kind: 'ammo' }): boolean {
   const left = addBullets(b, l.ammo, l.value), given = Math.min(l.given ?? 0, l.value - left);
   b.given.ammo[l.ammo] += given; if (l.given) l.given -= given; l.value = left; return left > 0;
 }
-/** After reloading: the ones that were given are spent first. */
-export function spendGiven({ ammo, given }: Bit) { for (const k in ammo) { const id = k as AmmoId; given.ammo[id] = Math.min(given.ammo[id], Math.max(0, ammo[id] - given.start[id])); } }
+/** After putting `n` bullets in the magazine: the ones that were given are spent first. What is its own never grows with this. */
+export function spendGiven({ ammo, given }: Bit, id: AmmoId, n: number) { given.ammo[id] = Math.max(0, Math.min(given.ammo[id] - n, ammo[id] - given.start[id])); }
 /** Half of its bullets, for when it is deleted, and how many of them were given. */
 export function bulletsLeft(b: Bit, id: AmmoId) { const value = Math.floor(b.ammo[id] / 2); return { value, given: value - Math.floor(own(b, id) / 2) }; }
