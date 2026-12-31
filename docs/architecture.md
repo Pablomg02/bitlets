@@ -35,6 +35,9 @@ browser ──HTTP──> /            static client
 - A network that fails often closes nothing: the connection just goes silent. After 1.5 seconds without snapshots the client says so and sends nothing else, and after 3 it opens another
   connection and returns with its token, even if the server still thinks that the old one is alive. From then on the old one has no say. The token from before works until the first input shows
   that the client has the new one, because the answer may get lost too.
+- The server notices too, in case nobody comes back. It looks every 5 seconds, pings whoever has said nothing since the last look, and cuts a connection after 15 to 20 seconds without a word. For
+  whoever was playing that is how long ago the network died. A hidden tab only speaks when asked, every 10 seconds, so for it that can be from 10 seconds on. Then the bit waits its 20 seconds like
+  any other: at most 40 seconds after the network dies it is gone and its place is free. Browsers answer pings by themselves, so a hidden tab with a good connection keeps its place.
 - After a second without inputs the server leaves the bit still. What arrives right after such a gap was pressed before it, so it is thrown away. The end of a life is told again to whoever returns.
 
 ## Bots

@@ -15,6 +15,11 @@ import { Room, armorOut, summaryOf, weaponOut, type Player, type RoomHost } from
 /** Private rooms one address may have open at once. */
 const ROOMS_PER_ADDRESS = 2;
 const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
+/**
+ * How often it looks at which connections have gone quiet, and how many looks in a row it takes to give one up: between 15 and 20 seconds without a word. There is no hurry, because a
+ * page that notices a cut comes back through another connection long before.
+ */
+const LOOK_MS = 5000, QUIET_LOOKS = 3;
 type Refused = Extract<ServerMessage, { t: 'error' }>['code'];
 type Join = Extract<ClientMessage, { t: 'join' }>;
 /** What each life says that it brings. A browser wrote it, so it can be anything. */
@@ -31,6 +36,9 @@ export class Rooms implements RoomHost {
   private connections = new Map<string, number>();
   /** How to cut every connection opened with a session, by session. */
   private cuts = new Map<string, Set<() => void>>();
+  /** Every open connection, and how many looks there have been since it last said anything. */
+  private lines = new Set<{ ws: WebSocket; quiet: number }>();
+  private watch: NodeJS.Timeout;
   private timer: NodeJS.Timeout;
   private last = performance.now();
   private debt = 0;
@@ -38,8 +46,8 @@ export class Rooms implements RoomHost {
   /** Average milliseconds of work per tick, for the health report. */
   load = 0;
 
-  constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null) {
-    this.config = config; this.accounts = accounts; this.telemetry = telemetry;
+  constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
+    this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.watch = setInterval(() => this.look(), lookEvery);
     this.timer = setTimeout(() => this.advance(), 0);
   }
 
@@ -109,6 +117,13 @@ export class Rooms implements RoomHost {
 
   /* ---------- Connections ---------- */
   /**
+   * A network that fails does not always close the connection. The one that has gone silent is cut here, and then it is like any other that has dropped. Whoever plays
+   * is always saying something. Whoever does not is asked with a ping, which browsers answer by themselves, even in a hidden tab. It counts looks and not time, so a pause
+   * of the server itself blames nobody.
+   */
+  private look() { for (const line of this.lines) if (line.quiet >= QUIET_LOOKS) line.ws.terminate(); else if (line.quiet++) line.ws.ping(); }
+
+  /**
    * Checks what the player chose. Anything missing or not allowed falls back to the basics. What is stored leaves the inventory here, and the tokens leave the account, so
    * call it only when the match is certain. In a private one it is a copy: nothing in it counts. What does not fit in the limit stays where it was: the weapon goes
    * first, then the ability, the armour, the consumables, the bullets and the tokens.
@@ -154,6 +169,7 @@ export class Rooms implements RoomHost {
     const open = this.connections.get(address) ?? 0;
     if (open >= this.config.maxPerAddress) { refuse('full'); return; }
     this.connections.set(address, open + 1);
+    const line = { ws, quiet: 0 }; this.lines.add(line); ws.on('pong', () => { line.quiet = 0; });
     const code = new URL(req.url ?? '/', 'http://x').searchParams.get('room');
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, /** What it chose has not been used yet. */ waits = false, budget = MESSAGES_PER_SECOND, refill = Date.now();
     let account = session?.account ?? null;
@@ -206,7 +222,7 @@ export class Rooms implements RoomHost {
       if (m.t === 'again') { if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     };
     ws.on('message', (raw, binary) => {
-      const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
+      line.quiet = 0; const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
       // Messages still arrive while a connection is being closed. They no longer count.
       if (this.closed || ws.readyState !== 1) return;
       // Players only send text. Binary messages are ignored, but they count: a flood of them is still a flood.
@@ -217,12 +233,12 @@ export class Rooms implements RoomHost {
       try { receive(m as ClientMessage); } catch (e) { console.error('Connection closed by a message:', e); refuse('kicked'); }
     });
     ws.on('close', (closed) => {
-      clearTimeout(deadline);
+      clearTimeout(deadline); this.lines.delete(line);
       const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
       cuts?.delete(cut); if (session && !cuts?.size) this.cuts.delete(session.id);
       if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws, closed);
     });
   }
 
-  close() { this.closed = true; clearTimeout(this.timer); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
+  close() { this.closed = true; clearTimeout(this.timer); clearInterval(this.watch); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
 }

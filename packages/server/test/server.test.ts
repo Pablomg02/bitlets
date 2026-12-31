@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { PROTOCOL, SnapshotReader, type ClientMessage, type ServerMessage } from '@bitlets/shared';
+import { PROTOCOL, RESUME_SECONDS, SnapshotReader, type ClientMessage, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { networkOf } from '../src/http.ts';
+import type { Player } from '../src/match/room.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
@@ -160,6 +161,27 @@ test('without inputs for a second the bit stands still, and the lump that comes 
   walk(2); await wait(1300); const x = bit.x; assert.ok(x > 2850); await wait(200); assert.ok(Math.abs(bit.x - x) < 1);
   for (let s = 4; s <= 80; s += 2) walk(s); c.send({ t: 'upload' }); await wait(150); assert.deepEqual([Math.abs(bit.x - x) < 1, p.ack, !!bit.upload], [true, 80, false]);
   await wait(200); walk(82, -100); await wait(150); assert.ok(bit.x < x, 'what comes next counts'); c.ws.close();
+});
+
+test('a connection that goes silent is given up, and one that only answers keeps its place', async (t) => {
+  const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'silent'), ROOM_SIZE: '12', MAX_PER_ADDRESS: '4' }, dir), { passwords, lookEvery: 60 }), sockets: WebSocket[] = []; t.after(async () => { for (const ws of sockets) ws.terminate(); await other.close(); });
+  const until = async (test: () => boolean) => { for (const stop = Date.now() + 5000; !test(); await new Promise((ok) => setTimeout(ok, 5))) assert.ok(Date.now() < stop, 'too long'); };
+  const open = async (autoPong = true) => { const ws = new WebSocket(`ws://localhost:${other.port}/ws`, { autoPong }); sockets.push(ws); await new Promise((ok) => ws.once('open', ok)); return ws; };
+  const enter = async (autoPong?: boolean) => {
+    const ws = await open(autoPong), before = new Set([...other.rooms.rooms.values()].flatMap((r) => [...r.players])); let p: Player | undefined;
+    ws.send(JSON.stringify({ t: 'join', v: PROTOCOL, name: 'Tester', look: { shape: 'pill', color: 1, eyes: 'dots', hat: 'none' }, weapon: 'pistol', abilities: ['dash', 'hook'], entry: 0 }));
+    await until(() => !!(p = [...other.rooms.rooms.values()].flatMap((r) => [...r.players]).find((x) => !before.has(x)))); return { ws, p: p! };
+  };
+  // A paused socket reads nothing, so it does not answer, and it does not close either.
+  const hidden = await enter(), dead = await enter(), busy = await enter(false), stranger = await open(), line = hidden.p.ws, [room] = other.rooms.rooms.values(); let answers = 0; line!.on('pong', () => answers++);
+  // What a player says is enough, even if the answers are late behind everything else.
+  const talk = setInterval(() => busy.ws.send('{"t":"ping","n":1}'), 20); t.after(() => clearInterval(talk));
+  room!.sim.bugs = []; room!.sim.bits = room!.sim.bits.filter((b) => !b.bot); dead.ws.pause(); stranger.pause();
+  await until(() => !dead.p.ws); assert.equal(dead.ws.readyState, WebSocket.OPEN, 'it does not know'); assert.deepEqual([dead.p.bit.gone, room!.players.size], [false, 3], 'it has some time to come back');
+  dead.p.awaySince! -= RESUME_SECONDS * 1000; await until(() => dead.p.bit.gone); assert.equal(room!.players.size, 2);
+  answers = 0; await until(() => answers > 6); assert.deepEqual([hidden.p.ws === line, hidden.p.bit.gone, hidden.p.seq, !!busy.p.ws], [true, false, 0, true]);
+  // Only four fit from here, so the places of the other two are free, also that of the one that never joined.
+  await enter(); await enter();
 });
 
 test('playing from a second tab takes over the same bit', async () => {
