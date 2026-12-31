@@ -1,4 +1,4 @@
-import { ARMOR, BUGS, MAX_HP, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
+import { ARMOR, BUGS, MAX_HP, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
@@ -18,6 +18,8 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
   hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
 };
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
+/** Hats that would hide the health if it were not higher. */
+const TALL: ReadonlySet<Hat> = new Set<Hat>(['cone', 'plant', 'tinfoil', 'anvil', 'tophat']);
 /** Health under which the picture warns, and seconds of each beat. */
 const LOW_HEALTH = 30, BEAT = 1.5;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88 } as const;
@@ -35,7 +37,7 @@ export class Overlay {
     const me = scene.bits.find((b) => b.id === id); if (o.guide && me) this.guide(me, o.guide, view);
     if (o.names) {
       for (const b of scene.bits) {
-        const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0));
+        const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : TALL.has(b.look.hat) ? 22 : 12) + (b.crown ? 16 : 0));
         if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
         if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? HEALTH.ours : HEALTH.rivals);
         // On the same scale as health. An empty one is still in sight: it can be taken.

@@ -163,7 +163,7 @@ export class Actors {
 
   /** On top of the beam that everybody has: it can always be seen just as well, or better. */
   private lift(b: BitView, kind: ExtraId<'lift'>, t: number) {
-    const k = Math.min(1, b.upload * 6), high = 116 + Math.sin(t * 1.7) * 3;
+    const k = Math.min(1, b.upload * 6), high = 130 + Math.sin(t * 1.7) * 3;
     if (kind === 'cloud') { const m = this.solid('prop'); m.geometry = puffModel(); m.position.set(b.x, high + (1 - k) * 60, b.y); m.rotation.set(0, Math.sin(t * 0.6) * 0.3, 0); m.scale.setScalar(k * 1.25); }
     if (kind === 'saucer') { const m = this.solid('prop'); m.geometry = saucerModel(); m.position.set(b.x + Math.sin(t * 1.1) * 4 + (1 - k) * 260, high + 8 + (1 - k) * 160, b.y); m.rotation.set(Math.sin(t * 1.3) * 0.08, t * 2.2, Math.cos(t * 1.6) * 0.08); m.scale.setScalar(1.05); }
     // As many as what is done, one after another.

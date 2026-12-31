@@ -1,6 +1,6 @@
 import { CHALLENGES, COLORS, DEAR, EXTRAS, GOODS, GOOD_IDS, PARTS, WEAPON_IDS, isGood, isOpen, isUnlock, progress, within, type Extra, type Good, type Look, type Part, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeCount, challengeText, fill, number, partName, t, wareText } from '../i18n/index.ts';
-import { BEST, FAR, STAGE, isAct, rehearse } from '../render/rehearsal.ts';
+import { BEST, CLOSE, STAGE, isAct, rehearse } from '../render/rehearsal.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, h, tabs, tokens } from './dom.ts';
 import { lock } from './icons.ts';
@@ -31,7 +31,7 @@ const STEPS = [1000, DEAR + 1, 10_000, Infinity];
 
 /** Where you dress your bit, and the shop. What you do not have can be tried on, but not worn. */
 export class Wardrobe {
-  private tab: Tab = 'shape'; private trying: Part | null = null; private portrait: HTMLCanvasElement | null = null; private player: Player | null = null;
+  private tab: Tab = 'shape'; private trying: Part | null = null; /** What they have just put on, for the mirror to show what it does. */ private latest: Part | null = null; private portrait: HTMLCanvasElement | null = null; private player: Player | null = null;
   /** What will be bought with one more click, since when, and what is being bought right now. */
   private buying: Good | null = null; private asked = 0; private going: Good | null = null; private said = '';
   /** Painted once and used again: the menu is drawn anew after every click. */
@@ -39,18 +39,19 @@ export class Wardrobe {
   private studio: Studio; private act: WardrobeActions;
   constructor(studio: Studio, act: WardrobeActions) { this.studio = studio; this.act = act; }
   /** Takes off whatever was only being tried on. */
-  reset() { this.trying = null; this.portrait = null; this.buying = null; this.said = ''; }
+  reset() { this.trying = null; this.latest = null; this.portrait = null; this.buying = null; this.said = ''; }
   try(id: Part) { this.reset(); this.trying = id; }
   /** The server has answered: whether it is theirs now. */
   sold(ok: boolean) { this.going = null; this.buying = null; this.said = ok ? t().shop.bought : ''; }
 
   /* ---------- Your bit ---------- */
   render(p: Player): HTMLElement[] {
+    this.queue = [];
     const x = t(), names: Record<Tab, string> = { shape: x.shape, color: x.color, eyes: x.eyes, hat: x.hat, paint: x.paint, effects: x.effects, tag: x.tag };
     return this.page(p, x.tabBit, tabs(x.tabBit, TABS.map((value) => ({ value, label: names[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.act.redraw(); }), ...this.shelves(p));
   }
   private page(p: Player, title: string, ...parts: HTMLElement[]) {
-    this.player = p; this.portrait = h('canvas', { class: 'portrait' }); this.queue = []; if (this.trying && isOpen(this.trying, p.owned) && !isGood(this.trying)) this.trying = null;
+    this.player = p; this.portrait = h('canvas', { class: 'portrait' }); if (this.trying && isOpen(this.trying, p.owned) && !isGood(this.trying)) this.trying = null;
     return [h('h2', null, title), h('div', { class: 'editor' }, h('div', { class: 'mirror' }, this.portrait, this.about(p)), h('div', { class: 'parts' }, parts))];
   }
   private shelves(p: Player): HTMLElement[] {
@@ -67,7 +68,7 @@ export class Wardrobe {
     return h('div', { class: 'pieces', role: 'group', 'aria-label': x[kind] }, extra ? none : null, (PARTS[kind] as readonly string[]).map((v) => this.piece(p, `${kind}:${v}` as Part)));
   }
   private none(p: Player, kind: Extra) { const { [kind]: _, ...look } = p.look; return this.picture(`none:${kind}${kind === 'tag' ? p.name : ''}`, look, (c) => { if (kind === 'paint') this.studio.gun(c, 'raygun', 'stock', true); else if (kind === 'tag') this.sign(c, p.name, undefined); else if (kind === 'finish') this.studio.still(c, { ...look, hat: 'none' }, 'pistol'); else this.studio.still(c, look, 'pistol'); }); }
-  private pick(p: Player, id: Part) { this.reset(); if (isOpen(id, p.owned)) this.act.wear(withPart(p.look, id)); else { this.trying = id; this.act.redraw(); } }
+  private pick(p: Player, id: Part) { this.reset(); if (isOpen(id, p.owned)) { this.latest = id; this.act.wear(withPart(p.look, id)); } else { this.trying = id; this.act.redraw(); } }
   /** One thing, with what it takes to have it if it is not theirs yet. */
   private piece(p: Player, id: Part) {
     const x = t(), open = isOpen(id, p.owned), name = partName(id), [kind, value] = id.split(':') as [Kind, string], on = this.trying ? this.trying === id : String(p.look[kind]) === value, good = isGood(id) && !open ? id : null, reach = !!good && !p.guest && GOODS[good] <= p.tokens;
@@ -76,6 +77,7 @@ export class Wardrobe {
 
   /* ---------- The shop ---------- */
   shop(p: Player): HTMLElement[] {
+    this.queue = [];
     const x = t(), y = x.shop, { now, next } = within(p.guest ? 0 : p.tokens, p.owned), left = GOOD_IDS.filter((g) => !p.owned.has(g)), close = now ?? next, wish = p.wish && left.includes(p.wish) ? p.wish : null, far = wish ?? left.filter((g) => g !== close).at(-1) ?? null;
     if (!this.trying) this.trying = wish ?? close;
     const steps = STEPS.map((top, i) => ({ title: y.steps[i]!, goods: GOOD_IDS.filter((g) => GOODS[g] < top && GOODS[g] >= (STEPS[i - 1] ?? 0)) }));
@@ -99,7 +101,7 @@ export class Wardrobe {
     if (isUnlock(id)) return h('div', { class: 'trying', role: 'status' }, h('b', null, x.trying), h('p', null, challengeText(id)), p.guest ? h('p', { class: 'note' }, x.inventory.guest) : meter(id, p.stats));
     if (!isGood(id)) return null;
     const y = x.shop, kind = kindOf(id), price = GOODS[id], mine = p.owned.has(id), on = mine && String(p.look[kind]) === id.slice(kind.length + 1), what = x[kind];
-    return h('div', { class: 'trying' }, h('div', { class: 'title' }, h('h3', null, partName(id)), h('small', null, what)), h('p', null, wareText(id)), kind === 'paint' ? h('p', { class: 'note' }, y.paintHelp) : null, ...(mine ? this.owned(p, id, on) : p.guest ? [tokens(price), h('p', { class: 'note' }, y.guest)] : price <= p.tokens ? this.sale(p, id) : this.short(p, id)));
+    return h('div', { class: 'trying' }, h('div', { class: 'title' }, h('h3', null, partName(id)), h('small', null, what)), h('p', null, wareText(id)), kind === 'paint' ? h('p', { class: 'note' }, y.paintHelp) : null, ...(mine ? this.owned(p, id, on) : p.guest ? [tokens(price)] : price <= p.tokens ? this.sale(p, id) : this.short(p, id)));
   }
   private owned(p: Player, id: Good, on: boolean) {
     const y = t().shop, kind = kindOf(id), off = () => { const { [kind as Extra]: _, ...rest } = p.look; return kind in EXTRAS ? rest : { ...p.look, hat: 'none' as const }; };
@@ -117,7 +119,7 @@ export class Wardrobe {
   }
   private short(p: Player, id: Good) {
     const y = t().shop, wanted = p.wish === id;
-    return [savings(id, p.tokens), h('p', { class: 'note' }, fill(y.more, { n: number(GOODS[id] - p.tokens) })), h('button', { type: 'button', 'aria-pressed': wanted, onclick: () => this.act.wish(wanted ? null : id) }, wanted ? y.wanted : y.want)];
+    return [savings(id, p.tokens), h('button', { type: 'button', 'aria-pressed': wanted, onclick: () => this.act.wish(wanted ? null : id) }, wanted ? y.wanted : y.want)];
   }
 
   /* ---------- Pictures ---------- */
@@ -133,7 +135,7 @@ export class Wardrobe {
     return this.picture(`${where}${id}${kind === 'tag' ? p.name : ''}`, look, (c) => {
       if (kind === 'paint') this.studio.gun(c, 'raygun', look.paint!, true); else if (kind === 'tag') this.sign(c, p.name, look.tag);
       // Whoever has been walking leaves something behind.
-      else if (isAct(kind)) for (let i = kind === 'trail' ? 24 : 0; i >= 0; i--) this.studio.demo(c, rehearse(kind, look, 'pistol', BEST[kind] - i / 30, 9), STAGE, BEST[kind] - i / 30, FAR[kind] * 0.72);
+      else if (isAct(kind)) for (let i = kind === 'trail' ? 24 : 0; i >= 0; i--) this.studio.demo(c, rehearse(kind, look, 'pistol', BEST[kind] - i / 30, 9), CLOSE[kind], BEST[kind] - i / 30);
       else this.studio.still(c, look, 'pistol');
     });
   }
@@ -145,8 +147,8 @@ export class Wardrobe {
   /** Called every frame while the menu is visible. */
   animate(time: number) {
     const p = this.player; if (!p || !this.portrait?.isConnected) return;
-    const look = this.trying ? withPart(p.look, this.trying) : p.look, kind = this.trying ? kindOf(this.trying) : this.tab === 'paint' && look.paint ? 'paint' : null, guns = kind === 'paint', weapon = guns ? WEAPON_IDS[Math.floor(time / EACH_WEAPON) % WEAPON_IDS.length]! : p.weapon;
-    if (kind && isAct(kind)) this.studio.demo(this.portrait, rehearse(kind, look, weapon, time), STAGE, time, FAR[kind]); else this.studio.bit(this.portrait, look, weapon, time, guns ? 'stock' : p.skin);
+    const shown = this.trying ?? this.latest, look = shown ? withPart(p.look, shown) : p.look, kind = shown ? kindOf(shown) : this.tab === 'paint' && look.paint ? 'paint' : null, guns = kind === 'paint', weapon = guns ? WEAPON_IDS[Math.floor(time / EACH_WEAPON) % WEAPON_IDS.length]! : p.weapon;
+    if (kind && isAct(kind)) this.studio.demo(this.portrait, rehearse(kind, look, weapon, time), STAGE[kind], time); else this.studio.bit(this.portrait, look, weapon, time, guns ? 'stock' : p.skin, guns);
     if ((look.tag || this.tab === 'tag') && !(kind && isAct(kind)) && this.studio.ready) { const c = this.portrait.getContext('2d')!, k = this.portrait.width / Math.max(1, this.portrait.clientWidth); c.save(); c.textBaseline = 'middle'; writeName(c, p.name, look.tag, this.portrait.width / 2, 24 * k, 18 * k); c.restore(); }
     if (!this.queue.length || !this.studio.ready) return;
     for (const end = performance.now() + PAINTING; this.queue.length && performance.now() < end;) { const [c, paint] = this.queue.shift()!; if (c.isConnected) { paint(c); this.painted.add(c); } }

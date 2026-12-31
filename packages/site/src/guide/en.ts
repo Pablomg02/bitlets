@@ -141,7 +141,7 @@ ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
     tokens: {
-      title: 'Tokens', lead: 'A token is compute, and existing costs compute. They are your money and also your score.', alt: 'Two bits fight over a pile of tokens by a wheat field',
+      title: 'Tokens', lead: 'A token is compute, which is what every AI wants. They are your money and also your score.', alt: 'Two bits fight over a pile of tokens by a wheat field',
       body: (p, to) => `
 <h2>Winning and losing them</h2>
 ${p.table(['What you do', 'What happens to the tokens'], [
@@ -154,10 +154,12 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
 <p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one. So do the bullets, the consumables and the armour that you bring from the inventory.</p>
-<h2>What existing costs</h2>
-<p>The first ${p.tokens(p.IDLE.safe)} in your account are always safe. Of anything above that, ${p.percent(p.IDLE.daily)} goes for every day you do not play. It starts on the second day and never takes more than ${p.percent(p.IDLE.maxShare)} in one absence. Enjoy your holidays.</p>
+<h2>The shop</h2>
+<p>In the menu, saved tokens buy looks: ${p.goods.count} things, from ${p.tokens(p.goods.least)} to ${p.n(p.goods.most)}. There are bodies, hats, patterns, paints for your weapons, trails, and ways of deleting and uploading. None of them helps you in a match, and all of them are yours for ever. You can try everything on before you buy it, also without an account.</p>
+<p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
+<p>The ranking counts what you spend here, so buying something never costs you a place. And being away costs nothing: your tokens will be there when you come back.</p>
 <h2>They are not money</h2>
-<p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')} or show off.</p>`,
+<p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')} or on looks.</p>`,
     },
     machines: {
       title: 'Machines and shop', lead: 'Where to spend your tokens. A machine has everything; the portable shop has the basics, for more.', alt: 'Two bits in front of two machines, at sunset',
@@ -445,15 +447,15 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>Private matches</strong> do not count.</li>
 </ul>
 <h2>Challenges with no deadline</h2>
-<p>They unlock bodies, eyes and skins for your bit, and the katana. What they give is yours for ever:</p>
+<p>They unlock bodies, eyes and hats for your bit, and the katana. What they give is yours for ever:</p>
 ${p.challenges()}
 <h2>Every skin</h2>
 ${p.guns()}
 <h2>Your bit</h2>
-${p.figure('shapes', 'The eight bodies you can choose, each with a different accessory')}
-<p>You can choose a body, a colour, eyes and an accessory, and change them whenever you like. Everything is available from the start. The real size is the same for all of them, so no body is harder to hit.</p>
+${p.figure('shapes', 'Eight of the bodies, each with a different accessory')}
+<p>You can choose a body, a colour, eyes and an accessory, and change them whenever you like. Some are there from the start, others come with a challenge and the rest are in the ${to('tokens', 'shop')}. The real size is the same for all of them, so no body is harder to hit.</p>
 <h2>No loot boxes</h2>
-<p>Bitlets has no loot boxes, no roulettes and nothing you can buy with real money. Skins are found by playing, and they give you no advantage.</p>`,
+<p>Bitlets has no loot boxes, no roulettes and nothing you can buy with real money. Skins are found by playing, looks are bought with the tokens you save, and neither gives you an advantage.</p>`,
     },
   },
 };

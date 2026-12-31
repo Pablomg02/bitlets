@@ -102,14 +102,17 @@ export class Mesher {
   }
   /** Cuts every triangle along some planes, all facing the same way and so far from the middle, so that a pattern has clean edges. */
   slice([nx, ny, nz]: Point, at: readonly number[]): this {
+    const far = [0, 0, 0], corner = [[0, 0, 0], [0, 0, 0], [0, 0, 0]] as [number, number, number][];
     for (const d of at) for (let t = 0, n = this.count; t < n; t++) {
-      const i = t * 9, v = [0, 3, 6].map((q) => { const x = this.points[i + q]!, y = this.points[i + q + 1]!, z = this.points[i + q + 2]!; return { x, y, z, s: x * nx + y * ny + z * nz - d }; });
-      if (v.every((a) => a.s >= -1e-6) || v.every((a) => a.s <= 1e-6)) continue;
+      const i = t * 9, p = this.points; let above = 0, below = 0;
+      for (let q = 0; q < 3; q++) { const o = i + q * 3, s = p[o]! * nx + p[o + 1]! * ny + p[o + 2]! * nz - d; far[q] = s; if (s > 1e-6) above++; else if (s < -1e-6) below++; }
+      if (!above || !below) continue;
       // The corner that is alone on its side goes first.
-      while (v[1]!.s > 0 === v[0]!.s > 0 || v[2]!.s > 0 === v[0]!.s > 0) v.push(v.shift()!);
-      const [a, b, c] = v as [typeof v[0], typeof v[0], typeof v[0]] as { x: number; y: number; z: number; s: number }[], cut = (to: { x: number; y: number; z: number; s: number }) => { const k = a!.s / (a!.s - to.s); return [a!.x + (to.x - a!.x) * k, a!.y + (to.y - a!.y) * k, a!.z + (to.z - a!.z) * k] as const; }, of = (q: { x: number; y: number; z: number }) => [q.x, q.y, q.z] as const, ab = cut(b!), ac = cut(c!);
-      const first = this.grow(2), put = (q: number, corners: readonly (readonly [number, number, number])[]) => { corners.forEach((p, e) => this.points.set(p, q * 9 + e * 3)); if (q !== t) this.colors.copyWithin(q * 3, t * 3, t * 3 + 3); };
-      put(first, [ab, of(b!), of(c!)]); put(first + 1, [ab, of(c!), ac]); put(t, [of(a!), ab, ac]);
+      const up = (q: number) => far[q]! > 0, first = up(1) === up(2) ? 0 : up(0) === up(2) ? 1 : 2;
+      for (let q = 0; q < 3; q++) { const o = i + ((first + q) % 3) * 3; corner[q]![0] = p[o]!; corner[q]![1] = p[o + 1]!; corner[q]![2] = p[o + 2]!; }
+      const a = corner[0]!, b = corner[1]!, c = corner[2]!, s = far[first]!, cut = (to: Point, r: number): Point => { const k = s / (s - r); return [a[0] + (to[0] - a[0]) * k, a[1] + (to[1] - a[1]) * k, a[2] + (to[2] - a[2]) * k]; }, ab = cut(b, far[(first + 1) % 3]!), ac = cut(c, far[(first + 2) % 3]!);
+      const more = this.grow(2), put = (q: number, x: Point, y: Point, z: Point) => { this.points.set(x, q * 9); this.points.set(y, q * 9 + 3); this.points.set(z, q * 9 + 6); }; put(more, ab, b, c); put(more + 1, ab, c, ac); put(t, a, ab, ac);
+      this.colors.copyWithin(more * 3, t * 3, t * 3 + 3); this.colors.copyWithin(more * 3 + 3, t * 3, t * 3 + 3);
     }
     return this;
   }

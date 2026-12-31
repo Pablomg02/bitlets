@@ -43,10 +43,10 @@ export function soldBody(m: Mesher, s: Shape) {
 
 /** Patterns, in darker tones of the colour of the bit. They end where the body does. */
 export function pattern(m: Mesher, k: ExtraId<'finish'>) {
-  if (k === 'bars') m.slice([0, 1, 0], every(-1.25, 1.25, 0.17)).tint((_x, y) => band(y, -1.25, 0.17) % 2 === 0, '#a59fc4');
+  if (k === 'bars') m.slice([0, 1, 0], every(-1.25, 1.25, 0.2)).tint((_x, y) => band(y, -1.25, 0.2) % 2 === 0, '#a59fc4');
   // Nearly full, with a mark for each quarter.
   if (k === 'progress') { const top = 0.42; m.slice([0, 1, 0], [top, ...every(-0.75, 0.3, 0.35).flatMap((y) => [y, y + 0.05])]).tint((_x, y) => y > top, '#7a7599').tint((_x, y) => y < top - 0.05 && every(-0.75, 0.3, 0.35).some((q) => y > q && y < q + 0.05), '#a59fc4'); }
-  if (k === 'checker') { const d = 0.4, at = every(-1.4, 1.4, d); m.slice([1, 0, 0], at).slice([0, 1, 0], at).slice([0, 0, 1], at).tint((x, y, z) => (band(x, -1.4, d) + band(y, -1.4, d) + band(z, -1.4, d)) % 2 === 0, '#4a4568'); }
+  if (k === 'checker') { const d = 0.46, at = every(-1.4, 1.4, d); m.slice([1, 0, 0], at).slice([0, 1, 0], at).slice([0, 0, 1], at).tint((x, y, z) => (band(x, -1.4, d) + band(y, -1.4, d) + band(z, -1.4, d)) % 2 === 0, '#4a4568'); }
   if (k === 'corrupt') {
     // Some slices have moved, and have lost part of their colour.
     const cuts = [-0.62, -0.4, -0.1, 0.02, 0.3, 0.52], moved: Record<number, [number, string]> = { 1: [0.1, '#8fe6ff'], 3: [-0.12, '#ff9ade'], 5: [0.08, '#a59fc4'] }, slab = (y: number) => cuts.filter((c) => y > c).length; m.slice([0, 1, 0], cuts);
@@ -111,8 +111,8 @@ export function decorate(m: Mesher, k: ExtraId<'paint'>) {
   const all = () => true;
   if (k === 'hazard') { const n: Point = [0, 0.7071, 0.7071], d = 0.2, from = -1.4; m.slice(n, every(from, 2.4, d)).tint((_x, y, z) => band((y + z) * 0.7071, from, d) % 2 === 0, '#40396c', '#ffcc33'); }
   if (k === 'rgb') m.slice([0, 0, 1], every(-0.9, 2.6, 0.16)).tint(all, (_x, _y, z) => hue(band(z, -0.9, 0.16) * 0.075), WHITE);
-  if (k === 'cardboard') m.slice([0, 0, 1], every(-0.9, 2.6, 0.12)).tint((_x, _y, z) => band(z, -0.9, 0.12) % 3 === 0, '#cdbfae');
-  if (k === 'blueprint') m.slice([0, 0, 1], every(-0.9, 2.6, 0.25).flatMap((z) => [z, z + 0.04])).tint((_x, _y, z) => (((z + 0.9) % 0.25) + 0.25) % 0.25 < 0.04, '#86a6ff');
+  if (k === 'cardboard') m.slice([0, 0, 1], every(-0.9, 2.6, 0.16)).tint((_x, _y, z) => band(z, -0.9, 0.16) % 2 === 0, '#cdbfae');
+  if (k === 'blueprint') m.slice([0, 0, 1], every(-0.9, 2.6, 0.36).flatMap((z) => [z, z + 0.05])).tint((_x, _y, z) => (((z + 0.9) % 0.36) + 0.36) % 0.36 < 0.05, '#86a6ff');
 }
 
 /* ---------- What is left behind, and what comes when deleting and uploading. In units of the island ---------- */

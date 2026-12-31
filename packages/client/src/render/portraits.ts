@@ -19,8 +19,9 @@ export class Portraits {
     this.scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.6), this.weapon); this.weapon.visible = false;
   }
 
-  bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock') {
-    const a = Math.PI / 2 + Math.sin(t * 0.7) * 0.5;
+  bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false) {
+    // From the side, a weapon is seen whole.
+    const a = (side ? 0.8 : Math.PI / 2) + Math.sin(t * 0.7) * (side ? 0.25 : 0.5);
     this.actors.visible = true; this.weapon.visible = false;
     this.actors.draw({ ...emptyScene(), bits: [{ id: 1, name: '', bot: false, look, x: 0, y: 0, a, vx: 0, vy: 0, hp: 100, tokens: 0, weapon, skin, phase: 0, recoil: 0, squash: 1 + Math.sin(t * 2.4) * 0.015, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' }] }, t);
     this.camera.position.set(0, 112, 158); this.camera.lookAt(0, 27, 0); this.shoot(canvas);
@@ -35,11 +36,12 @@ export class Portraits {
     this.camera.position.set(0, 60, 330); this.camera.lookAt(0, 0, 0); this.shoot(canvas);
   }
 
-  /** A piece of a match on a small patch of grass, seen from the side. `at` is its middle, and `far` how far away it is seen from: 1 fits a fight. */
-  demo(canvas: HTMLCanvasElement, state: SceneState, at: { x: number; y: number }, t: number, far = 1) {
+  /** A piece of a match on a small patch of grass, seen from the side. `at` is its middle, `up` how high that is and `far` from how far away it is seen: 1 fits a fight. */
+  demo(canvas: HTMLCanvasElement, state: SceneState, at: { x: number; y: number; up?: number; far?: number }, t: number) {
+    const { up = 14, far = 1 } = at;
     const { root, scene, actors } = (this.set ??= this.build()); root.position.set(-at.x, 0, -at.y);
     actors.draw({ ...state, machines: [], vehicles: [] }, t);
-    this.camera.position.set(0, 14 + 248 * far, 490 * far); this.camera.lookAt(0, 14 + 26 * (1 - far), 0); this.shoot(canvas, scene);
+    this.camera.position.set(0, up + 248 * far, 490 * far); this.camera.lookAt(0, up, 0); this.shoot(canvas, scene);
   }
   private build() {
     const scene = new THREE.Scene(), root = new THREE.Group(), sun = new THREE.DirectionalLight('#ffe6c0', 0.62), m = new Mesher(false, 3), W = 1300, D = 1100, N = 9, [a, b] = GROUND.forest;
@@ -48,7 +50,8 @@ export class Portraits {
     const ground = new THREE.Mesh(m.faceUp().build(), matte()); ground.receiveShadow = true;
     // The actors stand where the match says, and everything moves so that its middle is here.
     scene.add(ground, sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.74), root); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    return { scene, root, actors: new Actors(root) };
+    // Here nothing is lost by preparing at once what flies: bullets, sparks and pieces do not show until then.
+    const actors = new Actors(root); while (actors.rehearse()); return { scene, root, actors };
   }
   private set: ReturnType<Portraits['build']> | null = null;
 

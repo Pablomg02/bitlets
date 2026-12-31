@@ -4,9 +4,10 @@ import { WIPE_SECONDS, emptyScene, type BitView, type SceneState } from './scene
 
 export type Act = 'trail' | 'wipe' | 'lift';
 export const isAct = (kind: string): kind is Act => kind === 'trail' || kind === 'wipe' || kind === 'lift';
-export const STAGE = { x: 0, y: 0 } as const;
-/** How far each one is seen from. */
-export const FAR: Record<Act, number> = { trail: 0.62, wipe: 0.62, lift: 0.8 };
+/** Where the mirror looks, how high and from how far, and the same for the small pictures, which only have to show what it is. */
+export interface Shot { x: number; y: number; up: number; far: number }
+export const STAGE: Record<Act, Shot> = { trail: { x: 0, y: 0, up: 14, far: 0.62 }, wipe: { x: 0, y: 0, up: 18, far: 0.66 }, lift: { x: 0, y: 0, up: 52, far: 0.8 } };
+export const CLOSE: Record<Act, Shot> = { trail: { x: 17, y: -24, up: 8, far: 0.42 }, wipe: { x: 50, y: 14, up: 22, far: 0.34 }, lift: { x: 0, y: 0, up: 72, far: 0.64 } };
 
 /** Seconds that each one takes until it starts again: the shot, and all that it takes to upload. */
 const SHOT = 0.8, WIPE = 2.7, LIFT = 4.2;
@@ -25,4 +26,4 @@ export function rehearse(act: Act, look: Look, weapon: WeaponId, t: number, id =
   };
 }
 /** The best moment of each one, for a picture that does not move. */
-export const BEST: Record<Act, number> = { trail: 3.1, wipe: SHOT + WIPE_SECONDS * 0.42, lift: 2.6 };
+export const BEST: Record<Act, number> = { trail: (Math.PI * 1.75) / 2.6, wipe: SHOT + WIPE_SECONDS * 0.42, lift: 2.6 };
