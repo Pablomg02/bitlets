@@ -1,6 +1,6 @@
 import {
-  ATTACKS, BITE_WARNING, MEGA, SLAM_RADIUS, ARMOR_IDS, unpackArmor,
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
+  ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, girthOf, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MegaRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -25,8 +25,8 @@ const CLOSE_CALL = 50;
 const CALM_DOWN = 0.8;
 const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7, fall: MEGA.landing, lane: MEGA.lane.warning + 0.35 };
 /** The same one has a time of its own when it comes from somebody else. */
-const lifeOf = (e: FxEvent) => (e.k === 'warn' && e.r !== SLAM_RADIUS ? (e.r < SLAM_RADIUS ? BITE_WARNING : MEGA.slam.warning) : e.k === 'fall' && !e.r ? 1.3 : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k]);
-const radiusOf = (b: BugView) => BUGS[b.type].radius * (b.half ? BUGS.worm.splits : 1);
+const lifeOf = (e: FxEvent) => (e.k === 'warn' ? e.left : e.k === 'fall' && !e.r ? 1.3 : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k]);
+const radiusOf = (b: BugView) => girthOf(b.type, b.hp) * (b.half ? BUGS.worm.splits : 1);
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: -1, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
 
@@ -146,14 +146,15 @@ export class Match {
   /** Whose team it is in: that of its boss, or its own. Our friends are in ours, and so are their allies. Nobody says who the friends of others are. */
   private side(row: BitRow): number { const boss = row[10] >= 0 ? row[10] : row[0]; return this.mates.has(boss) ? this.id : boss; }
   /** Where a ray ends, and who it is on. */
-  private reach(b: { id: number; x: number; y: number; a: number }, range: number): { length: number; on: number | null } {
+  private reach(b: { id: number; x: number; y: number; a: number }, range: number, bug = false): { length: number; on: number | null } {
     let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);
     // It goes through the team of whoever shoots, except a person who aims at their own boss.
     const turnsOn = (o: BitView) => this.bits.latest(b.id)?.[10] === o.id && !rider?.bot && !(rider?.ride && rider.ride === o.ride);
     const look = (o: { id: number; x: number; y: number }, r: number) => { const dx = o.x - b.x, dy = o.y - b.y, along = dx * ca + dy * sa; if (along > 0 && along - r * 0.5 < length && Math.abs(dy * ca - dx * sa) < r + 4) { length = Math.max(MUZZLE, along - r * 0.5); on = o.id; } };
     for (const o of this.scene.bits) if (o.id !== b.id && (!this.sameTeam(b.id, o.id) || turnsOn(o))) look(o, BIT_RADIUS);
     // Whose helper it is, is only known when it is ours.
-    for (const o of this.scene.bugs) if (!o.helper || ours !== (o.helper === 'ours')) look(o, radiusOf(o));
+    // Bugs do not hurt each other.
+    for (const o of this.scene.bugs) if (bug ? o.helper : !o.helper || ours !== (o.helper === 'ours')) look(o, radiusOf(o));
     return { length, on };
   }
 
@@ -168,7 +169,7 @@ export class Match {
         const last = fx.at(-1); if (!(last?.e.k === 'flash' && last.e.o === e.o && !last.age)) fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
       case 'hurt': {
         // A ray hurts ten times a second, and so do the fast weapons: between two hits it always looks like itself for a moment.
-        const a = this.anim(e.v), ray = this.anim(e.o).burning > 0; if (a.flash < (ray ? -0.12 : -0.015)) a.flash = FLASH; if (!ray || a.flash === FLASH) a.squash = 0.8;
+        const a = this.anim(e.v), ray = e.o < 0 ? this.scene.bugs.some((b) => b.ray) : this.anim(e.o).burning > 0; if (a.flash < (ray ? -0.12 : -0.015)) a.flash = FLASH; if (!ray || a.flash === FLASH) a.squash = 0.8;
         if (e.v === this.id) this.shake = Math.min(10, this.shake + e.n * 0.15);
         if (e.v === this.id || e.o === this.id) this.count(e, ray);
         return;
@@ -254,8 +255,9 @@ export class Match {
   private addLines(dt: number) {
     const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(), all = [...this.scene.bits, ...this.scene.bugs]; let near = Infinity, threat: BitView | BugView | null = null;
     // Whoever goes out of sight does not come back with the ray that they had.
-    const seen = new Set(this.scene.bits.map((b) => b.id)); for (const [id, a] of this.anims) if (!seen.has(id)) a.burning = 0;
+    const seen = new Set([...this.scene.bits, ...this.scene.bugs].map((b) => b.id)); for (const [id, a] of this.anims) if (!seen.has(id)) a.burning = 0;
     for (const b of this.scene.bits) if (b.ray) b.ray.length = this.reach(b, WEAPONS[b.weapon].range).length;
+    for (const b of this.scene.bugs) if (b.ray) b.ray.length = this.reach(b, WEAPONS[b.gun!.id].range, true).length;
     for (const b of all) {
       if (!b.line) continue;
       const { range } = WEAPONS['gun' in b ? b.gun!.id : (b as BitView).weapon]; b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || ('ally' in b && b.ally)) continue;
@@ -273,7 +275,7 @@ export class Match {
     this.scene.bugs = []; const friends = new Set(this.scene.bits.filter((b) => b.ally || b.id === this.id).map((b) => b.id));
     this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
       const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
-      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, skin: WEAPON_SKINS[b[10]]!, drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
+      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' || type === 'ransomware' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, skin: WEAPON_SKINS[b[10]]!, drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null, ray: n.burning > 0 ? { length: 0, heat: n.heat } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
     });
     if (this.anims.size > 400) { const alive = new Set([...this.scene.bugs, ...this.scene.bits].map((e) => e.id)); for (const id of this.anims.keys()) if (!alive.has(id)) this.anims.delete(id); }
   }

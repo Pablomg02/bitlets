@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
 import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
 import { Trails, type Piece } from './trails.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
+import { bigArm, bigFoot, firewallFire, gooColor, gooEyes, gooModel, ransomwareEyes, ransomwareModel, shackleModel, stageOf, tankModel } from './big.ts';
 import { MONOLITH_SIZE, monolithArm, monolithFace, monolithFoot, monolithModel, poseOf } from './monolith.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
 import { FLASH, type BitView, type BugView, type Line, type SceneState } from './scene.ts';
@@ -26,6 +27,8 @@ export class Actors {
   /** Smoke in which nothing can be seen, and the one with somebody in sight. */
   private thick = matte({ transparent: true, opacity: 0.97 }); private thin = matte({ transparent: true, opacity: 0.3, depthWrite: false });
   private lit = new THREE.MeshBasicMaterial({ vertexColors: true });
+  /** The big ones that carry a weapon glow at night as bits do, in their own colour. */
+  private skins = { ransomware: matte({ emissive: '#e85a68' }), overflow: matte({ emissive: '#ffffff' }) };
   private bits: BitParts[] = [];
   private pools = new Map<string, { list: THREE.Mesh<THREE.BufferGeometry, any>[]; used: number }>();
   private debris: THREE.InstancedMesh; private shots: THREE.InstancedMesh; private bullets: THREE.InstancedMesh; private darts: THREE.InstancedMesh; private tokens: THREE.InstancedMesh; private arrows: THREE.InstancedMesh;
@@ -171,14 +174,14 @@ export class Actors {
     if (kind === 'blocks') for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU - Math.PI / 2, on = b.upload * 12 - i, up = Math.max(0, Math.min(1, on * 3)), s = on > 0 ? 11 : 5; this.put(this.shots, b.x + Math.cos(a) * 46, 4 + Math.sin(up * Math.PI) * 16 + (on > 0 ? 5 : 0), b.y + Math.sin(a) * 46, s, on > 0 ? 18 : 5, s, on > 0 ? '#ffcf4a' : '#fff6e0', 0, -a); }
   }
 
-  private line(b: { x: number; y: number; a: number }, { length, hot }: Line, mine = false) {
-    const from = 40, len = Math.max(1, length - from), at = from + len / 2, w = hot ? 3.4 : 1.8, m = this.flat(primitive('box'), b.x + Math.cos(b.a) * at, 21, b.y + Math.sin(b.a) * at, 1, hot ? '#ff2f3f' : '#ff6a5a', hot ? 0.95 : mine ? 0.4 : 0.6);
+  private line(b: { x: number; y: number; a: number }, { length, hot }: Line, mine = false, from = 40) {
+    const len = Math.max(1, length - from), at = from + len / 2, w = hot ? 3.4 : 1.8, m = this.flat(primitive('box'), b.x + Math.cos(b.a) * at, 21, b.y + Math.sin(b.a) * at, 1, hot ? '#ff2f3f' : '#ff6a5a', hot ? 0.95 : mine ? 0.4 : 0.6);
     m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - b.a;
   }
 
   /** It gets thicker and whiter as it heats up. */
-  private ray(b: { x: number; y: number; a: number }, { length, heat }: { length: number; heat: number }, t: number) {
-    const from = 38, len = Math.max(1, length - from), at = from + len / 2, w = 5 + heat * 9 + Math.sin(t * 70) * 1.2, x = b.x + Math.cos(b.a) * at, y = b.y + Math.sin(b.a) * at;
+  private ray(b: { x: number; y: number; a: number }, { length, heat }: { length: number; heat: number }, t: number, from = 38) {
+    const len = Math.max(1, length - from), at = from + len / 2, w = 5 + heat * 9 + Math.sin(t * 70) * 1.2, x = b.x + Math.cos(b.a) * at, y = b.y + Math.sin(b.a) * at;
     for (const [k, color, o] of [[1, '#e03aa8', 0.55], [0.42, heat > 0.6 ? '#ffffff' : '#ffc4ea', 0.95]] as const) { const m = this.flat(primitive('box'), x, 21, y, 1, color, o); m.scale.set(w * k, w * k, len); m.rotation.y = Math.PI / 2 - b.a; }
     this.flat(this.disc, b.x + Math.cos(b.a) * length, 21, b.y + Math.sin(b.a) * length, 8 + heat * 12, '#ffd9f1', 0.8);
   }
@@ -186,12 +189,13 @@ export class Actors {
   /* ---------- Bugs ---------- */
   private bug(b: BugView, t: number) {
     if (b.type === 'monolith') { this.monolith(b, t); return; }
+    if (b.type === 'ransomware' || b.type === 'overflow') { this.big(b, t); return; }
     const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, b.speed / 90), pace = Math.min(1, b.speed / 90), winding = b.windup > 0, size = BUGS[b.type].radius;
     const place = (m: Part, g: THREE.BufferGeometry, scale: number, y: number, pitch: number) => { m.geometry = g; m.material = b.flash > 0 ? this.hurt[Math.min(2, Math.floor((b.flash / FLASH) * 3))]! : this.matte; m.position.set(b.x, y, b.y); m.rotation.order = 'YXZ'; m.rotation.set(pitch, Math.PI / 2 - b.a, 0); m.scale.setScalar(scale); return m; };
     const body = this.solid('bug'), g = bugModel(b.type, b.id);
     if (b.type === 'leak') { const s = size * 1.15, w = 1 - hop * 0.12 + (winding ? 0.15 : 0); place(body, g, s, hop * 7, 0).scale.set(s * w, s * (0.95 + hop * 0.3 - (winding ? 0.3 : 0)) * b.squash, s * w); }
     if (b.type === 'daemon') { const s = size * 0.92, y = 9 + hop * 5; place(body, g, s, y, winding ? 0.22 : Math.sin(b.phase * 2) * 0.07 * pace); for (const i of [0, 1] as const) place(this.solid('bug'), legsModel(i), s, y + 0.19 * size, Math.sin(b.phase * 2 + i * Math.PI) * 0.42 * pace); }
-    if (b.type === 'firewall') { const s = size * 1.12; place(body, g, s, hop * 4, 0); place(this.solid('bug'), armsModel(), s, size * 1.35 + hop * 4, winding ? -2.1 * Math.min(1, (0.9 - b.windup) * 2.2) : Math.sin(b.phase) * 0.25); }
+    if (b.type === 'firewall') { const s = size * 1.12; place(body, g, s, hop * 4, 0); place(this.solid('bug'), armsModel(), s, size * 1.35 + hop * 4, winding ? -2.1 * Math.min(1, (0.9 - b.windup) * 2.2) : Math.sin(b.phase) * 0.25); place(this.solid('screen', this.lit, false), firewallFire(), s, hop * 4, 0).material = this.lit; }
     if (b.helper) { this.flat(this.ringShape, b.x, 4, b.y, 26, b.helper === 'ours' ? '#7ef0b0' : '#ff8f7a', 0.9); const s = size * 1.1, hat = place(this.solid('bug'), hatModel('headband'), s, size * 0.92 + hop * 7, 0); hat.scale.set(s * 1.02, s, s * 1.02); }
     if (b.type === 'trojan') { const s = size * 1.1, w = 1 - hop * 0.1; place(body, trojanModel(b.id, !!b.gun?.drawn), s, hop * 5, 0).scale.set(s * w, s * (0.96 + hop * 0.2) * b.squash, s * w); }
     if (b.type === 'sniffer') place(body, g, size * 0.98, hop * 5, b.gun?.drawn ? 0 : 0.12 + Math.sin(b.phase * 1.5) * 0.06);
@@ -218,6 +222,29 @@ export class Actors {
       if (b.line) this.line(b, b.line);
     }
     if (b.type === 'goose') place(body, g, size * 1.05, hop * 8, winding ? 0.4 : b.chasing ? 0.12 : 0).rotation.z = Math.sin(b.phase) * 0.12 * pace;
+  }
+
+  /** The big ones that carry a weapon, in both hands and in front of them. */
+  private big(b: BugView, t: number) {
+    const size = BUGS[b.type].radius, r = girthOf(b.type, b.hp), ca = Math.cos(b.a), sa = Math.sin(b.a), skin = b.flash > 0 ? this.hurt[Math.min(2, Math.floor((b.flash / FLASH) * 3))]! : this.skins[b.type as 'ransomware' | 'overflow'], step = Math.sin(b.phase * 1.8) * Math.min(1, b.speed / 40), { gun } = b, drawn = !!gun?.drawn;
+    /** `side` goes to its right and `ahead` to its front, both with its size. */
+    const place = (m: Part, g: THREE.BufferGeometry, s: number, side: number, y: number, ahead: number, pitch = 0, roll = 0, material: THREE.Material = skin) => { m.geometry = g; m.material = material; m.position.set(b.x + ca * ahead - sa * side, y, b.y + sa * ahead + ca * side); m.rotation.order = 'YXZ'; m.rotation.set(pitch, Math.PI / 2 - b.a, roll); m.scale.setScalar(s); return m; };
+    const lit = () => this.solid('screen', this.lit, false), back = (gun?.recoil ?? 0) * 7, breath = Math.sin(t * 2.2 + b.id) * 0.02;
+    this.skins.ransomware.emissiveIntensity = this.skins.overflow.emissiveIntensity = (this.glow - 0.05) * 0.8; if (b.type === 'overflow') this.skins.overflow.emissive.set(gooColor(stageOf(b.hp)));
+    if (b.type === 'ransomware') {
+      const winding = b.windup > 0, k = winding ? Math.min(1, (0.8 - b.windup) * 4) : 0, y = size * (0.14 + Math.abs(step) * 0.05), lean = winding ? -0.12 * k : b.speed > 150 ? 0.24 : 0;
+      place(this.solid('bug'), ransomwareModel(), size, 0, y, 0, lean, step * 0.05); place(lit(), ransomwareEyes(b.chasing), size, 0, y, 0, lean, step * 0.05, this.lit);
+      place(this.solid('bug'), shackleModel(), size, 0, y + size * (1.5 + 0.42 * k), 0, lean, (winding ? 0.36 * k : 0) + step * 0.05);
+      for (const s of [-1, 1]) { place(this.solid('bug'), bigFoot('red'), size, s * size * 0.46, Math.max(0, s * step) * size * 0.16, s * step * size * 0.16); place(this.solid('bug'), bigArm('red'), size, s * size * 0.95, y + size * 0.86, winding ? 0 : drawn ? size * 0.18 - back : 0, winding ? -1.9 * k : drawn ? 0.12 : 1.1, 0).rotation.y += s * (winding || !drawn ? 0 : -0.55); }
+      if (gun) place(this.solid('bug'), weaponModel(gun.id, gun.skin, false), 38, 0, drawn ? size * 0.72 : size * 1.3, drawn ? size * 0.72 - back : -size * 0.62, drawn ? 0.2 - gun.recoil * 0.1 : -2.0, 0, this.matte);
+    } else {
+      // The tank stays as it was, and what is inside gets bigger, faster and redder.
+      const stage = stageOf(b.hp), pulse = b.line || b.windup > 0 ? Math.sin(t * 38) * 0.03 : breath * (1 + stage), wide = r * (1.02 + pulse + (1 - b.squash) * 0.3), y = Math.abs(step) * 3, up = r * (1 - pulse + (b.windup > 0 ? -0.16 : 0));
+      this.flat(this.disc, b.x, 2.5, b.y, r * (1.32 + breath), gooColor(stage), 0.45);
+      place(this.solid('bug'), tankModel(), size * 1.02, 0, y, 0, 0, step * 0.04, b.flash > 0 ? skin : this.matte); const goo = place(this.solid('bug'), gooModel(stage), r, 0, y, 0, 0, step * 0.06); goo.scale.set(wide, up, wide); const eyes = place(lit(), gooEyes(stage), r, 0, y, 0, 0, step * 0.06, this.lit); eyes.scale.set(wide, up, wide);
+      if (gun) place(this.solid('bug'), weaponModel(gun.id, gun.skin, false), 36, 0, drawn ? r * 0.92 : r * 1.5, drawn ? r * 0.66 - back : -r * 0.5, drawn ? Math.asin(Math.min(0.6, (r * 0.92 - 21) / 66)) : -2.0, 0, this.matte);
+    }
+    if (b.line) this.line(b, b.line, false, r + 22); if (b.ray) this.ray(b, b.ray, t, r * 0.66 + 58);
   }
 
   /** The Monolith, so far above the ground. */
