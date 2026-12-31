@@ -12,11 +12,13 @@ import { COOKIE, addressOf, deviceOf, json, readBody, sameOrigin, sessionOf } fr
 const MINUTE = 60_000;
 /** Slow hashes one address may have waiting or running. Enough for a household, too few to fill the queue or to keep everyone else waiting. */
 const HASHES_PER_ADDRESS = 4;
+/** From one address. There is no limit for a whole day, because addresses are forgotten after an hour. */
+export const SUGGESTIONS_PER_HOUR = 5;
 const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
-  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now);
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now);
 
   /** Without `seconds` it has no end date, and browsers forget it when they close. */
   const cookie = (req: IncomingMessage, token: string, seconds: number | null) => {
@@ -36,7 +38,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy), session = accounts.session(sessionOf(req)), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
@@ -91,6 +93,15 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
         if (!opened.ok(address)) return refused(res, 'slow_down');
         const room = rooms.open(true, address, BOT_CHOICES.find((c) => c === body.bots)); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
+      }
+      case 'POST /api/suggestions': {
+        if (!config.suggestions) return json(res, 403, { error: 'suggestions_closed' });
+        // `as` is the name that the form showed. It goes with that account or it does not go: they may have signed out, or changed accounts in another tab, and they count on being thanked.
+        const from = body.as === undefined ? null : accounts.session(sessionOf(req)); if (body.as !== undefined && !from) return refused(res, 'signed_out');
+        if (from && accounts.nameOf(from.account) !== body.as) return json(res, 409, { error: 'other_account' });
+        if (!suggested.ok(address)) return json(res, 429, { error: 'sent_many' });
+        const no = accounts.suggestions.add(from?.account ?? null, body.text); if (!no) return json(res, 200, {});
+        suggested.undo(address); return json(res, no === 'sent_many' ? 429 : no === 'suggestions_full' ? 503 : 400, { error: no });
       }
     }
 

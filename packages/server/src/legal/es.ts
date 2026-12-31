@@ -23,6 +23,7 @@ ${rows([
     ['Tu cuenta', `Nombre, contraseña, código de recuperación, aspecto, tokens, armas, habilidades, estadísticas y colección, y cuándo la creaste y la usaste por última vez. Para que sigas donde lo dejaste. Hasta que la borres o pases <b>${f.inactive}</b> sin usarla, un mes más si el servidor ha estado parado.${f.shortened ? ' Si te dijimos más tiempo la última vez que la usaste, vale ese.' : ''}`],
     ['Tus sesiones', 'Navegador y sistema, como Firefox en Linux, y cuándo entraste y la usaste por última vez. Para que veas si alguna no es tuya. Hasta que la cierres o pases <b>3 días</b> sin usarla. Si pediste mantenerla abierta, <b>60 días</b>.'],
     ['Seguridad', 'Con la verificación en dos pasos, la clave de tu aplicación, cifrada, y tus códigos de reserva, hasta que la desactives. Tu código de recuperación anterior, <b>7 días</b>. Tu nombre anterior, <b>30 días</b> desde que sabes que cambió. Los avisos de seguridad, hasta que los cierres.'],
+    f.suggestions ? ['Tus sugerencias', 'Lo que escribes y cuándo, para mejorar el juego. Si la envías con la sesión iniciada, con tu cuenta, para poder agradecértelo. Solo la lee quien lleva el servidor, que puede contar la idea, sin tu nombre, a quienes hacen el juego. <b>1 año</b>, o hasta que borres tu cuenta.'] : null,
     ['Tu dirección IP', 'Para frenar a quien prueba contraseñas o satura el servidor. Solo en memoria, mientras juegas y <b>una hora</b> más como mucho.'],
     ['Las partidas', 'En la memoria mientras duran; nadie las graba. Lo que subas sin cuenta te espera <b>15 minutos</b>, sin tu nombre, por si creas una.'],
     ['Contadores', `Totales de cada día sin nombres, para equilibrar el juego: por dónde va la gente, qué armas se usan y cuántas personas las usan. Si un día juega una sola persona, son los suyos. Se guardan <b>${f.telemetry}</b>. Para contarte una sola vez, tu cuenta queda apuntada en la memoria hasta que acaba el día.`],
@@ -31,7 +32,7 @@ ${rows([
   ])}
 ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda algo más, tiene que decírtelo quien lo lleva.</p>' : ''}
 <h2>Por qué nos lo permite la ley</h2>
-<p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). ${f.contact ? 'Lo que nos escribas sobre tus datos, porque la ley obliga a contestarlo y a demostrarlo (6.1.c). ' : ''}Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, la clasificación, un juego equilibrado${f.contact ? ', no perder datos y contestar a los demás mensajes' : ' y no perder datos'}.</p>
+<p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). ${f.contact ? 'Lo que nos escribas sobre tus datos, porque la ley obliga a contestarlo y a demostrarlo (6.1.c). ' : ''}Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, la clasificación, un juego equilibrado${f.suggestions ? ', mejorarlo con tus sugerencias' : ''}${f.contact ? ', no perder datos y contestar a los demás mensajes' : ' y no perder datos'}.</p>
 <h2>Quién más los ve</h2>
 <p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, salvo que te ocultes. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
 <h2>Qué queda en tu navegador</h2>
@@ -64,7 +65,7 @@ ${list([
   ])}
 <h2>Tokens</h2>
 <p>Son puntos. No valen dinero: no los vendemos ni los venderemos, y tampoco puedes venderlos tú. Lo mismo pasa con las armas, las skins y las cuentas. Puedes perderlos jugando, y si guardas más de ${f.safeTokens}, los que pasan de ahí bajan un poco cada día que no juegas. Las reglas y los números pueden cambiar para que el juego esté equilibrado.</p>
-<h2>Si alguien no cumple</h2>
+${f.suggestions ? '<h2>Sugerencias</h2>\n<p>Si nos mandas una idea, dejas que la usen este servidor y quienes hacen Bitlets, gratis y sin volver a preguntarte. No prometemos hacerla, ni ninguna recompensa. No mandes nada que sea de otra persona.</p>\n' : ''}<h2>Si alguien no cumple</h2>
 <p>Según lo grave que sea, ${operator(f)} puede cambiarle el nombre, borrarle la cuenta o cerrarle el paso. Si te pasa y crees que es un error, escribe${f.contact ? ` a ${f.contact}` : ''}: te dirá por qué y lo mirará otra vez.</p>
 <h2>Lo que no podemos prometer</h2>
 <p>Este servidor es gratis. Puede fallar, perder datos o cerrar. Si va a cerrar para siempre, intentaremos avisar antes para que descargues tus datos. Nada de esto te quita los derechos que te da la ley.</p>
