@@ -9,7 +9,7 @@ import { en } from './guide/en.ts';
 import { es } from './guide/es.ts';
 import { en as enLanding } from './landing/en.ts';
 import { es as esLanding } from './landing/es.ts';
-import { sections } from './landing/index.ts';
+import { PHONE, sections } from './landing/index.ts';
 import { sizeOf } from './pictures.ts';
 import { LANGUAGES, PLACE, REPOSITORY, folder, placeFrom, relative, type Language, type Place } from './site.ts';
 
@@ -75,11 +75,11 @@ function landing(l: Language, viewer: boolean, place: Place): Page {
   const { site, words } = TEXTS[l], path = folder(l), other = LANGUAGES.find((q) => q !== l)!, asset = (name: string) => relative(path, 'assets') + name, link = (to: string) => relative(path, to) + (viewer ? 'index.html' : '');
   const p = partsFor(l, words, (name) => asset(`guide/${name}.webp`), place), x = LANDINGS[l](p), guide = `<a href="${link(folder(l, 'guide'))}">${site.guide}</a>`, developers = `<a href="${link(folder(l, 'developers'))}">${site.developers}</a>`, source = `<a href="${attribute(place.code)}">${codeName(l, place)}</a>`, play = way(l, place);
   return { path, html: `${head(l, path, x.title, x.description, 'brand/share.jpg', (q) => folder(q), 'landing.css', place)}
-<link rel="preload" as="image" href="${asset('landing/d0.webp')}" media="(min-width:861px)"><link rel="preload" as="image" href="${asset('landing/m0.webp')}" media="(max-width:860px)"><script type="module" src="${asset('landing/page.js')}"></script></head><body>
+<link rel="preload" as="image" href="${asset('landing/d0.webp')}" media="(min-width:861px),(max-height:480px)"><link rel="preload" as="image" href="${asset('landing/m0.webp')}" media="${PHONE}"><script type="module" src="${asset('landing/page.js')}"></script></head><body>
 <a class="skip" href="#story">${site.skip}</a>
-<div id="back" aria-hidden="true" data-pictures="${asset('landing/')}" data-play="${attribute(x.play)}" data-pause="${attribute(x.pause)}"><canvas></canvas><picture><source media="(max-width:860px)" srcset="${asset('landing/m0.webp')}"><img class="on" src="${asset('landing/d0.webp')}" alt="" fetchpriority="high"></picture></div>
+<div id="back" aria-hidden="true" data-pictures="${asset('landing/')}" data-play="${attribute(x.play)}" data-pause="${attribute(x.pause)}"><canvas></canvas><picture><source media="${PHONE}" srcset="${asset('landing/m0.webp')}"><img class="on" src="${asset('landing/d0.webp')}" alt="" fetchpriority="high"></picture></div>
 <header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">${logo(asset(''))}</a>${guide}${developers.replace('<a ', '<a class="roomy" ')}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
-<main><section id="top"><div><h1>${logo(asset(''))}</h1><p>${x.line}</p>${play}${place.suggest ? `<a class="button light" href="${place.suggest}">${site.suggest}</a>` : ''}<small><span>${x.free}</span></small></div></section>
+<main><section id="top"><div><h1>${logo(asset(''))}</h1><div class="hello"><p>${x.line}</p>${play}${place.suggest ? `<a class="button light" href="${place.suggest}">${site.suggest}</a>` : ''}</div><small class="small"><span>${x.free}</span></small></div></section>
 ${sections(x, p, { source: attribute(place.code), docs: link(folder(l, 'developers')) })}</main>
 <footer><p class="brand">${logo(asset(''))}</p>${play}<nav aria-label="${site.guide}, ${site.developers}, ${codeName(l, place)}, ${PRIVACY[l].title}">${guide}${developers}${source}<a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a></nav><small>${credit(l, place)}</small></footer>
 <button id="motion" type="button" hidden><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg><svg class="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1l14 9-14 9z"/></svg></button>

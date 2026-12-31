@@ -27,10 +27,14 @@ function clearViews() {
 }
 
 interface Pose { x: number; y: number; up: number; tilt: number; dist: number; sx: number; sy: number; time: number; near: number; far: number }
+/** `W` and `H` choose the layout with the same limits as landing.css. The scene goes to the part of the screen that the text leaves free. */
 const pose = (s: Stop, W: number, H: number): Pose => {
-  const phone = W <= 860, tallness = clamp(H / W, 0.5, 2.2), side = s.text === 'left' ? 0.21 : s.text === 'right' ? -0.21 : 0, big = s.id === 'open';
-  const dist = s.dist * (big ? (phone ? 0.92 : 1) : phone ? (s.id === 'top' ? 1.12 : 1.4) : W / H < 1.35 ? 1.15 : 1);
-  return { x: s.x, y: s.y, up: s.up, tilt: s.tilt + (phone && s.id !== 'top' && !big ? 5 : 0), dist, sx: phone ? 0 : side, sy: phone ? (s.id === 'top' ? 0.17 : big ? -0.12 : -0.2) : s.down ?? 0.04, time: s.time, near: s.fog?.[0] ?? 1500, far: (s.fog?.[1] ?? 4600) * (big && phone ? 1.15 : 1) };
+  const phone = W <= 860 && H > 480, tablet = phone && W >= 600, low = !phone && (H <= 480 || H < 700), big = s.id === 'open', top = s.id === 'top', wide = s.text === 'wide';
+  const side = phone || top || (wide && !low) ? 0 : (s.text === 'right' ? -1 : 1) * (wide ? 0.17 : 0.21), shape = phone ? 1.4 : W / H < 1.35 ? 1.15 : 1;
+  // Where the middle of the scene goes, from the top. On short phones the plates take more of the screen, so it is higher; on tablets they take little.
+  const free = tablet ? 0.42 : (top ? 0.32 : 0.36) - clamp(2.1 - H / W, 0, 0.6) * 0.24;
+  const dist = s.dist * (phone ? (s.phone?.dist ?? shape) * (tablet ? 0.8 : 1) : big ? 1 : shape), back = Math.max(0, dist - s.dist * 1.4);
+  return { x: s.x + (phone ? s.phone?.x ?? 0 : 0), y: s.y, up: s.up, tilt: s.tilt + (phone && !top && !big ? 5 : 0), dist, sx: side, sy: phone ? free - 0.5 : low && wide && !top ? 0.08 : s.down ?? 0.04, time: s.time, near: (s.fog?.[0] ?? 1500) + back, far: ((s.fog?.[1] ?? 4600) + back) * (big && phone ? 1.15 : 1) };
 };
 export const smooth = (k: number) => k * k * (3 - 2 * k);
 /** Flies from one stop to the next: up and back in the middle, so you see the island go by. */
