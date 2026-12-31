@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, BOXES, Lens, MAX_HP, Rng, Sim, boxPlaces, getWorld, gunInside, isSold, zoneAt, type Bit, type NoticeCode } from '../src/index.ts';
+import { ABILITIES, BOXES, Lens, MAX_HP, Rng, Sim, boxPlaces, getWorld, gunInside, isSold, suppliesOut, zoneAt, type Bit, type NoticeCode } from '../src/index.ts';
 
 const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
 /** Somebody next to a box and somebody else a few metres away, with no bugs. */
@@ -70,6 +70,14 @@ test('an opened one goes, and the next is somewhere else and never close to anyb
 test('only what machines sell is inside, and the cheaper the likelier', () => {
   const rng = new Rng(4), seen: Record<string, number> = {}; for (let i = 0; i < 6000; i++) { const id = gunInside(rng); assert.ok(isSold(id), id); seen[id] = (seen[id] ?? 0) + 1; } assert.ok(seen.smg! > seen.shotgun! && seen.shotgun! > seen.rifle! && seen.rifle! > seen.raygun!); for (const id of ['sniper', 'freezer', 'laser']) assert.ok(!seen[id], id);
   let guns = 0, opened = 0; for (let seed = 1; seed <= 60; seed++) { const { sim, box, me } = meet(seed); sim.use(me); run(sim, BOXES.seconds + 0.05); assert.ok(box.open); opened++; for (const l of sim.loot) { if (l.kind === 'weapon') { guns++; assert.ok(isSold(l.weapon.id)); } if (l.kind === 'armor') assert.equal(l.armor, 'light'); } } assert.ok(guns < opened * 0.25, `${guns} of ${opened}`);
+});
+
+test('what comes out of a box was found, so it can be stored, and not a bullet more', () => {
+  let patches = 0, bullets = 0; for (let seed = 1; seed <= 25; seed++) {
+    const { sim, box, me, other } = meet(seed); sim.remove(other); sim.use(me); run(sim, BOXES.seconds + 0.05); assert.ok(box.open); const inside = sim.loot.flatMap((l) => (l.kind === 'patch' ? [l.patch] : [])), rounds = sim.loot.reduce((n, l) => n + (l.kind === 'ammo' ? l.value : 0), 0); assert.ok(!sim.loot.some((l) => 'given' in l && l.given));
+    for (const l of sim.loot) Object.assign(l, { x: me.x, y: me.y, toX: me.x, toY: me.y, age: 1 }); sim.step(DT); const out = suppliesOut(me); assert.deepEqual(out.patches, inside); assert.equal(Object.values(out.ammo).reduce((a, b) => a + b, 0), rounds); patches += inside.length; bullets += rounds;
+  }
+  assert.ok(patches > 10 && bullets > 100);
 });
 
 test('a bot opens one that it sees when it is calm, and drops it when somebody attacks', () => {

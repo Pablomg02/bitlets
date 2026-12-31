@@ -23,14 +23,14 @@ export interface PlaceRow { zone: ZoneId; /** Share of the island. */ land: numb
 export interface Places { answer: string; rows: PlaceRow[]; heat: { x: number; y: number; seconds: number; deaths: number }[] }
 export interface Tokens {
   answer: string;
-  /** What people take home and what leaves their accounts, by coming in with tokens or stored weapons (`gear`) or as idle compute. Weapons count as what they would sell for. */
+  /** What people take home and what leaves their accounts, by coming in with tokens or with things from the inventory (`gear`) or as idle compute. Things count as what they would sell for. */
   saved: { home: number; uploads: number; brought: number; gear: number; idle: number; /** Leaves for each one that enters. */ used: Range; perHour: number };
   /** Every token that came to the island or left it, by whose it was. Only from the days when that was told. */
   island: Both<Record<OnIsland, number>>;
 }
 /** What `t_flow` has on the island. The rest happens in the accounts. */
 export type OnIsland = Exclude<TokenFlow, 'idle' | 'gear'>;
-export interface EntryRow { brought: number; lives: number; uploads: number; /** Tokens taken home per life, counting those that end in nothing. */ home: Range; kills: Range; deaths: Range; missing: Missing }
+export interface EntryRow { /** Up to that much, and more than in the row before. */ brought: number; /** What they really brought. */ average: number; lives: number; uploads: number; /** Tokens taken home per life, counting those that end in nothing. */ home: Range; kills: Range; deaths: Range; missing: Missing }
 export interface Entry { answer: string; rows: EntryRow[] }
 
 export interface Report {
@@ -179,23 +179,25 @@ function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd)
 }
 
 /* ---------- Does bringing tokens in pay off too well? ---------- */
+/** What comes from the inventory is worth any amount, so each life goes to the first of the options of the menu that covers it. */
+const upTo = (brought: number) => ENTRY_OPTIONS.find((n) => n >= brought) ?? brought;
 function entry(who: Who, all: LifeSum[], hours: number, crowd: Crowd): Entry {
   // A life cut short by the end of the match says nothing about how it would have gone.
-  const most = limitFor(who, crowd), mine = all.filter((l) => l.bot === Number(who === 'bots') && l.ending !== 'stopped'), options = [...new Set([...(who === 'people' ? ENTRY_OPTIONS : [0]), ...mine.map((l) => l.brought)])].sort((a, b) => a - b);
+  const most = limitFor(who, crowd), mine = all.filter((l) => l.bot === Number(who === 'bots') && l.ending !== 'stopped'), options = [...new Set([...(who === 'people' ? ENTRY_OPTIONS : [0]), ...mine.map((l) => upTo(l.brought))])].sort((a, b) => a - b);
   const rows = options.map((brought): EntryRow => {
-    const l = mine.filter((r) => r.brought === brought), up = l.filter((r) => r.ending === 'uploaded'), lives = total(l, (r) => r.count), uploads = total(up, (r) => r.count), seconds = total(l, (r) => r.seconds);
+    const l = mine.filter((r) => upTo(r.brought) === brought), up = l.filter((r) => r.ending === 'uploaded'), lives = total(l, (r) => r.count), uploads = total(up, (r) => r.count), seconds = total(l, (r) => r.seconds), average = per(total(l, (r) => r.brought * r.count), lives);
     // With no uploads, what one could have carried is unknown: assume no more than what was brought.
-    const home = scale(countRange(uploads, HAUL_STREAK, most), per(uploads ? total(up, (r) => r.tokens) / uploads : brought, lives));
+    const home = scale(countRange(uploads, HAUL_STREAK, most), per(uploads ? total(up, (r) => r.tokens) / uploads : average, lives));
     return {
-      brought, lives, uploads, home, kills: perTenMinutes(total(l, (r) => r.kills), seconds, STREAK, most), deaths: perTenMinutes(total(l.filter((r) => r.ending === 'deleted'), (r) => r.count), seconds, STREAK, most),
-      missing: brought && lives && (home.low > brought || home.high < brought) ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours),
+      brought, average, lives, uploads, home, kills: perTenMinutes(total(l, (r) => r.kills), seconds, STREAK, most), deaths: perTenMinutes(total(l.filter((r) => r.ending === 'deleted'), (r) => r.count), seconds, STREAK, most),
+      missing: brought && lives && (home.low > average || home.high < average) ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours),
     };
   });
   if (!hours) return { answer: nobody(who), rows };
   const bold = rows.filter((r) => r.brought && r.lives), base = rows.find((r) => !r.brought), said: string[] = [], sums = (l: EntryRow[]) => list(l.map((r) => String(r.brought)));
   if (who === 'bots' && !bold.length) return { answer: 'Bots never bring tokens, so only people can answer this.', rows };
   if (who === 'people' && crowd === null) return { answer: UNCOUNTED, rows };
-  const pays = bold.filter((r) => r.home.low > r.brought), costs = bold.filter((r) => r.home.high < r.brought), safer = bold.filter((r) => base && above(base.deaths, r.deaths)), early = rows.filter((r) => r.brought && r.missing !== 0);
+  const pays = bold.filter((r) => r.home.low > r.average), costs = bold.filter((r) => r.home.high < r.average), safer = bold.filter((r) => base && above(base.deaths, r.deaths)), early = rows.filter((r) => r.brought && r.missing !== 0);
   if (pays.length) said.push(`Yes: those who bring ${sums(pays)} take home more than they brought, on average.`);
   if (safer.length) said.push(`Those who bring ${sums(safer)} are deleted less often, which the design wants to avoid.`);
   if (costs.length) said.push(`Bringing ${sums(costs)} costs more than it gives back, on average, as intended.`);

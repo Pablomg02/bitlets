@@ -95,6 +95,10 @@ const MIGRATIONS = [
    CREATE INDEX suggestions_by_account ON suggestions (account, at);
    CREATE INDEX suggestions_by_age ON suggestions (at);
    CREATE INDEX suggestions_by_hash ON suggestions (hash);`,
+  // Bullets, consumables and armour between matches. `amount` is how many there are of a kind of bullets ('ammo') or of a consumable ('patch'), in one row each, and the points
+  // left of a piece of armour. Of everything else there is one in each row.
+  `ALTER TABLE stored ADD COLUMN amount INTEGER NOT NULL DEFAULT 1 CHECK (amount >= 0);
+   CREATE UNIQUE INDEX stored_amounts ON stored (account, kind, item) WHERE kind IN ('ammo', 'patch');`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
@@ -111,7 +115,11 @@ export function openDatabase(dir: string): DatabaseSync {
   return db;
 }
 
+/** The databases that are in the middle of one. */
+const busy = new WeakSet<DatabaseSync>();
+/** All or nothing. One inside another is part of it. */
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try { const r = work(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  if (busy.has(db)) return work();
+  db.exec('BEGIN IMMEDIATE'); busy.add(db);
+  try { const r = work(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } finally { busy.delete(db); }
 }

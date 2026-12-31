@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { PROTOCOL } from '@bitlets/shared';
+import { PROTOCOL, noSupplies } from '@bitlets/shared';
 import { Limiter } from '../src/api/limiter.ts';
 import { readConfig, warning } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
@@ -216,7 +216,7 @@ test('what is deleted cannot be read in the files', async (t) => {
 test('what guests uploaded leaves both files a minute after expiring or being taken, also while people play', async (t) => {
   const s = alone(t, 0, { isQuiet: () => false }), life = (mark: string) => ({ seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set([mark]) }) as never;
   t.mock.timers.enable({ apis: ['setInterval'] }); s.job.start(); await s.job.idle(); const minute = async () => { t.mock.timers.tick(MINUTE); await s.job.idle(); };
-  s.accounts.claims.keep('one', { weapon: null, ability: null, tokens: 5, life: life('Expired') }); s.accounts.claims.keep('two', { weapon: null, ability: null, tokens: 5, life: life('Taken') }); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [1, 0]]);
+  s.accounts.claims.keep('one', { weapon: null, ability: null, armor: null, supplies: noSupplies(), tokens: 5, life: life('Expired') }); s.accounts.claims.keep('two', { weapon: null, ability: null, armor: null, supplies: noSupplies(), tokens: 5, life: life('Taken') }); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [1, 0]]);
   assert.ok(s.accounts.claims.take('two')); assert.equal(traces(s.at, 'Taken')[0], 1, 'the main file does not know yet'); await minute(); assert.deepEqual([traces(s.at, 'Expired'), traces(s.at, 'Taken')], [[1, 0], [0, 0]]);
   time += 15 * MINUTE; await minute(); assert.deepEqual(traces(s.at, 'Expired'), [0, 0]);
 });

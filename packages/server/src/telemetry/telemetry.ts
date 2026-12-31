@@ -59,7 +59,7 @@ export class Telemetry {
     if (k.lastAbility && time - k.lastAbility.at <= ABILITY_WINDOW) this.add('t_ability', [k.lastAbility.id, k.bot], { kills: 1 });
   }
   /** `stopped` is a life that the end of the match cut short, with what it carried saved. */
-  life(b: Bit, ending: Ending | 'stopped', tokens: number) { this.add('t_life', [b.life.brought + b.life.gear, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens }); }
+  life(b: Bit, ending: Ending | 'stopped', tokens: number) { this.add('t_life', [b.life.brought + b.life.gear + b.life.packed, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens }); }
 
   flush() {
     if (this.counters.size && !this.stopped) {

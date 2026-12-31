@@ -8,10 +8,10 @@ import { inspect } from 'node:util';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Worker } from 'node:worker_threads';
-import { ABILITY_IDS, BALANCE_VERSION, Sim, abilityOut, abilitySale, isFree, newLife, saleValue, type Bit, type WeaponId } from '@bitlets/shared';
+import { ABILITY_IDS, BALANCE_VERSION, Sim, abilityOut, abilitySale, armorSale, isFree, newLife, noSupplies, saleValue, suppliesOut, suppliesValue, type Bit, type Supplies, type WeaponId } from '@bitlets/shared';
 import { newBrain } from '../../shared/src/sim/bots.ts';
 import { readConfig } from '../src/config.ts';
-import { Room, weaponOut, type Player } from '../src/match/room.ts';
+import { Room, armorOut, weaponOut, type Player } from '../src/match/room.ts';
 import { toMarkdown } from '../src/reports/markdown.ts';
 import { buildReport } from '../src/reports/report.ts';
 import { startServer } from '../src/server.ts';
@@ -107,9 +107,9 @@ test('the number of a deleted account goes at once, and it still counts', async 
 /* ---------- Everything adds up ---------- */
 test('in a long match what enters the island is what leaves it, and people are told from bots', async () => {
   // What goes to the inventories and what comes from them, which is not on the island.
-  let kept = 0, gear = 0, abilities = 0;
-  const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 5, { finish: (p, ending) => { const w = ending === 'uploaded' ? weaponOut(p.bit) : null, a = ending === 'uploaded' ? abilityOut(p.bit) : null; if (w) kept += saleValue(w.id); if (a) { kept += abilitySale(a); abilities++; } return { saved: true, balance: 0 }; } }, t), g = room.sim.rng;
-  const spawn = () => { const stored = g.chance(0.2), id: WeaponId = stored ? 'shotgun' : g.pick(['pistol', 'knife'] as const); const worth = stored ? saleValue(id) : 0; gear += worth; return { name: 'P', weapon: { id, skin: 'stock' as const }, gear: worth, tokens: g.pick([0, 100, 250, 500]) }; };
+  let kept = 0, gear = 0, abilities = 0, supplies = 0;
+  const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 5, { finish: (p, ending) => { const w = ending === 'uploaded' ? weaponOut(p.bit) : null, a = ending === 'uploaded' ? abilityOut(p.bit) : null; if (w) kept += saleValue(w.id); if (a) { kept += abilitySale(a); abilities++; } if (ending === 'uploaded') { const worn = armorOut(p.bit), rest = suppliesValue(suppliesOut(p.bit)); kept += (worn ? armorSale(worn.id, worn.points) : 0) + rest; supplies += rest; } return { saved: true, balance: 0 }; } }, t), g = room.sim.rng;
+  const spawn = () => { const stored = g.chance(0.2), id: WeaponId = stored ? 'shotgun' : g.pick(['pistol', 'knife'] as const); const worth = stored ? saleValue(id) : 0, pack: Supplies = g.chance(0.3) ? { patches: ['frost', 'patch'], ammo: { ...noSupplies().ammo, pistol: 24 } } : noSupplies(); gear += worth + suppliesValue(pack); return { name: 'P', supplies: pack, weapon: { id, skin: 'stock' as const }, gear: worth, tokens: g.pick([0, 100, 250, 500]) }; };
   // People who play like bots. Each account comes in again and again.
   let turn = 0; const enter = () => { room.join({ readyState: 1, bufferedAmount: 0, send() {}, close() {} } as unknown as NonNullable<Player['ws']>, { account: turn++ % 8 + 1, session: null, address: '', collection: new Set() }, spawn()).bit.brain = newBrain(g, 'normal'); };
   for (let i = 0; i < 12; i++) enter();
@@ -127,7 +127,8 @@ test('in a long match what enters the island is what leaves it, and people are t
   const enters = flow(['bug', 'entry', 'start', 'sale']), off = enters - flow(['machine', 'vanished', 'removed', 'upload']); assert.ok(enters > 20_000 && Math.abs(off) < 1e-6, `${off} of ${enters}`);
   for (const [source, bot] of [['bug', 0], ['bug', 1], ['entry', 0], ['start', 1], ['sale', 1], ['machine', 1], ['vanished', 0], ['vanished', 1], ['removed', 1], ['upload', 0]] as const) assert.ok(flow([source], bot) > 0, `${source} ${bot}`);
   assert.equal(flow(['entry', 'start'], 1), flow(['start'])); assert.equal(flow(['start', 'sale'], 0), 0); assert.equal(flow(['idle']), 0); assert.ok(gear > 0); assert.equal(flow(['gear'], 0), gear);
-  const uploaded = (bot: number) => all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_life WHERE bot = ${bot}`)[0]!.n; assert.ok(kept > 0 && abilities > 0); assert.deepEqual([uploaded(0), uploaded(1)], [flow(['upload'], 0) + kept, flow(['upload'], 1)], 'also what was saved when the match stopped'); assert.ok(all(db, "SELECT 1 FROM t_life WHERE ending = 'stopped' AND bot = 0").length);
+  assert.equal(all(db, 'SELECT sum(brought) AS n FROM (SELECT brought * count AS brought FROM t_life WHERE bot = 0)')[0]!.n, flow(['entry', 'gear'], 0), 'each life says all that it came with');
+  const uploaded = (bot: number) => all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_life WHERE bot = ${bot}`)[0]!.n; assert.ok(kept > 0 && abilities > 0 && supplies > 0); assert.deepEqual([uploaded(0), uploaded(1)], [flow(['upload'], 0) + kept, flow(['upload'], 1)], 'also what was saved when the match stopped'); assert.ok(all(db, "SELECT 1 FROM t_life WHERE ending = 'stopped' AND bot = 0").length);
   // Everyone deleted by a bit is a person or a bot.
   const kills = all(db, 'SELECT bot, sum(kills) AS kills FROM t_weapon GROUP BY bot'), duels = all(db, 'SELECT bot, sum(kills) AS kills FROM t_duel WHERE victim_bot IN (0, 1) GROUP BY bot'); assert.deepEqual(duels, kills);
   for (const [bot, victim] of [[0, 1], [1, 0], [1, 1]]) assert.ok(all(db, `SELECT 1 FROM t_duel WHERE bot = ${bot} AND victim_bot = ${victim}`).length, `${bot} deletes ${victim}`);

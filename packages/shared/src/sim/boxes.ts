@@ -80,7 +80,7 @@ function unpack(sim: Sim, box: Box, b: Bit) {
   if (armor) sim.leave(...beside(1.6), fullArmor('light'));
   const ammo = rng.chance(holds.ammo) || kind ? bulletsOf(rng, b, kind) : null; if (ammo) sim.drop(x, y, { kind: 'ammo', ...ammo }, 0, ...beside(-0.8));
   // It is never empty.
-  if (rng.chance(holds.patch) || !(gun || armor || ammo)) sim.drop(x, y, { kind: 'patch', patch: rng.pick(PATCH_IDS) }, 0, ...beside(0.8));
+  if (rng.chance(holds.patch) || !(gun || armor || ammo)) sim.drop(x, y, { kind: 'patch', patch: rng.pick(PATCH_IDS), given: false }, 0, ...beside(0.8));
 }
 
 /* ---------- For bots ---------- */

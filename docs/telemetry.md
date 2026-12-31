@@ -24,7 +24,7 @@ All rows are grouped by `day` (UTC) and `version` (the balance version). In `bot
 | `t_heat` | `x`, `y` (10 m cells), `bot` | `seconds`, `deaths` |
 | `t_buy` | `item`, `bot` | `count`, `tokens` |
 | `t_flow` | `source`, `bot` | `tokens` |
-| `t_life` | `brought` (tokens and what a stored weapon and ability would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
+| `t_life` | `brought` (tokens and what the things from the inventory would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
 
 ### Counting people
 
@@ -64,13 +64,14 @@ many as on its best day.
 | `removed` | What goes with the bots that make room for people and with matches that end | Whoever carried it or left it on the ground |
 | `upload` | Taken out of the island | Whoever uploads |
 | `idle` | Lost by accounts while away | People |
-| `gear` | What the stored weapons and abilities that they come in with would sell for. Not what a challenge has given and is still protected, which never leaves the account | People |
+| `gear` | What the weapons, abilities, armour, bullets and consumables that they bring from the inventory would sell for. Nobody buys the last two, so they count as half of what they are worth, like the rest. Not what a challenge has given and is still protected, which never leaves the account | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. For people alone, or for bots, they are not: each pick
 up what the others drop. A deleted bit drops 5 tokens even if it had none, and `vanished` is that much lower.
 
-The last two never touch the island, and neither does the weapon that a person uploads: it goes to their inventory. `t_life` does count weapons,
-as what they would sell for, in `brought` and in `tokens`. So `brought` has more values than the ones of the menu.
+The last two never touch the island, and neither do the things that a person uploads: they go to their inventory. `t_life` does count them, as what
+they would sell for, in `brought` and in `tokens`. So `brought` has more values than the ones of the menu, and the report puts each life in the first of those that
+covers it.
 
 ### Days from before
 
