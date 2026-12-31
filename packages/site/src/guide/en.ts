@@ -16,7 +16,7 @@ export const en: GuideTexts = {
 <p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
 <h2>Your first match</h2>
 ${p.steps([
-  { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up.` },
+  { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up. The first bug you delete also drops a ${p.t.patch.patch.toLowerCase()}.` },
   { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.cost('patch')} and gives you back ${p.PATCHES.patch.heal} health. ${p.cost('shotgun')} already buys a shotgun.` },
   { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above a bit you see how many tokens it carries, from ${p.facts.shownFrom} up. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
   { picture: 'cloak', alt: 'A bit half hidden in a cloud of smoke by the forest', title: 'Find a quiet spot', text: 'Once you carry an amount you would hate to lose, get away from the roads and the machines.' },
@@ -42,12 +42,12 @@ ${p.tour('hud-en', 'Game screen during a match', [
   { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below are the bits carrying the most tokens right now.` },
   { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
   { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
-  { x: 28.5, y: 91, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
-  { x: 42, y: 88, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
-  { x: 50.5, y: 88, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
-  { x: 60, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
-  { x: 73, y: 88, title: 'Patches', text: `Up to ${p.MAX_PATCHES}. Use them with the number keys.` },
-  { x: 86, y: 86, title: 'Shop, upload and menu', text: 'The shop opens anywhere, but it is dearer than the machines. Uploading saves what you carry. Leaving through the menu loses it.' },
+  { x: 14.5, y: 91.5, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
+  { x: 33.7, y: 88.5, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
+  { x: 42, y: 88.5, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
+  { x: 52, y: 88.5, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
+  { x: 72, y: 88.5, title: 'Consumables', text: `Up to ${p.MAX_PATCHES}. Each one says what it does. Use them with the number keys or by pressing on them.` },
+  { x: 90.6, y: 86, title: 'Shop, upload and menu', text: 'The shop opens anywhere, but it is dearer than the machines. Uploading saves what you carry. Leaving through the menu loses it.' },
 ])}
 <h2>The keys</h2>
 ${p.keys()}
@@ -149,7 +149,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
     machines: {
       title: 'Machines and shop', lead: 'Where to spend your tokens. A machine has everything; the portable shop has the basics, for more.', alt: 'Two bits in front of two machines, at sunset',
       body: (p, to) => `
-<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same: the red one opens at the patches and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
+<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same: the red one opens at the consumables and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
 ${p.figure('shop-en', 'Game screen with the list of a machine', 'The list opens on one side and the match goes on.')}
 <h2>Weapons</h2>
 ${p.shelf('hardware', { shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
@@ -157,9 +157,15 @@ ${p.shelf('hardware', { shotgun: 'For fighting up close.', rifle: 'A lot of stea
 <h2>Defence</h2>
 ${p.shelf('armor', { light: `Absorbs ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Restores ${p.CHARGE.points} points of the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
 <p>How armour works is in ${to('fights', 'Fights and loot')}, and the bomb vest in ${to('pacts', 'Pacts')}.</p>
-<h2>Patches</h2>
+<h2>Consumables</h2>
+<p>You can carry ${p.MAX_PATCHES}, and use them with <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> whenever you want, even in the middle of a fight. Each one works once.</p>
 ${p.shelf('patches')}
-<p>You can carry ${p.MAX_PATCHES}, and use them with <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> whenever you want, even in the middle of a fight. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs.</p>
+${p.cards([
+  { picture: 'frost', alt: 'A frozen bit walks slowly inside a circle of ice, and another one gets away', title: p.t.patch.frost, text: `You throw it where you point, up to ${p.metres(p.PATCHES.frost.reach)} away, and walls stop it. Whoever is within ${p.metres(p.PATCHES.frost.radius)} when it lands loses ${p.percent(1 - p.PATCHES.frost.speed)} of their speed, bugs included. With the mouse or a finger, press the button first and then the place.` },
+  { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside except their team, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
+], 'two')}
+<h3>Without paying</h3>
+<p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. They are not kept for the next match.</p>
 <h2>The portable shop</h2>
 <p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
 <p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
@@ -257,17 +263,17 @@ ${p.foundAbilities({
 <li><strong>${p.t.ability.cloak} and ${p.t.ability.dash}:</strong> for those who would rather not fight.</li>
 <li><strong>${p.t.ability.shield} and ${p.t.ability.pulse}:</strong> to hold out while you ${to('upload', 'upload')}.</li>
 </ul>
-${p.tip(`<strong>${p.t.patch.reboot}</strong> is a patch that costs ${p.cost('reboot')} and recharges both abilities at once.`)}`,
+${p.tip(`<strong>${p.t.patch.reboot}</strong> is a consumable that costs ${p.cost('reboot')} and recharges both abilities at once.`)}`,
     },
     fights: {
       title: 'Fights and loot', lead: 'What you get for deleting another bit, what you lose if they delete you, and how to come out alive.', alt: 'Two bits shoot at each other among the ruins',
       body: (p, to) => `
 <h2>If you delete someone</h2>
-<p>They leave behind their armour, their patches, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets, patches and armour by walking over them.</p>
+<p>They leave behind their armour, their consumables, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets, consumables and armour by walking over them.</p>
 <p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
-<p>You lose the tokens you carried, the weapon you had found, the bullets, the patches and the armour. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
+<p>You lose the tokens you carried, the weapon you had found, the bullets, the consumables and the armour. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>

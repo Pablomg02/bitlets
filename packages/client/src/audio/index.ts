@@ -71,6 +71,7 @@ export function createAudio(): Audio {
         case 'ghost': if (fresh(`ghost${fx.o}`, TRAIL_SECONDS)) engine.play('dash', at); break;
         case 'puff': if (newCloak(fx.x, fx.y)) engine.play('cloak', at); break;
         case 'meteor': engine.play('meteor', at); break;
+        case 'frost': engine.play('frost', at); break;
         case 'spark': engine.play('impact', at); break;
         case 'guard': engine.play('guard', at); break;
         case 'hurt': engine.play('hurt', at); break;

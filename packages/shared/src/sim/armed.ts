@@ -1,6 +1,7 @@
 import { AMMO, BUGS, WEAPONS, WIELD, type BugId, type BugSpec, type Weapon } from '../content.ts';
 import { ammoOf, isAiming, noBullets, pull, startReload, loadedOf, stepGun, takeAim, type Gunner } from '../gun.ts';
 import { angleTo } from '../math.ts';
+import { isHidden } from './patches.ts';
 import { fire, heard } from './weapons.ts';
 import type { Sim } from './sim.ts';
 import type { Bug } from './types.ts';
@@ -29,7 +30,7 @@ const TURNING = 0.7;
 export function updateArmed(sim: Sim, bug: Bug, dt: number): { dir: number; speed: number } | null {
   const gun = bug.gun!, kind = ammoOf(gun.weapon.id)!, w: Weapon = WEAPONS[gun.weapon.id], style = WIELD[gun.weapon.id]!, spec = BUGS[bug.type];
   // Whoever hides is lost at once: following it any longer would say where it is.
-  if (bug.target && (bug.target.gone || bug.target.cloak > 0)) bug.target = null;
+  if (bug.target && (bug.target.gone || isHidden(bug.target))) bug.target = null;
   const t = bug.target; gun.ammo[kind] = AMMO[kind].max; stepGun(gun, dt);
   if (!t) {
     if (bug.drawn && (bug.calm += dt) > CALM) bug.drawn = false;

@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 11;
+export const BALANCE_VERSION = 12;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -123,12 +123,18 @@ export const isFree = (id: AbilityId): id is Exclude<AbilityId, FoundAbility> =>
 export const FREE_ABILITIES: readonly AbilityId[] = ABILITY_IDS.filter(isFree);
 export const FOUND_ABILITIES = ABILITY_IDS.filter((id): id is FoundAbility => !isFree(id));
 
-/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. */
+/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. Snapshots have room for seven kinds: see wire.ts. */
 export const PATCHES = {
   patch: { price: 25, heal: 50 },
   overclock: { price: 30, seconds: 10, speed: 1.4 },
   encrypt: { price: 45, seconds: 12, damageTaken: 0.6 },
   reboot: { price: 35 },
+  /** Fills the reserve of the weapon in the hands. */
+  bullets: { price: 30 },
+  /** Thrown where it aims, up to `reach` away. Whoever is within `radius` when it lands walks at `speed` for a while. */
+  frost: { price: 50, seconds: 3, speed: 0.5, reach: 320, radius: 110 },
+  /** Falls where it is used. Nobody can see who is within `radius`. */
+  smoke: { price: 40, seconds: 6, radius: 150 },
 } as const;
 export type PatchId = keyof typeof PATCHES;
 export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
@@ -155,7 +161,7 @@ export type ItemId = WeaponId | PatchId | ArmorId | 'bomb' | 'ammo' | 'charge';
 export const SHELVES = {
   hardware: ['shotgun', 'rifle', 'raygun', 'ammo'],
   armor: ['light', 'medium', 'charge', 'bomb'],
-  patches: ['patch', 'overclock', 'encrypt', 'reboot'],
+  patches: ['patch', 'overclock', 'encrypt', 'reboot', 'bullets', 'frost', 'smoke'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type ShelfId = keyof typeof SHELVES;
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
@@ -175,19 +181,20 @@ export interface BugSpec {
   radius: number; tokens: number;
   /** How far it notices somebody, and how far from home it goes after them. */
   sight: number; leash: number;
-  abilityDrop: number; bullets: number;
+  /** How often it drops an ability, a magazine and a consumable, from 0 to 1. */
+  abilityDrop: number; bullets: number; patch: number;
   /** The weapons it may carry. It always drops the one it has. */
   arms?: readonly WeaponId[];
   /** How many there are on the island, for those that can be anywhere, and seconds until another one comes. */
   count?: number; back?: number;
 }
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6 },
-  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1 },
-  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, arms: ['shotgun', 'rifle'], count: 6, back: 150 },
-  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, arms: ['sniper'], count: 2, back: 300 },
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1 },
+  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle'], count: 6, back: 150 },
+  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: 2, back: 300 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
 

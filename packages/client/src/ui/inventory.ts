@@ -1,10 +1,10 @@
-import { PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { MAX_PATCHES, PATCH_IDS, PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeText, duration, fill, number, rewardName, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
 import type { Pending, Profile, Stored, StoredAbility } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import type { Shown } from '../demo.ts';
 import { rarityTag, type Card } from './card.ts';
-import { h, tabs } from './dom.ts';
+import { bottle, h, tabs } from './dom.ts';
 import { abilityIcon, lock } from './icons.ts';
 import { picture, prize, reward } from './reward.ts';
 import { bar, meter, type Player } from './wardrobe.ts';
@@ -74,6 +74,7 @@ export class Inventory {
         title: y.found, help: y.foundHelp, guest: y.foundGuest, list: profile?.storedAbilities.filter((s) => !isProtected(s)) ?? null, chosen: found, take: (id) => this.act.takeAbility(id), name: (s) => x.ability[s.ability], worth: (s) => abilitySale(s.ability), card: (s) => ({ ability: s.ability }),
         draw: (s) => [abilityIcon(s.ability), h('b', null, x.ability[s.ability]), rarityTag(ABILITIES[s.ability].rarity)],
       }),
+      this.section(y.patches, fill(y.patchesHelp, { n: MAX_PATCHES }), ...PATCH_IDS.map((p) => this.card.on(h('button', { type: 'button', class: 'thing flask' }, bottle(p), h('b', null, x.patch[p])), { patch: p }))),
     ];
   }
 

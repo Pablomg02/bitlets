@@ -2,6 +2,7 @@ import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon, type WeaponId
 import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedOf, magazineOf, pull, startReload, swap, takeAim } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
+import { giveAway, isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Bug, Held } from './types.ts';
 
@@ -11,11 +12,11 @@ const free = (b: Bit) => !b.gone && (!b.ride || b.ride.passenger === b);
 export function shoot(sim: Sim, b: Bit) {
   if (!free(b)) return;
   // Nobody can see the line of who is hidden: pulling the trigger only gives it away, and then it warns like everybody else.
-  if (b.cloak > 0 && isAiming(b)) { b.cloak = 0; takeAim(b); return; }
+  if (isHidden(b) && isAiming(b)) { giveAway(b); takeAim(b); return; }
   const done = pull(b, !b.upload); if (!done) return;
   if (done === 'reload') { heard(sim, b); return; }
   const w: Weapon = WEAPONS[b.weapon.id];
-  b.cloak = 0; b.shield = Math.min(b.shield, 0.05);
+  giveAway(b); b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
   sim.events.shot(b, b.weapon.id);
   if (w.kind === 'melee') swing(sim, b, w.damage, w.range);
@@ -50,7 +51,7 @@ function swing(sim: Sim, b: Bit, damage: number, range: number) {
 }
 
 /** Others hear it, but not from somebody they cannot see: the sound says where it is. Its own browser does not wait to be told. */
-export function heard(sim: Sim, b: Bit | Bug) { if (b.kind === 'bug' || b.cloak <= 0) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); }
+export function heard(sim: Sim, b: Bit | Bug) { if (b.kind === 'bug' || !isHidden(b)) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }, b.kind === 'bit' ? b : null); }
 export function reload(sim: Sim, b: Bit) { if (free(b) && !b.upload && startReload(b)) heard(sim, b); }
 export function change(_sim: Sim, b: Bit) { if (free(b)) swap(b); }
 

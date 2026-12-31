@@ -1,5 +1,5 @@
 /** What the game sounds like: iron, bone and breath. The world may be pastel, but it wants you gone. */
-import { METEOR_SECONDS } from '@bitlets/shared';
+import { FROST_SECONDS, METEOR_SECONDS } from '@bitlets/shared';
 import type { Recipe, SoundName } from './sounds.ts';
 import { BONE, IRON, type Partial, type Synth, TAU, TINE, decay, env, gate, glide, note, ramp } from './synth.ts';
 
@@ -125,6 +125,11 @@ export const RECIPES: Record<SoundName, Recipe> = {
   sniper(s) {
     const hit = crack(s, 780, 190, 0.055, 1150), body = thump(s, 260, 46, 0.045, 0.17), d = dust(s), bolt = s.struck(1250, short(IRON, 0.25));
     return s.room(s.make(1, (t) => hit(t) + drive(0.5 * body(t) + 2.4 * d(glide(t, 1500, 330, 0.1)) * env(t, 0.003, 0.12), 1.8) + 0.25 * bolt(t) + 1.1 * d(650) * env(t - 0.24, 0.05, 0.16)), 13, 1.5, 0.45, 1300);
+  },
+  frost(s) {
+    // Something through the air, a dry knock, and ice that splits as it spreads.
+    const a = air(s), d = dust(s), L = FROST_SECONDS, bits = [22, 28, 21, 27, 16, 15].map((n, i) => [L + i * 0.04 + s.range(0, 0.015), s.struck(note(n), short(TINE, 0.5))] as const), knock = s.struck(310, BONE);
+    return s.room(s.make(L + 0.75, (t) => 0.9 * a(500 + 700 * ramp(t, 0, L), 1.6) * Math.sin(Math.PI * ramp(t, 0, L)) + 0.9 * knock(t - L) + 1.3 * d(2400) * env(t - L, 0.004, 0.09) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.4 * 0.87 ** i, 0)), 4, 0.6, 0.32, 2600);
   },
   reload(s) {
     const out = s.struck(430, short(IRON, 0.35)), into = s.struck(560, short(IRON, 0.4)), knock = s.struck(240, BONE), click = s.struck(1100, short(IRON, 0.15)), a = air(s);

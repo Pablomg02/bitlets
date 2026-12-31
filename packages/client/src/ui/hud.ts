@@ -1,18 +1,26 @@
-import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
-import { fill, itemInfo, itemName, number, t, weaponName } from '../i18n/index.ts';
+import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { fill, itemInfo, itemName, number, patchDoes, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void }
+
+/** The ones that help somebody who is being attacked, the most obvious first. */
+const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
+
+/** To go on after a colon. */
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Everything on screen during a match except the labels that follow characters. */
 export class Hud {
   readonly root: HTMLElement;
   /** The machine whose shop is open, or the one that goes with us. */
   shop: number | 'portable' | null = null;
+  /** The place of the consumable that is waiting to know where to land. */
+  throwing: number | null = null;
   private shelf: ShelfId = 'hardware';
   private act: HudActions;
   private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
@@ -27,11 +35,16 @@ export class Hud {
   private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null);
   private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
-  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onclick: () => this.act.patch(i) }));
+  /** Like the map, they do not take the keyboard: the space bar would use the next one. */
+  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onmousedown: (e) => e.preventDefault(), onclick: () => this.act.patch(i) }));
   private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private shopButton = h('button', { type: 'button', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: () => this.act.shop() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
   /** It takes no focus, or the space bar would buy again instead of shooting. */
   private store = plate({ class: 'shop', hidden: true, onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault() });
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
+  /** What it carried a moment ago, and its health. */
+  private carried: readonly PatchId[] = []; private lastHp = 0; private boughtFor = 0; private nudge: number | null = null; private nudgeFor = 0;
+  /** Whether the player has used one, or has been told how to. It is not kept: the hint comes back with the next visit. */
+  private knows = false;
 
   constructor(act: HudActions) {
     this.act = act;
@@ -40,14 +53,14 @@ export class Hud {
       h('div', { class: 'exits' }, this.useButton, this.shopButton, this.uploadButton, this.menuButton), this.store, this.bigMap.root);
   }
 
-  start() { this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.close(); this.keys.clear(); }
+  start() { this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
-  /** Closes the shop and the map. */
-  close() { this.shop = null; this.store.hidden = true; this.bigMap.hide(); this.side.hidden = false; this.keys.delete(this.store); }
+  /** Closes the shop and the map, and puts away what was going to be thrown. */
+  close() { this.shop = this.throwing = null; this.store.hidden = true; this.bigMap.hide(); this.side.hidden = false; this.keys.delete(this.store); }
 
   say(text: string, seconds = 2.8) { this.toast.textContent = text; this.toastFor = seconds; }
   notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
-    const words: Record<string, string | number> = { ...p }, x = t();
+    const words: Record<string, string | number> = { ...p }, x = t(); if (code === 'bought') this.boughtFor = 0.5;
     if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '');
     if (typeof p.ability === 'string') words.ability = x.ability[p.ability as keyof typeof x.ability];
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
@@ -95,7 +108,7 @@ export class Hud {
     const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
     const zone = zoneAt(bit.x, bit.y); if (zone !== this.lastZone) { this.lastZone = zone; if (zone !== 'sea') { this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; } }
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.score(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
     this.when(this.ranking, JSON.stringify([match.top, match.rank, me.tokens]), () => this.ranking.replaceChildren(...this.rows(match, me)));
     drawMap(this.map, match, map); this.bigMap.draw(match, map);
   }
@@ -104,6 +117,21 @@ export class Hud {
     const gained = me.tokens - this.lastTokens; this.lastTokens = me.tokens; if (gained > 0) { this.popped = (this.popFor > 0 ? this.popped : 0) + gained; this.popFor = 1.2; } this.popFor -= dt;
     this.shown += Math.sign(me.tokens - this.shown) * Math.ceil(Math.abs(me.tokens - this.shown) * Math.min(1, dt * 18));
     this.count.textContent = number(this.shown); this.gain.textContent = this.popFor > 0 ? `+${number(this.popped)}` : ''; this.coins.classList.toggle('pop', this.popFor > 1.05);
+  }
+  /** Says what each one is for when it is new, and that this is the moment to use one the first time that it is. */
+  private consumables(me: Self, dt: number) {
+    const x = t(), touch = () => matchMedia('(pointer: coarse)').matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
+    const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
+    // In the shop it has just been read, and there it would cover the list.
+    if (fresh >= 0) { const p = patches[fresh]!; if (this.shop === null) this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
+    if (used) { this.nudge = null; this.knows = true; }
+    if (!this.knows && hurt && me.hp <= 60) {
+      const p = HELPS.find((q) => patches.includes(q));
+      if (p) { this.nudge = patches.indexOf(p); this.nudgeFor = 6; this.knows = true; this.say(fill(touch() ? x.tryPatchTouch : x.tryPatch, { name: x.patch[p], key: this.nudge + 1 }), 6); }
+    }
+    if ((this.nudgeFor -= dt) <= 0) this.nudge = null;
+    if (this.throwing !== null) { if (patches[this.throwing] !== 'frost') this.throwing = null; else this.say(x.throwWhere, 0.2); }
+    this.carried = patches; this.lastHp = me.hp;
   }
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
@@ -128,7 +156,7 @@ export class Hud {
       const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
       this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
-    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(...(p ? [bottle(p)] : []), String(i + 1)); b.classList.toggle('empty', !p); b.setAttribute('aria-label', p ? fill(x.usePatch, { name: x.patch[p] }) : x.emptySlot); }); });
+    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i); b.classList.toggle('ready', this.throwing === i); });
   }
   private buttons(match: Match, me: Self) {
     const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);

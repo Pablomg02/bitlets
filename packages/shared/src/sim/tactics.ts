@@ -4,6 +4,7 @@ import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
 import { backOf } from '../gun.ts';
 import { BIT_RADIUS, walkSpeed } from '../movement.ts';
+import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import { inHands, tierOf } from './weapons.ts';
 import type { Bit, Bug } from './types.ts';
@@ -13,7 +14,7 @@ type Point = { x: number; y: number };
 export const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const facing = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
 /** Nobody can fight what it cannot see. */
-export const hidden = (o: Foe) => o.kind === 'bit' && o.cloak > 0;
+export const hidden = (o: Foe) => o.kind === 'bit' && isHidden(o);
 
 /** Damage per second that a weapon does on average at that distance to somebody who moves. */
 export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
@@ -98,4 +99,4 @@ export function escape(sim: Sim, b: Bit, from: readonly Point[], last: number): 
   return best;
 }
 
-export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.armor?.id);
+export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.armor?.id, b.frost);

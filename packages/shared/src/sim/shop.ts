@@ -42,7 +42,7 @@ function purchase(sim: Sim, b: Bit, item: ItemId, cost: number | null, bullets: 
   b.tokens -= cost;
   sim.events.flow('machine', cost, b.bot); sim.events.bought(b, item, cost);
   sim.events.notice(b, item === 'bomb' ? 'pact_ready' : 'bought', { item });
-  sim.ring(b.x, b.y, 50, '#ffcf5a');
+  sim.halo(b, 50, '#ffcf5a');
   return true;
 }
 

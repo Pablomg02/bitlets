@@ -23,7 +23,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Machines | The vending machines. All of them sell weapons, armour and patches |
+| Machines | The vending machines. All of them sell weapons, armour and consumables |
 | Portable shop | The basics from anywhere, dearer and with a wait |
 | Upload to the cloud | Leaving the match with what you carry |
 
@@ -49,14 +49,14 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
-You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
+You also take the victim's consumables and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
 
 ### Machines and the portable shop
 
 | | Machine | Portable shop |
 |---|---|---|
 | Where | 9 on the island. The typical spot has one 40 m away | Anywhere, with B |
-| What | Weapons, armour, bomb vests, bullets and patches | Patch, light armour, armour charge and bullets. Never weapons |
+| What | Weapons, armour, bomb vests, bullets and consumables | Patch, light armour, armour charge and bullets. Never weapons |
 | Price | Three quarters of what each thing is worth | About half as much again as a machine |
 | When | At once | 4 s later. Being hit or uploading cancels it |
 
@@ -161,8 +161,8 @@ Two hits from further away than anything else. It is the heaviest weapon and use
 
 - **It never deletes with one shot** someone who has all their health.
 - **A thin line shows where it aims,** as far as it reaches, to everyone who can see it. It goes when it reloads, changes weapon, drives or runs out.
-- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak there
-  is no line, so pulling the trigger only ends the cloak, and then it warns like everybody else.
+- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak or by
+  smoke there is no line, so pulling the trigger only gives away whoever is hidden, and then it warns like everybody else.
 - **Whoever it aims at sees who it is.** The line gets thicker and the camera goes further away until both are in the picture. It only moves to a side when that is not
   enough, on a phone held upright or with the tilted camera, because moving it would turn the weapon of whoever is aiming.
 
@@ -264,6 +264,60 @@ None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6
 In this test they were used at random moments, except repair, which was saved for when nobody was hitting them. People will get more out of the ones that need timing, so
 watch meteors and blades with real players.
 
+### Consumables
+
+What works once: up to three, in any mix, on the keys 1, 2 and 3 or with their buttons. The machines sell them, and what you carry drops if you are deleted.
+Patch is one of them. The code calls all of them patches.
+
+| Consumable | Worth | What it does |
+|---|---|---|
+| Patch | 25 | Heals 50 at once |
+| Overclock | 30 | 40% faster for 10 s |
+| Encryption | 45 | 40% less damage for 12 s |
+| Reboot | 35 | Recharges both abilities |
+| Bullet box | 30 | Fills the reserve of the weapon in the hands or, if it uses no bullets, of the other one |
+| Frost grenade | 50 | Thrown up to 8 m away. Whoever is within 2.8 m when it lands goes at half speed for 3 s |
+| Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
+
+**People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
+trojan 15 and a sniffer 20. The Firewall and The Goose always do.
+
+**The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
+bugs and vehicles too, and does nothing to the team of whoever threw it.
+
+**Smoke** hides like the cloak, and from everybody outside the team: people, bots and bugs, also from those who are inside too.
+
+- Shooting or throwing something from inside gives you away for a second. So a sniper rifle always shows its line before it shoots from there.
+- What somebody hidden drives cannot be seen either, nor their helper.
+- The hook, the pulse and the meteors do not end the smoke, as they do not end the cloak. Nobody hides behind spinning katanas.
+- What is on the ground does not fly towards somebody hidden, who only picks up what they touch.
+- Everybody can see the cloud, so it says that somebody may be there.
+
+Before, only 33 out of 100 lives of a bot used one, and those of the easy ones almost never did. Simulated over 30 rooms of 15 minutes, before and after:
+
+| | Before | After |
+|---|---|---|
+| Lives that use at least one | 33% | 71% |
+| The same, of those that last over a minute | 50% | 86% |
+| Times deleted per 10 min | 4.1 | 4.3 |
+| Times deleted per 10 min: easy, normal and hard | 4.7, 4.2 and 2.6 | 4.8, 4.4 and 3.0 |
+
+Nobody becomes harder to delete, and the island is about as violent as before. None is a must either. With 8 of 40 normal bots starting every life with one of a
+kind, over 12 rooms of 15 minutes, to within half a deletion:
+
+| Starts with | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Nothing | 4.1 | 4.3 |
+| Patch | 5.0 | 4.2 |
+| Overclock | 4.8 | 4.4 |
+| Encryption | 4.0 | 3.4 |
+| Reboot | 3.8 | 4.4 |
+| Bullet box | 4.1 | 4.3 |
+| Frost grenade | 4.0 | 4.0 |
+| Smoke | 3.5 | 4.0 |
+
+People will get more out of the grenade and the smoke than bots do, so watch them with real players.
+
 ## Challenges
 
 | Challenge | What it gives | How long |
@@ -304,7 +358,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 ## Inventory
 
 What is yours, in one place: the basic, stored and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
-challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
+challenges. Abilities, weapons and consumables have a card with a demonstration, played with the real rules of the game.
 
 ### Stored weapons and abilities
 
@@ -360,8 +414,8 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 | Level | How it plays | Face next to its name |
 |---|---|---|
 | Easy | It knows what everything is for, but reacts late, aims so-so and does not dodge | Wide open eyes |
-| Normal | It dodges now and then, carries a patch and keeps out of fights that it would lose | Half closed eyes |
-| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and patches, and uploads before it gets greedy | A frown |
+| Normal | It dodges now and then, carries a Patch and keeps out of fights that it would lose | Half closed eyes |
+| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and consumables, and uploads before it gets greedy | A frown |
 
 - **Public matches** have 4 easy ones, 4 normal and 2 hard out of every 10, so there is always somebody to beat and somebody to fear.
 - **Whoever creates a match** chooses that mix or a single level.

@@ -10,7 +10,7 @@ export interface BitView {
   weapon: WeaponId; skin: WeaponSkin;
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;
-  shield: boolean; cloak: boolean; /** The bomb vest of an ally. */ vest: boolean; armor?: Worn | null; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; firing: boolean; traitor: boolean;
+  shield: boolean; cloak: boolean; /** The bomb vest of an ally. */ vest: boolean; armor?: Worn | null; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; frost?: boolean; firing: boolean; traitor: boolean;
   line?: Line | null;
   ride: VehicleView | null; upload: number;
   me: boolean; ally: boolean; crown: boolean; mood?: Expression; scale?: number;
@@ -23,5 +23,8 @@ export interface BulletView { x: number; y: number; a: number; mine: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
 export interface Bit3 { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }
 
-export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[] }
-export const emptyScene = (): SceneState => ({ bits: [], bugs: [], vehicles: [], loot: [], bullets: [], fx: [], debris: [], machines: [] });
+/** `k` is how much of it there is, from 0 to 1, and `thin` whether somebody that we can see is in it: then it lets them be seen. */
+export interface SmokeView { id: number; x: number; y: number; k: number; thin: boolean }
+
+export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; smokes: SmokeView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[] }
+export const emptyScene = (): SceneState => ({ bits: [], bugs: [], vehicles: [], loot: [], bullets: [], smokes: [], fx: [], debris: [], machines: [] });

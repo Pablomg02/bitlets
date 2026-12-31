@@ -13,6 +13,8 @@ export class Input {
   private pressed = 0;
   /** Returns whether it did something with it. */
   private act: (a: Action) => boolean;
+  /** Asked before shooting with the mouse or a finger. True when that place was for something else. */
+  onPoint: () => boolean = () => false;
 
   constructor(surface: HTMLElement, act: (a: Action) => boolean) {
     this.act = act;
@@ -30,7 +32,11 @@ export class Input {
     addEventListener('pointerup', () => { this.button = false; });
     const at = (e: PointerEvent) => { const r = surface.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, seen: true }; };
     surface.addEventListener('pointermove', at);
-    surface.addEventListener('pointerdown', (e) => { at(e); if (this.enabled && e.button === 0) this.button = true; });
+    surface.addEventListener('pointerdown', (e) => {
+      // Pressing a button of the screen is neither aiming at it nor shooting.
+      if ((e.target as Element).closest?.('button')) return;
+      at(e); if (this.enabled && e.button === 0 && !this.onPoint()) this.button = true;
+    });
     surface.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
   }
   press(i: 0 | 1) { this.pressed |= i ? PRESS.second : PRESS.first; }
