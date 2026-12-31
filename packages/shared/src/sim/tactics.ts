@@ -21,6 +21,8 @@ export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
   if (w.kind === 'melee') return d < w.range + r ? most * 0.9 : 0;
   if (d > w.range) return 0;
   if (w.kind === 'beam') return most * 0.85;
+  // Whoever sees the line moves out of it: many shots miss.
+  if (w.sight) return most * 0.7;
   return (most * Math.min(1, (r + 4) / Math.max(1, d * w.spread!))) / (1 + (d / w.speed!) * 1.5);
 }
 /** The same for whoever suffers it, who also fears a blade that is about to arrive. */
@@ -34,7 +36,7 @@ const spots = new Map<string, number>();
 export function bestDistance(mine: WeaponId, theirs: WeaponId): number {
   const key = `${mine} ${theirs}`, known = spots.get(key); if (known !== undefined) return known;
   let best = 0, most = -Infinity;
-  for (let d = 40; d <= 560; d += 10) { const v = dpsAt(mine, d) * 1.05 - dangerAt(theirs, d); if (dpsAt(mine, d) > 0 && v > most) { most = v; best = d; } }
+  for (let d = 40; d <= 700; d += 10) { const v = dpsAt(mine, d) * 1.05 - dangerAt(theirs, d); if (dpsAt(mine, d) > 0 && v > most) { most = v; best = d; } }
   // Blades need to be well inside their reach, because the other one moves too.
   if (WEAPONS[mine].kind === 'melee') best = WEAPONS[mine].range * 0.75;
   spots.set(key, best);

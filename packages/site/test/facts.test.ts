@@ -84,7 +84,7 @@ test('bugs and places the texts talk about', () => {
   const w = getWorld(), stops = (x: number, y: number) => w.insideWall(x, y);
   const house = w.houses[0]!, tree = w.trees[0]!, car = w.cars[0]!, crate = w.crates[0]!;
   assert.deepEqual({ house: stops(house.x + 20, house.y + 20), tree: stops(tree.x, tree.y), car: stops(car.x, car.y), crate: stops(crate[0] + crate[2] / 2, crate[1] + crate[2] / 2) }, { house: true, tree: false, car: true, crate: true });
-  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 6);
+  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 7);
 });
 
 /** A bug of a kind, awake and alone, at a distance from the player. */

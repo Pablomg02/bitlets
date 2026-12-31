@@ -122,6 +122,10 @@ export class Actors {
     p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;
     p.bubble.visible = b.shield; if (b.shield) { p.bubble.scale.setScalar(1.66 + Math.sin(t * 9) * 0.03); p.bubble.position.y = 1; p.bubble.rotation.y = t * 0.8; }
+    if (b.line && visible) {
+      const from = 40, len = Math.max(1, b.line.length - from), at = from + len / 2, w = b.line.hot ? 3.4 : 1.8, m = this.flat(primitive('box'), b.x + Math.cos(b.a) * at, 21, b.y + Math.sin(b.a) * at, 1, b.line.hot ? '#ff2f3f' : '#ff6a5a', b.line.hot ? 0.95 : b.me ? 0.4 : 0.6);
+      m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - b.a;
+    }
     if (b.overclock) { const k = (t * 40) % 14; this.flat(this.ringShape, b.x, 4, b.y, 26 + k, '#ffcf5a', 0.7 - k / 22); }
     if (b.blades) for (let i = 0; i < 3; i++) {
       const a = t * 7 + (i * TAU) / 3, d = ABILITIES.blades.reach * 0.72, m = this.solid('blade'); m.geometry = weaponModel('katana', 'stock', false); m.position.set(b.x + Math.cos(a) * d, 26 + Math.sin(t * 5 + i) * 3, b.y + Math.sin(a) * d);

@@ -103,3 +103,8 @@ test('a reload that starts for something only the server knew is heard, and only
   bit.weapon.loaded = 0; sim.toggleUpload(bit); for (let i = 0; i < 30; i++) frame(still);
   for (let i = 0; i < 50; i++) frame({ ...still, mx: 1, fire: true }); assert.equal(bit.upload, null); assert.ok(bit.reload > 0 || loadedOf(bit.weapon) > 0); assert.equal(heard, 1);
 });
+
+test('whoever aims at us with a sniper rifle is known until a moment after', () => {
+  const { frame, match, other } = connect(3); other.weapon = other.found = { id: 'sniper', skin: 'stock' }; other.a = Math.PI; for (let i = 0; i < 60; i++) frame(still);
+  assert.equal(match.threat?.id, other.id); assert.ok(match.scene.bits.find((b) => b.id === other.id)!.line!.hot); other.a = 0; for (let i = 0; i < 20; i++) frame(still); assert.equal(match.threat?.id, other.id, 'not yet'); for (let i = 0; i < 80; i++) frame(still); assert.equal(match.threat, null);
+});

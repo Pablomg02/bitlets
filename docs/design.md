@@ -95,7 +95,7 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
 | Protected | Weekly and monthly challenges | Kept for 7 days, and nobody can steal it; then it becomes normal |
 | Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
-| Special (not built yet) | Never sold: see "Where special weapons come from" | Lost |
+| Special: sniper rifle, and others to come | Never sold: see "Where special weapons come from" | Lost |
 
 Better weapons weigh more and slow you down, half as much on your back as in your hands. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
@@ -125,6 +125,7 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 | Shotgun | Shotgun | 5 | 2 s | 20 |
 | Rifle | Rifle | 30 | 1.8 s | 120 |
 | Energy | Raygun | 5 | 2.4 s | 15 |
+| Sniper | Sniper rifle | 4 | 2.6 s | 16 |
 | None | Knife, katana | They never run out | | |
 
 - **Starting:** a full magazine and two more for each weapon you bring. A weapon from the machine comes with the same. One from the ground has what was left in it.
@@ -136,16 +137,31 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 Magazines take something away only from the weapons that shoot, so the pistol and the rifle hurt a little more than before. In simulated matches the basic weapons
 stay about as close to each other as before. Bots seldom run dry, because they look after their bullets: whether people run out too often, or never, is still to be seen.
 
+### The sniper rifle
+
+Two hits from further away than anything else. It is the heaviest weapon and useless up close. Everybody has to be able to do something about it:
+
+- **It never deletes with one shot** someone who has all their health.
+- **A thin line shows where it aims,** as far as it reaches, to everyone who can see it. It goes when it reloads, changes weapon, drives or runs out.
+- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak there
+  is no line, so pulling the trigger only ends the cloak, and then it warns like everybody else.
+- **Whoever it aims at sees who it is.** The line gets thicker and the camera goes further away until both are in the picture. It only moves to a side when that is not
+  enough, on a phone held upright or with the tilted camera, because moving it would turn the weapon of whoever is aiming.
+
+With 8 of the 40 bots starting with it and 100 tokens, one deletes 3.4 times and is deleted 3.9 times every 10 minutes: the
+same as with nothing (3.4 and 3.8), and a raygun deletes more (4.4 and 4.4). It is a careful start, because people aim from afar better than bots. Watch it with them.
+
 ### Where special weapons come from
 
-Not built yet. Machines sell the ordinary weapons. The special ones, such as a laser or one that freezes, and some others such as the sniper rifle, are
-never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
+Machines sell the ordinary weapons. The sniper rifle, and the special ones that are not built yet, such as a laser or one that freezes, are never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
 
 | Way | What it does |
 |---|---|
-| Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. The strongest weapons are carried by big bugs |
+| Bugs that carry weapons (not built yet) | Bring them to the island. They attack with the weapon and drop it when deleted. The strongest weapons are carried by big bugs |
 | Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
 | Deleting another bit | Makes no new ones: the weapon changes hands |
+
+Until there are such bugs, The Firewall and The Goose drop a sniper rifle 4 times out of 10, besides what they always drop.
 
 - What a bug carries is in sight, so everyone can decide whether the fight is worth it.
 - Big bugs also give more of everything else, abilities included.
@@ -217,7 +233,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 | First of the week | Deletions, sometimes with a certain weapon | A skin of a basic weapon, for ever |
 | Second of the week | Hunting bugs, or a good haul | A shotgun with a skin (common) |
 | Third of the week | Riding, pacts, time, uploads | A rifle with a skin, or repair (rare) |
-| First of the month | A lot of deletions, or the big bugs | A raygun with a skin, or blades (ultra rare) |
+| First of the month | A lot of deletions, or the big bugs | A raygun or a sniper rifle with a skin, or blades (ultra rare) |
 | Second of the month | A lot of anything else | A raygun of The Firewall or The Goose, meteors or a helper (legendary) |
 
 - The reward is shown before starting. Chance decides which challenge comes out, never what someone gets for doing it.

@@ -29,15 +29,15 @@ test('a weapon nobody has held is unknown, not weak', (t) => {
   const db = memory(t);
   for (const w of ['pistol', 'knife', 'shotgun'] as const) hold(db, w, PERSON, 50, 1500, 1000);
   put(db, 't_duel', { weapon: 'pistol', victim: 'raygun', bot: PERSON, kills: 300 });
-  assert.equal(people(db), 'Nothing is out of place between the knife, the pistol and the shotgun. Nobody has been deleted with the rifle, the raygun and the katana.');
+  assert.equal(people(db), 'Nothing is out of place between the knife, the pistol and the shotgun. Nobody has been deleted with the rifle, the raygun, the katana and the sniper.');
 });
 
 test('a weapon is pointed out for beating one of its price or dearer, not for beating a cheaper one', (t) => {
-  const db = memory(t), fair = { pistol: 1000, knife: 1050, katana: 1050, shotgun: 1300, rifle: 1700, raygun: 2600 };
+  const db = memory(t), fair = { pistol: 1000, knife: 1050, katana: 1050, shotgun: 1300, rifle: 1700, raygun: 2600, sniper: 2600 };
   for (const [w, kills] of Object.entries(fair)) hold(db, w as WeaponId, PERSON, 50, kills, 1000);
   assert.equal(people(db), 'No weapon is out of place for its price.');
   hold(db, 'shotgun', PERSON, 0, 4200, 0);
-  assert.equal(people(db), 'The shotgun deletes more than the raygun, which costs more. The shotgun deletes more than the rifle, which costs more.');
+  assert.equal(people(db), 'The shotgun deletes more than the raygun, which costs more. The shotgun deletes more than the sniper, which costs more. The shotgun deletes more than the rifle, which costs more.');
 });
 
 test('winning more but dying more is a trade, not an advantage', (t) => {
@@ -49,7 +49,7 @@ test('winning more but dying more is a trade, not an advantage', (t) => {
 
 test('a dear weapon that does nothing better is pointed out too', (t) => {
   const db = memory(t);
-  for (const [w, k] of [['pistol', 1], ['knife', 1], ['katana', 1], ['shotgun', 1.7], ['rifle', 1.7], ['raygun', 3]] as const) hold(db, w, BOT, 500, 10_000 * k, 10_000);
+  for (const [w, k] of [['pistol', 1], ['knife', 1], ['katana', 1], ['shotgun', 1.7], ['rifle', 1.7], ['raygun', 3], ['sniper', 3]] as const) hold(db, w, BOT, 500, 10_000 * k, 10_000);
   for (const a of ['shotgun', 'rifle']) for (const b of ['shotgun', 'rifle']) put(db, 't_duel', { weapon: a, victim: b, bot: BOT, kills: 4000 });
   assert.equal(buildReport(db, 30).weapons.bots.answer, 'The rifle costs more than the shotgun and does no better.');
   put(db, 't_duel', { weapon: 'rifle', victim: 'shotgun', bot: BOT, kills: 4000 });
@@ -157,7 +157,7 @@ test('with few people it says how many it takes, and not that more hours would d
   put(db, 't_life', { brought: 100, ending: 'uploaded', bot: PERSON, count: 900, tokens: 100_000 }); put(db, 't_flow', { source: 'entry', bot: PERSON, tokens: 90_000 }); const later = buildReport(db, 30);
   for (const a of [later.tokens.answer, later.entry.people.answer]) assert.match(a, /^Not enough people yet.*: it takes 14 different ones on the same day, and the most counted is 12\.$/);
   // Once enough have come on one day, it only takes them to play.
-  hold(db, 'pistol', PERSON, 100, 2000, 2000, day(9), V, 80); hold(db, 'knife', PERSON, 100, 2100, 2000, day(9), V, 80); assert.equal(people(db), 'Nothing is out of place between the knife and the pistol. Not enough people yet with the rifle. Nobody has been deleted with the shotgun, the raygun and the katana.');
+  hold(db, 'pistol', PERSON, 100, 2000, 2000, day(9), V, 80); hold(db, 'knife', PERSON, 100, 2100, 2000, day(9), V, 80); assert.equal(people(db), 'Nothing is out of place between the knife and the pistol. Not enough people yet with the rifle. Nobody has been deleted with the shotgun, the raygun, the katana and the sniper.');
 });
 
 test('the command reads while the server writes, and changes nothing', (t) => {

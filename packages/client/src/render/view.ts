@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { WORLD_H, WORLD_W, lerp } from '@bitlets/shared';
 import { Actors } from './actors.ts';
 import { Island } from './island.ts';
+import { FOV, distanceFor, lowered, towards, zoomFor } from './frame.ts';
 import { LEVELS, Pace, type Quality } from './quality.ts';
 import { emptyScene, type SceneState } from './scene.ts';
 
-const FOV = 30, HALF = ((FOV / 2) * Math.PI) / 180;
 /** Milliseconds of each frame that go into building the island. A piece is never left halfway, so a slow machine takes longer than this. */
 const BUILDING = 4;
 const NOBODY = emptyScene();
-export interface Focus { x: number; y: number; a: number; /** From 0 on foot to about 1.3 at full speed. */ ride: number }
+export interface Focus { x: number; y: number; a: number; /** From 0 on foot to about 1.3 at full speed. */ ride: number; /** Holding a weapon that reaches far: the camera looks further ahead. */ far?: boolean; /** Somebody who has to be in sight, because of what is about to come from there. */ show?: { x: number; y: number } | null }
 export interface ViewOptions { tilt: number; shake: number; /** Moves the centre of the picture to the right, to leave room for a panel. */ aside: number; lookAhead: boolean }
 
 /** The 3D picture of a match: camera, island and everything on it. */
@@ -55,12 +55,14 @@ export class GameView {
     this.before = t;
     const aspect = this.width / this.height, tilt = (o.tilt * Math.PI) / 180, sin = Math.sin(tilt), cos = Math.cos(tilt);
     if (focus) {
-      const ahead = o.lookAhead ? (focus.ride ? 150 * focus.ride : 60) : 0, k = 1 - Math.exp(-dt * 5), tx = focus.x + Math.cos(focus.a) * ahead, ty = focus.y + Math.sin(focus.a) * ahead;
+      const ahead = o.lookAhead ? (focus.ride ? 150 * focus.ride : focus.far ? 190 : 60) : 0, k = 1 - Math.exp(-dt * 5), { show } = focus;
+      const fx = focus.x + Math.cos(focus.a) * ahead, fy = focus.y + Math.sin(focus.a) * ahead, share = show ? towards(show.x - fx, show.y - fy, aspect, tilt) : 0, tx = show ? lerp(fx, show.x, share) : fx, ty = show ? lerp(fy, show.y, share) : fy;
       if (Math.hypot(focus.x - this.x, focus.y - this.y) > 900) { this.x = focus.x; this.y = focus.y; } else { this.x = lerp(this.x, tx, k); this.y = lerp(this.y, ty, k); }
-      this.zoom = lerp(this.zoom, 1 + focus.ride * 0.26, 1 - Math.exp(-dt * 2));
+      const want = Math.max(1 + focus.ride * 0.26, focus.far ? 1.12 : 1, focus.show ? zoomFor(focus.show.x - this.x, focus.show.y - this.y, aspect, tilt) : 1);
+      // It opens at once, and takes its time to come back.
+      this.zoom = lerp(this.zoom, want, 1 - Math.exp(-dt * (focus.show && want > this.zoom ? 7 : 2)));
     }
-    // A low camera sees much further up than down. Aiming a little lower puts the player back in the middle.
-    const D = (Math.max(690, 640 / aspect) * this.zoom) / (2 * Math.tan(HALF)), off = ((sin / Math.tan(tilt - HALF) - cos - (cos - sin / Math.tan(tilt + HALF))) / 2) * D * 0.8;
+    const D = distanceFor(aspect) * this.zoom, off = lowered(tilt) * D;
     const sx = (Math.random() - 0.5) * o.shake, sy = (Math.random() - 0.5) * o.shake, c = this.camera;
     c.aspect = aspect; c.position.set(this.x + sx, D * sin, this.y + off + D * cos + sy); c.lookAt(this.x + sx, 0, this.y + off + sy);
     if (o.aside) c.setViewOffset(aspect * 1000, 1000, -o.aside * aspect * 1000, 0, aspect * 1000, 1000); else c.clearViewOffset();
