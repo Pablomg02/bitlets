@@ -1,5 +1,5 @@
 import {
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -46,7 +46,7 @@ export class Match {
   private lootBorn = new Map<number, number>();
   private flying: Bullet[] = [];
   private waiting: { t: number; e: FxEvent }[] = [];
-  private seq = 0; private batch: InputTick[] = []; private sinceShot = 9; private lastShot = ''; private sinceReload = 9; private aim = 0; private firing = false;
+  private seq = 0; private batch: InputTick[] = []; private sinceShot = 9; private lastShot = ''; private lastLoaded = 0; private sinceReload = 9; private aim = 0; private firing = false;
   private clock: number | null = null; private jitter = 0; private delay = 0.1; private behind = 0;
 
   constructor(id: number, controlled: boolean) { this.id = id; this.controlled = controlled; }
@@ -91,19 +91,20 @@ export class Match {
     const press = (c.fire ? PRESS.fire : 0) | c.press, q: InputTick = [Math.round(c.mx * 100), Math.round(c.my * 100), Math.round(c.a * 100), press];
     this.aim = q[2] / 100; this.seq++;
     const { gun } = this.prediction, reloading = gun.reload > 0, done = this.prediction.press(this.seq, q); this.batch.push(q);
-    this.sinceShot += DT; this.sinceReload += DT; this.firing = c.fire && !this.prediction.gun.reload;
-    if (done === 'shot' || done === 'shove') this.fire(gun.weapon.id, done === 'shove');
+    this.sinceShot += DT; this.sinceReload += DT; this.firing = shoots(this.prediction.gun, c.fire) && !this.prediction.gun.reload;
+    if (done === 'shot' || done === 'shove') this.fire(gun.weapon.id, done === 'shove', loadedOf(this.prediction.gun.weapon));
     if (!reloading && gun.reload > 0) { this.sinceReload = 0; this.show({ k: 'reload', x: this.me.x, y: this.me.y, o: this.id }); }
     if (this.batch.length < 2) return null;
     const m = { t: 'in' as const, s: this.seq, q: this.batch }; this.batch = [];
     return m;
   }
-  private fire(id: WeaponId, empty: boolean) {
+  private fire(id: WeaponId, empty: boolean, loaded: number) {
     const w: Weapon = WEAPONS[id], at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
     const a = this.aim, x = at.x + Math.cos(a) * 34, y = at.y + Math.sin(a) * 34;
     // A correction from the server may make it look as if the same shot happened twice. With another weapon, or with no bullets left, it is never the same one.
-    const kind = empty ? 'shove' : id; if (kind === this.lastShot && this.sinceShot < (empty ? SHOVE.cooldown : w.cooldown) - DT * 3) return;
-    this.sinceShot = 0; this.lastShot = kind;
+    // The bullets of a burst come so close together that time cannot tell them apart: the ones left in the magazine do.
+    const kind = empty ? 'shove' : id; if (kind === this.lastShot && this.sinceShot < (empty ? SHOVE.cooldown : w.cooldown) - DT * 3 && !(w.burst && loaded < this.lastLoaded)) return;
+    this.sinceShot = 0; this.lastShot = kind; this.lastLoaded = loaded;
     if (w.kind === 'melee' || empty) this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
     else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
     else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }

@@ -35,7 +35,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null,
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
-    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
+    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };
 }
 

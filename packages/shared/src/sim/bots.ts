@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { priceOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
@@ -158,7 +158,7 @@ function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
   if (!open) return;
   // They land around a spot at a fixed distance, a moment later: it aims where the other one will be.
   if (serious && Math.abs(d - ABILITIES.meteors.reach) < 110 && ready(b, 'meteors')) { const lead = METEOR_SECONDS * brain.skill.lead * 0.5; aimed('meteors', Math.atan2(t.y + brain.seenY * lead - b.y, t.x + brain.seenX * lead - b.x)); return; }
-  const short = melee || b.weapon.id === 'shotgun';
+  const short = melee || !!w.pellets;
   if (bit && short && d > w.range * (melee ? 1.4 : 0.6) && d < ABILITIES.hook.reach * 0.95 && bit.shield <= 0 && ready(b, 'hook') && brain.watched > 0.15) { const lead = d / 2600; aimed('hook', Math.atan2(t.y + brain.seenY * lead - b.y, t.x + brain.seenX * lead - b.x)); return; }
   if (melee && bit && d > 130) {
     if (!blade && d < 330 && d > 170 && aimed('blink', at)) return;
@@ -209,6 +209,8 @@ function roam(sim: Sim, b: Bit, brain: Brain) {
   }
 }
 
+/** The weapons of the machine, from worst to best. */
+const SOLD = WEAPON_IDS.filter(isSold).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier);
 /** What it would buy with what it carries, the most useful first. */
 function wish(b: Bit, brain: Brain): ItemId | null {
   const { stock } = brain.skill, spare = b.tokens - stock * PATCHES.patch.price * 0.5;
@@ -217,7 +219,8 @@ function wish(b: Bit, brain: Brain): ItemId | null {
   if (short && !isArmed(b, best)) return 'ammo';
   if (stock > 1 && !b.vest && b.tokens >= priceOf('vest')!) return 'vest';
   if (b.tokens >= PATCHES.patch.price && b.patches.length < stock) return 'patch';
-  const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1); if (gun) return gun;
+  // The best it can pay for. Between two that are as good, some bots like one and some the other.
+  const guns = SOLD.filter((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1), top = guns.filter((w) => WEAPONS[w].tier === WEAPONS[guns.at(-1)!].tier); if (top.length) return top[b.id % top.length]!;
   if (short) return 'ammo';
   return !b.vest && spare > priceOf('vest')! * 1.6 ? 'vest' : null;
 }

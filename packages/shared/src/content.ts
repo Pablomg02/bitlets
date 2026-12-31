@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 8;
+export const BALANCE_VERSION = 9;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -13,8 +13,10 @@ export const MAX_HP = 100;
 
 export interface Weapon {
   damage: number;
-  /** Seconds between shots. */
+  /** Seconds between shots. If they come in bursts, from the last one of a burst to the first of the next. */
   cooldown: number;
+  /** Each pull of the trigger shoots this many bullets, with so many seconds between them. */
+  burst?: { shots: number; gap: number };
   /** World units; 40 units are one metre. */
   range: number;
   /** Walking speed multiplier while holding it. */
@@ -46,7 +48,7 @@ export const AMMO = {
 } as const;
 export type AmmoId = keyof typeof AMMO;
 export const AMMO_IDS = Object.keys(AMMO) as AmmoId[];
-/** Magazines that come with a weapon, besides the one inside. */
+/** Magazines that come with a weapon, besides the one inside. If they are smaller than what a bug drops, as many of those. */
 export const START_MAGAZINES = 2;
 /** A blow with a weapon that has no bullets left, so that nobody is ever defenceless. */
 export const SHOVE = { damage: 12, cooldown: 0.6, range: 60 } as const;
@@ -62,6 +64,9 @@ export const WEAPONS = {
   raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, ammo: 'energy', magazine: 5, reload: 2.4, price: 320 },
   katana: { damage: 50, cooldown: 1.05, range: 90, weight: 1.03, tier: 0, kind: 'melee', prefer: 60 },
   sniper: { damage: 75, cooldown: 1.5, range: 720, weight: 0.7, tier: 3, kind: 'bullet', speed: 1500, spread: 0, prefer: 480, ammo: 'sniper', magazine: 4, reload: 2.6, sight: 0.6, price: 320 },
+  smg: { damage: 9, cooldown: 0.075, range: 330, weight: 0.96, tier: 1, kind: 'bullet', speed: 800, spread: 0.14, prefer: 150, ammo: 'pistol', magazine: 24, reload: 1.4, price: 70 },
+  double: { damage: 11, cooldown: 0.16, range: 270, weight: 0.88, tier: 2, kind: 'bullet', speed: 780, spread: 0.34, pellets: 6, prefer: 110, ammo: 'shotgun', magazine: 2, reload: 2.4, price: 160 },
+  burst: { damage: 14, cooldown: 0.42, burst: { shots: 3, gap: 0.07 }, range: 600, weight: 0.72, tier: 2, kind: 'bullet', speed: 1000, spread: 0.025, prefer: 330, ammo: 'rifle', magazine: 24, reload: 1.9, price: 220 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
@@ -80,6 +85,14 @@ export type WeaponSkin = (typeof WEAPON_SKINS)[number];
 export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, w === 'katana' ? 1 : 4));
 /** Times it has to hit to delete someone unprotected. */
 export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon = WEAPONS[w]; return Math.ceil(MAX_HP / (damage * pellets)); };
+/** Shots per second while the magazine lasts. */
+export const rateOf = (w: WeaponId) => { const { cooldown, burst }: Weapon = WEAPONS[w]; return burst ? burst.shots / ((burst.shots - 1) * burst.gap + cooldown) : 1 / cooldown; };
+/** Seconds from the first shot to the last one of `n`, reloading when it runs out. */
+export function secondsFor(w: WeaponId, n: number): number {
+  const { cooldown, burst, magazine = Infinity, reload = 0, sight = 0 }: Weapon = WEAPONS[w]; let s = 0;
+  for (let i = 1; i < n; i++) { const used = i % magazine; s += used === 0 ? cooldown + reload + sight : burst && used % burst.shots ? burst.gap : cooldown; }
+  return s;
+}
 /** What only one bug in the whole island drops is legendary. Everything else goes by the weapon. */
 export const rarityOf = (w: WeaponId, skin: WeaponSkin = 'stock'): Rarity => (skin === 'firewall' || skin === 'goose' ? 'legendary' : RARITIES[WEAPONS[w].tier]!);
 
@@ -141,7 +154,7 @@ export type VestId = keyof typeof VESTS;
 export type ItemId = WeaponId | PatchId | VestId | 'ammo';
 export const MACHINES = {
   patches: ['patch', 'overclock', 'encrypt', 'reboot'],
-  hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb', 'ammo'],
+  hardware: ['smg', 'shotgun', 'double', 'rifle', 'burst', 'raygun', 'vest', 'bomb', 'ammo'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type MachineId = keyof typeof MACHINES;
 /** Whether a machine has it. The rest is only found on the island or won. */

@@ -1,4 +1,5 @@
 import { ABILITIES, COLORS, isFree, type AbilityId } from '../content.ts';
+import { cutsBurst, endBurst } from '../gun.ts';
 import { TAU, angleTo, lerp } from '../math.ts';
 import { DASH, blink, dashDirection, decayPush, slide } from '../movement.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
@@ -14,6 +15,7 @@ const QUARREL_SECONDS = 6, HELPER_LEASH = 520, HELPER_LOST = 640;
 
 /** Uses an ability that has already recharged. */
 export function useAbility(sim: Sim, b: Bit, id: AbilityId) {
+  if (cutsBurst(id)) endBurst(b);
   const ca = Math.cos(b.a), sa = Math.sin(b.a), color = COLORS[b.look.color] ?? COLORS[0];
   switch (id) {
     case 'dash': b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.mx, b.my, b.a); break;

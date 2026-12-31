@@ -3,7 +3,7 @@ import {
   type AbilityId, type AmmoId, type BotChoice, type BotLevel, type BugId, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
-import { isAiming, addBullets, backOf, foundOf, noBullets, stepGun, supply, takeAim } from '../gun.ts';
+import { isAiming, addBullets, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
@@ -83,7 +83,7 @@ export class Sim {
     const b: Bit = {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
-      weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
+      weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
       patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
@@ -100,7 +100,7 @@ export class Sim {
     callOff(this, b);
     Object.assign(b, {
       hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
-      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
+      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, burst: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
     });
     // It comes back with the same character and no memory of whoever deleted it.
     if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
@@ -276,7 +276,7 @@ export class Sim {
   /** Puts a weapon in its hands. The basic one stays; any other is left on the ground, unless it is protected. */
   private hold(b: Bit, w: Held) {
     const old = foundOf(b); if (old && !b.protected && isWorth(old)) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: old });
-    b.weapon = b.found = w; b.reload = 0; takeAim(b); b.protected = false; b.life.held.add(`${w.id}:${w.skin}`);
+    endBurst(b); b.weapon = b.found = w; b.reload = 0; takeAim(b); b.protected = false; b.life.held.add(`${w.id}:${w.skin}`);
   }
 
   /* ---------- Loot ---------- */
@@ -358,14 +358,14 @@ export class Sim {
 
   mount(b: Bit, v: Vehicle) {
     if (b.upload) b.upload = null;
-    if (v.driver) v.passenger = b; else { v.driver = b; v.speed = 0; b.reload = 0; }
+    if (v.driver) v.passenger = b; else { v.driver = b; v.speed = 0; b.reload = 0; endBurst(b); }
     b.ride = v; b.x = v.x; b.y = v.y; b.firing = false;
   }
   dismount(b: Bit) {
     const v = b.ride; if (!v) return;
     b.ride = null; if (v.driver === b) takeAim(b);
     if (v.passenger === b) v.passenger = null;
-    else { v.driver = v.passenger; v.passenger = null; if (v.driver) v.driver.reload = 0; if (!v.driver) { v.speed = 0; v.x = b.x; v.y = b.y; } }
+    else { v.driver = v.passenger; v.passenger = null; if (v.driver) { v.driver.reload = 0; endBurst(v.driver); } if (!v.driver) { v.speed = 0; v.x = b.x; v.y = b.y; } }
     for (const s of [1, -1]) { const x = b.x + Math.cos(v.a + Math.PI / 2) * 34 * s, y = b.y + Math.sin(v.a + Math.PI / 2) * 34 * s; if (this.world.free(x, y, b.r)) { b.x = x; b.y = y; break; } }
   }
 
@@ -478,7 +478,7 @@ export class Sim {
     else if (b.ride) { b.pull = null; this.stepRide(b, b.ride, dt); if (b.gone) return; }
     else { b.pull = null; walk(this.world, b, b.mx, b.my, walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id), dt); }
     b.life.metres += b.ride ? Math.hypot(b.x - x, b.y - y) / METRE : 0;
-    if (b.firing) this.shoot(b);
+    if (shoots(b, b.firing)) this.shoot(b);
   }
 
   /** Drags something towards whoever hooked it. */
