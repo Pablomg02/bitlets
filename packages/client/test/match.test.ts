@@ -58,9 +58,11 @@ test('pressing dash or blink shows at once, without waiting for the server', () 
 test('a dash goes where the mouse points while walking somewhere else, and the server agrees', () => {
   const { frame, bit } = connect(8), walk = { ...still, mx: 1, a: -Math.PI / 2 };
   for (let i = 0; i < 90; i++) frame(still);
-  const a = frame(walk)!; frame({ ...walk, press: PRESS.first }); for (let i = 0; i < 6; i++) frame(walk);
+  const a = frame(walk)!, from = { x: bit.x, y: bit.y }; frame({ ...walk, press: PRESS.first }); for (let i = 0; i < 6; i++) frame(walk);
   const b = frame(walk)!; assert.ok(a.y - b.y > 100 && Math.abs(b.x - a.x) < 40, `dashed ${b.x - a.x}, ${b.y - a.y}`);
   for (let i = 0; i < 60; i++) frame(still);
+  // It had some way left to walk when the key was pressed, but far less than a dash.
+  assert.ok(from.y - bit.y > 150 && Math.abs(bit.x - from.x) < 100, `on the server ${bit.x - from.x}, ${bit.y - from.y}`);
   const c = frame(still)!; assert.ok(Math.hypot(c.x - bit.x, c.y - bit.y) < 1.5, 'ends where the server says');
 });
 
