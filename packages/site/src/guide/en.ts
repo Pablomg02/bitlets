@@ -209,7 +209,7 @@ ${p.quickest()}
 <p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
 <p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>Bullets</h2>
-<p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more. The ${p.t.weapon.double.toLowerCase()} comes with ${p.supplies('double')} spare shells, like the ${p.t.weapon.shotgun.toLowerCase()}.</p>
+<p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more. Two have a small magazine and come with more: the ${p.t.weapon.double.toLowerCase()} with ${p.supplies('double')} spare shells and the ${p.t.weapon.burst.toLowerCase()} with ${p.supplies('burst')} bullets.</p>
 ${p.magazines()}
 <ul class="plain">
 <li><strong>Reload with <kbd>R</kbd>.</strong> If you shoot with an empty magazine, it reloads by itself. You can walk meanwhile, but not shoot.</li>

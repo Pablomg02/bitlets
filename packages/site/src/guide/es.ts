@@ -209,7 +209,7 @@ ${p.quickest()}
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>Balas</h2>
-<p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto. La ${p.t.weapon.double.toLowerCase()} trae ${p.supplies('double')} cartuchos de repuesto, como la ${p.t.weapon.shotgun.toLowerCase()}.</p>
+<p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto. Dos tienen el cargador pequeño y traen más: la ${p.t.weapon.double.toLowerCase()}, ${p.supplies('double')} cartuchos de repuesto, y el ${p.t.weapon.burst.toLowerCase()}, ${p.supplies('burst')} balas.</p>
 ${p.magazines()}
 <ul class="plain">
 <li><strong>Recarga con <kbd>R</kbd>.</strong> Si disparas con el cargador vacío, se recarga solo. Puedes andar mientras tanto, pero no disparar.</li>

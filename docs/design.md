@@ -131,7 +131,8 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 | Sniper | Sniper rifle | 4 | 2.6 s | 16 |
 | None | Knife, katana | They never run out | | |
 
-- **Starting:** a full magazine and two more for each weapon you bring, or ten shells with the double barrel, whose magazine is so small. A weapon from the machine comes with the same. One from the ground has what was left in it.
+- **Starting:** a full magazine and two more for each weapon you bring. Two have smaller magazines than the first weapon of their class and come with as many bullets as it does: ten
+  shells with the double barrel and 60 bullets with the burst rifle. A weapon from the machine comes with the same. One from the ground has what was left in it.
 - **Reloading:** when you ask for it, or by itself if you shoot with an empty magazine. You can walk meanwhile. Changing weapon, driving and uploading stop it, and
   nobody reloads while uploading.
 - **Finding more:** most bugs drop a magazine of the first weapon of a class, usually of one you are short of. The Hardware machine sells two at a time.
@@ -166,8 +167,12 @@ With 8 of the 40 bots starting with each weapon and nothing else, over 24 rooms 
 | | Burst rifle | 3.5 | 2.9 |
 | Energy | Raygun | 3.3 | 3.2 |
 
-They are good to within a tenth. Face to face in the open, a bot with a pistol still keeps one with a machine pistol or a shotgun at a distance and wins more often than not: those two pay off
-up close. People aim better than bots, so watch the burst rifle from afar and the double barrel around corners.
+Chance alone moves these figures by three or four tenths. So the machine pistol does better than the pistol, and whoever carries the burst rifle is deleted less than with the rifle. The double barrel
+and the shotgun come out too close to tell them apart.
+
+Face to face in the open it is another matter, because a bot with a pistol keeps its distance. Between normal bots it beats the rifle and the machine pistol about three times out of four, the
+shotgun two out of three and the double barrel a little over half of the time. Only the burst rifle clearly beats it: there the pistol wins one out of four or five. What the others give shows in whole matches, up close and against bugs. Watch it with people, who aim
+better than bots: the pistol in the open, the burst rifle from afar and the double barrel around corners.
 
 ### The sniper rifle
 
