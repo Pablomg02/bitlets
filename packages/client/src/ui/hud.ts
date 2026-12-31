@@ -16,8 +16,8 @@ export class Hud {
   private act: HudActions;
   private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
   private map = h('canvas', { width: MAP_W, height: MAP_H });
-  /** It neither shoots nor takes the keyboard, or the space bar would press it again. */
-  private mapButton = h('button', { type: 'button', class: 'minimap', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: () => this.act.map() }, this.map);
+  /** It neither shoots nor takes the keyboard, or the space bar would press it again. A double click counts as one. */
+  private mapButton = h('button', { type: 'button', class: 'minimap', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: (e) => { if (e.detail < 2) this.act.map(); } }, this.map);
   private bigMap = new BigMap(() => this.act.map());
   private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.mapButton, this.ranking);
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
@@ -130,7 +130,7 @@ export class Hud {
   }
 
   private shelves(me: Self) {
-    this.side.hidden = this.busy; if (this.shop === null) return;
+    this.side.hidden = this.shop !== null; if (this.shop === null) return;
     const kind: MachineId = getWorld().machines[this.shop]!.kind, bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon));
     this.when(this.store, [kind, me.tokens, me.team + me.bombs, bullets, t().play].join(), () => {
       this.store.hidden = false;
