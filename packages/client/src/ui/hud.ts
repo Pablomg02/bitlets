@@ -96,7 +96,7 @@ export class Hud {
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
-    this.say(fill(x.notice[code], words), code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : 2.8);
+    this.say(fill(x.notice[code], words), code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') ? 6 : 2.8);
   }
 
   /** Repaints an element only when what it shows has changed. */
@@ -140,7 +140,7 @@ export class Hud {
     const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
     const body = me.hp + (me.armor?.points ?? 0); this.calm = firing || match.threat || body < this.lastBody ? 0 : this.calm + dt; this.lastBody = body;
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
-    this.arrive(zoneAt(bit.x, bit.y), dt); this.uncover(match, view, dt);
+    this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
     this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me); this.explain(me, dt); this.next(me);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
@@ -149,9 +149,9 @@ export class Hud {
 
   private get fighting() { return this.calm < CALM; }
   /** Says the name of a zone the first time that it stays there, unless it has something better to look at. */
-  private arrive(zone: ZoneId, dt: number) {
+  private arrive(zone: ZoneId, dt: number, busy: boolean) {
     if (zone !== this.lastZone) { this.lastZone = zone; this.inZone = 0; } this.inZone += dt;
-    if (this.fighting) this.zoneFor = 0; else if (zone !== 'sea' && this.inZone > SETTLED && !this.named.has(zone)) { this.named.add(zone); this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; }
+    if (this.fighting || busy) this.zoneFor = 0; else if (zone !== 'sea' && this.inZone > SETTLED && !this.named.has(zone)) { this.named.add(zone); this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; }
   }
   /** What is in a corner lets see whoever is behind it. In a fight, or with somebody close, a click there is a shot. A finger has no other way to open the map, so it only waits for the end of the fight. */
   private uncover(match: Match, view: GameView, dt: number) {

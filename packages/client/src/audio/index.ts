@@ -5,7 +5,7 @@ import { type MusicPlace, createMusic } from './music.ts';
 import { type Season, seasonOf } from './song.ts';
 import { COIN_STEPS } from './sounds.ts';
 
-export type UiSound = 'coin' | 'buy' | 'take' | 'denied' | 'upload' | 'deleted';
+export type UiSound = 'coin' | 'buy' | 'take' | 'denied' | 'upload' | 'deleted' | 'call';
 export interface Audio {
   /**
    * Call it on `pointerdown`, `pointerup` and `keydown`: browsers do not accept the start of a touch, only its end. Until then the game
@@ -87,6 +87,7 @@ export function createAudio(): Audio {
         case 'pry': engine.play('pry', at); break;
         case 'lid': engine.play('lid', at); break;
         case 'call': engine.play('call', at); break;
+        case 'fall': case 'lane': engine.play('firewall', at); break;
         case 'hurt': engine.play('hurt', at); break;
         case 'boom': if (fx.r >= BLAST_BURST) engine.play('blast', at); else engine.play('gone', { ...at, gain: Math.min(1, fx.r / BIT_BURST) }); break;
         case 'ring': engine.play(fx.wide && fx.r >= SHOCKWAVE ? 'pulse' : 'blip', at); break;
