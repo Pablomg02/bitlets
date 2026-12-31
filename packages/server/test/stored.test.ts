@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { ABILITY_IDS, MAX_ENTRY, MAX_STORED, PROTOCOL, abilitySale, entryWith, isFree, newLife, saleValue, type AbilityId, type ClientMessage, type Held, type ServerMessage, type WeaponId } from '@bitlets/shared';
+import { ABILITY_IDS, FIRST_WEAPON, MAX_ENTRY, MAX_STORED, PROTOCOL, Sim, abilitySale, entryWith, isBase, isFree, newLife, saleValue, type AbilityId, type ClientMessage, type Held, type ServerMessage, type WeaponId } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -77,6 +77,17 @@ test('with no room left it is sold, and anything stored can be sold once', async
   assert.deepEqual([end.weapon, end.balance, end.summary.tokens, a.has().length], [{ ...RAY, sold: price }, price, price, MAX_STORED]);
   const id = a.first(), sell = (who = a.cookie) => call('POST', '/api/me/stored/sell', { id }, who), other = await someone(); assert.equal((await sell(other.cookie)).status, 404);
   const all = await Promise.all([sell(), sell(), sell()]); assert.deepEqual(all.map((r) => r.status).sort(), [200, 404, 404]); assert.deepEqual([a.tokens(), a.has().length], [price + saleValue('shotgun'), MAX_STORED - 1]); assert.equal((await sell('')).status, 401);
+});
+
+test('the weapon that bugs lend never reaches the inventory, nor makes tokens, whoever uploads with it', async () => {
+  const a = await someone(), b = await someone(), p = await play(a.cookie), q = await play(b.cookie), sim = p.sim!; assert.equal(sim, q.sim); Object.assign(q.bit!, { x: 4200, y: 5060 });
+  const bug = { ...new Sim({ seed: 1 }).bugs.find((m) => m.type === 'leak')! }; for (let i = 0; i < FIRST_WEAPON.bugs; i++) sim.hurt(Object.assign(bug, { x: 3000, y: 5060, hp: 1, gone: false }), 99, q.bit!);
+  const gun = () => sim.loot.find((l) => l.kind === 'weapon')!; sim.take(q.bit!, gun()); assert.equal((await q.wait('notice')).t, 'notice'); assert.ok(q.log.some((m) => m.t === 'notice' && m.code === 'lent_weapon')); assert.ok(!isBase(q.bit!.weapon.id));
+  // On the back it is as lent as in the hands, and a friend who picks it up has it lent too.
+  sim.swap(q.bit!); let end = await upload(q); assert.deepEqual([end.weapon, end.stored, end.lent, end.balance, b.has()], [undefined, undefined, 1, 0, []]);
+  sim.drop(3000, 5060, { kind: 'weapon', weapon: { id: 'smg', skin: 'stock', given: true } }); sim.take(p.bit!, gun()); end = await upload(p); await p.leave(); await q.leave(); assert.deepEqual([end.weapon, end.lent, end.balance, a.has()], [undefined, 1, 0, []]);
+  // As a guest it does not wait for an account either.
+  const g = await play(); g.sim!.hold(g.bit!, { id: 'smg', skin: 'stock', given: true }); end = await upload(g); await g.leave(); assert.deepEqual([end.weapon, end.claim, end.lent], [undefined, undefined, 1]);
 });
 
 test('basic and protected weapons do not take up room', async () => {

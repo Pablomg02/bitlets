@@ -79,6 +79,8 @@ export interface Bit extends Gunner {
   repair: number; blades: number; cuts: Map<number, number>;
   /** The last one it hurt or was hurt by. */
   quarrel: { with: Bit | Bug; at: number } | null;
+  /** Seconds left in which bots do not start a fight with it, because it has just landed. */
+  truce: number;
   shield: number; cloak: number; overclock: number; encrypt: number; /** Seconds of cold left: see `thaw`. */ frost: number;
   /** Seconds left frozen on the spot, and without anybody being able to do it again. `chills` are the hits in a row, and when the last one was. */
   frozen: number; immune: number; chills: number; chilledAt: number;
@@ -142,7 +144,7 @@ export interface Box { id: number; ring: RingId; x: number; y: number; by: Bit |
 export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
-export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; } & (
+export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; /** Who had earned it: whoever deleted the bug or the bit, or opened the box. */ whose?: number } & (
   | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }

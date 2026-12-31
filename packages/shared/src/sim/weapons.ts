@@ -19,6 +19,7 @@ export function shoot(sim: Sim, b: Bit) {
   const w: Weapon = WEAPONS[b.weapon.id];
   giveAway(b); b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
+  if (b.truce > 0 && goesFor(sim, b, w.range)) b.truce = 0;
   sim.events.shot(b, b.weapon.id);
   if (w.kind === 'melee') swing(sim, b, w.damage, w.range);
   else if (w.kind === 'beam') {
@@ -30,6 +31,13 @@ export function shoot(sim: Sim, b: Bit) {
   } else if (w.kind === 'ray') burn(sim, b);
   else fire(sim, b, b.weapon.id);
   if (!isArmed(b, b.weapon)) { const other = backOf(b); sim.events.notice(b, other && isArmed(b, other) ? 'no_bullets_swap' : 'no_bullets'); }
+}
+
+/** Whether a shot is for somebody: the first thing in front is a bit. Hunting next to one is not starting a fight. */
+function goesFor(sim: Sim, b: Bit, range: number): boolean {
+  let first: Bit | Bug | null = null, near = Infinity;
+  for (const o of sim.targets(b, range)) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < near && Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) < 0.1 + o.r / Math.max(o.r, d)) { near = d; first = o; } }
+  return first?.kind === 'bit';
 }
 
 /** The bullets of one shot, whoever makes it. */

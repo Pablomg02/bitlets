@@ -1,4 +1,4 @@
-import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, FIRST_WEAPON, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { GameView } from '../render/view.ts';
@@ -9,7 +9,7 @@ import { abilityIcon, armorIcon, bolt, heart, menuIcon, shopIcon, uploadIcon, we
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** Whether it is played with the fingers. */ fingers(): boolean }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -20,6 +20,8 @@ const CALM = 3;
 const NEAR = 600;
 /** Tokens that are worth explaining how to keep, and seconds that the explanation lasts and needs to be read. */
 const WORTH_KEEPING = 30, LESSON = 8, READ = 4;
+/** What the first weapon and the first armour cost: the cheapest that a machine has. */
+const cheapest = (list: readonly ItemId[], from: object) => Math.min(...list.filter((id) => id in from).map((id) => costOf(id, 'machine')!)), FIRST_GUN = cheapest(SHELVES.hardware, WEAPONS), FIRST_ARMOR = cheapest(SHELVES.armor, ARMOR);
 /** Seconds inside a zone before its name comes up, so that walking along a border says nothing. */
 const SETTLED = 1;
 
@@ -38,7 +40,7 @@ export class Hud {
   throwing: number | null = null;
   private shelf: ShelfId = 'hardware';
   private act: HudActions;
-  private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
+  private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain); private goal = h('div', { class: 'goal' });
   private map = h('canvas', { width: MAP_W, height: MAP_H });
   /** It neither shoots nor takes the keyboard, or the space bar would press it again. A double click counts as one. */
   private mapButton = h('button', { type: 'button', class: 'minimap', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: (e) => { if (e.detail < 2) this.act.map(); } }, this.map);
@@ -71,7 +73,7 @@ export class Hud {
 
   constructor(act: HudActions) {
     this.act = act;
-    this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
+    this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.goal, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, this.wearing, h('div', { class: 'gauge' }, heart(), h('div', { class: 'meter' }, this.health)), this.ride, this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       this.exits, this.store, this.bigMap.root);
   }
@@ -140,7 +142,7 @@ export class Hud {
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
     this.arrive(zoneAt(bit.x, bit.y), dt); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me); this.explain(me, dt);
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me); this.explain(me, dt); this.next(me);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     drawMap(this.map, match, view.map); this.bigMap.draw(match, view.map);
   }
@@ -172,6 +174,14 @@ export class Hud {
       this.lesson = LESSON; this.say(this.act.fingers() ? t().uploadWhyTouch : t().uploadWhy, LESSON, 'upload');
     }
     this.uploadButton.classList.toggle('nudge', this.lesson > 0);
+  }
+
+  /** What to go for next, one thing at a time, until it has gone home once. It says nothing while there is something better to look at, nor how to upload: that is what `explain` is for. */
+  private next(me: Self) {
+    const x = t(), armed = !isBase(me.weapon) || (!!me.back && !isBase(me.back.weapon));
+    const text = !this.act.newcomer() || this.done || this.busy || me.upload || this.lesson > 0 || (this.fighting && this.company) ? ''
+      : !armed ? (me.tokens < FIRST_GUN ? fill(x.nextWeapon, { n: me.hunted, total: FIRST_WEAPON.bugs }) : x.buyWeapon) : !me.armor ? (me.tokens < FIRST_ARMOR ? fill(x.nextArmor, { n: number(me.tokens), total: number(FIRST_ARMOR) }) : x.buyArmor) : me.tokens >= WORTH_KEEPING && !this.act.untaught() ? x.nextUpload : '';
+    if (text) this.goal.textContent = text; this.goal.classList.toggle('on', !!text);
   }
 
   private score(me: Self, dt: number) {
