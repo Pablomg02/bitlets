@@ -46,6 +46,7 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     else if (bug.recover <= 0 && (!spec.turn || Math.abs(angleTo(bug.a, dir)) < 0.8)) {
       bug.windup = bug.type === 'firewall' ? SLAM_WARNING : BITE_WARNING;
       if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a' });
+      if (bug.type === 'goose') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: bug.r + t.r + BITE_REACH, c: '#ff6a5a' });
     }
   } else if (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) > 40) {
     dir = Math.atan2(bug.goalY - bug.y, bug.goalX - bug.x); speed = spec.speed * 0.37;

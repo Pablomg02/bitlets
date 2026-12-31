@@ -251,6 +251,9 @@ With 8 of the 40 bots starting with one and nothing else, over 10 rooms of 10 mi
 | Freezer | 3.7 | 3.4 |
 | Laser | 4.3 | 2.6 |
 
+The raygun has gone since then from 46 of damage to 52: two hits for somebody without armour instead of three, and three with a medium one. Measured again
+in the same way, its row goes from 3.7 and 3.5 to 4.3 and 3.1, about the same as the laser, and a third of those deletions still come from a pistol or a knife.
+
 Chance moves these by three or four tenths. The laser is the best there is in the hands of bots, as few get one. People may keep the beam on somebody even better, so watch it with them.
 
 ### Where special weapons come from
@@ -507,7 +510,7 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 | Worm | Up to twelve, anywhere. Splits in two when it is deleted, once |
 | Miner | Up to five, anywhere. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
-| The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
+| The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Nobody knows who wrote it |
 
 Big bugs that carry special weapons are not built yet: see "Where special weapons come from". Neither is one that is announced on the map.
 

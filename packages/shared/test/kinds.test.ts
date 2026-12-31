@@ -131,3 +131,9 @@ test('nothing makes more armour than a shell wore, or than half a charge', () =>
   }
   assert.ok(whole > 5 && half > 5, `${whole} and ${half}`);
 });
+
+test('The Goose warns before it bites, with a circle as wide as its reach', () => {
+  const { sim, me } = meet(['goose'], 80); let warned = -1, hurt = -1;
+  run(sim, 3, () => { const i = Math.round(sim.time / DT); for (const { e } of sim.fx) { if (e.k === 'warn' && warned < 0) { warned = i; assert.ok(e.r < 100 && e.r > BUGS.goose.radius, 'the honk is for the small ones'); } if (e.k === 'hurt' && e.v === me.id && hurt < 0) hurt = i; } sim.fx = []; });
+  assert.ok(warned > 0 && hurt > warned, `warned at ${warned}, hurt at ${hurt}`);
+});
