@@ -16,21 +16,24 @@ import { Telemetry } from './telemetry/telemetry.ts';
 
 export interface RunningServer { port: number; rooms: Rooms; accounts: Accounts; telemetry: Telemetry; retention: Retention; close(): Promise<void> }
 
-/** What tests replace: the clock of the accounts and their limits, so they can move it (matches keep the real one), and how passwords are checked, so it is quick. */
-export interface Inside { now?: () => number; passwords?: Passwords }
+/**
+ * What tests replace: the clock of the accounts and their limits, so they can move it (matches keep the real one), how passwords are checked, so it is quick,
+ * and every how many milliseconds it looks for connections that have gone quiet.
+ */
+export interface Inside { now?: () => number; passwords?: Passwords; lookEvery?: number }
 
 const DAY = 86_400_000;
 /** A script for another thread. Once built they are JavaScript, in the same folders. */
 const script = (name: string) => new URL(import.meta.url.endsWith('.ts') ? `./${name}.ts` : `./${name}.js`, import.meta.url);
 
-export async function startServer(config: Config, { now = Date.now, passwords = new Passwords() }: Inside = {}): Promise<RunningServer> {
+export async function startServer(config: Config, { now = Date.now, passwords = new Passwords(), lookEvery }: Inside = {}): Promise<RunningServer> {
   getWorld();
   const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)), passwords);
   const telemetry = new Telemetry(config.dataDir, script('telemetry/writer'));
   accounts.onIdle = (n) => telemetry.flow('idle', n, false);
   accounts.onDeleted = (id) => telemetry.forgetWho(id);
   accounts.claims.startOver();
-  const rooms = new Rooms(config, accounts, telemetry), http = createServer(createHandler(config, accounts, rooms, now));
+  const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(createHandler(config, accounts, rooms, now));
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
     forgetTelemetry: () => telemetry.forget(new Date(now() - config.telemetryDays * DAY).toISOString().slice(0, 10)), file: join(config.dataDir, 'bitlets.sqlite'), emptier: script('storage/empty-wal'),
