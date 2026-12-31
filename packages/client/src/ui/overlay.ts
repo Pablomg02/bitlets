@@ -1,4 +1,4 @@
-import { ARMOR, BUGS, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
+import { ARMOR, BUGS, MAX_HP, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
@@ -16,15 +16,19 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
   hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
 };
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
+/** Health under which the picture warns, and seconds of each beat. */
+const LOW_HEALTH = 30, BEAT = 1.5;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88 } as const;
 
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
 export class Overlay {
   private canvas: HTMLCanvasElement; private c: CanvasRenderingContext2D; private w = 1; private h = 1;
-  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; }
+  /** Red around the picture when there is little health left, and how much of it there is, from 0 to 1. */
+  private edge = document.createElement('div'); private danger = 0; private shown = 0; private before = 0;
+  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; this.edge.className = 'danger'; this.edge.hidden = true; canvas.before(this.edge); }
   resize(w: number, h: number) { const r = Math.min(2, devicePixelRatio || 1); this.w = w; this.h = h; this.canvas.width = w * r; this.canvas.height = h * r; this.c.setTransform(r, 0, 0, r, 0, 0); }
 
-  draw(match: Match, view: GameView, o: { names: boolean; hint: { text: string; use: UseHint } | null }) {
+  draw(match: Match, view: GameView, o: { names: boolean; hint: { text: string; use: UseHint } | null; /** Nothing may move that does not have to. */ still: boolean }) {
     const { c, w, h } = this, { scene, id } = match; c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.lineJoin = 'round';
     if (o.names) {
       for (const b of scene.bits) {
@@ -46,12 +50,21 @@ export class Overlay {
       for (const b of scene.bugs) if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
     for (const n of match.numbers) this.damage(n, view);
+    this.warn(match.me?.hp ?? MAX_HP, o.still);
     const me = scene.bits.find((b) => b.id === id);
     if (o.hint && me) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
     if (match.opening > 0 && me) { const [x, y] = view.project(me.x, me.y, 104); this.bar(x, y, 64, match.opening, '#ffcf4a'); }
     // The same for what is on its way, smaller.
     if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
+  }
+  /** The browser draws it by itself once, and then only how strong it is changes. It beats slowly unless it has to be still. */
+  private warn(hp: number, still: boolean) {
+    const now = performance.now() / 1000, dt = Math.min(0.1, now - this.before), want = hp < LOW_HEALTH ? 0.55 + 0.45 * (1 - hp / LOW_HEALTH) : 0; this.before = now;
+    if (!want && !this.danger) return;
+    this.danger += (want - this.danger) * Math.min(1, dt * 6); if (!want && this.danger < 0.02) this.danger = 0;
+    const k = Math.round(this.danger * (still ? 0.9 : 0.8 + 0.2 * Math.sin((now * Math.PI * 2) / BEAT)) * 50) / 50; if (k === this.shown) return;
+    this.shown = k; this.edge.hidden = !k; this.edge.style.opacity = String(k);
   }
   private target(m: Match, u: UseHint): { x: number; y: number } | undefined {
     const s = m.scene;
@@ -67,7 +80,7 @@ export class Overlay {
   private bar(x: number, y: number, w: number, k: number, fill: string) { this.poly([[-w / 2 - 3, -4], [w / 2 + 3, -5], [w / 2 + 2, 5], [-w / 2 - 2, 5]], x, y, 1, INK); this.c.fillStyle = fill; this.c.fillRect(x - w / 2, y - 2, k > 0 ? Math.max(2, w * clamp(k, 0, 1)) : 0, 4.5); }
   /** The small face that marks a bot. The better it plays, the worse it looks at you. */
   private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }
-  private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 44 + k * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
+  private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 86 - (1 - k) ** 2 * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
   private key(x: number, y: number, key: string, text: string) {
     const { c } = this; c.font = `17px ${TITLE}`; const left = x - (c.measureText(text).width + 33) / 2;
     this.poly([[-1, -14], [26, -13], [25, 15], [0, 14]], left, y, 1, INK); this.poly([[2, -11], [23, -10], [22, 9], [3, 8]], left, y, 1, '#ffcf4a');

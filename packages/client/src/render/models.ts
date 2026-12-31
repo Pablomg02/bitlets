@@ -225,4 +225,12 @@ export const cloudModel = () => model('cloud', (m) => {
 });
 /** An open box with the tips of the bullets sticking out. */
 export const ammoModel = (k: AmmoId) => model(`ammo:${k}`, (m) => { m.box(0, -0.4, 0, 1.5, 0.7, 1, PALETTE.dark).box(0, -0.4, 0, 1.58, 0.26, 1.08, AMMO_COLORS[k]); for (const x of [-0.46, 0, 0.46]) for (const z of [-0.24, 0.24]) m.add('cylinder', AMMO_COLORS[k], { x, y: 0.3, z, sx: 0.17, sy: 0.75, sz: 0.17 }).add('cylinder', '#fff4e2', { x, y: 0.78, z, sx: 0.12, sy: 0.24, sz: 0.12 }); });
+/** A bullet, at its size on the island, with an outline. Those of an enemy have another shape too, for whoever does not tell the colours apart. */
+export const bulletModel = (enemy: boolean) => model(`bullet:${enemy}`, (m) => {
+  const [shape, w, l] = enemy ? ['octahedron', 5.2, 15] as const : ['box', 4.6, 26] as const, edge = enemy ? 2.8 : 1.7;
+  // The outline is a bigger one inside out: only its far side can be seen.
+  m.add(shape, '#ffffff', { sx: w, sy: w, sz: l }).add(shape, INK, { sx: -w - edge * 2, sy: w + edge * 2, sz: l + edge * 2 });
+}, true);
+/** The same material as the bullets, in one plain colour. */
+export const whiteBox = () => model('white-box', (m) => { m.add('box', '#ffffff'); }, true);
 export const unitBox = () => cached('unit-box', () => { const m = new Mesher(true); m.box(0, 0, 0, 1, 1, 1, '#5fe0a0'); return m.build(); });

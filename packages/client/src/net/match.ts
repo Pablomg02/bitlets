@@ -3,25 +3,29 @@ import {
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
-import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
+import { FLASH, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
 export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
-export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt' | 'armor'; age: number; dx: number; /** Whose damage it adds up, or -1. */ of: number }
-interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number; cold: boolean }
+export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt' | 'armor'; age: number; dx: number; /** Who was hurt, and who did it: -1 for any bug. */ of: number; by: number }
+interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number; ours: boolean; cold: boolean }
 interface Anim { phase: number; recoil: number; squash: number; flash: number; /** Seconds left of its ray, and how hot it is. */ burning: number; heat: number }
 
 const DT = 1 / TICK_RATE;
 /** Seconds that a ray stays in sight after each moment of it: a bit more than what the next one takes. */
 const RAY = 0.16;
+/** Seconds in which the pellets of one shot arrive, some on a snapshot and some on the next ones. Less than what any weapon that has them takes to shoot again. */
+const ONE_SHOT = 0.14;
+/** Where the numbers over somebody go, from the middle, and the seconds until one has gone up enough to leave its place. */
+const PLACES = [0, 38, -38], ROOM = 0.22;
 /** How close to us a line has to pass to be pointing at us. */
 const CLOSE_CALL = 50;
 /** Seconds that somebody who stops aiming at us stays in the picture. */
 const CALM_DOWN = 0.8;
-const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
 const radiusOf = (b: BugView) => BUGS[b.type].radius * (b.half ? BUGS.worm.splits : 1);
-const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0, burning: 0, heat: 0 });
+const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: -1, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
 
 /** The match as this browser knows it: turns snapshots into a scene that moves at the screen's own pace. */
@@ -126,7 +130,7 @@ export class Match {
       if (on !== null) { this.burnt = this.scene.bits.find((o) => o.id === on)?.shield ? null : on; this.heat = heat; this.sinceBurnt = 0; }
       this.show({ k: 'ray', x, y, x2: at.x + Math.cos(a) * length, y2: at.y + Math.sin(a) * length, r: Math.round(heat * 10), o: this.id }); this.shake = Math.max(this.shake, 0.6 + heat);
     }
-    else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }
+    else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, 1 + Math.min(5, w.damage * (w.pellets ?? 1) * 0.07)); }
   }
 
   private sameTeam(a: number, b: number) {
@@ -151,13 +155,14 @@ export class Match {
     this.onFx(e); if (e.k === 'reload') return;
     const { fx, debris } = this.scene;
     switch (e.k) {
-      case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o, cold: !!w.chill }); this.anim(e.o).recoil = 1; fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
+      case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o, ours: this.sameTeam(e.o, this.id), cold: !!w.chill }); this.anim(e.o).recoil = 1;
+        // All its pellets come out of one flash.
+        const last = fx.at(-1); if (!(last?.e.k === 'flash' && last.e.o === e.o && !last.age)) fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
       case 'hurt': {
-        // A ray hurts ten times a second: it blinks, and its numbers are added up into one.
-        const a = this.anim(e.v), ray = this.anim(e.o).burning > 0; if (!ray || a.flash < -0.12) { a.flash = 0.1; a.squash = 0.8; }
+        // A ray hurts ten times a second, and so do the fast weapons: between two hits it always looks like itself for a moment.
+        const a = this.anim(e.v), ray = this.anim(e.o).burning > 0; if (a.flash < (ray ? -0.12 : -0.015)) a.flash = FLASH; if (!ray || a.flash === FLASH) a.squash = 0.8;
         if (e.v === this.id) this.shake = Math.min(10, this.shake + e.n * 0.15);
-        const kind = e.armor ? 'armor' as const : e.v === this.id ? 'mine' as const : 'dealt' as const, sum = ray && (e.v === this.id || e.o === this.id) ? this.numbers.find((q) => q.of === e.v && q.kind === kind && q.age < 0.3) : undefined;
-        if (sum) { sum.n += e.n; sum.age = 0.05; sum.x = e.x; sum.y = e.y; } else if (e.v === this.id || e.o === this.id) this.numbers.push({ x: e.x, y: e.y, n: e.n, kind, of: ray ? e.v : -1, age: 0, dx: Math.random() * 24 - 12 });
+        if (e.v === this.id || e.o === this.id) this.count(e, ray);
         return;
       }
       case 'boom':
@@ -170,6 +175,21 @@ export class Match {
       default: break;
     }
     if (fx.length < 260) fx.push({ e, age: 0, life: e.k === 'warn' && e.r < SLAM_RADIUS ? BITE_WARNING : LIFE[e.k], seed: Math.random() * 6 });
+  }
+  /** Shows damage that involves us. A shot is one number whatever it is made of, and so is a ray while it burns: only what armour takes goes apart. */
+  private count(e: Extract<FxEvent, { k: 'hurt' }>, ray: boolean) {
+    const kind = e.armor ? 'armor' as const : e.v === this.id ? 'mine' as const : 'dealt' as const, together = ray ? 0.3 : this.hasPellets(e.o) ? ONE_SHOT : 0, taken = new Set<number>();
+    for (const q of this.numbers) {
+      if (q.of !== e.v) continue;
+      if (q.by === e.o && q.kind === kind && q.age < together) { q.n += e.n; if (ray) { q.age = 0.05; q.x = e.x; q.y = e.y; } return; }
+      if (q.age < ROOM) taken.add(q.dx);
+    }
+    this.numbers.push({ x: e.x, y: e.y, n: e.n, kind, of: e.v, by: e.o, age: 0, dx: PLACES.find((d) => !taken.has(d)) ?? Math.random() * 24 - 12 });
+  }
+  /** Whether what somebody shoots comes out in pellets. Damage does not say which bug it comes from. */
+  private hasPellets(id: number) {
+    const has = (w?: string) => !!(WEAPONS as Record<string, Weapon>)[w ?? '']?.pellets;
+    return id < 0 ? this.scene.bugs.some((b) => b.gun?.drawn && has(b.gun.id)) : (id === this.id && has(this.lastShot)) || has(this.scene.bits.find((b) => b.id === id)?.weapon);
   }
   private distance(x: number, y: number) { const b = this.scene.bits.find((q) => q.id === this.id); return b ? Math.hypot(b.x - x, b.y - y) : Infinity; }
 
@@ -273,7 +293,7 @@ export class Match {
         q.x += (q.vx * dt) / n; q.y += (q.vy * dt) / n;
         if (world.insideWall(q.x, q.y) || this.touches(q)) { s.fx.push({ e: { k: 'spark', x: q.x, y: q.y }, age: 0, life: LIFE.spark, seed: Math.random() * 6 }); return false; }
       }
-      s.bullets.push({ x: q.x, y: q.y, a: Math.atan2(q.vy, q.vx), mine: q.by === this.id, cold: q.cold });
+      s.bullets.push({ x: q.x, y: q.y, a: Math.atan2(q.vy, q.vx), mine: q.by === this.id, ours: q.ours, cold: q.cold });
       return true;
     });
   }
