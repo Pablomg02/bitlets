@@ -191,9 +191,9 @@ test('machines only sell what they stock, to whoever is next to them and can pay
   a.tokens = 1000;
   assert.equal(sim.buy(a, 'raygun'), false, 'too far');
   a.x = hardware.x; a.y = hardware.y + 48;
-  assert.equal(sim.buy(a, 'patch'), false, 'wrong machine');
-  assert.equal(sim.buy(a, 'raygun'), true); assert.equal(a.tokens, 680); assert.equal(a.weapon.id, 'raygun');
-  assert.equal(sim.buy(a, 'bomb'), true); assert.equal(sim.price(a, 'bomb'), 200);
+  assert.equal(sim.buy(a, 'sniper'), false, 'not sold');
+  assert.equal(sim.buy(a, 'raygun'), true); assert.equal(a.tokens, 760); assert.equal(a.weapon.id, 'raygun');
+  assert.equal(sim.buy(a, 'bomb'), true); assert.equal(sim.price(a, 'bomb'), 150);
   a.tokens = 10; assert.equal(sim.buy(a, 'light'), false);
 });
 

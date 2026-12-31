@@ -1,18 +1,19 @@
-import { ABILITIES, ARMOR, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
-import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
+import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; map(): void }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void }
 
 /** Everything on screen during a match except the labels that follow characters. */
 export class Hud {
   readonly root: HTMLElement;
-  /** The machine whose shop is open. */
-  shop: number | null = null;
+  /** The machine whose shop is open, or the one that goes with us. */
+  shop: number | 'portable' | null = null;
+  private shelf: ShelfId = 'hardware';
   private act: HudActions;
   private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
   private map = h('canvas', { width: MAP_W, height: MAP_H });
@@ -27,15 +28,16 @@ export class Hud {
   private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
   private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onclick: () => this.act.patch(i) }));
-  private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
-  private store = plate({ class: 'shop', hidden: true });
+  private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private shopButton = h('button', { type: 'button', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: () => this.act.shop() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
+  /** It takes no focus, or the space bar would buy again instead of shooting. */
+  private store = plate({ class: 'shop', hidden: true, onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault() });
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
 
   constructor(act: HudActions) {
     this.act = act;
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, this.armour, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
-      h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store, this.bigMap.root);
+      h('div', { class: 'exits' }, this.useButton, this.shopButton, this.uploadButton, this.menuButton), this.store, this.bigMap.root);
   }
 
   start() { this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.close(); this.keys.clear(); }
@@ -63,7 +65,7 @@ export class Hud {
       // Only once it has stopped: while riding it would cover the road.
       case 'dismount': return match.me && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
-      case 'machine': return { text: x.machine[getWorld().machines[use.machine]!.kind], use };
+      case 'machine': return { text: x.machine, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
       case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
@@ -76,15 +78,23 @@ export class Hud {
   toggleShop(match: Match): boolean {
     if (this.shop !== null) { this.close(); return true; }
     const use = match.me?.use; if (use?.k !== 'machine') return false;
-    this.close(); this.shop = use.machine; return true;
+    this.enter(use.machine); return true;
   }
-  get stock(): readonly ItemId[] { return this.shop === null ? [] : MACHINES[getWorld().machines[this.shop]!.kind]; }
+  private enter(machine: number) { this.close(); this.shop = machine; this.shelf = getWorld().machines[machine]!.kind; }
+  /** Next to a machine it opens the machine, which is cheaper, also when the `use` key would do something else there. */
+  togglePortable(match: Match) {
+    if (this.shop !== null) { this.close(); return; }
+    if (!match.me) return; const near = machineBeside(match.me); if (near !== null) { this.enter(near); return; }
+    if (match.me.order) { this.say(t().notice.order_busy); return; } this.close(); this.shop = 'portable';
+  }
+  nextShelf() { this.shelf = SHELF_IDS[(SHELF_IDS.indexOf(this.shelf) + 1) % SHELF_IDS.length]!; }
+  get stock(): readonly ItemId[] { return this.shop === null ? [] : this.shop === 'portable' ? PORTABLE : SHELVES[this.shelf]; }
 
   update(match: Match, map: HTMLCanvasElement | null, dt: number) {
     this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
     const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
     const zone = zoneAt(bit.x, bit.y); if (zone !== this.lastZone) { this.lastZone = zone; if (zone !== 'sea') { this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; } }
-    if (this.shop !== null) { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
+    if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
     this.score(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
     this.when(this.ranking, JSON.stringify([match.top, match.rank, me.tokens]), () => this.ranking.replaceChildren(...this.rows(match, me)));
     drawMap(this.map, match, map); this.bigMap.draw(match, map);
@@ -122,6 +132,7 @@ export class Hud {
   }
   private buttons(match: Match, me: Self) {
     const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);
+    this.when(this.shopButton, `${me.order?.item} ${me.order && Math.ceil(me.order.left)} ${this.shop} ${x.play}`, () => { this.shopButton.textContent = me.order ? fill(x.arriving, { item: itemName(me.order.item), n: Math.max(1, Math.ceil(me.order.left)) }) : x.portable; this.shopButton.classList.toggle('coming', !!me.order); });
     this.uploadButton.textContent = me.upload ? x.cancelUpload : x.upload; this.menuButton.textContent = x.menuKey; this.useButton.hidden = !hint; if (hint) this.useButton.textContent = hint.text;
   }
 
@@ -134,13 +145,15 @@ export class Hud {
 
   private shelves(me: Self) {
     this.side.hidden = this.shop !== null; if (this.shop === null) return;
-    const kind: MachineId = getWorld().machines[this.shop]!.kind, bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon));
-    this.when(this.store, [kind, me.tokens, me.team + me.bombs, bullets, t().play].join(), () => {
+    const portable = this.shop === 'portable', bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t();
+    this.when(this.store, [portable, this.shelf, me.tokens, me.team + me.bombs, bullets, x.play].join(), () => {
       this.store.hidden = false;
-      faceOf(this.store).replaceChildren(h('h2', null, t().machine[kind]), ...MACHINES[kind].map((id, i) => {
-        const price = priceOf(id, me.team + me.bombs, bullets);
-        return h('button', { class: 'item', type: 'button', disabled: price === null || me.tokens < price, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, price === null ? t().notice.bullets_none : itemInfo(id, bullets))), ...(price === null ? [] : [tokens(price)]));
-      }));
+      faceOf(this.store).replaceChildren(h('h2', null, portable ? x.portableTitle : x.machine),
+        portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : tabs(x.machine, SHELF_IDS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }),
+        ...this.stock.map((id, i) => {
+          const cost = costOf(id, portable ? 'portable' : 'machine', me.team + me.bombs, bullets);
+          return h('button', { class: 'item', type: 'button', disabled: cost === null || me.tokens < cost, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, cost === null ? x.notice.bullets_none : itemInfo(id, bullets))), ...(cost === null ? [] : [tokens(cost)]));
+        }));
     });
   }
 }

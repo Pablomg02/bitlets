@@ -23,7 +23,8 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Patches / Hardware | The two vending machines: consumables, and weapons, bullets and armour |
+| Machines | The vending machines. All of them sell weapons, armour and patches |
+| Portable shop | The basics from anywhere, dearer and with a wait |
 | Upload to the cloud | Leaving the match with what you carry |
 
 ## A match
@@ -49,6 +50,23 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
+
+### Machines and the portable shop
+
+| | Machine | Portable shop |
+|---|---|---|
+| Where | 9 on the island. The typical spot has one 40 m away | Anywhere, with B |
+| What | Weapons, armour, bomb vests, bullets and patches | Patch, light armour, armour charge and bullets. Never weapons |
+| Price | Three quarters of what each thing is worth | About half as much again as a machine |
+| When | At once | 4 s later. Being hit or uploading cancels it |
+
+- **An order is paid when it arrives,** so there is never anything to give back. One at a time, and one can walk meanwhile.
+- **It is for getting ready.** The wait is there so that nobody buys health in the middle of a fight.
+- **What things are worth does not change.** It is what counts for selling them and for the 500 tokens that can be brought in. Cheaper machines do not let more power into a match.
+- The colour of a machine only says which shelf it shows first.
+
+In 8 simulated matches of 14 minutes, bots spend 60% more than when there were two kinds of machine at full price, 265 tokens every 10 minutes against 168. They are
+deleted as often, 4.1 times. They upload less, 92 tokens against 140, because they spend it: watch whether people do the same.
 
 ### Bringing tokens in
 
@@ -131,7 +149,7 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 - **Starting:** a full magazine and two more for each weapon you bring. A weapon from the machine comes with the same. One from the ground has what was left in it.
 - **Reloading:** when you ask for it, or by itself if you shoot with an empty magazine. You can walk meanwhile. Changing weapon, driving and uploading stop it, and
   nobody reloads while uploading.
-- **Finding more:** most bugs drop a magazine, usually of a class you are short of. The Hardware machine sells two at a time.
+- **Finding more:** most bugs drop a magazine, usually of a class you are short of. The machines sell two at a time.
 - **With none left** you can still hit with the weapon, weakly, so nobody is ever defenceless.
 
 Magazines take something away only from the weapons that shoot, so the pistol and the rifle hurt a little more than before. In simulated matches the basic weapons

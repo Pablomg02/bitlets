@@ -1,11 +1,12 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, CHARGE, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
-import { priceOf } from '../economy.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, PORTABLE, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import { isBetter, outranks } from './armor.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
+import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
@@ -215,24 +216,27 @@ function roam(sim: Sim, b: Bit, brain: Brain) {
 
 /** What it would buy with what it carries, the most useful first. */
 function wish(b: Bit, brain: Brain): ItemId | null {
-  const { stock } = brain.skill, spare = b.tokens - stock * PATCHES.patch.price * 0.5;
-  const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= AMMO[kind].price, best = foundOf(b) ?? b.base;
+  const { stock } = brain.skill, patch = costOf('patch', 'machine')!, spare = b.tokens - stock * patch * 0.5;
+  const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= costOf('ammo', 'machine', 0, kind)!, best = foundOf(b) ?? b.base;
   /** A better piece, or points for the one it wears once it has lost half of them. */
-  const armour = (tokens: number): ItemId | null => (['medium', 'light'] as const).find((id) => !outranks(b.armor, id) && tokens >= priceOf(id)!) ?? (b.armor && b.armor.points < ARMOR[b.armor.id].points / 2 && tokens >= CHARGE.price ? 'charge' : null);
+  const armour = (tokens: number): ItemId | null => (['medium', 'light'] as const).find((id) => !outranks(b.armor, id) && tokens >= costOf(id, 'machine')!) ?? (b.armor && b.armor.points < ARMOR[b.armor.id].points / 2 && tokens >= costOf('charge', 'machine')! ? 'charge' : null);
   // Nothing is as useful as being able to shoot.
   if (short && !isArmed(b, best)) return 'ammo';
   if (stock > 1 && b.patches.length) { const piece = armour(b.tokens); if (piece) return piece; }
-  if (b.tokens >= PATCHES.patch.price && b.patches.length < stock) return 'patch';
-  const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1); if (gun) return gun;
+  if (b.tokens >= patch && b.patches.length < stock) return 'patch';
+  const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tierOf(b) && spare >= costOf(w, 'machine')! * 1.1); if (gun) return gun;
   if (short) return 'ammo';
   return armour(spare / 1.6);
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {
-  const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0) return;
+  const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0 || b.order) return;
   // An ally does not leave its boss alone for a purchase: far enough, it would count as running away.
   if (boss && boss.calm < 4) return;
-  const kind = want in PATCHES ? 'patches' : 'hardware'; let best = kind === 'patches' ? 1500 : 2600;
-  for (const m of sim.world.machines) if (m.kind === kind && !(boss && gap(boss, m) > 400)) { const d = gap(b, m); if (d < best) { best = d; brain.detour = [m.x, m.y + 44]; } }
+  let best = want in PATCHES ? 1500 : 2600;
+  for (const m of sim.world.machines) if (!(boss && gap(boss, m) > 400)) { const d = gap(b, m); if (d < best) { best = d; brain.detour = [m.x, m.y + 44]; } }
+  // Far from all of them, it orders what it can, if that does not leave it with nothing.
+  const cost = best > 1100 && b.calm > 4 && !b.upload && brain.skill.judgement > 0.5 && (PORTABLE as readonly ItemId[]).includes(want) ? costFor(sim, b, want, 'portable', needs(b)) : null;
+  if (cost !== null && b.tokens >= cost * 1.5) { if (want === 'ammo' && classFor(b) !== needs(b)) sim.swap(b); if (sim.order(b, want)) { brain.detour = null; return; } }
   if (!brain.detour || best >= 95) return;
   // The machine sells bullets for the weapon in its hands.
   if (want === 'ammo' && classFor(b) !== needs(b)) sim.swap(b);

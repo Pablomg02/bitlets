@@ -152,7 +152,7 @@ ${p.tip('<strong>Everything can be repeated.</strong> The luck in a match comes 
 <li>Start the game with <code>npm run dev</code>, as on ${to('start', 'the first page')}.</li>
 <li>Open ${p.repo('packages/shared/src/content.ts')} and look for <code>shotgun</code>. Change <code>${p.price.now}</code> to <code>${p.price.then}</code>.</li>
 <li>At the very top, raise the version: from <code>${p.price.version}</code> to <code>${p.price.next}</code>. That way the statistics from before and after are not mixed.</li>
-<li>Join a match and look at the Hardware machine. The player guide changes by itself too, the next time it is built.</li>
+<li>Join a match and look at a machine, which asks for three quarters of what each thing is worth. The player guide changes by itself too, the next time it is built.</li>
 <li>Run <code>npm run check</code>.</li>
 </ol>
 <h2>Where the rest is</h2>
