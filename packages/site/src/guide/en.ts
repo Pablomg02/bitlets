@@ -209,7 +209,7 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.katana}:</strong> ${p.hits('katana')} cuts are enough and it reaches further than the knife, but a miss costs you dearly. You win it in ${to('collection', 'a challenge')}.</li>
 <li><strong>${p.t.weapon.smg}:</strong> the cheapest of the machine. It empties its ${p.WEAPONS.smg.magazine} bullets in under two seconds, so get close and do not miss.</li>
 <li><strong>${p.t.weapon.shotgun}:</strong> good value. Use it right next to someone or around a corner.</li>
-<li><strong>${p.t.weapon.double}:</strong> the two shots almost together can delete someone who is right next to you. If they do not, you have a long reload ahead: run, or change to your basic weapon.</li>
+<li><strong>${p.t.weapon.double}:</strong> the two shots almost together can delete someone without armour who is right next to you. If they do not, you have a long reload ahead: run, or change to your basic weapon.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal against big bugs. It slows you down, so do not count on getting away.</li>
 <li><strong>${p.t.weapon.burst}:</strong> one click shoots ${p.WEAPONS.burst.burst.shots} bullets, even if you let go. It keeps its aim from far away, and weighs even more than the other rifle.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>

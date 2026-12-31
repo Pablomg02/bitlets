@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO_IDS, MAX_ENTRY, SHELVES, Lens, Sim, WEAPONS, WEAPON_IDS, isBase, costOf, isSold, loadedOf, priceOf, rateOf, secondsFor, suppliesOf, type Bit, type Weapon, type WeaponId } from '../src/index.ts';
+import { AMMO_IDS, MAX_ENTRY, SHELVES, Lens, Sim, WEAPONS, WEAPON_IDS, isBase, costOf, isSold, fullArmor, loadedOf, priceOf, rateOf, secondsFor, suppliesOf, type ArmorId, type Bit, type Weapon, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60, W = WEAPONS.burst, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
 /** Somebody alone, and the moment of each of its shots. */
@@ -15,6 +15,11 @@ test('in each class, what costs more weighs more and is never more common', () =
     const list = WEAPON_IDS.map((id): Weapon & { id: WeaponId } => ({ id, ...WEAPONS[id] })).filter((w) => w.ammo === kind).sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
     list.slice(1).forEach((dear, i) => { const cheap = list[i]!; assert.ok((dear.price ?? 0) > (cheap.price ?? 0) && dear.weight < cheap.weight && dear.tier >= cheap.tier, `${cheap.id} and ${dear.id}`); });
   }
+});
+
+test('at point-blank range both barrels delete whoever has no armour, and never whoever wears a medium one', () => {
+  const both = (armor: ArmorId | null) => { const { sim, me } = alone('double'), foe = sim.spawn({ name: 'foe' }); Object.assign(foe, { x: me.x + 44 * Math.cos(3), y: me.y + 44 * Math.sin(3), shield: 0, armor: armor && fullArmor(armor) }); me.firing = true; run(sim, 0.5); return foe.gone; };
+  assert.equal(both(null), true); assert.equal(both('medium'), false);
 });
 
 test('one pull of the trigger is a whole burst, and holding it gives no more than pressing it', () => {

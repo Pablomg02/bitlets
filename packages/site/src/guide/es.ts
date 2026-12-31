@@ -209,7 +209,7 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.katana}:</strong> con ${p.hits('katana')} cortes basta y llega más lejos que el cuchillo, pero fallar sale caro. Se gana en ${to('collection', 'un desafío')}.</li>
 <li><strong>${p.t.weapon.smg}:</strong> la más barata de la máquina. Vacía sus ${p.WEAPONS.smg.magazine} balas en menos de dos segundos, así que acércate y no falles.</li>
 <li><strong>${p.t.weapon.shotgun}:</strong> buena por lo que cuesta. Úsala pegado a alguien o al doblar una esquina.</li>
-<li><strong>${p.t.weapon.double}:</strong> los dos tiros, casi juntos, pueden borrar a quien tengas pegado. Si no lo borran, te espera una recarga larga: corre o cambia al arma básica.</li>
+<li><strong>${p.t.weapon.double}:</strong> los dos tiros, casi juntos, pueden borrar a quien tengas pegado y no lleve armadura. Si no lo borran, te espera una recarga larga: corre o cambia al arma básica.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
 <li><strong>${p.t.weapon.burst}:</strong> con un clic salen ${p.WEAPONS.burst.burst.shots} balas, aunque sueltes el botón. Mantiene la puntería de lejos y pesa aún más que el otro fusil.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>

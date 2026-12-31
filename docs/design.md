@@ -163,27 +163,28 @@ stay about as close to each other as before. Bots seldom run dry, because they l
 
 The dearer one is better and weighs more. Each asks for another way to play:
 
-| Weapon | Class | Rarity | Price | What makes it different | What it gives up |
+| Weapon | Class | Rarity | Worth | What makes it different | What it gives up |
 |---|---|---|---|---|---|
 | Machine pistol | Pistol | Common | 70 | Fires in quick succession | Short range, and it is empty in under two seconds |
-| Double barrel | Shotgun | Rare | 160 | Two shots almost together, which delete whoever is right next to it if nearly every pellet hits | Two shells, then a long reload |
+| Double barrel | Shotgun | Rare | 160 | Two shots almost together, which delete whoever is right next to it without armour if nearly every pellet hits. Light armour survives unless they all do, and medium always | Two shells, then a long reload |
 | Burst rifle | Rifle | Rare | 220 | Three accurate bullets at a time, from further away | Waits between bursts, and weighs the most after the sniper rifle |
 
 - **A burst goes on by itself** after letting go of the trigger, also while uploading. It ends with the magazine, and reloading, changing or taking a weapon, and driving cut
-  it short. So do the shield and the cloak, which would end with the next bullet. After that comes the same wait as after a whole one, so cutting it is never a way to shoot sooner.
+  it short. So do the shield and the cloak, which would end with the next bullet. After that comes the same wait as after a whole one, so cutting it is never a way to shoot sooner. Smoke does not cut it:
+  each bullet gives away whoever shoots from inside.
 - **Bots** buy the best kind they can pay for. Between two of the same rarity, some of them like one and some the other.
 
 With 8 of the 40 bots starting with each weapon and nothing else, over 24 rooms of 10 minutes for each one:
 
 | Class | Weapon | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|---|
-| Pistol | Pistol | 2.9 | 4.1 |
-| | Machine pistol | 3.5 | 3.7 |
-| Shotgun | Shotgun | 3.1 | 4.2 |
-| | Double barrel | 3.6 | 4.2 |
-| Rifle | Rifle | 3.5 | 4.1 |
-| | Burst rifle | 3.5 | 2.9 |
-| Energy | Raygun | 3.3 | 3.2 |
+| Pistol | Pistol | 2.9 | 4.2 |
+| | Machine pistol | 3.6 | 3.4 |
+| Shotgun | Shotgun | 3.3 | 4.3 |
+| | Double barrel | 3.6 | 3.8 |
+| Rifle | Rifle | 3.4 | 4.0 |
+| | Burst rifle | 3.4 | 2.8 |
+| Energy | Raygun | 3.5 | 3.5 |
 
 Chance alone moves these figures by three or four tenths. So the machine pistol does better than the pistol, and whoever carries the burst rifle is deleted less than with the rifle. The double barrel
 and the shotgun come out too close to tell them apart.
