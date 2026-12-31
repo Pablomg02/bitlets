@@ -121,6 +121,12 @@ const MIGRATIONS = [
    ) STRICT;`,
   // The colours of the house and which ones were bought, as JSON.
   `ALTER TABLE plots ADD COLUMN paint TEXT NOT NULL DEFAULT '{}';`,
+  // Who lives where (see cities.ts). `until` is when to look whether they still come, and null once their seat is free. `in_city`, whether the others see their plot, is not with the seat because it
+  // has to outlast it: whoever hides and comes back after months is still hidden.
+  `CREATE TABLE seats (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, city INTEGER NOT NULL, seat INTEGER NOT NULL, until INTEGER, UNIQUE (city, seat)) STRICT;
+   CREATE INDEX seats_taken ON seats (city) WHERE until IS NOT NULL;
+   CREATE INDEX seats_by_end ON seats (until) WHERE until IS NOT NULL;
+   ALTER TABLE accounts ADD COLUMN in_city INTEGER NOT NULL DEFAULT 1;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

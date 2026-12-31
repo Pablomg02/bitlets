@@ -7,7 +7,7 @@ import { Busy } from '../storage/passwords.ts';
 import { KEPT_DAYS, type Entry } from '../storage/sessions.ts';
 import { totpUri } from '../storage/totp.ts';
 import { Limiter, Places } from './limiter.ts';
-import { addressOf, deviceOf, json, readBody, sameOrigin, sessionCookie, sessionOf } from './request.ts';
+import { addressOf, deviceOf, json, longJson, readBody, sameOrigin, sessionCookie, sessionOf } from './request.ts';
 
 const MINUTE = 60_000;
 /** Slow hashes one address may have waiting or running. Enough for a household, too few to fill the queue or to keep everyone else waiting. */
@@ -18,11 +18,13 @@ const REQUESTS_PER_MINUTE = 600;
 export const SUGGESTIONS_PER_HOUR = 5;
 /** Changes to a plot that one address may ask for in a minute. Dragging a path asks for a few each second, and filling a whole plot is about 300. */
 export const BUILDS_PER_MINUTE = 300;
+/** Times that one address may ask for a city in a minute. It is the biggest answer, and nothing in it changes that often. */
+export const VISITS_PER_MINUTE = 60;
 const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, biggest: 409, plot_full: 409, no_thing: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
-  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now);
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now);
 
   const cookie = (req: IncomingMessage, token: string, seconds: number | null) => ({ 'Set-Cookie': sessionCookie(req, config.trustProxy, token, seconds) });
   const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
@@ -45,6 +47,10 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
     if (route === 'GET /api/me/export') return session ? json(res, 200, accounts.exportAll(session), { 'Content-Disposition': 'attachment; filename="bitlets-account.json"' }) : refused(res, 'signed_out');
     if (route === 'GET /api/me/plot') { const r = session ? accounts.plot({ session }) : 'signed_out'; return typeof r === 'string' ? refused(res, r) : json(res, 200, r); }
+    if (route === 'GET /api/me/city') {
+      if (!session) return refused(res, 'signed_out'); if (!visited.ok(address)) return refused(res, 'slow_down');
+      const r = await accounts.city(session); return r ? longJson(req, res, r) : refused(res, 'signed_out');
+    }
     if (req.method === 'GET') return json(res, 404, { error: 'not_found' });
     if (!sameOrigin(req, config.trustProxy)) return json(res, 403, { error: 'origin' });
     const body = await readBody(req); if (!body) return json(res, 400, { error: 'bad_request' });
@@ -130,6 +136,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { ...r, profile: accounts.profile(id) });
       }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
+      case 'POST /api/me/city': if (typeof body.shown !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInCity(id, body.shown); return json(res, 200, { shown: body.shown });
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });

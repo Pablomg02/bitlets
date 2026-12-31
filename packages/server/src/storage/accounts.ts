@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState } from '@bitlets/shared';
+import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
+import { Cities } from './cities.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
 import { isName, isNewName, nameKey } from './names.ts';
@@ -90,7 +91,7 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots;
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities;
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
@@ -101,7 +102,7 @@ export class Accounts {
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.cities = new Cities(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -299,7 +300,7 @@ export class Accounts {
    * Deletes an account without asking its owner for anything. Its number stays for a while, with the day and nothing else: without it, restoring a backup would bring the
    * account back (see retention.ts).
    */
-  removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); this.onDeleted(id); }
+  removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); this.cities.forget(id); this.onDeleted(id); }
   /** Statistics, totals and collection as in a new account. What tokens have bought or built stays. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;
@@ -323,7 +324,7 @@ export class Accounts {
     const counts = [
       closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
       some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
-      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most),
+      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most), this.cities.forgetExpired(most),
     ];
     return { closed, more: counts.includes(most) };
   }
@@ -332,14 +333,14 @@ export class Accounts {
 
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Pick<Session, 'account'>) {
-    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, name_removed FROM accounts WHERE id = ?') as { look: string }[];
+    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, in_city, name_removed FROM accounts WHERE id = ?') as { look: string }[];
     return {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, kept, browser, system FROM sessions WHERE account = ? ORDER BY created'),
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -353,7 +354,7 @@ export class Accounts {
   /* ---------- What the host can do ---------- */
   /*
    * For the tool in src/admin, which decides nothing about passwords: whoever runs it can already read the database. It puts each of these in a transaction, together with
-   * the line for the log. `removeAccount`, `exportAll` and `setInRanking` are the ones of the game.
+   * the line for the log. `removeAccount`, `exportAll`, `setInRanking` and `setInCity` are the ones of the game.
    */
   /** The account with that name, or the one that had it until recently, and no more than what it takes to know that it is the one. */
   find(name: string) {
@@ -457,6 +458,23 @@ export class Accounts {
     let got = 0; const r = this.withPlot(session, (kept, tell) => { got = Math.floor(kept.waiting); if (!got) return kept; this.add(session.account, got); tell('tip', got); return { ...kept, waiting: kept.waiting - got }; });
     return typeof r === 'string' ? r : { ...r, got };
   }
+
+  /* ---------- The city ---------- */
+  /**
+   * The city of whoever is signed in, as text ready to be sent: it is the longest answer of all. Whoever has opened their plot gets a seat the first time. Without a plot one is told
+   * which city would be theirs, and sees nobody: only neighbours see each other. It says nothing about who hides, not even that there is somebody.
+   */
+  async city(session: Session): Promise<string | null> {
+    const id = session.account; if (!this.sessions.isOpen(session)) return null;
+    const place = this.cities.placeOf(id), city = place?.city ?? this.cities.next(); if (place) await this.cities.prepare(city, id);
+    // From here on nothing waits, so whoever has just hidden or left is not in it.
+    if (!this.sessions.isOpen(session)) return null;
+    const { shown } = this.db.prepare('SELECT in_city AS shown FROM accounts WHERE id = ?').get(id) as { shown: number }, state: Omit<CityState, 'people'> = { city, seat: place?.seat ?? null, shown: !!shown, now: this.now() };
+    const people = (place ? this.cities.people(city, id) : []).map((p) => `{"seat":${p.seat},"name":${JSON.stringify(p.name)},"look":${JSON.stringify(cleanLook(JSON.parse(p.look), this.owned(p.account)))},"plot":${p.plot}}`);
+    return `${JSON.stringify(state).slice(0, -1)},"people":[${people.join()}]}`;
+  }
+  /** Whether the others see its plot. It does not move: a bot is seen in its place. */
+  setInCity(id: number, show: boolean) { this.db.prepare('UPDATE accounts SET in_city = ? WHERE id = ?').run(Number(show), id); }
 
   private discoverBasics(id: number) { for (const w of BASE_WEAPONS) if (canStartWith(w)) this.discover(id, `${w}:stock`); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }

@@ -12,6 +12,7 @@ import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
 import { openDatabase } from '../src/storage/database.ts';
 import { Plots, mend, mendPaint, readAction } from '../src/storage/plots.ts';
+import { BEFORE_CITY } from './before-city.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-plots-')), HOUR = 3_600_000, DAY = 24 * HOUR, config = readConfig({ PORT: '0', DATA_DIR: dir, ROOM_SIZE: '8', MAX_PER_ADDRESS: '50', SIGNUPS_PER_HOUR: '1000' }, dir);
@@ -194,7 +195,7 @@ test('colours are paid once, also with two tabs, and stay with the plot', async 
 });
 
 test('a plot from the version before colours opens as it was', () => {
-  const at = mkdtempSync(join(dir, 'before-')), old = openDatabase(at); old.exec("ALTER TABLE plots DROP COLUMN paint; PRAGMA user_version = 14; INSERT INTO accounts (name, password, recovery, created, look) VALUES ('before', '', '', 0, '{}')"); const { house, things, next } = newPlot(), plain = [...things, { id: next, kind: 'solar', floor: null, x: 4, y: 7, turn: 0 }];
+  const at = mkdtempSync(join(dir, 'before-')), old = openDatabase(at); old.exec(BEFORE_CITY); old.exec("ALTER TABLE plots DROP COLUMN paint; PRAGMA user_version = 14; INSERT INTO accounts (name, password, recovery, created, look) VALUES ('before', '', '', 0, '{}')"); const { house, things, next } = newPlot(), plain = [...things, { id: next, kind: 'solar', floor: null, x: 4, y: 7, turn: 0 }];
   old.prepare('INSERT INTO plots (account, house, things, next, waiting, at, spent, since) VALUES (1, ?, ?, ?, 0, 0, 200, 0)').run(house, JSON.stringify(plain), next + 1); old.close(); const db = openDatabase(at), { plot, back } = new Plots(db, () => time).open(1); db.close();
   assert.equal(back, 0); assert.deepEqual(plot, { ...newPlot(), things: [...things, { ...plain.at(-1), paid: SOLAR }], next: next + 1 });
 });

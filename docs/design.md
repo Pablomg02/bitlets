@@ -274,6 +274,17 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 - Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
 - It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
 
+## The city
+
+One's plot is in a city, with neighbours to visit. It is only for looking: nobody can touch, take or leave anything in the plot of somebody else. Every number is in `CITY`, in `packages/shared/src/city.ts`.
+
+- **A city has 14 plots,** in three terraces, one above another. In each one lives a person or a bot, so no street is ever empty and it is good with nobody else around.
+- **Bots are always marked as bots.** They build by the rules of the plot with the tokens that somebody with their patience would have earned. After some weeks or months they move out, and another one starts from nothing.
+- **A person gets a seat the first time that they go to the city,** in the one with the most people that still has room. A bot makes way for them. Opening the plot is not enough, so nobody is seen before they have seen what others see.
+- **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
+- **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and nothing says that there is a person.
+- **The seat waits for 30 days without coming.** Then it is free, and whoever comes back has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
+
 ## Weapons
 
 | Class | How you get it | If you are deleted |
