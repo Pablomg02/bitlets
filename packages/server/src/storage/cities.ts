@@ -24,13 +24,13 @@ export class Cities {
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; this.known = new Fleeting(REMEMBERED_MS, now); }
 
   private row(account: number) { return this.db.prepare('SELECT city, seat, until FROM seats WHERE account = ?').get(account) as (Place & { until: number | null }) | undefined; }
-  /** The seat of an account, which gets one now if it has none. Null if it has not opened its plot. The database is what makes sure that nobody else has it. */
-  placeOf(account: number): Place | null {
-    const has = this.row(account); if (has && has.until !== null) return { city: has.city, seat: has.seat };
-    return transaction(this.db, () => {
+  /** The seat that an account has now, or null. */
+  placeOf(account: number): Place | null { const has = this.row(account); return has && has.until !== null ? { city: has.city, seat: has.seat } : null; }
+  /** Gives a seat to an account with a plot, unless it has one. The database is what makes sure that nobody else has it. */
+  enter(account: number): Place {
+    return this.placeOf(account) ?? transaction(this.db, () => {
       const until = this.now() + CITY.away * DAY, mine = this.row(account);
       if (mine) { this.db.prepare('UPDATE seats SET until = ? WHERE account = ?').run(until, account); return { city: mine.city, seat: mine.seat }; }
-      if (!this.db.prepare('SELECT 1 FROM plots WHERE account = ?').get(account)) return null;
       const city = this.next(), taken = new Set((this.db.prepare('SELECT seat FROM seats WHERE city = ? AND until IS NOT NULL').all(city) as { seat: number }[]).map((r) => r.seat));
       const free = Array.from({ length: SEATS }, (_, i) => i).filter((s) => !taken.has(s)), seat = free[randomInt(free.length)]!;
       this.db.prepare('DELETE FROM seats WHERE city = ? AND seat = ?').run(city, seat); this.db.prepare('INSERT INTO seats (account, city, seat, until) VALUES (?, ?, ?, ?)').run(account, city, seat, until);
@@ -60,12 +60,15 @@ export class Cities {
   forget(account: number) { this.known.delete(account); }
 
   /**
-   * Looks at the seats whose time is up, `most` at most, and returns how many. Whoever has come since then has more time. The rest leave theirs free. Each one is looked at once in all that
-   * time, so there is never a need to look at everybody.
+   * Looks at the seats whose time is up, `most` at most, and returns how many. Whoever has come since then has more time. The rest leave theirs free, unless it is not the day to `free` any. Each one
+   * is looked at once in all that time, so there is never a need to look at everybody. A date that is too far away is from a clock that was ahead, so it is put right.
    */
-  forgetExpired(most: number): number {
-    const due = this.db.prepare('SELECT s.account, a.used FROM seats s JOIN accounts a ON a.id = s.account WHERE s.until <= ? LIMIT ?').all(this.now(), most) as { account: number; used: number }[], set = this.db.prepare('UPDATE seats SET until = ? WHERE account = ?');
-    for (const { account, used } of due) { const until = used + CITY.away * DAY; set.run(until > this.now() ? until : null, account); }
-    return due.length;
+  forgetExpired(most: number, free: boolean): number {
+    const now = this.now(), away = CITY.away * DAY, set = this.db.prepare('UPDATE seats SET until = ? WHERE account = ?');
+    const wrong = this.db.prepare('SELECT account FROM seats WHERE until > ? LIMIT ?').all(now + away, most) as { account: number }[]; for (const { account } of wrong) set.run(now + away, account);
+    const due = free ? (this.db.prepare('SELECT s.account, a.used FROM seats s JOIN accounts a ON a.id = s.account WHERE s.until <= ? LIMIT ?').all(now, most) as { account: number; used: number }[]) : [];
+    // A last use that has not come yet says nothing, and they have had their time.
+    for (const { account, used } of due) set.run(used <= now && used + away > now ? used + away : null, account);
+    return Math.max(wrong.length, due.length);
   }
 }

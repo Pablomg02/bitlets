@@ -66,7 +66,8 @@ Somebody may want to follow one person. In a [city](design.md#the-city):
 - **They only see their own city,** and cannot choose it or ask for another. With many new accounts they could end up in the right one, sooner on a small server. `SIGNUPS_PER_HOUR` slows that down.
 - **They can notice changes.** If a plot changes while they look, its owner is there at that moment. If they look every day, they know on which days it changes. The number of each thing says in which order they were put.
 - **A new name does not hide anybody:** the same plot is still in the same seat. Hiding does.
-- **Whoever turns into a bot** has hidden, has deleted the account or has been away for about a month. Nothing says which.
+- **Whoever turns into a bot** has hidden, has deleted the account or has been away for about a month. The answers do not say which, but it can be worked out: a new person never gets the seat of whoever hides, so somebody who fills the city with new accounts learns which seats are really free.
+- **Nobody is there without asking for it.** Only a request that another site cannot make gives a seat. Whoever has none is not told about any city.
 
 ## Against the OWASP standard
 

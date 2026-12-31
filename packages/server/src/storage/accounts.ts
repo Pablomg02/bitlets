@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { setImmediate as breathe } from 'node:timers/promises';
 import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Cities } from './cities.ts';
@@ -91,7 +92,7 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities;
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities; private cityTurn: Promise<unknown> = Promise.resolve();
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
@@ -324,10 +325,12 @@ export class Accounts {
     const counts = [
       closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
       some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
-      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most), this.cities.forgetExpired(most),
+      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most),
     ];
     return { closed, more: counts.includes(most) };
   }
+  /** The seats of whoever has not come for too long. With `free` false it only puts right the dates that make no sense. */
+  forgetSeats(most: number, free: boolean): { more: boolean } { return { more: this.cities.forgetExpired(most, free) >= most }; }
   /** Whether someone has proved who they are and only has to wait or to type a code. They have not used the account yet, but they are about to. */
   isReturning(id: number) { return this.tickets.has(id) || this.second.request(id) !== null; }
 
@@ -461,16 +464,20 @@ export class Accounts {
 
   /* ---------- The city ---------- */
   /**
-   * The city of whoever is signed in, as text ready to be sent: it is the longest answer of all. Whoever has opened their plot gets a seat the first time. Without a plot one is told
-   * which city would be theirs, and sees nobody: only neighbours see each other. It says nothing about who hides, not even that there is somebody.
+   * The city of whoever is signed in, as text ready to be sent: it is the longest answer of all. Only to `enter` gives a seat, and opens the plot if it was not: looking never
+   * makes anybody visible. Whoever has no seat sees nobody and is not told where they would live: only neighbours see each other. It says nothing about who hides.
    */
-  async city(session: Session): Promise<string | null> {
+  city(session: Session, enter = false): Promise<string | null> {
+    // One at a time and with a rest before each, or many at once would hold up the matches: also when all of them are remembered.
+    const mine = this.cityTurn.then(() => breathe()).then(() => this.workOutCity(session, enter)); this.cityTurn = mine.catch(() => {}); return mine;
+  }
+  private async workOutCity(session: Session, enter: boolean): Promise<string | null> {
     const id = session.account; if (!this.sessions.isOpen(session)) return null;
-    const place = this.cities.placeOf(id), city = place?.city ?? this.cities.next(); if (place) await this.cities.prepare(city, id);
+    const place = enter ? transaction(this.db, () => (typeof this.plot({ session }) === 'string' ? null : this.cities.enter(id))) : this.cities.placeOf(id); if (place) await this.cities.prepare(place.city, id);
     // From here on nothing waits, so whoever has just hidden or left is not in it.
     if (!this.sessions.isOpen(session)) return null;
-    const { shown } = this.db.prepare('SELECT in_city AS shown FROM accounts WHERE id = ?').get(id) as { shown: number }, state: Omit<CityState, 'people'> = { city, seat: place?.seat ?? null, shown: !!shown, now: this.now() };
-    const people = (place ? this.cities.people(city, id) : []).map((p) => `{"seat":${p.seat},"name":${JSON.stringify(p.name)},"look":${JSON.stringify(cleanLook(JSON.parse(p.look), this.owned(p.account)))},"plot":${p.plot}}`);
+    const { shown } = this.db.prepare('SELECT in_city AS shown FROM accounts WHERE id = ?').get(id) as { shown: number }, state: Omit<CityState, 'people'> = { city: place?.city ?? null, seat: place?.seat ?? null, shown: !!shown, now: this.now() };
+    const people = (place ? this.cities.people(place.city, id) : []).map((p) => `{"seat":${p.seat},"name":${JSON.stringify(p.name)},"look":${JSON.stringify(cleanLook(JSON.parse(p.look), this.owned(p.account)))},"plot":${p.plot}}`);
     return `${JSON.stringify(state).slice(0, -1)},"people":[${people.join()}]}`;
   }
   /** Whether the others see its plot. It does not move: a bot is seen in its place. */

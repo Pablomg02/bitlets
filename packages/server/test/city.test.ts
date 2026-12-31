@@ -23,7 +23,7 @@ const ask = (method: string, path: string, cookie = '', body?: object, more: Rec
 /** Somebody on the server, with the plot open unless it says otherwise. */
 async function visitor(plot = true) {
   const name = `visitor_${++n}`, cookie = (await ask('POST', '/api/signup', '', { name, ...proof, keep: true })).headers.get('set-cookie')!.split(';')[0]!; if (plot) await ask('GET', '/api/me/plot', cookie);
-  return { name, cookie, id: server.accounts.find(name)!.id, city: async () => (await (await ask('GET', '/api/me/city', cookie)).json()) as CityState, show: (shown: unknown) => ask('POST', '/api/me/city', cookie, { shown }) };
+  return { name, cookie, id: server.accounts.find(name)!.id, city: async () => (await (await ask('GET', '/api/me/city', cookie)).json()) as CityState, enter: async () => (await (await ask('POST', '/api/me/city/enter', cookie, {})).json()) as CityState, show: (shown: unknown) => ask('POST', '/api/me/city', cookie, { shown }) };
 }
 
 /** A database of its own, so that the numbers of the cities are known. */
@@ -32,60 +32,70 @@ function world(at = mkdtempSync(join(dir, 'world-'))) {
   const someone = (plot = true) => {
     const name = `neighbour_${++n}`, id = Number(add.run(name, time).lastInsertRowid), session = { id: `s${id}`, account: id } as Session;
     db.prepare('INSERT INTO sessions (token, id, account, created, seen, expires) VALUES (?, ?, ?, ?, ?, ?)').run(`t${id}`, session.id, id, time, time, time + 3000 * DAY); if (plot) accounts.plot({ session });
-    return { id, name, session, city: async () => JSON.parse((await accounts.city(session))!) as CityState, come: () => db.prepare('UPDATE accounts SET used = ? WHERE id = ?').run(time, id) };
+    return { id, name, session, city: async () => JSON.parse((await accounts.city(session))!) as CityState, enter: async () => JSON.parse((await accounts.city(session, true))!) as CityState, come: () => db.prepare('UPDATE accounts SET used = ? WHERE id = ?').run(time, id) };
   };
   const seats = () => (db.prepare('SELECT account, city, seat FROM seats WHERE until IS NOT NULL ORDER BY account').all() as { account: number; city: number; seat: number }[]).map((r) => ({ ...r }));
   /** What the daily job does with them. */
-  const day = () => { while (transaction(db, () => accounts.forgetExpired(10).more)); };
-  return { at, db, accounts, someone, seats, day, many: async (k: number) => { const all = Array.from({ length: k }, () => someone()); for (const a of all) await a.city(); return all; } };
+  const day = (free = true) => { while (transaction(db, () => accounts.forgetSeats(3, free).more)); };
+  return { at, db, accounts, someone, seats, day, many: async (k: number) => { const all = Array.from({ length: k }, () => someone()); for (const a of all) await a.enter(); return all; } };
 }
 const names = (c: CityState) => c.people.map((p) => p.name).sort();
 
-test('the first time that somebody looks at the city they get a seat, and keep it', async () => {
-  const w = world(), a = w.someone(), first = await a.city(); assert.deepEqual(first, { city: 1, seat: first.seat, shown: true, now: time, people: [] }); assert.ok(first.seat! >= 0 && first.seat! < SEATS); for (let i = 0; i < 3; i++) assert.equal((await a.city()).seat, first.seat);
-  const b = w.someone(), theirs = await b.city(); assert.equal(theirs.city, 1); assert.deepEqual(theirs.people, [{ seat: first.seat!, name: a.name, look: theirs.people[0]!.look, plot: seen(newPlot()) }]); assert.deepEqual(names(await a.city()), [b.name], 'and each sees the other, never themselves');
+test('whoever enters the city gets a seat, and keeps it', async () => {
+  const w = world(), a = w.someone(), first = await a.enter(); assert.deepEqual(first, { city: 1, seat: first.seat, shown: true, now: time, people: [] }); assert.ok(first.seat! >= 0 && first.seat! < SEATS); for (let i = 0; i < 3; i++) for (const c of [await a.city(), await a.enter()]) assert.equal(c.seat, first.seat);
+  const b = w.someone(), theirs = await b.enter(); assert.equal(theirs.city, 1); assert.deepEqual(theirs.people, [{ seat: first.seat!, name: a.name, look: theirs.people[0]!.look, plot: seen(newPlot()) }]); assert.deepEqual(names(await a.city()), [b.name], 'and each sees the other, never themselves');
 });
 
-test('whoever only opens the plot is not seen, and whoever has no plot has no seat and sees nobody', async () => {
-  const w = world(), a = w.someone(), b = w.someone(false), c = await b.city(); assert.deepEqual([c.city, c.seat, c.people], [1, null, []]); assert.deepEqual(w.seats(), []); await a.city(); assert.deepEqual((await b.city()).people, []); assert.equal(w.seats().length, 1); w.accounts.plot({ session: b.session }); assert.deepEqual(names(await b.city()), [a.name]);
+test('looking gives no seat, whatever there is, and tells nothing', async () => {
+  const w = world(), none = { city: null, seat: null, shown: true, people: [] }, a = w.someone(), b = w.someone(false); await w.many(3); const before = w.seats(); for (const x of [a, b]) assert.deepEqual(await x.city(), { ...none, now: time }); assert.deepEqual(w.seats(), before); assert.equal(w.db.prepare('SELECT 1 FROM plots WHERE account = ?').get(b.id), undefined);
+  // Whoever enters without a plot opens it.
+  const c = await b.enter(); assert.ok(c.city === 1 && c.seat !== null && c.people.length === 3); assert.equal((w.db.prepare('SELECT house FROM plots WHERE account = ?').get(b.id) as { house: number }).house, 0); assert.ok(names(await b.city()).every((x) => x !== a.name));
+  // Nor does it give back one that was free again.
+  time += CITY.away * DAY; w.day(); b.come(); assert.deepEqual(await b.city(), { ...none, now: time }); assert.deepEqual(w.seats(), []); assert.deepEqual([(await b.enter()).seat, w.seats().length], [c.seat, 1]);
+});
+
+test('a link or a form in another website makes nobody visible', async () => {
+  const a = await visitor(false), cross = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', origin: 'https://elsewhere.example' }, none = async () => assert.deepEqual([(await a.city()).seat, ((await (await ask('GET', '/api/me/export', a.cookie)).json()) as { plots: object[] }).plots], [null, []]);
+  assert.equal((await ask('GET', '/api/me/city', a.cookie, undefined, cross)).status, 200); await none(); assert.equal((await ask('GET', '/api/me/city/enter', a.cookie, undefined, cross)).status, 404); await none(); assert.equal((await ask('POST', '/api/me/city/enter', a.cookie, {}, cross)).status, 403); await none();
+  assert.equal((await ask('POST', '/api/me/city/enter', a.cookie, {}, { 'content-type': 'text/plain' })).status, 400); await none(); assert.deepEqual(await (await ask('POST', '/api/me/city/enter', '', {})).json(), { error: 'signed_out' }); assert.ok((await a.enter()).seat !== null);
 });
 
 test('people fill a city before the next one opens, in any seat', async () => {
   const w = world(), all = await w.many(SEATS * 2 + 3), at = w.seats(), of = (c: number) => at.filter((s) => s.city === c); assert.deepEqual([1, 2, 3, 4].map((c) => of(c).length), [SEATS, SEATS, 3, 0]); assert.equal(new Set(at.map((s) => `${s.city} ${s.seat}`)).size, at.length);
   assert.notDeepEqual(of(1).map((s) => s.seat), [...of(1)].map((_, i) => i), 'not one after another'); assert.equal((await all[0]!.city()).people.length, SEATS - 1);
   // Two leave the first and one the second: the second is the fullest of those with room, then they go level and the first number wins.
-  const drop = (c: number, k: number) => { for (const s of of(c).slice(0, k)) w.accounts.removeAccount(s.account); }; drop(1, 2); drop(2, 1); const where = []; for (let i = 0; i < 4; i++) where.push((await w.someone().city()).city); assert.deepEqual(where, [2, 1, 1, 3]);
+  const drop = (c: number, k: number) => { for (const s of of(c).slice(0, k)) w.accounts.removeAccount(s.account); }; drop(1, 2); drop(2, 1); const where = []; for (let i = 0; i < 4; i++) where.push((await w.someone().enter()).city); assert.deepEqual(where, [2, 1, 1, 3]);
   // One where nobody is left is used again before a new number.
-  for (const s of w.seats().filter((x) => x.city === 1)) w.accounts.removeAccount(s.account); const more = []; for (let i = 0; i < SEATS - 4 + 1; i++) more.push((await w.someone().city()).city); assert.deepEqual([...new Set(more)], [3, 1]);
+  for (const s of w.seats().filter((x) => x.city === 1)) w.accounts.removeAccount(s.account); const more = []; for (let i = 0; i < SEATS - 4 + 1; i++) more.push((await w.someone().enter()).city); assert.deepEqual([...new Set(more)], [3, 1]);
 });
 
 test('many at once, from two servers on the same file, never get the same seat', async () => {
   const w = world(), other = new Accounts(openDatabase(w.at), () => time, null, new QuickPasswords()), all = Array.from({ length: 40 }, () => w.someone());
-  const got = await Promise.all(all.flatMap((a) => [w.accounts.city(a.session), other.city(a.session), w.accounts.city(a.session)])), places = got.map((c) => { const { city, seat } = JSON.parse(c!) as CityState; return `${city} ${seat}`; });
+  const got = await Promise.all(all.flatMap((a) => [w.accounts.city(a.session, true), other.city(a.session, true), w.accounts.city(a.session, true)])), places = got.map((c) => { const { city, seat } = JSON.parse(c!) as CityState; return `${city} ${seat}`; });
   for (let i = 0; i < all.length; i++) assert.equal(new Set(places.slice(i * 3, i * 3 + 3)).size, 1, 'one each'); assert.equal(new Set(places).size, all.length); assert.throws(() => w.db.exec('UPDATE seats SET city = 1, seat = 0'), /UNIQUE/);
 });
 
 test('after a month away the seat is free, and whoever comes back has the same one if nobody took it', async () => {
   const w = world(), [a, b, c] = await w.many(3) as [ReturnType<typeof w.someone>, ReturnType<typeof w.someone>, ReturnType<typeof w.someone>], was = (await a.city()).seat;
   time += (CITY.away - 1) * DAY; b.come(); w.day(); assert.equal(w.seats().length, 3); time += DAY; w.day(); assert.deepEqual(w.seats().map((s) => s.account), [b.id], 'only who has come'); assert.deepEqual((await b.city()).people, []);
-  a.come(); assert.equal((await a.city()).seat, was); assert.deepEqual(names(await b.city()), [a.name]); w.day(); assert.equal(w.seats().length, 2, 'and has a whole month again');
+  a.come(); assert.equal((await a.enter()).seat, was); assert.deepEqual(names(await b.city()), [a.name]); w.day(); assert.equal(w.seats().length, 2, 'and has a whole month again');
   // Now somebody takes the seat of the third one.
   const old = w.db.prepare('SELECT city, seat FROM seats WHERE account = ?').get(c.id) as { city: number; seat: number }; await w.many(SEATS - 2); assert.equal(w.seats().filter((s) => s.city === 1).length, SEATS); assert.ok(w.seats().some((s) => s.seat === old.seat && s.city === old.city)); assert.equal(w.db.prepare('SELECT 1 FROM seats WHERE account = ?').get(c.id), undefined);
-  c.come(); const again = await c.city(); assert.deepEqual([again.city, again.people], [2, []]); time += 29 * DAY; for (const x of [a, b]) x.come(); w.day(); time += 2 * DAY; w.day(); assert.deepEqual(w.seats().map((s) => s.account).sort(), [a.id, b.id].sort(), 'each one is looked at again, however long they stay');
+  c.come(); const again = await c.enter(); assert.deepEqual([again.city, again.people], [2, []]); time += 29 * DAY; for (const x of [a, b]) x.come(); w.day(); time += 2 * DAY; w.day(); assert.deepEqual(w.seats().map((s) => s.account).sort(), [a.id, b.id].sort(), 'each one is looked at again, however long they stay');
 });
 
 test('whoever hides keeps the seat, and nobody can tell that they are there', async () => {
   const w = world(), [a, b] = await w.many(2) as [ReturnType<typeof w.someone>, ReturnType<typeof w.someone>], place = await a.city(); w.accounts.setInCity(a.id, false); assert.deepEqual((await b.city()).people, []); const mine = await a.city(); assert.deepEqual([mine.seat, mine.shown, names(mine)], [place.seat, false, [b.name]]);
-  await w.many(SEATS - 2); assert.equal((await w.someone().city()).city, 2, 'the seat is not for others'); const text = (await w.accounts.city(b.session))!; assert.ok(!text.includes(a.name) && !/hidden|hide/.test(text)); assert.equal((JSON.parse(text) as CityState).people.length, SEATS - 2);
+  await w.many(SEATS - 2); assert.equal((await w.someone().enter()).city, 2, 'the seat is not for others'); const text = (await w.accounts.city(b.session))!; assert.ok(!text.includes(a.name) && !/hidden|hide/.test(text)); assert.equal((JSON.parse(text) as CityState).people.length, SEATS - 2);
   // It outlasts the seat.
-  time += CITY.away * DAY; w.day(); b.come(); await b.city(); a.come(); assert.equal((await a.city()).shown, false); assert.ok(!names(await b.city()).includes(a.name)); w.accounts.setInCity(a.id, true); assert.ok(names(await b.city()).includes(a.name));
+  time += CITY.away * DAY; w.day(); b.come(); await b.enter(); a.come(); assert.equal((await a.enter()).shown, false); assert.ok(!names(await b.city()).includes(a.name)); w.accounts.setInCity(a.id, true); assert.ok(names(await b.city()).includes(a.name));
 });
 
 test('through the API: hiding, starting over and deleting count at once', async () => {
-  const a = await visitor(), b = await visitor(), { seat, city } = await a.city(); assert.equal((await b.city()).city, city); const sees = async () => names(await b.city()).includes(a.name); assert.ok(await sees());
+  const a = await visitor(), b = await visitor(), { seat, city } = await a.enter(); assert.equal((await b.enter()).city, city); const sees = async () => names(await b.city()).includes(a.name); assert.ok(await sees());
   for (const odd of [undefined, null, 'false', 0, 1, {}]) assert.equal((await a.show(odd)).status, 400); assert.ok(await sees()); const hidden = await a.show(false); assert.deepEqual([hidden.status, await hidden.json()], [200, { shown: false }]); assert.ok(!(await sees())); assert.equal((await a.city()).shown, false); await a.show(true); assert.ok(await sees());
   assert.equal((await ask('DELETE', '/api/me/progress', a.cookie, proof)).status, 200); assert.equal((await a.city()).seat, seat); assert.ok(await sees()); assert.equal((await ask('DELETE', '/api/me', a.cookie, proof)).status, 200); assert.ok(!(await sees())); assert.equal(server.accounts.find(a.name), null);
-  const db = openDatabase(config.dataDir); assert.equal(db.prepare('SELECT 1 FROM seats WHERE account = ?').get(a.id), undefined); db.close(); for (const [method, body] of [['GET'], ['POST', { shown: false }]] as const) assert.deepEqual(await (await ask(method, '/api/me/city', a.cookie, body)).json(), { error: 'signed_out' });
+  const db = openDatabase(config.dataDir); assert.equal(db.prepare('SELECT 1 FROM seats WHERE account = ?').get(a.id), undefined); db.close(); for (const [method, body, more] of [['GET', undefined, ''], ['POST', { shown: false }, ''], ['POST', {}, '/enter']] as const) assert.deepEqual(await (await ask(method, `/api/me/city${more}`, a.cookie, body)).json(), { error: 'signed_out' });
 });
 
 test('whoever leaves while the answer is being worked out is not in it', async () => {
@@ -96,7 +106,7 @@ test('whoever leaves while the answer is being worked out is not in it', async (
 test('others get the name, the look, and what there is and where. Nothing else', async () => {
   const a = await visitor(), b = await visitor(); server.accounts.refund(a.id, 54_321); const put = async (o: object, cost: number) => assert.equal((await ask('POST', '/api/me/plot', a.cookie, { do: o, cost })).status, 200);
   await put({ a: 'put', kind: 'rack', floor: 0, x: 1, y: 0, turn: 0 }, THINGS.rack.price); await put({ a: 'put', kind: 'solar', floor: null, x: 4, y: 7, turn: 1 }, THINGS.solar.price); await put({ a: 'paint', part: 'roof', color: 'lemon' }, 200); await put({ a: 'paint', part: 'roof', color: 'sky' }, 0); await put({ a: 'swap', id: newPlot().next, kind: 'blade' }, THINGS.blade.price - THINGS.rack.price);
-  await a.city(); const state = await b.city(), me = state.people.find((p) => p.name === a.name)!, own = ((await (await ask('GET', '/api/me/plot', a.cookie)).json()) as PlotState).plot; assert.deepEqual(me.plot, seen(own)); assert.equal(me.plot.paint.roof, 'sky');
+  await a.enter(); const state = await b.enter(), me = state.people.find((p) => p.name === a.name)!, own = ((await (await ask('GET', '/api/me/plot', a.cookie)).json()) as PlotState).plot; assert.deepEqual(me.plot, seen(own)); assert.equal(me.plot.paint.roof, 'sky');
   // Every key that there is, however deep, so that whatever is added one day has to be looked at.
   const keys = new Set<string>(), walk = (v: unknown) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(k); walk(x); } }; walk(state);
   assert.deepEqual([...keys].sort(), ['city', 'color', 'eyes', 'floor', 'hat', 'house', 'id', 'kind', 'look', 'name', 'now', 'paint', 'people', 'plot', 'roof', 'seat', 'shape', 'shown', 'things', 'turn', 'walls', 'x', 'y']); assert.doesNotMatch(JSON.stringify(state), /54321|50121|lemon/);
@@ -109,18 +119,34 @@ test('a plot changes for the others when it changes, also its colours, and a bro
 });
 
 test('the download has the seat, and hiding', async () => {
-  const a = await visitor(), data = async () => (await (await ask('GET', '/api/me/export', a.cookie)).json()) as { account: { in_city: number }; seats: object[] }; assert.deepEqual((await data()).seats, []); const { city, seat } = await a.city(); await a.show(false); const d = await data(); assert.deepEqual(d.seats, [{ city, seat, until: time + CITY.away * DAY }]); assert.equal(d.account.in_city, 0);
+  const a = await visitor(), data = async () => (await (await ask('GET', '/api/me/export', a.cookie)).json()) as { account: { in_city: number }; seats: object[] }; assert.deepEqual((await data()).seats, []); const { city, seat } = await a.enter(); await a.show(false); const d = await data(); assert.deepEqual(d.seats, [{ city, seat, until: time + CITY.away * DAY }]); assert.equal(d.account.in_city, 0);
 });
 
 test('a database from before cities opens with everybody without a seat, and shown once they have one', async () => {
   const w = world(), a = w.someone(), at = w.at; w.db.exec(BEFORE_CITY); w.db.close(); const db = openDatabase(at), accounts = new Accounts(db, () => time, null, new QuickPasswords()); assert.equal(db.prepare('SELECT count(*) AS n FROM seats').get()!.n, 0);
-  const { seat, shown } = JSON.parse((await accounts.city(a.session))!) as CityState; assert.ok(seat !== null && shown); db.close();
+  const { seat, shown } = JSON.parse((await accounts.city(a.session, true))!) as CityState; assert.ok(seat !== null && shown); db.close();
 });
 
 test('a city has a limit of requests, and goes compressed to whoever takes it', async () => {
   time += 61_000; const a = await visitor(), get = (more: Record<string, string> = {}) => ask('GET', '/api/me/city', a.cookie, undefined, more), zipped = await get({ 'accept-encoding': 'gzip, br' }), plain = await get({ 'accept-encoding': 'identity' });
   assert.deepEqual([zipped.headers.get('content-encoding'), plain.headers.get('content-encoding'), zipped.headers.get('cache-control'), zipped.headers.get('vary')], ['gzip', null, 'no-store', 'Accept-Encoding']); assert.deepEqual({ ...await zipped.json() as object, now: 0 }, { ...await plain.json() as object, now: 0 });
   const all = await Promise.all(Array.from({ length: VISITS_PER_MINUTE }, () => get())); assert.equal(all.filter((r) => r.status === 429).length, 2); time += 61_000; assert.equal((await get()).status, 200);
+});
+
+test('a clock that was ahead keeps nobody in the city for longer than a month', async () => {
+  const w = world(), real = time; time += 1000 * DAY; const [gone, stays] = await w.many(2) as [ReturnType<typeof w.someone>, ReturnType<typeof w.someone>]; time = real; w.day(false); for (const r of w.db.prepare('SELECT until FROM seats').all() as { until: number }[]) assert.equal(r.until, real + CITY.away * DAY);
+  time += (CITY.away - 1) * DAY; stays.come(); w.day(); assert.equal(w.seats().length, 2); time += DAY; w.day(); assert.deepEqual(w.seats().map((s) => s.account), [stays.id], 'a last use that has not come yet does not count'); assert.equal((await stays.city()).people.length, 0);
+  // Whoever comes is noted with the clock put right.
+  const a = await visitor(); time += 500 * DAY; sqlUsed(a.id, time); time -= 500 * DAY; await a.city(); assert.ok(server.accounts.find(a.name)!.used <= time);
+});
+const sqlUsed = (id: number, at: number) => { const db = openDatabase(config.dataDir); db.prepare('UPDATE sessions SET seen = ? WHERE account = ?').run(at, id); db.prepare('UPDATE accounts SET used = ? WHERE id = ?').run(at, id); db.close(); };
+
+test('a server that was stopped for over a month gives everybody another one before it frees a seat', async (t) => {
+  const own = readConfig({ PORT: '0', DATA_DIR: join(dir, 'stopped'), SIGNUPS_PER_HOUR: '1000' }, dir), open = () => startServer(own, { passwords: new QuickPasswords(), now: () => time }), taken = () => { const db = openDatabase(own.dataDir), { n: k } = db.prepare('SELECT count(*) AS n FROM seats WHERE until IS NOT NULL').get() as { n: number }; db.close(); return k; };
+  t.mock.method(console, 'warn', () => {}); let s = await open(); await s.retention.idle(); for (const name of ['stopped_1', 'stopped_2']) { const e = await s.accounts.signUp(name, proof.password, {}, { device: null, session: null, keep: true }); assert.ok(typeof e === 'object'); await s.accounts.city(s.accounts.session(e.token)!, true); } await s.close();
+  const stopped = time; time += 45 * DAY; s = await open(); await s.retention.idle(); assert.equal(taken(), 2);
+  // It runs every day from then on.
+  const until = time + 30 * DAY; for (; time < until - DAY; time += 5 * DAY) { await s.retention.run(); assert.equal(taken(), 2); } time = until; await s.retention.run(); assert.equal(taken(), 0); await s.close(); time = stopped;
 });
 
 /** The most that there can be in a plot: servers in every place and something in every cell. */
@@ -132,8 +158,10 @@ function fullest(seed: number): Plot {
 const fill = (db: DatabaseSync, id: number) => { const p = fullest(id + 1); db.prepare('UPDATE plots SET house = ?, things = ?, next = ? WHERE account = ?').run(p.house, JSON.stringify(p.things), p.next, id); };
 
 test('a full city with the fullest plots is a small answer, and is worked out in pieces', async () => {
-  time += 61_000; const all = []; for (let i = 0; i < SEATS + 1; i++) all.push(await visitor()); const db = openDatabase(config.dataDir); db.exec('DELETE FROM seats'); for (const v of all) fill(db, v.id); db.close(); const states = []; for (const v of all.slice(0, SEATS)) states.push(await v.city()); const last = await all[0]!.city(); assert.equal(last.people.length, SEATS - 1); assert.ok(last.people.every((p) => p.plot.things.length > 300));
+  time += 61_000; const all: Awaited<ReturnType<typeof visitor>>[] = []; for (let i = 0; i < SEATS + 1; i++) all.push(await visitor()); const db = openDatabase(config.dataDir); db.exec('DELETE FROM seats'); for (const v of all) fill(db, v.id); db.close(); const states = []; for (const v of all.slice(0, SEATS)) states.push(await v.enter()); const last = await all[0]!.city(); assert.equal(last.people.length, SEATS - 1); assert.ok(last.people.every((p) => p.plot.things.length > 300));
   time += 61_000; const r = await ask('GET', '/api/me/city', all[0]!.cookie, undefined, { 'accept-encoding': 'gzip' }); await r.arrayBuffer(); const bytes = Number(r.headers.get('content-length')); assert.ok(bytes > 10_000 && bytes < 60_000, `${bytes} bytes`);
   // Whoever else waits for a turn, such as a match, gets one after each plot.
   time += 61_000; let turns = 0, done = false; const count = () => { if (!done) { turns++; setImmediate(count); } }; setImmediate(count); await server.accounts.city(server.accounts.session(all[0]!.cookie.split('=')[1]!)!); done = true; assert.ok(turns >= SEATS - 2, `${turns}`);
+  // Also when many ask at once for what is remembered.
+  turns = 0; done = false; setImmediate(count); await Promise.all(Array.from({ length: 30 }, (_, i) => server.accounts.city(server.accounts.session(all[i % SEATS]!.cookie.split('=')[1]!)!))); done = true; assert.ok(turns >= 28, `${turns}`);
 });

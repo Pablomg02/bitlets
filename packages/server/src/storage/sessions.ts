@@ -59,7 +59,8 @@ export class Sessions {
     if (!token) return null;
     const now = this.now(), s = this.db.prepare('SELECT id, account, seen, expires, kept FROM sessions WHERE token = ? AND expires > ?').get(digest(token), now) as { id: string; account: number; seen: number; expires: number; kept: number } | undefined;
     if (!s) return null;
-    if (now - s.seen >= SEEN_EVERY) this.use(s.id, s.account);
+    // One that has not come yet is from a clock that was ahead.
+    if (Math.abs(now - s.seen) >= SEEN_EVERY) this.use(s.id, s.account);
     return { id: s.id, account: s.account, keptUntil: s.kept ? s.expires : null };
   }
   /** Writes down that it is being used, which gives another day to one that ends with the browser. It never brings back one that has ended. */

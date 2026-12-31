@@ -81,7 +81,7 @@ export class Retention {
     return this.inTurn(async () => {
       // Moving the changes to the main file waits for the disk, so meanwhile that is for the other thread too.
       this.db.exec('PRAGMA wal_autocheckpoint = 0');
-      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); if (this.mayForgetAccounts()) await this.forgetUnused(); this.forgetNumbers(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
+      try { this.accounts.claims.forgetExpired(); await this.inSlices(() => this.accounts.forgetExpired(ROWS)); const may = this.mayForgetUnused(); await this.inSlices(() => this.accounts.forgetSeats(ROWS, may)); if (may) await this.forgetUnused(); this.forgetNumbers(); } finally { this.db.exec(`PRAGMA wal_autocheckpoint = ${AUTOCHECKPOINT}`); }
       if (this.stopped) return;
       await this.around.forgetTelemetry();
       // Also when it was a player who deleted something, or another program. If nothing has changed there is nothing to clean.
@@ -110,14 +110,14 @@ export class Retention {
   private countChanges() { return (this.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n; }
 
   /**
-   * Whether accounts may go today. If this job has not run for days, either the server was stopped, and nobody could come back in that time, or the clock has jumped, and
+   * Whether accounts, and seats in a city, may go today. If this job has not run for days, either the server was stopped, and nobody could come back in that time, or the clock has jumped, and
    * one that is years ahead would delete everybody. So the owners get a month, and the host time to read the warning. A database that has never seen this job, or a
    * backup that has been restored, waits too.
    */
-  private mayForgetAccounts(): boolean {
+  private mayForgetUnused(): boolean {
     const now = this.around.now(), { at, wait } = this.db.prepare('SELECT at, wait FROM retention_job').get() as { at: number; wait: number }, missed = Math.abs(now - at) > MISSED_DAYS * DAY && !!this.db.prepare('SELECT 1 FROM accounts LIMIT 1').get();
     const until = missed ? now + GRACE_DAYS * DAY : wait; this.db.prepare('UPDATE retention_job SET at = ?, wait = ?').run(now, until);
-    if (missed && at) console.warn(`The server was stopped from ${new Date(at).toISOString().slice(0, 10)} to ${new Date(now).toISOString().slice(0, 10)}, or its clock has moved. No unused account is deleted until ${new Date(until).toISOString().slice(0, 10)}, so people can come back. If those dates look wrong, put the clock right`);
+    if (missed && at) console.warn(`The server was stopped from ${new Date(at).toISOString().slice(0, 10)} to ${new Date(now).toISOString().slice(0, 10)}, or its clock has moved. No unused account is deleted, and no seat in a city is freed, until ${new Date(until).toISOString().slice(0, 10)}, so people can come back. If those dates look wrong, put the clock right`);
     return now >= until;
   }
 
