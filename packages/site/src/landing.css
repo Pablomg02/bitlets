@@ -7,6 +7,8 @@ h1,h2,h3{line-height:1.05}h3{font-size:clamp(22px,2.2vw,28px)}p{max-width:60ch}
 .play{--b:var(--ink);background:var(--red);box-shadow:0 var(--d) 0 var(--red2),0 0 0 var(--o) var(--b),0 var(--d) 0 var(--o) var(--b);--o:4px}
 .button{background:var(--ink);font-size:19px;min-height:54px;padding:10px 24px 12px;box-shadow:0 5px 0 #15102e}.button.light{background:var(--cream);color:var(--ink);box-shadow:0 5px 0 rgba(43,35,80,.35)}
 :is(.play,.button):hover{transform:translateY(-2px)}:is(.play,.button):active{transform:translateY(4px)}
+/* Until the game opens. It is not a link, so it does not look like something to press. */
+.play.soon{background:var(--ink);color:var(--gold);box-shadow:0 0 0 var(--o) var(--b);transform:none}
 .go{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px}
 
 /* Behind everything: still pictures, and the island in 3D on top once it is ready */
@@ -47,7 +49,7 @@ footer .brand{font-size:44px}footer .play{--b:transparent;font-size:30px;min-hei
 .wide .plate h2{font-size:clamp(38px,4.6vw,62px)}.wide p{font-weight:600}.dark .plate{color:#fff}
 .cast{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 30px;font-size:17px;line-height:1.4}}
 @media(max-width:860px){
-.top{padding:8px}.top nav{justify-content:center;gap:0 14px;font-size:14px}.top .play{position:fixed;right:12px;bottom:12px;font-size:22px;min-height:50px}
+.top{padding:8px}.top nav{justify-content:center;gap:0 14px;font-size:14px}.top .play{position:fixed;right:12px;bottom:12px;font-size:22px;min-height:50px}.top .soon{display:none}#top .soon{padding-inline:26px;font-size:min(34px,9vw)}
 h1{font-size:min(25vw,20vh)}#top small{bottom:16px;width:min(330px,calc(100vw - 128px));text-wrap:balance}footer small{margin-left:0}
 .plate{align-items:flex-end;padding-bottom:78px;width:100%}.plate>div{padding:22px 22px 24px;gap:10px;font-size:15.5px;line-height:1.42}.plate h2{font-size:28px}.plate h3{font-size:19px;margin-bottom:0}.stack{gap:10px}.button{font-size:17px;padding:10px 18px 12px}.go{gap:12px}}
 /* Four links do not fit in one line. This one is also in the footer and next to the code. */

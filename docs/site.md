@@ -18,7 +18,8 @@ The result is in `packages/site/dist`. Links are relative, so any static host wo
 | `/privacy/` | What the website does with the data of its visitors. The game server has its own page |
 | `/es/…` | The same pages in Spanish |
 
-The official website is `bitlets.io` and its game is at `play.bitlets.io`. The site is not in the server's container: people who host a
+The official website will be `bitlets.io`, with its game at `play.bitlets.io`. Until there is a
+server, [GitHub Pages](#before-the-game-opens) serves the website. The site is not in the server's container: people who host a
 server get the game and nothing else. If they want a website, they can link to the official one with `GUIDE_URL=https://bitlets.io`, or
 [have their own](#put-it-online).
 
@@ -33,6 +34,7 @@ Without settings the build makes the official website. These, with the same name
 | `SOURCE_URL` | The code of your version. If you changed the game or this website, their licence asks you to offer it |
 | `ROOM_SIZE` | How many bits the guide says that an island has |
 | `SUGGESTIONS` | With `true`, the landing page has a button to the form for suggestions of the game. Set it once the server has it on |
+| `COMING_SOON` | With `true`, the pages say "Coming soon" instead of having a Play button, and nothing leads to the game. The game has no such setting, and the container of the website does not take it |
 | `OPERATOR_NAME` and others | [Who answers for the website](#the-privacy-page) |
 
 Prices, damage and the rest of the numbers come from the code, so a changed game gets a guide with its own numbers. The developer guide is
@@ -112,6 +114,19 @@ If another company serves the files, it probably writes down the addresses of th
 `SERVER_COUNTRY` and `LOG_DAYS` to what is true of that place, and read [the privacy page](#the-privacy-page) before you open. Show
 `404.html` for wrong addresses, if you can.
 
+### Before the game opens
+
+After every change in `main`, `.github/workflows/pages.yml` publishes the official website on GitHub Pages with `COMING_SOON=true`. The
+[game without a server](architecture.md#without-a-server) goes with it, in `/demo/`, and no page links to it.
+
+- `OPERATOR_NAME` and `OPERATOR_CONTACT` are variables of the repository (**Settings > Secrets and variables > Actions > Variables**). The
+  privacy page shows both, so they are public.
+- With `HOSTING_PROVIDER=GitHub Pages`, the privacy page says what GitHub does with the addresses of visitors.
+- The domain is in **Settings > Pages** of the repository, and its DNS records point to GitHub without a proxy in between. A proxy would be
+  one more company that sees the visitors, and the page does not mention any.
+- To move the website to the server, follow [Next to the game](#next-to-the-game), point the records there and take the domain out of
+  **Settings > Pages**. Then take the website out of the workflow, or it goes on publishing a second one that says "Coming soon".
+
 ## The privacy page
 
 `src/privacy` has the text in both languages. Who runs the website, how to reach them and where the server is come from the same settings as
@@ -120,7 +135,8 @@ Whatever is missing, the build warns about it and the page says that it is not k
 yours: with the country alone, the page does not mention any company.
 
 It is true as long as the website sets no cookies, stores nothing in the browser, asks nothing of other hosts and is served by the proxy of
-the game. `test/privacy.test.ts` looks for all of that in the code and in the settings of the proxy. If you change any of it, change the text
+the game or by GitHub Pages. `test/privacy.test.ts` looks for all of that in the code and in the settings of the proxy. The game in
+`/demo/` is the exception: it keeps its options in the browser, and no page leads to it. If you change any of it, change the text
 and `REVISED` too. Anyone who serves the website in another way has to check what that host keeps.
 
 ## Keeping the guide true

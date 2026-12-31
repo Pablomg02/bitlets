@@ -4,12 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TAKEN, pages } from '../src/pages.ts';
-import { SAID, type Said } from '../src/privacy/index.ts';
-import { LANGUAGES, PLAY, folder } from '../src/site.ts';
+import { TAKEN, pages, type Settings } from '../src/pages.ts';
+import { PAGES, SAID, type Said } from '../src/privacy/index.ts';
+import { GITHUB_PAGES, LANGUAGES, PLAY, folder } from '../src/site.ts';
 
 const root = join(import.meta.dirname, '../../..'), read = (file: string) => readFileSync(join(root, file), 'utf8');
-const notice = (l: (typeof LANGUAGES)[number], said: Said = {}) => pages(false, said).find((p) => p.path === folder(l, 'privacy'))!.html;
+const notice = (l: (typeof LANGUAGES)[number], said: Settings = {}) => pages(false, said).find((p) => p.path === folder(l, 'privacy'))!.html;
 const ALL: Said = { OPERATOR_NAME: 'Marina <Ejemplo>', OPERATOR_CONTACT: 'hello@example.com', HOSTING_PROVIDER: 'Example Hosting', SERVER_COUNTRY: 'DE', LOG_DAYS: '0' };
 
 test('the notice names who runs the website, and says so when it does not know', () => {
@@ -26,6 +26,14 @@ test('it only says that addresses are not written down when that is what the hos
 
 test('it says who else receives the data, and only names a company if there is one', () => {
   for (const l of LANGUAGES) { const company = l === 'es' ? 'Esa empresa trata' : 'That company handles'; assert.ok(notice(l, ALL).includes(company)); assert.ok(!notice(l, { ...ALL, HOSTING_PROVIDER: '' }).includes(company)); const mail = l === 'es' ? 'proveedor de correo' : 'email provider'; assert.ok(notice(l, ALL).includes(mail)); assert.ok(!notice(l, { ...ALL, OPERATOR_CONTACT: 'https://example.com' }).includes(mail)); }
+});
+
+test('on GitHub Pages it says that GitHub writes addresses down, and nothing about the settings of a server', () => {
+  for (const l of LANGUAGES) {
+    const said = { ...ALL, HOSTING_PROVIDER: PAGES }, html = notice(l, said); assert.ok(html.includes(GITHUB_PAGES) && html.includes('hello@example.com'));
+    for (const other of [l === 'es' ? 'Alemania' : 'Germany', l === 'es' ? 'no la apunta' : 'does not write it down', l === 'es' ? 'decide sobre estos datos' : 'decides about this data']) assert.ok(!html.includes(other), other);
+    assert.ok(!notice(l, ALL).includes(GITHUB_PAGES)); assert.ok(html.includes('legal/privacy')); assert.ok(!notice(l, { ...said, COMING_SOON: 'true' }).includes('legal/privacy'));
+  }
 });
 
 test('every page links to it, and it links to the one of the game', () => {

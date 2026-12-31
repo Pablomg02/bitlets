@@ -36,7 +36,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
 
   return {
     t, words, n, percent, metres, s, tokens, cost, ordered, img, table, cards, facts: FACTS,
-    roomSize: place.roomSize, official: place.official, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, FRIENDS, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, goods: { count: GOOD_IDS.length, least: GOODS[GOOD_IDS[0]!], most: GOODS[GOOD_IDS.at(-1)!] }, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, BOX_COUNT, BOX_KINDS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
+    roomSize: place.roomSize, official: place.official, soon: !place.play, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, FRIENDS, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, goods: { count: GOOD_IDS.length, least: GOODS[GOOD_IDS[0]!], most: GOODS[GOOD_IDS.at(-1)!] }, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, BOX_COUNT, BOX_KINDS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,

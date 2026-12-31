@@ -15,9 +15,10 @@ managed to keep.
 
 ![Two bits meet next to a machine](docs/images/match.jpg)
 
-> **Status:** early development. You can play online with accounts, bots and private matches. It works on phones and tablets too.
+> **Status:** early development. The official server opens soon. Until then you can [run it yourself](#run-it), with accounts, bots and
+> private matches. It works on phones and tablets too.
 >
-> [**Try it as it is today**](https://pablomg02.github.io/bitlets/): a match against bots, in your browser. Nothing is saved.
+> [**The website**](https://bitlets.io) has the player guide and the developer guide.
 
 ## Run it
 
