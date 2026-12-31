@@ -15,7 +15,8 @@ export interface Stop {
   time: number;
   /** How far below the middle of the screen the scene is, as a fraction of its height. */
   down?: number; /** On upright phones: how far to move to the side, and how many times the distance. */ phone?: { x?: number; dist?: number }; fog?: [number, number]; /** Keep the trees that are in the way. */ wild?: boolean;
-  cast(t: number): Cast;
+  /** `above` says that the text is over the scene, on the sky, where tall things would cover it. */
+  cast(t: number, above: boolean): Cast;
 }
 
 const P = Math.PI, L = (shape: Look['shape'], color: number, hat: Look['hat'] = 'none'): Look => ({ shape, color, hat, eyes: 'dots' });
@@ -37,10 +38,11 @@ export const STOPS: Stop[] = [
     loot: pile(3290, 5215, 62, 8) }) },
   { id: 'story', x: 8100, y: 10740, up: 20, tilt: 16, dist: 800, text: 'wide', time: 0.8, down: 0.31, phone: { dist: 2 }, cast: (t) => ({
     bits: ([[8100, 10790, 0.1, L('pill', 0)], [8000, 10750, -0.4, L('cube', 1)], [8205, 10765, 0.5, L('mushroom', 5)], [7900, 10780, -1.1, L('ghost', 3)], [8310, 10720, 0.3, L('toast', 2)], [7820, 10710, -0.8, L('star', 4)], [8400, 10770, 1, L('onigiri', 7)]] as [number, number, number, Look][]).map(([x, y, a, look], i) => ({ x, y, a: P / 2 + a + Math.sin(t * 0.8 + i * 2) * 0.45, look, mood: i % 2 ? 'calm' : 'scared' })) }) },
-  { id: 'bugs', x: 6900, y: 3500, up: 50, tilt: 14, dist: 800, text: 'wide', time: 1, down: 0.22, phone: { x: -55, dist: 2.6 }, fog: [1300, 4200], cast: (t) => ({
+  { id: 'bugs', x: 6900, y: 3500, up: 50, tilt: 14, dist: 800, text: 'wide', time: 1, down: 0.29, phone: { x: -55, dist: 2.6 }, fog: [1300, 4200], cast: (t, above) => ({
     bugs: [{ type: 'leak', id: 4, x: 6540, y: 3600, a: 1.1, speed: 60, phase: t * 4 }, { type: 'leak', id: 5, x: 6605, y: 3650, a: 1.4, speed: 60, phase: t * 4 + 1 }, { type: 'leak', id: 6, x: 6475, y: 3655, a: 1, speed: 60, phase: t * 4 + 2 },
-      { type: 'daemon', id: 7, x: 6710, y: 3660, a: 1.2, speed: 90, phase: t * 4 }, { type: 'daemon', id: 8, x: 6800, y: 3710, a: 1.45, speed: 90, phase: t * 4 + 2 },
+      { type: 'daemon', id: 7, x: 6720, y: 3630, a: 1.2, speed: 90, phase: t * 4 }, { type: 'daemon', id: 8, x: 6815, y: 3665, a: 1.45, speed: 90, phase: t * 4 + 2 },
       { type: 'firewall', id: 9, x: 7000, y: 3500, a: P / 2 + Math.sin(t * 0.6) * 0.15, phase: t * 1.4, speed: 30, windup: saw(t, 6) > 0.85 ? 0.9 - (saw(t, 6) - 0.85) * 6 : 0 },
+      { type: 'monolith', id: 15, ...(above ? { x: 6190, y: 2330 } : { x: 6790, y: 3330 }), a: P / 2 + Math.sin(t * 0.4) * 0.12, phase: t * 0.8, speed: 20 },
       { type: 'goose', id: 10, x: 7180 + tri(t, 10) * 50, y: 3610, a: 1.9, speed: 70, phase: t * 6 }] }) },
   { id: 'tokens', x: 5000, y: 3560, up: 30, tilt: 15, dist: 520, text: 'right', time: 1.05, cast: (t) => ({
     bits: [{ x: 4940, y: 3560, a: 0.6 + Math.sin(t * 0.7) * 0.2, look: HERO }], loot: [...pile(5020, 3590, 60, 16, 40)] }) },

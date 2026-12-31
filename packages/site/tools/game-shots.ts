@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 const LOOK = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };
 const COLLECTION = ['shotgun:stock', 'shotgun:mint', 'shotgun:glitch', 'rifle:stock', 'raygun:stock', 'raygun:firewall'];
 
-/** On a narrower screen the buttons of the corner cover the last consumable. The pictures are drawn smaller. */
+/** The window is wide enough for the bar to be in the middle. The pictures are drawn smaller. */
 async function shoot(language: 'en' | 'es') {
   const dir = mkdtempSync(join(tmpdir(), 'bitlets-guide-')), server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir }, join(here, '../../client/dist'))), base = `http://localhost:${server.port}`;
   const page = await browser.newPage({ viewport: { width: 1440, height: 855 }, locale: language }), errors: string[] = [];

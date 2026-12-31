@@ -105,6 +105,8 @@ canvas.gun { display: block; width: 100%; height: 88px; }
 .side, .exits { transition: opacity 0.15s; } .clear { opacity: 0.34; } .hud .through button { pointer-events: none; }
 .shop { position: absolute; right: max(3vw, 12px); top: 50%; transform: translateY(-50%); width: min(326px, calc(100% - 24px)); } .shop .face { display: grid; gap: 7px; padding: 20px 18px; max-height: calc(100dvh - 110px); overflow-y: auto; } .shop h2 { font-size: 26px; margin-bottom: 3px; }
 .shop p { margin: 0 0 3px; font-size: 14px; line-height: 1.35; } .shop .tabs { margin-bottom: 3px; } .exits .coming { background: #cfe5ff; } .slot.exit .icon { width: 25px; height: 25px; margin-top: 3px; } .slot.exit b { font-size: 11px; }
+/* The bar is in the middle while they fit next to it, and gives way as the window gets narrower. */
+@media (min-width: 1181px) and (min-height: 481px) { .bar { left: 10px; right: 10px; transform: none; width: auto; max-width: none; } .bar::before, .bar::after { content: ''; flex: 1 1 0; } .bar::after { min-width: 240px; } .bar > * { flex: none; } }
 /* With no room next to the bar they go under the tokens, away from one's own bit. */
 @media (max-width: 1180px), (max-height: 480px) { .exits { left: 12px; right: auto; top: 70px; bottom: auto; } .goal { left: 14px; top: 130px; max-width: calc(100% - 28px); font-size: 15px; } .use { order: 1; justify-self: start; } }
 /* On a phone lying on its side the list would not fit. */
