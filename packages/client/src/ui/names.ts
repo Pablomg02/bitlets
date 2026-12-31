@@ -6,14 +6,14 @@ const INK = PALETTE.ink, SOFT = '#cdbcff';
 
 /**
  * Writes a name with its middle at `x`, and returns how wide it is. The styles never change the name itself: what they add cannot be part of one, because names only have letters, numbers, dashes and
- * underscores. Nor do they use the colours that tell friends from rivals.
+ * underscores. Nor do they use the colour of the team, which is the `fill` that the name itself gets.
  */
-export function writeName(c: CanvasRenderingContext2D, name: string, style: ExtraId<'tag'> | undefined, x: number, y: number, size = 14): number {
-  const parts: [string, string][] = style === 'exe' ? [[name, '#fff'], ['.exe', SOFT]] : style === 'html' ? [['<', SOFT], [name, '#fff'], ['/>', SOFT]] : [[name, '#fff']], k = size / 14;
+export function writeName(c: CanvasRenderingContext2D, name: string, style: ExtraId<'tag'> | undefined, x: number, y: number, size = 14, fill = '#fff'): number {
+  const parts: [string, string][] = style === 'exe' ? [[name, fill], ['.exe', SOFT]] : style === 'html' ? [['<', SOFT], [name, fill], ['/>', SOFT]] : [[name, fill]], k = size / 14;
   c.font = `800 ${size}px ${NAME_FONT}`; c.textAlign = 'left'; c.lineJoin = 'round'; c.lineWidth = 4 * k; c.strokeStyle = INK;
   const wide = parts.map(([s]) => c.measureText(s).width), text = wide.reduce((a, b) => a + b, 0), badge = style === 'verified' ? 17 * k : 0, left = x - (text + badge) / 2; let at = left;
   // The edge of all of it first, so that no letter bites the one before.
-  parts.forEach(([s], i) => { c.strokeText(s, at, y); at += wide[i]!; }); at = left; parts.forEach(([s, fill], i) => { c.fillStyle = fill; c.fillText(s, at, y); at += wide[i]!; });
+  parts.forEach(([s], i) => { c.strokeText(s, at, y); at += wide[i]!; }); at = left; parts.forEach(([s, color], i) => { c.fillStyle = color; c.fillText(s, at, y); at += wide[i]!; });
   if (style === 'typo') {
     const wave = () => { c.beginPath(); for (let i = 0, n = Math.max(3, Math.round(text / (4 * k))); i <= n; i++) c.lineTo(left + (text * i) / n, y + 8.2 * k + (i % 2 ? 1.5 : -1.5) * k); c.stroke(); };
     wave(); c.lineWidth = 1.7 * k; c.strokeStyle = '#ff8f7a'; wave();

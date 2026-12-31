@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
-  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
+  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type NoticeCode, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -18,6 +18,8 @@ const LUMP = TICK_RATE / 4;
 const SPECTATE_SECONDS = 90;
 /** Bytes waiting to leave a connection from which it is not keeping up. About five seconds of snapshots. */
 const MAX_BACKLOG = 8 * 1024;
+/** What a browser closes with when it leaves the page. */
+const GOING_AWAY = 1001;
 /** Looking the same way, without moving or firing. */
 const still = ([, , a]: InputTick): InputTick => [0, 0, a, 0];
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
@@ -29,6 +31,8 @@ export interface Player {
   ws: WebSocket | null; bit: Bit; account: number | null; address: string;
   /** The session it plays with, also while the connection is down: closing the session ends the match. */
   session: string | null;
+  /** The invitation it came with. */
+  friends: string | null;
   queue: InputTick[]; seq: number; ack: number; last: InputTick;
   /** The tick in which the last input arrived, and until which one nothing it says counts. */
   heard: number; deaf: number;
@@ -62,6 +66,8 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 export interface RoomHost {
   /** Saves a finished life, and what goes to the inventory when it was uploaded, and returns what to tell the player. */
   finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary' | 'lent'>;
+  /** Somebody who came with an invitation is no longer in the match. */
+  left?(player: Player): void;
 }
 
 export class Room {
@@ -98,17 +104,20 @@ export class Room {
     this.sim.fillWithBots(size, true);
   }
 
-  get full() { return this.players.size >= this.size; }
+  /** How many people fit besides the ones there are. */
+  get places() { return this.size - this.players.size; }
   private playerOf(b: Bit) { if (b.bot) return null; for (const p of this.players) if (p.bit === b) return p; return null; }
+  /** Tells the friends of a player what has happened to them. */
+  private tell(p: Player, code: NoticeCode) { if (p.bit.crew) for (const o of this.players) if (o !== p && o.bit.crew === p.bit.crew) this.send(o, { t: 'notice', code, p: { name: p.bit.name } }); }
   send(p: Player, m: ServerMessage) { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(m)); }
 
   /* ---------- Players ---------- */
-  join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
+  join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: SpawnOptions): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, discovered: [] };
     this.players.add(p);
-    this.welcome(p, this.took(p, spawn)); this.discover(p);
+    this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;
   }
 
@@ -123,18 +132,21 @@ export class Room {
   }
   /** What its account has less of now. In a private match it is a copy. */
   private took(p: Player, { supplies }: SpawnOptions) { return p.account !== null && !this.isPrivate && supplies && hasSupplies(supplies) ? { took: supplies } : {}; }
-  private welcome(p: Player, took: { took?: Supplies } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...took }); }
+  private welcome(p: Player, took: { took?: Supplies } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
 
   /** A dropped connection leaves the bit standing, and vulnerable, for a while. If its life has ended, it only waits for whoever may not know. */
   detach(p: Player, ws: WebSocket, code: number) {
     if (p.ws !== ws) return;
     p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = still(p.last);
     if (p.bit.gone && code !== COMING_BACK && code !== 1006) this.drop(p);
+    // A guest who has closed the page cannot return to that bit. If they open the link again, their place in the team has to be free.
+    else if (code === GOING_AWAY && p.account === null) this.part(p);
   }
+  private part(p: Player) { if (p.friends) { this.host.left?.(p); p.friends = null; } }
 
   private drop(p: Player) {
-    this.sim.forfeit(p.bit);
-    this.players.delete(p); this.sim.remove(p.bit); this.sim.fillWithBots(this.size);
+    this.sim.forfeit(p.bit); this.tell(p, 'friend_left');
+    this.players.delete(p); this.part(p); this.sim.remove(p.bit); this.sim.fillWithBots(this.size);
     if (!this.players.size) this.emptySince = Date.now();
   }
 
@@ -177,7 +189,7 @@ export class Room {
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
     p.endedAt = null; p.end = null; p.unseen = false; p.discovered = []; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
     // The one of the life before may have a haul waiting under it.
-    p.before = p.resume; p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) });
+    p.before = p.resume; p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) }); this.tell(p, 'friend_in');
   }
 
   /** Everybody hears the new name with the next snapshot, as if they had just met. */
@@ -196,6 +208,8 @@ export class Room {
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
     if (p.ws) this.send(p, p.end); else p.unseen = true;
+    if (cut) return;
+    if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
   }
 
   /* ---------- Time ---------- */

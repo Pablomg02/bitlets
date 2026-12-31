@@ -1,7 +1,7 @@
 import type { Language } from '../i18n/index.ts';
 import type { AbilityId, ArmorId, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 /** The guide of the game in a language. The website has English at its root and the others in folders. */
@@ -99,4 +99,8 @@ export const api = {
   /** `as` is the name of the account that it goes with, if any. When that is no longer who is signed in, it is not sent. */
   suggest: (text: string, as?: string) => call<object>('POST', '/api/suggestions', { text, as }),
   createRoom: (bots: BotChoice) => call<{ code: string }>('POST', '/api/rooms', { bots }),
+  /** An invitation to play in the same team. */
+  invite: () => call<{ code: string }>('POST', '/api/friends', {}),
+  /** Who is playing with it right now. */
+  friends: (code: string) => call<{ names: string[] }>('POST', '/api/friends/look', { code }),
 };

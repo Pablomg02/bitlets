@@ -71,6 +71,8 @@ export interface Bit extends Gunner {
   vest: boolean;
   armor: Worn | null;
   boss: Bit | null; traitor: boolean; strayed: number;
+  /** The friends it came with, as a number that they share, or 0. They are a team without a boss or vests, and it lasts from one life to the next. */
+  crew: number;
   /** Seconds since this ally was warned for shooting its boss, or -1. */
   warned: number;
   /** Somebody is waiting for this player to join their team. */

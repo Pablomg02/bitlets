@@ -2,7 +2,7 @@
  * Buying, from a machine or from anywhere. What is ordered from anywhere takes a while and any hit cancels it, so it is for getting ready and never for being
  * saved in the middle of a fight. It is paid when it arrives: until then there is nothing to give back.
  */
-import { ARMOR, CHARGE, MAX_PATCHES, PATCHES, PORTABLE, SHELVES, SHOP, type AmmoId, type ArmorId, type ItemId, type PatchId } from '../content.ts';
+import { ARMOR, CHARGE, FRIENDS, MAX_PATCHES, PATCHES, PORTABLE, SHELVES, SHOP, type AmmoId, type ArmorId, type ItemId, type PatchId } from '../content.ts';
 import { MAX_TEAM, costOf } from '../economy.ts';
 import { foundOf, supply, type Held } from '../gun.ts';
 import type { NoticeCode } from '../protocol.ts';
@@ -19,13 +19,16 @@ const sells = (list: readonly ItemId[], item: ItemId) => list.includes(item);
 const onShelves = (item: ItemId) => Object.values(SHELVES).some((shelf) => sells(shelf, item));
 export const costFor = (sim: Sim, b: Bit, item: ItemId, place: keyof typeof SHOP.cost = 'machine', bullets = classFor(b)) => costOf(item, place, sim.allies(b).length + b.bombs, bullets);
 
+/** Allies that still fit in its team. The places of the friends of an invitation are always taken, whether they have come or not. */
+export const teamLeft = (sim: Sim, b: Bit) => Math.max(0, MAX_TEAM - (b.crew ? FRIENDS.most : 1) - sim.allies(b).length);
+
 /** Why it cannot have it, if there is a reason. */
 function refusal(sim: Sim, b: Bit, item: ItemId, cost: number, bullets: AmmoId | null): NoticeCode | null {
   if (b.tokens < cost) return 'not_enough';
   if (item in PATCHES) return b.patches.length >= MAX_PATCHES ? 'patches_full' : null;
   if (item in ARMOR) return outranks(b.armor, item as ArmorId) ? 'armor_worn' : null;
   if (item === 'charge') return !b.armor ? 'armor_none' : b.armor.points >= ARMOR[b.armor.id].points ? 'armor_full' : null;
-  if (item === 'bomb') return b.boss || sim.allies(b).length + b.bombs >= MAX_TEAM - 1 ? 'team_full' : null;
+  if (item === 'bomb') return b.boss || b.bombs >= teamLeft(sim, b) ? 'team_full' : null;
   if (item === 'ammo') return hasRoom(b, bullets!) ? null : 'bullets_full';
   // Buying the one that was lent is the way to keep it.
   const found = foundOf(b); return found?.id === item && !found.given ? 'already_yours' : null;
