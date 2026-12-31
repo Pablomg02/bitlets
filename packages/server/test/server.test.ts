@@ -143,6 +143,25 @@ test('a dropped connection keeps the bit, and leaving loses what it carried', as
   back.send({ t: 'leave' }); await back.closed; assert.equal(bit.gone, true);
 });
 
+test('a silent connection gives its bit up only to whoever has the token, and what it had on the way does not count', async () => {
+  const input = (s: number, x: number): ClientMessage => ({ t: 'in', s, q: [[x, 0, 0, 0], [x, 0, 0, 0]] }), old = new Client(), w = await old.join(), { p, bit } = calm(w);
+  const other = new Client(), o = await other.join({ resume: `${w.resume.slice(0, -1)}${w.resume.endsWith('A') ? 'B' : 'A'}` }); assert.notEqual(o.id, w.id); assert.equal(old.ws.readyState, WebSocket.OPEN); other.ws.close();
+  const back = new Client(), b = await back.join({ resume: w.resume }); assert.equal(b.id, w.id); assert.notEqual(b.resume, w.resume); assert.equal((await old.wait('error')).code, 'elsewhere');
+  const x = bit.x; for (let s = 2; s < 40; s += 2) old.ws.send(JSON.stringify(input(s, 100))); old.ws.send('{"t":"leave"}'); await old.closed; assert.deepEqual([bit.x, bit.gone, p.seq], [x, false, 0]);
+  // The answer may have got lost: until the page speaks with the new token, the one it came with is still good.
+  back.ws.terminate(); await back.closed; const third = new Client(), c = await third.join({ resume: w.resume }); assert.equal(c.id, w.id);
+  third.send(input(2, 0)); while (!p.seq) await new Promise((ok) => setTimeout(ok, 5));
+  for (const used of [w.resume, b.resume]) { const late = new Client(); assert.notEqual((await late.join({ resume: used })).id, w.id, 'and then it is not'); late.ws.close(); }
+  assert.equal(third.ws.readyState, WebSocket.OPEN); third.ws.close();
+});
+
+test('without inputs for a second the bit stands still, and the lump that comes afterwards is thrown away', async () => {
+  const c = new Client(), w = await c.join(), { p, bit } = calm(w), walk = (s: number, x = 100) => c.send({ t: 'in', s, q: [[x, 0, 0, 0], [x, 0, 0, 0]] }), wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  walk(2); await wait(1300); const x = bit.x; assert.ok(x > 2850); await wait(200); assert.ok(Math.abs(bit.x - x) < 1);
+  for (let s = 4; s <= 80; s += 2) walk(s); c.send({ t: 'upload' }); await wait(150); assert.deepEqual([Math.abs(bit.x - x) < 1, p.ack, !!bit.upload], [true, 80, false]);
+  await wait(200); walk(82, -100); await wait(150); assert.ok(bit.x < x, 'what comes next counts'); c.ws.close();
+});
+
 test('playing from a second tab takes over the same bit', async () => {
   const a = await signUp(), one = new Client(a.cookie), w = await one.join(), two = new Client(a.cookie);
   assert.equal((await two.join()).id, w.id); assert.equal((await one.wait('error')).code, 'elsewhere');

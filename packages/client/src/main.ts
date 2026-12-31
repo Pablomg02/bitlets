@@ -77,7 +77,7 @@ function start() {
     connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
-      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
+      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'playing' && match) hud.say('', 0); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
     });
   }
   function heard(e: Parameters<Match['onFx']>[0]) {
@@ -129,7 +129,7 @@ function start() {
     if (match) {
       debt = Math.min(debt + dt, step * 8);
       for (; debt >= step; debt -= step) {
-        const bit = match.scene.bits.find((b) => b.me), free = dialog.open;
+        const bit = match.scene.bits.find((b) => b.me), free = dialog.open || connection?.cut;
         const c = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
         if (out) connection?.send(out);
       }

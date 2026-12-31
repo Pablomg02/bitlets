@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import {
-  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, armorSale, clamp, foundOf, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
+  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, armorSale, clamp, foundOf, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending, Won } from '../storage/accounts.ts';
@@ -11,9 +11,15 @@ const TICKS_PER_SNAPSHOT = TICK_RATE / SNAPSHOT_RATE;
 /** Inputs waiting to be applied. More than this means a stalled or cheating client: the oldest are skipped. */
 const MAX_QUEUE = 12;
 const SPARE_INPUTS = 1;
+/** Ticks without inputs after which there is a cut, or a hidden tab: the bit stands still instead of repeating the last one. */
+const SILENT = TICK_RATE;
+/** Ticks after a cut in which what arrives was pressed before it. It comes all together, and it is thrown away. */
+const LUMP = TICK_RATE / 4;
 const SPECTATE_SECONDS = 90;
 /** Bytes waiting to leave a connection from which it is not keeping up. About five seconds of snapshots. */
 const MAX_BACKLOG = 8 * 1024;
+/** Looking the same way, without moving or firing. */
+const still = ([, , a]: InputTick): InputTick => [0, 0, a, 0];
 /** Used when no input has arrived: keep walking and firing, but do not press an ability twice. */
 const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRESS.fire];
 
@@ -22,11 +28,13 @@ export interface Player {
   /** The session it plays with, also while the connection is down: closing the session ends the match. */
   session: string | null;
   queue: InputTick[]; seq: number; ack: number; last: InputTick;
+  /** The tick in which the last input arrived, and until which one nothing it says counts. */
+  heard: number; deaf: number;
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
-  known: Set<number>; writer: SnapshotWriter; resume: string; awaySince: number | null; endedAt: number | null;
-  /** The end of a life that nobody was connected to see. */
-  unseen: Extract<ServerMessage, { t: 'end' }> | null;
+  known: Set<number>; writer: SnapshotWriter; resume: string; /** The token it came back with, until it shows that it has the new one: the message with it may get lost in another cut. */ before: string | null; awaySince: number | null; endedAt: number | null;
+  /** The end of its life, until it starts another one, and whether nobody was connected to see it. */
+  end: Extract<ServerMessage, { t: 'end' }> | null; unseen: boolean;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
@@ -93,27 +101,30 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string> }, spawn: SpawnOptions): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), awaySince: null, endedAt: null, unseen: null, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, discovered: [] };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p);
     return p;
   }
 
-  /** Puts a returning player back in the same bit. */
-  attach(p: Player, ws: WebSocket) {
+  /**
+   * Puts a returning player back in the same bit. The caller has checked that it is theirs. The connection from before may still look open, if it went silent: it no longer
+   * counts, and neither does what it had on the way.
+   */
+  attach(p: Player, ws: WebSocket, token: string | null) {
     if (p.ws && p.ws !== ws) { this.send(p, { t: 'error', code: 'elsewhere' }); p.ws.close(4001); }
-    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken() });
+    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, last: still(p.last), heard: this.ticks, deaf: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: token });
     this.welcome(p);
   }
   /** What its account has less of now. In a private match it is a copy. */
   private took(p: Player, { supplies }: SpawnOptions) { return p.account !== null && !this.isPrivate && supplies && hasSupplies(supplies) ? { took: supplies } : {}; }
   private welcome(p: Player, took: { took?: Supplies } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...took }); }
 
-  /** A dropped connection leaves the bit standing, and vulnerable, for a while. */
-  detach(p: Player, ws: WebSocket) {
+  /** A dropped connection leaves the bit standing, and vulnerable, for a while. If its life has ended, it only waits for whoever may not know. */
+  detach(p: Player, ws: WebSocket, code: number) {
     if (p.ws !== ws) return;
-    p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = [0, 0, p.last[2], 0];
-    if (p.bit.gone) this.drop(p);
+    p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = still(p.last);
+    if (p.bit.gone && code !== COMING_BACK && code !== 1006) this.drop(p);
   }
 
   private drop(p: Player) {
@@ -132,11 +143,12 @@ export class Room {
 
   receive(p: Player, m: ClientMessage) {
     const { sim } = this, b = p.bit;
+    if (m.t !== 'leave' && m.t !== 'ping' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
     switch (m.t) {
       case 'in': {
         if (!Array.isArray(m.q) || m.q.length > MAX_QUEUE || !Number.isSafeInteger(m.s) || m.s <= p.seq) return;
         const ok = m.q.every((i) => Array.isArray(i) && i.length === 4 && i.every(Number.isFinite)); if (!ok) return;
-        p.seq = m.s; p.queue.push(...m.q);
+        p.seq = m.s; p.heard = this.ticks; p.before = null; p.queue.push(...m.q);
         if (p.queue.length > MAX_QUEUE) p.queue.splice(0, p.queue.length - MAX_QUEUE);
         return;
       }
@@ -150,14 +162,17 @@ export class Room {
     }
   }
 
+  /** What was pressed before a cut and arrives after it. Whoever has never sent an input has not been cut. */
+  private isLate(p: Player) { if (p.seq && this.ticks - p.heard > SILENT) p.deaf = this.ticks + LUMP; return this.ticks < p.deaf; }
+
   /** Back on the island after being deleted. The caller has checked the weapon, the abilities and the tokens. */
   again(p: Player, spawn: SpawnOptions) {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
-    p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
+    p.endedAt = null; p.end = null; p.unseen = false; p.discovered = []; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
     // The one of the life before may have a haul waiting under it.
-    p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) });
+    p.before = p.resume; p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) });
   }
 
   /** Everybody hears the new name with the next snapshot, as if they had just met. */
@@ -174,13 +189,14 @@ export class Room {
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by'], cut = false) {
     p.endedAt = Date.now();
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
-    const end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...saved };
-    if (p.ws) this.send(p, end); else p.unseen = end;
+    p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...saved };
+    if (p.ws) this.send(p, p.end); else p.unseen = true;
   }
 
   /* ---------- Time ---------- */
   tick() {
     for (const p of this.players) {
+      if (!p.queue.length && this.ticks - p.heard > SILENT) p.last = still(p.last);
       const b = p.bit, i = p.queue.shift() ?? repeat(p.last);
       p.slack = Math.min(p.slack, p.queue.length);
       // After a hiccup the inputs arrive in a lump and would stay late for ever: skip the ones that are never needed.

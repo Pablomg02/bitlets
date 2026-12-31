@@ -171,18 +171,18 @@ export class Rooms implements RoomHost {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
       // The account may have been deleted since the connection was opened.
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
-      const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && p.resume === m.resume) : null;
+      const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && (p.resume === m.resume || p.before === m.resume)) : null;
       // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
       const kept = account === null ? this.accounts.claims.find(m.resume) : null;
       const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}), ...(kept.ability ? { ability: { id: kept.ability, sold: 0 } } : {}), ...report(kept.armor, 0, kept.supplies) };
       if (back) {
         // Until a new life starts, what it has chosen is still to be used.
-        chosen = m; waits = true; seat = back; back.player.session = session?.id ?? null; back.room.attach(back.player, ws);
-        const { bit, unseen } = back.player; if (!bit.gone) { waits = false; return; }
+        chosen = m; waits = true; seat = back; back.player.session = session?.id ?? null; const returns = typeof m.resume === 'string'; back.room.attach(back.player, ws, account === null ? m.resume! : null);
+        const { bit } = back.player; if (!bit.gone) { waits = false; return; }
         // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
-        // last case start a new one here.
-        const end = unseen ?? haul;
-        if (end) { back.room.send(back.player, end); back.player.unseen = null; } else restart(back, m, m);
+        // last case start a new one here: a page that returns has not seen the end, because after seeing it there is nothing to return to.
+        const end = back.player.unseen || returns ? back.player.end : null;
+        if (end) { back.room.send(back.player, end); back.player.unseen = false; } else restart(back, m, m);
         return;
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
@@ -212,11 +212,11 @@ export class Rooms implements RoomHost {
       // A message nobody foresaw must only cost its sender the connection.
       try { receive(m as ClientMessage); } catch (e) { console.error('Connection closed by a message:', e); refuse('kicked'); }
     });
-    ws.on('close', () => {
+    ws.on('close', (closed) => {
       clearTimeout(deadline);
       const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
       cuts?.delete(cut); if (session && !cuts?.size) this.cuts.delete(session.id);
-      if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws);
+      if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws, closed);
     });
   }
 

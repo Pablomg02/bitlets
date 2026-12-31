@@ -29,6 +29,10 @@ browser ──HTTP──> /            static client
 - Other entities are drawn slightly in the past (70 to 250 ms, depending on how steady the connection is) and interpolated. Bullets
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
+- A network that fails often closes nothing: the connection just goes silent. After 1.5 seconds without snapshots the client says so and sends nothing else, and after 3 it opens another
+  connection and returns with its token, even if the server still thinks that the old one is alive. From then on the old one has no say. The token from before works until the first input shows
+  that the client has the new one, because the answer may get lost too.
+- After a second without inputs the server leaves the bit still. What arrives right after such a gap was pressed before it, so it is thrown away. The end of a life is told again to whoever returns.
 
 ## Bots
 
