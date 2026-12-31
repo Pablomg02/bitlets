@@ -9,7 +9,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -61,7 +61,7 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
-export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096 } as const;
+export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192 } as const;
 
 /** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index */
 export type BugRow = [number, number, number, number, number, number, number, number, number, number, number];
@@ -78,6 +78,8 @@ export type SmokeRow = [number, number, number, number];
 export type FxEvent =
   | { k: 'shot'; x: number; y: number; a: number; w: WeaponId; o: number }
   | { k: 'beam' | 'hook'; x: number; y: number; x2: number; y2: number; o: number }
+  /** A moment of a ray that does not stop. `r` is how hot it is, from 0 to 10. */
+  | { k: 'ray'; x: number; y: number; x2: number; y2: number; r: number; o: number }
   | { k: 'slash' | 'flash'; x: number; y: number; a: number; o: number }
   | { k: 'spark' | 'guard' | 'puff'; x: number; y: number }
   | { k: 'boom'; x: number; y: number; r: number; c?: string }
@@ -86,7 +88,7 @@ export type FxEvent =
   | { k: 'meteor'; x: number; y: number; r: number }
   /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
   | { k: 'frost'; x: number; y: number; x2: number; y2: number; r: number; o: number }
-  | { k: 'ghost' | 'reload'; x: number; y: number; o: number }
+  | { k: 'ghost' | 'reload' | 'freeze'; x: number; y: number; o: number }
   /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. With `armor`, the armour took it all. */
   | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number; armor?: 1 };
 
@@ -97,7 +99,7 @@ export interface Self {
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
   /** What it has ordered, and seconds until it arrives. */
   order: { item: ItemId; left: number } | null;
-  overclock: number; encrypt: number; shield: number; cloak: number; frost: number;
+  overclock: number; encrypt: number; shield: number; cloak: number; frost: number; /** On the spot. */ frozen: number;
   /** Seconds left of the current dash and its direction. */
   dash: [number, number, number] | null;
   /** Allies in the team, needed to work out the price of the next bomb vest. */
@@ -125,7 +127,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;

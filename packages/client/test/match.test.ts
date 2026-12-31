@@ -158,3 +158,19 @@ test('smoke lets us see whoever shoots from inside, and their ally when only the
   const driver = sim.spawn({ name: 'driver' }), v = sim.vehicles.find((q) => q.kind === 'moto')!; Object.assign(driver, { x: 3000, y: 5060, cloak: 9 }); Object.assign(v, { x: 3000, y: 5060, a: 0 }); other.boss = driver; other.patches = []; sim.mount(driver, v); sim.mount(other, v); sim.smokes = [];
   for (let i = 0; i < 40; i++) frame(still); const drawn = match.scene.bits.find((b) => b.id === other.id)!; assert.ok(drawn && drawn.ride === null && Math.hypot(drawn.x - other.x, drawn.y - other.y) < 5); assert.ok(!match.scene.vehicles.some((q) => q.id === v.id)); assert.ok(!match.scene.bits.some((b) => b.id === driver.id));
 });
+
+for (const [name, latency, jitter] of [['a fast', 1, 0], ['a slow', 6, 0], ['an unstable', 5, 6]] as const) test(`being frozen stops us without jerks on ${name} connection`, () => {
+  const { bit, frame } = connect(latency, jitter); for (let i = 0; i < 60; i++) frame({ ...still, mx: 1 });
+  bit.frozen = 1; bit.immune = 6; let before = frame({ ...still, mx: 1 })!, worst = 0, rest = 0; let { x, y } = before;
+  for (let i = 0; i < 150; i++) { before = frame({ ...still, mx: 1, press: i === 30 ? PRESS.first : 0 })!; const step = Math.hypot(before.x - x, before.y - y); worst = Math.max(worst, step); if (i > 28 && i < 40) rest = Math.max(rest, step); ({ x, y } = before); }
+  assert.ok(worst < 13, `${worst.toFixed(1)} in a frame: a dash would be 19`); assert.ok(rest < 0.6, `it stands still: ${rest.toFixed(2)}`); assert.ok(bit.vx > 100, 'and then goes on');
+});
+
+test('a ray is in sight all the time that it burns, ends at who it is on, and is never of who does not shoot', () => {
+  for (const mine of [true, false]) {
+    const { frame, match, bit, other } = connect(3), who = mine ? bit : other; who.weapon = who.found = { id: 'laser', skin: 'stock' }; other.a = Math.PI; other.shield = bit.shield = 0; for (let i = 0; i < 40; i++) frame(still);
+    assert.ok(match.scene.bits.every((b) => !b.ray)); let gaps = 0, hot = 0;
+    for (let i = 0; i < 90; i++) { bit.hp = other.hp = 100; if (!mine) other.firing = true; frame({ ...still, fire: mine }); const ray = match.scene.bits.find((b) => b.id === who.id)!.ray; if (i > 25) { if (!ray) gaps++; else { hot = Math.max(hot, ray.heat); assert.ok(ray.length > 140 && ray.length < 200, `${ray.length}`); } } }
+    assert.equal(gaps, 0); assert.ok(hot > 0.5, `${hot}`); other.firing = false; for (let i = 0; i < 40; i++) frame(still); assert.ok(match.scene.bits.every((b) => !b.ray));
+  }
+});

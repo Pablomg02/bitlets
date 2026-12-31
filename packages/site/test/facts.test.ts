@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUGS, METRE, PLACES, START_MAGAZINES, Sim, WEAPONS, WEAPON_IDS, getWorld, magazineOf, rateOf, secondsFor, suppliesOf, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
+import { BUGS, METRE, PLACES, START_MAGAZINES, Sim, WEAPONS, WEAPON_IDS, cellOf, getWorld, magazineOf, rateOf, secondsFor, suppliesOf, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
 import { FACTS } from '../src/facts.ts';
 
 /** The guide states rules that `@bitlets/shared` does not export. Each of these plays the rule, so the texts cannot fall behind. */
@@ -78,14 +78,14 @@ test('water, roads, batteries and running people over', () => {
 test('bugs and places the texts talk about', () => {
   assert.ok(BUGS.goose.speed > walkSpeed('knife', false) && BUGS.goose.speed < walkSpeed('pistol', true), 'the Goose outruns a knife but not an overclock');
   assert.equal(BUGS.daemon.speed, walkSpeed('pistol', false), 'daemons run as fast as you do with a pistol');
-  for (const id of WEAPON_IDS) assert.equal(walkSpeed(id, true) > BUGS.goose.speed, !['rifle', 'burst', 'raygun', 'sniper'].includes(id), `running from the Goose with an overclock and the ${id}`);
-  assert.deepEqual(WEAPON_IDS.filter((id) => suppliesOf(id) !== magazineOf(id) * START_MAGAZINES), ['double', 'burst'], 'the two that come with more than so many magazines'); for (const id of ['double', 'burst'] as const) assert.ok(suppliesOf(id) > magazineOf(id) * START_MAGAZINES, id); assert.ok(secondsFor('smg', WEAPONS.smg.magazine) < 2, 'it is empty in under two seconds');
+  for (const id of WEAPON_IDS) assert.equal(walkSpeed(id, true) > BUGS.goose.speed, !['rifle', 'burst', 'raygun', 'sniper', 'freezer', 'laser'].includes(id), `running from the Goose with an overclock and the ${id}`);
+  assert.deepEqual(WEAPON_IDS.filter((id) => suppliesOf(id) * cellOf(id) !== magazineOf(id) * START_MAGAZINES), ['double', 'burst'], 'the two that come with more than so many magazines'); for (const id of ['double', 'burst'] as const) assert.ok(suppliesOf(id) > magazineOf(id) * START_MAGAZINES, id); assert.ok(secondsFor('smg', WEAPONS.smg.magazine) < 2, 'it is empty in under two seconds');
   const sim = new Sim({ seed: 1, bugs: false }), day = sim.day; run(sim, 4); about((4 / (sim.day - day)), FACTS.daySeconds, 1, 'length of a day');
   for (const [zone, x, y] of PLACES) assert.equal(zoneAt(x, y), zone, `${zone} is not where the map says`);
   const w = getWorld(), stops = (x: number, y: number) => w.insideWall(x, y);
   const house = w.houses[0]!, tree = w.trees[0]!, car = w.cars[0]!, crate = w.crates[0]!;
   assert.deepEqual({ house: stops(house.x + 20, house.y + 20), tree: stops(tree.x, tree.y), car: stops(car.x, car.y), crate: stops(crate[0] + crate[2] / 2, crate[1] + crate[2] / 2) }, { house: true, tree: false, car: true, crate: true });
-  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 10);
+  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 12);
 });
 
 /** A bug of a kind, awake and alone, at a distance from the player. */

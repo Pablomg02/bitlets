@@ -113,7 +113,7 @@ never by more than 30% in one absence. It keeps old fortunes from piling up with
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
 | Protected | Weekly and monthly challenges | Kept for 7 days, and nobody can steal it; then it becomes normal |
 | Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
-| Special: sniper rifle, and others to come | Never sold: see "Where special weapons come from" | Lost |
+| Special: sniper rifle, freezer, laser, and others to come | Never sold: see "Where special weapons come from" | Lost |
 
 Better weapons weigh more and slow you down, half as much on your back as in your hands. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
@@ -146,6 +146,8 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 | Rifle | Rifle | 30 | 1.8 s | 120 |
 | | Burst rifle | 24 | 1.9 s | |
 | Energy | Raygun | 5 | 2.4 s | 15 |
+| | Freezer | 15, three from each bullet | 2.2 s | |
+| | Laser | 40, eight from each bullet | 2.6 s | |
 | Sniper | Sniper rifle | 4 | 2.6 s | 16 |
 | None | Knife, katana | They never run out | | |
 
@@ -207,15 +209,31 @@ Two hits from further away than anything else. It is the heaviest weapon and use
 With 8 of the 40 bots starting with it and 100 tokens, one deletes 3.4 times and is deleted 3.9 times every 10 minutes: the
 same as with nothing (3.4 and 3.8), and a raygun deletes more (4.4 and 4.4). It is a careful start, because people aim from afar better than bots. Watch it with them.
 
+### The freezer and the laser
+
+They change how one fights, not only how much it hurts. Both are ultra rare, use energy and are never sold.
+
+| Weapon | Worth | What it does | How to answer it |
+|---|---|---|---|
+| Freezer | 400 | Each hit slows down to half for 1.2 s. Five in a row freeze on the spot for 1 s. It hurts little more than the pistol | Get out of range, a shield, or a dash before the last hit |
+| Laser | 420 | A beam that does not stop and ends at the first one it touches. Its damage grows from 4 to 13, ten times a second, while it stays on the same one for 1.2 s | Get behind something: it starts again from the bottom |
+
+- **Frozen is never for long.** Whoever has just been frozen cannot be frozen again for 5 s, not even by several at once or with the hook. Hits more than 1.2 s apart do not add up.
+- **Frozen, one can still fight:** shoot, change weapon and use the shield, but not walk, dash, blink or ride. Whoever was riding falls off.
+- **A shield** stops the cold and cools the laser down. A team is spared by both. Bugs are slowed down, never frozen.
+- **The laser is easy to see** and says where it comes from, and gives away whoever shoots it from the cloak or from smoke.
+
 ### Where special weapons come from
 
-Machines sell the ordinary weapons. The sniper rifle, and the special ones that are not built yet, such as a laser or one that freezes, are never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
+Machines sell the ordinary weapons. The sniper rifle, the freezer and the laser are never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
 
 | Way | What it does |
 |---|---|
 | Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. Sniffers carry the sniper rifle; the strongest weapons will come with big bugs, which are not built yet |
 | Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
 | Deleting another bit | Makes no new ones: the weapon changes hands |
+
+Until there are big bugs that fight with them, The Goose drops a freezer and The Firewall a laser about one time out of three, besides what they always drop.
 
 - What a bug carries is in sight, so everyone can decide whether the fight is worth it.
 - Big bugs also give more of everything else, abilities included.
@@ -379,7 +397,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 | First of the week | Deletions, sometimes with a certain weapon | A skin of a basic weapon, for ever |
 | Second of the week | Hunting bugs, or a good haul | A shotgun with a skin (common) |
 | Third of the week | Riding, pacts, time, uploads | A rifle with a skin, or repair (rare) |
-| First of the month | A lot of deletions, or the big bugs | A raygun or a sniper rifle with a skin, or blades (ultra rare) |
+| First of the month | A lot of deletions, or the big bugs | A raygun, a sniper rifle, a freezer or a laser with a skin, or blades (ultra rare) |
 | Second of the month | A lot of anything else | A raygun of The Firewall or The Goose, meteors or a helper (legendary) |
 
 - The reward is shown before starting. Chance decides which challenge comes out, never what someone gets for doing it.

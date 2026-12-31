@@ -1,10 +1,10 @@
-import { ABILITIES, PRESS, TICK_RATE, backOf, blink, cutsBurst, DASH, dashDirection, drive, endBurst, getWorld, pull, shoots, slide, startReload, stepGun, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
+import { ABILITIES, PRESS, TICK_RATE, backOf, blink, cutsBurst, DASH, dashDirection, drive, endBurst, getWorld, pull, shoots, slide, startReload, stepGun, stuck, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
 
 const DT = 1 / TICK_RATE;
 /** Bigger corrections than this are shown at once: something moved us on purpose. */
 const SNAP = 160;
 
-interface Body { x: number; y: number; vx: number; vy: number; kx: number; ky: number; dash: [number, number, number] | null; overclock: number; frost: number; cooldowns: [number, number]; vehicle: Drivable | null; still: boolean; gun: Gunner; /** Uploading. */ busy: boolean }
+interface Body { x: number; y: number; vx: number; vy: number; kx: number; ky: number; dash: [number, number, number] | null; overclock: number; frost: number; frozen: number; cooldowns: [number, number]; vehicle: Drivable | null; still: boolean; gun: Gunner; /** Uploading. */ busy: boolean }
 
 /**
  * Moves the player's own bit without waiting for the server, with the server's own movement code. Every snapshot says which input it
@@ -38,7 +38,7 @@ export class Prediction {
     stepGun(gun, DT); this.move(b, q);
     return shoots(gun, !!(q[3] & PRESS.fire)) && !b.vehicle ? pull(gun, !b.busy) : null;
   }
-  private uses(b: Body, i: 0 | 1, press: number) { return !!(press & (i ? PRESS.second : PRESS.first)) && b.cooldowns[i] <= 0 && !b.vehicle && !b.still; }
+  private uses(b: Body, i: 0 | 1, press: number) { return !!(press & (i ? PRESS.second : PRESS.first)) && b.cooldowns[i] <= 0 && !b.vehicle && !b.still && !(b.frozen > 0 && stuck(this.self.abilities[i])); }
   private move(b: Body, [x, y, a, press]: InputTick) {
     const world = getWorld(), mx = x / 100, my = y / 100, angle = b.vehicle ? b.vehicle.a : a / 100;
     for (const i of [0, 1] as const) {
@@ -48,9 +48,9 @@ export class Prediction {
       if (id === 'blink') blink(world, b, angle);
     }
     for (const i of [0, 1] as const) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);
-    b.overclock -= DT; b.frost -= DT;
+    b.overclock -= DT; b.frost -= DT; b.frozen -= DT;
     if (b.still) return;
-    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT, b.frost); else walk(world, b, mx, my, walkSpeed(b.gun.weapon.id, b.overclock > 0, backOf(b.gun)?.id, this.self.armor?.id, b.frost), DT);
+    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT, b.frost); else walk(world, b, mx, my, b.frozen > 0 ? 0 : walkSpeed(b.gun.weapon.id, b.overclock > 0, backOf(b.gun)?.id, this.self.armor?.id, b.frost), DT);
   }
 
   correct(self: Self, ack: number, vehicle: Drivable | null, passenger: boolean) {
@@ -72,7 +72,7 @@ export class Prediction {
 }
 
 const bodyOf = (s: Self, vehicle: Drivable | null, passenger: boolean): Body => ({
-  x: s.x, y: s.y, vx: s.vx, vy: s.vy, kx: s.kx, ky: s.ky, dash: s.dash ? [...s.dash] : null, overclock: s.overclock, frost: s.frost, cooldowns: [...s.cooldowns], vehicle: vehicle ? { ...vehicle } : null, still: passenger, busy: !!s.upload,
+  x: s.x, y: s.y, vx: s.vx, vy: s.vy, kx: s.kx, ky: s.ky, dash: s.dash ? [...s.dash] : null, overclock: s.overclock, frost: s.frost, frozen: s.frozen, cooldowns: [...s.cooldowns], vehicle: vehicle ? { ...vehicle } : null, still: passenger, busy: !!s.upload,
   gun: gunOf(s),
 });
 /** Which of the two is the basic one makes no difference here: they only change places. */

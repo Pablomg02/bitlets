@@ -18,13 +18,14 @@ export const hidden = (o: Foe) => o.kind === 'bit' && isHidden(o);
 
 /** The least a fight lasts. Whoever runs out before has to reload in the middle of it. */
 const FIGHT_SECONDS = 2;
-const power = (id: WeaponId) => { const { damage, pellets = 1, magazine = Infinity }: Weapon = WEAPONS[id]; return damage * pellets * Math.min(rateOf(id), magazine / FIGHT_SECONDS); };
+/** Being frozen is worse than what it hurts, and a ray is seldom on the same one all the time. */
+const power = (id: WeaponId) => { const { damage, pellets = 1, magazine = Infinity, chill, heat }: Weapon = WEAPONS[id]; return (heat ? (damage + heat.most) / 2 : damage) * (chill ? 1.4 : 1) * pellets * Math.min(rateOf(id), magazine / FIGHT_SECONDS); };
 /** Damage per second that a weapon does on average at that distance to somebody who moves. */
 export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
   const w: Weapon = WEAPONS[id], most = power(id);
   if (w.kind === 'melee') return d < w.range + r ? most * 0.9 : 0;
   if (d > w.range) return 0;
-  if (w.kind === 'beam') return most * 0.85;
+  if (w.kind === 'beam' || w.kind === 'ray') return most * 0.85;
   // Whoever sees the line moves out of it: many shots miss.
   if (w.sight) return most * 0.7;
   return (most * Math.min(1, (r + 4) / Math.max(1, d * w.spread!))) / (1 + (d / w.speed!) * 1.5);
