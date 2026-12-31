@@ -3,6 +3,7 @@ import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedO
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
 import { giveAway, isHidden } from './patches.ts';
+import { burn } from './special.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Bug, Held } from './types.ts';
 
@@ -26,7 +27,8 @@ export function shoot(sim: Sim, b: Bit) {
     for (const o of sim.targets(b, w.range + 60, true)) if (onRay(b, o, ca, sa, len, 7) !== null) sim.hurt(o, w.damage, b);
     sim.emit(b.x, b.y, { k: 'beam', x, y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
     b.kx -= ca * 90; b.ky -= sa * 90;
-  } else fire(sim, b, b.weapon.id);
+  } else if (w.kind === 'ray') burn(sim, b);
+  else fire(sim, b, b.weapon.id);
   if (!isArmed(b, b.weapon)) { const other = backOf(b); sim.events.notice(b, other && isArmed(b, other) ? 'no_bullets_swap' : 'no_bullets'); }
 }
 

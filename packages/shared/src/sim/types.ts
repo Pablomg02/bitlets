@@ -75,6 +75,10 @@ export interface Bit extends Gunner {
   /** The last one it hurt or was hurt by. */
   quarrel: { with: Bit | Bug; at: number } | null;
   shield: number; cloak: number; overclock: number; encrypt: number; /** Seconds of cold left: see `thaw`. */ frost: number;
+  /** Seconds left frozen on the spot, and without anybody being able to do it again. `chills` are the hits in a row, and when the last one was. */
+  frozen: number; immune: number; chills: number; chilledAt: number;
+  /** Whom its laser is on, for how long, and since when it has not been. */
+  heat: { on: Bit | Bug; seconds: number; at: number } | null;
   /** Inside smoke, where nobody can see it, and the seconds left until the smoke can hide it after giving itself away. */
   fogged: boolean; exposed: number;
   dash: number; dashX: number; dashY: number;

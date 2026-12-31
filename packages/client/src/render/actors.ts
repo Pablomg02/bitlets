@@ -128,6 +128,8 @@ export class Actors {
     p.bubble.visible = b.shield; if (b.shield) { p.bubble.scale.setScalar(1.66 + Math.sin(t * 9) * 0.03); p.bubble.position.y = 1; p.bubble.rotation.y = t * 0.8; }
     if (b.line && visible) this.line(b, b.line, b.me);
     if (b.frost) { this.flat(this.disc, b.x, 3, b.y, 30, '#dff6ff', 0.6); for (let i = 0; i < 6; i++) { const a = i * 1.05 + b.id; this.put(this.debris, b.x + Math.cos(a) * 24, 6, b.y + Math.sin(a) * 24, 5, 12 + (i % 3) * 5, 5, '#c9efff', Math.sin(a) * 0.35, a); } }
+    if (b.ray && visible) this.ray(b, b.ray, t);
+    if (b.frozen) { const m = this.flat(primitive('ico0'), b.x, 26, b.y, 34, '#c9f1ff', 0.6); m.rotation.y = b.id; m.scale.set(33, 38, 33); }
     if (b.overclock) { const k = (t * 40) % 14; this.flat(this.ringShape, b.x, 4, b.y, 26 + k, '#ffcf5a', 0.7 - k / 22); }
     if (b.blades) for (let i = 0; i < 3; i++) {
       const a = t * 7 + (i * TAU) / 3, d = ABILITIES.blades.reach * 0.72, m = this.solid('blade'); m.geometry = weaponModel('katana', 'stock', false); m.position.set(b.x + Math.cos(a) * d, 26 + Math.sin(t * 5 + i) * 3, b.y + Math.sin(a) * d);
@@ -145,6 +147,13 @@ export class Actors {
   private line(b: { x: number; y: number; a: number }, { length, hot }: Line, mine = false) {
     const from = 40, len = Math.max(1, length - from), at = from + len / 2, w = hot ? 3.4 : 1.8, m = this.flat(primitive('box'), b.x + Math.cos(b.a) * at, 21, b.y + Math.sin(b.a) * at, 1, hot ? '#ff2f3f' : '#ff6a5a', hot ? 0.95 : mine ? 0.4 : 0.6);
     m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - b.a;
+  }
+
+  /** It gets thicker and whiter as it heats up. */
+  private ray(b: { x: number; y: number; a: number }, { length, heat }: { length: number; heat: number }, t: number) {
+    const from = 38, len = Math.max(1, length - from), at = from + len / 2, w = 5 + heat * 9 + Math.sin(t * 70) * 1.2, x = b.x + Math.cos(b.a) * at, y = b.y + Math.sin(b.a) * at;
+    for (const [k, color, o] of [[1, '#e03aa8', 0.55], [0.42, heat > 0.6 ? '#ffffff' : '#ffc4ea', 0.95]] as const) { const m = this.flat(primitive('box'), x, 21, y, 1, color, o); m.scale.set(w * k, w * k, len); m.rotation.y = Math.PI / 2 - b.a; }
+    this.flat(this.disc, b.x + Math.cos(b.a) * length, 21, b.y + Math.sin(b.a) * length, 8 + heat * 12, '#ffd9f1', 0.8);
   }
 
   /* ---------- Bugs ---------- */
@@ -195,7 +204,7 @@ export class Actors {
       const chest = this.solid('box'), lid = this.solid('box'), shake = o.busy ? Math.sin(t * 47) * 0.025 : 0, open = o.k * 1.9 + (o.busy ? 0.07 + Math.abs(Math.sin(t * 6.5)) * 0.1 : 0);
       chest.geometry = boxModel('chest'); chest.position.set(o.x, 0, o.y); chest.rotation.set(0, shake, 0); lid.geometry = boxModel('lid'); lid.position.set(o.x, 22, o.y - 17); lid.rotation.set(-open, shake, 0);
     }
-    for (const q of s.bullets) this.put(this.shots, q.x, 21, q.y, 5, 5, 26, q.mine ? '#fff6cf' : '#ffe08a', 0, Math.PI / 2 - q.a);
+    for (const q of s.bullets) this.put(this.shots, q.x, 21, q.y, 5, 5, 26, q.cold ? '#bff0ff' : q.mine ? '#fff6cf' : '#ffe08a', 0, Math.PI / 2 - q.a);
     for (const l of s.loot) {
       const bob = Math.sin(t * 3 + l.x) * 3;
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }

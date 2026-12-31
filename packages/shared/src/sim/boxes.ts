@@ -46,7 +46,7 @@ export function placeBoxes(sim: Sim) {
 /* ---------- Opening one ---------- */
 /** One at a time: whoever comes later has to stop who is at it. Nobody opens anything while uploading. */
 export function boxNear(sim: Sim, b: Bit): Box | null {
-  if (b.gone || b.ride || b.upload || b.opening) return null;
+  if (b.gone || b.ride || b.upload || b.opening || b.frozen > 0) return null;
   let best: Box | null = null, near: number = BOXES.reach;
   for (const o of sim.boxes) { if (o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < near) { near = d; best = o; } }
   return best;

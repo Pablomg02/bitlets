@@ -7,7 +7,7 @@ export const LEVELS = {
   impact: -24, hurt: -17, gone: -14, blast: -9.5, blip: -24,
   firewall: -13, goose: -13,
   coin: -19, buy: -17, take: -18, denied: -19, upload: -15, deleted: -14,
-  reload: -20, sniper: -12, frost: -16, smg: -18.5, double: -10.5, burst: -17,
+  reload: -20, sniper: -12, frost: -16, smg: -18.5, double: -10.5, burst: -17, freezer: -20, freeze: -14, laser: -19,
   pry: -15.5, lid: -15, call: -13,
 } as const;
 export type SoundName = keyof typeof LEVELS;
@@ -16,7 +16,7 @@ export const SOUND_NAMES = Object.keys(LEVELS) as SoundName[];
 /** Pickups in a row before the pitch stops rising. */
 export const COIN_STEPS = 12;
 /** Slightly different takes of a sound, so that repeating it does not sound like a machine. */
-export const takesOf = (name: SoundName) => (name === 'coin' ? COIN_STEPS : ['pistol', 'rifle', 'impact', 'hurt', 'knife', 'shotgun', 'smg', 'double', 'burst', 'pry'].includes(name) ? 4 : 1);
+export const takesOf = (name: SoundName) => (name === 'coin' ? COIN_STEPS : ['pistol', 'rifle', 'impact', 'hurt', 'knife', 'shotgun', 'smg', 'double', 'burst', 'freezer', 'laser', 'pry'].includes(name) ? 4 : 1);
 
 /** `take` is the step for coins and only a different seed for everything else. */
 export type Recipe = (s: Synth, take: number) => Float32Array<ArrayBuffer>;

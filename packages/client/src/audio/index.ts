@@ -34,6 +34,9 @@ const SHOCKWAVE = 125;
 /** Warnings smaller than this come from the Goose, the others from the Firewall. */
 const GOOSE_WARNING = 100;
 
+/** A ray is made of pieces that overlap. */
+const RAY_SECONDS = 0.26;
+
 export function createAudio(): Audio {
   const bank = createBank(), engine = createEngine(bank, () => song.woken()), song = createMusic(bank, engine.output), last = new Map<string, number>();
   let streak = 0, lastCoin = -Infinity, cloaks: { x: number; y: number; at: number }[] = [];
@@ -45,6 +48,11 @@ export function createAudio(): Audio {
     if (last.size > 200) last.clear();
     last.set(key, now);
     return now - before >= seconds;
+  }
+  /** True once every so many seconds while something goes on. */
+  function due(key: string, seconds: number) {
+    const now = performance.now() / 1000; if (now - (last.get(key) ?? -Infinity) < seconds) return false;
+    last.set(key, now); return true;
   }
   /** Puffs do not say whose they are, so those that appear together count as one cloak. */
   function newCloak(x: number, y: number) {
@@ -65,6 +73,8 @@ export function createAudio(): Audio {
       switch (fx.k) {
         case 'shot': if (!(WEAPONS[fx.w] as Weapon).pellets || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w === 'katana' ? 'knife' : fx.w, at); break;
         case 'beam': engine.play('raygun', at); break;
+        case 'ray': if (due(`ray${fx.o}`, RAY_SECONDS)) engine.play('laser', { ...at, take: Math.min(3, Math.floor(fx.r / 2.6)) }); break;
+        case 'freeze': engine.play('freeze', at); break;
         case 'slash': engine.play('knife', at); break;
         case 'reload': engine.play('reload', at); break;
         case 'hook': engine.play('hook', at); break;

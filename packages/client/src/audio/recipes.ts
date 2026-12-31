@@ -141,6 +141,21 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const hit = crack(s, 780, 190, 0.055, 1150), body = thump(s, 260, 46, 0.045, 0.17), d = dust(s), bolt = s.struck(1250, short(IRON, 0.25));
     return s.room(s.make(1, (t) => hit(t) + drive(0.5 * body(t) + 2.4 * d(glide(t, 1500, 330, 0.1)) * env(t, 0.003, 0.12), 1.8) + 0.25 * bolt(t) + 1.1 * d(650) * env(t - 0.24, 0.05, 0.16)), 13, 1.5, 0.45, 1300);
   },
+  freezer(s, k) {
+    // Breath through a pipe, and a splinter of ice.
+    const a = air(s), chip = s.struck(note([27, 28, 33, 34][k]!), short(TINE, 0.16)), pipe = s.struck([380, 402, 361, 390][k]!, short(IRON, 0.16));
+    return s.room(s.make(0.2, (t) => 1.5 * a(glide(t, 2600, 900, 0.05), 2.2) * env(t, 0.004, 0.035) + 0.3 * chip(t) + 0.4 * pipe(t)), 2.4, 0.22, 0.24, 2600);
+  },
+  freeze(s) {
+    // Everything stops: a groan of ice, and a crack that runs away.
+    const p = pair(s), low = s.low(), d = dust(s), cracks = [0, 0.03, 0.075, 0.1, 0.19, 0.24].map((at, i) => [at, s.struck([210, 640, 520, 880, 430, 700][i]!, short(i ? TINE : BONE, 0.4))] as const);
+    return s.room(s.make(0.95, (t) => 0.7 * low(p(glide(t, 96, 58, 0.3), 1.06), 700) * env(t, 0.02, 0.24) + 1.6 * d(2600) * env(t, 0.002, 0.05) + cracks.reduce((x, [at, c], i) => x + c(t - at) * 0.6 * 0.86 ** i, 0)), 6, 0.9, 0.36, 2200);
+  },
+  laser(s, k) {
+    // It never stops, so each piece fades into the next. The hotter, the higher it whines. `k` is how hot.
+    const p = pair(s), low = s.low(), o = s.sine(), a = air(s), f = [92, 116, 146, 185][k]!, L = 0.42;
+    return s.make(L, (t) => { const e = Math.sin(Math.PI * ramp(t, 0, L)) ** 0.7; return e * (drive(low(p(f * (1 + 0.012 * Math.sin(TAU * 27 * t)), 1.06), 700 + k * 450, 2), 1.7) + 0.22 * o(f * 7.1) * (0.4 + k * 0.2) + 0.25 * a(1800 + k * 500, 3)); });
+  },
   frost(s) {
     // Something through the air, a dry knock, and ice that splits as it spreads.
     const a = air(s), d = dust(s), L = FROST_SECONDS, bits = [22, 28, 21, 27, 16, 15].map((n, i) => [L + i * 0.04 + s.range(0, 0.015), s.struck(note(n), short(TINE, 0.5))] as const), knock = s.struck(310, BONE);
