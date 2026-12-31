@@ -1,5 +1,5 @@
 /** Everything that can be computed ahead of time, by key: `coin3` is a take of a sound and `kalimba:64` a note of an instrument. */
-import { BAND_KEYS, BAND_RATE, playInstrument } from './instruments.ts';
+import { BAND_KEYS, playInstrument, rateOf } from './instruments.ts';
 import { RECIPES } from './recipes.ts';
 import { type SoundName, LEVELS, SOUND_NAMES, takesOf } from './sounds.ts';
 import { Synth, finish } from './synth.ts';
@@ -18,5 +18,7 @@ export const ALL_KEYS: readonly string[] = [...sounds.keys(), ...BAND_KEYS];
 
 export function render(key: string): Rendered {
   const sound = sounds.get(key);
-  return sound ? { key, rate: RATE, samples: renderSound(sound.name, sound.take) } : { key, rate: BAND_RATE, samples: playInstrument(new Synth(BAND_RATE, 500 + BAND_KEYS.indexOf(key)), key) };
+  if (sound) return { key, rate: RATE, samples: renderSound(sound.name, sound.take) };
+  const rate = rateOf(key);
+  return { key, rate, samples: playInstrument(new Synth(rate, 500 + BAND_KEYS.indexOf(key)), key) };
 }

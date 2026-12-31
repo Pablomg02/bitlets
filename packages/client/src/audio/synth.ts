@@ -17,10 +17,6 @@ export const gate = (t: number, start: number, end: number, edge = 0.003) => ram
 /** Frequency of a note given in semitones from A4. */
 export const note = (semitones: number) => 440 * 2 ** (semitones / 12);
 
-/** Major pentatonic, so no two steps ever clash. */
-const PENTATONIC = [0, 2, 4, 7, 9];
-export const pentatonic = (step: number) => PENTATONIC[step % 5] + 12 * Math.floor(step / 5);
-
 export type Osc = (freq: number, extra?: number) => number;
 export type Filter = (x: number, cutoff: number, q?: number) => number;
 /** frequency ratio, level, decay time */
@@ -60,9 +56,10 @@ export class Synth {
   }
   noise() { return () => this.rnd() * 2 - 1; }
   private svf(pick: (low: number, band: number, high: number) => number): Filter {
-    let a = 0, b = 0;
+    let a = 0, b = 0, g = 0, at = -1;
     return (x, cutoff, q = 0.7) => {
-      const g = Math.tan(Math.PI * Math.min(cutoff, this.rate * 0.45) / this.rate), k = 1 / q;
+      if (cutoff !== at) { at = cutoff; g = Math.tan(Math.PI * Math.min(cutoff, this.rate * 0.45) / this.rate); }
+      const k = 1 / q;
       const high = (x - (g + k) * a - b) / (1 + g * (g + k)), band = g * high + a, low = g * band + b;
       a = g * high + band; b = g * band + low;
       return pick(low, band * k, high);
@@ -72,13 +69,13 @@ export class Synth {
   high() { return this.svf((_, __, h) => h); }
   band() { return this.svf((_, b) => b); }
 
-  /** A struck object: each partial rings and dies on its own. */
+  /** A struck object: each partial rings and dies on its own. By ten times its decay nobody hears it, and it is no longer computed. */
   struck(freq: number, partials: readonly Partial[]): (t: number) => number {
     const oscs = partials.map(() => this.sine());
     return (t) => {
       if (t < 0) return 0;
       let x = 0;
-      for (let i = 0; i < partials.length; i++) { const [r, level, tau] = partials[i]; if (freq * r < this.rate * 0.45) x += oscs[i](freq * r) * level * Math.exp(-t / tau); }
+      for (let i = 0; i < partials.length; i++) { const [r, level, tau] = partials[i]; if (freq * r < this.rate * 0.45 && t < tau * 10) x += oscs[i](freq * r) * level * Math.exp(-t / tau); }
       return x * Math.min(1, t * 1500);
     };
   }
@@ -102,11 +99,11 @@ export class Synth {
   }
 }
 
-/** Materials to strike. */
-export const WOOD: readonly Partial[] = [[1, 1, 0.05], [2.57, 0.5, 0.022], [4.9, 0.25, 0.01]];
-export const MARIMBA: readonly Partial[] = [[1, 1, 0.2], [3.93, 0.3, 0.05], [9.2, 0.1, 0.015]];
-export const KALIMBA: readonly Partial[] = [[1, 1, 0.28], [2, 0.12, 0.12], [5.4, 0.22, 0.03], [8.9, 0.1, 0.012]];
-export const GLASS: readonly Partial[] = [[1, 1, 0.22], [2.32, 0.55, 0.14], [4.25, 0.35, 0.08], [6.63, 0.2, 0.04]];
+/** Materials to strike. None of them was made to be played. */
+export const IRON: readonly Partial[] = [[1, 1, 0.16], [1.41, 0.7, 0.11], [2.09, 0.55, 0.08], [2.83, 0.4, 0.05], [4.17, 0.3, 0.03], [5.9, 0.2, 0.015]];
+export const BONE: readonly Partial[] = [[1, 1, 0.03], [1.62, 0.55, 0.018], [2.9, 0.25, 0.008]];
+/** A cold tine: a clean note with a wrong one behind it. */
+export const TINE: readonly Partial[] = [[1, 1, 0.22], [1.012, 0.5, 0.18], [2.83, 0.3, 0.07], [5.4, 0.15, 0.02]];
 
 /**
  * Loudness as the ear hears it: the loudest 60 ms, ignoring the bass that small speakers cannot play.

@@ -2,7 +2,7 @@ import type { FxEvent } from '@bitlets/shared';
 import { createBank } from './bank.ts';
 import { createEngine } from './engine.ts';
 import { type MusicPlace, createMusic } from './music.ts';
-import { type SongName, songFor } from './song.ts';
+import { type Season, seasonOf } from './song.ts';
 import { COIN_STEPS } from './sounds.ts';
 
 export type UiSound = 'coin' | 'buy' | 'take' | 'denied' | 'upload' | 'deleted';
@@ -17,8 +17,8 @@ export interface Audio {
   ui(name: UiSound): void;
   /** Everything, music included. From 0 to 1. */
   setVolume(v: number): void;
-  /** The song: at normal volume in the menu and behind the fight in a match. Without `song`, the date decides. It may be called before `unlock`. */
-  music(where: MusicPlace, song?: SongName): void;
+  /** Each place has its song, and in a match it stays behind the fight. Without `season`, the date decides. It may be called before `unlock`. */
+  music(where: MusicPlace, season?: Season): void;
   /** Only the music. From 0 to 1. */
   setMusicVolume(v: number): void;
 }
@@ -59,7 +59,7 @@ export function createAudio(): Audio {
     unlock: engine.unlock,
     setVolume: engine.setVolume,
     setMusicVolume: song.setVolume,
-    music: (where, which = songFor(new Date())) => song.play(where, which),
+    music: (where, season = seasonOf(new Date())) => song.play(where, season),
     play(fx, distance, pan) {
       const at = { distance, pan };
       switch (fx.k) {
