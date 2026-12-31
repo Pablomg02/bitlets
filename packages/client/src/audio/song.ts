@@ -1,144 +1,264 @@
 /**
- * The songs, as notes. Each is written down in sections and arranged bar by bar as it plays, so it never ends: the order, the riffs and
- * the faults are dealt again every round. No Web Audio in here: it also runs in Node.
+ * Two songs about the same place. They share an opening (three notes that climb, and a fourth that hangs over them) and the four chords
+ * under it, a fifth apart. The menu is in F minor at 86, and the match in C minor at exactly twice that: four of its bars last as long as
+ * two of the menu's, so the harmony moves at the same slow pace in both and only the drums run.
  */
-/** `corrupt` is for the menu and `hunted` for matches. */
-export type SongName = 'corrupt' | 'hunted';
+import { type Bar, type Measure, type Section, dealer, paper, sing } from './score.ts';
+
+/** `menu` is slow and `match` fast. */
+export type SongName = 'menu' | 'match';
 export type Season = 'normal' | 'christmas';
-export type Drum = 'heart' | 'kick' | 'snare' | 'anvil' | 'clack' | 'tick' | 'scrape' | 'breath' | 'chain' | 'chains';
-export type Tuned = 'piano' | 'box' | 'bow' | 'voice' | 'growl' | 'toll' | 'drone';
-export interface Note {
-  /** Seconds from the start of the bar. */
-  at: number;
-  by: Tuned | Drum;
-  /** MIDI note, with decimals when it is out of tune; 0 for drums as they come. */
-  pitch: number;
-  level: number;
-  /** Seconds. Only for the instruments that hold their notes: the others ring and fade by themselves. */
-  length: number;
-}
-export interface Bar { seconds: number; notes: Note[]; section: string }
+type Song = (rnd: () => number, xmas: boolean) => () => Bar;
 
 /** December, and until the Three Kings have been. */
 export const seasonOf = (date: Date): Season => (date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6) ? 'christmas' : 'normal');
 
-const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const midi = (n: string) => LETTERS[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0) + 12 * (Number(n.at(-1)) + 1);
-interface Sung { step: number; pitch: number; steps: number }
-/** Eight quavers, or seven. A dot lets the last note ring. */
-const read = (melody: string): Sung[] => {
-  const out: Sung[] = [];
-  melody.split(' ').forEach((word, step) => { if (word === '.') { if (out.length) out.at(-1)!.steps++; } else if (word) out.push({ step, pitch: midi(word), steps: 1 }); });
-  return out;
+/* ---- Menu: one chord per bar, written in semiquavers ---- */
+
+const ORBIT: Measure[] = [
+  { name: 'Dbmaj9', pad: [53, 56, 60, 63], bass: 'Db2 . . . . . . . . . Db2 . Ab2 . . .', tune: 'Ab4 . . C5 . . Eb5 . . . . . F5 . Eb5 .' },
+  { name: 'Eb6/9', pad: [55, 58, 60, 65], bass: 'Eb2 . . . . . . . . . Bb1 . Eb2 . . .', tune: 'C5 . . . . . . . . . Bb4 . C5 . . .', second: '- . . . G5 . . F5 . . . . - . . .' },
+  { name: 'Cm11', pad: [55, 58, 63, 65], bass: 'C2 . . . . . . . . . G2 . C2 . . .', tune: 'G4 . . Bb4 . . Eb5 . . . . . F5 . Eb5 .' },
+  { name: 'Fm9', pad: [56, 60, 63, 67], bass: 'F1 . . . . . . . . . F2 . Eb2 . . .', tune: 'C5 . . . . . . . . . . . Eb5 . F5 .', second: '- . . . Ab5 . . G5 . . . . - . . .' },
+  { name: 'Dbmaj9', pad: [56, 60, 63, 65], bass: 'Db2 . . . . . . . . . Ab2 . Db2 . . .', tune: 'Ab5 . . F5 . . Eb5 . . . . . C5 . Eb5 .' },
+  { name: 'Eb6/9', pad: [55, 58, 60, 65], bass: 'Eb2 . . . . . . . . . Eb2 . Bb1 . . .', tune: 'F5 . . . . . Eb5 . . . . . Bb4 . C5 .' },
+  { name: 'Abmaj9', pad: [55, 58, 60, 63], bass: 'Ab1 . . . . . . . . . Eb2 . Ab1 . Bb1 .', tune: 'Eb5 . . C5 . . Bb4 . . . . . . . . .', second: '- . . . . . . . G5 . . Eb5 . . . .' },
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2 . . . . . . . . . G2 . C2 . . .', tune: 'G4 . . . . . . . . . . . . . . .', second: '- . . . Bb5 . . G5 . . F5 . . . . .' },
+];
+/** Further out: the bass goes round the circle of fifths under a tune that climbs by steps to the highest note of the song. */
+const FAR: Measure[] = [
+  { name: 'Bbm7', pad: [53, 56, 61, 65], bass: 'Bb1 . . . . . . . . . F2 . Bb1 . . .', tune: 'F5 . . . . . . . Ab5 . . . . . F5 .' },
+  { name: 'Eb6/9', pad: [55, 58, 60, 65], bass: 'Eb2 . . . . . . . . . Bb2 . Eb2 . . .', tune: 'G5 . . . . . F5 . . . . . Eb5 . . .' },
+  { name: 'Abmaj9', pad: [55, 58, 60, 63], bass: 'Ab1 . . . . . . . . . Eb2 . Ab1 . . .', tune: 'Eb5 . . . . . . . G5 . . . . . Eb5 .' },
+  { name: 'Dbmaj9', pad: [53, 56, 60, 63], bass: 'Db2 . . . . . . . . . Ab2 . Db2 . . .', tune: 'F5 . . . . . Eb5 . . . . . C5 . . .' },
+  { name: 'Bbm11', pad: [53, 56, 61, 63], bass: 'Bb1 . . . . . . . . . F2 . Bb1 . . .', tune: 'Db5 . . . . . . . F5 . . . . . Db5 .' },
+  { name: 'Cm11', pad: [55, 58, 63, 65], bass: 'C2 . . . . . . . . . G2 . C2 . . .', tune: 'Eb5 . . . . . . . G5 . . . . . Eb5 .' },
+  { name: 'Dbmaj9', pad: [56, 60, 63, 65], bass: 'Db2 . . . . . . . . . Ab2 . Db2 . . .', tune: 'F5 . . . . . . . Ab5 . . . . . C6 .' },
+  { name: 'Eb11', pad: [56, 58, 61, 65], bass: 'Eb2 . . . . . . . . . Bb1 . Eb2 . . .', tune: 'Bb5 . . . . . . . . . . . . . . .' },
+];
+/** No drums. The opening of the tune falls through four chords, and its echoes answer. */
+const DRIFT: Measure[] = [
+  { name: 'Dbmaj9', pad: [53, 56, 60, 63], bass: 'Db2 . . . . . . . . . . . . . . .', tune: 'Ab4 . . C5 . . Eb5 . . . . . . . . .' },
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2 . . . . . . . . . . . . . . .', tune: 'G4 . . Bb4 . . Eb5 . . . . . . . . .' },
+  { name: 'Bbm11', pad: [53, 56, 61, 63], bass: 'Bb1 . . . . . . . . . . . . . . .', tune: 'F4 . . Ab4 . . Db5 . . . . . . . . .' },
+  { name: 'Eb11', pad: [53, 56, 58, 61], bass: 'Eb2 . . . . . . . . . . . . . . .', tune: 'Ab4 . . Bb4 . . F5 . . . . . Eb5 . . .' },
+];
+/** The other side: two bars on each chord and a lower tune in longer steps. Only from the second round on. */
+const NIGHT: Measure[] = [
+  { name: 'Fm9', pad: [56, 60, 63, 67], bass: 'F1 . . . . . . . . . F2 . C2 . . .', tune: 'C5 . . . . . Eb5 . . . . . G5 . . .' },
+  { name: 'Fm9', pad: [56, 60, 63, 67], bass: 'F1 . . . . . . . . . C2 . Eb2 . . .', tune: 'F5 . . . . . Eb5 . . . C5 . . . . .' },
+  { name: 'Dbmaj9', pad: [56, 60, 63, 65], bass: 'Db2 . . . . . . . . . Ab2 . F2 . . .', tune: 'Ab4 . . . . . C5 . . . . . Eb5 . . .' },
+  { name: 'Dbmaj9', pad: [53, 56, 60, 63], bass: 'Db2 . . . . . . . . . Db2 . C2 . . .', tune: 'F5 . . . . . C5 . . . . . . . . .' },
+  { name: 'Bbm11', pad: [53, 56, 61, 63], bass: 'Bb1 . . . . . . . . . F2 . Bb1 . . .', tune: 'Db5 . . . . . F5 . . . . . Ab5 . . .' },
+  { name: 'Bbm11', pad: [53, 56, 61, 63], bass: 'Bb1 . . . . . . . . . F2 . Bb1 . . .', tune: 'F5 . . . . . Eb5 . . . Db5 . . . . .' },
+  { name: 'Cm11', pad: [55, 58, 63, 65], bass: 'C2 . . . . . . . . . G2 . C2 . . .', tune: 'Eb5 . . . . . F5 . . . . . G5 . . .' },
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2 . . . . . . . . . G2 . C2 . . .', tune: 'Bb4 . . . . . . . . . . . . . . .' },
+];
+/** Jingle Bells (James Pierpont, 1857, public domain), two of its bars on each chord, so that it goes at its usual pace over harmony that does not hurry. */
+const CAROL: Measure[] = [
+  { name: 'Abmaj9', pad: [55, 58, 60, 63], bass: 'Ab1 . . . . . . . . . Eb2 . Ab1 . . .', tune: 'C5 . C5 . C5 . . . C5 . C5 . C5 . . .' },
+  { name: 'Fm9', pad: [56, 60, 63, 67], bass: 'F1 . . . . . . . . . F2 . C2 . . .', tune: 'C5 . Eb5 . Ab4 . . Bb4 C5 . . . . . . .', second: '- . . . . . . . . . G5 . Ab5 . . .' },
+  { name: 'Db6/9', pad: [53, 56, 58, 63], bass: 'Db2 . . . . . . . . . Ab2 . Db2 . . .', tune: 'Db5 . Db5 . Db5 . . Db5 Db5 . C5 . C5 . C5 C5' },
+  { name: 'Eb6/9', pad: [55, 58, 60, 65], bass: 'Eb2 . . . . . . . . . Bb1 . Eb2 . . .', tune: 'C5 . Bb4 . Bb4 . C5 . Bb4 . . . Eb5 . . .' },
+  { name: 'Cm11', pad: [55, 58, 63, 65], bass: 'C2 . . . . . . . . . G2 . C2 . . .', tune: 'C5 . C5 . C5 . . . C5 . C5 . C5 . . .' },
+  { name: 'Dbmaj9', pad: [53, 56, 60, 63], bass: 'Db2 . . . . . . . . . Ab2 . Db2 . . .', tune: 'C5 . Eb5 . Ab4 . . Bb4 C5 . . . . . . .', second: '- . . . . . . . . . F5 . Ab5 . . .' },
+  { name: 'Bbm11', pad: [53, 56, 58, 63], bass: 'Bb1 . . . . . . . . . F2 . Bb1 . . .', tune: 'Db5 . Db5 . Db5 . . Db5 Db5 . C5 . C5 . C5 C5' },
+  { name: 'Eb11, Ab6/9', pad: [56, 58, 63, 65], bass: 'Eb2 . . . . . . . Ab1 . . . Eb2 . Ab1 .', tune: 'Eb5 . Eb5 . Db5 . Bb4 . Ab4 . . . . . . .', second: '- . . . . . . . . . C5 . Eb5 . . .' },
+];
+const APPEAR: Measure[] = [
+  { name: 'Fm9', pad: [56, 60, 63, 67], bass: 'F1 . . . . . . . . . . . . . . .', tune: '- . . . . . . . . . C5 . . . G5 .' },
+  { name: 'Eb11', pad: [56, 58, 61, 65], bass: 'Eb2 . . . . . . . . . . . . . . .', tune: 'F5 . . . . . . . . . Eb5 . . . Bb4 .' },
+];
+const MENU: Section[] = [{ name: 'appear', measures: APPEAR }, { name: 'orbit', measures: ORBIT }, { name: 'far', measures: FAR }, { name: 'drift', measures: DRIFT }, { name: 'return',
+  measures: ORBIT }, { name: 'night', measures: NIGHT }, { name: 'carol', measures: CAROL }];
+/** At Christmas the carol comes third, early enough for whoever is only passing through the menu. */
+const withCarol = (round: string[], xmas: boolean) => (xmas ? round.toSpliced(2, 0, 'carol') : round);
+
+/** Kick, snare and ghosts of one bar. Broken, and with air in it. */
+const SLOW = [
+  ['x.........o.....', '........x.......', '...-.......-..-.', '..o...o...o...o.'],
+  ['x......o..x.....', '........x.......', '....-......-....', '..o...o..-o...oo'],
+  ['x.........o..o..', '........x.......', '.-.....-......-.', '..o.-.o...o...o.'],
+];
+const SLOW_FILL = ['x......o........', '........x..o..o.', '...-.....-..-..-', '..o...o...o.....'];
+
+const menu: Song = (rnd, xmas) => {
+  const STEP = 60 / 86 / 4, sections = new Map(MENU.map((s) => [s.name, s.measures]));
+  const next = dealer(withCarol(['appear', 'orbit', 'far', 'drift', 'return'], xmas), // 'orbit' and 'return' are the same tune, so they are never next to each other.
+    [['night', 'orbit', 'far', 'drift', 'return'], ['far', 'orbit', 'night', 'drift', 'return'], ['night', 'far', 'orbit', 'drift', 'return']].map((r) => withCarol(r, xmas)), (n) => sections.get(n)!.length, rnd);
+  const page = paper(STEP, 16, 0.014, rnd);
+  let sung = false;
+  return () => {
+    const { section, bar, last, turn, fresh } = next(), measure = sections.get(section)![bar], { notes, add, settle, beat } = page(), low = sing(measure.bass);
+    settle(measure.pad, low[0].pitch);
+    // In later rounds the lead and the piano may change places.
+    if (fresh || !turn) sung = section === 'far' || section === 'night' ? !turn || rnd() < 0.7 : turn > 0 && section === 'orbit' && rnd() < 0.35;
+    const still = section === 'drift' || section === 'appear', carol = section === 'carol', full = section === 'return' || section === 'far' || carol;
+    measure.pad.forEach((n, i) => add(i % 2 ? 'padR' : 'padL', 0, n, still ? 1.05 : full ? 0.9 : 0.8, 16, 0.02));
+    for (const { step, pitch, steps } of low) add('sub', step, pitch, step ? 0.68 : 0.88, Math.min(steps, still ? 16 : 9));
+    for (const { step, pitch, steps } of sing(measure.tune)) {
+      const accent = step === 0 || steps > 4 ? 1 : 0.84;
+      if (sung) { add('float', step, pitch, accent, steps + 0.3, 0.008); if (full && step === 0) add('soft', step, pitch - 12, 0.5, 6); } else {
+        add('keys', step, pitch, accent, steps + 1, 0.01);
+        if (section === 'return' && steps > 3) add('float', step, pitch - (pitch > 72 ? 12 : 0), 0.5, steps);
+      }
+      // Dotted echoes, one on each side. Long notes have room for both.
+      if (steps > (carol ? 3 : 1)) { add('echoL', step + 3, pitch, sung ? 0.4 : 0.55, 3); if (steps > 3) add('echoR', step + 6, pitch, sung ? 0.25 : 0.36, 3); }
+    }
+    if (section === 'return' || carol) for (const { step, pitch, steps } of sing(measure.second)) { add('float', step, pitch, 0.5, steps); add('echoR', step + 3, pitch, 0.28, 3); }
+    // The hand under the tune: the two inner voices, off the beat.
+    if (!still) for (const [step, level] of (bar % 2 ? [[3, 0.6], [10, 0.45]] : [[0, 0.6], [7, 0.45]])) for (const n of measure.pad.slice(1, 3)) add('soft', step, n, sung ? level * 1.25 : level,
+      4, 0.012);
+    // Lights in the distance: chord notes two octaves up, always in the same rhythm, so that they read as something that turns.
+    if (still || section === 'far' || section === 'night') for (const [i, step] of [1, 4, 7, 12].entries()) if (rnd() < 0.8) { const n = measure.pad[(i * 2 + bar) % 4] + 12;
+      add(i % 2 ? 'dotR' : 'dotL', step, n, 0.5, 1); add(i % 2 ? 'dotL' : 'dotR', step + 3, n, 0.22, 1); }
+    if (!still) {
+      const [kick, snare, ghost, hat] = last ? SLOW_FILL : SLOW[section === 'orbit' && !turn ? bar % 2 : Math.floor(rnd() * SLOW.length)];
+      beat('low', kick, 0.85); beat('wide', snare, last ? 0.85 : 0.9); beat('ghost', ghost, 1.3); beat('hat', hat, 0.9);
+      if (xmas) beat('sleigh', carol ? 'x.o.x.o.x.o.x.o.' : 'x...o...x...o...', carol ? 1 : 0.7);
+      if (full) beat('shake', '-.o.-.o.-.o.-.o.', 0.8);
+      if (bar % 2) add('tick', 13, 0, 0.6); else if (rnd() < 0.5) add('tick', 5, 0, 0.45);
+      if (bar % 4 === 3 && !last) add('open', 14, 0, 0.8);
+    }
+    if (fresh && !still) add('wash', 0, 0, 0.9);
+    if (section === 'appear' ? bar === 1 : last && section === 'drift') add('rise', 0, 0, 0.8);
+    return { seconds: STEP * 16, notes, section };
+  };
 };
-/** Jingle Bells (James Pierpont, 1857, public domain) with the third and the second pulled down, and at the end the fifth. */
-const JINGLE = ['Eb5 . Eb5 . Eb5 . . .', 'Eb5 . Eb5 . Eb5 . . .', 'Eb5 . G5 . C5 . . Db5', 'Eb5 . . . . . . .', 'F5 . F5 . F5 . . F5', 'F5 . Eb5 . Eb5 . . Eb5', 'Eb5 . Db5 . Db5 . Eb5 .', 'Db5 . . . Gb5 . . .'];
 
-function tools(rnd: () => number) {
-  const pick = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)];
-  /** Deals the middle sections again each round. */
-  const dealer = (first: string[], rounds: string[][], lengths: Record<string, number>) => {
-    let round = first, place = 0, bar = -1;
-    return () => {
-      if (++bar >= lengths[round[place]]) { bar = 0; if (++place >= round.length) { place = 0; round = pick(rounds); } }
-      return { section: round[place], bar, last: bar === lengths[round[place]] - 1 };
-    };
-  };
-  /** People are never exactly on time, nor hit twice as hard; whatever plays this is not much better. */
-  const page = (beatStep: number) => {
-    const notes: Note[] = [];
-    return { notes, add: (by: Note['by'], step: number, pitch = 0, level = 1, steps = 1) => { notes.push({ at: Math.max(0, step * beatStep + (rnd() - 0.5) * 0.012), by, pitch, level: level * (0.88 + rnd() * 0.24), length: steps * beatStep }); } };
-  };
-  return { pick, dealer, page };
-}
+/* ---- Match: one chord every two bars, written in quavers ---- */
 
-/** Somebody has seen you. Seven quavers in a bar, so that it always seems to arrive too soon. In E, with its worst neighbours. */
-function hunted(xmas: boolean, rnd: () => number): () => Bar {
-  const STEP = 60 / 100 / 2, { pick, dealer, page } = tools(rnd);
-  const rounds = [['chase', 'howl', 'hide', 'chase'], ['stalk', 'chase', 'howl', 'hide'], ['chase', 'hide', 'howl', 'howl']].map((r) => (xmas ? [...r, 'carol'] : r));
-  const next = dealer(['stalk', 'chase', 'howl', ...(xmas ? ['carol'] : []), 'hide', 'chase'], rounds, { stalk: 6, chase: 8, howl: 8, hide: 4, carol: 8 });
-  const RIFFS = [[0, 0, 1, 0, 6, 5, 1], [0, 0, 1, 0, 6, 7, 6], [0, 0, 3, 0, 1, 0, -1]], HOWL = ['B4 . . . . Bb4 .', '. . . . G4 . .', 'F4 . . . E4 . .', '. . . . . . .', 'B4 . . . . C5 .', '. . . . Bb4 . .', 'G#4 . . . F4 . .', 'E4 . . . . . .'];
-  let riff = RIFFS[0], up = 0;
+const THEME: Measure[] = [
+  { name: 'Abmaj9', pad: [55, 58, 60, 63], bass: 'Ab1', tune: 'Eb5 . . G5 . . Bb5 . . . . . . . G5 .' },
+  { name: 'Bb6/9', pad: [53, 55, 60, 62], bass: 'Bb1', tune: 'C6 . . . . . Bb5 . . . . . G5 . F5 .' },
+  { name: 'Gm11', pad: [53, 58, 60, 62], bass: 'G1', tune: 'F5 . . . . . D5 . . . F5 . . . . .' },
+  { name: 'Cm9', pad: [51, 55, 58, 62], bass: 'C2', tune: 'G5 . . . . . . . . . . . Eb5 . F5 .' },
+];
+const ANSWER: Measure[] = [
+  { name: 'Abmaj9', pad: [51, 55, 58, 60], bass: 'Ab1', tune: 'G5 . . Bb5 . . Eb6 . . . . . D6 . C6 .' },
+  { name: 'Bb6/9', pad: [53, 55, 60, 62], bass: 'Bb1', tune: 'D6 . . . . . C6 . . . . . Bb5 . G5 .' },
+  { name: 'Ebadd9/G', pad: [53, 55, 58, 63], bass: 'G1', tune: 'Bb5 . . . . . G5 . . . F5 . . . . .' },
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2', tune: 'G5 . . . . . . . . . . . . . . .' },
+];
+/** The chords go up by steps, and the tune with them. */
+const CLIMB: Measure[] = [
+  { name: 'Fm9', pad: [56, 60, 63, 67], bass: 'F1', tune: 'C5 . . . . . . . Eb5 . . . . . . .' },
+  { name: 'Gm11', pad: [58, 62, 65, 67], bass: 'G1', tune: 'D5 . . . . . . . F5 . . . . . . .' },
+  { name: 'Abmaj9', pad: [60, 63, 67, 70], bass: 'Ab1', tune: 'Eb5 . . . . . . . G5 . . . . . . .' },
+  { name: 'Bb11', pad: [60, 63, 65, 68], bass: 'Bb1', tune: 'F5 . . . . . . . Ab5 . . . . . . .' },
+];
+/** Nobody sings. The bass and the drums have the floor, and what blinks above them is the opening of the tune. */
+const CRUISE: Measure[] = [
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2', tune: '- . . . . . . . . . Eb5 . . G5 . .' },
+  { name: 'Fm7', pad: [53, 56, 60, 63], bass: 'F1', tune: 'Ab5 . . - . . . . . . . . . . . .' },
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2', tune: '- . . . . . . . . . Eb5 . . G5 . .' },
+  { name: 'Bb11', pad: [53, 56, 60, 63], bass: 'Bb1', tune: 'Bb5 . . - . . . . . . . . F5 . Ab5 .' },
+];
+/** Half the speed and the key of the menu, with the first half of its tune: for eleven seconds the match remembers where it came from. */
+const WEIGHTLESS: Measure[] = ORBIT.slice(0, 4).map((m) => ({ ...m, bass: m.bass.split(' ')[0] }));
+const APPROACH: Measure[] = [
+  { name: 'Dbmaj9', pad: [56, 60, 63, 65], bass: 'Db2', tune: 'Ab5 . . F5 . . Eb5 . . . . . . . . .' },
+  { name: 'Eb11', pad: [56, 58, 61, 65], bass: 'Eb2', tune: 'Bb4 . . Eb5 . . F5 . . . . . . . . .' },
+];
+/** The same carol a fifth higher. Its last two bars go home by themselves, so the bass changes in the middle. */
+const FAST_CAROL: Measure[] = [
+  { name: 'Ebmaj9', pad: [53, 55, 58, 62], bass: 'Eb2', tune: 'G5 . G5 . G5 . . . G5 . G5 . G5 . . .' },
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2', tune: 'G5 . Bb5 . Eb5 . . F5 G5 . . . . . . .' },
+  { name: 'Ab6/9', pad: [51, 53, 58, 60], bass: 'Ab1', tune: 'Ab5 . Ab5 . Ab5 . . Ab5 Ab5 . G5 . G5 . G5 G5' },
+  { name: 'Bb6/9', pad: [53, 55, 60, 62], bass: 'Bb1', tune: 'G5 . F5 . F5 . G5 . F5 . . . Bb5 . . .' },
+  { name: 'Gm11', pad: [53, 58, 60, 62], bass: 'G1', tune: 'G5 . G5 . G5 . . . G5 . G5 . G5 . . .' },
+  { name: 'Abmaj9', pad: [51, 55, 58, 60], bass: 'Ab1', tune: 'G5 . Bb5 . Eb5 . . F5 G5 . . . . . . .' },
+  { name: 'Fm11', pad: [51, 53, 58, 60], bass: 'F1', tune: 'Ab5 . Ab5 . Ab5 . . Ab5 Ab5 . G5 . G5 . G5 G5' },
+  { name: 'Bb11, Eb6/9', pad: [51, 53, 58, 60], bass: 'Bb1 . . . . . . . Eb2 . . . . . . .', tune: 'Bb5 . Bb5 . Ab5 . F5 . Eb5 . . . . . . .' },
+];
+const LAUNCH: Measure[] = [
+  { name: 'Cm11', pad: [53, 55, 58, 63], bass: 'C2', tune: 'Eb5 . . G5 . . Bb5 . . . . . . . . .' },
+  { name: 'Bb11', pad: [53, 56, 60, 63], bass: 'Bb1', tune: 'F5 . . . . . Eb5 . . . . . - . . .' },
+];
+const MATCH: Section[] = [{ name: 'launch', measures: LAUNCH }, { name: 'theme', measures: THEME }, { name: 'answer', measures: ANSWER }, { name: 'climb', measures: CLIMB },
+  { name: 'cruise', measures: CRUISE }, { name: 'weightless', measures: WEIGHTLESS }, { name: 'approach', measures: APPROACH }, { name: 'carol', measures: FAST_CAROL }];
+
+/** Kick, snare, ghosts and hats of one bar. The snare stays on two and four, except in the bars that close a phrase. */
+const BREAKS = [
+  ['x.........x.....', '....x.......x...', '.......-.o.....-', 'x.o.x.o.x.o.x.o.'],
+  ['x.x.......x.....', '....x.......x...', '.......o.-....-.', 'x.o.x.o-x.o.x.oo'],
+  ['x.........xo....', '....x.......x...', '.-.....-.o....-.', 'x.oox.o.x.o.x.o.'],
+  ['x......o..x.....', '....x.......x...', '.........o.-...-', 'x.o.x.o.x.-ox.o.'],
+];
+const TURNS = [
+  ['x.x.......x.....', '....x.........x.', '.......o.-..-...', 'x.o.x.o.x.o.x.o.'],
+  ['x.....x...x.....', '....x.......x..o', '.-.....-.o....-.', 'x.o.x.-ox.o.x.o.'],
+];
+const FILLS = [
+  ['x.x...x.........', '....x..o..x.x.oo', '..-..-..-..-.-..', 'x.o.x.o.x.......'],
+  ['x.....x.........', '....x...x..x..x.', '.-.-..-..-..-..-', 'x.o.x.o.........'],
+];
+/** Two bars of bass in semiquavers: when, how far above the root, and for how long. Anything over three steps is held. */
+const LINES: readonly (readonly (readonly [number, number, number])[])[] = [
+  [[0, 0, 9], [10, 0, 2], [13, 7, 3], [16, 0, 6], [23, 0, 2], [26, 12, 2], [29, 7, 3]],
+  [[0, 0, 6], [6, 0, 3], [10, 0, 5], [16, 12, 2], [19, 7, 3], [22, 0, 8]],
+  [[0, 0, 3], [3, 0, 3], [6, 0, 8], [16, 0, 3], [19, 0, 3], [22, 7, 2], [25, 0, 3], [28, 12, 3]],
+];
+const pick = <T>(from: readonly T[], rnd: () => number) => from[Math.floor(rnd() * from.length)];
+
+const match: Song = (rnd, xmas) => {
+  const STEP = 60 / 172 / 4, sections = new Map(MATCH.map((s) => [s.name, s.measures]));
+  const next = dealer(withCarol(['launch', 'theme', 'answer', 'climb', 'cruise', 'weightless', 'approach', 'theme', 'answer', 'cruise', 'climb', 'weightless', 'approach'], xmas), [
+    ['theme', 'answer', 'climb', 'cruise', 'weightless', 'approach'], ['answer', 'cruise', 'climb', 'theme', 'weightless', 'approach'], ['theme', 'climb', 'cruise', 'answer', 'weightless',
+      'approach'],
+  ].map((r) => withCarol(r, xmas)), (n) => sections.get(n)!.length * 2, rnd);
+  const page = paper(STEP, 16, 0.009, rnd);
+  const seen = new Map<string, number>();
+  let line = LINES[0], played = false;
   return () => {
-    const { section, bar, last } = next(), { notes, add } = page(STEP);
-    if (bar === 0) { riff = pick(RIFFS); up = section === 'howl' ? pick([0, 1, 3]) : 0; }
-    const running = section === 'chase' || section === 'howl', turn = bar % 4 === 3 ? RIFFS[1] : riff;
-    if (section !== 'hide') turn.forEach((n, step) => { add('growl', step, 40 + n + up, (step === 0 || step === 4 ? 1 : 0.7) * (running ? 1 : 0.6)); if (running && (step === 0 || step === 4)) add('growl', step, 28 + n + up, 0.7); });
-    if (section === 'stalk') { add('heart', 0, 0, 0.9); add('heart', 4, 0, 0.6); if (bar > 1) for (const step of [2, 3, 5, 6]) add('tick', step, 0, 0.7); if (bar % 3 === 2) add('scrape', 1, 0, 0.8); }
-    if (running || section === 'carol') {
-      add('kick', 0, 0, 1); add('kick', 3, 0, 0.75); if (rnd() < 0.4) add('kick', 6.5, 0, 0.6);
-      add('snare', 4, 0, 1); if (last) for (const step of [5, 5.5, 6, 6.5]) add('snare', step, 0, 0.35 + step / 14);
-      for (let step = 0; step < 7; step++) add('tick', step, 0, step % 2 ? 0.55 : 0.9);
-      if (bar % 2) add('anvil', pick([2, 6]), 0, 0.75);
-      if (bar % 4 === 0) add('clack', 5.5, 0, 0.8);
-    }
-    if (section === 'chase' && bar % 2 === 0) for (const n of [64, 65, 70]) { add('bow', 0, n, 0.75, 1.2); if (bar % 4 === 2) add('bow', 4, n + 1, 0.75, 1.2); add('piano', 0, n - 12, 0.4); }
-    if (section === 'howl') {
-      for (const { step, pitch, steps } of read(HOWL[bar])) { add('voice', step, pitch + up, 1, steps + 3); add('bow', step, pitch + up + 11, 0.5, steps + 3); }
-      if (bar % 4 === 0) add('drone', 0, 40 + up, 0.8);
-    }
-    if (section === 'hide') {
-      if (bar % 4 === 0) { add('drone', 0, 40, 0.95); add('drone', 0, 29, 0.6); add('anvil', 0, 60, 0.9); }
-      for (const step of [0, 3.5]) { add('heart', step, 0, 0.95); add('heart', step + 0.9, 66, 0.55); }
-      if (bar === 1) add('breath', 0, 0, 1);
-      if (bar === 2) add('scrape', 0, 70, 1);
-      if (bar % 2) { add('piano', 2, 76, 0.4); add('piano', 2.05, 77, 0.4); }
-    }
-    // The carol has eight steps and the bar seven: it limps.
-    if (section === 'carol') for (const { step, pitch } of read(JINGLE[bar])) { const at = Math.min(step, 6.5); add('box', at, pitch + 4 + (rnd() < 0.15 ? -0.5 : 0), 0.85); add('voice', at, pitch + 4 - 12, 0.6, 1); }
-    if (xmas) { for (const step of section === 'hide' ? [0] : [0, 2, 4, 6]) add('chain', step, 0, step ? 0.6 : 1); if (bar === 0) { add('toll', 0, 52, 0.9); add('chains', 4, 0, 0.7); } }
-    return { seconds: STEP * 7, notes, section };
-  };
-}
+    const { section, bar, last, turn, fresh } = next(), measure = sections.get(section)![bar >> 1], second = bar % 2, { notes, add, settle, beat } = page(), root = sing(measure.bass).findLast((n) => n.step <= second * 8)!.pitch;
+    settle(measure.pad, root);
+    if (fresh || !seen.size) { seen.set(section, (seen.get(section) ?? 0) + 1); played = turn > 0 && section !== 'cruise' && rnd() < 0.4; line = pick(LINES, rnd); }
+    // When the tune comes back the piano plays it too, an octave lower.
+    const again = seen.get(section)! > 1 && (section === 'theme' || section === 'answer');
+    const half = section === 'weightless', carol = section === 'carol', opening = section === 'launch', closing = section === 'approach', running = !half && !opening && !closing, keys = played || half || opening || closing || carol;
 
-/**
- * It was a cheerful tune until something got to it: the bright notes are pulled down, and it sticks, skips and runs out. It still asks its
- * question in the rhythm of a machine starting up: long, short-short, long, short.
- */
-function corrupt(xmas: boolean, rnd: () => number): () => Bar {
-  const STEP = 60 / 82 / 2, { pick, dealer, page } = tools(rnd);
-  const TUNE = ['Eb5 . G5 Eb5 . Db5 C5 .', 'B4 . Db5 B4 . . G4 .', 'Ab4 . C5 Ab4 . C5 Eb5 .', 'Db5 . C5 Ab4 . . . .', 'Eb5 . G5 Eb5 . Db5 C5 .', 'C5 . Eb5 C5 . . Ab4 .'];
-  const LIFT = ['Ab5 . . G5 . . Eb5 .', 'G5 . . F5 . . Db5 .', 'Eb5 . . Db5 . . B4 .', 'C5 . Db5 . Eb5 . . .', 'Ab5 . . G5 . . F5 .', 'Gb5 . . F5 . . Db5 .', 'Eb5 . C5 Db5 . Eb5 G5 .', 'Ab5 . . G5 . . Gb5 .'];
-  const LINES: Record<string, string[]> = { wind: [TUNE[0], ''], ask: [...TUNE, 'F4 Ab4 C5 F5 . Eb5 Db5 .', 'Db5 . . B4 . G4 . .'], answer: [...TUNE, 'F5 . Eb5 Db5 . B4 Db5 .', 'C5 . . Gb4 C5 . . .'], lift: LIFT, stuck: ['', '', '', ''], carol: JINGLE };
-  /** The bass goes where it should not: semitones around the home note, and the tritone. */
-  const BASS: Record<string, number[]> = { ask: [36, 35, 41, 37, 36, 44, 37, 43], answer: [36, 35, 41, 37, 36, 32, 37, 36], lift: [41, 43, 35, 36, 37, 42, 36, 37], carol: [36, 36, 36, 32, 41, 36, 42, 43] };
-  const CLASH = [[60, 61], [59, 60], [56, 60], [56, 61], [60, 66], [56, 63], [61, 65], [59, 65]];
-  const rounds = [['ask', 'lift', 'stuck', 'answer'], ['ask', 'answer', 'stuck', 'lift'], ['answer', 'lift', 'answer', 'stuck']].map((r) => (xmas ? [...r, 'carol'] : r));
-  const next = dealer(['wind', 'ask', ...(xmas ? ['carol'] : []), 'lift', 'stuck', 'answer'], rounds, { wind: 2, ask: 8, answer: 8, lift: 8, stuck: 4, carol: 8 });
-  return () => {
-    const { section, bar, last } = next(), { notes, add } = page(STEP), working = section !== 'wind' && section !== 'stuck';
-    let slow = 1;
-    for (const { step, pitch, steps } of read(LINES[section][bar])) {
-      const fault = working && step > 0 ? rnd() : 1, sour = fault < 0.1 ? -0.45 : 0;
-      if (fault > 0.94 && fault < 1) continue;
-      if (section === 'lift') { add('voice', step, pitch - 12 + sour, 1, steps); add('box', step, pitch + 12, 0.3); add('bow', step, pitch - 1, 0.22, steps); }
-      else { add('box', step, pitch + sour, step % 4 === 0 ? 1 : 0.85); if (section === 'answer' || section === 'carol') add('piano', step, pitch - 12, 0.42); }
-      // A tooth that catches.
-      if (fault >= 0.1 && fault < 0.19) for (let i = 1; i < 4; i++) add('box', step + i * 0.25, pitch + sour, 0.7 - i * 0.12);
+    if (!second) measure.pad.forEach((n, i) => add(i % 2 ? 'padR' : 'padL', 0, n, half ? 1.05 : section === 'climb' ? 0.68 : 0.74, 32, 0.015));
+    for (const { step, pitch, steps } of sing(measure.tune)) {
+      const at = step * 2 - second * 16;
+      if (at < 0 || at >= 16) continue;
+      if (section === 'cruise') { add('dotL', at, pitch, 1, 3); add('dotR', at + 3, pitch, 0.5, 3); add('dotL', at + 6, pitch, 0.25, 3); continue; }
+      const accent = steps > 3 ? 1 : 0.85;
+      if (keys) add('keys', at, pitch, accent * 0.95, steps * 2, 0.008); else add('float', at, pitch, accent, steps * 2 + 0.5, 0.008);
+      if (again || carol) add('soft', at, pitch - 12, 0.6, steps * 2, 0.012);
+      if (steps > 2) { add(step % 4 ? 'echoL' : 'echoR', at + 6, pitch, 0.42, 4); if (half || steps > 5) add(step % 4 ? 'echoR' : 'echoL', at + 12, pitch, 0.26, 4); }
     }
-    if (section === 'wind') { for (let i = 0; i < 7; i++) if (bar) add('clack', i * 0.75, 64 + i, 0.6); if (!bar) add('drone', 0, 36, 0.8); }
-    if (section === 'stuck') {
-      // It repeats the first three notes, lower and slower each time, until the spring gives out.
-      if (bar < 3) { const every = [0.5, 0.8, 1.3][bar]; for (let i = 0; i * every < 7.5; i++) add('box', i * every, [75, 79, 75][i % 3] - bar * 1.5 - i * 0.1, 0.9 - i * 0.035); slow = 1 + bar * 0.08; }
-      else { add('scrape', 0, 0, 1); add('piano', 4, 36, 1); add('piano', 4, 37, 0.8); }
-      if (bar === 0) add('drone', 0, 37, 1);
-      add('heart', 0, 0, 0.8); add('heart', 0.7, 66, 0.5);
-    }
-    if (working) {
-      const root = BASS[section][bar], high = root < 36 ? root + 12 : root;
-      add('growl', 0, high, 0.6); add('piano', 0, root, 0.65); add('growl', 3, high + 6, 0.35); add('growl', 6, high, 0.45);
-      for (const [i, n] of CLASH[bar].entries()) add('bow', i * 0.4, n, section === 'ask' ? 0.32 : 0.45, 7);
-      if (bar % 4 === 0) add('drone', 0, 36, 0.6);
-      // A machine that still works, more or less.
-      add('kick', 0, 0, 0.8); add('kick', rnd() < 0.3 ? 5 : 4, 0, 0.55);
-      add('clack', 2, 0, 1); add('clack', 6, 0, 1); if (rnd() < 0.35) add('clack', 6.75, 76, 0.5);
-      for (let step = 0; step < 8; step++) if (rnd() < 0.85) add('tick', step, 0, step % 2 ? 0.9 : 0.55);
-      if (section === 'lift' && bar % 2) add('snare', 6, 0, 0.6);
-      if (last) add('anvil', 6, 0, 0.7);
-    }
-    if (xmas) { for (const step of working ? [0, 2, 4, 6] : [0]) add('chain', step, 0, step % 4 ? 0.6 : 0.9); if (bar === 0 && section !== 'stuck') add('toll', 0, 48, 0.8); if (last) add('chains', 4, 0, 0.7); }
-    return { seconds: STEP * 8 * slow, notes, section };
-  };
-}
+    // The piano answers the tune: three voices, late in the first bar and early in the second.
+    if (running) for (const [step, level] of second ? [[6, 0.5]] : [[0, 0.75], [11, 0.5]]) for (const n of measure.pad.slice(0, 3)) add('soft', step, n,
+      level * (section === 'cruise' ? 1 : 0.72), 5, 0.01);
+    if (section === 'climb' || section === 'answer') for (const [i, step] of [0, 3, 6, 9, 12].entries()) add(i % 2 ? 'dotR' : 'dotL', step, measure.pad[(i + second * 2) % 4] + 12,
+      section === 'climb' ? 0.6 + 0.05 * bar : 0.42, 2);
 
-export const createSong = (name: SongName, season: Season, rnd: () => number = Math.random): (() => Bar) => (name === 'corrupt' ? corrupt : hunted)(season === 'christmas', rnd);
+    if (running) {
+      // The held bass is let go before the next note, so that they only overlap while it fades.
+      for (const [at, up, steps] of line) if (at >= second * 16 && at < second * 16 + 16) add(steps > 3 ? 'sub' : 'roll', at - second * 16, root + up, up === 12 ? 0.72 : at ? 0.88 : 1,
+        Math.max(1, steps - 1.5));
+      if (!second) add('reese', 0, root + 12, section === 'cruise' ? 1.1 : 0.62, 31);
+    } else if (!second) { add('sub', 0, root, 0.95, opening ? 28 : 22); if (half) add('roll', 26, root + 7, 0.6, 3); }
+
+    if (running) {
+      const [kick, snare, ghost, hat] = last ? pick(FILLS, rnd) : bar % 4 === 3 ? pick(TURNS, rnd) : fresh ? BREAKS[0] : pick(BREAKS, rnd);
+      beat('kick', kick, 1); beat('snare', snare, 1); beat('ghost', ghost, 1.35); beat('hat', hat, 0.95);
+      if (xmas) beat('sleigh', carol ? 'x...o...x...o...' : 'x.......o.......', carol ? 1 : 0.7);
+      if (section !== 'theme' || again) beat('shake', '.-.o.-.-.o.-.-.o', 1);
+      if (section === 'climb' || section === 'answer') beat('ride', section === 'climb' ? 'x...x...x...x...' : '..x...x...x...x.', 0.9);
+      if (section === 'theme' && second) add('open', 14, 0, 0.9);
+    }
+    if (half) { beat('low', second ? '......o...o.....' : 'x...............', 0.95); if (second) add('wide', 0, 0, 0.95);
+      beat('hat', '....o.......o...', 0.9); beat('ghost', second ? '......-......-..' : '...........-..-.', 1.2); }
+    if (opening) { beat('hat', bar ? 'x.o.x.o.x.o.x.o.' : '....o.......o...', 0.4 + bar * 0.17); if (bar > 1) { beat('kick', 'x.........x.....', 0.8); beat('ghost',
+      bar === 3 ? '....o..-.o..o.oo' : '....o..-.o..o..-', 1.4); } }
+    if (closing) { beat('hat', 'x.o.x.o.x.o.x.o.', 0.4 + bar * 0.17); beat('kick', bar === 3 ? 'x.....x.........' : 'x.........x.....', 0.75); beat('ghost', ['....o.......o...',
+      '....o..-....o..-', '....o..-.o..o.-.', '....o..o..o.o.oo'][bar], 1.4); }
+    if (fresh && !opening) add('wash', 0, 0, section === 'cruise' || half ? 1 : 0.7);
+    if ((opening || closing) && bar === 2) add('rise', 0, 0, 0.85);
+    return { seconds: STEP * 16, notes, section };
+  };
+};
+
+export const createSong = (name: SongName, season: Season, rnd: () => number = Math.random): (() => Bar) => (name === 'menu' ? menu : match)(rnd, season === 'christmas');

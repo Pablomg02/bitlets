@@ -19,8 +19,6 @@ export const note = (semitones: number) => 440 * 2 ** (semitones / 12);
 
 export type Osc = (freq: number, extra?: number) => number;
 export type Filter = (x: number, cutoff: number, q?: number) => number;
-/** frequency ratio, level, decay time */
-export type Partial = readonly [number, number, number];
 
 /** Takes the edge off a waveform's jumps, which would otherwise alias into a harsh buzz. */
 const blep = (p: number, dt: number) => (p < dt ? -((p / dt - 1) ** 2) : p > 1 - dt ? ((p - 1) / dt + 1) ** 2 : 0);
@@ -45,7 +43,6 @@ export class Synth {
   }
 
   sine(): Osc { let p = 0; return (f) => { p = (p + f / this.rate) % 1; return Math.sin(TAU * p); }; }
-  tri(): Osc { let p = 0; return (f) => { p = (p + f / this.rate) % 1; return 1 - 4 * Math.abs(p - 0.5); }; }
   saw(): Osc { let p = this.rnd(); return (f) => { const d = f / this.rate; p = (p + d) % 1; return 2 * p - 1 - blep(p, d); }; }
   pulse(): Osc {
     let p = 0;
@@ -69,17 +66,6 @@ export class Synth {
   high() { return this.svf((_, __, h) => h); }
   band() { return this.svf((_, b) => b); }
 
-  /** A struck object: each partial rings and dies on its own. By ten times its decay nobody hears it, and it is no longer computed. */
-  struck(freq: number, partials: readonly Partial[]): (t: number) => number {
-    const oscs = partials.map(() => this.sine());
-    return (t) => {
-      if (t < 0) return 0;
-      let x = 0;
-      for (let i = 0; i < partials.length; i++) { const [r, level, tau] = partials[i]; if (freq * r < this.rate * 0.45 && t < tau * 10) x += oscs[i](freq * r) * level * Math.exp(-t / tau); }
-      return x * Math.min(1, t * 1500);
-    };
-  }
-
   /** Adds the space around a sound. `size` is roughly the room in metres, `tail` how long it takes to fade. */
   room(dry: Float32Array<ArrayBuffer>, size: number, tail: number, wet: number, dull = 3500): Float32Array<ArrayBuffer> {
     const out = new Float32Array(dry.length + Math.ceil(tail * this.rate));
@@ -98,12 +84,6 @@ export class Synth {
     return out;
   }
 }
-
-/** Materials to strike. None of them was made to be played. */
-export const IRON: readonly Partial[] = [[1, 1, 0.16], [1.41, 0.7, 0.11], [2.09, 0.55, 0.08], [2.83, 0.4, 0.05], [4.17, 0.3, 0.03], [5.9, 0.2, 0.015]];
-export const BONE: readonly Partial[] = [[1, 1, 0.03], [1.62, 0.55, 0.018], [2.9, 0.25, 0.008]];
-/** A cold tine: a clean note with a wrong one behind it. */
-export const TINE: readonly Partial[] = [[1, 1, 0.22], [1.012, 0.5, 0.18], [2.83, 0.3, 0.07], [5.4, 0.15, 0.02]];
 
 /**
  * Loudness as the ear hears it: the loudest 60 ms, ignoring the bass that small speakers cannot play.

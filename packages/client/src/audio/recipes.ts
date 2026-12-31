@@ -1,189 +1,267 @@
-/** What the game sounds like: iron, bone and breath. The world may be pastel, but it wants you gone. */
+/** What the game sounds like: well-made equipment. A clean transient, a tight body with weight under it and a short tail of air; menus are taps on glass. */
 import { FROST_SECONDS, METEOR_SECONDS } from '@bitlets/shared';
 import type { Recipe, SoundName } from './sounds.ts';
-import { BONE, IRON, type Partial, type Synth, TAU, TINE, decay, env, gate, glide, note, ramp } from './synth.ts';
+import { type Synth, TAU, decay, env, gate, glide, note, ramp } from './synth.ts';
+import { air, crack, drive, fm, passing, phaser, spread, tail, tap, weight } from './parts.ts';
 
-const drive = (x: number, amount: number) => Math.tanh(x * amount) / Math.tanh(amount);
-const thump = (s: Synth, from: number, to: number, bend: number, tau: number) => { const o = s.sine(); return (t: number) => (t < 0 ? 0 : o(glide(t, from, to, bend)) * env(t, 0.0015, tau)); };
-const air = (s: Synth) => { const n = s.noise(), b = s.band(); return (cutoff: number, q = 1) => b(n(), cutoff, q); };
-const dust = (s: Synth) => { const n = s.noise(), l = s.low(); return (cutoff: number) => l(n(), cutoff); };
-/** What a small speaker can play of a shot: a hard knock in the middle and a burst of grit. */
-const crack = (s: Synth, from: number, to: number, tau: number, grit: number) => { const knock = thump(s, from, to, tau * 0.5, tau), a = air(s), b = air(s); return (t: number) => (t < 0 ? 0 : drive(1.1 * knock(t) + 3 * a(grit, 0.6) * decay(t, tau * 0.55) + 1.5 * b(grit * 2.1, 0.9) * decay(t, tau * 0.2), 2.4)); };
-const short = (material: readonly Partial[], by: number) => material.map(([r, l, t]) => [r, l, t * by] as const);
-const tune = (s: Synth, notes: number[], every: number, of: readonly Partial[]) => { const bars = notes.map((n) => s.struck(note(n), of)); return (t: number) => bars.reduce((x, bar, i) => x + bar(t - i * every), 0); };
-/** Two voices a sour semitone apart, which grind against each other. */
-const pair = (s: Synth) => { const a = s.saw(), b = s.saw(); return (f: number, apart = 1.059) => a(f) + 0.8 * b(f * apart); };
-/** Blues scale for the tokens: it climbs without ever sounding happy. */
-const CLIMB = [0, 3, 5, 6, 7, 10];
+/** Semitones from A4: F, G, Bb, C and Eb, the five notes that belong to nearly every chord of both songs. */
+const CLIMB = [-4, -2, 1, 3, 6];
+/** The opening of both songs, in the key of the matches: three notes up and the one that hangs over them. */
+const HOOK = [6, 10, 13, 15];
+
+/** The four takes: a few percent up and down, in no order that can be followed. */
+const near = (k: number, by = 0.03) => 1 + [0, 1, -0.8, 0.4][k % 4] * by;
+/** The electric piano of the songs, one note after another. */
+const chime = (s: Synth, notes: readonly number[], every: number, tau: number, bright = 1) => {
+  const a = notes.map(() => fm(s, 1)), b = notes.map(() => fm(s, 3));
+  return (t: number) => {
+    let x = 0;
+    for (let i = 0; i < notes.length; i++) { const u = t - i * every, f = note(notes[i]); if (u >= 0 && u < tau * 8) x += (a[i](f, bright * (0.8 * decay(u, tau * 0.5) + 0.2))
+      + 0.22 * bright * b[i](f * 1.002, 0.5) * decay(u, tau * 0.3)) * env(u, 0.0025, tau); }
+    return x;
+  };
+};
+/** A part that slides in its rail. */
+const slide = (s: Synth, from: number, to: number, start: number, end: number) => { const a = air(s); return (t: number) => a(from + (to - from) * ramp(t, start, end),
+  2.2) * Math.sin(Math.PI * ramp(t, start, end)); };
+const hump = (t: number, start: number, end: number) => Math.sin(Math.PI * ramp(t, start, end));
 
 export const RECIPES: Record<SoundName, Recipe> = {
   knife(s, k) {
-    const a = air(s), steel = s.struck(1850 + k * 90, short(IRON, 0.7)), low = dust(s);
-    return s.make(0.26, (t) => a(400 + 2300 * Math.sin(Math.PI * ramp(t, 0, 0.13)), 2) * 2 * Math.sin(Math.PI * ramp(t, 0, 0.14)) + 0.13 * steel(t - 0.045) + 0.7 * low(420) * env(t - 0.05, 0.01, 0.03));
+    // Air that parts and closes: the pitch drops as the edge goes by.
+    const a = air(s), b = air(s), swirl = phaser(), v = near(k, 0.06), touch = tap(s, 520 * v, 0.012, 0.5);
+    return s.make(0.24, (t) => { const pass = passing(t, 0.075, 0.035, 0.38) * v; return swirl(2.2 * a(1500 * pass, 2.2) + 0.9 * b(3100 * pass, 2.5), ramp(t, 0, 0.16)) * hump(t, 0, 0.17) ** 1.6
+      + 0.35 * touch(t - 0.075); });
   },
   pistol(s, k) {
-    const hit = crack(s, 900 + k * 35, 260, 0.032, 1300), body = thump(s, 330 + k * 14, 82, 0.022, 0.06), slide = s.struck(720 + k * 45, short(IRON, 0.35));
-    return s.room(s.make(0.24, (t) => hit(t) + 0.55 * body(t) + 0.2 * slide(t - 0.02)), 3.2, 0.32, 0.28, 1900);
-  },
-  shotgun(s, k) {
-    const hit = crack(s, 560 + k * 20, 150, 0.06, 680), body = thump(s, 230 + k * 8, 50, 0.045, 0.14), a = air(s), d = dust(s), pump = s.struck(480, short(IRON, 0.35)), pellets = Array.from({ length: 5 }, (_, i) => i * 0.009 + s.range(0, 0.005));
-    return s.room(s.make(0.5, (t) => 0.8 * hit(t) + drive(0.6 * body(t) + 1.3 * a(720, 0.7) * pellets.reduce((x, at) => x + (t < at ? 0 : decay(t - at, 0.018)), 0) + 2.2 * d(glide(t, 1900, 420, 0.08)) * env(t, 0.003, 0.09), 1.8) + 0.14 * pump(t - 0.19) + 0.1 * pump(t - 0.27)), 5.5, 0.6, 0.35, 1600);
+    // The plainest one, which the others are measured against: a click, a knock and a slide that comes back.
+    const v = near(k), shot = crack(s, 900 * v, 2700, 0.02), body = weight(s, 330 * v, 88, 0.014, 0.05), left = tail(s, 2600, 700, 0.05, 0.045), back = tap(s, 780 * v, 0.009, 0.8);
+    return s.make(0.24, (t) => 0.8 * shot(t) + 0.62 * body(t) + 0.75 * left(t - 0.006) + 0.16 * back(t - 0.062));
   },
   rifle(s, k) {
-    const hit = crack(s, 1050 + k * 40, 330, 0.02, 1500), body = thump(s, 300, 110, 0.014, 0.03), bolt = s.struck([640, 700, 610, 670][k], short(IRON, 0.18));
-    return s.room(s.make(0.12, (t) => hit(t) + 0.45 * body(t) + 0.3 * bolt(t - 0.004)), 2, 0.12, 0.2, 1900);
-  },
-  raygun(s) {
-    const p = pair(s), low = s.low(), o = s.sine(), a = air(s), sub = thump(s, 150, 48, 0.1, 0.22);
-    return s.room(s.make(0.75, (t) => { const f = glide(t, 1250, 92, 0.13); return drive(low(p(f, 1.045), 400 + f * 2.5, 1.5) * env(t, 0.004, 0.2) * (1 + 0.5 * Math.sin(TAU * 38 * t)), 1.8) + 0.5 * o(f * 1.41) * env(t, 0.004, 0.12) + 0.8 * sub(t) + 0.5 * a(900) * env(t, 0.02, 0.14); }), 5, 0.7, 0.35, 2000);
-  },
-  dash(s) {
-    const a = air(s), d = dust(s), o = s.sine();
-    return s.make(0.26, (t) => 1.7 * a(300 + 1700 * ramp(t, 0, 0.13) - 900 * ramp(t, 0.13, 0.24), 1.8) * Math.sin(Math.PI * ramp(t, 0, 0.23)) + 0.8 * d(300) * env(t, 0.01, 0.07) + 0.3 * o(190 - 330 * t) * Math.sin(Math.PI * ramp(t, 0, 0.2)));
-  },
-  cloak(s) {
-    // Breathed in, not out.
-    const a = air(s), b = air(s), bells = tune(s, [7, 6, 1, 0], 0.09, TINE);
-    return s.room(s.make(0.75, (t) => 1.6 * a(480 + 900 * ramp(t, 0, 0.55), 3) * ramp(t, 0, 0.5) ** 2 * (1 - ramp(t, 0.52, 0.6)) + 0.7 * b(1900, 4) * ramp(t, 0.1, 0.5) ** 3 * (1 - ramp(t, 0.52, 0.58)) + 0.16 * bells(t)), 7, 0.9, 0.5, 1800);
-  },
-  hook(s) {
-    // A chain paid out, and the jerk at the end of it.
-    const links = Array.from({ length: 9 }, (_, i) => [i * 0.021 + s.range(0, 0.008), s.struck(s.range(800, 1500), short(IRON, 0.22))] as const), jerk = s.struck(330, short(IRON, 0.8)), a = air(s), o = s.tri();
-    return s.room(s.make(0.46, (t) => links.reduce((x, [at, l]) => x + 0.35 * l(t - at), 0) + 0.8 * jerk(t - 0.2) + 1.1 * a(700 + 1100 * ramp(t, 0, 0.18), 1.6) * Math.sin(Math.PI * ramp(t, 0, 0.2)) + 0.4 * o(glide(t, 240, 110, 0.06)) * env(t, 0.003, 0.09)), 3.5, 0.4, 0.25, 2100);
-  },
-  pulse(s) {
-    const body = thump(s, 190, 41, 0.08, 0.26), p = pair(s), low = s.low(), d = dust(s);
-    return s.room(s.make(0.7, (t) => drive(0.6 * body(t) + 0.8 * low(p(glide(t, 130, 62, 0.15), 1.05), 900 - 600 * ramp(t, 0, 0.4)) * env(t, 0.01, 0.17) + 2.6 * d(glide(t, 1700, 330, 0.12)) * env(t, 0.006, 0.14), 1.6)), 7, 0.9, 0.4, 1400);
-  },
-  meteor(s) {
-    // It screams on the way down.
-    const a = s.sine(), b = s.sine(), w = air(s), body = thump(s, 140, 36, 0.09, 0.26), d = dust(s), L = METEOR_SECONDS;
-    return s.room(s.make(L + 0.8, (t) => {
-      const f = glide(t, 1050, 210, 0.6) * (1 + 0.02 * Math.sin(TAU * 9 * t)), fall = Math.sin(Math.PI * ramp(t, 0, L)) ** 1.3;
-      return t < L ? 0.24 * (a(f) + 0.8 * b(f * 1.059)) * fall + 0.7 * w(1000 - 650 * ramp(t, 0, L), 1.4) * ramp(t, 0.1, L) : drive(0.7 * body(t - L) + 3 * d(glide(t - L, 2100, 300, 0.12)) * env(t - L, 0.003, 0.17), 1.8);
-    }), 6, 0.9, 0.35, 1500);
-  },
-  guard(s) {
-    const plate = s.struck(415, IRON), other = s.struck(587, IRON), knock = s.struck(210, BONE);
-    return s.room(s.make(0.55, (t) => plate(t) + 0.6 * other(t) + knock(t)), 4, 0.5, 0.25, 2300);
-  },
-  impact(s, k) {
-    const bone = s.struck(290 + k * 42, BONE), a = air(s), d = dust(s);
-    return s.make(0.12, (t) => drive(bone(t) + a(1100, 0.8) * decay(t, 0.007) + 0.8 * d(500) * decay(t, 0.02), 1.6));
-  },
-  hurt(s, k) {
-    // Something wet, and a growl cut short.
-    const p = pair(s), low = s.low(), a = air(s), knock = s.struck(165 + k * 12, BONE), throat = s.band();
-    return s.make(0.26, (t) => { const v = drive(low(p(glide(t, 250 + k * 16, 82, 0.07)), 1300), 1.8) * env(t, 0.004, 0.08) * (1 + 0.6 * Math.sin(TAU * 47 * t)); return 0.6 * v + 0.6 * throat(v, 620, 3) + knock(t) + 1.2 * a(800, 0.7) * decay(t, 0.014); });
-  },
-  gone(s) {
-    // It breaks, the pieces ring on the way down, and the current goes.
-    const body = thump(s, 210, 40, 0.06, 0.18), a = air(s), d = dust(s), p = pair(s), low = s.low(), bits = [10, 4, 9, 3, -3, -9].map((n, i) => [0.05 + i * 0.062 + s.range(0, 0.02), s.struck(note(n), short(IRON, 1.1))] as const);
-    return s.room(s.make(0.95, (t) => drive(0.6 * body(t) + 3.4 * a(1100, 0.5) * decay(t, 0.035) + 1.8 * d(700) * env(t, 0.004, 0.08), 1.8) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.34 * 0.92 ** i, 0) + 0.4 * low(p(glide(Math.max(0, t - 0.05), 260, 44, 0.2)), 650) * gate(t, 0.05, 0.7, 0.06)), 6, 0.9, 0.38, 1700);
-  },
-  blast(s) {
-    const body = thump(s, 160, 33, 0.12, 0.42), d = dust(s), a = air(s), bits = Array.from({ length: 12 }, (_, i) => [0.16 + i * 0.065 + s.range(0, 0.05), s.struck(s.range(240, 1100), i % 2 ? BONE : short(IRON, 0.7))] as const);
-    return s.room(s.make(1.4, (t) => drive(0.7 * body(t) + 3.4 * d(glide(t, 2600, 260, 0.2)) * env(t, 0.003, 0.27) + 2 * a(800, 0.6) * decay(t, 0.05), 1.8) + bits.reduce((x, [at, w], i) => x + w(t - at) * 0.3 * 0.9 ** i, 0)), 9, 1.4, 0.4, 1400);
-  },
-  blip(s) {
-    const o = s.sine(), h = s.sine();
-    return s.make(0.15, (t) => { const f = 300 + 330 * ramp(t, 0, 0.09) ** 2; return (o(f) + 0.5 * h(f * 1.414)) * Math.sin(Math.PI * ramp(t, 0, 0.14)); });
-  },
-  firewall(s) {
-    // Iron beaten faster and faster, over a siren that only knows two notes.
-    const hits = Array.from({ length: 13 }, (_, i) => { const at = 0.9 * (1 - (1 - i / 13) ** 1.5); return [at, s.struck(190 + i * 15, short(IRON, 0.8)), thump(s, 120 + i * 4, 45 + i * 3, 0.03, 0.09), 0.45 + i * 0.05] as const; }), p = pair(s), low = s.low();
-    return s.room(s.make(1.05, (t) => hits.reduce((x, [at, iron, drum, level]) => x + (0.5 * iron(t - at) + 1.2 * drum(t - at)) * level, 0) + 0.5 * drive(low(p(110 + 46 * ramp(t, 0, 0.9)), 500 + 900 * ramp(t, 0, 0.9)), 1.6) * ramp(t, 0, 0.85) * (1 - ramp(t, 0.92, 1))), 6, 0.6, 0.3, 1800);
-  },
-  goose(s) {
-    // Still a goose. Bigger than it should be, and not joking.
-    const o = s.saw(), q = s.pulse(), under = s.saw(), f1 = s.band(), f2 = s.band(), f3 = s.band(), hiss = air(s);
-    const at = (t: number, start: number, length: number, base: number) => (t < start || t > start + length ? null : [base * (0.8 + 0.2 * ramp(t, start, start + 0.05) - 0.24 * ramp(t, start + length * 0.5, start + length)), gate(t, start, start + length, 0.02)] as const);
-    return s.room(s.make(0.8, (t) => { const h = at(t, 0, 0.17, 196) ?? at(t, 0.23, 0.48, 185), x = h ? drive(o(h[0]) + 0.6 * q(h[0] * 1.03, 0.3) + 0.9 * under(h[0] / 2), 1.6) * h[1] * (1 + 0.5 * Math.sin(TAU * 31 * t)) : 0; return f1(x, 480, 3.5) + 0.8 * f2(x, 980, 5) + 0.25 * f3(x, 2300, 6) + 0.3 * hiss(2600, 1) * gate(t, 0.25, 0.75, 0.12); }), 6, 0.7, 0.35, 1900);
-  },
-  coin(s, step) {
-    const f = note(1 + CLIMB[step % 6] + 12 * Math.floor(step / 6)), a = s.struck(f, TINE), tooth = s.struck(1500, BONE);
-    return s.make(0.42, (t) => a(t) + 0.25 * a(t) * Math.sin(TAU * 11 * t) + 0.18 * tooth(t));
-  },
-  buy(s) {
-    // A coin drops into a machine that has not been oiled.
-    const drop = s.struck(690, short(IRON, 0.5)), slot = s.struck(300, BONE), bars = tune(s, [-9, -3], 0.09, TINE), n = air(s), hum = s.saw(), low = s.low();
-    return s.room(s.make(0.75, (t) => 0.6 * drop(t) + 0.4 * drop(t - 0.07) + 1.2 * slot(t - 0.17) + 0.8 * bars(t - 0.17) + 0.5 * n(1300) * env(t - 0.17, 0.004, 0.02) + 0.35 * low(hum(58), 500) * gate(t, 0.2, 0.62, 0.08)), 3, 0.35, 0.25, 2000);
-  },
-  take(s) {
-    const latch = s.struck(520, short(IRON, 0.45)), knock = s.struck(230, BONE), bars = tune(s, [-9, -2], 0.075, TINE);
-    return s.room(s.make(0.42, (t) => 0.7 * latch(t) + knock(t) + 0.6 * latch(t - 0.07) + 0.6 * bars(t)), 2.5, 0.25, 0.2, 2200);
-  },
-  denied(s) {
-    const p = pair(s), low = s.low(), k = s.struck(190, BONE);
-    return s.make(0.42, (t) => 0.8 * drive(low(p(t < 0.15 ? 116 : 98), 850), 1.8) * (gate(t, 0, 0.1, 0.008) + gate(t, 0.15, 0.36, 0.02)) + 0.8 * (k(t) + k(t - 0.15)));
-  },
-  upload(s) {
-    // You got away. It opens up, but it does not quite resolve.
-    const bells = tune(s, [-14, -7, -2, 1, 5, 10, 13], 0.12, TINE), pads = [-26, -19, -14, -11, -2].map((n) => [note(n), s.saw(), s.saw()] as const), low = s.low(), a = air(s);
-    return s.room(s.make(1.9, (t) => 0.55 * bells(t) + 0.32 * low(pads.reduce((x, [f, o, q]) => x + o(f) + q(f * 1.006), 0), 300 + 1300 * ramp(t, 0, 1.1)) * ramp(t, 0, 0.9) ** 1.5 * (1 - ramp(t, 1.15, 1.9)) + 0.6 * a(400 + 1700 * ramp(t, 0, 1), 2) * Math.sin(Math.PI * ramp(t, 0, 1.2))), 10, 1.5, 0.45, 2200);
+    // Narrow and hard, with the return of the bolt inside it: that is what makes a burst of them sound like a mechanism.
+    const v = near(k, 0.035), shot = crack(s, 1350 * v, 3000, 0.013), body = weight(s, 260 * v, 112, 0.009, 0.026), left = tail(s, 2400, 900, 0.02, 0.018), bolt = tap(s, 1080 * v, 0.006, 0.4);
+    return s.make(0.125, (t) => 0.8 * shot(t) + 0.6 * body(t) + 0.6 * left(t - 0.004) + 0.2 * bolt(t - 0.034));
   },
   smg(s, k) {
-    // Teeth: a dry little bite of iron that can be repeated very quickly.
-    const hit = crack(s, 1250 + k * 55, 430, 0.013, 1900), bolt = s.struck([910, 980, 860, 940][k], short(IRON, 0.12)), body = thump(s, 290, 130, 0.01, 0.018);
-    return s.make(0.085, (t) => hit(t) + 0.35 * bolt(t - 0.003) + 0.35 * body(t));
-  },
-  double(s, k) {
-    // Lower and wider than the shotgun, and nothing is pumped after it: both barrels are left ringing.
-    const hit = crack(s, 430 + k * 16, 115, 0.075, 520), body = thump(s, 185 + k * 6, 38, 0.055, 0.18), a = air(s), d = dust(s), barrel = s.struck(262, short(IRON, 0.5)), pellets = Array.from({ length: 5 }, (_, i) => i * 0.007 + s.range(0, 0.004));
-    return s.room(s.make(0.55, (t) => 0.8 * hit(t) + drive(0.8 * body(t) + 1.3 * a(560, 0.7) * pellets.reduce((x, at) => x + (t < at ? 0 : decay(t - at, 0.022)), 0) + 2.4 * d(glide(t, 1700, 340, 0.1)) * env(t, 0.003, 0.11), 1.9) + 0.12 * barrel(t - 0.03)), 6, 0.7, 0.36, 1500);
+    // Hardly more than the transient. Fourteen a second have to stay fourteen, and not a drill.
+    const v = near(k, 0.045), shot = crack(s, 1600 * v, 3300, 0.0085, 1.8), body = weight(s, 380 * v, 175, 0.006, 0.014, 1.4);
+    return s.make(0.08, (t) => 0.75 * shot(t) + 0.6 * body(t));
   },
   burst(s, k) {
-    // Three of these are a gallop of bone: rounder than the rifle, and further from the ear.
-    const hit = crack(s, 800 + k * 30, 240, 0.024, 1200), body = thump(s, 260, 84, 0.018, 0.045), bone = s.struck([350, 380, 330, 365][k], short(BONE, 0.5));
-    return s.room(s.make(0.15, (t) => hit(t) + 0.5 * body(t) + 0.4 * bone(t - 0.004)), 2.6, 0.2, 0.24, 1800);
+    // It has a silencer: the crack is swallowed and what comes out is a hollow breath of pressure.
+    const v = near(k), n = s.noise(), tube = s.band(), l = s.low(), body = weight(s, 290 * v, 96, 0.016, 0.042), left = tail(s, 1900, 600, 0.03, 0.03), edge = crack(s, 900, 2100, 0.007);
+    return s.make(0.16, (t) => 4.2 * tube(n(), glide(t, 1050, 620, 0.025) * v, 2.4) * env(t, 0.0015, 0.026) + 0.45 * body(t) + 0.8 * left(t) + 0.4 * l(edge(t), 2600));
+  },
+  shotgun(s, k) {
+    // Wide, then the pump: back and forth, two taps a little apart, always in the same place.
+    const v = near(k), shot = crack(s, 620 * v, 1900, 0.045), body = weight(s, 190 * v, 52, 0.035, 0.12, 2.2), left = tail(s, 3400, 480, 0.07, 0.085),
+      grains = Array.from({ length: 5 }, (_, i) => [0.004 + i * 0.008 + s.range(0, 0.004), crack(s, 900 + 170 * i, 2300, 0.008)] as const),
+      rail = slide(s, 700, 1500, 0.27, 0.37), there = tap(s, 430, 0.014, 0.8), home = tap(s, 610, 0.012, 0.9);
+    return s.make(0.5, (t) => 0.8 * shot(t) + 0.65 * body(t) + 0.95 * left(t) + 0.3 * grains.reduce((x, [at, g]) => x + g(t - at), 0) + 0.2 * rail(t) + 0.24 * there(t - 0.275)
+      + 0.26 * home(t - 0.37));
+  },
+  double(s, k) {
+    // Two barrels an instant apart, an octave under the shotgun, and nothing after them but the air moving back.
+    const v = near(k), a = crack(s, 430 * v, 1350, 0.055), b = crack(s, 360 * v, 1100, 0.06), body = weight(s, 150 * v, 40, 0.05, 0.19, 2.4), again = weight(s, 175, 45, 0.04, 0.12, 2),
+      left = tail(s, 2100, 260, 0.13, 0.17, 0.008), swirl = phaser();
+    return s.room(s.make(0.55, (t) => 0.75 * a(t) + 0.7 * b(t - 0.019) + 0.72 * body(t) + 0.4 * again(t - 0.019) + 1.5 * swirl(left(t), 0.7 - 0.6 * ramp(t, 0, 0.5))), 6, 0.45, 0.22, 1300);
   },
   sniper(s) {
-    const hit = crack(s, 780, 190, 0.055, 1150), body = thump(s, 260, 46, 0.045, 0.17), d = dust(s), bolt = s.struck(1250, short(IRON, 0.25));
-    return s.room(s.make(1, (t) => hit(t) + drive(0.5 * body(t) + 2.4 * d(glide(t, 1500, 330, 0.1)) * env(t, 0.003, 0.12), 1.8) + 0.25 * bolt(t) + 1.1 * d(650) * env(t - 0.24, 0.05, 0.16)), 13, 1.5, 0.45, 1300);
+    // One clean crack, the shock wave behind it, and the same shot coming back twice from somewhere far away.
+    const shot = crack(s, 1000, 3000, 0.032, 2.6), body = weight(s, 260, 45, 0.034, 0.16, 2.3), left = tail(s, 3800, 420, 0.1, 0.12), wave = air(s), back = tail(s, 1500, 420, 0.08, 0.05, 0.012),
+      far = tail(s, 900, 300, 0.1, 0.07, 0.02);
+    return s.room(s.make(0.95, (t) => 0.95 * shot(t) + 0.6 * body(t) + 0.8 * left(t) + 1.8 * wave(glide(t, 2100, 330, 0.16), 3.5) * env(t, 0.03, 0.16) + 0.55 * back(t - 0.23)
+      + 0.32 * far(t - 0.44)), 14, 1, 0.28, 1500);
   },
-  freezer(s, k) {
-    // Breath through a pipe, and a splinter of ice.
-    const a = air(s), chip = s.struck(note([27, 28, 33, 34][k]!), short(TINE, 0.16)), pipe = s.struck([380, 402, 361, 390][k]!, short(IRON, 0.16));
-    return s.room(s.make(0.2, (t) => 1.5 * a(glide(t, 2600, 900, 0.05), 2.2) * env(t, 0.004, 0.035) + 0.3 * chip(t) + 0.4 * pipe(t)), 2.4, 0.22, 0.24, 2600);
+  raygun(s) {
+    // A beam: a tone thrown down two octaves with its own notches running through it, and the air closing where it was.
+    const a = fm(s, 2), b = fm(s, 1), swirl = phaser(6), sub = weight(s, 165, 48, 0.07, 0.19, 2), left = tail(s, 3000, 500, 0.12, 0.13), edge = crack(s, 1300, 3000, 0.012);
+    return s.room(s.make(0.68, (t) => { const f = glide(t, 880, 147, 0.15);
+      return 1.05 * swirl(drive(a(f, 2.4 * decay(t, 0.16) + 0.9) + 0.8 * b(f * 1.007, 2.6 * decay(t, 0.25) + 0.6), 1.5), 0.5 + 0.45 * Math.cos(TAU * 9 * t)) * env(t, 0.002, 0.17) + 0.5 * sub(t)
+        + 0.5 * left(t) + 0.5 * edge(t); }), 7, 0.5, 0.24, 2000);
   },
-  freeze(s) {
-    // Everything stops: a groan of ice, and a crack that runs away.
-    const p = pair(s), low = s.low(), d = dust(s), cracks = [0, 0.03, 0.075, 0.1, 0.19, 0.24].map((at, i) => [at, s.struck([210, 640, 520, 880, 430, 700][i]!, short(i ? TINE : BONE, 0.4))] as const);
-    return s.room(s.make(0.95, (t) => 0.7 * low(p(glide(t, 96, 58, 0.3), 1.06), 700) * env(t, 0.02, 0.24) + 1.6 * d(2600) * env(t, 0.002, 0.05) + cracks.reduce((x, [at, c], i) => x + c(t - at) * 0.6 * 0.86 ** i, 0)), 6, 0.9, 0.36, 2200);
+  dash(s) {
+    const a = air(s), b = air(s), swirl = phaser(), o = s.sine();
+    return s.make(0.27, (t) => { const pass = passing(t, 0.1, 0.05, 0.45), go = Math.sin(Math.PI * ramp(t, 0, 0.26) ** 0.75); return swirl(2.6 * a(1000 * pass, 1.6) + 1.3 * b(2300 * pass, 2),
+      0.9 - 0.8 * ramp(t, 0, 0.25)) * go ** 1.6 + 0.2 * o(165 * pass) * go ** 2; });
   },
-  laser(s, k) {
-    // It never stops, so each piece fades into the next. The hotter, the higher it whines. `k` is how hot.
-    const p = pair(s), low = s.low(), o = s.sine(), a = air(s), f = [92, 116, 146, 185][k]!, L = 0.42;
-    return s.make(L, (t) => { const e = Math.sin(Math.PI * ramp(t, 0, L)) ** 0.7; return e * (drive(low(p(f * (1 + 0.012 * Math.sin(TAU * 27 * t)), 1.06), 700 + k * 450, 2), 1.7) + 0.22 * o(f * 7.1) * (0.4 + k * 0.2) + 0.25 * a(1800 + k * 500, 3)); });
+  cloak(s) {
+    // The chord is still there, but its notches close over it until nothing is left.
+    const chord = [-14, -9, -2, 1, 5].map((n) => [note(n), fm(s, 1)] as const), a = air(s), swirl = phaser(8), l = s.low();
+    return s.room(s.make(0.68, (t) => { const u = ramp(t, 0, 0.62); return l(swirl(0.32 * chord.reduce((x, [f, o]) => x + o(f, 1.3 * (1 - u)), 0) + 1.1 * a(2600 - 1900 * u, 1.4),
+      0.95 - 0.95 * u), 3400 - 2900 * u) * ramp(t, 0, 0.07) * (1 - u) ** 1.2; }), 11, 0.9, 0.45, 2200);
   },
-  frost(s) {
-    // Something through the air, a dry knock, and ice that splits as it spreads.
-    const a = air(s), d = dust(s), L = FROST_SECONDS, bits = [22, 28, 21, 27, 16, 15].map((n, i) => [L + i * 0.04 + s.range(0, 0.015), s.struck(note(n), short(TINE, 0.5))] as const), knock = s.struck(310, BONE);
-    return s.room(s.make(L + 0.75, (t) => 0.9 * a(500 + 700 * ramp(t, 0, L), 1.6) * Math.sin(Math.PI * ramp(t, 0, L)) + 0.9 * knock(t - L) + 1.3 * d(2400) * env(t - L, 0.004, 0.09) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.4 * 0.87 ** i, 0)), 4, 0.6, 0.32, 2600);
+  hook(s) {
+    // Let go, a line that runs away from you, and a clamp.
+    const start = weight(s, 340, 130, 0.012, 0.03), a = air(s), line = fm(s, 1), swirl = phaser(), clamp = tap(s, 640, 0.02, 1), jaw = tap(s, 410, 0.03, 0.8), pull = weight(s, 210, 84, 0.02, 0.07);
+    return s.room(s.make(0.42, (t) => { const run = gate(t, 0.004, 0.2, 0.02); return 0.6 * start(t) + swirl(3 * a(2300 - 900 * ramp(t, 0, 0.2), 2.2) + 0.3 * line(490 - 150 * ramp(t, 0, 0.2),
+      1.6), 0.5 + 0.4 * Math.sin(TAU * 26 * t)) * run * (0.4 + 0.6 * decay(t, 0.12))
+      + 0.7 * clamp(t - 0.2) + 0.6 * jaw(t - 0.222) + 0.7 * pull(t - 0.2); }), 4, 0.3, 0.2, 2300);
   },
-  pry(s, k) {
-    // Iron forced against wood that does not want to give: a groan that climbs, and the crack of a nail.
-    const p = pair(s), low = s.low(), throat = s.band(), nail = s.struck([610, 540, 680, 575][k], short(IRON, 0.5)), wood = s.struck(170 + k * 14, BONE), a = air(s), from = 64 + k * 7;
-    return s.room(s.make(0.46, (t) => { const groan = drive(low(p(from + 52 * ramp(t, 0, 0.3) ** 2, 1.07), 1100), 1.8) * gate(t, 0.01, 0.31, 0.04) * (1 + 0.8 * Math.sin(TAU * (23 + k * 3) * t)); return 0.45 * groan + 0.7 * throat(groan, 760 + 500 * ramp(t, 0, 0.3), 5) + 0.8 * wood(t) + 0.5 * a(1500, 1.2) * env(t - 0.3, 0.002, 0.02) + 0.6 * nail(t - 0.3) + 0.9 * wood(t - 0.3); }), 4, 0.45, 0.3, 2000);
+  pulse(s) {
+    // A wave that starts under you and goes outwards: the weight first and the ring of air afterwards, getting lower as it leaves.
+    const sub = weight(s, 185, 43, 0.06, 0.23, 2.2), hum = fm(s, 1), a = air(s), b = air(s), swirl = phaser(6), hit = crack(s, 700, 1700, 0.02);
+    return s.room(s.make(0.7, (t) => 0.72 * sub(t) + 0.5 * hit(t) + 0.5 * hum(glide(t, 220, 65, 0.12), 2.4 * decay(t, 0.12)) * env(t, 0.004, 0.15)
+      + swirl(6 * a(glide(t, 2300, 340, 0.15), 1.6) + 3 * b(glide(t, 3600, 700, 0.15), 2.5), 0.9 - 0.8 * ramp(t, 0.02, 0.45)) * env(t, 0.045, 0.13)), 9, 0.6, 0.26, 1700);
   },
-  lid(s) {
-    // It gives way all at once, falls back on its hinges, and something that was shut in there breathes out.
-    const crash = thump(s, 190, 52, 0.05, 0.13), wood = s.struck(148, BONE), hinge = s.struck(392, short(IRON, 0.9)), other = s.struck(415, short(IRON, 0.7)), a = air(s), b = air(s);
-    return s.room(s.make(0.95, (t) => drive(0.8 * crash(t) + 2.2 * a(850, 0.6) * decay(t, 0.03), 1.8) + 1.1 * wood(t) + 0.5 * hinge(t - 0.12) + 0.45 * other(t - 0.12) + 0.9 * wood(t - 0.12) + 1.1 * b(900 - 520 * ramp(t, 0.15, 0.8), 2.6) * Math.sin(Math.PI * ramp(t, 0.14, 0.85)) ** 1.4), 5, 0.7, 0.35, 1800);
+  meteor(s) {
+    // It passes over with the pitch of something that is falling, and it is loudest just before it lands.
+    const tone = fm(s, 1), a = air(s), b = air(s), swirl = phaser(6), L = METEOR_SECONDS, sub = weight(s, 180, 39, 0.06, 0.23, 2.4), hit = crack(s, 560, 1700, 0.05), left = tail(s, 2900, 300,
+      0.13, 0.17);
+    return s.room(s.make(L + 0.62, (t) => {
+      const u = ramp(t, 0, L), f = 560 * 2 ** (-1.5 * u ** 1.5);
+      return t < L ? swirl(0.8 * tone(f, 0.5 + 1.8 * u) + 3 * a(f * 3.4, 1.8) + 1.4 * b(f * 6, 2), 0.5 + 0.42 * Math.sin(TAU * (0.9 * t + 1.6 * t * t))) * (0.1 + 0.9 * u ** 1.8) * ramp(t, 0, 0.06)
+        : 0.72 * sub(t - L) + 0.8 * hit(t - L) + 1.1 * left(t - L);
+    }), 8, 0.6, 0.24, 1500);
   },
-  call(s) {
-    // A siren in a throat of bone, twice, and somewhere under the ground they answer.
-    const p = pair(s), low = s.low(), f1 = s.band(), f2 = s.band(), chain = Array.from({ length: 7 }, (_, i) => [0.05 + i * 0.075 + s.range(0, 0.02), s.struck(s.range(260, 420), BONE)] as const), under = s.saw(), deep = s.low();
-    const cry = (t: number, at: number) => (t < at || t > at + 0.36 ? 0 : 1);
-    return s.room(s.make(1.05, (t) => { const at = t < 0.42 ? 0 : 0.42, on = cry(t, at) * gate(t, at + 0.02, at + 0.33, 0.03), f = 330 + 215 * ramp(t, at, at + 0.14) - 120 * ramp(t, at + 0.2, at + 0.36), v = drive(low(p(f, 1.059), 2400), 2) * on * (1 + 0.6 * Math.sin(TAU * 37 * t)); return 0.55 * f1(v, 880, 4) + 0.4 * f2(v, 1650, 6) + 0.2 * v + chain.reduce((x, [w, c]) => x + 0.4 * c(t - w), 0) + 0.6 * deep(under(49), 260) * gate(t, 0.4, 0.95, 0.12); }), 8, 1, 0.4, 1700);
+  guard(s) {
+    // A field that lights up where it was hit: open fifths, and a shimmer that runs across them.
+    const field = chime(s, [-9, -2, 5, 10], 0.003, 0.15, 1.6), swirl = phaser(6), knock = weight(s, 360, 150, 0.012, 0.045), hiss = tail(s, 3600, 900, 0.07, 0.05);
+    return s.room(s.make(0.52, (t) => 0.4 * swirl(field(t) + 1.3 * hiss(t), 0.5 + 0.45 * Math.cos(TAU * 7 * t)) + 0.5 * knock(t)), 6, 0.4, 0.22, 2600);
   },
-  reload(s) {
-    const out = s.struck(430, short(IRON, 0.35)), into = s.struck(560, short(IRON, 0.4)), knock = s.struck(240, BONE), click = s.struck(1100, short(IRON, 0.15)), a = air(s);
-    return s.room(s.make(0.5, (t) => 0.6 * out(t) + 0.8 * a(900, 2.4) * Math.sin(Math.PI * ramp(t, 0.05, 0.2)) + 0.8 * into(t - 0.24) + knock(t - 0.24) + 0.7 * click(t - 0.32)), 2.2, 0.18, 0.2, 2200);
+  impact(s, k) {
+    const v = near(k, 0.07), knock = weight(s, 520 * v, 205, 0.007, 0.018, 1.4), a = air(s);
+    return s.make(0.11, (t) => knock(t) + 1.3 * a(1700 * v, 1) * env(t, 0.0006, 0.006));
+  },
+  hurt(s, k) {
+    // The suit complains: two short bursts of the same low tone, the second one weaker, over the blow itself.
+    const v = near(k, 0.05), a = fm(s, 1), b = fm(s, 2), l = s.low(), blow = weight(s, 300, 92, 0.018, 0.05, 2.2), hit = crack(s, 750, 1800, 0.011);
+    return s.make(0.26, (t) => { const u = t < 0.095 ? t : t - 0.095, f = (t < 0.095 ? 311 : 277) * v * (1 - 0.12 * ramp(u, 0, 0.09)); return 0.85 * blow(t) + 0.55 * hit(t)
+      + 0.8 * l(drive(a(f, 2.6) + 0.6 * b(f * 1.013, 2), 2), 2300) * (gate(t, 0.002, 0.075, 0.006) + 0.6 * gate(t, 0.095, 0.2, 0.012) * decay(u, 0.07)); });
+  },
+  gone(s) {
+    // Taken apart: the blow, and then a handful of grains that fall down the scale faster and faster, as if being counted out.
+    const body = weight(s, 260, 50, 0.03, 0.12, 2.3), hit = crack(s, 800, 2300, 0.03), left = tail(s, 3600, 500, 0.09, 0.09), a = air(s), swirl = phaser(6), end = weight(s, 150, 46, 0.05, 0.12, 2),
+      grains = [18, 13, 15, 10, 8, 3, 6, 1, -4, -2, -9, -14].map((n, i) => { const at = 0.05 + 0.52 * (1 - (1 - i / 12) ** 1.7); return [at, note(n), fm(s, 2), 0.5 + 0.04 * i] as const; });
+    return s.room(s.make(0.85, (t) => 0.7 * body(t) + 0.8 * hit(t) + 0.7 * left(t) + grains.reduce((x, [at, f, o, v]) => (t < at || t > at + 0.3 ? x : x + 0.62 * v * o(f, 1.8 * decay(t - at,
+      0.03)) * env(t - at, 0.002, 0.034)), 0)
+      + swirl(2.4 * a(glide(t, 2400, 380, 0.22), 2), 0.9 - 0.8 * ramp(t, 0, 0.6)) * hump(t, 0.03, 0.62) + 0.75 * end(t - 0.57)), 9, 0.65, 0.28, 2200);
+  },
+  blast(s) {
+    const sub = weight(s, 170, 33, 0.09, 0.36, 2.6), mid = weight(s, 420, 74, 0.04, 0.12, 2.4), hit = crack(s, 520, 1700, 0.07, 2.6), left = tail(s, 4200, 280, 0.17, 0.27), swirl = phaser(8),
+      dust = tail(s, 1500, 500, 0.4, 0.22, 0.12);
+    return s.room(s.make(1.25, (t) => 0.75 * sub(t) + 0.45 * mid(t) + 0.9 * hit(t) + 1.9 * swirl(left(t), 0.8 - 0.75 * ramp(t, 0, 0.9)) + 0.4 * dust(t - 0.18)), 13, 1, 0.28, 1300);
+  },
+  blip(s) {
+    const o = fm(s, 1), touch = tap(s, 900, 0.006, 0.3);
+    return s.make(0.13, (t) => o(note(t < 0.045 ? -2 : 3), 0.7 * decay(t, 0.05)) * (t < 0.045 ? gate(t, 0, 0.045, 0.006) * 0.8 : env(t - 0.045, 0.004, 0.025)) + 0.25 * touch(t));
+  },
+  firewall(s) {
+    // It counts down: the same tone closer and closer together while a hum opens and climbs a fifth, and then a breath with nothing in it.
+    const END = 0.9, hum = fm(s, 1), low = s.sine(), a = air(s), swirl = phaser(6), l = s.low(), last = weight(s, 240, 70, 0.02, 0.06, 2),
+      counts = Array.from({ length: 11 }, (_, i) => [END * (1 - (1 - i / 11) ** 1.65), fm(s, 2), weight(s, 230 + 9 * i, 98, 0.012, 0.035), 0.3 + 0.7 * (i / 10) ** 1.3] as const);
+    return s.room(s.make(1, (t) => {
+      const u = ramp(t, 0, END), f = 98 * 2 ** ((7 / 12) * u ** 1.5), shut = 1 - ramp(t, END - 0.012, END + 0.01);
+      return (0.75 * l(drive(hum(f, 0.6 + 3.4 * u ** 1.6) + 0.5 * low(f / 2), 1.6), 500 + 2100 * u ** 2) * (0.1 + 0.9 * u ** 1.6) + swirl(2 * a(500 + 1900 * u ** 1.5, 1.8), 0.5
+        + 0.45 * Math.sin(TAU * (2 * t + 5 * t * t))) * u ** 2.2) * shut
+        + counts.reduce((x, [at, o, k, v]) => (t < at || t > at + 0.35 ? x : x + v * (0.6 * o(392, 1.6 * decay(t - at, 0.02)) * env(t - at, 0.002, 0.03) + 0.5 * k(t - at))), 0) + 0.8 * last(t - END);
+    }), 7, 0.35, 0.18, 2000);
+  },
+  goose(s) {
+    // The voice breaks upwards in the middle of each cry, "a-HONK", and that is the goose. Two copies of it a few milliseconds apart, drifting, are the machine.
+    const o = s.saw(), reed = s.pulse(), under = s.saw(), breath = s.noise(), one = s.band(), two = s.band(), three = s.band(), chest = s.low();
+    const cry = (t: number, start: number, length: number, base: number) => {
+      if (t < start || t > start + length) return null;
+      const u = (t - start) / length, broken = ramp(t, start + 0.07, start + 0.085);
+      return { f: base * (0.66 + 0.05 * ramp(t, start, start + 0.05) + 0.36 * broken - 0.2 * ramp(u, 0.6, 1) ** 1.4), v: gate(t, start, start + length, 0.02) * (0.6 + 0.4 * broken),
+        open: broken * (1 - 0.6 * ramp(u, 0.6, 1)) };
+    };
+    const voice = s.make(0.84, (t) => {
+      const h = cry(t, 0, 0.27, 312) ?? cry(t, 0.31, 0.5, 294);
+      if (!h) return 0.5 * chest(0, 240);
+      const x = drive(o(h.f) + 0.8 * (reed(h.f * 1.004, 0.2) + 0.6) + 0.7 * under(h.f / 2) + 0.18 * breath(), 1.8) * h.v;
+      return one(x, 480 + 240 * h.open, 3) + 1.25 * two(x, 1050 + 260 * h.open, 4.5) + 0.45 * three(x, 2500, 5) + 0.55 * chest(x, 240);
+    });
+    const machine = s.make(0.84, (t) => {
+      const back = (0.0035 + 0.0026 * Math.sin(TAU * 1.3 * t + 1)) * s.rate, i = Math.round(t * s.rate), j = i - back, k = Math.floor(j), copy = k < 0 ? 0 : voice[k] + ((voice[k
+        + 1] ?? 0) - voice[k]) * (j - k);
+      return drive((voice[i] ?? 0) + 0.7 * copy, 1.2);
+    });
+    return s.room(machine, 10, 0.55, 0.24, 1900);
+  },
+  coin(s, step) {
+    // One tap on glass, and its own reflection a moment later.
+    const f = note(CLIMB[step % 5] + 12 * Math.floor(step / 5) + 12), a = fm(s, 2), b = fm(s, 1), c = fm(s, 2), touch = tap(s, 700, 0.005, 0.5), hit = (t: number) => env(t, 0.002, 0.06);
+    return s.make(0.4, (t) => a(f, (1.5 - 0.09 * step) * decay(t, 0.025)) * hit(t) + 0.3 * b(f, 0.3) * hit(t - 0.075) + 0.15 * c(f, 0.2) * hit(t - 0.15) + 0.35 * touch(t));
+  },
+  buy(s) {
+    // A drawer that closes by itself, and the chord that says it is yours.
+    const press = tap(s, 230, 0.025, 0.6), rail = slide(s, 600, 1900, 0.03, 0.15), shut = tap(s, 320, 0.022, 0.9), chord = chime(s, [-6, -1, 3, 6, 13], 0.032, 0.17);
+    return s.room(s.make(0.72, (t) => 0.8 * press(t) + 0.8 * rail(t) + 0.8 * shut(t - 0.15) + 0.5 * chord(t - 0.16)), 8, 0.6, 0.28, 2500);
+  },
+  take(s) {
+    const grip = tap(s, 210, 0.026, 0.8), lock = tap(s, 480, 0.012, 0.7), rail = slide(s, 1500, 700, 0.005, 0.07), two = chime(s, [-4, 3], 0.07, 0.08, 0.8);
+    return s.room(s.make(0.42, (t) => 0.9 * grip(t) + 0.7 * rail(t) + 0.6 * lock(t - 0.07) + 0.6 * two(t - 0.012)), 4, 0.25, 0.18, 2300);
+  },
+  denied(s) {
+    // Twice the same key that does not go down.
+    const a = fm(s, 1), l = s.low(), one = tap(s, 150, 0.03, 0.8), two = tap(s, 130, 0.035, 0.8);
+    return s.make(0.36, (t) => 0.75 * l(a(t < 0.13 ? 155.6 : 130.8, 2.4), 1300) * (gate(t, 0, 0.085, 0.008) + gate(t, 0.13, 0.31, 0.02) * decay(t - 0.13, 0.12)) + 0.7 * one(t) + 0.7 * two(t - 0.13));
+  },
+  upload(s) {
+    // The opening of the songs, and this time it goes on to the octave. The air underneath lifts you with it.
+    const tune = chime(s, [...HOOK, 18, 22], 0.11, 0.26, 1.1), pads = [-18, -11, -4, -2, 1].map((n) => [note(n), spread(s, [-8, 0, 7])] as const), l = s.low(), m = s.low(), a = air(s),
+      swirl = phaser(6), arrive = weight(s, 150, 77.8, 0.02, 0.26, 1.8);
+    return s.room(s.make(1.75, (t) => 0.6 * tune(t) + 0.65 * swirl(m(l(pads.reduce((x, [f, o]) => x + o(f), 0), 300 + 2100 * ramp(t, 0, 0.55) ** 1.5 - 1300 * ramp(t, 0.8, 1.7)), 3200) + 1 * a(500
+      + 2400 * ramp(t, 0, 0.55), 1.8) * ramp(t, 0, 0.44) ** 2 * (1 - ramp(t, 0.46, 0.75)), 0.1 + 0.85 * ramp(t, 0, 1.2))
+      * (0.2 + 0.8 * ramp(t, 0, 0.44) ** 1.5) * ramp(t, 0, 0.04) * (1 - ramp(t, 0.9, 1.72)) + 0.65 * arrive(t - 0.44)), 14, 1.2, 0.32, 2600);
   },
   deleted(s) {
-    // The lights go out one by one, the motor winds down, and the heart gives one more beat.
-    const bars = tune(s, [-2, -8, -9, -15], 0.17, [[1, 1, 0.4], [1.008, 0.6, 0.35], [1.19, 0.4, 0.3], [2.01, 0.4, 0.2], [2.83, 0.2, 0.08]]), p = pair(s), low = s.low(), hit = thump(s, 150, 38, 0.07, 0.26), heart = thump(s, 100, 42, 0.05, 0.13), d = dust(s), a = air(s);
-    return s.room(s.make(2.1, (t) => 0.55 * bars(t) + drive(1.3 * hit(t) + 1.3 * d(700) * env(t, 0.003, 0.1), 2) + 0.55 * drive(low(p(glide(Math.max(0, t - 0.1), 233, 31, 0.5), 1.059), 750 - 450 * ramp(t, 0.2, 1.3)), 1.5) * gate(t, 0.08, 1.35, 0.25) + 0.5 * a(560, 2.5) * Math.sin(Math.PI * ramp(t, 0.7, 1.7)) ** 2 + 1.4 * drive(heart(t - 1.5), 2) + 0.7 * heart(t - 1.72)), 11, 1.6, 0.4, 1500);
+    // The signal goes away from you: four notes down, further and lower each time, and a contact that opens.
+    const hit = weight(s, 230, 42, 0.045, 0.2, 2.4), blow = crack(s, 480, 1400, 0.035), tune = [1, -2, -6, -9].map((n, i) => [0.09 + 0.18 * i + 0.022 * i * i, chime(s, [n], 1, 0.24,
+      1.2 - 0.25 * i), 1 - 0.14 * i] as const), pads = [-21, -14, -11, -6].map((n) => [note(n), spread(s, [-9, 0, 8])] as const),
+      l = s.low(), m = s.low(), swirl = phaser(6), off = tap(s, 170, 0.03, 0.7), end = weight(s, 105, 41, 0.05, 0.14, 1.8);
+    return s.room(s.make(1.95, (t) => { const away = passing(t, 0.95, 0.28, 0.17), cut = 3000 * 2 ** (-3 * ramp(t, 0.1, 1.45));
+      return 0.7 * hit(t) + 0.6 * blow(t) + tune.reduce((x, [at, c, v]) => x + 0.8 * v * c(t - at), 0) + 0.8 * swirl(m(l(pads.reduce((x, [f, o]) => x + o(f * away), 0), cut), cut * 1.5),
+        0.9 - 0.85 * ramp(t, 0.1, 1.4)) * gate(t, 0.02, 1.5, 0.08) + 0.6 * off(t - 1.52) + 0.7 * end(t - 1.52); }), 14, 1.2, 0.3, 1700);
+  },
+  frost(s) {
+    // It flies, opens without a bang, and the cold closes around you in small dry steps.
+    const L = FROST_SECONDS, a = air(s), swirl = phaser(6), pop = weight(s, 460, 140, 0.014, 0.045), mist = tail(s, 4600, 1500, 0.16, 0.12, 0.006), bits = [22, 15, 18, 13, 20, 10, 15].map((n,
+      i) => [L + 0.012 + i * 0.033 * (1 + 0.12 * i), note(n), fm(s, 2), 0.88 ** i] as const);
+    return s.room(s.make(L + 0.62, (t) => { const u = ramp(t, 0, L); return swirl(t < L ? 1.5 * a(1500 * passing(t, L * 0.55, L * 0.3, 0.35),
+      2) * Math.sin(Math.PI * u ** 1.3) : 1.1 * mist(t - L), t < L ? u : 0.95 - 0.8 * ramp(t, L, L + 0.45)) + 0.7 * pop(t - L)
+      + bits.reduce((x, [at, f, o, v]) => (t < at || t > at + 0.4 ? x : x + 0.42 * v * o(f, 1.1 * decay(t - at, 0.02)) * env(t - at, 0.0015, 0.05)), 0); }), 9, 0.8, 0.34, 3000);
+  },
+  reload(s) {
+    // Out, along the rail, in, and ready.
+    const out = tap(s, 390, 0.014, 0.8), rail = slide(s, 900, 1900, 0.05, 0.2), into = tap(s, 250, 0.024, 1), seat = tap(s, 560, 0.01, 0.8), ready = fm(s, 2);
+    return s.make(0.44, (t) => 0.8 * out(t) + 0.75 * rail(t) + into(t - 0.235) + 0.6 * seat(t - 0.248) + 0.3 * ready(note(3), 0.8 * decay(t - 0.32, 0.02)) * env(t - 0.32, 0.002, 0.026));
+  },
+  freezer(s, k) {
+    // A breath of cold with no bang in it, and one splinter of glass.
+    const v = near(k), a = air(s), swirl = phaser(), puff = weight(s, 340 * v, 150, 0.012, 0.03, 1.4), chip = fm(s, 2), f = note([13, 15, 18, 10][k % 4]);
+    return s.make(0.2, (t) => swirl(2.6 * a(glide(t, 2700, 1000, 0.04) * v, 1.8), 0.9 - 0.8 * ramp(t, 0, 0.12)) * env(t, 0.003, 0.036) + 0.45 * puff(t) + 0.3 * chip(f, 1.2 * decay(t, 0.02)) * env(t - 0.012, 0.0015, 0.03));
+  },
+  freeze(s) {
+    // Everything that was moving locks: a chord whose notes stop one after another, and the mist that is left.
+    const sub = weight(s, 210, 62, 0.04, 0.14, 2), hit = crack(s, 1100, 2900, 0.014), mist = tail(s, 4400, 1100, 0.2, 0.16, 0.01), swirl = phaser(6),
+      bits = [22, 18, 15, 13, 10, 6].map((n, i) => [0.012 + i * 0.036, note(n), fm(s, 2)] as const);
+    return s.room(s.make(0.85, (t) => 0.6 * sub(t) + 0.55 * hit(t) + 1.1 * swirl(mist(t), 0.95 - 0.8 * ramp(t, 0, 0.6))
+      + bits.reduce((x, [at, f, o]) => (t < at || t > at + 0.6 ? x : x + 0.4 * o(f, 1.4 * decay(t - at, 0.03)) * env(t - at, 0.0015, 0.09)), 0)), 9, 0.8, 0.32, 2800);
+  },
+  laser(s, k) {
+    // It never stops, so each piece fades into the next. `k` is how hot it is: it climbs the notes of the songs and opens.
+    const a = fm(s, 2), b = fm(s, 1), low = s.low(), breath = air(s), swirl = phaser(6), f = note([-21, -16, -14, -9][k % 4]), L = 0.42;
+    return s.make(L, (t) => swirl(low(drive(a(f, 1.6 + 0.6 * k) + 0.8 * b(f * 2.006, 1.2 + 0.4 * k), 1.5), 1500 + 500 * k) + 0.5 * breath(1600 + 450 * k, 2.5), 0.5 + 0.4 * Math.sin((TAU * 2 * t) / L)) * Math.sin(Math.PI * ramp(t, 0, L)) ** 0.7);
+  },
+  pry(s, k) {
+    // A motor that strains against a lock: it climbs, it slips a tooth, and something inside clicks.
+    const v = near(k, 0.05), hum = fm(s, 1), low = s.low(), a = air(s), bolt = tap(s, 520 * v, 0.014, 0.9), give = weight(s, 240 * v, 90, 0.018, 0.05), teeth = Array.from({ length: 6 }, (_, i) => [0.03 + i * 0.044, tap(s, (300 + 28 * i) * v, 0.008, 0.6)] as const);
+    return s.make(0.46, (t) => { const u = ramp(t, 0, 0.3); return low(drive(hum((98 + 66 * u ** 1.6) * v, 1.4 + 2.2 * u), 1.6), 700 + 1500 * u) * 0.6 * gate(t, 0.005, 0.31, 0.02) + 0.6 * a(1100 + 900 * u, 2) * gate(t, 0.005, 0.31, 0.03) * u
+      + teeth.reduce((x, [at, c], i) => x + (0.35 + 0.06 * i) * c(t - at), 0) + 0.8 * bolt(t - 0.315) + 0.7 * give(t - 0.315); });
+  },
+  lid(s) {
+    // The lock lets go, the lid slides away, and what was kept in there breathes out over two notes that say it is open.
+    const give = weight(s, 230, 58, 0.03, 0.12, 2.2), hit = crack(s, 700, 1900, 0.018), rail = slide(s, 600, 1700, 0.05, 0.26), stop = tap(s, 260, 0.028, 0.9), out = tail(s, 3200, 700, 0.18, 0.17, 0.03), swirl = phaser(6), two = chime(s, [-6, 1, 6], 0.05, 0.2);
+    return s.room(s.make(0.85, (t) => 0.75 * give(t) + 0.5 * hit(t) + 0.9 * rail(t) + 0.8 * stop(t - 0.26) + 0.9 * swirl(out(t - 0.08), 0.2 + 0.7 * ramp(t, 0.08, 0.7)) + 0.45 * two(t - 0.27)), 7, 0.6, 0.26, 2200);
+  },
+  call(s) {
+    // A signal, not a throat: twice up a fourth with an edge on it, and the same thing answered from under the ground.
+    const a = fm(s, 1), b = fm(s, 2), low = s.low(), swirl = phaser(), deep = fm(s, 1), dull = s.low();
+    const cry = (t: number, at: number) => gate(t, at, at + 0.3, 0.015) * (0.7 + 0.3 * decay(t - at - 0.09, 0.1));
+    return s.room(s.make(1, (t) => { const at = t < 0.38 ? 0 : 0.38, f = 392 * 2 ** ((5 / 12) * ramp(t, at + 0.05, at + 0.1) - (2 / 12) * ramp(t, at + 0.18, at + 0.3)), trill = 1 + 0.35 * Math.sin(TAU * 26 * t);
+      return swirl(low(drive(a(f, 2.4) + 0.6 * b(f * 1.004, 1.8), 1.8), 2600), 0.5 + 0.4 * Math.sin(TAU * 3 * t)) * cry(t, at) * trill + 0.6 * dull(deep(98 * 2 ** ((5 / 12) * ramp(t, 0.62, 0.7)), 2), 420) * gate(t, 0.5, 0.95, 0.08); }), 10, 0.9, 0.3, 1900);
   },
 };

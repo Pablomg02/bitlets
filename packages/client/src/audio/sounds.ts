@@ -18,5 +18,5 @@ export const COIN_STEPS = 12;
 /** Slightly different takes of a sound, so that repeating it does not sound like a machine. */
 export const takesOf = (name: SoundName) => (name === 'coin' ? COIN_STEPS : ['pistol', 'rifle', 'impact', 'hurt', 'knife', 'shotgun', 'smg', 'double', 'burst', 'freezer', 'laser', 'pry'].includes(name) ? 4 : 1);
 
-/** `take` is the step for coins and only a different seed for everything else. */
+/** `take` is the step for coins, how hot the laser is, and a slightly different version of everything else. */
 export type Recipe = (s: Synth, take: number) => Float32Array<ArrayBuffer>;

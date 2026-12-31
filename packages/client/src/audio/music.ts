@@ -1,19 +1,21 @@
 import type { Bank } from './bank.ts';
 import { BAND_KEYS, placeOf, recordingOf } from './instruments.ts';
-import { type Note, type Season, type SongName, createSong } from './song.ts';
+import type { Note } from './score.ts';
+import { type Season, type SongName, createSong } from './song.ts';
 
-export type MusicPlace = 'menu' | 'match' | 'off';
-/** In a match the song stays behind the fight. The one in the menu is softer by itself. */
-const LEVEL = { menu: 1.15, match: 0.35, off: 0 } as const;
-const SONG: Record<Exclude<MusicPlace, 'off'>, SongName> = { menu: 'corrupt', match: 'hunted' };
+/** Each place has its song. */
+export type MusicPlace = SongName | 'off';
+/** In a match the song stays behind the fight. */
+const LEVEL = { menu: 0.65, match: 0.225, off: 0 } as const;
 /** Seconds written ahead. Browsers run timers of hidden pages only once a second, and the song must not trip over that. */
 const AHEAD = 1.5, LOOK_EVERY = 400;
-const RELEASE = 0.45;
+/** Seconds that a held note takes to fade once it is let go. */
+export const RELEASE = 0.45;
 
 /** One performance of a song. Changing songs fades one out and starts another. */
 interface Player { song: SongName; season: Season; next: ReturnType<typeof createSong>; nextAt: number; out: GainNode; seats: Map<number, StereoPannerNode> }
 
-/** Plays the song from its notes: some ten buffers at a time, already computed, which costs next to nothing. */
+/** Plays the song from its notes: some thirty buffers at a time, already computed, which costs next to nothing. */
 export function createMusic(bank: Bank, output: () => { ctx: AudioContext; out: AudioNode } | null) {
   let place: MusicPlace = 'off', level = 0, season: Season = 'normal', volume = 1, player: Player | null = null, master: GainNode | null = null, timer: ReturnType<typeof setInterval> | null = null;
 
@@ -47,7 +49,7 @@ export function createMusic(bank: Bank, output: () => { ctx: AudioContext; out: 
     if (!master) { master = ctx.createGain(); master.gain.value = 0; master.connect(o.out); }
     if (wanted !== level) { level = wanted; master.gain.setTargetAtTime(level, now, 0.4); }
     if (place === 'off') { leave(ctx); if (timer) clearInterval(timer); timer = null; return; }
-    const song = SONG[place];
+    const song = place;
     if (player && (player.song !== song || player.season !== season)) leave(ctx);
     if (!player) {
       // A song with half the band is worse than one that starts a moment later.
