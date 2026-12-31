@@ -1,5 +1,5 @@
 /** What a bot works out before it acts. Pure calculations, with nothing a person on the island could not see too. */
-import { BOMB_VEST, BUGS, PATCHES, WEAPONS, WEAPON_IDS, WIELD, type Weapon, type WeaponId } from '../content.ts';
+import { BOMB_VEST, BUGS, PATCHES, WEAPONS, WEAPON_IDS, WIELD, rateOf, type Weapon, type WeaponId } from '../content.ts';
 import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
 import { backOf } from '../gun.ts';
@@ -16,9 +16,12 @@ export const facing = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x
 /** Nobody can fight what it cannot see. */
 export const hidden = (o: Foe) => o.kind === 'bit' && isHidden(o);
 
+/** The least a fight lasts. Whoever runs out before has to reload in the middle of it. */
+const FIGHT_SECONDS = 2;
+const power = (id: WeaponId) => { const { damage, pellets = 1, magazine = Infinity }: Weapon = WEAPONS[id]; return damage * pellets * Math.min(rateOf(id), magazine / FIGHT_SECONDS); };
 /** Damage per second that a weapon does on average at that distance to somebody who moves. */
 export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
-  const w: Weapon = WEAPONS[id], most = (w.damage * (w.pellets ?? 1)) / w.cooldown;
+  const w: Weapon = WEAPONS[id], most = power(id);
   if (w.kind === 'melee') return d < w.range + r ? most * 0.9 : 0;
   if (d > w.range) return 0;
   if (w.kind === 'beam') return most * 0.85;

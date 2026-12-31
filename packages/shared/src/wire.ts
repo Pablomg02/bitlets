@@ -17,7 +17,7 @@ type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4 } as const;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 29, gear: 11 + AMMO_IDS.length, bits: 13, bugs: 11, vehicles: 8, loot: 6, smokes: 4, top: 4 } as const;
+const COLUMNS = { me: 30, gear: 11 + AMMO_IDS.length, bits: 13, bugs: 11, vehicles: 8, loot: 6, smokes: 4, top: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const ITEMS: readonly ItemId[] = [...WEAPON_IDS, ...PATCH_IDS, ...ARMOR_IDS, 'bomb', 'ammo', 'charge'];
@@ -28,7 +28,7 @@ const targetOf = (u: UseHint) => (u.k === 'take' ? u.loot : u.k === 'ride' ? u.v
 /** What changes all the time goes first: the list of changed columns is shorter when they are all at the beginning. At most 31. */
 const selfRow = (s: Self): Row => [
   to(s.x, 100), to(s.y, 100), to(s.vx, 100), to(s.vy, 100), to(s.cooldowns[0], 100), to(s.cooldowns[1], 100), to(s.shield, 100), to(s.kx, 100), to(s.ky, 100), s.hp, packArmor(s.armor), s.tokens,
-  to(s.fireWait, 10000), to(s.reload, 10000), s.loaded, to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), to(s.frost, 100), ...(s.dash ? s.dash.map((n) => to(n, 1000)) : [0, 0, 0]), ...(s.upload ? [to(s.upload[0], 100), s.upload[1]] : [0, 0]),
+  to(s.fireWait, 10000), to(s.reload, 10000), s.loaded, s.burst, to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), to(s.frost, 100), ...(s.dash ? s.dash.map((n) => to(n, 1000)) : [0, 0, 0]), ...(s.upload ? [to(s.upload[0], 100), s.upload[1]] : [0, 0]),
   s.vehicle, s.use ? USES.indexOf(s.use.k) + 1 : 0, s.use ? targetOf(s.use) : 0, ...(s.order ? [to(s.order.left, 100), ITEMS.indexOf(s.order.item) + 1] : [0, 0]),
 ];
 /** What hardly ever changes goes apart, and takes a single byte while it does not. */
@@ -39,13 +39,13 @@ const gearRow = (s: Self): Row => [
   s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? WEAPON_SKINS.indexOf(s.back.skin) : 0, s.back?.loaded ?? 0, ...AMMO_IDS.map((id) => s.ammo[id]),
 ];
 function selfOfRow(r: Row, gear: Row): Self {
-  const [x, y, vx, vy, first, second, shield, kx, ky, hp, armor, tokens, fireWait, reload, loaded, overclock, encrypt, cloak, frost, left, dx, dy, done, total, vehicle, use, n, arrives, item] = r, k = USES[use - 1];
+  const [x, y, vx, vy, first, second, shield, kx, ky, hp, armor, tokens, fireWait, reload, loaded, burst, overclock, encrypt, cloak, frost, left, dx, dy, done, total, vehicle, use, n, arrives, item] = r, k = USES[use - 1];
   const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, ...ammo] = gear;
   return {
     x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, armor: unpackArmor(armor), tokens, weapon: WEAPON_IDS[weapon], skin: WEAPON_SKINS[skin], abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
     cooldowns: [first / 100, second / 100], patches: [0, 1, 2].map((i) => PATCH_IDS[(Math.floor(patches / 8 ** i) % 8) - 1]).filter(Boolean), bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null, order: item ? { item: ITEMS[item - 1], left: arrives / 100 } : null,
     overclock: overclock / 100, encrypt: encrypt / 100, shield: shield / 100, cloak: cloak / 100, frost: frost / 100, dash: left ? [left / 1000, dx / 1000, dy / 1000] : null, team,
-    fireWait: fireWait / 10000, reload: reload / 10000, loaded, back: back ? { weapon: WEAPON_IDS[back - 1], skin: WEAPON_SKINS[backSkin], loaded: backLoaded } : null, ammo: Object.fromEntries(AMMO_IDS.map((id, i) => [id, ammo[i]])) as Self['ammo'],
+    fireWait: fireWait / 10000, reload: reload / 10000, loaded, burst, back: back ? { weapon: WEAPON_IDS[back - 1], skin: WEAPON_SKINS[backSkin], loaded: backLoaded } : null, ammo: Object.fromEntries(AMMO_IDS.map((id, i) => [id, ammo[i]])) as Self['ammo'],
     use: !k ? null : k === 'take' ? { k, loot: n } : k === 'ride' ? { k, vehicle: n } : k === 'dismount' ? { k } : k === 'machine' ? { k, machine: n } : { k, bit: n },
   };
 }

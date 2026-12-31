@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUGS, METRE, PLACES, Sim, WEAPONS, getWorld, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
+import { BUGS, METRE, PLACES, START_MAGAZINES, Sim, WEAPONS, WEAPON_IDS, getWorld, magazineOf, rateOf, secondsFor, suppliesOf, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
 import { FACTS } from '../src/facts.ts';
 
 /** The guide states rules that `@bitlets/shared` does not export. Each of these plays the rule, so the texts cannot fall behind. */
@@ -78,12 +78,14 @@ test('water, roads, batteries and running people over', () => {
 test('bugs and places the texts talk about', () => {
   assert.ok(BUGS.goose.speed > walkSpeed('knife', false) && BUGS.goose.speed < walkSpeed('pistol', true), 'the Goose outruns a knife but not an overclock');
   assert.equal(BUGS.daemon.speed, walkSpeed('pistol', false), 'daemons run as fast as you do with a pistol');
+  for (const id of WEAPON_IDS) assert.equal(walkSpeed(id, true) > BUGS.goose.speed, !['rifle', 'burst', 'raygun', 'sniper'].includes(id), `running from the Goose with an overclock and the ${id}`);
+  assert.deepEqual(WEAPON_IDS.filter((id) => suppliesOf(id) !== magazineOf(id) * START_MAGAZINES), ['double', 'burst'], 'the two that come with more than so many magazines'); for (const id of ['double', 'burst'] as const) assert.ok(suppliesOf(id) > magazineOf(id) * START_MAGAZINES, id); assert.ok(secondsFor('smg', WEAPONS.smg.magazine) < 2, 'it is empty in under two seconds');
   const sim = new Sim({ seed: 1, bugs: false }), day = sim.day; run(sim, 4); about((4 / (sim.day - day)), FACTS.daySeconds, 1, 'length of a day');
   for (const [zone, x, y] of PLACES) assert.equal(zoneAt(x, y), zone, `${zone} is not where the map says`);
   const w = getWorld(), stops = (x: number, y: number) => w.insideWall(x, y);
   const house = w.houses[0]!, tree = w.trees[0]!, car = w.cars[0]!, crate = w.crates[0]!;
   assert.deepEqual({ house: stops(house.x + 20, house.y + 20), tree: stops(tree.x, tree.y), car: stops(car.x, car.y), crate: stops(crate[0] + crate[2] / 2, crate[1] + crate[2] / 2) }, { house: true, tree: false, car: true, crate: true });
-  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 7);
+  assert.equal(w.free(tree.x, tree.y, 20), false, 'nobody walks through a tree'); assert.equal(Object.keys(WEAPONS).length, 10);
 });
 
 /** A bug of a kind, awake and alone, at a distance from the player. */
@@ -111,7 +113,7 @@ test('teams share what they pick up, and the blast spares the other allies', () 
 test('weapons: time on the ground and real rate of fire', () => {
   const { sim, me, other } = duel(); other.weapon = { id: 'shotgun', skin: 'stock' }; sim.hurt(other, 999, me); Object.assign(me, { x: 9000, y: 6600 }); const there = () => sim.loot.some((l) => l.kind === 'weapon');
   run(sim, 20); assert.ok(there(), 'still there after 20 s'); run(sim, 10); assert.equal(there(), false, 'gone in less than half a minute');
-  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun'] as const) { const d = duel('shield', id); let shots = 0; d.sim.events.shot = () => { shots++; }; d.me.firing = true; d.me.a = 3; run(d.sim, 10, () => { delete d.me.weapon.loaded; }); about(shots, 10 / WEAPONS[id].cooldown, 1 + 0.04 * shots, `${id}: shots in 10 s`); }
+  for (const id of ['pistol', 'shotgun', 'rifle', 'raygun', 'smg', 'burst'] as const) { const d = duel('shield', id); let shots = 0; d.sim.events.shot = () => { shots++; }; d.me.firing = true; d.me.a = 3; run(d.sim, 10, () => { delete d.me.weapon.loaded; }); about(shots, 10 * rateOf(id), 1 + 0.04 * shots, `${id}: shots in 10 s`); }
 });
 
 test('what the interface shows of other bits', () => {
@@ -121,6 +123,6 @@ test('what the interface shows of other bits', () => {
 
 test('bots bring the special skins, on every weapon, and lose whoever is cloaked', () => {
   const sim = new Sim({ seed: 9, bugs: false }), seen = new Set<string>(); for (let i = 0; i < 3000; i++) { const w = sim.botWeapon(); seen.add(`${w.id}:${w.skin}`); }
-  const bot = sim.spawn({ name: 'Bot', bot: 'normal' }); for (const id of ['rifle', 'raygun'] as const) for (let i = 0; i < 200; i++) { bot.weapon = { id: 'pistol', skin: 'stock' }; bot.tokens = 9999; const m = getWorld().machines.find((q) => q.kind === 'hardware')!; Object.assign(bot, { x: m.x, y: m.y + 40 }); sim.buy(bot, id); seen.add(`${bot.weapon.id}:${bot.weapon.skin}`); }
-  for (const id of ['knife', 'pistol', 'shotgun', 'rifle', 'raygun']) for (const skin of ['mint', 'sunset', 'glitch']) assert.ok(seen.has(`${id}:${skin}`), `${id}:${skin}`);
+  const bot = sim.spawn({ name: 'Bot', bot: 'normal' }); for (const id of ['smg', 'double', 'rifle', 'burst', 'raygun'] as const) for (let i = 0; i < 200; i++) { bot.weapon = { id: 'pistol', skin: 'stock' }; bot.tokens = 9999; const m = getWorld().machines.find((q) => q.kind === 'hardware')!; Object.assign(bot, { x: m.x, y: m.y + 40 }); sim.buy(bot, id); seen.add(`${bot.weapon.id}:${bot.weapon.skin}`); }
+  for (const id of ['knife', 'pistol', 'smg', 'shotgun', 'double', 'rifle', 'burst', 'raygun']) for (const skin of ['mint', 'sunset', 'glitch']) assert.ok(seen.has(`${id}:${skin}`), `${id}:${skin}`);
 });

@@ -1,4 +1,4 @@
-import { ABILITIES, PRESS, TICK_RATE, backOf, blink, DASH, dashDirection, drive, getWorld, pull, slide, startReload, stepGun, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
+import { ABILITIES, PRESS, TICK_RATE, backOf, blink, cutsBurst, DASH, dashDirection, drive, endBurst, getWorld, pull, shoots, slide, startReload, stepGun, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
 
 const DT = 1 / TICK_RATE;
 /** Bigger corrections than this are shown at once: something moved us on purpose. */
@@ -33,14 +33,16 @@ export class Prediction {
   /** In the same order as the server: abilities and weapons, then the clocks, the steps and the trigger. */
   private apply(b: Body, q: InputTick): Pull {
     const { gun } = b;
+    for (const i of [0, 1] as const) if (this.uses(b, i, q[3]) && cutsBurst(this.self.abilities[i])) endBurst(gun);
     if (!b.vehicle) { if (q[3] & PRESS.swap) swap(gun); if (q[3] & PRESS.reload && !b.busy) startReload(gun); }
     stepGun(gun, DT); this.move(b, q);
-    return q[3] & PRESS.fire && !b.vehicle ? pull(gun, !b.busy) : null;
+    return shoots(gun, !!(q[3] & PRESS.fire)) && !b.vehicle ? pull(gun, !b.busy) : null;
   }
+  private uses(b: Body, i: 0 | 1, press: number) { return !!(press & (i ? PRESS.second : PRESS.first)) && b.cooldowns[i] <= 0 && !b.vehicle && !b.still; }
   private move(b: Body, [x, y, a, press]: InputTick) {
     const world = getWorld(), mx = x / 100, my = y / 100, angle = b.vehicle ? b.vehicle.a : a / 100;
     for (const i of [0, 1] as const) {
-      if (!(press & (i ? PRESS.second : PRESS.first)) || b.cooldowns[i] > 0 || b.vehicle || b.still) continue;
+      if (!this.uses(b, i, press)) continue;
       const id = this.self.abilities[i]; b.cooldowns[i] = ABILITIES[id].cooldown;
       if (id === 'dash') b.dash = [DASH.seconds, ...dashDirection(angle)];
       if (id === 'blink') blink(world, b, angle);
@@ -76,5 +78,5 @@ const bodyOf = (s: Self, vehicle: Drivable | null, passenger: boolean): Body => 
 /** Which of the two is the basic one makes no difference here: they only change places. */
 function gunOf(s: Self): Gunner {
   const weapon = { id: s.weapon, skin: s.skin, loaded: s.loaded };
-  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait };
+  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait, burst: s.burst };
 }

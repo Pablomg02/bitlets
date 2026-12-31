@@ -16,7 +16,7 @@ const armsOf = (type: BugId) => (BUGS[type] as BugSpec).arms;
 export function armFor(sim: Sim, type: BugId): Gunner | null {
   const arms = armsOf(type); if (!arms) return null;
   const weapon = { id: sim.rng.pick(arms), skin: sim.botSkin() };
-  return { weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, fireWait: 0 };
+  return { weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, fireWait: 0, burst: 0 };
 }
 /** Whether everybody sees the line of its weapon. */
 export const showsLine = (bug: Bug) => !!bug.gun && bug.drawn && isAiming(bug.gun);

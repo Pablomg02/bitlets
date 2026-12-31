@@ -131,7 +131,7 @@ test('in a long match what enters the island is what leaves it, and people are t
   // Everyone deleted by a bit is a person or a bot.
   const kills = all(db, 'SELECT bot, sum(kills) AS kills FROM t_weapon GROUP BY bot'), duels = all(db, 'SELECT bot, sum(kills) AS kills FROM t_duel WHERE victim_bot IN (0, 1) GROUP BY bot'); assert.deepEqual(duels, kills);
   for (const [bot, victim] of [[0, 1], [1, 0], [1, 1]]) assert.ok(all(db, `SELECT 1 FROM t_duel WHERE bot = ${bot} AND victim_bot = ${victim}`).length, `${bot} deletes ${victim}`);
-  assert.deepEqual(new Set(people(db).slice(0, 2)), new Set(['knife 8', 'pistol 8']), 'eight accounts, however many times they came in');
+  assert.deepEqual(new Set(people(db).filter((w) => /^(knife|pistol) /.test(w))), new Set(['knife 8', 'pistol 8']), 'eight accounts, however many times they came in');
   assert.match(toMarkdown(buildReport(db, 30)), /Still there, in open matches\s*\|\s*\|\s*\|\s*0 \|\s*0% \|/);
 });
 

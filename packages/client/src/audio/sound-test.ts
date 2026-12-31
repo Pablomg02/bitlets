@@ -1,5 +1,5 @@
 /** The page behind sound-test.html. Every button sends what the server would send, so it tests the same path as the game. */
-import { type FxEvent, WEAPONS } from '@bitlets/shared';
+import { type FxEvent, WEAPONS, type Weapon, type WeaponId, secondsFor } from '@bitlets/shared';
 import { type UiSound, createAudio } from './index.ts';
 import type { MusicPlace } from './music.ts';
 import { renderSound } from './render.ts';
@@ -16,6 +16,9 @@ const later = (seconds: number, run: () => void) => { timers.push(window.setTime
 const times = (n: number, every: number, run: (i: number) => void) => { for (let i = 0; i < n; i++) if (every) later(i * every, () => run(i)); else run(i); };
 const ui = (name: UiSound) => () => audio.ui(name);
 
+/** Shots in a row, as far apart as in the game. */
+const volley = (w: WeaponId, n: number, at?: Place) => { for (let i = 1; i <= n; i++) later(secondsFor(w, i), () => { shooter++; const o = shooter; times((WEAPONS[w] as Weapon).pellets ?? 1, 0, () => send({ k: 'shot', w, o }, at)); }); };
+
 const EVENTS = {
   knife: (at) => send({ k: 'slash' }, at),
   pistol: (at) => send({ k: 'shot', w: 'pistol', o: 1 }, at),
@@ -23,6 +26,7 @@ const EVENTS = {
   rifle: (at) => times(9, WEAPONS.rifle.cooldown, () => send({ k: 'shot', w: 'rifle', o: 1 }, at)),
   reload: (at) => send({ k: 'reload', o: 1 }, at),
   sniper: (at) => send({ k: 'shot', w: 'sniper', o: 1 }, at),
+  smg: (at) => volley('smg', 14, at), double: (at) => volley('double', 2, at), burst: (at) => volley('burst', 6, at),
   raygun: (at) => send({ k: 'beam', o: 1 }, at),
   dash: (at) => { shooter++; const o = shooter; times(6, 0.03, () => send({ k: 'ghost', o }, at)); },
   cloak: (at) => times(7, 0, () => send({ k: 'puff', x: Math.random() * 44 - 22, y: Math.random() * 44 - 22 }, at)),
@@ -45,6 +49,7 @@ const GROUPS: [string, [SoundName, string, string][]][] = [
   ['Weapons', [
     ['knife', 'Knife', 'A swing'], ['pistol', 'Pistol', 'One shot'], ['shotgun', 'Shotgun', 'Many pellets, one sound'],
     ['rifle', 'Rifle', 'A burst'], ['raygun', 'Raygun', 'One beam'], ['sniper', 'Sniper rifle', 'One shot, from far away'], ['reload', 'Reload', 'A new magazine'],
+    ['smg', 'Machine pistol', 'Half a magazine'], ['double', 'Double barrel', 'Both barrels'], ['burst', 'Burst rifle', 'Two bursts'],
   ]],
   ['Abilities', [
     ['dash', 'Dash', 'A burst of speed'], ['cloak', 'Cloak', 'Fading from view'], ['hook', 'Hook', 'Thrown'],

@@ -112,7 +112,7 @@ ${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al a
 <h2>Troyano</h2>
 ${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, con el cañón asomando, y otro abierto, con un caballo de madera dentro')}
 <p>De lejos parece una fuga, pero tiene ruedas y le asoma un arma por detrás. Si te acercas, se abre y dispara. Tarda casi un segundo en sacarla y para a descansar entre tiros: aprovecha esos momentos.</p>
-<p>Lleva una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador. También suelta una armadura ligera o media.</p>
+<p>Lleva una ${p.t.weapon.smg.toLowerCase()}, una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador. También suelta una armadura ligera o media.</p>
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
 <p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
@@ -123,7 +123,7 @@ ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientr
 <p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
-<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas el fusil, el rayo o el francotirador.</p>
+<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el rayo o el francotirador.</p>
 <p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
@@ -152,7 +152,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números, y cambia de estante con <kbd>Tab</kbd>. Todas venden lo mismo: la roja se abre por los consumibles y la azul, por las armas. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
 ${p.figure('shop-es', 'Pantalla del juego con el catálogo de una máquina', 'El catálogo se abre a un lado, sin parar la partida.')}
 <h2>Armas</h2>
-${p.shelf('hardware', { shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', ammo: `Dos cargadores para el arma que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
+${p.shelf('hardware', { smg: 'Muchas balas en un momento, de cerca.', shotgun: 'Para pelear de cerca.', double: 'Dos tiros casi a la vez y una recarga larga.', rifle: 'Mucho daño seguido, pero pesa.', burst: `${p.WEAPONS.burst.burst.shots} balas certeras cada vez que disparas.`, raygun: 'Atraviesa a todos los que pille en línea.', ammo: `Sirven para todas las armas del mismo tipo que la que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
 <p>Al comprar un arma sueltas la que hubieras encontrado antes. La básica se queda contigo. Tienes todos los números en ${to('weapons', 'Armas')}.</p>
 <h2>Defensa</h2>
 ${p.shelf('armor', { light: `Absorbe ${p.ARMOR.light.points} de daño antes que tu vida.`, medium: `Lo mismo, con ${p.ARMOR.medium.points}.`, charge: `Repone ${p.CHARGE.points} puntos de la armadura que llevas.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.' })}
@@ -194,7 +194,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Armas', lead: 'Hay siete. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
+      title: 'Armas', lead: 'Hay diez. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
       body: (p, to) => `
 ${p.weapons()}
 <p>Todos los bits tienen ${p.facts.health} de vida, y el cuerpo que elijas no cambia nada. El alcance de la escopeta engaña: los perdigones se abren, y de lejos solo te dará alguno.</p>
@@ -207,8 +207,11 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.pistol}:</strong> sirve para todo y no destaca en nada. Buena para empezar.</li>
 <li><strong>${p.t.weapon.knife}:</strong> para quien prefiere correr. Va muy bien con ${p.t.ability.hook} o ${p.t.ability.blink}.</li>
 <li><strong>${p.t.weapon.katana}:</strong> con ${p.hits('katana')} cortes basta y llega más lejos que el cuchillo, pero fallar sale caro. Se gana en ${to('collection', 'un desafío')}.</li>
-<li><strong>${p.t.weapon.shotgun}:</strong> la mejor compra barata. Úsala pegado a alguien o al doblar una esquina.</li>
+<li><strong>${p.t.weapon.smg}:</strong> la más barata de la máquina. Vacía sus ${p.WEAPONS.smg.magazine} balas en menos de dos segundos, así que acércate y no falles.</li>
+<li><strong>${p.t.weapon.shotgun}:</strong> buena por lo que cuesta. Úsala pegado a alguien o al doblar una esquina.</li>
+<li><strong>${p.t.weapon.double}:</strong> los dos tiros, casi juntos, pueden borrar a quien tengas pegado y no lleve armadura. Si no lo borran, te espera una recarga larga: corre o cambia al arma básica.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal contra bugs grandes. Te hace lento, así que no cuentes con escapar.</li>
+<li><strong>${p.t.weapon.burst}:</strong> con un clic salen ${p.WEAPONS.burst.burst.shots} balas, aunque sueltes el botón. Mantiene la puntería de lejos y pesa aún más que el otro fusil.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
 <li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} disparos desde más lejos que nadie. De cerca no sirve y es la que más pesa: si te alcanzan, cambia al arma básica.</li>
 </ul>
@@ -216,7 +219,7 @@ ${p.quickest()}
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>Balas</h2>
-<p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto.</p>
+<p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto. Dos tienen el cargador pequeño y traen más: la ${p.t.weapon.double.toLowerCase()}, ${p.supplies('double')} cartuchos de repuesto, y el ${p.t.weapon.burst.toLowerCase()}, ${p.supplies('burst')} balas.</p>
 ${p.magazines()}
 <ul class="plain">
 <li><strong>Recarga con <kbd>R</kbd>.</strong> Si disparas con el cargador vacío, se recarga solo. Puedes andar mientras tanto, pero no disparar.</li>

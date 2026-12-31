@@ -140,20 +140,58 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
 | Class | Weapons | Magazine | Reload | Most outside the magazine |
 |---|---|---|---|---|
 | Pistol | Pistol | 12 | 1 s | 60 |
+| | Machine pistol | 24 | 1.4 s | |
 | Shotgun | Shotgun | 5 | 2 s | 20 |
+| | Double barrel | 2 | 2.4 s | |
 | Rifle | Rifle | 30 | 1.8 s | 120 |
+| | Burst rifle | 24 | 1.9 s | |
 | Energy | Raygun | 5 | 2.4 s | 15 |
 | Sniper | Sniper rifle | 4 | 2.6 s | 16 |
 | None | Knife, katana | They never run out | | |
 
-- **Starting:** a full magazine and two more for each weapon you bring. A weapon from the machine comes with the same. One from the ground has what was left in it.
+- **Starting:** a full magazine and two more for each weapon you bring. Two have smaller magazines than the first weapon of their class and come with as many bullets as it does: ten
+  shells with the double barrel and 60 bullets with the burst rifle. A weapon from the machine comes with the same. One from the ground has what was left in it.
 - **Reloading:** when you ask for it, or by itself if you shoot with an empty magazine. You can walk meanwhile. Changing weapon, driving and uploading stop it, and
   nobody reloads while uploading.
-- **Finding more:** most bugs drop a magazine, usually of a class you are short of. The machines sell two at a time.
+- **Finding more:** most bugs drop a magazine of the first weapon of a class, usually of one you are short of. The machines sell two at a time.
 - **With none left** you can still hit with the weapon, weakly, so nobody is ever defenceless.
 
 Magazines take something away only from the weapons that shoot, so the pistol and the rifle hurt a little more than before. In simulated matches the basic weapons
 stay about as close to each other as before. Bots seldom run dry, because they look after their bullets: whether people run out too often, or never, is still to be seen.
+
+### Several weapons in a class
+
+The dearer one is better and weighs more. Each asks for another way to play:
+
+| Weapon | Class | Rarity | Worth | What makes it different | What it gives up |
+|---|---|---|---|---|---|
+| Machine pistol | Pistol | Common | 70 | Fires in quick succession | Short range, and it is empty in under two seconds |
+| Double barrel | Shotgun | Rare | 160 | Two shots almost together, which delete whoever is right next to it without armour if nearly every pellet hits. Light armour survives unless they all do, and medium always | Two shells, then a long reload |
+| Burst rifle | Rifle | Rare | 220 | Three accurate bullets at a time, from further away | Waits between bursts, and weighs the most after the sniper rifle |
+
+- **A burst goes on by itself** after letting go of the trigger, also while uploading. It ends with the magazine, and reloading, changing or taking a weapon, and driving cut
+  it short. So do the shield and the cloak, which would end with the next bullet. After that comes the same wait as after a whole one, so cutting it is never a way to shoot sooner. Smoke does not cut it:
+  each bullet gives away whoever shoots from inside.
+- **Bots** buy the best kind they can pay for. Between two of the same rarity, some of them like one and some the other.
+
+With 8 of the 40 bots starting with each weapon and nothing else, over 24 rooms of 10 minutes for each one:
+
+| Class | Weapon | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|---|
+| Pistol | Pistol | 2.9 | 4.2 |
+| | Machine pistol | 3.6 | 3.4 |
+| Shotgun | Shotgun | 3.3 | 4.3 |
+| | Double barrel | 3.6 | 3.8 |
+| Rifle | Rifle | 3.4 | 4.0 |
+| | Burst rifle | 3.4 | 2.8 |
+| Energy | Raygun | 3.5 | 3.5 |
+
+Chance alone moves these figures by three or four tenths. So the machine pistol does better than the pistol, and whoever carries the burst rifle is deleted less than with the rifle. The double barrel
+and the shotgun come out too close to tell them apart.
+
+Face to face in the open it is another matter, because a bot with a pistol keeps its distance. Between normal bots it beats the rifle and the machine pistol about three times out of four, the
+shotgun two out of three and the double barrel a little over half of the time. Only the burst rifle clearly beats it: there the pistol wins one out of four or five. What the others give shows in whole matches, up close and against bugs. Watch it with people, who aim
+better than bots: the pistol in the open, the burst rifle from afar and the double barrel around corners.
 
 ### The sniper rifle
 
@@ -396,7 +434,7 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 |---|---|
 | Leak | Slow and nearly harmless |
 | Daemon | Hunts in packs; senses you from further away at night |
-| Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun or a rifle sticks out of its back. Up close, it draws |
+| Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun, a rifle or a machine pistol sticks out of its back. Up close, it draws |
 | Sniffer | Up to two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |

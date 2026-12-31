@@ -9,7 +9,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -104,6 +104,8 @@ export interface Self {
   team: number;
   /** Bullets in the weapon in the hands, and seconds left of reloading it. */
   loaded: number; reload: number; fireWait: number;
+  /** Bullets left of the burst that is coming out. */
+  burst: number;
   /** The weapon on the back. */
   back: { weapon: WeaponId; skin: WeaponSkin; loaded: number } | null;
   /** Bullets outside the magazines. */

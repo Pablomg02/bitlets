@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, PRESS, START_MAGAZINES, Sim, SnapshotReader, SnapshotWriter, WEAPONS, clamp, loadedOf, type InputTick, type Snapshot, type Weapon } from '@bitlets/shared';
+import { Lens, PRESS, Rng, START_MAGAZINES, Sim, SnapshotReader, SnapshotWriter, WEAPONS, clamp, loadedOf, type InputTick, type Snapshot, type Weapon } from '@bitlets/shared';
 import { Match, type Controls } from '../src/net/match.ts';
 
 const DT = 1 / 60;
@@ -82,7 +82,7 @@ test('a bit that disappears stops being drawn, and our own when we are deleted',
 
 for (const [name, latency, jitter] of [['a fast', 1, 0], ['a slow', 9, 0], ['an unstable', 5, 6]] as const) {
   test(`on ${name} connection the shots shown are the ones that happen, down to the last bullet`, () => {
-    for (const id of ['pistol', 'rifle', 'raygun'] as const) {
+    for (const id of ['pistol', 'rifle', 'raygun', 'smg', 'burst'] as const) {
       const { frame, bit, sim, match } = connect(latency, jitter), w: Weapon = WEAPONS[id], total = w.magazine! * (1 + START_MAGAZINES); let shown = 0, reloads = 0, empty = 0;
       if (id !== 'pistol') { bit.weapon = { id, skin: 'stock' }; bit.ammo[w.ammo!] = w.magazine! * START_MAGAZINES; } bit.a = 3;
       for (let i = 0; i < 90; i++) frame(still);
@@ -94,6 +94,18 @@ for (const [name, latency, jitter] of [['a fast', 1, 0], ['a slow', 9, 0], ['an 
     }
   });
 }
+
+for (const [name, latency, jitter] of [['a fast', 1, 0], ['a slow', 9, 0], ['an unstable', 5, 6]] as const) test(`on ${name} connection a burst shows the bullets that come out, also when something cuts it short`, () => {
+  const { frame, bit, sim, match } = connect(latency, jitter), rng = new Rng(8); let real = 0, shown = 0, first = 0; bit.weapon = bit.found = { id: 'burst', skin: 'stock' }; bit.base = { id: 'pistol', skin: 'stock' }; bit.abilities = ['shield', 'cloak']; bit.ammo.rifle = 120; for (let i = 0; i < 90; i++) frame(still);
+  sim.events.shot = () => { real++; }; match.onFx = (e) => { if (e.k === 'shot' && e.o === bit.id) shown++; };
+  // A click, and sometimes something else in the middle of what follows.
+  const extra = [0, 0, PRESS.reload, PRESS.first, PRESS.second, PRESS.swap];
+  for (let round = 0; round < 60; round++) {
+    const press = rng.pick(extra), at = 1 + Math.floor(rng.next() * 9), long = rng.chance(0.3) ? 20 : 1; if (!bit.ammo.rifle) bit.ammo.rifle = 120; if (bit.weapon.id !== 'burst') { bit.reload = 0; sim.swap(bit); for (let i = 0; i < 60; i++) frame(still); }
+    real = shown = 0; for (let i = 0; i < 150; i++) frame({ ...still, a: 3, fire: i < long, press: i === at ? press : 0 }); assert.ok(shown <= real + (jitter ? 1 : 0) && shown >= real - (jitter ? 1 : 0), `round ${round}, ${press} after ${at}: ${shown} shown of ${real}`); first += Number(real > 0);
+  }
+  assert.ok(first > 40);
+});
 
 test('changing weapon and reloading show at once', () => {
   const { frame, bit, match } = connect(9); bit.found = { id: 'rifle', skin: 'mint', loaded: 3 }; bit.ammo.rifle = 60; for (let i = 0; i < 90; i++) frame(still);

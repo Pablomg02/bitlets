@@ -58,7 +58,7 @@ test('it loses whoever hides or is deleted at once, and warns the next one', () 
 test('another one comes after a while, somewhere else and maybe with another weapon', () => {
   const { sim, bug, me } = meet('trojan', 60), arms = new Set<string>(), places = new Set<string>();
   for (let i = 0; i < 12; i++) { sim.hurt(bug, 9999, me); assert.ok(bug.gone && bug.respawn === BUGS.trojan.back); bug.respawn = 0.01; run(sim, 0.05, () => { me.hp = MAX_HP; }); assert.ok(!bug.gone && !bug.drawn); arms.add(bug.gun!.weapon.id); places.add(`${Math.round(bug.homeX)}`); assert.ok(Math.hypot(bug.homeX - me.x, bug.homeY - me.y) > 850); }
-  assert.deepEqual([...arms].sort(), ['rifle', 'shotgun']); assert.ok(places.size > 10);
+  assert.deepEqual([...arms].sort(), [...BUGS.trojan.arms].sort()); assert.ok(places.size > 10);
 });
 
 test('there are as many as there should be, and a weapon each of them knows how to use', () => {

@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, ARMOR, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -46,19 +46,21 @@ export function itemName(id: ItemId): string {
 const patchWords = (id: PatchId) => { const p = PATCHES[id], { frost } = PATCHES; return { heal: PATCHES.patch.heal, speed: percent(PATCHES.overclock.speed - 1), less: percent(1 - PATCHES.encrypt.damageTaken), slow: percent(1 - frost.speed), reach: decimal(frost.reach / METRE), radius: decimal(frost.radius / METRE), width: decimal((PATCHES.smoke.radius * 2) / METRE), seconds: 'seconds' in p ? p.seconds : 0 }; };
 export const patchDoes = (id: PatchId) => fill(t().patchDoes[id], patchWords(id)), patchMore = (id: PatchId) => fill(t().patchMore[id], patchWords(id));
 /** Descriptions take their numbers from the balance data, so they never go stale. */
+/** The numbers that the texts about a weapon may need. */
+function weaponFacts(id: WeaponId) { const { pellets = 1, magazine = 0, burst }: Weapon = WEAPONS[id]; return { hits: hitsOf(id), pellets, magazine, burst: burst?.shots ?? 1, rate: Math.round(rateOf(id)) }; }
 export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
   if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
   if (id in PATCHES) return fill(t().patchInfo[id as PatchId], patchWords(id as PatchId));
   if (id in ARMOR) return fill(t().armorInfo, { points: ARMOR[id as ArmorId].points });
   if (id === 'charge') return fill(t().chargeInfo, { points: CHARGE.points });
   if (id === 'bomb') return t().bombVestInfo;
-  return fill(t().weaponInfo[id as WeaponId], { pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
+  return fill(t().weaponInfo[id as WeaponId], weaponFacts(id as WeaponId));
 }
 const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
 export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0, heal: a.heal ?? 0, count: a.count ?? 0 }); }
-export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], { hits: hitsOf(id), pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
+export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], weaponFacts(id));
 
 /** With its skin, when it has a special one. */
 export const weaponName = (id: WeaponId, skin: WeaponSkin) => `${t().weapon[id]}${skin === 'stock' ? '' : `, ${t().skin[skin]}`}`;

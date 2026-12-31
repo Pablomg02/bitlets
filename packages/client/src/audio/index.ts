@@ -1,4 +1,4 @@
-import type { FxEvent } from '@bitlets/shared';
+import { WEAPONS, type FxEvent, type Weapon } from '@bitlets/shared';
 import { createBank } from './bank.ts';
 import { createEngine } from './engine.ts';
 import { type MusicPlace, createMusic } from './music.ts';
@@ -63,7 +63,7 @@ export function createAudio(): Audio {
     play(fx, distance, pan) {
       const at = { distance, pan };
       switch (fx.k) {
-        case 'shot': if (fx.w !== 'shotgun' || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w === 'katana' ? 'knife' : fx.w, at); break;
+        case 'shot': if (!(WEAPONS[fx.w] as Weapon).pellets || fresh(`shot${fx.o}`, PELLETS_SECONDS)) engine.play(fx.w === 'katana' ? 'knife' : fx.w, at); break;
         case 'beam': engine.play('raygun', at); break;
         case 'slash': engine.play('knife', at); break;
         case 'reload': engine.play('reload', at); break;

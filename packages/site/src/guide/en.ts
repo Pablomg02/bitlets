@@ -112,7 +112,7 @@ ${p.figure('daemon', 'Three dog-like daemons run across a field at dusk')}
 <h2>Trojan</h2>
 ${p.figure('trojan', 'A green leak and two Trojans next to it: a closed one with the barrel sticking out, and an open one with a wooden horse inside')}
 <p>From afar it looks like a leak, but it has wheels and a weapon sticks out of its back. If you come close, it opens and shoots. It takes nearly a second to draw and rests between shots: those are your moments.</p>
-<p>It carries a ${p.t.weapon.shotgun.toLowerCase()} or a ${p.t.weapon.rifle.toLowerCase()}, and drops the very one it has, with whatever is left in the magazine. It also drops light or medium armour.</p>
+<p>It carries a ${p.t.weapon.smg.toLowerCase()}, a ${p.t.weapon.shotgun.toLowerCase()} or a ${p.t.weapon.rifle.toLowerCase()}, and drops the very one it has, with whatever is left in the magazine. It also drops light or medium armour.</p>
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line at a bit that runs away')}
 <p>All nose. It smells you from far away, keeps its distance and aims at you with a ${p.t.weapon.sniper.toLowerCase()}. The red line gives it away, as it does anyone who carries that weapon. It shoots, steps aside and aims again: keep moving, put something in between or go and get it, because up close it defends itself badly.</p>
@@ -123,7 +123,7 @@ ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bi
 <p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too, which nobody sells.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
-<p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry the rifle, the raygun or the sniper rifle.</p>
+<p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the raygun or the sniper rifle.</p>
 <p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
@@ -152,7 +152,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same: the red one opens at the consumables and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
 ${p.figure('shop-en', 'Game screen with the list of a machine', 'The list opens on one side and the match goes on.')}
 <h2>Weapons</h2>
-${p.shelf('hardware', { shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
+${p.shelf('hardware', { smg: 'A lot of bullets in a moment, up close.', shotgun: 'For fighting up close.', double: 'Two blasts almost at once, then a long reload.', rifle: 'A lot of steady damage, but heavy.', burst: `${p.WEAPONS.burst.burst.shots} accurate bullets each time you shoot.`, raygun: 'Goes through everyone in its way.', ammo: `They fit every weapon of the same kind as the one you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
 <p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}.</p>
 <h2>Defence</h2>
 ${p.shelf('armor', { light: `Absorbs ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Restores ${p.CHARGE.points} points of the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
@@ -194,7 +194,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Weapons', lead: 'There are seven. The best ones weigh more, and you can lose all but the basic ones.', alt: 'Five bits in a row, each with a different weapon',
+      title: 'Weapons', lead: 'There are ten. The best ones weigh more, and you can lose all but the basic ones.', alt: 'Five bits in a row, each with a different weapon',
       body: (p, to) => `
 ${p.weapons()}
 <p>Every bit has ${p.facts.health} health, and the body you choose changes nothing. The range of the shotgun is misleading: its pellets spread, and from afar only one or two will hit.</p>
@@ -207,8 +207,11 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.pistol}:</strong> good for everything and great at nothing. A fine way to start.</li>
 <li><strong>${p.t.weapon.knife}:</strong> for those who would rather run. Works very well with ${p.t.ability.hook} or ${p.t.ability.blink}.</li>
 <li><strong>${p.t.weapon.katana}:</strong> ${p.hits('katana')} cuts are enough and it reaches further than the knife, but a miss costs you dearly. You win it in ${to('collection', 'a challenge')}.</li>
-<li><strong>${p.t.weapon.shotgun}:</strong> the best cheap buy. Use it right next to someone or around a corner.</li>
+<li><strong>${p.t.weapon.smg}:</strong> the cheapest of the machine. It empties its ${p.WEAPONS.smg.magazine} bullets in under two seconds, so get close and do not miss.</li>
+<li><strong>${p.t.weapon.shotgun}:</strong> good value. Use it right next to someone or around a corner.</li>
+<li><strong>${p.t.weapon.double}:</strong> the two shots almost together can delete someone without armour who is right next to you. If they do not, you have a long reload ahead: run, or change to your basic weapon.</li>
 <li><strong>${p.t.weapon.rifle}:</strong> ideal against big bugs. It slows you down, so do not count on getting away.</li>
+<li><strong>${p.t.weapon.burst}:</strong> one click shoots ${p.WEAPONS.burst.burst.shots} bullets, even if you let go. It keeps its aim from far away, and weighs even more than the other rifle.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> forgiving to aim, and it goes through everyone in line. More than a second goes by between shots.</li>
 <li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} shots from further away than anyone else. It is no use up close, and nothing weighs more: change to your basic weapon if they reach you.</li>
 </ul>
@@ -216,7 +219,7 @@ ${p.quickest()}
 <p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
 <p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>Bullets</h2>
-<p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more.</p>
+<p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more. Two have a small magazine and come with more: the ${p.t.weapon.double.toLowerCase()} with ${p.supplies('double')} spare shells and the ${p.t.weapon.burst.toLowerCase()} with ${p.supplies('burst')} bullets.</p>
 ${p.magazines()}
 <ul class="plain">
 <li><strong>Reload with <kbd>R</kbd>.</strong> If you shoot with an empty magazine, it reloads by itself. You can walk meanwhile, but not shoot.</li>

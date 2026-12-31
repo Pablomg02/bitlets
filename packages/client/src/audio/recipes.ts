@@ -122,6 +122,21 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const bells = tune(s, [-14, -7, -2, 1, 5, 10, 13], 0.12, TINE), pads = [-26, -19, -14, -11, -2].map((n) => [note(n), s.saw(), s.saw()] as const), low = s.low(), a = air(s);
     return s.room(s.make(1.9, (t) => 0.55 * bells(t) + 0.32 * low(pads.reduce((x, [f, o, q]) => x + o(f) + q(f * 1.006), 0), 300 + 1300 * ramp(t, 0, 1.1)) * ramp(t, 0, 0.9) ** 1.5 * (1 - ramp(t, 1.15, 1.9)) + 0.6 * a(400 + 1700 * ramp(t, 0, 1), 2) * Math.sin(Math.PI * ramp(t, 0, 1.2))), 10, 1.5, 0.45, 2200);
   },
+  smg(s, k) {
+    // Teeth: a dry little bite of iron that can be repeated very quickly.
+    const hit = crack(s, 1250 + k * 55, 430, 0.013, 1900), bolt = s.struck([910, 980, 860, 940][k], short(IRON, 0.12)), body = thump(s, 290, 130, 0.01, 0.018);
+    return s.make(0.085, (t) => hit(t) + 0.35 * bolt(t - 0.003) + 0.35 * body(t));
+  },
+  double(s, k) {
+    // Lower and wider than the shotgun, and nothing is pumped after it: both barrels are left ringing.
+    const hit = crack(s, 430 + k * 16, 115, 0.075, 520), body = thump(s, 185 + k * 6, 38, 0.055, 0.18), a = air(s), d = dust(s), barrel = s.struck(262, short(IRON, 0.5)), pellets = Array.from({ length: 5 }, (_, i) => i * 0.007 + s.range(0, 0.004));
+    return s.room(s.make(0.55, (t) => 0.8 * hit(t) + drive(0.8 * body(t) + 1.3 * a(560, 0.7) * pellets.reduce((x, at) => x + (t < at ? 0 : decay(t - at, 0.022)), 0) + 2.4 * d(glide(t, 1700, 340, 0.1)) * env(t, 0.003, 0.11), 1.9) + 0.12 * barrel(t - 0.03)), 6, 0.7, 0.36, 1500);
+  },
+  burst(s, k) {
+    // Three of these are a gallop of bone: rounder than the rifle, and further from the ear.
+    const hit = crack(s, 800 + k * 30, 240, 0.024, 1200), body = thump(s, 260, 84, 0.018, 0.045), bone = s.struck([350, 380, 330, 365][k], short(BONE, 0.5));
+    return s.room(s.make(0.15, (t) => hit(t) + 0.5 * body(t) + 0.4 * bone(t - 0.004)), 2.6, 0.2, 0.24, 1800);
+  },
   sniper(s) {
     const hit = crack(s, 780, 190, 0.055, 1150), body = thump(s, 260, 46, 0.045, 0.17), d = dust(s), bolt = s.struck(1250, short(IRON, 0.25));
     return s.room(s.make(1, (t) => hit(t) + drive(0.5 * body(t) + 2.4 * d(glide(t, 1500, 330, 0.1)) * env(t, 0.003, 0.12), 1.8) + 0.25 * bolt(t) + 1.1 * d(650) * env(t - 0.24, 0.05, 0.16)), 13, 1.5, 0.45, 1300);
