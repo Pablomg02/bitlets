@@ -1,6 +1,6 @@
 import { ARMOR, BUGS, MAX_HP, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
-import { ARMOR_BLUE, PALETTE } from '../render/palette.ts';
+import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif', TEXT = '"Figtree Variable", system-ui, sans-serif';
@@ -34,7 +34,7 @@ export class Overlay {
       for (const b of scene.bits) {
         const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0));
         if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
-        if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? '#7ef0b0' : '#ff8f7a');
+        if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? HEALTH.ours : HEALTH.rivals);
         // On the same scale as health. An empty one is still in sight: it can be taken.
         const top = b.armor ? y - 9 : y; if (b.armor && (!b.me || b.armor.points < ARMOR[b.armor.id].points)) { const w = ARMOR[b.armor.id].points * 0.4; this.bar(x - 20 + w / 2, top, w, b.armor.points / ARMOR[b.armor.id].points, ARMOR_BLUE); }
         if (b.me || !b.name) continue;
