@@ -16,7 +16,7 @@ const QUARREL_SECONDS = 6, HELPER_LEASH = 520, HELPER_LOST = 640;
 export function useAbility(sim: Sim, b: Bit, id: AbilityId) {
   const ca = Math.cos(b.a), sa = Math.sin(b.a), color = COLORS[b.look.color] ?? COLORS[0];
   switch (id) {
-    case 'dash': b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.mx, b.my, b.a); break;
+    case 'dash': b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.a); break;
     case 'blink':
       sim.ring(b.x, b.y, 46, color); sim.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id });
       blink(sim.world, b, b.a);

@@ -230,7 +230,7 @@ ${p.magazines()}
 <p>The label says how hard each one is to find on the island: bugs drop the ${p.t.rarity.common.toLowerCase()} ones most and the ${p.t.rarity.ultra.toLowerCase()} ones least. Six can always be chosen before going in, and another four have to be found.</p>
 <h2>The ones you always have</h2>
 ${p.abilities({
-  dash: { alt: 'A blue bit speeds up and leaves its outline behind', text: `A burst of about ${p.facts.dashMetres} metres the way you are walking. If you are standing still, the way you aim. It is the quickest to come back.` },
+  dash: { alt: 'A blue bit speeds up and leaves its outline behind', text: `A burst of about ${p.facts.dashMetres} metres the way you aim, whichever way you are walking. To run away, point away first. It is the quickest to come back.` },
   blink: { alt: 'A green bit vanishes from one spot and appears in another', text: `Teleports you ${p.facts.blinkMetres} metres the way you aim. It goes through walls if there is room on the other side.` },
   shield: { alt: 'A bubble stops the bullets going towards a bit', text: `A bubble that stops all damage for ${p.s(p.facts.shield)}. It breaks if you shoot.` },
   pulse: { alt: 'A wave pushes a bit and two bugs away', text: `Pushes everyone around you away and takes ${p.facts.pulseDamage} health from them. Perfect when a pack surrounds you.` },
