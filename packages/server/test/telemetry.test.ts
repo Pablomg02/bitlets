@@ -8,7 +8,7 @@ import { inspect } from 'node:util';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Worker } from 'node:worker_threads';
-import { ABILITY_IDS, BALANCE_VERSION, Sim, abilityOut, abilitySale, armorSale, isFree, newLife, noSupplies, saleValue, suppliesOut, suppliesValue, type Bit, type Supplies, type WeaponId } from '@bitlets/shared';
+import { ABILITY_IDS, BALANCE_VERSION, PRESS, Sim, abilityOut, abilitySale, armorSale, isFree, newLife, noSupplies, saleValue, suppliesOut, suppliesValue, type Bit, type Supplies, type WeaponId } from '@bitlets/shared';
 import { newBrain } from '../../shared/src/sim/bots.ts';
 import { readConfig } from '../src/config.ts';
 import { Room, armorOut, weaponOut, type Player } from '../src/match/room.ts';
@@ -116,7 +116,8 @@ test('in a long match what enters the island is what leaves it, and people are t
   let turn = 0; const enter = () => { room.join({ readyState: 1, bufferedAmount: 0, send() {}, close() {} } as unknown as NonNullable<Player['ws']>, { account: turn++ % 8 + 1, session: null, address: '', collection: new Set() }, spawn()).bit.brain = newBrain(g, 'normal'); };
   for (let i = 0; i < 12; i++) enter();
   for (let second = 0; second < 600; second++) {
-    for (let i = 0; i < 60; i++) room.tick();
+    // The room does with each of them what they press. Without this they would look east all the time, and in one match out of ten nobody would hit anybody.
+    for (let i = 0; i < 60; i++) { for (const p of room.players) p.queue.push([0, 0, Math.round(p.bit.a * 100), p.bit.firing ? PRESS.fire : 0]); room.tick(); }
     for (const p of [...room.players]) {
       if (p.bit.gone) { room.again(p, { ...spawn(), abilities: ['dash', 'blink'] }); p.bit.brain = newBrain(g, 'normal'); }
       else if (g.chance(0.004)) { room.receive(p, { t: 'leave' }); enter(); }
@@ -124,8 +125,6 @@ test('in a long match what enters the island is what leaves it, and people are t
       else if (g.chance(0.004)) { if (g.chance(0.5)) p.bit.weapon = { id: 'rifle', skin: 'stock' }; if (g.chance(0.5)) p.bit.abilities = ['dash', RARE]; p.bit.upload = { done: 1e9, total: 0 }; }
     }
     if (second % 100 === 50) { const b = g.pick(room.sim.bits.filter((o) => o.bot && !o.gone)); b.weapon = { id: 'raygun', skin: 'stock' }; b.upload = { done: 1e9, total: 0 }; }
-    // In one room out of ten no person deletes a bot by itself in all this time.
-    if (second % 200 === 120) { const p = [...room.players].find((q) => !q.bit.gone)!.bit, b = g.pick(room.sim.bits.filter((o) => o.bot && !o.gone)); b.shield = 0; room.sim.hurt(b, 9999, p); }
   }
   t.flush(); room.close(); await t.close(); const db = read(dir), flow = (sources: string[], bot?: number) => (all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_flow WHERE source IN (${sources.map((s) => `'${s}'`).join()})${bot === undefined ? '' : ` AND bot = ${bot}`}`)[0]!.n as number);
   const enters = flow(['bug', 'entry', 'start', 'sale']), off = enters - flow(['machine', 'vanished', 'removed', 'upload']); assert.ok(enters > 20_000 && Math.abs(off) < 1e-6, `${off} of ${enters}`);
