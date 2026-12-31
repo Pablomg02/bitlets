@@ -56,7 +56,7 @@ async function call<T>(method: string, path: string, body?: object): Promise<Res
   } catch { return { ok: false, error: 'offline' }; }
 }
 
-/** `claimed` comes when signing up: whether what was uploaded as a guest was still waiting. */
+/** `claimed` comes when signing up: whether all that was uploaded as a guest was still waiting. */
 export type Entered = { profile: Profile; recovery?: string; claimed?: boolean };
 /** The password was right, but the account also asks for a code. */
 export type SecondStep = { step: 'code'; ticket: string };
@@ -67,7 +67,7 @@ export const api = {
   me: () => call<Profile | null>('GET', '/api/me'),
   leaderboard: () => call<{ name: string; tokens: number }[]>('GET', '/api/leaderboard'),
   // In every way in, `keep` is whether to stay signed in after closing the browser. The second step goes by what was said with the password.
-  signUp: (name: string, password: string, keep: boolean, look: Look, claim?: string) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim }),
+  signUp: (name: string, password: string, keep: boolean, look: Look, claim: string[]) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim }),
   signIn: (name: string, password: string, keep: boolean) => call<Entered | SecondStep>('POST', '/api/login', { name, password, keep }),
   secondStep: (ticket: string, code: string) => call<Entered>('POST', '/api/login/code', { ticket, code }),
   recover: (name: string, code: string, password: string, keep: boolean, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, keep, second }),

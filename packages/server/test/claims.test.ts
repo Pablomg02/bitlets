@@ -25,7 +25,7 @@ const rows = (sql: string) => { const db = new DatabaseSync(join(dir, 'bitlets.s
 const claims = () => rows('SELECT * FROM claims').length;
 /** Each request comes from another address, so that nobody uses up the limits of the rest. */
 const post = async (path: string, body: object) => { const r = await fetch(`http://localhost:${server!.port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.${++n % 250}` }, body: JSON.stringify(body) }); return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? '' }; };
-const signUp = (claim?: string, name = `person_${++n}`) => post('/api/signup', { name, password: 'correct horse', claim });
+const signUp = (claim?: unknown, name = `person_${++n}`) => post('/api/signup', { name, password: 'correct horse', claim });
 
 type Of<T extends ServerMessage['t']> = Extract<ServerMessage, { t: T }>;
 /** A browser in a match. */
@@ -78,6 +78,17 @@ test('two uploads in the same connection are two hauls, and each life is found w
   assert.deepEqual([(await signUp(first.claim)).body.profile.tokens, (await signUp(second.claim)).body.profile.tokens], [40, 60]);
   // While the second life goes on, its token leads to it and not to the haul of the first.
   const q = rich(await play(), 70); await upload(q); await q.wait('end'); q.send({ t: 'again', entry: 0 }); const now = (await q.wait('resume')).resume; await q.drop(); assert.equal((await play({ resume: now })).welcome?.id, q.welcome!.id);
+});
+
+test('a new account gets everything that was uploaded in several matches, each thing once', async () => {
+  const p = rich(await play(), 40), ends: string[] = []; for (const n of [40, 60, 25]) { rich(p, n); p.log.length = 0; await upload(p); ends.push((await p.wait('end')).claim!); p.send({ t: 'again', entry: 0 }); await p.wait('resume'); }
+  const { body } = await signUp([...ends, ends[0]]); assert.deepEqual([body.claimed, body.profile.tokens, body.profile.totals.uploads, body.profile.totals.best_upload, claims()], [true, 125, 3, 60, 0]);
+  const again = (await signUp(ends)).body; assert.deepEqual([again.claimed, again.profile.tokens], [false, 0]); for (const odd of [[], {}, 7, [null, {}, [ends[0]]]]) assert.equal((await signUp(odd)).status, 200);
+});
+
+test('what has expired is said even if the rest is still there', async () => {
+  const p = rich(await play(), 40); await upload(p); const first = (await p.wait('end')).claim; time += 10 * MINUTE; p.send({ t: 'again', entry: 0 }); await p.wait('resume'); p.log.length = 0; rich(p, 60); await upload(p); const second = (await p.wait('end')).claim;
+  time += 6 * MINUTE; const { body } = await signUp([first, second]); assert.deepEqual([body.claimed, body.profile.tokens], [false, 60]);
 });
 
 test('an upload that ends while the guest is away survives a restart too', async () => {

@@ -38,6 +38,18 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 
 If you are deleted you lose everything you carry and come back with your basic weapon and abilities.
 
+### The end
+
+Both ways out should leave you wanting another match, so both let you start again from there.
+
+- **Uploading.** The tokens count up, and an account hears about it when it beats all its uploads from before. The weapon, the ability and the armour that have just gone
+  to the inventory can be taken straight into the next match. They never go by themselves, because they can be lost.
+- **Being deleted.** The card waits 0.7 seconds, so that you see what happened. It says who did it, what was in their hands and how much health they had left. The match itself never tells
+  more than anybody nearby could see. After an ability or a run-over it also says what was in their hands, not what did it.
+- **The closest challenge** is the one with the largest part done. Records, such as the best upload, only count when there is nothing else, because each match starts them from zero. Guests see the
+  one that this match would have left them closest to. Private matches do not count for any, so they show none.
+- **A guest can play again without losing the haul.** Everything uploaded in the last 15 minutes waits, and one account gets it all. The final screens and the menu say how long is left.
+
 ## Tokens
 
 | Situation | What happens |
@@ -464,7 +476,7 @@ An account keeps up to 10 weapons and 10 abilities between matches. Skins come w
 
 - Their prices count together towards the 500 tokens that can be brought in, so two legendary things do not fit.
 - What can always be chosen, and protected weapons, take up no room, because they cannot be lost.
-- Private matches lend a copy. Nothing comes in or goes out.
+- Private matches lend a copy. Nothing comes in or goes out, and the final screen offers the copy again.
 - A guest who creates an account in time gets what it carried too.
 
 ### Bullets, consumables and armour
@@ -484,7 +496,7 @@ They follow the same rules as weapons, so the inventory is where the next match 
   them into something to keep.
 - **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
 - **The menu remembers** which consumables and classes of bullets went the last time, and takes them again while there are any left. After being deleted, the final screen shows them
-  and lets one leave them at home. Weapons, abilities and armour are chosen each time.
+  and lets one leave them at home, and so it does after uploading. Weapons, abilities and armour are chosen each time, in the menu or on the final screen.
 
 ## Pacts
 
@@ -603,5 +615,5 @@ It should sound neither like a party nor like Halloween: both have been tried. A
 ## Accounts and guests
 
 Guests can play straight away and lose everything when they leave. When a guest uploads, the exit screen offers to create an account
-and keep that haul. Accounts keep tokens, the inventory, what challenges unlock, statistics and the collection. The collection shows what you have
+and keep that haul, with the ones from before that still wait. Accounts keep tokens, the inventory, what challenges unlock, statistics and the collection. The collection shows what you have
 never held as a dark silhouette.

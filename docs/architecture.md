@@ -159,10 +159,11 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   menu and in **Account**, and can choose another at once, but not that one. It stays reserved until 30 days after they have read it, and
   recovering the account does not bring it back.
 - Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics, and what of that life can go to an inventory,
-  under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
+  under the hash of a token that only the guest's browser has. Each life has its own token, and the page remembers them all until it is closed. The first account created with them gets everything. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
 - What is stored (`stored`), such as a weapon or an ability, leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
+  `end` says those ids, and `again` can ask for them. Without asking, only what is protected goes to another life.
   So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
 - Bullets and consumables have one row for each kind, with an `amount`. A browser says how many it wants, and `packSupplies` (`packages/shared/src/supplies.ts`) says how many go: the menu
   shows its answer and the server asks it again with what there really is, in the transaction that
@@ -174,6 +175,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   can show them too. `challenges` keeps how far each account is and what it won, until the week or the month ends.
 - A row of `stored` whose `until` has not come is protected: it stays there when the match starts and nothing comes back. After that it is a row like the rest,
   without any job having to change it.
+- `nearest` (`packages/shared/src/challenges.ts`) says which challenge is closest, and the server sends it with `end`, when it has already counted that life.
 - What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.

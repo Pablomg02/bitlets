@@ -5,10 +5,12 @@ import { h, legal } from '../dom.ts';
 import { back, codeField, codeOf, date, field, form, link, nameField, moment, newPasswordField, passwordField, stayBox, title } from './form.ts';
 import type { AccountForms } from './index.ts';
 
-type Claim = NonNullable<AccountForms['session']['claim']>;
+type Claims = AccountForms['session']['claims'];
 /** What is waiting for an account: tokens, things for the inventory or both. */
-const claimTitle = (c: Claim) => { const y = t().account; return fill(!c.things ? y.claimTitle : c.tokens ? y.claimBoth : y.claimThings, { n: number(c.tokens) }); };
-const claimLate = (c: Claim) => { const y = t().account; return fill(c.things ? y.claimLateAll : y.claimLate, { n: number(c.tokens), m: CLAIM_MINUTES }); };
+/** All that waits, as if it were one upload. */
+const inAll = (c: Claims) => ({ tokens: c.reduce((n, { tokens }) => n + tokens, 0), things: c.some(({ things }) => things) });
+const claimTitle = (c: Claims) => { const y = t().account, { tokens, things } = inAll(c); return fill(!things ? y.claimTitle : tokens ? y.claimBoth : y.claimThings, { n: number(tokens) }); };
+const claimLate = (c: Claims) => { const y = t().account, { tokens, things } = inAll(c); return fill(c.length > 1 ? y.claimLateSome : things ? y.claimLateAll : y.claimLate, { n: number(tokens), m: CLAIM_MINUTES }); };
 
 export function signIn(a: AccountForms): HTMLElement[] {
   const x = t(), v = a.typed;
@@ -49,12 +51,12 @@ export function waiting(a: AccountForms): HTMLElement[] {
 }
 
 export function signUp(a: AccountForms): HTMLElement[] {
-  const x = t(), y = x.account, v = a.typed, { claim, info } = a.session, [before, after] = y.accept.split('{terms}');
+  const x = t(), y = x.account, v = a.typed, { claims, info } = a.session, [before, after] = y.accept.split('{terms}');
   return form(a, {
-    title: claim ? claimTitle(claim) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
+    title: claims.length ? claimTitle(claims) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
     note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
       h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claim?.token), (r) => a.entered(r, 'offer', '', claim && !r.claimed ? claimLate(claim) : '')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claims.map((c) => c.token)), (r) => a.entered(r, 'offer', '', claims.length && !r.claimed ? claimLate(claims) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }

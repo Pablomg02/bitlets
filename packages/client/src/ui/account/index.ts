@@ -45,7 +45,7 @@ export class AccountForms {
   constructor(session: Session, settings: Settings, refresh: () => void) { this.session = session; this.settings = settings; this.refresh = refresh; }
 
   /** Called when the sheet opens or closes. */
-  reset() { this.stay = false; if (this.kept) this.aim = 'first'; else this.to(this.session.profile ? 'home' : this.session.claim ? 'signUp' : 'signIn'); }
+  reset() { this.stay = false; if (this.kept) this.aim = 'first'; else this.to(this.session.profile ? 'home' : this.session.claims.length ? 'signUp' : 'signIn'); }
   go(v: View, said = '') { if (this.busy) return; this.to(v, said); this.refresh(); }
 
   /** Moves to another screen without drawing it yet. */
@@ -71,7 +71,7 @@ export class AccountForms {
   }
 
   entered({ profile, recovery: code }: Entered, next: View, said = '', note = '') {
-    this.stay = false; this.session.profile = profile; this.session.idle = profile.idle; this.session.claim = null; this.settings.look = profile.look;
+    this.stay = false; this.session.profile = profile; this.session.idle = profile.idle; this.session.claims = []; this.settings.look = profile.look;
     if (code) this.showRecovery(code, next, said, note); else this.to(next, said);
   }
   showRecovery(code: string, next: View, said = '', note = '') { this.show({ what: 'recovery', codes: [code], next, said, note }); }

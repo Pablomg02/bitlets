@@ -153,3 +153,41 @@ test('abilities in private matches, for guests and when the server stops', async
   const g = await play(); g.bit!.abilities[1] = 'helper'; const end = await upload(g); assert.deepEqual(end.ability, { id: 'helper', sold: 0 }); assert.deepEqual((await finder([], [], 0, end.claim)).found(), ['helper']); g.ws.close();
   const q = await play(a.cookie, { storedAbility: a.which() }); assert.deepEqual(a.found(), []); await server.close(); await q.wait('end'); await start(); assert.deepEqual(a.found(), ['blades']);
 });
+
+/** Someone else deletes it, holding that weapon and with that much health. */
+const deleted = async (p: Playing, health = 100, weapon: Held = { id: 'rifle', skin: 'stock' }) => { const foe = p.sim!.spawn({ name: 'Foe', weapon }); foe.hp = health; p.bit!.shield = 0; p.sim!.hurt(p.bit!, 999, foe); return p.wait('end'); };
+const again = async (p: Playing, o: object = {}) => { p.log.length = 0; p.send({ t: 'again', entry: 0, ...o }); await p.wait('resume'); };
+
+test('what has just been uploaded can be asked for in the next life, and only what is asked for goes', async () => {
+  const a = await finder(), p = await play(a.cookie); p.bit!.weapon = { ...RAY }; p.bit!.abilities = ['dash', 'blades']; p.bit!.armor = { id: 'light', points: 12.4 };
+  const end = await upload(p); assert.deepEqual([end.stored, end.storedAbility, end.storedArmor], [a.first(), a.which(), server.accounts.storedArmor(a.id)[0]!.id]);
+  await again(p, { stored: end.stored, storedArmor: end.storedArmor }); assert.deepEqual([p.bit!.weapon, p.bit!.abilities, p.bit!.armor], [RAY, ['dash', 'hook'], { id: 'light', points: 12 }]); assert.deepEqual([a.has(), a.found(), server.accounts.storedArmor(a.id)], [[], ['blades'], []]);
+  await deleted(p); await again(p, { stored: end.stored }); assert.equal(p.bit!.weapon.id, 'knife', 'an old id is good for nothing'); await p.leave();
+});
+
+test('the next life of a private match can have the copy again', async () => {
+  const a = await someone([RAY]), { code } = (await call('POST', '/api/rooms', {}, a.cookie)).body, p = await play(a.cookie, { stored: a.first() }, code), end = await upload(p); assert.deepEqual([end.stored, end.next], [undefined, undefined]);
+  await again(p, { stored: a.first() }); assert.deepEqual([p.bit!.weapon, a.has()], [RAY, ['raygun:mint']]); await deleted(p); await again(p); assert.equal(p.bit!.weapon.id, 'knife'); await p.leave();
+});
+
+test('what is protected goes again unless the player says that it does not', async () => {
+  const a = await someone(); server.accounts['insert'](a.id, 'weapon', 'raygun', 'mint', Date.now() + 60_000); const id = server.accounts.stored(a.id)[0]!.id, p = await play(a.cookie, { stored: id }); assert.equal(p.bit!.protected, true);
+  await deleted(p); await again(p); assert.deepEqual([p.bit!.weapon, p.bit!.protected], [RAY, true]); await deleted(p); await again(p, { stored: null }); assert.equal(p.bit!.weapon.id, 'knife'); await p.leave();
+});
+
+test('whoever is deleted knows with what and how close it was', async () => {
+  const p = await play(), a = await deleted(p, 33.2); assert.deepEqual(a.by, { bit: 'Foe', weapon: 'rifle', hp: 34 }); assert.equal(a.claim, undefined); await again(p);
+  // A bullet can arrive after whoever shot it is gone.
+  const foe = p.sim!.spawn({ name: 'Ghost' }); foe.gone = true; p.bit!.shield = 0; p.sim!.hurt(p.bit!, 999, foe); assert.deepEqual((await p.wait('end')).by, { bit: 'Ghost', weapon: 'pistol' }); await again(p);
+  const { sim } = p, bug = new (sim!.constructor as new (o: object) => NonNullable<typeof sim>)({ seed: 3 }).bugs.find((b) => b.type === 'daemon')!; bug.hp /= 4; p.bit!.shield = 0; sim!.hurt(p.bit!, 999, bug); assert.deepEqual((await p.wait('end')).by, { bug: 'daemon', hp: 25 }); p.ws.close();
+});
+
+test('an upload says when it beats all the others, which the first one cannot', async () => {
+  const a = await someone(), p = await play(a.cookie), best: unknown[] = []; for (const tokens of [40, 40, 41, 12]) { p.bit!.tokens = tokens; best.push((await upload(p)).best); await again(p); } assert.deepEqual(best, [undefined, undefined, 1, undefined]); await p.leave();
+});
+
+test('the end says which challenge is closest: with an account its own, and for a guest what this life would have been', async () => {
+  const a = await someone(), p = await play(a.cookie); server.accounts.record(a.id, { life: { ...newLife(), bugs: { goose: 0, leak: 48 }, kills: 2 }, ending: 'left', tokens: 0 });
+  p.bit!.life.bugs.leak = 1; assert.deepEqual((await deleted(p)).next, { id: 'shape:mushroom', value: 49 }); await again(p); p.bit!.life.bugs.leak = 1; const end = await deleted(p); assert.deepEqual(end.unlocked, ['shape:mushroom']); assert.notEqual(end.next?.id, 'shape:mushroom', 'it is done'); await p.leave();
+  const g = await play(); g.bit!.life.bugs.leak = 49; g.bit!.tokens = 5; assert.deepEqual((await upload(g)).next, { id: 'shape:mushroom', value: 49 }); await again(g); assert.ok((await deleted(g)).next, 'nothing of the life before'); g.ws.close();
+});

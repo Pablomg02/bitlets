@@ -4,13 +4,13 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { AbilityId, AmmoId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
-import type { Reward, TimedId } from './challenges.ts';
+import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -56,8 +56,8 @@ export type ClientMessage =
   | { t: 'patch'; i: number; x?: number; y?: number }
   /** Starts or cancels the upload. */
   | { t: 'upload' }
-  /** After being deleted. */
-  | { t: 'again'; entry: number; supplies?: Supplies }
+  /** Another life after being deleted or uploading. What is stored is as in `join`: a number asks for it and `null` for nothing. Without either, only what is protected goes again. */
+  | { t: 'again'; entry: number; supplies?: Supplies; stored?: number | null; storedAbility?: number | null; storedArmor?: number | null }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
   | { t: 'leave' }
   | { t: 'ping'; n: number };
@@ -165,13 +165,19 @@ export type ServerMessage =
       top?: [number, string, number, number, number][]; rank?: number;
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
-  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; weapon?: WeaponId; vest?: 1 }; saved: boolean; balance: number | null; summary: MatchSummary;
+  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
       weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
       /** The same for the ability, when it is one that has to be found. */
       ability?: { id: AbilityId; sold: number };
       /** The same for the armour. */
       armor?: Worn & { sold: number };
+      /** The ids in the inventory of the weapon, the ability and the armour above, to ask for them in `again`. */
+      stored?: number; storedAbility?: number; storedArmor?: number;
+      /** It beats every upload that the account had made before. */
+      best?: 1;
+      /** The challenge that is closest to being done. For a guest, as if this life had been the first one of an account. */
+      next?: Nearest;
       /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
       supplies?: Supplies & { full?: 1 };
       /** Challenges with a deadline completed with this match, and what each one gave. */

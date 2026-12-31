@@ -100,7 +100,7 @@ Do not cross them. They are deleted after `TELEMETRY_DAYS`.
 
 - **The ranking**, `/api/leaderboard`: name and tokens of the 20 accounts with most, except those that have left it. No account is needed to see it.
 - **In a match**, for those who play it: name, look, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
-  place on the map of the first five. The final screen says who deleted you.
+  place on the map of the first five. The final screen says who deleted you, what they had in their hands and how much health they had left.
 - **How many people play**, in `/api/config` and `/healthz`.
 
 ### Only in memory
