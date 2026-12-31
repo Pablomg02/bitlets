@@ -3,6 +3,7 @@ import { ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armor
 import { MOST_DAYS } from '../config.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
+import { isName, isNewName, nameKey } from './names.ts';
 import { Notices, type Notice } from './notices.ts';
 import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwordProblem } from './passwords.ts';
 import { MAX_PREVIOUS, PreviousRecovery } from './previous-recovery.ts';
@@ -13,6 +14,8 @@ import { Tickets } from './tickets.ts';
 import type { Vault } from './vault.ts';
 
 const DAY = 86_400_000;
+/** For the queue of passwords: who has already shown a right one goes before anybody else, so that nothing makes them start again. */
+const PROVEN = -1;
 /** Hauls that one new account can take. More than anybody can upload while they wait. */
 const MOST_CLAIMS = 40;
 /** Days between changes of name, and days the old one is kept so nobody can pass for its owner. */
@@ -77,8 +80,6 @@ const wonIn = (life: Life, ending: Ending, tokens: number): Stats => {
   const gained = Math.max(0, tokens - life.brought - life.gear);
   return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
 };
-const NAME = /^[\p{L}\p{N}_-]{3,16}$/u;
-export const isName = (n: unknown): n is string => typeof n === 'string' && NAME.test(n);
 
 /** `owned` is what the account has unlocked and bought: whatever else it asks for comes off. */
 export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wearable(readLook(v), owned);
@@ -105,13 +106,13 @@ export class Accounts {
    */
   /** `claim` is for what someone uploaded as a guest, in one match or in several, and `claimed` says whether all of it was still there. */
   async signUp(name: unknown, password: unknown, look: unknown, browser: Browser, claim?: unknown): Promise<(Entry & { recovery: string; claimed: boolean }) | Refusal> {
-    if (!isName(name)) return 'bad_name';
+    if (!isNewName(name)) return 'bad_name';
     const problem = passwordProblem(password, name); if (problem) return problem;
     if (this.exists(name)) return 'name_taken';
-    const recovery = newRecoveryCode(), [hash, code] = await this.passwords.hashBoth(password as string, recovery);
+    const recovery = newRecoveryCode(), [hash, code] = await this.passwords.hashBoth(password as string, recovery, browser.used);
     return transaction(this.db, () => {
       if (this.exists(name)) return 'name_taken';
-      const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, password, recovery, created, look, used) VALUES (?, ?, ?, ?, ?, ?)').run(name, hash, code, now, JSON.stringify(cleanLook(look)), now);
+      const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, name_key, password, recovery, created, look, used) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, nameKey(name), hash, code, now, JSON.stringify(cleanLook(look)), now);
       const id = Number(lastInsertRowid), asked = [...new Set<unknown>(Array.isArray(claim) ? claim : [claim])].slice(0, MOST_CLAIMS), hauls = asked.map((c) => this.claims.take(c)).filter((c) => c !== null); this.discoverBasics(id); for (const haul of hauls) this.write(id, { ...haul, ending: 'uploaded' }); if (hauls.length) this.award(id);
       return { ...this.sessions.open(id, browser), recovery, claimed: hauls.length === asked.length };
     });
@@ -129,7 +130,7 @@ export class Accounts {
    */
   async signIn(name: unknown, password: unknown, browser: Browser): Promise<Entry | { ticket: string } | Refusal> {
     if (!isName(name) || !isSecret(password)) return 'wrong';
-    const a = this.credentials(name); if (!(await this.passwords.check(password, a?.password ?? this.passwords.decoy)) || !a) return 'wrong';
+    const a = this.credentials(name); if (!(await this.passwords.check(password, a?.password ?? this.passwords.decoy, browser.used)) || !a) return 'wrong';
     const r = transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes) return 'wrong';
       return this.second.isOn(a.id) ? { ticket: this.tickets.issue(a.id, a.changes, browser.keep ?? false) } : this.sessions.open(a.id, browser);
@@ -139,7 +140,7 @@ export class Accounts {
   }
   /** Hashes the password again at today's cost. Not worth making anyone wait for: when the server is busy, the next time will do. */
   private async strengthen(id: number, password: string, old: string) {
-    try { this.db.prepare('UPDATE accounts SET password = ? WHERE id = ? AND password = ?').run(await this.passwords.hash(password), id, old); } catch (e) { if (!(e instanceof Busy)) throw e; }
+    try { this.db.prepare('UPDATE accounts SET password = ? WHERE id = ? AND password = ?').run(await this.passwords.hash(password, 1), id, old); } catch (e) { if (!(e instanceof Busy)) throw e; }
   }
   signInWithCode(ticket: unknown, code: unknown, browser: Browser): Entry | Refusal {
     return transaction(this.db, () => {
@@ -162,10 +163,10 @@ export class Accounts {
     const problem = passwordProblem(password, name); if (problem) return problem;
     // A wrong code always takes the same, whether or not the name exists and however many codes it has.
     const id = this.ownerOf(name), present = id === null ? null : this.recoveryOf(id), before = id === null ? [] : this.previous.of(id);
-    const right = await this.passwords.find(asHandedOut(code), [...new Set([...(present ? [present] : []), ...before])], MAX_PREVIOUS + 1); if (id === null || !right) return 'wrong';
+    const right = await this.passwords.find(asHandedOut(code), [...new Set([...(present ? [present] : []), ...before])], MAX_PREVIOUS + 1, browser.used); if (id === null || !right) return 'wrong';
     if (isSame(password as string, this.nameOf(id) ?? '')) return 'bad_password';
     if (!before.includes(right) && this.second.isOn(id) && isBlank(second)) return 'need_code';
-    const recovery = newRecoveryCode(), [hash, next] = await this.passwords.hashBoth(password as string, recovery);
+    const recovery = newRecoveryCode(), [hash, next] = await this.passwords.hashBoth(password as string, recovery, PROVEN);
     return transaction(this.db, () => {
       // The code that was right may have been replaced meanwhile. That is what the previous ones are for.
       if (this.previous.of(id).includes(right)) { this.second.turnOff(id); this.previous.drop(id, right); this.takeNameBack(id, name); } else {
@@ -179,7 +180,7 @@ export class Accounts {
   /** Undoes a change of name for whoever recovers with the name from before, unless it was the host who changed it. The other one is free at once, and it is no reason to be able to change again. */
   private takeNameBack(id: number, name: string) {
     const old = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? AND until > ? AND by_host = 0 RETURNING name').get(name, id, this.now()) as { name: string } | undefined;
-    if (old) { this.db.prepare('UPDATE accounts SET name = ? WHERE id = ?').run(old.name, id); this.nameSeen({ account: id }); }
+    if (old) { this.db.prepare('UPDATE accounts SET name = ?, name_key = ? WHERE id = ?').run(old.name, nameKey(old.name), id); this.nameSeen({ account: id }); }
   }
   private recoveryOf(id: number) { return (this.db.prepare('SELECT recovery FROM accounts WHERE id = ?').get(id) as { recovery: string } | undefined)?.recovery ?? null; }
   /** The account with that name, or the one that had it until recently. */
@@ -193,7 +194,7 @@ export class Accounts {
    */
   async endTwoFactor(name: unknown, password: unknown, code: unknown, browser: Browser): Promise<Entry | { until: number; expires: number } | Refusal> {
     if (!isName(name) || !isSecret(password) || !isSecret(code)) return 'wrong';
-    const a = this.credentials(name), [isPassword, isCode] = await this.passwords.checkBoth([password, a?.password ?? this.passwords.decoy], [asHandedOut(code), a?.recovery ?? this.passwords.decoy]);
+    const a = this.credentials(name), [isPassword, isCode] = await this.passwords.checkBoth([password, a?.password ?? this.passwords.decoy], [asHandedOut(code), a?.recovery ?? this.passwords.decoy], browser.used);
     if (!a || !isPassword || !isCode) return 'wrong';
     return transaction(this.db, () => {
       if (this.changesOf(a.id) !== a.changes || this.credentials(name)?.recovery !== a.recovery) return 'wrong';
@@ -214,11 +215,11 @@ export class Accounts {
    * Everything sensitive goes through here: the password, then a code if two-step verification is on, and then `change`, which is saved together with the
    * used code or not at all. `hash` is a new secret to hash on the way. `refuse` runs before the code is spent, so a refused request does not waste one.
    */
-  private async proven<T extends object>({ session }: Signed, { password, code }: Proof, change: (hashed: string) => T, { hash = '', refuse = () => null }: { hash?: string; refuse?: () => Refusal | null } = {}): Promise<T | Refusal> {
+  private async proven<T extends object>({ session, used }: Signed, { password, code }: Proof, change: (hashed: string) => T, { hash = '', refuse = () => null }: { hash?: string; refuse?: () => Refusal | null } = {}): Promise<T | Refusal> {
     const a = this.db.prepare('SELECT password FROM accounts WHERE id = ?').get(session.account) as { password: string } | undefined;
-    if (!a || !isSecret(password) || !(await this.passwords.check(password, a.password))) return 'wrong';
+    if (!a || !isSecret(password) || !(await this.passwords.check(password, a.password, used))) return 'wrong';
     if (this.second.isOn(session.account) && isBlank(code)) return 'need_code';
-    const hashed = hash && (await this.passwords.hash(hash));
+    const hashed = hash && (await this.passwords.hash(hash, PROVEN));
     // A new password closes every session, so an open one also means that the password checked above is still the right one.
     return transaction(this.db, () => (this.sessions.isOpen(session) ? (refuse() ?? this.second.spend(session.account, code, 'session') ?? change(hashed)) : 'signed_out'));
   }
@@ -234,16 +235,16 @@ export class Accounts {
 
   async rename(who: Signed, name: unknown, proof: Proof): Promise<object | Refusal> {
     // The same rule as when choosing a password. It compares two things this person has just typed, so it gives nothing away.
-    if (!isName(name) || (isSecret(proof.password) && isSame(name, proof.password))) return 'bad_name';
+    if (!isNewName(name) || (isSecret(proof.password) && isSame(name, proof.password))) return 'bad_name';
     const id = who.session.account, refuse = () => (this.nameChange(id) !== null ? 'too_soon' : this.isRemoved(name, id) ? 'name_removed' : this.isTaken(name, id) || this.nameOf(id) === name ? 'name_taken' : null), no = refuse(); if (no) return no;
     return this.proven(who, proof, () => {
       const now = this.now(); this.db.prepare('DELETE FROM reserved_names WHERE until <= ?').run(now);
-      this.db.prepare('INSERT OR REPLACE INTO reserved_names (name, account, until) VALUES (?, ?, ?)').run(this.nameOf(id), id, now + NAME_DAYS * DAY);
-      this.db.prepare('UPDATE accounts SET name = ?, renamed = ? WHERE id = ?').run(name, now, id); this.nameSeen(who.session);
+      this.db.prepare('INSERT OR REPLACE INTO reserved_names (name, account, until, name_key) SELECT name, id, ?, name_key FROM accounts WHERE id = ?').run(now + NAME_DAYS * DAY, id);
+      this.db.prepare('UPDATE accounts SET name = ?, name_key = ?, renamed = ? WHERE id = ?').run(name, nameKey(name), now, id); this.nameSeen(who.session);
       return {};
     }, { refuse });
   }
-  private isRemoved(name: string, id: number) { return !!this.db.prepare('SELECT 1 FROM reserved_names WHERE name = ? AND account = ? AND by_host = 1 AND until > ?').get(name, id, this.now()); }
+  private isRemoved(name: string, id: number) { return !!this.db.prepare('SELECT 1 FROM reserved_names WHERE name_key = ? AND account = ? AND by_host = 1 AND until > ?').get(nameKey(name), id, this.now()); }
   /** The owner knows that the host changed the name. The one from before is kept for as long as any other. */
   nameSeen({ account }: Pick<Session, 'account'>) {
     this.db.prepare('UPDATE accounts SET name_removed = NULL WHERE id = ?').run(account);
@@ -326,19 +327,20 @@ export class Accounts {
 
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Pick<Session, 'account'>) {
-    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, created, used, renamed, password_changes, tokens, spent, look, in_ranking, name_removed FROM accounts WHERE id = ?') as { look: string }[];
+    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, name_removed FROM accounts WHERE id = ?') as { look: string }[];
     return {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, kept, browser, system FROM sessions WHERE account = ? ORDER BY created'),
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
-      previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until, by_host FROM reserved_names WHERE account = ?'),
+      previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
       collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
 
-  private isTaken(name: string, except = 0) { return !!this.db.prepare('SELECT 1 FROM accounts WHERE name = ? AND id != ? UNION ALL SELECT 1 FROM reserved_names WHERE name = ? AND until > ? AND account != ?').get(name, except, name, this.now(), except); }
+  /** Also when it only looks like the other one: see names.ts. */
+  private isTaken(name: string, except = 0) { return !!this.db.prepare('SELECT 1 FROM accounts WHERE name_key = ?1 AND id != ?2 UNION ALL SELECT 1 FROM reserved_names WHERE name_key = ?1 AND until > ?3 AND account != ?2').get(nameKey(name), except, this.now()); }
   /** Whether a name belongs to somebody, or did until recently. */
   exists(name: string) { return this.isTaken(name); }
   nameOf(id: number) { return (this.db.prepare('SELECT name FROM accounts WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? null; }
@@ -358,11 +360,11 @@ export class Accounts {
    * them to come back and read about it. To give back a name taken by mistake is as if nothing had happened, unless they have already read it.
    */
   replaceName(id: number, name: string): Refusal | null {
-    const old = this.nameOf(id), now = this.now(); if (old === null) return 'not_found'; if (!isName(name)) return 'bad_name'; if (isSame(name, old) || this.isTaken(name, id)) return 'name_taken';
+    const old = this.nameOf(id), now = this.now(); if (old === null) return 'not_found'; if (!isNewName(name)) return 'bad_name'; if (isSame(name, old) || this.isTaken(name, id)) return 'name_taken';
     this.db.prepare('DELETE FROM reserved_names WHERE until <= ?').run(now);
     const undone = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? RETURNING by_host').get(name, id)?.by_host === 1 && !!this.db.prepare('SELECT 1 FROM accounts WHERE id = ? AND name_removed IS NOT NULL').get(id);
-    if (!undone) this.db.prepare('INSERT OR REPLACE INTO reserved_names (name, account, until, by_host) VALUES (?, ?, ?, 1)').run(old, id, now + UNREAD_NAME_DAYS * DAY);
-    this.db.prepare('UPDATE accounts SET name = ?, renamed = NULL, name_removed = ? WHERE id = ?').run(name, undone ? null : now, id);
+    if (!undone) this.db.prepare('INSERT OR REPLACE INTO reserved_names (name, name_key, account, until, by_host) VALUES (?, ?, ?, ?, 1)').run(old, nameKey(old), id, now + UNREAD_NAME_DAYS * DAY);
+    this.db.prepare('UPDATE accounts SET name = ?, name_key = ?, renamed = NULL, name_removed = ? WHERE id = ?').run(name, nameKey(name), undone ? null : now, id);
     return null;
   }
   closeSessions(account: number): string[] { return this.sessions.closeAll(account); }

@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { emptyWal, openFile, rewrite } from './file.ts';
+import { nameKey } from './names.ts';
 
 /** Each entry upgrades the database by one version. Never edit one that has been released: add another. */
 const MIGRATIONS = [
@@ -107,6 +108,11 @@ const MIGRATIONS = [
    ALTER TABLE accounts DROP COLUMN idle_base;
    ALTER TABLE accounts DROP COLUMN idle_charged;
    ALTER TABLE accounts DROP COLUMN last_match;`,
+  // What names that look the same have in common: see names.ts. `openDatabase` fills it in. Accounts from before may share one, and all of them keep their name.
+  `ALTER TABLE accounts ADD COLUMN name_key TEXT NOT NULL DEFAULT '';
+   ALTER TABLE reserved_names ADD COLUMN name_key TEXT NOT NULL DEFAULT '';
+   CREATE INDEX accounts_by_name_key ON accounts (name_key);
+   CREATE INDEX reserved_names_by_key ON reserved_names (name_key);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
@@ -120,6 +126,9 @@ export function openDatabase(dir: string): DatabaseSync {
   // Once, and before the version changes: if it is interrupted, the next start does it. Nobody is playing yet.
   if (version > 0 && version < OVERWRITES) try { rewrite(db); emptyWal(db); } catch (e) { console.error('What was deleted before this version is still in the database file. It needs as much free space as the file takes:', e); }
   for (let v = version; v < MIGRATIONS.length; v++) transaction(db, () => db.exec(`${MIGRATIONS[v]!}\nPRAGMA user_version = ${v + 1};`));
+  // Every time: another version may see more letters that look the same. It takes a second for half a million accounts.
+  db.function('name_key', { deterministic: true }, (name) => nameKey(String(name)));
+  for (const table of ['accounts', 'reserved_names']) if (db.prepare(`SELECT 1 FROM ${table} WHERE name_key != name_key(name) LIMIT 1`).get()) db.exec(`UPDATE ${table} SET name_key = name_key(name) WHERE name_key != name_key(name)`);
   return db;
 }
 

@@ -5,16 +5,21 @@ import {
   ABILITIES, AMMO_IDS, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
   type AbilityId, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
 } from '@bitlets/shared';
+import { Limiter, Places } from '../api/limiter.ts';
+import { networksOf } from '../api/request.ts';
 import type { Config } from '../config.ts';
-import { cleanLook, isName, type Accounts, type Ending } from '../storage/accounts.ts';
+import { cleanLook, type Accounts, type Ending } from '../storage/accounts.ts';
+import { isNewName } from '../storage/names.ts';
 import { readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 import { Friends, type Team } from './friends.ts';
 import { Room, armorOut, summaryOf, weaponOut, type Player, type RoomHost } from './room.ts';
 
-/** Private rooms one address may have open at once. */
-const ROOMS_PER_ADDRESS = 2;
+/** Private rooms one address may have open at once: itself and, over IPv6, the /56 and the /48 it is in. With as much room as in other limits, one person could take them all. */
+const ROOMS_PER_ADDRESS = [2, 2, 4];
+/** Times a minute that an address may ask to enter a match, for each connection it may have. Each one is work for the matches, and also a way to look for private rooms by trying codes. */
+const JOINS_PER_CONNECTION = 5;
 const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
 /**
  * How often it looks at which connections have gone quiet, and how many looks in a row it takes to give one up: between 15 and 20 seconds without a word. There is no hurry, because a
@@ -35,7 +40,7 @@ export class Rooms implements RoomHost {
   private config: Config;
   private accounts: Accounts;
   private telemetry: Telemetry | null;
-  private connections = new Map<string, number>();
+  private connections: Places; private joins: Limiter;
   /** How to cut every connection opened with a session, by session. */
   private cuts = new Map<string, Set<() => void>>();
   /** Every open connection, and how many looks there have been since it last said anything. */
@@ -50,6 +55,7 @@ export class Rooms implements RoomHost {
 
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
     this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.watch = setInterval(() => this.look(), lookEvery);
+    this.connections = new Places(config.maxPerAddress); this.joins = new Limiter(JOINS_PER_CONNECTION * config.maxPerAddress, 60_000, Date.now);
     this.timer = setTimeout(() => this.advance(), 0);
   }
 
@@ -80,16 +86,20 @@ export class Rooms implements RoomHost {
     if (isPrivate) {
       // Some room is always left for public matches, so nobody can close the server by opening private ones.
       const all = [...this.rooms.values()].filter((r) => r.isPrivate), kept = maxRooms > 1 ? Math.max(1, Math.floor(maxRooms / 4)) : 0;
-      if (all.length >= maxRooms - kept || all.filter((r) => r.owner === owner).length >= ROOMS_PER_ADDRESS) return null;
+      if (all.length >= maxRooms - kept || networksOf(owner).some((net, i) => all.filter((r) => networksOf(r.owner).includes(net)).length >= ROOMS_PER_ADDRESS[i]!)) return null;
     }
     let code = readable(6); while (this.rooms.has(code)) code = readable(6);
     const room = new Room(code, isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry, bots);
     this.rooms.set(code, room);
     return room;
   }
-  /** A code is an invitation to a private match. Only someone who was already in a public one can name it. */
+  /**
+   * A code is an invitation to a private match. Nobody chooses a public one: whoever says that they were already in it, and has no bit there any more, goes where
+   * everybody goes, because it cannot be checked.
+   */
   private pick(code: string | null, returning: boolean): Room | Refused {
-    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r || (!r.isPrivate && !returning) ? 'no_room' : r.places > 0 ? r : 'full'; }
+    const named = code ? this.rooms.get(code.toUpperCase()) : null;
+    if (code && !(returning && named && !named.isPrivate)) return !named?.isPrivate ? 'no_room' : named.places > 0 ? named : 'full';
     return this.withPlaces(1) ?? this.open(false) ?? 'full';
   }
   /** What is left of a match after what it keeps for friends who are on their way, other than those of `team`. */
@@ -103,6 +113,7 @@ export class Rooms implements RoomHost {
     return this.withPlaces(Math.min(FRIENDS.most, this.config.roomSize), team) ?? this.open(false) ?? this.withPlaces(1, team) ?? 'full';
   }
   left(p: Player) { this.friends.left(p.friends); }
+  back(p: Player) { return this.friends.back(p); }
   playing(account: number): boolean { return !!this.find((p) => p.account === account); }
   private find(test: (p: Player) => boolean): { room: Room; player: Player } | null {
     for (const room of this.rooms.values()) for (const player of room.players) if (test(player)) return { room, player };
@@ -149,8 +160,8 @@ export class Rooms implements RoomHost {
     const supplies = account !== null ? accounts.takeSupplies(account, extra, stored ? [stored.id, base] : [base], left(worn), isPrivate) : noSupplies();
     const entry = isEntry(asked) && asked > 0 && asked <= left(worn + suppliesPrice(supplies)) && account !== null && this.accounts.bring(account, asked) ? asked : 0, skin = m.weapon === base && owned && hasSkin(base, m.skin, owned) ? m.skin : 'stock';
     const [a, b] = Array.isArray(m.abilities) ? m.abilities : [], ok = (x: unknown): x is AbilityId => typeof x === 'string' && Object.hasOwn(ABILITIES, x) && isFree(x as AbilityId);
-    let name = account !== null ? this.accounts.nameOf(account)! : isName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
-    if (account === null && this.accounts.exists(name)) name = `${name.slice(0, 11)}-${randomInt(1000, 9999)}`;
+    let name = account !== null ? this.accounts.nameOf(account)! : isNewName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
+    if (account === null && this.accounts.exists(name)) name = `${[...name].slice(0, 11).join('')}-${randomInt(1000, 9999)}`;
     const free: [AbilityId, AbilityId] = ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'];
     return {
       name, look: cleanLook(m.look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0) + (armor ? armorSale(armor.id, armor.points) : 0), armor, supplies, weapon: stored ?? { id: base, skin }, base: { id: base, skin },
@@ -178,9 +189,7 @@ export class Rooms implements RoomHost {
     // First of all: an error without a listener would take the whole server down.
     ws.on('error', () => ws.terminate());
     const refuse = (code: Refused) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'error', code } satisfies ServerMessage)); ws.close(4000); };
-    const open = this.connections.get(address) ?? 0;
-    if (open >= this.config.maxPerAddress) { refuse('full'); return; }
-    this.connections.set(address, open + 1);
+    if (!this.connections.take(address)) { refuse('full'); return; }
     const line = { ws, quiet: 0 }; this.lines.add(line); ws.on('pong', () => { line.quiet = 0; });
     const code = new URL(req.url ?? '/', 'http://x').searchParams.get('room');
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, /** What it chose has not been used yet. */ waits = false, budget = MESSAGES_PER_SECOND, refill = Date.now();
@@ -226,7 +235,7 @@ export class Rooms implements RoomHost {
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
       if (m.friends !== undefined && !team) { refuse('no_team'); return; }
-      const room = team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
+      const room = !this.joins.ok(address) ? 'full' : team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
       const crew = team ? this.friends.enter(team, room) : 0;
       chosen = m;
@@ -241,20 +250,22 @@ export class Rooms implements RoomHost {
       playing();
       if (m.t === 'again') { if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     };
+    const spend = () => { const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND) - 1; refill = now; if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return budget >= 0; };
+    // No browser sends these.
+    ws.on('ping', spend);
     ws.on('message', (raw, binary) => {
-      line.quiet = 0; const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND); refill = now;
+      line.quiet = 0;
       // Messages still arrive while a connection is being closed. They no longer count.
       if (this.closed || ws.readyState !== 1) return;
       // Players only send text. Binary messages are ignored, but they count: a flood of them is still a flood.
-      if (--budget < 0 || binary) { if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return; }
+      if (!spend() || binary) return;
       let m: unknown; try { m = JSON.parse(String(raw)); } catch { return; }
       if (!m || typeof m !== 'object') return;
       // A message nobody foresaw must only cost its sender the connection.
       try { receive(m as ClientMessage); } catch (e) { console.error('Connection closed by a message:', e); refuse('kicked'); }
     });
     ws.on('close', (closed) => {
-      clearTimeout(deadline); this.lines.delete(line);
-      const n = (this.connections.get(address) ?? 1) - 1; if (n > 0) this.connections.set(address, n); else this.connections.delete(address);
+      clearTimeout(deadline); this.lines.delete(line); this.connections.leave(address);
       cuts?.delete(cut); if (session && !cuts?.size) this.cuts.delete(session.id);
       if (seat && seat.room.players.has(seat.player)) seat.room.detach(seat.player, ws, closed);
     });

@@ -36,7 +36,7 @@ ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda a
 <h2>Quién más los ve</h2>
 <p>En la partida, los demás ven tu nombre y tu aspecto. La clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, salvo que te ocultes. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
 <h2>Qué queda en tu navegador</h2>
-<p>Si inicias sesión, la cookie <code>bitlets_session</code> te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Al jugar o cambiar algo en el menú, <code>bitlets</code> guarda tus opciones, las explicaciones que ya has visto, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. No sirven para seguirte, y por eso no hay aviso de cookies.</p>
+<p>Si inicias sesión, la cookie <code>bitlets_session</code>, o <code>__Host-bitlets_session</code> con HTTPS, te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Al jugar o cambiar algo en el menú, <code>bitlets</code> guarda tus opciones, las explicaciones que ya has visto, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. No sirven para seguirte, y por eso no hay aviso de cookies.</p>
 <h2>Tus derechos y dónde usarlos</h2>
 <p><b>Puedes oponerte</b> en cualquier momento a lo que hacemos por un interés legítimo, por motivos de tu situación particular. ${f.contact ? `Escribe a ${f.contact}.` : 'Salvo para la clasificación, hace falta un contacto, y este servidor no lo da.'}</p>
 ${rows([

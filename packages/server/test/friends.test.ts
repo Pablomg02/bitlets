@@ -111,6 +111,13 @@ test('a cut does not take anybody out of the team, and closing the page leaves t
   player.awaySince! -= RESUME_SECONDS * 1000; await until(() => bit.gone); await everybodyOut();
 });
 
+test('whoever comes back to a bit after leaving the page has its place if nobody has taken it, and is not in the team otherwise', async () => {
+  const code = invite(), a = person('a'), b = person('b'), c = person('c'), w = await a.enter({ friends: code }); await b.enter({ friends: code }); await c.enter({ friends: code }); const { bit, player } = a, { crew } = bit;
+  a.ws.close(1001); await until(() => !player.ws); const back = await a.enter({ resume: w.resume }); assert.deepEqual([back.id, back.friends, bit.crew, members(code).length], [bit.id, code, crew, 3]);
+  a.ws.close(1001); await until(() => !player.ws); const d = person('d'); await d.enter({ friends: code }); const late = await a.enter({ resume: back.resume });
+  assert.deepEqual([late.id, late.friends, bit.crew, members(code).length], [bit.id, undefined, 0, 3]); assert.equal(server.rooms.friends.members(team(code)).includes(player), false);
+  assert.equal([...team(code).room!.players].filter((p) => p.bit.crew === crew).length, 3); await until(() => b.heard('friend_left'), 'the others hear it'); await everybodyOut();
+});
 test('an account with a match going returns to it, and to the friends once it is over', async () => {
   const cookie = await signUp(), code = invite(), a = person('a'), mine = person('me', cookie), alone = await mine.enter(); mine.name = `pal_${n - 2}`; await a.enter({ friends: code });
   const player = [...server.rooms.rooms.get(alone.room)!.players].find((p) => p.bit.id === alone.id)!, link = new Page('link', cookie); pages.push(link); const w = await link.enter({ friends: code }); assert.deepEqual([w.id, w.friends], [alone.id, undefined]); assert.equal(player.bit.crew, 0);

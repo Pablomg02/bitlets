@@ -11,14 +11,20 @@ const MIN_LENGTH = 10, MAX_LENGTH = 200;
 
 /** Too many passwords are being checked: try again in a moment. */
 export class Busy extends Error {}
-/** Runs at most `atOnce` jobs at a time. Others wait their turn, unless too many are waiting already. */
+/**
+ * Runs at most `atOnce` jobs at a time and keeps some more waiting. `used` is how much whoever asks has asked for lately, from 0 to 1. Whoever has asked for least goes
+ * first, and when there is no room whoever has asked for most is turned away. So a flood has to bring new addresses all the time to keep others out, because the ones
+ * it has already used go behind everybody else.
+ */
 export function queue(atOnce: number, maxWaiting: number) {
-  let running = 0; const waiting: (() => void)[] = [];
-  return async <T>(job: () => Promise<T>): Promise<T> => {
+  let running = 0; const waiting: { used: number; go(): void; refuse(e: Busy): void }[] = [];
+  /** Takes out the one that has asked for most, or the one that has asked for least. Among equals, the last to arrive and the first. */
+  const take = (most: boolean) => { let at = 0; for (let i = 1; i < waiting.length; i++) if (most ? waiting[i]!.used >= waiting[at]!.used : waiting[i]!.used < waiting[at]!.used) at = i; return waiting.splice(at, 1)[0]; };
+  return async <T>(job: () => Promise<T>, used = 0): Promise<T> => {
     if (running < atOnce) running++;
-    else { if (waiting.length >= maxWaiting) throw new Busy('Too many passwords to check'); await new Promise<void>((go) => waiting.push(go)); }
+    else await new Promise<void>((go, refuse) => { waiting.push({ used, go, refuse }); if (waiting.length > maxWaiting) take(true)!.refuse(new Busy('Too many passwords to check')); });
     // Whoever finishes hands its place straight to the next one, so nobody can slip in between.
-    try { return await job(); } finally { const next = waiting.shift(); if (next) next(); else running--; }
+    try { return await job(); } finally { const next = take(false); if (next) next.go(); else running--; }
   };
 }
 
@@ -51,15 +57,15 @@ export class Passwords {
     return timingSafeEqual(Buffer.from(key!, 'base64url'), await this.derive(secret, Buffer.from(salt!, 'base64url'), settings!.split(',').map(Number)));
   }
 
-  // Several of the same request take one place in the queue. With a place each, a request could be let in halfway and its work thrown away.
-  hash(secret: string): Promise<string> { return this.turn(() => this.make(secret)); }
-  hashBoth(a: string, b: string): Promise<[string, string]> { return this.turn(async () => [await this.make(a), await this.make(b)]); }
-  check(secret: string, stored: string): Promise<boolean> { return this.turn(() => this.matches([secret, stored])); }
+  // Several of the same request take one place in the queue. With a place each, a request could be let in halfway and its work thrown away. `used` is for the queue.
+  hash(secret: string, used?: number): Promise<string> { return this.turn(() => this.make(secret), used); }
+  hashBoth(a: string, b: string, used?: number): Promise<[string, string]> { return this.turn(async () => [await this.make(a), await this.make(b)], used); }
+  check(secret: string, stored: string, used?: number): Promise<boolean> { return this.turn(() => this.matches([secret, stored]), used); }
   /** Checks both even when the first one is wrong, so the time it takes does not tell which it was. */
-  checkBoth(a: Pair, b: Pair): Promise<[boolean, boolean]> { return this.turn(async () => [await this.matches(a), await this.matches(b)]); }
+  checkBoth(a: Pair, b: Pair, used?: number): Promise<[boolean, boolean]> { return this.turn(async () => [await this.matches(a), await this.matches(b)], used); }
   /** Which of these hashes a secret belongs to, or null. When it is none of them it always takes as long as checking `looks`, however many there are. */
-  find(secret: string, stored: string[], looks: number): Promise<string | null> {
-    return this.recoveries(async () => { for (let i = 0; i < Math.max(looks, stored.length); i++) if (await this.matches([secret, stored[i] ?? this.decoy])) return stored[i] ?? null; return null; });
+  find(secret: string, stored: string[], looks: number, used?: number): Promise<string | null> {
+    return this.recoveries(async () => { for (let i = 0; i < Math.max(looks, stored.length); i++) if (await this.matches([secret, stored[i] ?? this.decoy])) return stored[i] ?? null; return null; }, used);
   }
   /** Hashes made before the cost went up. They are replaced at the next sign-in, the only moment the password is known. */
   isOutdated(stored: string) { return stored.split('$')[1] !== this.settings; }
