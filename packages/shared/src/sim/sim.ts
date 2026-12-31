@@ -19,6 +19,7 @@ import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts'
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
+import { breakPeace, isAccident, noSign, stepSign } from './peace.ts';
 import { buy, cancelOrder, costFor, order, stepOrder } from './shop.ts';
 import { bulletsOf, change, reload, shoot, tierOf } from './weapons.ts';
 import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
@@ -104,7 +105,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
-      patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, order: null, opening: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -119,7 +120,7 @@ export class Sim {
     // Nothing from the life before counts for this one.
     callOff(this, b);
     Object.assign(b, {
-      hp: MAX_HP, tokens, patches: [...(supplies?.patches ?? [])], bombs: 0, vest: false, armor: armor && { ...armor }, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, truce: TRUCE, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, pull: null, ride: null, upload: null, order: null, opening: null,
+      hp: MAX_HP, tokens, patches: [...(supplies?.patches ?? [])], bombs: 0, vest: false, armor: armor && { ...armor }, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, truce: TRUCE, sign: noSign(), repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, pull: null, ride: null, upload: null, order: null, opening: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, burst: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear, packed), lastAbility: null,
     });
     // It comes back with the same character and no memory of whoever deleted it.
@@ -193,7 +194,7 @@ export class Sim {
       return false;
     }
     if (from && this.sameTeam(target, from)) return false;
-    if (from) from.truce = 0;
+    if (from) { from.truce = 0; if (!isAccident(this, from)) breakPeace(this, from, target); }
     if (target.shield > 0) { this.emit(x, y, { k: 'guard', x, y }, target); return false; }
     if (from?.traitor && from.boss === target) { this.explode(from); return false; }
     if (target.vest) damage *= BOMB_VEST.damageTaken;
@@ -452,7 +453,7 @@ export class Sim {
     for (const k of ['shield', 'truce', 'cloak', 'overclock', 'encrypt', 'frost', 'frozen', 'immune'] as const) b[k] = Math.max(-1, b[k] - dt);
     // Hidden, nobody sees its line: it warns when it comes out.
     if (isHidden(b) && isAiming(b)) takeAim(b);
-    b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
+    stepSign(b, dt); b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
     if (b.repair > 0 || b.blades > 0) stepAbilities(this, b, dt, MAX_HP);
     b.calm += dt; if (b.calm > 7 && b.hp < MAX_HP) b.hp = Math.min(MAX_HP, b.hp + dt * 5);
     if (b.warned >= 0 && (b.warned += dt) > FORGIVEN_SECONDS) b.warned = -1;

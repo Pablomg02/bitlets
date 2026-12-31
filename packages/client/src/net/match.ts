@@ -233,7 +233,7 @@ export class Match {
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
-        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
+        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), peace: !!(flags & FLAG.peace), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,

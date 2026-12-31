@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import {
-  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isStorable, saleValue, suppliesOut, suppliesValue,
+  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isStorable, makePeace, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
@@ -162,6 +162,7 @@ export class Room {
       case 'order': if (typeof m.item === 'string') sim.order(b, m.item); return;
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
       case 'upload': sim.toggleUpload(b); return;
+      case 'peace': makePeace(sim, b); return;
       case 'leave': this.drop(p); return;
       case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;
     }

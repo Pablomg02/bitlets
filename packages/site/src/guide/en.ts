@@ -323,7 +323,10 @@ ${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, a
 <li><strong>Look at the eyes.</strong> A bit with little health looks scared.</li>
 <li><strong>Running away is winning too.</strong> If you carry ${p.tokens(300)} and they carry ${p.tokens(20)}, you have much more to lose.</li>
 </ul>
-<p>And if you cannot beat someone, you can always ${to('pacts', 'offer them a pact')}.</p>`,
+<h2>Not fighting</h2>
+<p>Press <kbd>G</kbd> and a white flag goes up over you for ${p.PEACE.up} seconds. It says: <strong>I am not shooting</strong>. It costs nothing and promises nothing: it stops nobody from shooting you, and it comes down as soon as you shoot at a bit.</p>
+<p>Whoever wants the same answers with their own flag. Bots do it too. The peaceful ones and the ones that would lose tend to accept, and then leave you alone for a while. The ones that are beating you hardly ever do, and now and then one of them is lying. If you shoot after making peace, those who saw it do not believe you again until you start over.</p>
+<p>And if you want more than that, ${to('pacts', 'offer them a pact')}.</p>`,
     },
     pacts: {
       title: 'Pacts', lead: `One boss, up to ${MAX_TEAM - 1} allies and a bomb vest so that nobody has second thoughts.`, alt: 'A bit with two allies wearing bomb vests, by the lake, at night',
