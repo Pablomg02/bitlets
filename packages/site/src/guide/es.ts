@@ -521,8 +521,15 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <li>Pulsa en algo para moverlo, que es gratis, o para venderlo por el ${p.plot.sale} de lo que pagaste. Durante los primeros ${p.plot.undo} minutos te lo devuelven todo, y con <strong>${p.t.plot.undo}</strong> basta un toque. El ordenador del primer día era un regalo, así que por él no te dan nada.</li>
 <li>Con un dedo mueves la imagen y con dos la acercas. Tu bit va a donde pulses en el suelo, o con las flechas o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Con el teclado también tienes <kbd>Intro</kbd> para elegir y para poner, <kbd>R</kbd> para girar, <kbd>+</kbd> y <kbd>-</kbd> para acercar o alejar, y <kbd>Esc</kbd> para volver.</li>
 </ul>
+<h2>La ciudad</h2>
+<p>Con <strong>${p.t.city.title}</strong>, en el menú y en tu parcela, vas a una ladera junto al mar con ${p.city.plots} parcelas en ${p.city.streets} calles. Se va a mirar, y nadie puede tocar ni llevarse nada de la parcela de otro. Donde no hay una persona hay un bot, y siempre lo dice.</p>
+<p>Al principio solo miras, y nadie te ve. Si te gusta, pulsa <strong>${p.t.city.live}</strong>. Desde entonces tus vecinos ven tu nombre, tu bit, tu casa y lo que hay en tu parcela. Nunca ven tus tokens, tus armas ni cuándo has estado allí. Con el botón del ojo dejan de verte, y vuelven a verte, cuando tú quieras. Si faltas ${p.city.away} días, otra persona puede ocupar tu sitio. Tu parcela sigue siendo tuya, y puedes volver a mudarte.</p>
+<ul>
+<li>Pulsa en una casa para ir a verla, y otra vez para mirar dentro. Con la rueda o con dos dedos haces lo mismo, y vuelves a ver toda la ciudad.</li>
+<li>En una calle, arrastra de lado para pasear por ella, o arriba y abajo para cambiar de calle. Con el teclado, usa las flechas, <kbd>Intro</kbd> para acercarte y <kbd>Esc</kbd> para volver.</li>
+</ul>
 <h2>Sin cuenta</h2>
-<p>Puedes probarla con ${p.plot.trial} de mentira. No se guarda nada.</p>`,
+<p>Puedes probar la parcela con ${p.plot.trial} de mentira, y verla en una ciudad donde todos los vecinos son bots. No se guarda nada.</p>`,
     },
   },
 };

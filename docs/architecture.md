@@ -356,6 +356,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
+| `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
@@ -390,7 +391,20 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
   material does, in three groups. When a match starts it is all disposed of.
 - `camera.ts`, `clock.ts`, `layout.ts`, `place.ts`, `goals.ts` and `walk.ts` are plain numbers, and are tested without a picture. `page.ts` is the only one that touches the page. Its
   styles stay loaded during a match, so its classes need names that nothing else has.
-- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages.
+- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts`, or it goes to the city as it is.
+
+### The city on the page
+
+`src/city` is a script of its own, asked for when somebody goes there. It uses the camera, the models and the walkers of the plot, and `door.ts` opens and closes it.
+
+- `people.ts` says who is in each seat: the people that the server names, one's own plot as the page has it, and a bot everywhere else. For guests, and for whoever has no seat, `pretend` makes up a city with bots only.
+  Guests never ask the server for one, and nobody gets a seat without pressing on it. What the server says is good for a minute.
+- `camera.ts` has one number for how close one is: 0 is the hill, 1 a street and more than 1 a house. Everything in between is a straight line towards what one looks at, so going down and coming up is a single movement.
+- **Each house has two versions.** `far.ts` has the simple one, with the same colours and sizes, and `home.ts` joins either of them. Only the house in front and the two next to it have everything. Those are built while one is there, and six are kept at most.
+- **There are no lamps.** `join.ts` works out what the lamps give to each corner, once, and leaves it in the fourth number of the colour. The materials of `skins.ts` add it when it is dark. The map of shadows is only drawn again when something that casts them changes.
+- `world.ts` builds in steps of a few milliseconds, the street of whoever looks first, and writes one shader per frame before showing anything. The rest of the city comes up while one is already there.
+- `land.ts` is the hill, the sea and what is on them, and `folk.ts` the bits, each in a single mesh.
+- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
 
 ## Without a server
 

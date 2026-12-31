@@ -42,11 +42,11 @@ export class Folk {
   draw(dt: number, t: number, calm: boolean) {
     for (const h of this.homes) { h.walker.step(dt); this.follow(h.bit, h.walker, h.seat); }
     for (const s of this.strollers) {
-      const { bit: b } = s, o = TERRACES[s.row]!; if (s.hello > 0) { const d = s.to - b.x; b.z = s.z; if (Math.abs(d) > 3) { b.x += Math.sign(d) * Math.min(Math.abs(d), 190 * dt); b.speed = 190; b.phase += dt * 15; this.turn(b, d > 0 ? 0 : Math.PI, dt); } else { s.hello -= dt; b.speed = 130; b.phase += dt * 7; this.turn(b, -Math.PI / 2, dt); } continue; } if (s.rest > 0) { s.rest -= dt; b.speed = 0; this.turn(b, s.z > o.z + FRONT.road ? Math.PI / 2 : -Math.PI / 2, dt); continue; } b.x += s.way * PACE * dt; b.speed = PACE; b.phase += dt * 9; this.turn(b, s.way > 0 ? 0 : Math.PI, dt); b.z = s.z;
+      const { bit: b } = s, o = TERRACES[s.row]!; if (s.hello > 0) { const d = s.to - b.x; b.z = s.z; if (Math.abs(d) > 3) { b.x += Math.sign(d) * Math.min(Math.abs(d), 190 * dt); b.speed = 190; b.phase += dt * 15; this.turn(b, d > 0 ? 0 : Math.PI, dt); } else { s.hello -= dt; b.speed = 130; b.phase += dt * 7; this.turn(b, Math.PI / 2, dt); } continue; } if (s.rest > 0) { s.rest -= dt; b.speed = 0; this.turn(b, s.z > o.z + FRONT.road ? Math.PI / 2 : -Math.PI / 2, dt); continue; } b.x += s.way * PACE * dt; b.speed = PACE; b.phase += dt * 9; this.turn(b, s.way > 0 ? 0 : Math.PI, dt); b.z = s.z;
       if (b.x > o.last + GAP * 0.45) s.way = -1; else if (b.x < o.first - GAP * 0.45) s.way = 1; else if (this.rng.next() < dt * 0.07) s.rest = 2 + this.rng.next() * 5;
     }
     const me = this.self, own = this.from; if (me && own) {
-      if (this.visiting === null) { own.walker.step(dt); this.follow(me, own.walker, own.seat); } else { const s = SITES[this.visiting]!, to = s.x + 70, d = to - me.x, pace = Math.min(HURRY, 60 + Math.abs(d) * 1.4), go = Math.min(Math.abs(d), pace * dt); me.x += Math.sign(d) * go; me.speed = Math.abs(d) > 2 ? pace : 0; me.phase += dt * 9 * Math.min(1.8, me.speed / PACE); this.turn(me, Math.abs(d) > 6 ? (d > 0 ? 0 : Math.PI) : -Math.PI / 2, dt); }
+      if (this.visiting === null) { own.walker.step(dt); this.follow(me, own.walker, own.seat); } else { const s = SITES[this.visiting]!, to = s.x + 70, d = to - me.x, pace = Math.min(HURRY, 60 + Math.abs(d) * 1.4), go = Math.min(Math.abs(d), pace * dt); me.x += Math.sign(d) * go; me.speed = Math.abs(d) > 2 ? pace : 0; me.phase += dt * 9 * Math.min(1.8, me.speed / PACE); this.turn(me, Math.abs(d) > 6 ? (d > 0 ? 0 : Math.PI) : this.visiting === own.seat ? Math.PI / 2 : -Math.PI / 2, dt); }
       this.ring.visible = true; this.ring.position.set(me.x, me.y + 2.4, me.z);
     }
     const q = this.dummy; this.bits.forEach((b, i) => {

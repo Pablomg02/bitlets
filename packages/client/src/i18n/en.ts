@@ -69,7 +69,7 @@ export const en = {
 
   city: {
     title: 'City', enter: 'See the city', here: 'The city. Go from house to house with the arrows, press Enter to see one and Escape to see all of them again.', hint: 'Choose a house to go and see it', bot: 'bot', you: 'You', hidden: 'hidden',
-    capacity: 'Capacity: {n}', floors: '{n} floors', floorOne: '1 floor', previous: 'Previous house', next: 'Next house', home: 'To my plot', whole: 'See the whole city', street: 'Go down to the street', leave: 'Back to the menu',
+    capacity: 'Capacity: {n}', floors: '{n} floors', floorOne: '1 floor', previous: 'Previous house', next: 'Next house', home: 'To my plot', whole: 'See the whole city', leave: 'Back to the menu',
     moveTitle: 'Do you want to live here?', moveText: 'Your neighbours will see your name, your bit and your plot. They will never see your tokens, your weapons or when you were here. You can hide whenever you want.', live: 'Live here', look: 'Just look', moving: 'Moving in…',
     welcome: 'Welcome to {city}!', nextDoor: 'This is your street. Next door: {names}.', meet: 'Take a walk',
     trialTitle: 'This is what a city looks like', trialText: 'These neighbours are bots, and the golden plot is the one you are trying. With an account you can live in one with other people.',

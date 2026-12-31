@@ -70,8 +70,11 @@ export class CityPage {
 
   /* ---------- What one reads ---------- */
   private measure() {
-    const { clientWidth: w, clientHeight: height } = this.root; if (!w || !height) return; const { top } = this.root.getBoundingClientRect(), low = this.foot.firstElementChild?.getBoundingClientRect(), high = this.head.getBoundingClientRect(), y = Math.min(height * 0.3, high.bottom - top + 2), end = low ? low.top - top : height; this.root.style.setProperty('--low', `${height - end}px`); this.world.room = { width: w, height, x: 0, y, w, h: Math.max(90, end - y - 6) };
+    const { clientWidth: w, clientHeight: height } = this.root; if (!w || !height) return; const { top } = this.root.getBoundingClientRect(), low = this.foot.firstElementChild?.getBoundingClientRect(), high = this.head.getBoundingClientRect(), /* Lying down there is no height to spare: what is over the sky and the sea stays there. */ flat = height < 480 && w > height, over = flat && !this.street && !this.asking, y = flat ? (over ? 8 : 40) : Math.min(height * 0.3, high.bottom - top + 2), end = low && !over ? low.top - top : height - (over ? 6 : 0); this.root.style.setProperty('--low', `${height - end}px`); this.world.room = { width: w, height, x: 0, y, w, h: Math.max(90, end - y - 6) };
+    this.covered = [this.head.firstElementChild, this.root.querySelector('.out'), this.side, this.foot.firstElementChild].filter((e) => !!e).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top - top, e === this.head.firstElementChild ? r.left + (e.textContent!.length * r.height * 0.62) : r.right, r.bottom - top]; });
   }
+  /** What names have to keep away from. */
+  private covered: [number, number, number, number][] = [];
   private sizes() { for (const s of this.signs) { s.w = s.root.offsetWidth; s.h = s.root.offsetHeight; } }
   private render() {
     const x = t().city, focus = (document.activeElement as HTMLElement | null)?.dataset.go; this.head.replaceChildren(h('h2', null, this.o.name), ...(this.street || this.asking ? [] : [h('p', null, x.hint)])); this.renderSide();
@@ -82,7 +85,7 @@ export class CityPage {
   private ask(what: Asking) { this.stay(); this.asking = what; this.failed = ''; this.render(); (what ? this.foot.querySelector<HTMLElement>('button') : this.surface)?.focus({ preventScroll: true }); }
   private renderSide() {
     const x = t().city, { who } = this.o, now = this.o.act.moment(), sky = fill(t().plot.sky, { now: t().plot.moments[now] }), button = (go: string, label: string, icon: SVGElement, act: () => void, on?: boolean) => h('button', { type: 'button', class: go, 'data-go': go, 'aria-label': label, title: label, ...(on === undefined ? {} : { 'aria-pressed': on }), onclick: act }, icon);
-    this.side.replaceChildren(...[this.street ? button('whole', x.whole, cityIcon(), () => this.rise()) : button('whole', x.street, houseIcon(), () => this.visit(this.seat)), button('sky', sky, skyIcon(now), () => { this.o.act.turnSky(); this.render(); }), who === 'neighbour' ? button('seen', x.seen, eyeIcon(this.shown), () => this.ask(this.asking === 'privacy' ? null : 'privacy'), this.asking === 'privacy') : who === 'visitor' && this.asking !== 'move' ? button('stay', x.live, keyIcon(), () => this.ask('move')) : null].filter((e) => e !== null));
+    this.side.replaceChildren(...[/* A card takes the place of the button to the plot, which is always one press away. */ this.asking ? button('home', x.home, houseIcon(), () => this.o.act.home()) : null, this.street ? button('whole', x.whole, cityIcon(), () => this.rise()) : null, button('sky', sky, skyIcon(now), () => { this.o.act.turnSky(); this.render(); }), who === 'neighbour' ? button('seen', x.seen, eyeIcon(this.shown), () => this.ask(this.asking === 'privacy' ? null : 'privacy'), this.asking === 'privacy') : who === 'visitor' && this.asking !== 'move' ? button('stay', x.live, keyIcon(), () => this.ask('move')) : null].filter((e) => e !== null));
   }
   private toPlot() { return h('button', { type: 'button', class: 'main home', 'data-go': 'home', onclick: () => this.o.act.home() }, t().city.home); }
   /** Who lives in the house in front. */
@@ -105,10 +108,10 @@ export class CityPage {
   animate(dt: number) { if (this.rising) { this.waiting += dt; if (this.waiting > LOOK && (this.world.whole || this.waiting > WAIT)) this.rise(); } this.place(); }
   /** The names, each over its house and never on top of another: if there is no room, that of a neighbour waits. */
   private place() {
-    const { room, goal, homes } = this.world, row = Math.round(goal.row), taken: [number, number, number, number][] = [], first = (i: number) => (homes[i]!.own ? 2 : 0) + Number(i === this.seat), order = [...this.signs.keys()].sort((a, b) => first(b) - first(a) || a - b);
+    const { room, goal, homes } = this.world, row = Math.round(goal.row), close = goal.k > 1.2, taken = [...this.covered], first = (i: number) => (homes[i]!.own ? 2 : 0) + Number(i === this.seat), order = [...this.signs.keys()].sort((a, b) => first(b) - first(a) || a - b);
     for (const i of order) {
-      const s = this.signs[i]!, [x, y] = this.world.sign(i); let v = Math.max(room.y + s.h, y), on = (!this.street || SITES[i]!.row === row) && x > s.w * 0.4 && x < room.width - s.w * 0.4 && y < room.y + room.h;
-      if (on) { const hit = () => taken.find(([a, b, c, d]) => x - s.w / 2 < c && x + s.w / 2 > a && v - s.h < d && v > b), other = hit(); if (other) v = other[1] - 1; if ((other && hit()) || v - s.h < room.y - 4 || y - v > s.h * 1.1) on = false; else taken.push([x - s.w / 2, v - s.h, x + s.w / 2, v]); }
+      const s = this.signs[i]!, [x, y] = this.world.sign(i); let v = Math.max(room.y + s.h, y), on = (!this.street || SITES[i]!.row === row) && !(close && i === this.seat) && x > s.w * 0.4 && x < room.width - s.w * 0.4 && y < room.y + room.h;
+      if (on) { const hit = () => taken.find(([a, b, c, d]) => x - s.w / 2 < c && x + s.w / 2 > a && v - s.h < d && v > b), other = hit(), base = v; /* A bit higher or, if not, over the house. */ if (other) { v = other[1] - 1; if (hit() || v - s.h < room.y - 4 || base - v > s.h) { v = other[3] + s.h + 1; if (hit() || v - base > s.h * 1.3) on = false; } } else if (v - s.h < room.y - 4) on = false; if (!on) v = base; else taken.push([x - s.w / 2, v - s.h, x + s.w / 2, v]); }
       if (s.on !== on) { s.on = on; s.root.classList.toggle('on', on); } if (!on && s.at) continue; const at = `translate(${Math.round(x * 2) / 2}px, ${Math.round(v * 2) / 2}px) translate(-50%, -100%)`; if (at !== s.at) { s.at = at; s.root.style.transform = at; }
     }
   }

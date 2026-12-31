@@ -27,16 +27,16 @@ const STAIRS: readonly (readonly number[])[] = [[0, 2], [1, 3], []];
 function wall(m: Mesher, o: Terrace, foot: number, rng: Rng) {
   const n = Math.round((o.right - o.left) / 120), rows = Math.max(1, Math.round((o.y - 14 - foot) / 115)), p: V[][] = [];
   for (let j = 0; j <= rows; j++) { const k = j / rows, loose = j && j < rows ? 1 : 0; p.push(Array.from({ length: n + 1 }, (_, i): V => [lerp(o.left, o.right, i / n) + loose * rng.range(-26, 26), lerp(foot, o.y - 14, k) + loose * rng.range(-20, 20), o.z + FRONT.edge + WALL * (1 - k) + loose * rng.range(-4, 20)])); }
-  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const [a, b, c, d] = [p[j]![i]!, p[j]![i + 1]!, p[j + 1]![i + 1]!, p[j + 1]![i]!], tint = () => mix(mix('#d8b79c', '#f0dcc0', (j + 0.5) / rows), '#c9a08c', rng.next() * 0.32); if ((i + j) % 2) m.tri(a, b, c, tint(), 0.03).tri(a, c, d, tint(), 0.03); else m.tri(a, b, d, tint(), 0.03).tri(b, c, d, tint(), 0.03); }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const [a, b, c, d] = [p[j]![i]!, p[j]![i + 1]!, p[j + 1]![i + 1]!, p[j + 1]![i]!], tint = () => mix(mix('#d8b79c', '#f0dcc0', (j + 0.5) / rows), '#c9a08c', rng.next() * 0.32), moss = (tint: string) => (rng.next() < (j === rows - 1 ? 0.3 : j ? 0.06 : 0.42) ? mix(tint, '#8fcfa2', 0.4 + rng.next() * 0.35) : tint); if ((i + j) % 2) m.tri(a, b, c, moss(tint()), 0.03).tri(a, c, d, moss(tint()), 0.03); else m.tri(a, b, d, moss(tint()), 0.03).tri(b, c, d, moss(tint()), 0.03); }
 }
 /** Two flights that go back over themselves, against the wall behind a terrace. */
 function stairs(m: Mesher, x: number, low: number, z: number, high: number) {
   const n = 12, half = (high - low) / 2, step = half / n, run = 20;
   for (const [f, way] of [[0, 1], [1, -1]] as const) for (let i = 0; i < n; i++) {
-    const a = x + way * (-n / 2 + i) * run, y = low + f * half + (i + 1) * step, front = f ? z + 20 : z + 48, back = front - 28, x0 = Math.min(a, a + way * run), x1 = Math.max(a, a + way * run); flat(m, x0, back, x1, front, y, i % 2 ? P.walk : '#fdeedd'); face(m, x0, x1, low, y, front, mix('#e8ccb2', '#f3dfc8', i / n));
+    const a = x + way * (-n / 2 + i) * run, y = low + f * half + (i + 1) * step, front = f ? z + 20 : z + 48, back = front - 28, x0 = Math.min(a, a + way * run), x1 = Math.max(a, a + way * run); flat(m, x0, back, x1, front, y, i % 2 ? P.walk : '#fdeedd'); face(m, x0, x1, low, y, front, f ? '#dcbfa4' : '#ecd3b9', 0);
     if (way > 0) m.quad([x0, y - step, back], [x0, y - step, front], [x0, y, front], [x0, y, back], '#dcbfa6', 0); else m.quad([x1, y - step, front], [x1, y - step, back], [x1, y, back], [x1, y, front], '#dcbfa6', 0);
   }
-  for (const [s, y, d] of [[1, half, 48], [-1, half * 2, 20]] as const) { const a = x + s * (n / 2) * run, b = a + s * 46; flat(m, Math.min(a, b), z - 8, Math.max(a, b), z + d, low + y, P.walk); face(m, Math.min(a, b), Math.max(a, b), low, low + y, z + d, '#ecd2b8'); }
+  for (const [s, y, d] of [[1, half, 48], [-1, half * 2, 20]] as const) { const a = x + s * (n / 2) * run, b = a + s * 46; flat(m, Math.min(a, b), z - 8, Math.max(a, b), z + d, low + y, P.walk); face(m, Math.min(a, b), Math.max(a, b), low, low + y, z + d, s > 0 ? '#ecd3b9' : '#dcbfa4', 0); }
 }
 const bush = (m: Mesher, x: number, y: number, z: number, w: number, h: number, rng: Rng) => m.add('ico0', mix('#6cbd92', '#a3dfae', rng.next()), { x, y, z, sx: w, sy: h, sz: w * 0.6, ry: rng.next() * 3, jitter: 0.07 });
 
@@ -54,8 +54,8 @@ function* terrace(o: Terrace, land: Land): Generator<void> {
   const e = z + FRONT.edge; face(m, left, right, y - 14, y + 13, e + 1, '#ecd6bd'); flat(m, left, e - 8, right, e + 2, y + 13, '#fff4e4'); m.quad([right, y - 9, e - 8], [left, y - 9, e - 8], [left, y + 13, e - 8], [right, y + 13, e - 8], '#f3e2cc', 0);
   for (let x = left; x <= right + 1; x += GAP / 3) m.box(x, y - 12, e - 3, 17, 33, 17, '#f6e6d0', { jitter: 0.02 }).box(x, y + 21, e - 3, 21, 4, 21, '#fff4e4', { jitter: 0.01 });
   wall(m, o, foot, rng); yield;
-  for (let x = left + 40; x < right - 20; x += 74 + rng.next() * 90) { const w = 30 + rng.next() * 34, long = rng.chance(0.4) ? 46 + rng.next() * 40 : 18 + rng.next() * 16; m.add('cone6', mix('#6cbd92', '#a3dfae', rng.next()), { x, y: y - 8 - long * 0.5, z: e + 12, rx: Math.PI, sx: w, sy: long * 1.7, sz: 18, ry: rng.next() * 3, jitter: 0.08 }).add('ico0', mix('#7cc9a4', '#a3dfae', rng.next()), { x: x + 8, y: y - 6, z: e + 10, sx: w, sy: 15, sz: 17, ry: rng.next() * 3, jitter: 0.07 }); if (below) bush(m, x + 34, foot + 12, e + WALL + 12, 30 + rng.next() * 26, 24 + rng.next() * 26, rng); }
-  if (below) for (const l of wallLamps(o)) { m.box(l.x, l.y - 26, l.z - 16, 10, 8, 30, P.dark, { jitter: 0 }).add('cone4', P.dark, { x: l.x, y: l.y + 17, z: l.z, sx: 14, sy: 9, sz: 14, jitter: 0 }); const g = new Mesher(false, 2); g.add('octahedron', '#fff1b8', { x: l.x, y: l.y - 2, z: l.z, sx: 10, sy: 15, sz: 10, jitter: 0 }); shining.push({ g: g.build(), m: HERE, blinks: false }); }
+  for (let x = left + 40; x < right - 20; x += 74 + rng.next() * 90) { const w = 30 + rng.next() * 34, long = rng.chance(0.4) ? 30 + rng.next() * 22 : 14 + rng.next() * 12; m.add('cone6', mix('#6cbd92', '#a3dfae', rng.next()), { x, y: y - 8 - long * 0.5, z: e + 12, rx: Math.PI, sx: w, sy: long * 1.7, sz: 18, ry: rng.next() * 3, jitter: 0.08 }).add('ico0', mix('#7cc9a4', '#a3dfae', rng.next()), { x: x + 8, y: y - 6, z: e + 10, sx: w, sy: 15, sz: 17, ry: rng.next() * 3, jitter: 0.07 }); if (below) bush(m, x + 34, foot + 12, e + WALL + 12, 30 + rng.next() * 26, 24 + rng.next() * 26, rng); }
+  if (below) for (const l of wallLamps(o)) { m.box(l.x, l.y + 19, l.z - 24, 6, 5, 48, P.dark, { jitter: 0 }).add('cone4', P.dark, { x: l.x, y: l.y + 17, z: l.z, sx: 14, sy: 9, sz: 14, jitter: 0 }); const g = new Mesher(false, 2); g.add('octahedron', '#fff1b8', { x: l.x, y: l.y - 2, z: l.z, sx: 10, sy: 15, sz: 10, jitter: 0 }); shining.push({ g: g.build(), m: HERE, blinks: false }); }
   if (next) for (const i of STAIRS[o.row]!) stairs(m, o.first + (i + 0.5) * GAP, y - 14, next.z + FRONT.edge + 6, next.y - 9);
   yield; parts.push({ g: m.build(), m: HERE, lamps }); for (const x of lampsOf(o)) put(build('lamp', true, 0), at(x, y - 9, z + FRONT.far)); yield;
   // Trees between the plots, never in front of a house, and more where the street ends.
@@ -67,7 +67,7 @@ function* terrace(o: Terrace, land: Land): Generator<void> {
 }
 /** Wires along the streets: what the houses say to each other goes by, as light. */
 function wires(): Shape {
-  const m = new Mesher(false, 3), when: number[] = [], n = 60; for (const o of TERRACES) { const y = o.y - 7.5, z = o.z + HALF + 21; for (let i = 0; i < n; i++) { const a = (i / n) * 0.97, b = ((i + 1) / n) * 0.97; flat(m, lerp(o.left, o.right, i / n), z - 2.2, lerp(o.left, o.right, (i + 1) / n), z + 2.2, y, '#7df3ff', 0); when.push(a, a, b, a, b, b); } }
+  const m = new Mesher(false, 3), when: number[] = [], n = 60; for (const o of TERRACES) { const y = o.y - 7.5, z = o.z + HALF + 21; for (let i = 0; i < n; i++) { const a = (i / n) * 0.97, b = ((i + 1) / n) * 0.97; flat(m, lerp(o.left, o.right, i / n), z - 3, lerp(o.left, o.right, (i + 1) / n), z + 3, y, '#7df3ff', 0); when.push(a, a, b, a, b, b); } }
   const g = m.build(), c = array(g, 'color') as Uint8Array; when.forEach((k, i) => { c[i * 4 + 3] = 255 * k; }); return g;
 }
 
@@ -75,11 +75,11 @@ function wires(): Shape {
 export function heights() {
   const rng = new Rng(77), bumps = Array.from({ length: 9 }, () => [rng.range(0.0009, 0.003), rng.range(0.0009, 0.003), rng.next() * 6] as const), rough = (x: number, z: number) => bumps.reduce((s, [a, b, c]) => s + Math.sin(x * a + z * b + c), 0) / 4.5, soft = (k: number) => k * k * (3 - 2 * k);
   return (x: number, z: number): number => {
-    const t = (FRONT.edge - z) / DEEP, inner = covered(x, z); if (inner) return inner.y - 110; const crest = 2.72 * STEP - 90, back = clamp((t - 3) / 0.9, 0, 1), climb = t < 0 ? SEA - 60 + t * 200 : Math.min(crest, t * STEP - 60) - soft(back) * 900, out = soft(clamp((Math.abs(x + 40) - 2120) / 2500, 0, 1)); return lerp(climb + rough(x, z) * (40 + 60 * clamp(t, 0, 3)), SEA - 130 + rough(x, z) * 50, out);
+    const t = (FRONT.edge - z) / DEEP, inner = covered(x, z); if (inner) return inner.y - 110; const crest = 2.72 * STEP - 90, back = clamp((t - 3) / 0.9, 0, 1), climb = t < 0 ? SEA - 60 + t * 200 : Math.min(crest, (Math.floor(t) + soft(clamp((t % 1) * 2.4 - 1.4, 0, 1))) * STEP - 60) - soft(back) * 900, out = soft(clamp((Math.abs(x + 40) - 2120) / 2500, 0, 1)); return lerp(climb + rough(x, z) * (40 + 60 * clamp(t, 0, 3)), SEA - 130 + rough(x, z) * 50, out);
   };
 }
 /** The terrace that hides this part of the hill. In front of a wall it is still the one below, so that the hill never comes through it. */
-function covered(x: number, z: number): Terrace | null { for (let i = TERRACES.length - 1; i >= 0; i--) { const o = TERRACES[i]!; if (z < o.z + FRONT.edge - (i ? 270 : 30)) return x > o.left - 30 && x < o.right + 30 && z > o.z - HALF - 300 ? o : null; } return null; }
+function covered(x: number, z: number): Terrace | null { for (let i = TERRACES.length - 1; i >= 0; i--) { const o = TERRACES[i]!, low = TERRACES[i - 1]; if (z < o.z + FRONT.edge - (low && x > low.left - 60 && x < low.right + 60 ? 270 : 20)) return x > o.left - 30 && x < o.right + 30 && z > o.z - (i === TERRACES.length - 1 ? HALF + 300 : DEEP) ? o : null; } return null; }
 function* hill(land: Land): Generator<void> {
   const h = heights(), m = new Mesher(false, 31), rng = new Rng(3), nx = 56, nz = 26, loose = Array.from({ length: (nx + 1) * (nz + 1) }, () => [rng.range(-50, 50), rng.range(-40, 40)] as const), p = (i: number, j: number): V => { const [a, b] = loose[j * (nx + 1) + i]!, x = -5200 + (i * 10_400) / nx + a, z = 760 - (j * 4900) / nz + b; return [x, h(x, z), z]; }, under = (v: V) => !!covered(v[0], v[2]);
   for (let j = 0; j < nz; j++) {

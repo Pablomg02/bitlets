@@ -17,8 +17,8 @@ const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), HERE = 
 
 /** The pieces that several plots share. Each one is made once. */
 export class Pieces {
-  private made = new Map<string, Piece>();
-  get(key: string, make: () => Piece): Piece { let p = this.made.get(key); if (!p) this.made.set(key, (p = make())); return p; }
+  private made = new Map<string, Piece>(); /** How many have been made. */ count = 0;
+  get(key: string, make: () => Piece): Piece { let p = this.made.get(key); if (!p) { this.count++; this.made.set(key, (p = make())); } return p; }
   /** Forgets those that will not be needed again. */
   clear() { for (const p of this.made.values()) release(p); this.made.clear(); }
 }
@@ -43,7 +43,8 @@ export function* assemble(home: Home, near: boolean, pieces: Pieces): Generator<
   add(pieces.get(`lawn ${tag} ${own}`, () => far.lawn(own, near ? 1 : 2)), HERE, outside);
   for (let f = 0; f < floorsOf(house); f++) { add(pieces.get(`floor ${tag} ${house} ${f} ${paint.walls}`, () => kit.floor(house, f, paint)), HERE, inside[f]!); if (near) yield; }
   add(pieces.get(`roof ${tag} ${house} ${paint.roof} ${color}`, () => kit.roof(house, color, paint)), HERE, []); add(pieces.get(`tanks ${tag} ${house}`, () => (near ? full.belongings(house, 0, []) : far.tanks(house))), HERE, inside[0]!); yield;
-  for (const t of plot.things) {
+  let made = pieces.count; for (const t of plot.things) {
+    if (pieces.count > made + 1) { made = pieces.count; yield; }
     const works = !isServer(t.kind) || on.has(t.id), look = looks(t.kind, t.id), at = placeOf(t.kind, t, house); add(pieces.get(`${t.kind} ${tag} ${works} ${look}`, () => (near ? build : far.simple)(t.kind, works, look)), new THREE.Matrix4().compose(new THREE.Vector3(at.x, at.y, at.z), new THREE.Quaternion().setFromAxisAngle(UP, QUARTER * at.turn), ONE), t.floor === null ? outside : inside[t.floor]!);
   }
   yield; const built = yield* join(solid); yield; const lights = glimmer(shining); return { solid: built, lights, clear: glass.length ? yield* join(glass) : null };

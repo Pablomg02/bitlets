@@ -521,8 +521,15 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <li>Press on something to move it, which is free, or to sell it for ${p.plot.sale} of what you paid. During the first ${p.plot.undo} minutes you get all of it back, and <strong>${p.t.plot.undo}</strong> does it with one press. The computer from the first day was a present, so it gives nothing.</li>
 <li>One finger moves the picture and two bring it closer. Your bit goes where you press on the ground, or with the arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. With the keyboard you also have <kbd>Enter</kbd> to choose and to put, <kbd>R</kbd> to turn, <kbd>+</kbd> and <kbd>-</kbd> to zoom, and <kbd>Esc</kbd> to go back.</li>
 </ul>
+<h2>The city</h2>
+<p><strong>${p.t.city.title}</strong>, in the menu and in your plot, takes you to a hillside by the sea with ${p.city.plots} plots in ${p.city.streets} streets. You go to look at them, and nobody can touch or take anything in the plot of somebody else. Where there is no person there is a bot, and it always says so.</p>
+<p>At first you only look, and nobody sees you. If you like it, press <strong>${p.t.city.live}</strong>. From then on your neighbours see your name, your bit, your house and what is on your plot. They never see your tokens, your weapons or when you were there. The button with an eye lets you stop being seen, and be seen again, whenever you want. If you are away for ${p.city.away} days, somebody else may take your place. Your plot stays yours, and you can move in again.</p>
+<ul>
+<li>Press on a house to go and see it, and once more to look inside. The wheel or two fingers do the same, and take you back to see all of the city.</li>
+<li>In a street, drag sideways to walk along it, or up and down to change street. With the keyboard, use the arrows, <kbd>Enter</kbd> to come closer and <kbd>Esc</kbd> to go back.</li>
+</ul>
 <h2>Without an account</h2>
-<p>You can try it with ${p.plot.trial} that are not real. Nothing of it is kept.</p>`,
+<p>You can try the plot with ${p.plot.trial} that are not real, and see it in a city where all the neighbours are bots. Nothing of it is kept.</p>`,
     },
   },
 };
