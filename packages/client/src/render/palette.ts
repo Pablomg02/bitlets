@@ -28,6 +28,8 @@ export const SKIN_TONES: Record<Exclude<WeaponSkin, 'stock'>, readonly [string, 
 export const AMMO_COLORS = { pistol: '#ffcf5a', shotgun: '#ff7f6a', rifle: '#8fc46a', energy: '#8df2ff', sniper: '#ff9ad0' } as const;
 /** Plates, and a darker tone for the straps. */
 export const ARMOR_COLORS = { light: ['#8fd6b8', '#4f9c86'], medium: ['#8fb8f5', '#5277bd'], heavy: ['#c49bf2', '#7a55b8'] } as const;
+/** Health: ours and our team's, and everybody else's. One is much lighter than the other, for whoever does not tell green from red. */
+export const HEALTH = { ours: '#7ef0b0', rivals: '#f2503f' } as const;
 /** What armour takes, in the numbers and in the bars. */
 export const ARMOR_BLUE = '#8fc7ff';
 /** The same as in the cards of the menu. */

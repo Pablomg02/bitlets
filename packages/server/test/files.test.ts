@@ -2,12 +2,13 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { request, type IncomingHttpHeaders } from 'node:http';
+import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { compress } from '../../client/compress.ts';
 import { readConfig } from '../src/config.ts';
+import { ownAddress } from '../src/api/request.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-files-')), site = join(dir, 'site'), plain = join(dir, 'plain');
@@ -40,6 +41,20 @@ test('each browser gets the smallest copy it can read, with the type of the orig
     assert.deepEqual(encoding === 'br' ? brotliDecompressSync(r.body) : encoding === 'gzip' ? gunzipSync(r.body) : r.body, whole, what);
     if (encoding) assert.ok(r.body.length < whole.length / 2, what);
   }
+});
+
+test('the page says the whole address of the picture that goes with its link', async () => {
+  const old = FILES['index.html']!, page = '<!doctype html><meta property="og:image" content="/brand/share.jpg" />'.padEnd(900), behind = await startServer({ ...readConfig({ PORT: '0', DATA_DIR: join(dir, 'behind') }, site), trustProxy: true });
+  const picture = async (headers: Record<string, string>, port = server.port, path = '/') => /content="([^"]*)"/.exec(await new Promise<string>((ok, fail) => { request({ port, path, headers: { 'accept-encoding': 'br', ...headers } }, (r) => { let body = ''; r.setEncoding('utf8'); r.on('data', (s: string) => (body += s)); r.on('end', () => { assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.headers['cache-control'], 'no-cache'); ok(body); }); }).on('error', fail).end(); }))?.[1];
+  try {
+    writeFileSync(join(site, 'index.html'), page); const proxy = { host: 'inside:8080', 'x-forwarded-host': 'play.example.com', 'x-forwarded-proto': 'https' };
+    assert.equal(await picture({ host: 'game.example.com:8080' }), 'http://game.example.com:8080/brand/share.jpg'); assert.equal(await picture({ host: '[::1]:8080' }, server.port, '/r/ABC123'), 'http://[::1]:8080/brand/share.jpg');
+    assert.equal(await picture(proxy, behind.port), 'https://play.example.com/brand/share.jpg'); assert.equal(await picture(proxy), 'http://inside:8080/brand/share.jpg', 'without a proxy anyone could say that');
+  } finally { writeFileSync(join(site, 'index.html'), old); await behind.close(); }
+});
+
+test('a host that is not one never gets into the page', () => {
+  for (const host of ['a"><script>', 'a/b', "a'b", 'a b', '']) assert.equal(ownAddress({ headers: { host } } as IncomingMessage, false), null, host);
 });
 
 test('fonts and files that would not shrink go as they are', async () => {

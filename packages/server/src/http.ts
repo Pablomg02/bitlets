@@ -1,9 +1,9 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { createApi } from './api/api.ts';
-import { SECURITY, json } from './api/request.ts';
+import { SECURITY, json, ownAddress } from './api/request.ts';
 import type { Config } from './config.ts';
 import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
@@ -18,6 +18,8 @@ const TYPES: Record<string, string> = {
 
 /** The compressed copies that the build leaves next to a file (packages/client/compress.ts), the smallest first. */
 const COPIES = [['br', '.br'], ['gzip', '.gz']] as const;
+/** How the page starts the address of the picture that goes with its link. */
+const PICTURE = 'property="og:image" content="/';
 /** Whether a browser takes an encoding, given its `Accept-Encoding`: it says so by name or with a `*`, and a weight of zero means no. */
 function takes(accepted: string, encoding: string): boolean {
   const said = new Map(accepted.toLowerCase().split(',').map((e) => { const [name = '', weight = ''] = e.split(';').map((s) => s.trim()); return [name, !/^q=0(\.0*)?$/.test(weight)]; }));
@@ -34,6 +36,11 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
     // Links to private rooms (/r/CODE) and to the form for suggestions open the same page.
     if (/^\/(r\/\w+|suggest)$/.test(path)) full = join(root, 'index.html');
     if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }).end('Not found'); return; }
+    if (full === join(root, 'index.html')) {
+      // Whoever shows a preview of a link needs the whole address of the picture. It goes without compressing: it is a couple of kilobytes, and different for each address.
+      const page = readFileSync(full, 'utf8'), address = page.includes(PICTURE) ? ownAddress(req, config.trustProxy) : null;
+      if (address) { res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache', ...SECURITY }).end(req.method === 'HEAD' ? undefined : page.replace(PICTURE, `property="og:image" content="${address}/`)); return; }
+    }
     const copies = COPIES.filter(([, end]) => existsSync(full + end)), copy = copies.find(([encoding]) => takes(String(req.headers['accept-encoding'] ?? ''), encoding));
     // Only names with a hash can be kept: under any other, the next version of the game is different. There is no ETag on purpose. It would save half a
     // kilobyte, and one made from size and date can match an older page, which asks for scripts that are gone: image builders may give every file one date.

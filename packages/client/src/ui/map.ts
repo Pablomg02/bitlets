@@ -35,6 +35,8 @@ export class BigMap {
   /** Apart, so that the names of the zones go under the marks and never hide anybody. */
   private marks = h('canvas', { width: WIDTH, height: HEIGHT, class: 'marks' });
   private drawn: HTMLCanvasElement | null | undefined;
+  /** The first ones, next to the marks that say where they are. */
+  readonly ranking = h('div', { class: 'ranking' });
   /** Clicking anywhere on it closes it. */
   readonly root: HTMLElement;
   constructor(close: () => void) { this.root = plate({ class: 'atlas', hidden: true, onclick: close, onpointerdown: (e) => e.stopPropagation() }); }
@@ -47,7 +49,7 @@ export class BigMap {
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
       h('div', { class: 'island' }, this.island,
         PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
-      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst)));
+      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst)), this.ranking);
     this.root.hidden = false;
   }
   hide() { this.root.hidden = true; }

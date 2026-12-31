@@ -42,6 +42,12 @@ export function sameOrigin(req: IncomingMessage, trustProxy: boolean): boolean {
   try { const from = new URL(origin).host; return from === host || (trustProxy && from === req.headers['x-forwarded-host']); } catch { return false; }
 }
 
+/** The address of this server as whoever asks knows it, or null when it makes no sense. It ends up inside a page, so nothing goes through but the letters of a host. */
+export function ownAddress(req: IncomingMessage, trustProxy: boolean): string | null {
+  const said = (name: string) => (trustProxy ? String(req.headers[name] ?? '').split(',')[0]!.trim() : ''), host = said('x-forwarded-host') || (req.headers.host ?? '');
+  return /^(?:[\w.-]+|\[[\da-f:.]+\])(?::\d+)?$/i.test(host) ? `${said('x-forwarded-proto') === 'https' ? 'https' : 'http'}://${host}` : null;
+}
+
 /** The first that matches counts: nearly every browser also claims to be Chrome or Safari, and Android also says Linux. */
 const BROWSERS: [RegExp, string][] = [[/\bEdg(e|A|iOS)?\//, 'Edge'], [/\b(OPR|OPiOS|Opera)\b/, 'Opera'], [/\bSamsungBrowser\//, 'Samsung Internet'], [/\b(Firefox|FxiOS)\//, 'Firefox'], [/\b(Chrome|Chromium|CriOS)\//, 'Chrome'], [/\bSafari\//, 'Safari']];
 const SYSTEMS: [RegExp, string][] = [[/\b(iPhone|iPad|iPod)\b/, 'iOS'], [/\bAndroid\b/, 'Android'], [/\bWindows\b/, 'Windows'], [/\bCrOS\b/, 'ChromeOS'], [/\bMac OS X\b/, 'macOS'], [/\bLinux\b/, 'Linux']];

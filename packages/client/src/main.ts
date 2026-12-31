@@ -15,6 +15,7 @@ import { loadSettings, saveSettings } from './settings.ts';
 import { Dialog } from './ui/dialog.ts';
 import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
+import { askForKeyboard, needsKeyboard } from './ui/keyboard.ts';
 import { Menu } from './ui/menu.ts';
 import { Overlay } from './ui/overlay.ts';
 
@@ -32,7 +33,7 @@ const world = import('./render/view.ts');
 const failed = (e: unknown) => { console.error(e); stage.append(h('div', { class: 'plate dialog' }, h('div', { class: 'face' }, h('h2', null, t().noGraphics), h('p', null, t().noGraphicsText)))); };
 
 function start() {
-  let view: GameView | null = null, waiting: (() => void) | null = null, lost = false;
+  let view: GameView | null = null, waiting: (() => void) | null = null, lost = false, /** It cannot draw. */ blind = false, warned = false;
   const studio = new Studio(), overlay = new Overlay(labels), dialog = new Dialog(), audio = createAudio();
   /** A hidden tab keeps quiet, but the song goes on underneath instead of starting over. */
   const levels = () => { audio.setVolume(settings.volume); audio.setMusicVolume(document.hidden ? 0 : settings.music); };
@@ -60,7 +61,7 @@ function start() {
   const input = new Input(stage, act);
   // With the mouse or a finger, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }) });
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); } });
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
@@ -68,7 +69,10 @@ function start() {
   if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
 
   async function play(code: string | null) {
-    menu.working(true); dialog.close(); room = code;
+    dialog.close();
+    if (blind) { menu.working(false); dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; }
+    if (!warned && needsKeyboard()) { askForKeyboard(dialog, code, () => { warned = true; void play(code); }); return; }
+    menu.working(true); room = code;
     if (!view) { waiting = () => void play(code); if (lost) location.reload(); return; }
     // The session may have ended with the page open, overnight for example. It is better to say so than to let someone play as a guest without knowing it.
     if (menu.session.profile) {
@@ -102,8 +106,7 @@ function start() {
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
-    // It may still say that it is getting back to the match.
-    if (m.how === 'uploaded') hud.say('', 0);
+    hud.over();
     hud.close(); input.release(); const earlier = menu.waiting(), { profile } = menu.session; menu.received(m);
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
@@ -145,13 +148,13 @@ function start() {
     const wide = stage.clientWidth > 860;
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
-    if (match) hud.update(match, view.map, dt); else menu.animate(now);
+    if (match) hud.update(match, view, dt, input.firing); else menu.animate(now);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null, still: !settings.shake });
   }
   void document.fonts.load('20px "Titan One"'); menu.show();
   world.then(({ GameView }) => requestAnimationFrame(() => {
     // Loading it, starting it and the first frame go apart, so that the page can answer in between.
-    try { view = new GameView(picture, 2720, 5000); } catch (e) { failed(e); return; }
+    try { view = new GameView(picture, 2720, 5000); } catch (e) { console.error(e); blind = true; void play(null); return; }
     view.onAdapt = (level) => { settings.level = level; saveSettings(settings); }; view.setQuality(settings.quality, settings.level); resize(); requestAnimationFrame(frame); waiting?.();
   }), (e: unknown) => { console.error(e); lost = true; menu.show(t().error.offline); });
 }
