@@ -1,7 +1,7 @@
 import { after, before, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -45,6 +45,8 @@ const play = async (t: TestContext, cookie: string) => {
   return { ws, id, names, closed, snapshots: () => snapshots, player: [...server.rooms.rooms.get(room)!.players].find((p) => p.bit.id === id)! };
 };
 const until = async (what: string, ok: () => boolean) => { for (const end = Date.now() + 5000; !ok(); await new Promise((go) => setTimeout(go, 20))) if (Date.now() > end) assert.fail(`${what}: it never happened`); };
+/** Another program reads the file. If this one did, closing it would drop the locks of the server, which runs in here (see src/storage/file.ts). */
+const bytes = () => { const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(require("node:fs").readFileSync(process.argv[1]))', join(dir, 'bitlets.sqlite')], { maxBuffer: Infinity }); assert.equal(r.status, 0, String(r.stderr)); assert.ok(r.stdout.length > 0); return r.stdout; };
 const secrets = (id: number) => rows('SELECT password, recovery, password_changes FROM accounts WHERE id = ?', id)[0]!;
 
 test('it finds an account by its whole name, and says no more than it takes to know that it is the one', async () => {
@@ -113,8 +115,9 @@ test('deleting asks for the name again, ends the match and leaves only a number'
   const a = await signUp('Despedida'), m = await play(t, a.cookie); m.player.bit.tokens = 50; const no = await tool('delete', ['Despedida', 'Despedid']); assert.equal(no.code, 1); assert.match(no.says, /Nothing has been deleted/); assert.ok(server.accounts.exists('Despedida')); assert.equal(m.ws.readyState, 1);
   const r = await works('delete', ['Despedida', 'despedida']), wal = statSync(join(dir, 'bitlets.sqlite-wal')).size, last = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(Date.now() + 14 * DAY); assert.ok(r.says.includes(`The last one with it goes on ${last}`), r.says);
   assert.equal(await m.closed(), 4000); assert.equal((await signIn('Despedida')).status, 401); assert.deepEqual(rows('SELECT * FROM deleted_accounts WHERE id = ?', a.id), [{ id: a.id, day: Math.floor(Date.now() / DAY) }]); assert.deepEqual(rows('SELECT * FROM totals WHERE account = ?', a.id), [], 'the end of the match brings nothing back');
-  assert.equal(wal, 0, 'where what was deleted would stay'); assert.ok(!readFileSync(join(dir, 'bitlets.sqlite')).includes('Despedida'));
-  const b = await signUp(), c = await signUp(); assert.match((await works('delete', [b.name, b.name], { BACKUP_DAYS: '0' })).says, /there are no copies with it/); assert.match((await works('delete', [c.name, c.name], { BACKUP_DAYS: '' })).says, /does not say how long/);
+  assert.equal(wal, 0, 'where what was deleted would stay'); assert.ok(!bytes().includes('Despedida'));
+  const shared = () => statSync(join(dir, 'bitlets.sqlite-wal'), { throwIfNoEntry: false })?.ino, first = shared(), b = await signUp(), c = await signUp(); assert.match((await works('delete', [b.name, b.name], { BACKUP_DAYS: '0' })).says, /there are no copies with it/); assert.match((await works('delete', [c.name, c.name], { BACKUP_DAYS: '' })).says, /does not say how long/);
+  assert.ok(first); assert.equal(shared(), first, 'the tool does not take -wal away from under the server');
 });
 
 test('with the server stopped it works too, and the log hears of it when it starts', async () => {

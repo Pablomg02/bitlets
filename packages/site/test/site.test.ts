@@ -84,6 +84,12 @@ test('the build takes the settings, and warns when the Play button goes to anoth
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
 
+test('the landing page asks for suggestions only when the server takes them', () => {
+  const links = (list: typeof all) => list.flatMap(({ path, html }) => [...html.matchAll(/<a [^>]*href="([^"]*suggest)">([^<]*)/g)].map((m) => [path, m[1], m[2]]));
+  assert.deepEqual(links(all), []); assert.deepEqual(links(pages(false, { ...THEIRS, SUGGESTIONS: 'false' })), []);
+  assert.deepEqual(links(pages(false, { ...THEIRS, SUGGESTIONS: 'true' })), [['', 'https://play.example.com/suggest', 'Suggest improvements'], ['es', 'https://play.example.com/suggest', 'Proponer mejoras']]);
+});
+
 test('with half of the settings, and with wrong ones', () => {
   assert.deepEqual(placeFrom({}), placeFrom({ SITE_DOMAIN: '', DOMAIN: ' ', SOURCE_URL: '', ROOM_SIZE: ' ' })); assert.equal(placeFrom({}).origin, ORIGIN); assert.ok(placeFrom({}).original && placeFrom({}).github);
   assert.ok(placeFrom({ SITE_DOMAIN: 'bitlets.io', DOMAIN: 'play.bitlets.io', SOURCE_URL: REPOSITORY }).original); for (const one of [{ SITE_DOMAIN: 'example.com' }, { DOMAIN: 'example.com' }, { SOURCE_URL: 'https://github.com/someone/isle' }]) assert.ok(!placeFrom(one).original);

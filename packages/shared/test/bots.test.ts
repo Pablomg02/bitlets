@@ -61,7 +61,7 @@ test('a dash goes where it helps: away when fleeing', () => {
   let wrong = 0, dashes = 0;
   for (let seed = 0; seed < 12; seed++) {
     const sim = new Sim({ seed, bugs: false }), foe = at(sim.spawn({ name: 'foe', weapon: { id: 'rifle', skin: 'stock' } }), 3000), b = at(sim.spawn({ name: 'b', bot: 'hard', abilities: ['dash', 'hook'], weapon: { id: 'knife', skin: 'stock' } }), 2820, { hp: 25, mx: 1 });
-    sim.events.ability = (who, id) => { if (who === b && id === 'dash' && b.brain!.fleeing) { dashes++; if (b.mx * (foe.x - b.x) + b.my * (foe.y - b.y) > 0) wrong++; } };
+    sim.events.ability = (who, id) => { if (who === b && id === 'dash' && b.brain!.fleeing) { dashes++; if (Math.cos(b.a) * (foe.x - b.x) + Math.sin(b.a) * (foe.y - b.y) > 0) wrong++; } };
     sim.hurt(b, 1, foe); b.mx = 1; run(sim, 1);
   }
   assert.ok(dashes >= 8, `${dashes} dashes`); assert.ok(wrong <= 1, `${wrong} towards the enemy`);

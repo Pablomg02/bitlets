@@ -43,13 +43,16 @@ function start() {
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
     if (a.k === 'slot') { if (hud.shop === null) connection.send({ t: 'patch', i: a.i }); else if (hud.stock[a.i]) connection.send({ t: 'buy', item: hud.stock[a.i]! }); }
-    if (a.k === 'menu') { if (hud.shop !== null) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    if (a.k === 'map' && match.me) hud.toggleMap();
+    if (a.k === 'menu') { if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
   };
   const input = new Input(stage, act);
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }), map: () => act({ k: 'map' }) });
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
+  // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
+  if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
 
   async function play(code: string | null) {
     menu.working(true); dialog.close(); room = code;

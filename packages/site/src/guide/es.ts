@@ -2,7 +2,7 @@ import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const es: GuideTexts = {
-  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.', basedOn: 'Basado en', home: 'Ir al inicio', code: 'Código', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
+  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', suggest: 'Proponer mejoras', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.', basedOn: 'Basado en', home: 'Ir al inicio', code: 'Código', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
   groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
@@ -39,7 +39,7 @@ ${p.keys()}
 <h2>Lo que ves al jugar</h2>
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 15.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran.' },
-  { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Debajo salen los bits que más tokens llevan ahora mismo.` },
+  { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo salen los bits que más tokens llevan ahora mismo.` },
   { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
   { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
   { x: 28.5, y: 91, title: 'Vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
@@ -233,7 +233,7 @@ ${p.magazines()}
 <p>La etiqueta dice lo que cuesta encontrar cada una en la isla: los bugs sueltan más las de tipo «${p.t.rarity.common.toLowerCase()}» y menos las de tipo «${p.t.rarity.ultra.toLowerCase()}». Hay seis que puedes elegir siempre antes de entrar, y otras cuatro que hay que encontrar.</p>
 <h2>Las que tienes siempre</h2>
 ${p.abilities({
-  dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde andas. Si estás quieto, hacia donde apuntas. Es la que menos tarda en volver.` },
+  dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde apuntas, andes hacia donde andes. Para huir, apunta antes hacia la salida. Es la que menos tarda en volver.` },
   blink: { alt: 'Un bit verde desaparece de un sitio y aparece en otro', text: `Te teletransportas ${p.facts.blinkMetres} metros hacia donde apuntas. Cruza paredes, si al otro lado hay sitio.` },
   shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
   pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },

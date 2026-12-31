@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { CLAIM_MINUTES } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
+import { SUGGESTION } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { LEGAL_LANGUAGES, LEGAL_PAGES, createLegal, languageOf, type LegalLanguage, type LegalPage } from '../src/legal/index.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
@@ -32,6 +33,11 @@ test('the pages say what the settings say', () => {
   assert.match(plain(read('notice', 'es', { ...HOST, OPERATOR_DETAILS: 'NIF 00000000T' })), /Otros datos NIF 00000000T/); assert.doesNotMatch(plain(read('notice', 'es')), /Otros datos/);
   assert.match(plain(read('privacy', 'es', { ...HOST, SERVER_COUNTRY: 'US' })), /Estados Unidos.* fuera del Espacio Económico Europeo/); assert.doesNotMatch(plain(read('privacy', 'es')), /fuera del Espacio/);
   assert.match(plain(read('privacy', 'es', { ...HOST, SOURCE_URL: 'https://example.com/mine' })), /versión cambiada/); assert.doesNotMatch(plain(read('privacy', 'es')), /versión cambiada/);
+});
+
+test('suggestions are only there when the server takes them, for as long as they are kept', () => {
+  const says = { en: /suggestions|send us an idea/i, es: /sugerencias|mandas una idea/i }; assert.equal(SUGGESTION.days, 365, 'the page says a year');
+  every((p, l) => { assert.doesNotMatch(plain(read(p, l)), says[l], `${p} ${l}`); const text = plain(read(p, l, { ...HOST, SUGGESTIONS: 'true' })); assert.equal(says[l].test(text), p !== 'notice', `${p} ${l}`); if (p === 'privacy') assert.match(text, l === 'es' ? /1 año , o hasta que borres tu cuenta/ : /1 year , or until you delete your account/); });
 });
 
 test('what the host has not said is not made up', () => {

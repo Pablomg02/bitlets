@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
+  ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, PLACES, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
+  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -17,8 +17,6 @@ export interface Words {
 const GAME = { en, es };
 /** Tokens that make an upload one second longer. */
 const UPLOAD_STEP = Array.from({ length: 1000 }, (_, i) => i).find((v) => uploadSeconds(v) > uploadSeconds(0))!;
-/** Where each name goes on the map. */
-export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 1000, 720], ['ruins', 5900, 420], ['autumn', 9900, 620], ['node', 3000, 2480], ['farm', 1500, 3560], ['firewall', 6700, 3480], ['power', 9250, 3920], ['motherboard', 3150, 5400], ['lakes', 5950, 5280]];
 
 export function partsFor(language: Language, words: Words, image: (name: string) => string, place: Place) {
   const t = GAME[language], n = (v: number, digits = 0) => new Intl.NumberFormat(language, { maximumFractionDigits: digits, useGrouping: 'always' } as Intl.NumberFormatOptions).format(v), percent = (k: number) => (language === 'es' ? `${n(Math.round(k * 100))} %` : `${n(Math.round(k * 100))}%`);
@@ -41,7 +39,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,
     steps: (list: { picture: string; alt: string; title: string; text: string }[]) => `<ol class="steps">${list.map((x) => `<li>${img(x.picture, x.alt)}<div><h3>${x.title}</h3><p>${x.text}</p></div></li>`).join('')}</ol>`,
-    keys: () => `<dl class="keys">${([[['W', 'A', 'S', 'D'], t.moveKeys], [[words.keyMouse], t.aimKeys], [['Q', 'E'], t.abilityKeys], [['F'], t.useKey], [['R'], t.reloadKey], [['X'], t.swapKey], [['1', '2', '3'], t.patchKeys], [['T'], t.uploadKey]] as [string[], string][]).map(([k, v]) => `<div><dt>${k.map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
+    keys: () => `<dl class="keys">${([[['W', 'A', 'S', 'D'], t.moveKeys], [[words.keyMouse], t.aimKeys], [['Q', 'E'], t.abilityKeys], [['F'], t.useKey], [['R'], t.reloadKey], [['X'], t.swapKey], [['1', '2', '3'], t.patchKeys], [['T'], t.uploadKey], [['M'], t.mapKey]] as [string[], string][]).map(([k, v]) => `<div><dt>${k.map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
     /** A screenshot with numbered points, explained in the list below it. */
     tour: (name: string, alt: string, points: { x: number; y: number; title: string; text: string }[]) => `<figure class="tour"><div>${img(name, alt)}${points.map((p, i) => `<b aria-hidden="true" style="left:${p.x}%;top:${p.y}%">${i + 1}</b>`).join('')}</div></figure><ol class="points">${points.map((p) => `<li><strong>${p.title}.</strong> ${p.text}</li>`).join('')}</ol>`,
     weapons: () => table([words.weapon, words.price, words.damage, words.rate, words.reach, words.walking], WEAPON_IDS.map((id) => {

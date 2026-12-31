@@ -22,6 +22,9 @@ const ZONE_OF: Record<TileCode, ZoneId> = {
   B: 'forest', O: 'autumn', C: 'farm', L: 'lakes', R: 'ruins', X: 'firewall', A: 'node', P: 'motherboard', G: 'power',
 };
 
+/** Where the name of each zone goes on a map. */
+export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 1000, 720], ['ruins', 5900, 420], ['autumn', 9900, 620], ['node', 3000, 2480], ['farm', 1500, 3560], ['firewall', 6700, 3480], ['power', 9250, 3920], ['motherboard', 3150, 5400], ['lakes', 5950, 5280]];
+
 export const ROAD_X = 620;
 export const ROAD_Y = 640;
 export const ROAD_W = 140;
