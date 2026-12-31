@@ -534,21 +534,23 @@ Fourteen at once, in 76 places next to houses, in ruins and in farms. The `use` 
 - **Everybody hears it,** also when whoever opens it is cloaked or inside smoke. The noise says where the box is, never who is there.
 - **Walking, shooting, a dash or any hit stop it,** and it has to start again. A shield keeps it going, as with an upload. Nobody does both things at once.
 - **One bit at a time.** Whoever comes later has to stop the first one.
+- With a vehicle or somebody to offer a pact to around, the key does what is closest.
 - **Nobody can wait for one.** It goes 4 s after it is opened. Another one turns up 100 s later in some other place, chosen at random among those with nobody within 22 m.
 
 With the three new bugs and the boxes, over 40 rooms of 12 minutes with 40 bots, before and after:
 
 | | Before | After |
 |---|---|---|
-| Times deleted per 10 min | 4.2 | 4.3 |
-| Tokens that bugs drop, for each bit in 10 min | 496 | 534 |
+| Times deleted per 10 min | 4.2 | 4.2 |
+| Tokens that bugs drop, for each bit in 10 min | 496 | 531 |
 | Tokens on the island | 2,870 | 3,120 |
 | Consumables that a bit carries | 1.2 | 1.3 |
-| Wearing armour | 53% of the time | 57% |
+| Wearing armour | 53% of the time | 58% |
 
 - Chance alone moves the deletions by a tenth, so the island is as violent as before.
-- In an hour, bots delete 483 worms, 117 shells and 71 miners, and open 302 boxes. At 8% that is 24 weapons, when bugs bring about 200.
-- A miner has 22 tokens next to it when a bot gets to it. Bots leave alone the ones that have hardly any. With fewer bits around the heaps should be bigger: watch it with people.
+- In an hour, bots delete 481 worms, 117 shells and 71 miners, and open 301 boxes. At 8% that is 24 weapons, when bugs bring about 200.
+- A miner has 21 tokens next to it when a bot gets to it. Bots leave alone the ones that have hardly any. With fewer bits around the heaps should be bigger: watch it with people.
+- A step takes 0.25 ms against 0.27 before. The new things cost 12% more, and looking first at whether anybody is close to what is on the ground saves more than that.
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.
