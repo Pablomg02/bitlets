@@ -223,6 +223,17 @@ They change how one fights, not only how much it hurts. Both are ultra rare, use
 - **A shield** stops the cold and cools the laser down. A team is spared by both. Bugs are slowed down, never frozen.
 - **The laser is easy to see** and says where it comes from, and gives away whoever shoots it from the cloak or from smoke.
 
+With 8 of the 40 bots starting with one and nothing else, over 10 rooms of 10 minutes for each:
+
+| Starts with | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Nothing but the basic weapon | 3.5 | 3.8 |
+| Raygun | 3.4 | 3.5 |
+| Freezer | 3.4 | 3.0 |
+| Laser | 4.1 | 3.1 |
+
+Chance moves these by three or four tenths. People keep a beam on somebody better than bots, so watch the laser with them.
+
 ### Where special weapons come from
 
 Machines sell the ordinary weapons. The sniper rifle, the freezer and the laser are never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
