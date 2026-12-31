@@ -184,11 +184,11 @@ function goes({ rng }: Sim, b: Bit, brain: Brain, m: Mega): boolean {
   const likes = rng.next(), strong = tierOf(b) > 0; return !b.gone && !b.boss && gap(b, m) < BOT_RAID.far && likes < (strong ? BOT_RAID.keen : BOT_RAID.poor) * (0.6 + 0.8 * brain.temper);
 }
 /** Next to it, bots leave the others alone, unless they are of the kind that never does. */
-export function atPeace({ mega: m }: Sim, b: Bit, o: Bit): boolean {
+export function shareRaid({ mega: m }: Sim, b: Bit, o: Bit): boolean {
   return !!m && (m.state === 'here' || m.state === 'coming') && b.brain!.temper < BOT_RAID.loyal && gap(b, m) < BOT_RAID.peace && gap(o, m) < BOT_RAID.peace;
 }
 /** Among so many bullets some go astray: a bot next to it takes one for that, up to a point. */
-export const forgives = (sim: Sim, b: Bit, by: Bit | Bug) => by.kind === 'bit' && !!b.brain && b.hp > BOT_RAID.forgives.over && b.brain.foe !== by && atPeace(sim, b, by) && sim.rng.chance(BOT_RAID.forgives.odds);
+export const forgives = (sim: Sim, b: Bit, by: Bit | Bug) => by.kind === 'bit' && !!b.brain && b.hp > BOT_RAID.forgives.over && b.brain.foe !== by && shareRaid(sim, b, by) && sim.rng.chance(BOT_RAID.forgives.odds);
 /** Whoever is on it does not look for anything else to fight, unless it is attacked. */
 export const isRaiding = ({ mega: m }: Sim, { raid, temper }: Brain) => raid && temper < BOT_RAID.loyal && (m?.state === 'coming' || m?.state === 'here');
 /** It, for whoever has gone there and has the health for it. */

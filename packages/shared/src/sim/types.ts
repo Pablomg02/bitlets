@@ -2,6 +2,7 @@ import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Loo
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
 import type { Given } from './given.ts';
+import type { Manners, Sign } from './peace.ts';
 import type { Order } from './shop.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
@@ -52,6 +53,7 @@ export interface Brain {
   shy: number;
   /** It goes to The Monolith. */
   raid: boolean;
+  manners: Manners;
 }
 
 export interface Bit extends Gunner {
@@ -83,6 +85,8 @@ export interface Bit extends Gunner {
   quarrel: { with: Bit | Bug; at: number } | null;
   /** Seconds left in which bots do not start a fight with it, because it has just landed. */
   truce: number;
+  /** Of peace. */
+  sign: Sign;
   shield: number; cloak: number; overclock: number; encrypt: number; /** Seconds of cold left: see `thaw`. */ frost: number;
   /** Seconds left frozen on the spot, and without anybody being able to do it again. `chills` are the hits in a row, and when the last one was. */
   frozen: number; immune: number; chills: number; chilledAt: number;

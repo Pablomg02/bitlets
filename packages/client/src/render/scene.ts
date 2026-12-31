@@ -12,7 +12,7 @@ export interface BitView {
   weapon: WeaponId; skin: WeaponSkin;
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;
-  shield: boolean; cloak: boolean; /** The bomb vest of an ally. */ vest: boolean; armor?: Worn | null; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; frost?: boolean; frozen?: boolean; /** The ray that comes out of its weapon, and how hot it is, from 0 to 1. */ ray?: { length: number; heat: number } | null; firing: boolean; traitor: boolean;
+  shield: boolean; cloak: boolean; /** The bomb vest of an ally. */ vest: boolean; armor?: Worn | null; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; frost?: boolean; frozen?: boolean; /** It says that it is not shooting. */ peace?: boolean; /** The ray that comes out of its weapon, and how hot it is, from 0 to 1. */ ray?: { length: number; heat: number } | null; firing: boolean; traitor: boolean;
   line?: Line | null;
   ride: VehicleView | null; upload: number;
   me: boolean; ally: boolean; crown: boolean; mood?: Expression; scale?: number;

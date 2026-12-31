@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { PROTOCOL, RESUME_SECONDS, SnapshotReader, type ClientMessage, type ServerMessage } from '@bitlets/shared';
+import { FLAG, PEACE, PROTOCOL, RESUME_SECONDS, SnapshotReader, type ClientMessage, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { networkOf } from '../src/http.ts';
 import type { Player } from '../src/match/room.ts';
@@ -99,6 +99,13 @@ test('abilities travel inside the inputs and are pressed once', async () => {
   c.send({ t: 'in', s: 1, q: [[100, 0, 0, 2]] });
   await c.wait('s', (m) => !!m.me && m.me.x > x + 150 && m.me.cooldowns[0] > 2);
   c.ws.close();
+});
+
+test('the sign of peace reaches whoever is close, and goes with the first shot', async () => {
+  const c = new Client(), w = await c.join(), other = new Client(), { p } = playerOf(await other.join()), { bit } = calm(w); Object.assign(p.bit, { x: bit.x + 200, y: bit.y });
+  const flagged = (m: Of<'s'>) => !!((m.bits.find((r) => r[0] === w.id)?.[7] ?? 0) & FLAG.peace);
+  c.send({ t: 'peace' }); await other.wait('s', flagged); const seen = other.log.length;
+  c.send({ t: 'in', s: 1, q: [[0, 0, 0, 1]] }); await other.wait('s', (m) => other.log.indexOf(m) > seen && !flagged(m) && m.bits.some((r) => r[0] === w.id)); assert.ok(bit.sign.wait > PEACE.wait - PEACE.up, 'and not because its time was up'); c.ws.close(); other.ws.close();
 });
 
 test('sending inputs faster than time passes does not make anyone faster', async () => {

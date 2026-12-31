@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 20;
+export const BALANCE_VERSION = 21;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -339,6 +339,20 @@ export const LANDING = { shore: [70, 750], alone: [1000, 620, 300], clear: 240, 
 export const TRUCE = 10;
 /** Somebody who only carries a basic weapon gets one of these every so many `bugs` of the same life, with a magazine to spare. It is lent: see sim/given.ts. */
 export const FIRST_WEAPON = { bugs: 5, one: ['smg', 'shotgun'] } as const satisfies { bugs: number; one: readonly WeaponId[] };
+
+/**
+ * The sign that says "I am not shooting", and what bots make of it: see sim/peace.ts. It stays `up` for so many seconds and can be made again after `wait`. Whoever makes peace leaves the other alone for
+ * `calm` seconds or up to twice as many, and shooting before is going back on it. What was already in the `air` does not count. Bots see it within `reach`.
+ */
+export const PEACE = {
+  up: 5, wait: 8, calm: 20, air: 0.7, reach: 520,
+  /** How likely they are to accept, from 0 to 1: less with a bad temper, more the more likely they are to lose, less for each `prize` tokens that they could win, and less in the middle of a fight that they are winning. */
+  yes: 0.8, temper: 0.5, fear: 0.4, prize: 300, fight: 0.6, least: 0.01, most: 0.95,
+  /** Those with a temper above `sly` that could win accept with this chance when they do not mean it, and attack after `trap` seconds. Whoever says no does not think again for `deaf` seconds. */
+  sly: 0.7, lie: 0.12, trap: 1.5, deaf: 30,
+  /** How often they make it themselves, each second and for each reason: less than so likely to win, more than so many tokens, or a bug with a weapon in its hands around. */
+  ask: 0.3, weak: 0.4, rich: 150,
+} as const;
 
 /** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
 export interface BotSkill {

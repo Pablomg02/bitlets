@@ -18,7 +18,7 @@ export const BUG_IDS = Object.keys(BUGS) as BugId[];
 const cents = (a: number) => Math.round(angleTo(0, a) * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (isHidden(b) ? FLAG.cloak : 0) | (b.vest ? FLAG.vest : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
-  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0) | (b.frost > 0 ? FLAG.frost : 0) | (b.frozen > 0 ? FLAG.frozen : 0);
+  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0) | (b.frost > 0 ? FLAG.frost : 0) | (b.frozen > 0 ? FLAG.frozen : 0) | (b.sign.up > 0 ? FLAG.peace : 0);
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}) });
 const bitRow = (b: Bit): BitRow => [

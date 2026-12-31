@@ -44,7 +44,7 @@ browser ──HTTP──> /            static client
 
 ## Bots
 
-`packages/shared/src/sim/bots.ts` decides and acts, and `tactics.ts` does the sums: who would win, from how far to fight, where to run. A level is a
+`packages/shared/src/sim/bots.ts` decides and acts, `peace.ts` answers the sign of peace, and `tactics.ts` does the sums: who would win, from how far to fight, where to run. A level is a
 row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
 
 - They think every 0.15 to 0.7 seconds, depending on the level, and only aim and move on every tick. They cost the server about a tenth more than the simpler ones they replaced, and a fifth if
