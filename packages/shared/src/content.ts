@@ -41,8 +41,8 @@ export interface Weapon {
   cell?: number;
   /** Each hit slows down for this long, and so many in a row freeze: see FROZEN. */
   chill?: { seconds: number; hits: number };
-  /** Its damage grows up to `most` while it stays on the same target for so many seconds. */
-  heat?: { most: number; seconds: number };
+  /** Its damage grows up to `most` while it stays on the same target for so many seconds. It may lose it for `grace` and still find it hot. */
+  heat?: { most: number; seconds: number; grace: number };
 }
 /** On the spot for a second, and then nobody can do it again for a while. Hits further apart than `memory` do not add up. */
 export const FROZEN = { seconds: 1, immune: 5, memory: 1.2 } as const;
@@ -77,7 +77,7 @@ export const WEAPONS = {
   double: { damage: 11, cooldown: 0.16, range: 270, weight: 0.88, tier: 2, kind: 'bullet', speed: 780, spread: 0.34, pellets: 6, prefer: 110, ammo: 'shotgun', magazine: 2, reload: 2.4, price: 160 },
   burst: { damage: 14, cooldown: 0.43, burst: { shots: 3, gap: 0.07 }, range: 600, weight: 0.72, tier: 2, kind: 'bullet', speed: 1000, spread: 0.025, prefer: 260, ammo: 'rifle', magazine: 24, reload: 1.9, price: 220 },
   freezer: { damage: 12, cooldown: 0.2, range: 430, weight: 0.84, tier: 3, kind: 'bullet', speed: 950, spread: 0.03, prefer: 200, ammo: 'energy', cell: 3, magazine: 15, reload: 2.2, chill: { seconds: 1.2, hits: 5 }, price: 400 },
-  laser: { damage: 4, cooldown: 0.1, range: 430, weight: 0.8, tier: 3, kind: 'ray', prefer: 240, ammo: 'energy', cell: 8, magazine: 40, reload: 2.6, heat: { most: 13, seconds: 1.2 }, price: 420 },
+  laser: { damage: 4, cooldown: 0.1, range: 430, weight: 0.8, tier: 3, kind: 'ray', prefer: 240, ammo: 'energy', cell: 8, magazine: 40, reload: 2.6, heat: { most: 13, seconds: 1.2, grace: 0.25 }, price: 420 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];

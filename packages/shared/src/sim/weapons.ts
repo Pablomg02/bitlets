@@ -77,13 +77,11 @@ export const inHands = (b: Bit): Weapon => (isArmed(b, b.weapon) ? WEAPONS[b.wea
 /** The best it carries. */
 export const tierOf = (b: Bit) => Math.max(WEAPONS[b.weapon.id].tier, foundOf(b) ? WEAPONS[foundOf(b)!.id].tier : 0);
 /** Keeps the best weapon that still works in its hands, and the magazine full while nobody is around. */
-export function handle(sim: Sim, b: Bit, target: { x: number; y: number; frozen?: number } | null, fleeing = false) {
+export function handle(sim: Sim, b: Bit, target: { x: number; y: number } | null, fleeing = false) {
   const other = foundOf(b), calm = !target, far = target ? Math.hypot(target.x - b.x, target.y - b.y) : Infinity;
   // One that takes so long to aim is no use against somebody who is already here, and weighs too much to run with. It changes back further away than it changed, so as not to hesitate.
   const clumsy = !!other && (WEAPONS[other.id] as Weapon).sight !== undefined && (fleeing || far < (b.weapon === other ? 220 : 340)) && isArmed(b, b.base);
-  // Whoever is frozen is there for something that hurts more.
-  const finish = !!other && !!(WEAPONS[other.id] as Weapon).chill && (target?.frozen ?? 0) > (b.weapon === other ? 0.55 : 0) && isArmed(b, b.base) && (WEAPONS[b.base.id].kind !== 'melee' || far < 170);
-  const best: Held = other && isArmed(b, other) && !clumsy && !finish ? other : b.base;
+  const best: Held = other && isArmed(b, other) && !clumsy ? other : b.base;
   if (best !== b.weapon && isArmed(b, best)) change(sim, b);
   if (calm && loadedOf(b.weapon) < magazineOf(b.weapon.id) * 0.6) reload(sim, b);
 }

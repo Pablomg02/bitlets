@@ -60,8 +60,10 @@ export function endBurst(g: Gunner) { if (g.burst > 0) { g.burst = 0; g.fireWait
 /** Shooting ends these two, so what was left of a burst must not waste them. */
 export const cutsBurst = (id: AbilityId) => id === 'shield' || id === 'cloak';
 
+/** Whole bullets that fit in the magazine: one that gives several shots waits until there is room for all of them. */
+const roomOf = (w: Held) => Math.floor((magazineOf(w.id) - loadedOf(w)) / cellOf(w.id));
 export function startReload(g: Gunner): boolean {
-  const kind = ammoOf(g.weapon.id); if (!kind || g.reload > 0 || g.ammo[kind] <= 0 || loadedOf(g.weapon) >= magazineOf(g.weapon.id)) return false;
+  const kind = ammoOf(g.weapon.id); if (!kind || g.reload > 0 || g.ammo[kind] <= 0 || roomOf(g.weapon) < 1) return false;
   endBurst(g); g.reload = (WEAPONS[g.weapon.id] as Weapon).reload!; return true;
 }
 /** Both weapons share the wait between shots, so changing is never a way to shoot sooner. */
@@ -75,8 +77,8 @@ export function stepGun(g: Gunner, dt: number) {
   g.fireWait = Math.max(-1, g.fireWait - dt);
   if (g.reload <= 0 || (g.reload -= dt) > READY) return;
   g.reload = 0; const kind = ammoOf(g.weapon.id); if (!kind) return;
-  const { id } = g.weapon, cell = cellOf(id), n = Math.min(Math.ceil((magazineOf(id) - loadedOf(g.weapon)) / cell), g.ammo[kind]);
-  g.weapon.loaded = Math.min(magazineOf(id), loadedOf(g.weapon) + n * cell); g.ammo[kind] -= n; takeAim(g);
+  const n = Math.min(roomOf(g.weapon), g.ammo[kind]);
+  g.weapon.loaded = loadedOf(g.weapon) + n * cellOf(g.weapon.id); g.ammo[kind] -= n; takeAim(g);
 }
 
 export type Pull = 'shot' | 'shove' | 'reload' | null;

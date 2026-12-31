@@ -224,7 +224,7 @@ ${p.quickest()}
 <p>Tampoco se venden. ${to('bugs', 'El Ganso')} suelta de vez en cuando un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Cortafuegos')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
 <ul class="plain">
 <li><strong>Si te congelan,</strong> no puedes andar, ni usar ${p.t.ability.dash} o ${p.t.ability.blink}, durante ${p.n(p.FROZEN.seconds)} segundo. Sí puedes disparar y usar el escudo. Después nadie puede volver a congelarte en ${p.n(p.FROZEN.immune)} segundos, aunque sean varios.</li>
-<li><strong>Para que no te congelen,</strong> no te quedes a tiro: un escudo o un ${p.t.ability.dash} a tiempo rompen la cuenta.</li>
+<li><strong>Para que no te congelen,</strong> no te quedes a tiro: el escudo para el frío, y detrás de algo no te llegan los disparos. Si pasa algo más de un segundo sin que te den, la cuenta vuelve a empezar.</li>
 <li><strong>Contra el láser,</strong> ponte detrás de algo. Se para en lo primero que toca, y al volver a darte empieza desde abajo.</li>
 </ul>
 <h2>Balas</h2>

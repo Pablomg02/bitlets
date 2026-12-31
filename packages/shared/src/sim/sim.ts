@@ -352,7 +352,7 @@ export class Sim {
     const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     const pal = this.recruit(b); if (pal) return { k: 'pact', bit: pal.id };
-    const v = this.vehicleNear(b); if (v) return { k: 'ride', vehicle: v.id };
+    const v = b.frozen <= 0 && this.vehicleNear(b); if (v) return { k: 'ride', vehicle: v.id };
     const m = this.machineNear(b); if (m) return { k: 'machine', machine: this.world.machines.indexOf(m) };
     return null;
   }
@@ -362,7 +362,7 @@ export class Sim {
     if (h?.k === 'take') this.take(b, this.loot.find((l) => l.id === h.loot)!);
     if (h?.k === 'dismount') this.dismount(b);
     if (h?.k === 'pact') this.offerPact(b, this.bits.find((o) => o.id === h.bit)!);
-    if (h?.k === 'ride' && b.frozen <= 0) this.mount(b, this.vehicles.find((v) => v.id === h.vehicle)!);
+    if (h?.k === 'ride') this.mount(b, this.vehicles.find((v) => v.id === h.vehicle)!);
   }
 
   offerPact(boss: Bit, b: Bit) {

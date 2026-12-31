@@ -211,12 +211,12 @@ same as with nothing (3.4 and 3.8), and a raygun deletes more (4.4 and 4.4). It 
 
 ### The freezer and the laser
 
-They change how one fights, not only how much it hurts. Both are ultra rare, use energy and are never sold.
+They change how one fights, not only how much it hurts. Both are ultra rare, use energy and are never sold. Several shots come out of each bullet, and one only goes in when there is room for all of them, so reloading early wastes nothing.
 
 | Weapon | Worth | What it does | How to answer it |
 |---|---|---|---|
-| Freezer | 400 | Each hit slows down to half for 1.2 s. Five in a row freeze on the spot for 1 s. It hurts little more than the pistol | Get out of range, a shield, or a dash before the last hit |
-| Laser | 420 | A beam that does not stop and ends at the first one it touches. Its damage grows from 4 to 13, ten times a second, while it stays on the same one for 1.2 s | Get behind something: it starts again from the bottom |
+| Freezer | 400 | Each hit slows down to half for 1.2 s. Five in a row freeze on the spot for 1 s. It hurts little more than the pistol | A shield, or something in between: after 1.2 s without a hit the count starts again |
+| Laser | 420 | A beam that does not stop and ends at the first one it touches. Its damage grows from 4 to 13, ten times a second, while it stays on the same one for 1.2 s | Get behind something: after a quarter of a second it starts again from the bottom |
 
 - **Frozen is never for long.** Whoever has just been frozen cannot be frozen again for 5 s, not even by several at once or with the hook. Hits more than 1.2 s apart do not add up.
 - **Frozen, one can still fight:** shoot, change weapon and use the shield, but not walk, dash, blink or ride. Whoever was riding falls off.

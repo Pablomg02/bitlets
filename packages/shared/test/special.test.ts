@@ -25,7 +25,8 @@ test('they spend the bullets of the raygun little by little', () => {
     const { sim, me } = street(id), w = WEAPONS[id]; assert.equal(suppliesOf(id), AMMO.energy.pack * 2); assert.equal(spareOf(me, id), 10 * cellOf(id));
     let shots = 0; sim.events.shot = () => { shots++; }; me.firing = true; run(sim, 25); assert.equal(shots, w.magazine + 10 * w.cell); assert.equal(me.ammo.energy, 0);
     me.ammo.energy = 1; me.firing = false; sim.reload(me); run(sim, w.reload + 0.1); assert.equal(loadedOf(me.weapon), w.cell); assert.equal(me.ammo.energy, 0);
-    me.weapon.loaded = w.magazine - 1; me.ammo.energy = 3; sim.reload(me); run(sim, w.reload + 0.1); assert.equal(loadedOf(me.weapon), w.magazine, 'never more than what fits'); assert.equal(me.ammo.energy, 2);
+    me.weapon.loaded = w.magazine - w.cell + 1; me.ammo.energy = 3; sim.reload(me); assert.equal(me.reload, 0, 'a whole one does not fit');
+    me.weapon.loaded = w.magazine - w.cell - 1; sim.reload(me); run(sim, w.reload + 0.1); assert.equal(loadedOf(me.weapon), w.magazine - 1, 'nothing is wasted'); assert.equal(me.ammo.energy, 2);
   }
 });
 
@@ -80,4 +81,9 @@ test('it ends at the first one it touches, walls stop it, and a shield cools it'
 
 test('hits to delete count how it heats up', () => {
   const { sim, me, them: [foe] } = street('laser', 150); let hits = 0; foe!.a = 0; sim.events.hit = () => { hits++; }; me.firing = true; run(sim, 4, () => { if (foe!.gone) me.firing = false; }); assert.ok(foe!.gone); assert.equal(hits, hitsOf('laser')); assert.equal(hitsOf('raygun'), 3);
+});
+
+test('where the laser ends does not tell where somebody hidden is', () => {
+  const { sim, me, them: [foe] } = street('laser', 150), end = () => { const e = sim.fx.map((f) => f.e).filter((q) => q.k === 'ray').at(-1)!; return e.k === 'ray' ? e.x2 : 0; }; me.firing = true;
+  run(sim, 0.3); assert.ok(end() < foe!.x); foe!.cloak = 5; const { hp } = foe!; run(sim, 0.3); assert.ok(end() > foe!.x + 100); assert.ok(foe!.hp < hp, 'it hurts all the same');
 });

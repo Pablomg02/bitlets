@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, PRESS, Rng, START_MAGAZINES, Sim, SnapshotReader, SnapshotWriter, WEAPONS, clamp, loadedOf, type InputTick, type Snapshot, type Weapon } from '@bitlets/shared';
+import { Lens, PRESS, Rng, START_MAGAZINES, cellOf, Sim, SnapshotReader, SnapshotWriter, WEAPONS, clamp, loadedOf, type InputTick, type Snapshot, type Weapon } from '@bitlets/shared';
 import { Match, type Controls } from '../src/net/match.ts';
 
 const DT = 1 / 60;
@@ -82,11 +82,11 @@ test('a bit that disappears stops being drawn, and our own when we are deleted',
 
 for (const [name, latency, jitter] of [['a fast', 1, 0], ['a slow', 9, 0], ['an unstable', 5, 6]] as const) {
   test(`on ${name} connection the shots shown are the ones that happen, down to the last bullet`, () => {
-    for (const id of ['pistol', 'rifle', 'raygun', 'smg', 'burst'] as const) {
+    for (const id of ['pistol', 'rifle', 'raygun', 'smg', 'burst', 'freezer', 'laser'] as const) {
       const { frame, bit, sim, match } = connect(latency, jitter), w: Weapon = WEAPONS[id], total = w.magazine! * (1 + START_MAGAZINES); let shown = 0, reloads = 0, empty = 0;
-      if (id !== 'pistol') { bit.weapon = { id, skin: 'stock' }; bit.ammo[w.ammo!] = w.magazine! * START_MAGAZINES; } bit.a = 3;
+      if (id !== 'pistol') { bit.weapon = { id, skin: 'stock' }; bit.ammo[w.ammo!] = (w.magazine! * START_MAGAZINES) / cellOf(id); } bit.a = 3;
       for (let i = 0; i < 90; i++) frame(still);
-      match.onFx = (e) => { if ('o' in e && e.o === bit.id) { if (e.k === 'shot' || e.k === 'beam') shown++; if (e.k === 'reload') reloads++; if (e.k === 'slash') empty++; } };
+      match.onFx = (e) => { if ('o' in e && e.o === bit.id) { if (e.k === 'shot' || e.k === 'beam' || e.k === 'ray') shown++; if (e.k === 'reload') reloads++; if (e.k === 'slash') empty++; } };
       const ticks = (total * w.cooldown + START_MAGAZINES * (w.reload! + 0.2) + 2) * 60; for (let i = 0; i < ticks; i++) frame({ ...still, a: 3, fire: true });
       assert.ok(Math.abs(shown - total) <= (jitter ? 2 : 0), `${id}: ${shown} shots shown of ${total}`); assert.equal(reloads, START_MAGAZINES, id); assert.ok(empty > 0, 'and then it shoves');
       for (let i = 0; i < 40; i++) frame(still); assert.deepEqual([loadedOf(match.prediction!.gun.weapon), match.prediction!.gun.ammo[w.ammo!]], [0, 0]); assert.equal(loadedOf(bit.weapon), 0);
@@ -173,4 +173,18 @@ test('a ray is in sight all the time that it burns, ends at who it is on, and is
     for (let i = 0; i < 90; i++) { bit.hp = other.hp = 100; if (!mine) other.firing = true; frame({ ...still, fire: mine }); const ray = match.scene.bits.find((b) => b.id === who.id)!.ray; if (i > 25) { if (!ray) gaps++; else { hot = Math.max(hot, ray.heat); assert.ok(ray.length > 140 && ray.length < 200, `${ray.length}`); } } }
     assert.equal(gaps, 0); assert.ok(hot > 0.5, `${hot}`); other.firing = false; for (let i = 0; i < 40; i++) frame(still); assert.ok(match.scene.bits.every((b) => !b.ray));
   }
+});
+
+test('the ray of somebody goes through their own team, and is seen to do so', () => {
+  const { sim, bit, other, match, frame } = connect(3), pal = sim.spawn({ name: 'pal' }); match.people.set(pal.id, match.people.get(other.id) ?? { id: pal.id, name: 'pal', bot: false, level: 1, look: pal.look }); for (const b of [bit, other, pal]) b.shield = 0;
+  Object.assign(other, { a: Math.PI / 2 }); other.weapon = other.found = { id: 'laser', skin: 'stock' }; Object.assign(pal, { x: other.x, y: other.y + 80 }); const ray = () => match.scene.bits.find((b) => b.id === other.id)!.ray!.length;
+  for (let i = 0; i < 30; i++) { other.firing = true; pal.hp = 100; frame(still); } assert.ok(ray() < 80, 'it stops at somebody else');
+  pal.boss = other; for (let i = 0; i < 30; i++) { other.firing = true; frame(still); } assert.ok(ray() > 80, `${ray()}`);
+});
+
+test('the heat of our own ray is the one it hurts with: a pause and a shield cool it down', () => {
+  const { sim, bit, other, match, frame } = connect(3); bit.weapon = bit.found = { id: 'laser', skin: 'stock' }; bit.shield = 0; const shown: number[] = [], real: number[] = []; match.onFx = (e) => { if (e.k === 'ray' && e.o === bit.id) shown.push(e.r); }; sim.events.hit = (_b, _w, damage) => { real.push(damage); };
+  const run = (n: number, fire: boolean, shield = 0) => { for (let i = 0; i < n; i++) { other.hp = 100; other.shield = shield; frame({ ...still, fire }); } };
+  run(40, false); run(90, true); assert.equal(shown.at(-1), 10); run(60, false); shown.length = real.length = 0; run(15, true); assert.equal(shown[0], 0); assert.equal(real[0], WEAPONS.laser.damage);
+  run(90, true); run(50, true, 9); assert.equal(shown.at(-1), 0, 'nothing gets hot against a shield');
 });

@@ -1,6 +1,7 @@
 import { FROZEN, WEAPONS, damageAt, type Weapon, type WeaponId } from '../content.ts';
 import { MUZZLE } from '../gun.ts';
 import { onRay } from './abilities.ts';
+import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Bug } from './types.ts';
 
@@ -21,14 +22,14 @@ export function chill(sim: Sim, o: Bit | Bug, id: WeaponId) {
 }
 
 /* ---------- The laser ---------- */
-/** Seconds that the beam may lose its target and still find it hot. */
-const GRACE = 0.25;
 /** A moment of the beam. It stops at the first one it touches, and hurts more the longer it stays on the same one. */
 export function burn(sim: Sim, b: Bit) {
   const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), wall = sim.world.cast(b.x, b.y, b.a, w.range + MUZZLE);
-  let hit: Bit | Bug | null = null, len = wall;
-  for (const o of sim.targets(b, w.range + MUZZLE + 60, true)) { const d = onRay(b, o, ca, sa, len + o.r, 4); if (d !== null && d - o.r * 0.5 < len) { len = Math.max(MUZZLE, d - o.r * 0.5); hit = o; } }
-  const same = !!hit && b.heat?.on === hit && sim.time - b.heat.at < GRACE, seconds = same ? b.heat!.seconds + w.cooldown : 0;
+  let hit: Bit | Bug | null = null, near = wall;
+  for (const o of sim.targets(b, w.range + MUZZLE + 60, true)) { const d = onRay(b, o, ca, sa, near + o.r, 4); if (d !== null && d - o.r * 0.5 < near) { near = d - o.r * 0.5; hit = o; } }
+  const same = !!hit && b.heat?.on === hit && sim.time - b.heat.at < w.heat!.grace, seconds = same ? b.heat!.seconds + w.cooldown : 0;
+  // It goes on as if there was nobody when they are hidden: where it ends would tell everybody else.
+  const len = hit?.kind === 'bit' && isHidden(hit) ? wall : Math.max(MUZZLE, near);
   sim.emit(b.x, b.y, { k: 'ray', x: b.x + ca * MUZZLE, y: b.y + sa * MUZZLE, x2: b.x + ca * len, y2: b.y + sa * len, r: Math.round(Math.min(1, seconds / w.heat!.seconds) * 10), o: b.id });
   if (!hit) return;
   // What stops it also cools it down.

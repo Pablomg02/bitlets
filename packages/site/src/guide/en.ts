@@ -224,7 +224,7 @@ ${p.quickest()}
 <p>These are not sold either. ${to('bugs', 'The Goose')} drops a ${p.t.weapon.freezer.toLowerCase()} now and then and ${to('bugs', 'The Firewall')}, a ${p.t.weapon.laser.toLowerCase()}. Some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
 <ul class="plain">
 <li><strong>If they freeze you,</strong> you cannot walk, nor use ${p.t.ability.dash} or ${p.t.ability.blink}, for ${p.n(p.FROZEN.seconds)} second. You can still shoot and use the shield. After that nobody can freeze you again for ${p.n(p.FROZEN.immune)} seconds, however many they are.</li>
-<li><strong>To avoid it,</strong> do not stay in range: a shield or a ${p.t.ability.dash} in time breaks the count.</li>
+<li><strong>To avoid it,</strong> do not stay in range: the shield stops the cold, and behind something no shots reach you. If a little over a second goes by without a hit, the count starts again.</li>
 <li><strong>Against the laser,</strong> get behind something. It stops at the first thing it touches, and when it finds you again it starts from the bottom.</li>
 </ul>
 <h2>Bullets</h2>

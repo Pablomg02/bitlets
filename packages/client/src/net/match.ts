@@ -39,7 +39,7 @@ export class Match {
   /** Seconds since its line pointed at us. */
   private threatAge = 0;
   /** Whom our own ray is on, and how hot it is. */
-  private burnt: number | null = null; private heat = 0;
+  private burnt: number | null = null; private heat = 0; private sinceBurnt = 9;
   prediction: Prediction | null = null;
   /** Heard for every effect as it is shown. */
   onFx: (e: FxEvent) => void = () => {};
@@ -99,7 +99,7 @@ export class Match {
     const press = (c.fire ? PRESS.fire : 0) | c.press, q: InputTick = [Math.round(c.mx * 100), Math.round(c.my * 100), Math.round(c.a * 100), press];
     this.aim = q[2] / 100; this.seq++;
     const { gun } = this.prediction, reloading = gun.reload > 0, done = this.prediction.press(this.seq, q); this.batch.push(q);
-    this.sinceShot += DT; this.sinceReload += DT; this.firing = shoots(this.prediction.gun, c.fire) && !this.prediction.gun.reload;
+    this.sinceShot += DT; this.sinceReload += DT; this.sinceBurnt += DT; this.firing = shoots(this.prediction.gun, c.fire) && !this.prediction.gun.reload;
     if (done === 'shot' || done === 'shove') this.fire(gun.weapon.id, done === 'shove', loadedOf(this.prediction.gun.weapon));
     if (!reloading && gun.reload > 0) { this.sinceReload = 0; this.show({ k: 'reload', x: this.me.x, y: this.me.y, o: this.id }); }
     if (this.batch.length < 2) return null;
@@ -116,18 +116,27 @@ export class Match {
     if (w.kind === 'melee' || empty) this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
     else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
     else if (w.kind === 'ray') {
-      const { length, on } = this.reach(at, w.range), same = on !== null && on === this.burnt; this.heat = same ? Math.min(1, this.heat + w.cooldown / w.heat!.seconds) : 0; this.burnt = on;
-      this.show({ k: 'ray', x, y, x2: at.x + Math.cos(a) * length, y2: at.y + Math.sin(a) * length, r: Math.round(this.heat * 10), o: this.id }); this.shake = Math.max(this.shake, 0.6 + this.heat);
+      const { length, on } = this.reach(at, w.range), same = on !== null && on === this.burnt && this.sinceBurnt < w.heat!.grace, heat = same ? Math.min(1, this.heat + w.cooldown / w.heat!.seconds) : 0;
+      // A shield cools it down. While it is on nobody it keeps what it had, for a moment.
+      if (on !== null) { this.burnt = this.scene.bits.find((o) => o.id === on)?.shield ? null : on; this.heat = heat; this.sinceBurnt = 0; }
+      this.show({ k: 'ray', x, y, x2: at.x + Math.cos(a) * length, y2: at.y + Math.sin(a) * length, r: Math.round(heat * 10), o: this.id }); this.shake = Math.max(this.shake, 0.6 + heat);
     }
     else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }
   }
 
+  private sameTeam(a: number, b: number) {
+    const p = this.bits.latest(a), q = this.bits.latest(b); if (a === b) return true; if (!p || !q || (p[7] | q[7]) & FLAG.traitor) return false;
+    return (p[10] >= 0 ? p[10] : a) === (q[10] >= 0 ? q[10] : b);
+  }
   /** Where a ray ends, and who it is on. */
   private reach(b: { id: number; x: number; y: number; a: number }, range: number): { length: number; on: number | null } {
-    let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.scene.bits.find((o) => o.id === b.id)?.ally || b.id === this.id;
+    let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);
+    // It goes through the team of whoever shoots, except a person who aims at their own boss.
+    const turnsOn = (o: BitView) => this.bits.latest(b.id)?.[10] === o.id && !rider?.bot && !(rider?.ride && rider.ride === o.ride);
     const look = (o: { id: number; x: number; y: number }, r: number) => { const dx = o.x - b.x, dy = o.y - b.y, along = dx * ca + dy * sa; if (along > 0 && along - r * 0.5 < length && Math.abs(dy * ca - dx * sa) < r + 4) { length = Math.max(MUZZLE, along - r * 0.5); on = o.id; } };
-    for (const o of this.scene.bits) if (o.id !== b.id && !(ours && (o.ally || o.id === this.id))) look(o, BIT_RADIUS);
-    for (const o of this.scene.bugs) if (!(ours && o.helper === 'ours')) look(o, BUGS[o.type].radius);
+    for (const o of this.scene.bits) if (o.id !== b.id && (!this.sameTeam(b.id, o.id) || turnsOn(o))) look(o, BIT_RADIUS);
+    // Whose helper it is, is only known when it is ours.
+    for (const o of this.scene.bugs) if (!o.helper || ours !== (o.helper === 'ours')) look(o, BUGS[o.type].radius);
     return { length, on };
   }
 
@@ -208,6 +217,8 @@ export class Match {
   }
   private addLines(dt: number) {
     const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(), all = [...this.scene.bits, ...this.scene.bugs]; let near = Infinity, threat: BitView | BugView | null = null;
+    // Whoever goes out of sight does not come back with the ray that they had.
+    const seen = new Set(this.scene.bits.map((b) => b.id)); for (const [id, a] of this.anims) if (!seen.has(id)) a.burning = 0;
     for (const b of this.scene.bits) if (b.ray) b.ray.length = this.reach(b, WEAPONS[b.weapon].range).length;
     for (const b of all) {
       if (!b.line) continue;
