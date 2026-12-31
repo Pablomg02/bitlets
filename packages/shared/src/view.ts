@@ -3,7 +3,8 @@ import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
-import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BugRow, type FxEvent, type LootRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
+import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FxEvent, type LootRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
+import { fullHp } from './sim/kinds.ts';
 import { inSmoke, isHidden } from './sim/patches.ts';
 import type { Sim } from './sim/sim.ts';
 import type { Bit, Bug, Loot, PlacedFx, Vehicle } from './sim/types.ts';
@@ -20,8 +21,8 @@ const bitRow = (b: Bit): BitRow => [
   b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), WEAPON_SKINS.indexOf(b.weapon.skin), flagsOf(b), Math.floor(b.tokens),
   b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0, packArmor(b.armor),
 ];
-const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : BUGS[m.type].hp)) * 1000), Math.round(Math.max(0, m.windup) * 100), (m.target || m.prey ? BUG_FLAG.chasing : 0) | (m.drawn ? BUG_FLAG.drawn : 0) | (showsLine(m) ? BUG_FLAG.aiming : 0), m.owner?.id ?? -1,
-  m.gun ? WEAPON_IDS.indexOf(m.gun.weapon.id) : -1, m.gun ? WEAPON_SKINS.indexOf(m.gun.weapon.skin) : 0];
+const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : fullHp(m))) * 1000), Math.round(Math.max(0, m.windup) * 100), (m.target || m.prey ? BUG_FLAG.chasing : 0) | (m.drawn ? BUG_FLAG.drawn : 0) | (m.whole ? BUG_FLAG.half : 0) | (showsLine(m) ? BUG_FLAG.aiming : 0), m.owner?.id ?? -1,
+  m.gun ? WEAPON_IDS.indexOf(m.gun.weapon.id) : -1, m.gun ? WEAPON_SKINS.indexOf(m.gun.weapon.skin) : 0, m.worn ? packArmor(m.worn) : Math.floor(m.pile)];
 const vehicleRow = (v: Vehicle): VehicleRow => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1, VEHICLE_IDS.indexOf(v.kind)];
 const lootRow = (l: Loot): LootRow => {
   const x = Math.round(l.x), y = Math.round(l.y);
@@ -48,7 +49,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
-    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
+    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };
 }
 
@@ -56,7 +57,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
 export class Lens {
   private sim: Sim;
   private bits: { b: Bit; row: BitRow }[];
-  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow; driver: Bit | null; passenger: Bit | null }[]; private loot: { x: number; y: number; row: LootRow }[]; private smokes: { x: number; y: number; row: SmokeRow }[];
+  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow; driver: Bit | null; passenger: Bit | null }[]; private loot: { x: number; y: number; row: LootRow }[]; private smokes: { x: number; y: number; row: SmokeRow }[]; private boxes: { x: number; y: number; row: BoxRow }[];
   /** What happens inside smoke, and only those it is about can tell. */
   private quiet: Set<FxEvent>;
   private top: [number, string, number, number, number][];
@@ -71,6 +72,7 @@ export class Lens {
     const rows = <T extends { id: number; x: number; y: number }, R>(list: T[], row: (e: T) => R) => sorted(list).map((e) => ({ x: e.x, y: e.y, row: row(e) }));
     this.bits = sorted(on).map((b) => ({ b, row: bitRow(b) }));
     this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: bugRow(m), owner: m.owner })); this.vehicles = sorted(sim.vehicles).map((v) => ({ x: v.x, y: v.y, row: vehicleRow(v), driver: v.driver, passenger: v.passenger })); this.loot = rows(sim.loot, lootRow); this.smokes = rows(sim.smokes, (s): SmokeRow => [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
+    this.boxes = rows(sim.boxes.filter((o) => !o.gone), (o): BoxRow => [o.id, Math.round(o.x), Math.round(o.y), o.open ? 2 : o.by ? 1 : 0]);
     this.quiet = new Set(sim.smokes.length ? this.fx.filter((f) => isQuiet(f) && inSmoke(sim, f)).map((f) => f.e) : []);
     this.order = on.sort((a, b) => b.tokens - a.tokens);
     this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), ...(isHidden(b) ? [-1, -1] as const : [Math.round(b.x), Math.round(b.y)] as const)]);
@@ -87,7 +89,7 @@ export class Lens {
     const visible = <R>(list: { x: number; y: number; row: R }[]) => list.filter(inView).map((e) => e.row);
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
-      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot), smokes: visible(this.smokes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
+      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot), smokes: visible(this.smokes), boxes: visible(this.boxes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
       ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1 } : {}),
     };
   }

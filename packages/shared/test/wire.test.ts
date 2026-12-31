@@ -7,7 +7,7 @@ const byId = <T extends readonly unknown[]>(rows: T[]) => [...rows].sort((a, b) 
 /** Twice, because rounding can take an angle just past half a turn. */
 const angle = (v: number): number => Math.round(Math.atan2(Math.sin(v), Math.cos(v)) * 1000) / 1000;
 const rounded = (e: FxEvent) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === 'a' ? angle(angle(v as number)) : typeof v === 'number' ? Math.round(v) : v]));
-const plain = (s: Snapshot) => JSON.parse(JSON.stringify({ ...s, bits: byId(s.bits), bugs: byId(s.bugs), vehicles: byId(s.vehicles), loot: byId(s.loot), smokes: byId(s.smokes), fx: s.fx.map(rounded) }));
+const plain = (s: Snapshot) => JSON.parse(JSON.stringify({ ...s, bits: byId(s.bits), bugs: byId(s.bugs), vehicles: byId(s.vehicles), loot: byId(s.loot), smokes: byId(s.smokes), boxes: byId(s.boxes), fx: s.fx.map(rounded) }));
 
 /** People who do a bit of everything, seen through one connection each. */
 function match(seed: number, seconds: number, each: (p: { bit: Bit; writer: SnapshotWriter; reader: SnapshotReader; known: Set<number> }, lens: Lens, n: number, rng: Rng) => void) {

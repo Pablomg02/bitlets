@@ -7,7 +7,7 @@ export const es: GuideTexts = {
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', points: 'Puntos', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', machinesHere: 'Máquina', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
-    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer' },
+    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer', shell: 'Caparazón', worm: 'Gusano', miner: 'Minero' },
   },
   chapters: {
     start: {
@@ -117,6 +117,17 @@ ${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, co
 ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
 <p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
 <p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
+<h2>Caparazón</h2>
+${p.figure('shell', 'Dos caparazones: uno verde se esconde tras sus placas y otro azul tiene la espalda rosa al alcance de un bit con katana')}
+<p>Por delante es todo armadura, verde si es ligera y azul si es media. Por detrás solo hay piel: ahí nada para tus golpes, y duelen un ${p.percent(p.BUGS.shell.behind.times - 1)} más. Se gira despacio, así que acércate y rodéalo.</p>
+<p>Suelta la armadura que le ves. Si se la rompes, te la llevas a medias. Por la espalda, entera.</p>
+<h2>Gusano</h2>
+${p.figure('worm', 'Un gusano rosa y largo, con una boca redonda llena de dientes, y las dos mitades de otro')}
+<p>Es débil y se borra enseguida. Entonces se parte en dos y las dos mitades van a por ti. No se vuelven a partir, y entre las dos sueltan ${p.tokens(p.BUGS.worm.tokens)}, ni uno más. Déjate sitio para retroceder.</p>
+<h2>Minero</h2>
+${p.figure('miner', 'Un bug redondo con casco amarillo y pico, junto a un montón de tokens')}
+<p>No se mueve nunca. Mientras no haya nadie a menos de ${p.metres(p.BUGS.miner.digs.alone)}, cava, y el montón que tiene al lado crece hasta ${p.tokens(p.BUGS.miner.digs.most)}. Es todo para quien lo borre, así que mira el montón antes de atacar. Cuando ve a alguien, para: esperar a su lado es perder el tiempo.</p>
+<p>Al primer golpe pide ayuda, y los bugs pequeños que estén a menos de ${p.metres(p.BUGS.miner.calls.reach)} van a por ti. Mira antes alrededor, o date prisa.</p>
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
@@ -166,6 +177,11 @@ ${p.cards([
 ], 'two')}
 <h3>Sin pagar</h3>
 <p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los dos grandes')}, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. Los que te queden al subir a la nube se guardan en ${to('collection', 'tu inventario')}, menos el ${p.t.patch.patch.toLowerCase()} del primer bug.</p>
+<h2>Cajas</h2>
+${p.figure('boxes', 'Dos cajas moradas con correas doradas junto a una casa: una está cerrada, y al lado de la abierta hay un parche y unas balas')}
+<p>Hay ${p.n(p.BOXES.count)} en la isla, junto a las casas, en las ruinas y en las granjas. Acércate a una, pulsa <kbd>F</kbd> y quédate quieto ${p.BOXES.seconds} segundos. Si andas, disparas o te dan, hay que empezar de nuevo.</p>
+<p>Dentro hay consumibles, balas, a veces una ${p.t.armor.light.toLowerCase()} y, muy de vez en cuando, un arma de las que venden las máquinas. Tokens, nunca. Todo cae al suelo y lo puede coger cualquiera.</p>
+<p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierta, la caja desaparece y sale otra en otro sitio.</p>
 <h2>La tienda portátil</h2>
 <p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta más o menos la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
 <p>Lo que pides tarda ${p.SHOP.seconds} segundos en llegar y lo pagas entonces. Puedes seguir andando, pero <strong>si te hacen daño o empiezas a subir a la nube, se cancela</strong>. Sirve para prepararte, no para salvarte en mitad de una pelea.</p>
@@ -240,7 +256,7 @@ ${p.magazines()}
 <h2>Dos armas</h2>
 <p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
 <p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
-<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso.</p>
+<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso. Muy de vez en cuando hay una en ${to('machines', 'una caja')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
@@ -290,7 +306,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
-${p.armor({ light: `En las máquinas, por ${p.cost('light')}. A veces la sueltan los daemons y los troyanos.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos y los sniffers.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers y los caparazones azules.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.cost('charge')}. Aunque se quede a cero la sigues llevando puesta.</p>
 <p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Si subes a la nube con ella puesta, se guarda en ${to('collection', 'tu inventario')} con los puntos que le queden.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>

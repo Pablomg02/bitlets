@@ -14,7 +14,7 @@ export interface Shot {
   map?: boolean;
   /** Radius around the scene without trees or crates. */
   clear?: number;
-  bits?: object[]; bugs?: object[]; loot?: object[]; bullets?: object[]; smokes?: object[]; fx?: object[]; machines?: object[]; vehicles?: object[];
+  bits?: object[]; bugs?: object[]; loot?: object[]; bullets?: object[]; smokes?: object[]; boxes?: object[]; fx?: object[]; machines?: object[]; vehicles?: object[];
 }
 const TOWN = { x: 3290, y: 5080 }, AUTUMN = { x: 9400, y: 960 }, RUINS = { x: 5150, y: 900 }, FARM = { x: 9700, y: 6620 }, LAKE = { x: 5120, y: 6720 }, BEACH = { x: 1290, y: 7970 };
 const wide = { w: 1600, h: 640, tilt: 14, fov: 30, up: 40, shift: [0, 0.1] as [number, number] }, card = { w: 960, h: 600, tilt: 22, fov: 30, up: 22 };
@@ -30,6 +30,10 @@ export const SHOTS: Record<string, Shot> = {
   trojan: { ...card, ...FARM, y: 6640, dist: 330, clear: 300, bugs: [{ type: 'leak', id: 4, x: 9610, y: 6600, a: 1.2 }, { type: 'trojan', id: 5, x: 9690, y: 6650, a: 1.1, gun: { id: 'rifle', skin: 'stock', drawn: false, recoil: 0 } }, { type: 'trojan', id: 6, x: 9790, y: 6650, a: 1.0, gun: { id: 'shotgun', skin: 'stock', drawn: true, recoil: 0 } }] },
   sniffer: { ...card, ...FARM, y: 6640, dist: 360, clear: 320, time: 'sunset', bugs: [{ type: 'sniffer', x: 9640, y: 6610, a: 0.35, gun: { id: 'sniper', skin: 'stock', drawn: true, recoil: 0 }, line: { length: 420, hot: true } }], bits: [{ x: 9800, y: 6700, a: 0.5, look: RED, vx: 200, phase: 0.8, mood: 'scared' }] },
   daemon: { ...card, ...FARM, y: 6640, dist: 340, clear: 300, time: 'sunset', bugs: [{ type: 'daemon', x: 9660, y: 6640, a: 0.9, speed: 90, phase: 0.6 }, { type: 'daemon', x: 9740, y: 6620, a: 1.3, speed: 90, phase: 2 }, { type: 'daemon', x: 9790, y: 6680, a: 1.6, speed: 90, phase: 1.2 }] },
+  shell: { ...card, x: 9745, y: 6640, dist: 330, clear: 300, bugs: [{ type: 'shell', x: 9630, y: 6620, a: 1.15, armor: { id: 'light', points: 25 }, speed: 60, phase: 0.6 }, { type: 'shell', x: 9775, y: 6640, a: -2.5, armor: { id: 'medium', points: 50 } }], bits: [{ x: 9822, y: 6672, a: -2.5, look: PIRATE, weapon: 'katana', phase: 0.8 }] },
+  worm: { ...card, ...AUTUMN, y: 990, dist: 300, clear: 280, bugs: [{ type: 'worm', x: 9320, y: 965, a: 0.5, speed: 90, phase: 1.4 }, { type: 'worm', half: true, x: 9450, y: 930, a: -0.5, speed: 90, phase: 0.5 }, { type: 'worm', half: true, x: 9462, y: 1035, a: 1.1, speed: 90, phase: 2 }] },
+  miner: { ...card, x: 9450, y: 990, dist: 300, clear: 280, bugs: [{ type: 'miner', id: 3, x: 9425, y: 985, a: 0.9, pile: 60 }] },
+  boxes: { ...card, x: 2440, y: 4520, dist: 330, up: 30, clear: 200, boxes: [{ id: 1, x: 2396, y: 4512, k: 0, busy: false }, { id: 2, x: 2500, y: 4520, k: 1, busy: false }], loot: [{ kind: 'patch', patch: 'patch', x: 2456, y: 4552 }, { kind: 'ammo', ammo: 'rifle', value: 30, x: 2546, y: 4556 }] },
   firewall: { ...card, ...RUINS, dist: 640, up: 50, clear: 360, time: 'sunset', bugs: [{ type: 'firewall', x: 5150, y: 900, windup: 0.5 }], bits: [{ x: 5330, y: 1030, a: -0.4, look: RED, vx: 200, vy: -40, phase: 0.8, mood: 'scared' }], fx: [fx({ k: 'warn', x: 5150, y: 900, r: 150, c: '#ff6a5a' }, 0.7)] },
   goose: { ...card, x: 5120, y: 6720, dist: 400, up: 44, clear: 300, bugs: [{ type: 'goose', x: 5060, y: 6740, a: 0.5, chasing: true, speed: 200, phase: 0.7 }], bits: [{ x: 5230, y: 6780, a: 0.3, look: PINK, vx: 200, vy: 60, phase: 1, mood: 'scared' }] },
 

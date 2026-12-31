@@ -84,6 +84,9 @@ export function createAudio(): Audio {
         case 'frost': engine.play('frost', at); break;
         case 'spark': engine.play('impact', at); break;
         case 'guard': engine.play('guard', at); break;
+        case 'pry': engine.play('pry', at); break;
+        case 'lid': engine.play('lid', at); break;
+        case 'call': engine.play('call', at); break;
         case 'hurt': engine.play('hurt', at); break;
         case 'boom': if (fx.r >= BLAST_BURST) engine.play('blast', at); else engine.play('gone', { ...at, gain: Math.min(1, fx.r / BIT_BURST) }); break;
         case 'ring': engine.play(fx.wide && fx.r >= SHOCKWAVE ? 'pulse' : 'blip', at); break;

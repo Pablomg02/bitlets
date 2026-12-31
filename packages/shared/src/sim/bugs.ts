@@ -5,6 +5,7 @@ import { WORLD_H, WORLD_W } from '../world.ts';
 import type { Sim } from './sim.ts';
 import type { Bug } from './types.ts';
 import { updateHelper } from './abilities.ts';
+import { callReach, dig, share, wearFor } from './kinds.ts';
 import { armFor, updateArmed } from './armed.ts';
 import { steer } from './bots.ts';
 import { isHidden } from './patches.ts';
@@ -14,23 +15,24 @@ export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_RE
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
   hp: BUGS[type].hp, gone: false, respawn: 0, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0, frost: 0,
-  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null,
+  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, worn: wearFor(sim, BUGS[type]), pile: 0, called: 0, echo: 0, whole: null, halves: null,
 });
 
 export function updateBug(sim: Sim, bug: Bug, dt: number) {
   if (bug.owner) { updateHelper(sim, bug, dt); return; }
-  const spec = BUGS[bug.type], { rng } = sim, pace = thaw(bug.frost); bug.frost -= dt;
+  const spec: BugSpec = BUGS[bug.type], { rng } = sim, pace = thaw(bug.frost); bug.frost -= dt;
   if (bug.gone) {
-    if ((bug.respawn -= dt) > 0) return;
-    // The ones that bring weapons never come back to the same place: nobody can wait for them.
-    if (bug.gun) [bug.homeX, bug.homeY] = sim.somewhere();
+    // There is never another worm while a half of this one is left.
+    if (bug.whole || bug.halves?.some((h) => !h.gone) || (bug.respawn -= dt) > 0) return;
+    // The ones that can be anywhere never come back to the same place: nobody can wait for them.
+    if (spec.count) [bug.homeX, bug.homeY] = sim.somewhere();
     // Never appear in front of a person.
     if (sim.bitsNear(bug.homeX, bug.homeY, 900).some((b) => !b.bot)) { bug.respawn = 5; return; }
     Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
     return;
   }
-  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt;
-  if (bug.wait <= 0) { bug.wait = rng.range(0.25, 0.45); decide(sim, bug); }
+  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt;
+  if (bug.wait <= 0) { bug.wait = rng.range(0.25, 0.45); decide(sim, bug); dig(sim, bug, bug.wait); }
 
   const t = bug.target, fight = bug.gun && updateArmed(sim, bug, dt);
   let speed = 0, dir = bug.a;
@@ -41,7 +43,7 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     const d = Math.hypot(t.x - bug.x, t.y - bug.y);
     dir = Math.atan2(t.y - bug.y, t.x - bug.x);
     if (d >= (bug.type === 'firewall' ? 120 : bug.r + t.r + 10)) speed = spec.speed;
-    else if (bug.recover <= 0) {
+    else if (bug.recover <= 0 && (!spec.turn || Math.abs(angleTo(bug.a, dir)) < 0.8)) {
       bug.windup = bug.type === 'firewall' ? SLAM_WARNING : BITE_WARNING;
       if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a' });
     }
@@ -49,7 +51,8 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     dir = Math.atan2(bug.goalY - bug.y, bug.goalX - bug.x); speed = spec.speed * 0.37;
   }
   // Whoever aims looks at its target, wherever it goes.
-  if (!fight) bug.a += angleTo(bug.a, dir) * Math.min(1, dt * 7);
+  const off = angleTo(bug.a, dir); if (spec.turn && Math.abs(off) > 1) speed *= 0.3;
+  if (!fight) bug.a += spec.turn ? clamp(off, -spec.turn * pace * dt, spec.turn * pace * dt) : off * Math.min(1, dt * 7);
   if (speed) { const s = steer(sim, bug, fight ? dir : bug.a, fight ? bug.side : 1); bug.vx = lerp(bug.vx, Math.cos(s) * speed, dt * 7); bug.vy = lerp(bug.vy, Math.sin(s) * speed, dt * 7); }
   else { const k = 1 - Math.min(1, dt * 9); bug.vx *= k; bug.vy *= k; }
   if (bug.pull && (bug.pull.left -= dt) > 0 && Math.hypot(bug.pull.by.x - bug.x, bug.pull.by.y - bug.y) > 60) { sim.reel(bug, dt); return; }
@@ -58,9 +61,9 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
 }
 
 function decide(sim: Sim, bug: Bug) {
-  const spec = BUGS[bug.type], { rng } = sim, goose = bug.type === 'goose';
+  const spec: BugSpec = BUGS[bug.type], { rng } = sim, goose = bug.type === 'goose';
   const strayed = Math.hypot(bug.x - bug.homeX, bug.y - bug.homeY) > spec.leash, t = bug.target;
-  if (t && (t.gone || isHidden(t) || Math.hypot(t.x - bug.x, t.y - bug.y) > spec.sight * (bug.gun ? 1.4 : 2.2) || (strayed && bug.chase <= 0))) bug.target = null;
+  if (t && (t.gone || isHidden(t) || Math.hypot(t.x - bug.x, t.y - bug.y) > Math.max(callReach(bug), spec.sight * (bug.gun ? 1.4 : 2.2)) || (strayed && bug.chase <= 0))) bug.target = null;
   if (!bug.target && !strayed && bug.rest <= 0) {
     let d = spec.sight * (sim.night && bug.type === 'daemon' ? 1.5 : 1);
     for (const b of sim.bitsNear(bug.x, bug.y, d)) if (!isHidden(b) && b.shield <= 0 && (!bug.gun || sim.world.sees(bug, b))) { const q = Math.hypot(b.x - bug.x, b.y - bug.y); if (q < d) { d = q; bug.target = b; } }
@@ -68,7 +71,7 @@ function decide(sim: Sim, bug: Bug) {
   }
   // The Goose gives up now and then, so there is always a way out.
   if (goose && bug.target && bug.chase <= 0) { bug.target = null; bug.rest = 6; }
-  if (!bug.target && (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) < 40 || rng.chance(0.05))) {
+  if (!bug.target && spec.speed && (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) < 40 || rng.chance(0.05))) {
     const reach = goose ? 2600 : 260, cx = goose ? bug.x : bug.homeX, cy = goose ? bug.y : bug.homeY;
     bug.goalX = clamp(cx + rng.range(-reach, reach), 80, WORLD_W - 80); bug.goalY = clamp(cy + rng.range(-reach, reach), 80, WORLD_H - 80);
     if (goose) { bug.homeX = bug.goalX; bug.homeY = bug.goalY; }
@@ -85,5 +88,5 @@ function strike(sim: Sim, bug: Bug) {
   }
   bug.recover = 0.7;
   const t = bug.target;
-  if (t && Math.hypot(t.x - bug.x, t.y - bug.y) < bug.r + t.r + BITE_REACH) { sim.hurt(t, spec.damage, bug); t.kx += Math.cos(bug.a) * 240; t.ky += Math.sin(bug.a) * 240; }
+  if (t && Math.hypot(t.x - bug.x, t.y - bug.y) < bug.r + t.r + BITE_REACH) { sim.hurt(t, spec.damage * share(bug), bug); t.kx += Math.cos(bug.a) * 240; t.ky += Math.sin(bug.a) * 240; }
 }

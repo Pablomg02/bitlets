@@ -4,6 +4,7 @@ import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
 import { backOf } from '../gun.ts';
 import { BIT_RADIUS, walkSpeed } from '../movement.ts';
+import { share, toughnessOf } from './kinds.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import { inHands, tierOf } from './weapons.ts';
@@ -73,13 +74,13 @@ export const oddsOf = (e: number) => (e * e) / (1 + e * e);
 
 /** Seconds of shooting that a bug takes, and the damage it does meanwhile to somebody who does not dodge. */
 export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
-  const w = inHands(b), most = w === WEAPONS[b.weapon.id] ? peak(b.weapon.id) : w.damage / w.cooldown, seconds = m.hp / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
+  const w = inHands(b), most = w === WEAPONS[b.weapon.id] ? peak(b.weapon.id) : w.damage / w.cooldown, seconds = toughnessOf(m) / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
   if (m.gun) {
     const theirs: Weapon = WEAPONS[m.gun.weapon.id], { burst, rest, draw } = WIELD[m.gun.weapon.id]!;
     return { seconds, damage: Math.max(0, seconds - draw) * ((burst * theirs.damage * (theirs.pellets ?? 1) * 0.6) / (burst * theirs.cooldown + rest)) };
   }
   const free = w.kind === 'melee' ? 0 : big ? 6 : 1.6;
-  return { seconds, damage: Math.max(0, seconds - free) * (spec.damage / (big ? 1.9 : 1)) };
+  return { seconds, damage: Math.max(0, seconds - free) * ((spec.damage * share(m)) / (big ? 1.9 : 1)) };
 }
 
 /** What a weapon that somebody else carries is worth to it. */

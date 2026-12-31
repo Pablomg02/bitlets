@@ -161,6 +161,22 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const a = air(s), d = dust(s), L = FROST_SECONDS, bits = [22, 28, 21, 27, 16, 15].map((n, i) => [L + i * 0.04 + s.range(0, 0.015), s.struck(note(n), short(TINE, 0.5))] as const), knock = s.struck(310, BONE);
     return s.room(s.make(L + 0.75, (t) => 0.9 * a(500 + 700 * ramp(t, 0, L), 1.6) * Math.sin(Math.PI * ramp(t, 0, L)) + 0.9 * knock(t - L) + 1.3 * d(2400) * env(t - L, 0.004, 0.09) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.4 * 0.87 ** i, 0)), 4, 0.6, 0.32, 2600);
   },
+  pry(s, k) {
+    // Iron forced against wood that does not want to give: a groan that climbs, and the crack of a nail.
+    const p = pair(s), low = s.low(), throat = s.band(), nail = s.struck([610, 540, 680, 575][k], short(IRON, 0.5)), wood = s.struck(170 + k * 14, BONE), a = air(s), from = 64 + k * 7;
+    return s.room(s.make(0.46, (t) => { const groan = drive(low(p(from + 52 * ramp(t, 0, 0.3) ** 2, 1.07), 1100), 1.8) * gate(t, 0.01, 0.31, 0.04) * (1 + 0.8 * Math.sin(TAU * (23 + k * 3) * t)); return 0.45 * groan + 0.7 * throat(groan, 760 + 500 * ramp(t, 0, 0.3), 5) + 0.8 * wood(t) + 0.5 * a(1500, 1.2) * env(t - 0.3, 0.002, 0.02) + 0.6 * nail(t - 0.3) + 0.9 * wood(t - 0.3); }), 4, 0.45, 0.3, 2000);
+  },
+  lid(s) {
+    // It gives way all at once, falls back on its hinges, and something that was shut in there breathes out.
+    const crash = thump(s, 190, 52, 0.05, 0.13), wood = s.struck(148, BONE), hinge = s.struck(392, short(IRON, 0.9)), other = s.struck(415, short(IRON, 0.7)), a = air(s), b = air(s);
+    return s.room(s.make(0.95, (t) => drive(0.8 * crash(t) + 2.2 * a(850, 0.6) * decay(t, 0.03), 1.8) + 1.1 * wood(t) + 0.5 * hinge(t - 0.12) + 0.45 * other(t - 0.12) + 0.9 * wood(t - 0.12) + 1.1 * b(900 - 520 * ramp(t, 0.15, 0.8), 2.6) * Math.sin(Math.PI * ramp(t, 0.14, 0.85)) ** 1.4), 5, 0.7, 0.35, 1800);
+  },
+  call(s) {
+    // A siren in a throat of bone, twice, and somewhere under the ground they answer.
+    const p = pair(s), low = s.low(), f1 = s.band(), f2 = s.band(), chain = Array.from({ length: 7 }, (_, i) => [0.05 + i * 0.075 + s.range(0, 0.02), s.struck(s.range(260, 420), BONE)] as const), under = s.saw(), deep = s.low();
+    const cry = (t: number, at: number) => (t < at || t > at + 0.36 ? 0 : 1);
+    return s.room(s.make(1.05, (t) => { const at = t < 0.42 ? 0 : 0.42, on = cry(t, at) * gate(t, at + 0.02, at + 0.33, 0.03), f = 330 + 215 * ramp(t, at, at + 0.14) - 120 * ramp(t, at + 0.2, at + 0.36), v = drive(low(p(f, 1.059), 2400), 2) * on * (1 + 0.6 * Math.sin(TAU * 37 * t)); return 0.55 * f1(v, 880, 4) + 0.4 * f2(v, 1650, 6) + 0.2 * v + chain.reduce((x, [w, c]) => x + 0.4 * c(t - w), 0) + 0.6 * deep(under(49), 260) * gate(t, 0.4, 0.95, 0.12); }), 8, 1, 0.4, 1700);
+  },
   reload(s) {
     const out = s.struck(430, short(IRON, 0.35)), into = s.struck(560, short(IRON, 0.4)), knock = s.struck(240, BONE), click = s.struck(1100, short(IRON, 0.15)), a = air(s);
     return s.room(s.make(0.5, (t) => 0.6 * out(t) + 0.8 * a(900, 2.4) * Math.sin(Math.PI * ramp(t, 0.05, 0.2)) + 0.8 * into(t - 0.24) + knock(t - 0.24) + 0.7 * click(t - 0.32)), 2.2, 0.18, 0.2, 2200);

@@ -7,7 +7,7 @@ export const en: GuideTexts = {
   words: {
     weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', points: 'Points', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', machinesHere: 'Machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
-    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer' },
+    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer', shell: 'Shell', worm: 'Worm', miner: 'Miner' },
   },
   chapters: {
     start: {
@@ -117,6 +117,17 @@ ${p.figure('trojan', 'A green leak and two Trojans next to it: a closed one with
 ${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line at a bit that runs away')}
 <p>All nose. It smells you from far away, keeps its distance and aims at you with a ${p.t.weapon.sniper.toLowerCase()}. The red line gives it away, as it does anyone who carries that weapon. It shoots, steps aside and aims again: keep moving, put something in between or go and get it, because up close it defends itself badly.</p>
 <p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. They leave medium armour behind too. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
+<h2>Shell</h2>
+${p.figure('shell', 'Two shells: a green one hides behind its plates, and the pink back of a blue one is in reach of a bit with a katana')}
+<p>In front it is all armour, green if it is light and blue if it is medium. Behind there is only skin: nothing stops your blows there, and they hurt ${p.percent(p.BUGS.shell.behind.times - 1)} more. It turns slowly, so stay close and walk around it.</p>
+<p>It drops the armour that you see. If you break it, you take it half charged. From behind you take it whole.</p>
+<h2>Worm</h2>
+${p.figure('worm', 'A long pink worm with a round mouth full of teeth, and the two halves of another one')}
+<p>Weak and quick to delete. Then it splits in two and both halves go for you. They do not split again, and between them they drop ${p.tokens(p.BUGS.worm.tokens)}, no more. Leave yourself room behind.</p>
+<h2>Miner</h2>
+${p.figure('miner', 'A round bug with a yellow helmet and a pick, next to a heap of tokens')}
+<p>It never moves. While nobody is within ${p.metres(p.BUGS.miner.digs.alone)} it digs, and the heap next to it grows up to ${p.tokens(p.BUGS.miner.digs.most)}. It is all for whoever deletes it, so look at the heap before you attack. When it sees somebody it stops, so waiting next to one is a waste of time.</p>
+<p>At the first blow it calls for help, and the small bugs within ${p.metres(p.BUGS.miner.calls.reach)} come after you. Look around first, or be quick.</p>
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
@@ -166,6 +177,11 @@ ${p.cards([
 ], 'two')}
 <h3>Without paying</h3>
 <p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
+<h2>Boxes</h2>
+${p.figure('boxes', 'Two purple boxes with golden straps by a house: one is closed, and there is a patch and some bullets next to the open one')}
+<p>There are ${p.n(p.BOXES.count)} on the island, next to houses, in ruins and in farms. Get close to one, press <kbd>F</kbd> and stand still for ${p.BOXES.seconds} seconds. If you walk, shoot or are hit, you have to start again.</p>
+<p>Inside there are consumables, bullets, now and then ${p.t.armor.light.toLowerCase()} and, seldom, a weapon that machines sell. Never tokens. It all falls to the ground, and anyone can take it.</p>
+<p><strong>It makes a noise that gives you away,</strong> even if nobody can see you. Once open, the box goes, and another one turns up somewhere else.</p>
 <h2>The portable shop</h2>
 <p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
 <p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
@@ -240,7 +256,7 @@ ${p.magazines()}
 <h2>Two weapons</h2>
 <p>The basic weapon you start with always stays with you. You can carry one more: bought, picked up or stored from another match. <kbd>X</kbd> changes between them. If you take a new one, you drop the one you had found before.</p>
 <p>What you carry on your back weighs too, though half as much as in your hands. With the knife and a rifle on your back you run slower than with the knife alone.</p>
-<p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers, The Firewall and The Goose.</p>
+<p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers, The Firewall and The Goose. Now and then there is one in ${to('machines', 'a box')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
@@ -290,7 +306,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
-${p.armor({ light: `From the machines, for ${p.cost('light')}. Daemons and Trojans drop it now and then.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it, and so do the blue shells.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
 <p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. If you upload with it on, it goes to ${to('collection', 'your inventory')} with the points it has left.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>

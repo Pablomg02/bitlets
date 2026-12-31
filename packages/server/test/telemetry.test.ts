@@ -110,6 +110,8 @@ test('in a long match what enters the island is what leaves it, and people are t
   let kept = 0, gear = 0, abilities = 0, supplies = 0;
   const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 5, { finish: (p, ending) => { const w = ending === 'uploaded' ? weaponOut(p.bit) : null, a = ending === 'uploaded' ? abilityOut(p.bit) : null; if (w) kept += saleValue(w.id); if (a) { kept += abilitySale(a); abilities++; } if (ending === 'uploaded') { const worn = armorOut(p.bit), rest = suppliesValue(suppliesOut(p.bit)); kept += (worn ? armorSale(worn.id, worn.points) : 0) + rest; supplies += rest; } return { saved: true, balance: 0 }; } }, t), g = room.sim.rng;
   const spawn = () => { const stored = g.chance(0.2), id: WeaponId = stored ? 'shotgun' : g.pick(['pistol', 'knife'] as const); const worth = stored ? saleValue(id) : 0, pack: Supplies = g.chance(0.3) ? { patches: ['frost', 'patch'], ammo: { ...noSupplies().ammo, pistol: 24 } } : noSupplies(); gear += worth + suppliesValue(pack); return { name: 'P', supplies: pack, weapon: { id, skin: 'stock' as const }, gear: worth, tokens: g.pick([0, 100, 250, 500]) }; };
+  // Who has really held each weapon, whatever luck has given them.
+  const hands: Record<string, Set<number>> = {}, sample = t.sample.bind(t); t.sample = (b, zone, who) => { if (who !== null) (hands[b.weapon.id] ??= new Set()).add(who); sample(b, zone, who); };
   // People who play like bots. Each account comes in again and again.
   let turn = 0; const enter = () => { room.join({ readyState: 1, bufferedAmount: 0, send() {}, close() {} } as unknown as NonNullable<Player['ws']>, { account: turn++ % 8 + 1, session: null, address: '', collection: new Set() }, spawn()).bit.brain = newBrain(g, 'normal'); };
   for (let i = 0; i < 12; i++) enter();
@@ -132,7 +134,7 @@ test('in a long match what enters the island is what leaves it, and people are t
   // Everyone deleted by a bit is a person or a bot.
   const kills = all(db, 'SELECT bot, sum(kills) AS kills FROM t_weapon GROUP BY bot'), duels = all(db, 'SELECT bot, sum(kills) AS kills FROM t_duel WHERE victim_bot IN (0, 1) GROUP BY bot'); assert.deepEqual(duels, kills);
   for (const [bot, victim] of [[0, 1], [1, 0], [1, 1]]) assert.ok(all(db, `SELECT 1 FROM t_duel WHERE bot = ${bot} AND victim_bot = ${victim}`).length, `${bot} deletes ${victim}`);
-  assert.deepEqual(new Set(people(db).filter((w) => /^(knife|pistol) /.test(w))), new Set(['knife 8', 'pistol 8']), 'eight accounts, however many times they came in');
+  assert.deepEqual(new Set(people(db).filter((w) => /^(knife|pistol) /.test(w))), new Set([`knife ${hands.knife!.size}`, `pistol ${hands.pistol!.size}`]), 'each account counts once, however many times it came in'); assert.ok(turn > 12 && [hands.knife!, hands.pistol!].every((h) => h.size >= 6 && h.size <= 8), `${hands.knife!.size} and ${hands.pistol!.size} of eight accounts`);
   assert.match(toMarkdown(buildReport(db, 30)), /Still there, in open matches\s*\|\s*\|\s*\|\s*0 \|\s*0% \|/);
 });
 
