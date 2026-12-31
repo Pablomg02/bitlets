@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn } from '@bitlets/shared';
+import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
@@ -9,6 +9,7 @@ import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwo
 import { MAX_PREVIOUS, PreviousRecovery } from './previous-recovery.ts';
 import { SecondStep, isBlank, type Paused } from './second-step.ts';
 import { Sessions, type Browser, type Entry, type Session, type SessionInfo } from './sessions.ts';
+import { Plots, paidFor, readAction, type Kept } from './plots.ts';
 import { Suggestions } from './suggestions.ts';
 import { Tickets } from './tickets.ts';
 import type { Vault } from './vault.ts';
@@ -66,7 +67,7 @@ export interface Profile {
 }
 
 export type Refusal =
-  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | 'not_enough' | 'already_bought' | 'new_price' | Paused;
+  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_request' | PlotRefusal | Paused;
 /** Someone signed in, and what they sent to prove that it is them: `code` only counts when two-step verification is on. */
 export interface Signed extends Browser { session: Session }
 export interface Proof { password?: unknown; code?: unknown }
@@ -89,16 +90,18 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords;
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots;
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
   onBought: (tokens: number) => void = () => {};
+  /** Told about tokens that go into plots, come back from selling there, or are collected from the servers. */
+  onPlot: (flow: 'plot' | 'plot_sale' | 'tip', tokens: number) => void = () => {};
   /** Its owner has deleted it. What the host deletes from another program does not come through here: see `refresh` in rooms.ts. */
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -297,7 +300,7 @@ export class Accounts {
    * account back (see retention.ts).
    */
   removeAccount(id: number) { this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id); this.db.prepare('INSERT OR REPLACE INTO deleted_accounts VALUES (?, ?)').run(id, Math.floor(this.now() / DAY)); this.onDeleted(id); }
-  /** Statistics, totals and collection as in a new account. A match in progress would write its own on top, so it has to end first. */
+  /** Statistics, totals and collection as in a new account. What tokens have bought or built stays. A match in progress would write its own on top, so it has to end first. */
   async clearProgress(who: Signed, proof: Proof, playing: () => boolean): Promise<object | Refusal> {
     const id = who.session.account;
     return this.proven(who, proof, () => {
@@ -336,7 +339,7 @@ export class Accounts {
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -417,6 +420,43 @@ export class Accounts {
   bought(id: number): string[] { return (this.db.prepare('SELECT item FROM bought WHERE account = ? ORDER BY since, item').all(id) as { item: string }[]).map((r) => r.item); }
   /** What it can wear and start with: everything it has unlocked or bought. */
   owned(id: number): Set<string> { return new Set([...this.collection(id), ...this.bought(id)]); }
+
+  /* ---------- The plot ---------- */
+  /** Opens the plot of whoever is signed in, in one transaction with their tokens. `work` gives how the plot is left, or the same one if it has not changed it. */
+  private withPlot(session: Session, work: (kept: Kept, tell: Accounts['onPlot']) => Kept | Refusal): PlotState | Refusal {
+    const id = session.account, told: Parameters<Accounts['onPlot']>[] = [], r = transaction(this.db, () => {
+      if (!this.sessions.isOpen(session)) return 'signed_out';
+      const { back, ...found } = this.plots.open(id); let kept: Kept = found;
+      if (back) { kept = { ...found, spent: this.unspend(id, found.spent, back) }; this.add(id, back); this.plots.save(id, kept); told.push(['plot_sale', back]); }
+      const left = work(kept, (...t) => void told.push(t)); if (typeof left === 'string') return left; if (left !== kept) this.plots.save(id, left);
+      return { plot: left.plot, waiting: left.waiting, now: this.now() };
+    });
+    for (const t of told) this.onPlot(...t);
+    return r;
+  }
+  /** Takes a price away from what counts as spent, but never more than what the plot has put there. Returns what is left of that. */
+  private unspend(id: number, spent: number, price: number) { const less = Math.min(spent, price); this.db.prepare('UPDATE accounts SET spent = spent - ? WHERE id = ?').run(less, id); return spent - less; }
+
+  plot({ session }: Pick<Signed, 'session'>) { return this.withPlot(session, (kept) => kept); }
+  /**
+   * Builds, moves, changes or sells. `cost` is what the page has shown: at any other nothing happens. What goes into the plot counts as spent for the ranking. Selling takes away from there
+   * what was paid, and gives all of it back during the first minutes and half of it later. So going round in circles never gains.
+   */
+  build({ session }: Pick<Signed, 'session'>, asked: unknown, cost: unknown): PlotState | Refusal {
+    const o = readAction(asked);
+    return this.withPlot(session, (kept, tell) => {
+      if (typeof o === 'string') return o;
+      const id = session.account, r = act(kept.plot, o, this.now()); if (typeof r === 'string') return r; if (cost !== r.cost) return 'new_price';
+      if (r.cost > 0) { if (!this.pay(id, r.cost)) return 'not_enough'; tell('plot', r.cost); } else if (r.cost < 0) { this.add(id, -r.cost); tell('plot_sale', -r.cost); }
+      const more = o.a === 'grow' || o.a === 'paint' ? r.cost : paidFor(r.plot) - paidFor(kept.plot); if (more > 0) this.db.prepare('UPDATE accounts SET spent = spent + ? WHERE id = ?').run(more, id);
+      return { ...kept, plot: r.plot, spent: more < 0 ? this.unspend(id, kept.spent, -more) : kept.spent + more };
+    });
+  }
+  /** Takes the tip of the servers to the saved tokens. Only whole ones: the rest of the last one stays. */
+  collect({ session }: Pick<Signed, 'session'>): (PlotState & { got: number }) | Refusal {
+    let got = 0; const r = this.withPlot(session, (kept, tell) => { got = Math.floor(kept.waiting); if (!got) return kept; this.add(session.account, got); tell('tip', got); return { ...kept, waiting: kept.waiting - got }; });
+    return typeof r === 'string' ? r : { ...r, got };
+  }
 
   private discoverBasics(id: number) { for (const w of BASE_WEAPONS) if (canStartWith(w)) this.discover(id, `${w}:stock`); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }
@@ -559,6 +599,6 @@ export class Accounts {
     };
   }
 
-  /** The accounts that have saved the most, except those that have left the ranking. What they spent on looks counts too, so buying something never costs a place. */
+  /** The accounts that have saved the most, except those that have left the ranking. What they spent on looks and what is in their plot count too, so buying something never costs a place. */
   richest(n = 20): { name: string; tokens: number }[] { return (this.db.prepare('SELECT name, tokens + spent AS tokens FROM accounts WHERE in_ranking = 1 AND tokens + spent > 0 ORDER BY tokens + spent DESC, id LIMIT ?').all(n) as { name: string; tokens: number }[]).map((r) => ({ ...r })); }
 }

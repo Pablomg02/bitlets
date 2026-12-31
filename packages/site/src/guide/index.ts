@@ -5,12 +5,12 @@ export const GROUPS = [
   { id: 'begin', chapters: ['start', 'screen', 'account', 'friends'] },
   { id: 'survive', chapters: ['bugs', 'tokens', 'machines', 'upload'] },
   { id: 'fight', chapters: ['weapons', 'abilities', 'fights', 'pacts'] },
-  { id: 'explore', chapters: ['island', 'vehicles', 'collection'] },
+  { id: 'explore', chapters: ['island', 'vehicles', 'collection', 'plot'] },
 ] as const;
 export type GroupId = (typeof GROUPS)[number]['id'];
 export type ChapterId = (typeof GROUPS)[number]['chapters'][number];
 /** Picture at the top of each chapter. */
-export const COVER: Record<ChapterId, string> = { start: 'start', screen: 'screen', account: 'account', friends: 'friends', bugs: 'bugs', tokens: 'tokens', machines: 'machines', upload: 'upload', weapons: 'weapons', abilities: 'abilities', fights: 'fights', pacts: 'pacts', island: '', vehicles: 'vehicles', collection: 'collection' };
+export const COVER: Record<ChapterId, string> = { start: 'start', screen: 'screen', account: 'account', friends: 'friends', bugs: 'bugs', tokens: 'tokens', machines: 'machines', upload: 'upload', weapons: 'weapons', abilities: 'abilities', fights: 'fights', pacts: 'pacts', island: '', vehicles: 'vehicles', collection: 'collection', plot: 'plot' };
 
 export interface Chapter { title: string; /** One or two sentences under the title, also used by search engines. */ lead: string; /** Describes the cover picture. */ alt: string; body(p: Parts, to: (id: ChapterId, text: string) => string): string }
 export interface GuideTexts {

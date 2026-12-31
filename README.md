@@ -11,7 +11,7 @@ managed to keep.
 
 What you keep is above all for your **house**, the data centre of the AI you play for. It starts with an old computer and grows with
 servers and the energy to run them, and what counts is how much they can compute. The tokens also buy looks, which never help in a match.
-The house is about to arrive. Cities with everybody's houses, and weekly leagues where computing capacity scores, come after it.
+Cities with everybody's houses, and weekly leagues where computing capacity scores, come later.
 
 - Plays in the browser. No install and no sign-up needed.
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.

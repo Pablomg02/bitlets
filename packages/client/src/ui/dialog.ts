@@ -2,7 +2,8 @@ import { ARMOR, BOT_CHOICES, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS,
 import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
-import { abilityIcon, armorIcon } from './icons.ts';
+import { abilityIcon, armorIcon, houseIcon } from './icons.ts';
+import type { Ahead } from '../plot/door.ts';
 import type { Offer } from './menu.ts';
 import { packed, picture, prize, reward } from './reward.ts';
 import { bar } from './wardrobe.ts';
@@ -12,13 +13,15 @@ type Ending = Extract<ServerMessage, { t: 'end' }>;
 interface Entry { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void }
 export interface EndingActions {
   studio: Studio; look: Look; isPrivate: boolean; guest: boolean;
-  entry: (() => Entry) | null;
+  entry: (() => Entry) | null; /** What they have saved, or null without an account. */ saved(): number | null; /** Done when the account has been read again: what it brought into this life has left it. */ fresh: Promise<unknown> | null;
   /** The bullets and consumables that could go to the next life, and whether they do. */
   packing(): { all: Supplies; on: boolean }; pack(on: boolean): void;
   /** What else from the inventory could go. */
   offers(): Offer[];
   /** What a guest had uploaded in other lives and still waits for an account. */
   earlier: { tokens: number; minutes: number } | null;
+  /** What comes next in their plot, if they have one. */
+  ahead(): Ahead | null; toPlot(): void;
   again(): void; menu(): void; keep(): void;
 }
 /** What the tokens of an upload take to go up. */
@@ -48,22 +51,24 @@ export class Dialog {
 
   ended(m: Ending, o: EndingActions) {
     const x = t(), s = m.summary, up = m.how === 'uploaded', { claim } = m, found = s.discovered.filter((d) => !m.weapon || m.weapon.sold || d.weapon !== m.weapon.id || d.skin !== m.weapon.skin).map((d) => h('figure', null, picture('gun', (c) => o.studio.gun(c, d.weapon, d.skin, true)), h('figcaption', null, weaponName(d.weapon, d.skin))));
-    const facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
+    const kept = h('b', { class: 'kept-now' }), plot = h('div', { class: 'to-build' }), facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
     const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, partName(id)))).concat((m.won ?? []).map(({ reward: r }) => h('figure', null, prize(o.studio, r), h('figcaption', null, rewardName(r), h('small', null, partsOf(r).kind === 'skin' ? x.inventory.forEver : fill(x.inventory.safeFor, { n: PROTECTED_DAYS }))))));
     const things = h('div', { class: 'taking' }), bring = h('div', { class: 'again' }); let said = '';
     // What goes takes room from the rest, so everything is painted again. Whoever uses the keyboard stays where they were.
     const draw = () => {
+      const saved = o.saved(), ahead = o.ahead(); kept.hidden = saved === null || (up && m.saved && m.balance !== null); kept.textContent = fill(x.savedNow, { n: number(saved ?? 0) }); plot.replaceChildren(...(ahead ? [this.ahead(ahead)] : [])); toPlot.hidden = !ahead?.can;
       const row = [things, bring].find((b) => b.contains(document.activeElement)), at = row ? [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
-      things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) bring.replaceChildren(...this.bringing(o.entry(), o, draw));
+      things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) bring.replaceChildren(...this.bringing(o.entry(), o, draw)); const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up ? x.playAgain : x.again;
       if (row) [...row.querySelectorAll('button')][at]?.focus({ preventScroll: true });
     };
-    draw();
-    const { earlier } = o, again = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.again }, up ? x.playAgain : x.again), menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
-    this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o.studio)), things,
+    const { earlier } = o, toPlot = h('button', { type: 'button', class: 'home', onclick: o.toPlot }, x.plot.toPlot), go = h('button', { type: 'button', onclick: o.again }), again = (main: boolean) => { go.className = main ? 'main' : ''; return go; };
+    draw(); const menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
+    this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o.studio, kept)), up ? h('p', null, kept) : null, things,
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
-      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, m.next ? this.next(m.next, o) : null, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null, bring),
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, plot, m.next ? this.next(m.next, o) : null, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
-      h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut ? null : again(!up || !claim), !up && earlier ? keep(false) : null, menu(!!m.cut && !claim)));
+      h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut ? null : again(!up || !claim), !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, menu(!!m.cut && !claim)));
+    void o.fresh?.then(() => { if (kept.isConnected) draw(); });
   }
 
   /** What got out, and what happens with it now. */
@@ -74,10 +79,10 @@ export class Dialog {
     return [h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens), m.best ? h('p', { class: 'best' }, x.newBest) : null, text ? h('p', null, text) : null];
   }
   /** Who did it, what with and how close it was. */
-  private lost({ by, summary: { lost } }: Ending, studio: Studio): (Node | null)[] {
+  private lost({ by, summary: { lost } }: Ending, studio: Studio, kept: Node): (Node | null)[] {
     const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : x.deletedPlain;
     return [h('h2', null, who), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
-      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : x.lostNothing)];
+      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : x.lostNothing, ' ', kept)];
   }
   /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
   private counting(n: number) {
@@ -95,6 +100,8 @@ export class Dialog {
     return h('div', { class: 'next' }, h('h3', null, x.nextChallenge), timed ? prize(studio, c.reward) : reward(studio, c.id, look), h('div', null, h('b', null, timed ? timedText(TIMED[c.id]) : challengeText(c.id)), h('small', null, timed ? rewardName(c.reward) : partName(c.id)),
       bar(c.value / goal, [timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value), guest ? x.nextGuest : ''].filter(Boolean).join('. '))));
   }
+  /** What they are building towards. */
+  private ahead({ text, have, total, can }: Ahead) { const x = t().plot; return h('div', { class: 'next ahead' }, h('h3', null, x.next), houseIcon(), h('div', null, h('b', null, text), can ? null : h('div', { class: 'meter' }, h('b', { style: `width:${(have / total) * 100}%` })))); }
   /** The tokens for the next life, and the bullets and consumables. */
   private bringing(e: Entry, o: EndingActions, draw: () => void) {
     const x = t(), y = x.inventory, { all, on } = o.packing();

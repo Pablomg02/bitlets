@@ -10,6 +10,7 @@ import { Input, type Action } from './input.ts';
 import { api } from './net/api.ts';
 import { Connection } from './net/connection.ts';
 import { Match } from './net/match.ts';
+import { Door } from './plot/door.ts';
 import { Studio } from './render/studio.ts';
 import type { Focus, GameView } from './render/view.ts';
 import { loadSettings, saveSettings } from './settings.ts';
@@ -42,6 +43,7 @@ function start() {
   levels(); audio.music('menu'); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => audio.unlock());
   /** An empty island, until the bots of the menu can come out. */
   let nobody: Match | null = null;
+  let door: Door | null = null;
   let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000;
 
   const hailed = () => { if (!settings.hailed) { settings.hailed = true; saveSettings(settings); } };
@@ -70,7 +72,20 @@ function start() {
   /** Says that a button can also be aimed, once. */
   let told = false;
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null } });
+  /** Their plot: behind the menu for whoever has one, and a page of its own. */
+  door = new Door({
+    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => void play(menu.session.room), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(),
+    owner: () => { const { weapon, skin } = menu.basic, stored = menu.session.profile?.stored ?? []; return { look: settings.look, weapon, skin, guns: [...stored.map((s) => ({ id: s.weapon, skin: s.skin })), { id: weapon, skin }] }; },
+  });
+  async function home() {
+    // Somebody who has already said that they are going to the island, or to another place, is not to be in two.
+    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } menu.working(true); if (!view) { waiting = () => void home(); if (lost) location.reload(); return; }
+    const error = await door!.enter(); menu.working(false); if (error) menu.say(t().error[error]); else if (door!.inside) menu.hide();
+  }
+  /** The house behind the menu is a way in too. */
+  const homely = (e: MouseEvent) => !match && !menu.busy && !menu.root.hidden && !menu.sheet && !dialog.open && [stage, picture, labels].includes(e.target as HTMLElement) && !!door?.hit(e.clientX - stage.getBoundingClientRect().left, e.clientY - stage.getBoundingClientRect().top);
+  stage.addEventListener('click', (e) => { if (homely(e)) void home(); }); stage.addEventListener('mousemove', (e) => { const over = homely(e); if (stage.classList.contains('knock') !== over) stage.classList.toggle('knock', over); });
   stage.append(thumbs.root, hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   menu.session.friends = /^\/f\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
@@ -116,7 +131,7 @@ function start() {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
       const back = !!match, together = !!match?.friends.length; isPrivate = m.private; menu.taken(isPrivate);
-      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say('', 0); return; } menu.hide(); door?.close(); if (!settings.played) { settings.played = true; saveSettings(settings); } hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
     }
     if (m.t === 's') {
       match?.receive(m, performance.now() / 1000);
@@ -129,10 +144,12 @@ function start() {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
     hud.over(); if (m.how === 'uploaded' && !m.cut && !settings.home) { settings.home = true; saveSettings(settings); }
     hud.close(); input.release(); thumbs.release(); const earlier = menu.waiting(), { profile } = menu.session; menu.received(m);
+    // What was brought in went with it. Bringing as much again is for them to say, not for the button to do.
+    if (m.how === 'deleted' && settings.entry) menu.setEntry(0); const fresh = profile ? api.me().then((r) => { if (r.ok && r.value && menu.session.profile) menu.refresh(r.value); }) : null;
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(),
-      isPrivate, guest: !profile, earlier, keep: () => { toMenu(); menu.keep(); },
+      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
     if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }
@@ -153,6 +170,7 @@ function start() {
     if (!view) return;
     requestAnimationFrame(frame);
     const now = ms / 1000, dt = Math.min(0.1, Math.max(0.001, now - last)), step = 1 / TICK_RATE; last = now;
+    if (!match && door?.draw(now, dt)) { if (!door.inside) menu.animate(now); return; }
     if (!match && view.ready) attract ??= new Attract(settings.look);
     const m = match ?? attract?.match ?? (nobody ??= new Match(-1, false)); let focus: Focus | null = null;
     if (match) {

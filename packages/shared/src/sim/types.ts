@@ -181,12 +181,12 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
 
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
 /**
- * Where tokens come from (the first line) and where they go. Between them they explain every token on the island. The last two never touch it: what accounts spend on
- * looks, and what the weapons that come from an inventory would sell for.
+ * Where tokens come from (the first line) and where they go. Between them they explain every token on the island. The last line never touches it: what accounts spend on
+ * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, and the tip of the servers.
  */
 export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
   | 'machine' | 'vanished' | 'removed' | 'upload'
-  | 'looks' | 'gear';
+  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {

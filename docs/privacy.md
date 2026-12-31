@@ -59,12 +59,13 @@ Whoever can read the file sees everything in it. What other people see is in [th
 
 | Table | What it has | Until |
 |---|---|---|
-| `accounts` | `id`, `name`, `name_key` (the same name as it looks, so that nobody takes one that passes for it), `created`, `used` (last use), `renamed` (last change of name), `look` and `tokens`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `spent` is how many tokens it has spent on looks, which the ranking counts. `in_ranking`, whether the ranking shows them. `name_removed`, when the host took the name away, until they have read about it | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
+| `accounts` | `id`, `name`, `name_key` (the same name as it looks, so that nobody takes one that passes for it), `created`, `used` (last use), `renamed` (last change of name), `look` and `tokens`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `spent` is how many tokens it has spent on looks and has put into its plot, which the ranking counts. `in_ranking`, whether the ranking shows them. `name_removed`, when the host took the name away, until they have read about it | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
 | `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, `kept` (whether they asked to stay signed in), and `browser` and `system`, one word each. Never an address | Signing out or closing it. By itself it ends a day after its last use, or 60 days after signing in if they asked to stay. The row goes within two days more |
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
 | `collection` | Each `item` ever held or unlocked in a challenge, and `since` when | Starting over, except what was unlocked, or with the account |
 | `bought` | Each look bought with tokens: `item`, `since` when and the `price` paid | With the account. Starting over keeps it |
+| `plots` | The plot of whoever has opened theirs: `house`, `things` (what there is, where and what was paid for it and when it was bought, which goes with the first change after the ten minutes in which all of it comes back), `next` (a number to tell things apart), `waiting` and `at` (the tip of its servers that there was to collect, and when that was worked out), `spent` (the tokens in what is there), `paint` (the colours of the house, and which ones were bought) and `since` when. Nobody else sees it | With the account. Starting over keeps it |
 | `challenges` | For each weekly or monthly challenge they have begun: `id`, `ends`, `value` (how far they are) and `won` (what it gave) | The week or the month ends, starting over unless it was won, or with the account |
 | `stored` | What they keep between matches, bullets, consumables and armour included: `id`, `kind`, `item`, `skin`, `amount` (how many, or the points left of a piece of armour), `since` when, and `until` when it is protected | Selling it, taking it into a match, or with the account |
 | `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
@@ -99,7 +100,7 @@ Do not cross them. They are deleted after `TELEMETRY_DAYS`.
 
 ### What is public
 
-- **The ranking**, `/api/leaderboard`: name and tokens, those spent on looks included, of the 20 accounts with most, except those that have left it. No account is needed to see it.
+- **The ranking**, `/api/leaderboard`: name and tokens, those spent on looks and on the plot included, of the 20 accounts with most, except those that have left it. No account is needed to see it.
 - **In a match**, for those who play it: name, look, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
   place on the map of the first five. For the [friends](design.md#friends) somebody plays with, where they are, however far. The final screen says who deleted you, what they had in their hands and how much health they had left.
 - **How many people play**, in `/api/config` and `/healthz`.

@@ -1,0 +1,94 @@
+/**
+ * What the rest of the page knows about the plot: when it is behind the menu, when somebody is in it and when it has to go. Nothing of it stays while a match goes on. This part is small and is always
+ * here; the picture and what one builds with come later, with `index.ts`.
+ */
+import type { Audio } from '../audio/index.ts';
+import { fill, number, t } from '../i18n/index.ts';
+import { api, type ApiError, type Profile } from '../net/api.ts';
+import type { GameView } from '../render/view.ts';
+import type { Frame } from './camera.ts';
+import { LIGHT, MOMENTS, hourOf, lightAt, momentOf, type Moment } from './clock.ts';
+import { goalOf, type Plan } from './goals.ts';
+import { PlotStore } from './store.ts';
+import { trial } from './trial.ts';
+import type { PlotPage } from './page.ts';
+import type { Owner, PlotWorld } from './world.ts';
+
+type Lib = typeof import('./index.ts');
+export interface House {
+  stage: HTMLElement; audio: Audio; view(): GameView | null; profile(): Profile | null; take(p: Profile): void; owner(): Omit<Owner, 'tokens'>;
+  /** The menu has to be written again, because there is something new to say. */
+  news(): void; /** Goes back to the menu, with what has gone wrong if anything has. */ menu(error?: string): void; signUp(): void; play(): void; /** What they have marked as their goal. */ plan(): Plan | null; setPlan(p: Plan | null): void; /** Asks the server again how the account is. */ refresh(): void;
+}
+/** What comes next in their plot: how much they have of what it takes. `can` when it is enough. */
+export interface Ahead { text: string; have: number; total: number; can: boolean }
+/** Milliseconds of each frame that go into building it, behind the menu and when somebody is waiting for it. */
+const BUILDING = 4, HURRY = 12;
+/** Seconds that the island takes to leave its place to the plot. */
+const FADE = 0.3;
+
+export class Door {
+  private house: House; private mine: PlotStore; private pretend: PlotStore | null = null; private last: Profile | null = null; private lib: Lib | null = null; private fetching: Promise<Lib> | null = null;
+  private world: PlotWorld | null = null; private of: PlotStore | null = null; private page: PlotPage | null = null; private behind = false; private fading = 0; private worn = ''; private opening = 0; /** The light that they have chosen, until the page is closed. */ private light: Moment | null = null;
+  constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, collect: api.collect }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => { const other = p.created !== this.last?.created; if (!other) this.last = p; house.take(p); if (other) this.account(p); } }); this.mine.onChange = (e) => this.changed(this.mine, e); }
+  /** Whether somebody is in it. */
+  get inside() { return !!this.page; }
+
+  /** The account may be another one, or have something new. */
+  account(p: Profile | null) {
+    if (p?.created !== this.last?.created) { this.mine.forget(); if (this.of === this.mine) { const was = this.inside; this.close(); if (was) this.house.menu(p ? t().plot.otherAccount : t().error.signed_out); } }
+    if (p && p !== this.last) { this.last = p; void this.mine.load(); } else this.last = p; this.dress();
+  }
+  private get owner(): Owner { return { ...this.house.owner(), tokens: this.of?.tokens ?? 0 }; }
+  /** Its owner may look different, or have other things to show. */
+  private dress() { const { world, of } = this; if (!world || !of?.plot) return; const o = this.owner, worn = JSON.stringify(o); if (worn === this.worn) return; this.worn = worn; world.update(of.plot, o); }
+  private changed(s: PlotStore, error: ApiError | null) { if (s === this.of && s.plot) { this.world?.update(s.plot); this.dress(); this.page?.changed(error); } if (error && s === this.mine) this.house.refresh(); if (!this.inside) this.house.news(); }
+
+  /** What comes next, or null if there is nothing or it is not known yet. */
+  ahead(): Ahead | null {
+    const x = t().plot, { plot, tokens } = this.mine, g = this.house.profile() && plot ? goalOf(plot, tokens, this.house.plan(), this.mine.time) : null; if (!g) return null; const name = g.what === 'house' ? x.nextHouse : x.what[g.what], can = g.price <= tokens;
+    return { text: can && g.why === 'space' ? fill(x.space, { name: g.what in x.one ? x.one[g.what as keyof typeof x.one] : name }) : can ? fill(x.canHave, { name }) : fill(x.saving, { name, n: number(tokens), total: number(g.price) }), have: tokens, total: g.price, can };
+  }
+  /** What the button of the menu says: what comes next, unless there is another goal, and the tokens that wait there. */
+  line(other: boolean): { text: string; ready: number; ahead: Ahead | null } { const x = t().plot, { ready } = this.mine, ahead = other ? null : this.ahead(); return { text: !this.house.profile() ? x.lookIn : ahead ? ahead.text : ready ? fill(x.waits, { n: number(ready) }) : x.enter, ready: this.house.profile() ? ready : 0, ahead }; }
+  /** Whether a dot of the window is on something of the plot that is behind the menu. */
+  hit(x: number, y: number) { return this.behind && !this.page && !!this.world?.under(x, y); }
+  private get moment(): Moment { return this.light ?? momentOf(lightAt(hourOf(new Date()))); }
+
+  private fetch() { return (this.fetching ??= import('./index.ts').then((l) => (this.lib = l)).catch((e: unknown) => { this.fetching = null; throw e; })); }
+  /** Goes in. Without an account there is one to try. */
+  async enter(): Promise<ApiError | null> {
+    const turn = ++this.opening, guest = !this.house.profile(); if (guest && !this.pretend) { const { keeper, purse } = trial(), s = (this.pretend = new PlotStore(keeper, purse)); s.onChange = (e) => this.changed(s, e); } const store = guest ? this.pretend! : this.mine;
+    try { await this.fetch(); } catch (e) { console.error(e); return 'offline'; } if (!store.plot) { const e = await store.load(); if (e) return e; } if (turn !== this.opening || this.inside || !store.plot || !this.house.view()) return null;
+    this.show(store); while (this.world && !this.world.prepare(HURRY)) await new Promise(requestAnimationFrame); if (turn !== this.opening || !this.world) return null; const { world } = this, view = this.house.view()!; this.house.stage.classList.add('at-home'); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing');
+    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), moment: () => this.moment, turnSky: () => { this.light = MOMENTS[(MOMENTS.indexOf(this.moment) + 1) % MOMENTS.length]!; world.sky = LIGHT[this.light]; }, photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
+  }
+  private show(store: PlotStore) { if (this.world && this.of === store) return; this.drop(); this.of = store; const o = this.owner; this.worn = JSON.stringify(o); this.world = new this.lib!.PlotWorld(store.plot!, o, this.frame(), this.house.view()!.shadows); this.world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.world.sky = this.light && LIGHT[this.light]; }
+  private leave() {
+    this.page?.end(); this.page = null; if (this.of !== this.mine) this.drop(); else this.behind = !!this.world; this.house.menu();
+    // The menu has to be there to know what it leaves free.
+    if (this.behind && this.world) { this.world.room = this.frame(); this.world.look(this.lib!.arrival(this.of!.plot!.house, this.world.room)); }
+  }
+  private drop() { this.world?.dispose(); this.world = null; this.of = null; this.behind = false; this.house.stage.classList.remove('at-home'); }
+  /** A match starts: everything goes. */
+  close() { this.opening++; this.page?.end(); this.page = null; this.drop(); this.fading = 0; this.house.stage.classList.remove('changing'); }
+
+  /** What the menu leaves free: next to it or, on a phone that stands, above it. */
+  private frame(): Frame {
+    const { stage } = this.house, { clientWidth: width, clientHeight: height } = stage, of = (q: string) => stage.querySelector(q)?.getBoundingClientRect(), menu = of('.menu .start'), nav = of('.menu nav'), top = nav?.height ? nav.bottom : 40; if (!menu?.width) return { width, height, x: 0, y: top, w: width, h: height - top - 20 };
+    return menu.right < width * 0.7 ? { width, height, x: menu.right, y: top, w: width - menu.right - 10, h: height - top - 16 } : { width, height, x: 0, y: top, w: width, h: Math.max(90, menu.top - top) };
+  }
+  /** Draws a frame of it. False when it is the turn of the island. */
+  draw(now: number, dt: number): boolean {
+    const view = this.house.view(); if (!view) return false; if (this.page) { view.build(); this.page.animate(dt); this.world!.draw(view.renderer, now, dt); return true; }
+    if (!this.behind) {
+      // The island goes first: it has to be ready for the match, and the page is quicker that way.
+      if (!this.mine.plot || !this.house.profile() || !view.ready || !view.map) return false; if (!this.lib) { void this.fetch().catch(() => {}); return false; }
+      this.show(this.mine); if (!this.world!.prepare(BUILDING)) return false;
+      if (this.fading === 0 && this.seen) { this.fading = now; this.house.stage.classList.add('changing'); } if (this.seen && now - this.fading < FADE) return false; this.behind = true; this.fading = 0; this.house.stage.classList.remove('changing'); this.house.stage.classList.add('at-home');
+    }
+    const { clientWidth: w, clientHeight: height } = this.house.stage, f = this.world!.frame; if (f.width !== w || f.height !== height) { this.world!.frame = this.world!.room = this.frame(); this.world!.look(this.lib!.arrival(this.of!.plot!.house, this.world!.room), true); } this.seen = false; this.world!.draw(view.renderer, now, dt); return true;
+  }
+  /** Whether the island is what they have been looking at. After a match, one goes straight home. */
+  private seen = true;
+}

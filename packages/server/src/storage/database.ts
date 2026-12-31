@@ -113,6 +113,14 @@ const MIGRATIONS = [
    ALTER TABLE reserved_names ADD COLUMN name_key TEXT NOT NULL DEFAULT '';
    CREATE INDEX accounts_by_name_key ON accounts (name_key);
    CREATE INDEX reserved_names_by_key ON reserved_names (name_key);`,
+  // The plot of each account that has opened its own (see plots.ts): the house, what there is as JSON, and the next number for a thing. `waiting` is the tip that there was to collect at
+  // the time `at`, with its fraction, and `spent` what has gone into what is there. Nothing here depends on the number of this version, so it can move after others.
+  `CREATE TABLE plots (
+     account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, house INTEGER NOT NULL, things TEXT NOT NULL, next INTEGER NOT NULL,
+     waiting REAL NOT NULL CHECK (waiting >= 0), at INTEGER NOT NULL, spent INTEGER NOT NULL CHECK (spent >= 0), since INTEGER NOT NULL
+   ) STRICT;`,
+  // The colours of the house and which ones were bought, as JSON.
+  `ALTER TABLE plots ADD COLUMN paint TEXT NOT NULL DEFAULT '{}';`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
