@@ -47,7 +47,8 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
   bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt;
   if (bug.wait <= 0) { const late = -bug.wait; bug.wait = rng.range(0.25, 0.45); decide(sim, bug); dig(sim, bug, bug.wait + late); }
 
-  const t = bug.target, fight = bug.gun && (spec.blow ? updateBig : updateArmed)(sim, bug, dt);
+  // The ones with a weapon never bite, not even whoever has just gone out of their sight.
+  const fight = bug.gun && (spec.blow ? updateBig : updateArmed)(sim, bug, dt), t = bug.gun ? null : bug.target;
   let speed = 0, dir = bug.a;
   if (fight) ({ dir, speed } = fight);
   else if (bug.windup > 0) {

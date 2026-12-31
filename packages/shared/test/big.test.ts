@@ -154,3 +154,10 @@ test('how long the ground is red gets to whoever plays', () => {
   const { sim, me } = meet('overflow', 400); for (const left of [0.28, 0.65, 0.9, 1.2]) sim.emit(me.x, me.y, { k: 'warn', x: 10, y: 20, r: 117, c: '#ff6a5a', left });
   assert.deepEqual(new SnapshotReader().read(new SnapshotWriter().write(new Lens(sim).snapshot(me, me, 1, 0, new Set(), false))).fx.flatMap((e) => (e.k === 'warn' ? [e.left] : [])), [0.28, 0.65, 0.9, 1.2]);
 });
+
+test('whoever goes out of its sight right next to it is not struck without a warning', () => {
+  for (const type of BIG) for (let seed = 1; seed <= 12; seed++) for (const how of ['cloak', 'gone'] as const) {
+    const { sim, bug, me, put } = meet(type, 65, seed, 300), other = put(80, 20, 300); other.cloak = 99; let red = 0; run(sim, 1 + seed * 0.21, () => { me.hp = other.hp = MAX_HP; for (const { e } of sim.fx) if (e.k === 'warn') red = sim.time + e.left; sim.fx = []; });
+    if (how === 'cloak') me.cloak = 9; else me.gone = true; bug.wait = 9; run(sim, 3, () => { for (const { e } of sim.fx) { if (e.k === 'warn') red = sim.time + e.left; if (e.k === 'ring' && e.wide && e.r > 100) assert.ok(Math.abs(sim.time - red) < 0.05, `${type} ${seed} ${how}`); } sim.fx = []; me.respawn = 9; });
+  }
+});
