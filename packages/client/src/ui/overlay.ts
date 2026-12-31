@@ -2,6 +2,7 @@ import { ARMOR, BUGS, MAX_HP, clamp, type BotLevel, type UseHint } from '@bitlet
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
+import type { Guide } from '../touch/thumbs.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif', TEXT = '"Figtree Variable", system-ui, sans-serif';
 type Shape = readonly (readonly [number, number])[];
@@ -28,8 +29,9 @@ export class Overlay {
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; this.edge.className = 'danger'; this.edge.hidden = true; canvas.before(this.edge); }
   resize(w: number, h: number) { const r = Math.min(2, devicePixelRatio || 1); this.w = w; this.h = h; this.canvas.width = w * r; this.canvas.height = h * r; this.c.setTransform(r, 0, 0, r, 0, 0); }
 
-  draw(match: Match, view: GameView, o: { names: boolean; hint: { text: string; use: UseHint } | null; /** Nothing may move that does not have to. */ still: boolean }) {
+  draw(match: Match, view: GameView, o: { names: boolean; hint: { text: string; use: UseHint } | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
     const { c, w, h } = this, { scene, id } = match; c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const me = scene.bits.find((b) => b.id === id); if (o.guide && me) this.guide(me, o.guide, view);
     if (o.names) {
       for (const b of scene.bits) {
         const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0));
@@ -51,12 +53,20 @@ export class Overlay {
     }
     for (const n of match.numbers) this.damage(n, view);
     this.warn(match.me?.hp ?? MAX_HP, o.still);
-    const me = scene.bits.find((b) => b.id === id);
-    if (o.hint && me) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
+    if (o.hint && me && !(o.button && o.hint.use.k === 'dismount')) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); if (o.button) this.poly([[-11, -13], [11, -14], [1, 8]], x, y, 1, INK), this.poly([[-6.5, -10], [6.5, -10.5], [0.5, 3]], x, y, 1, '#ffcf4a'); else this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
     if (match.opening > 0 && me) { const [x, y] = view.project(me.x, me.y, 104); this.bar(x, y, 64, match.opening, '#ffcf4a'); }
     // The same for what is on its way, smaller.
     if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
+  }
+  /** Thumbs have no cursor: a strip on the ground shows where they aim, as far as it reaches. For what lands somewhere, the circle that it takes. */
+  private guide(me: { x: number; y: number }, { a, length, radius, skill }: Guide, view: GameView) {
+    const { c } = this, ca = Math.cos(a), sa = Math.sin(a), path = (points: readonly (readonly [number, number])[]) => { c.beginPath(); points.forEach(([along, side], i) => { const [x, y] = view.project(me.x + ca * along - sa * side, me.y + sa * along + ca * side, 4); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); };
+    const from = 40, far = Math.max(from + 24, length - radius), tip = skill && !radius ? 34 : 0;
+    path(tip ? [[from, -8], [far - tip, -8], [far - tip, -22], [far, 0], [far - tip, 22], [far - tip, 8], [from, 8]] : [[from, -3], [far, -7], [far, 7], [from, 3]]);
+    c.lineWidth = 2.5; c.strokeStyle = INK; c.fillStyle = '#fff8ec'; c.globalAlpha = skill ? 0.8 : 0.34; c.fill(); if (skill) c.stroke();
+    if (radius) { path(Array.from({ length: 24 }, (_, i) => [length + Math.cos((i / 24) * Math.PI * 2) * radius, Math.sin((i / 24) * Math.PI * 2) * radius] as const)); c.globalAlpha = 0.3; c.fill(); c.globalAlpha = 0.8; c.stroke(); }
+    c.globalAlpha = 1;
   }
   /** The browser draws it by itself once, and then only how strong it is changes. It beats slowly unless it has to be still. */
   private warn(hp: number, still: boolean) {

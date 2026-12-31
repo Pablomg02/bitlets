@@ -1,0 +1,53 @@
+/* What changes when it is played with the fingers. `.fingers` comes and goes with whatever is being used, see hands.ts. */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.touch { display: none; } .fingers .touch { display: block; } .fingers .item > b { display: none; } .fingers .item { grid-template-columns: 1fr auto; }
+
+.thumbs { position: absolute; inset: 0; pointer-events: none; }
+/* The rest of the controls are placed around the middle of the right stick. */
+.fingers {
+  --l: max(12px, env(safe-area-inset-left)); --r: max(12px, env(safe-area-inset-right)); --t: max(10px, env(safe-area-inset-top)); --b: max(12px, env(safe-area-inset-bottom));
+  --cx: calc(var(--r) + 70px); --cy: calc(var(--b) + 72px); --v: calc(var(--l) + 140px);
+}
+@media (orientation: portrait) { .fingers { --cy: calc(var(--b) + 144px); --v: calc(50% - 114px); } }
+
+/* Two pieces of cut paper. They hide little, and less while nobody touches them. */
+.stick { position: absolute; bottom: var(--cy); } .stick.held { bottom: auto; }
+.stick.walk { left: calc(var(--l) + 70px); } .stick.aim { right: var(--cx); } .stick.held.aim { right: auto; }
+.stick :is(b, i) { position: absolute; left: 0; top: 0; } .stick b { width: 112px; height: 112px; margin: -56px; background: rgb(43 35 80 / 0.22); clip-path: polygon(30% 2%, 72% 0, 98% 29%, 100% 70%, 71% 99%, 29% 100%, 1% 71%, 0 30%); }
+.stick i { opacity: 0.6; width: 48px; height: 48px; margin: -24px; background: linear-gradient(112deg, var(--cream) 0 58%, var(--cream-shade) 58.5%); clip-path: polygon(30% 3%, 72% 0, 98% 29%, 100% 70%, 71% 98%, 29% 100%, 1% 71%, 0 30%); }
+.stick.held i { opacity: 0.95; } .stick.shooting i { background: linear-gradient(112deg, #ff7a5f 0 58%, var(--red) 58.5%); }
+.stick span { position: absolute; left: 0; bottom: -52px; transform: translate(-50%, 0); width: max-content; max-width: 120px; text-align: center; color: #fff; font: 400 15px/1.05 var(--title); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; } .stick.known span { display: none; }
+
+/* Everything of the match has its own place. No letters: there are no keys. */
+.fingers .score { left: var(--l); top: var(--t); font-size: 36px; } .fingers .score .coin { width: 38px; height: 38px; }
+.fingers .side { right: var(--r); top: var(--t); width: 116px; }
+.fingers .bar { display: contents; } .fingers .hud .slot b { display: none; } .fingers .slot .what { margin-top: 0; }
+.fingers .hud .bar > * { position: absolute; }
+.fingers .vitals { left: var(--v); bottom: var(--b); width: 128px; min-width: 0; } .fingers .slot.rounds { left: calc(var(--v) + 135px); bottom: var(--b); width: 94px; height: 52px; }
+.fingers .exits { left: var(--l); right: auto; top: calc(var(--t) + 46px); bottom: auto; grid-template-columns: repeat(3, 50px); } .fingers .exit { width: 50px; height: 50px; } .fingers .slot.exit .icon { margin-top: 1px; }
+
+.fingers .bar > .slot:not(.rounds) { --w: 56px; right: calc(var(--cx) - var(--x) - var(--w) / 2); bottom: calc(var(--cy) + var(--y) - var(--w) / 2); width: var(--w); height: var(--w); padding: 3px; font-size: 11.5px; line-height: 1.05; }
+.fingers .slot.first { --x: -97px; --y: 4px; } .fingers .slot.second { --x: -64px; --y: 76px; } .fingers .bar > .slot.back { --x: 16px; --y: 98px; }
+.fingers .bar > .slot.small { --w: 46px; } .fingers .slot.small.p0 { --x: -150px; --y: 40px; } .fingers .slot.small.p1 { --x: -118px; --y: 112px; } .fingers .slot.small.p2 { --x: -44px; --y: 146px; }
+.fingers .slot.small.empty { display: none; } .fingers .slot.small svg { margin: auto; } .fingers .slot.small .what { display: none; }
+.slot.aiming { background: #ffe48a; }
+
+.fingers .use { position: absolute; z-index: 1; right: calc(var(--cx) + 132px); bottom: var(--b); display: flex; align-items: center; gap: 8px; max-width: calc(100% - var(--cx) - var(--v) - 236px); min-height: 52px; padding: 5px 10px 6px 12px; background: #ffe48a; font: 400 17px/1.05 var(--title); clip-path: polygon(3% 0, 100% 6%, 97% 100%, 0 95%); } .fingers .use[hidden] { display: none; }
+.fingers .use .icon { flex: none; width: 30px; height: 26px; }
+/* Between the bit and the thumbs: whoever comes from above has to be in sight. */
+.fingers .toast { left: 45%; bottom: calc(var(--b) + 84px); max-width: min(46%, 400px); font-size: 18px; }
+@media (orientation: portrait) { .fingers .use { right: auto; left: var(--l); bottom: calc(var(--cy) + 84px); max-width: calc(100% - var(--cx) - var(--l) - 145px); } .fingers .toast { left: 50%; bottom: calc(var(--cy) + 182px); max-width: 84%; } .fingers .zone { top: calc(var(--t) + 118px); } }
+/* Small phones. */
+@media (orientation: landscape) and (max-width: 830px) { .fingers { --v: calc(var(--l) + 126px); } .fingers .use { right: calc(var(--cx) + 184px); bottom: calc(var(--b) + 62px); max-width: 220px; font-size: 16px; } .fingers .toast { bottom: calc(var(--b) + 120px); } }
+@media (orientation: landscape) and (max-height: 370px) { .fingers .side { width: 96px; } .fingers .side .ranking { display: none; } .fingers .start .face { gap: 9px; padding-top: 14px; } }
+@media (orientation: portrait) and (max-width: 350px) { .fingers .shop .tabs button { padding: 5px 8px; } .fingers .use { bottom: calc(var(--cy) + 178px); max-width: 200px; } .fingers .slot.small.p0 { --x: -118px; --y: 112px; } .fingers .slot.small.p1 { --x: -44px; --y: 146px; } .fingers .slot.small.p2 { --x: 14px; --y: 156px; } }
+
+/* The shop takes the place of what cannot be used meanwhile, and what the game says goes between it and the bar. */
+.fingers .shop .close { position: absolute; z-index: 1; right: 10px; top: 10px; width: 46px; min-height: 46px; padding: 0; background: none; font-size: 20px; } .fingers .shop .face { padding-top: 14px; }
+.fingers:has(.shop:not([hidden])) :is(.stick.aim, .bar > .slot:not(.rounds), .use) { display: none; } .fingers:has(.shop:not([hidden])) .toast { left: 50%; bottom: calc(var(--b) + 58px); max-width: 94%; }
+@media (orientation: portrait) { .fingers:has(.shop:not([hidden])) .stick { display: none; } .fingers .shop { right: var(--r); left: var(--l); width: auto; bottom: calc(var(--b) + 108px); } .fingers .shop .face { max-height: calc(100dvh - var(--b) - var(--t) - 112px); } }
+
+/* Nothing smaller than a finger, in the menu either. */
+.fingers :is(button, .links a, .menu nav a) { min-height: 44px; } .fingers .links a { display: inline-flex; align-items: center; } .fingers .minimap { min-height: 0; } .fingers :is(.sheet, .atlas) .close { width: 44px; } .fingers .help { display: none; }
+.fingers .choice.colors { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } .fingers .choice button { min-width: 44px; }
+.fingers .option { gap: 10px; } .fingers .option .choice { width: min(310px, 72%); }

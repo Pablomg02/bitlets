@@ -3,12 +3,13 @@ import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } f
 import type { Match } from '../net/match.ts';
 import type { GameView } from '../render/view.ts';
 import { ARMOR_BLUE, HEALTH } from '../render/palette.ts';
+import type { Skill } from '../touch/thumbs.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
-import { abilityIcon, armorIcon, bolt, heart, menuIcon, shopIcon, uploadIcon } from './icons.ts';
+import { abilityIcon, armorIcon, bolt, heart, menuIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -46,12 +47,12 @@ export class Hud {
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('span', null); private health = h('b', { style: `background:${HEALTH.ours}` }); private plates = h('b', { style: `background:${ARMOR_BLUE}` }); private armour = h('div', { class: 'meter' }, this.plates); private charge = h('b', { style: 'background:var(--gold)' });
   private wearing = h('div', { class: 'gauge thin', hidden: true }, armorIcon('medium'), this.armour); private ride = h('span', null); private battery = h('div', { class: 'gauge thin', hidden: true }, bolt(), h('div', { class: 'meter' }, this.charge));
-  private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: 'slot', type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
+  private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: `slot ${i ? 'second' : 'first'}`, type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
   private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null);
   private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
   /** Like the map, they do not take the keyboard: the space bar would use the next one. */
-  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onmousedown: (e) => e.preventDefault(), onclick: () => this.act.patch(i) }));
+  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: `slot small p${i}`, type: 'button', onmousedown: (e) => e.preventDefault(), onclick: () => this.act.patch(i) }));
   private shopButton = this.exit(() => this.act.shop()); private uploadButton = this.exit(() => this.act.upload()); private menuButton = this.exit(() => this.act.menu()); private useButton = h('button', { type: 'button', class: 'use touch', onclick: () => this.act.use() });
   private exits = h('div', { class: 'exits' }, this.useButton, this.shopButton, this.uploadButton, this.menuButton);
   /** It takes no focus, or the space bar would buy again instead of shooting. */
@@ -59,8 +60,6 @@ export class Hud {
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private inZone = 0; private zoneFor = 0; private named = new Set<ZoneId>(); private toastFor = 0; /** What the words on screen are about, when they may have to go before their time. */ private about: 'patch' | 'upload' | null = null; private lesson = 0; private keys = new Map<HTMLElement, string>();
   /** Seconds since it last shot or was hurt, what it had left to be hurt then, and whether somebody who is not on its team is close. */
   private calm = CALM; private lastBody = 0; private company = false;
-  /** Whether it is played with a finger. */
-  private touch = matchMedia('(pointer: coarse)');
   /** Where the corners are, and seconds until they are measured again. */
   private corners: { e: HTMLElement; at: DOMRect }[] = []; private measureIn = 0;
   /** The life has ended: there is nothing else to say about it. */
@@ -101,11 +100,12 @@ export class Hud {
   /** Repaints an element only when what it shows has changed. */
   private when(e: HTMLElement, key: string, paint: () => void) { if (this.keys.get(e) !== key) { this.keys.set(e, key); paint(); } }
 
+  /** What the `use` key would do. */
   hint(match: Match): { text: string; use: UseHint } | null {
     const use = match.me?.use; if (!use || this.shop !== null) return null; const x = t();
     switch (use.k) {
-      // Only once it has stopped: while riding it would cover the road.
-      case 'dismount': return match.me && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
+      // Only once it has stopped: while riding it would cover the road. A finger has no key to press, and its button is always in the same place.
+      case 'dismount': return match.me && !this.act.fingers() && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'machine': return { text: x.machine, use };
       case 'open': return { text: x.openBox, use };
@@ -154,10 +154,10 @@ export class Hud {
   /** What is in a corner lets see whoever is behind it. In a fight, or with somebody close, a click there is a shot. A finger has no other way to open the map, so it only waits for the end of the fight. */
   private uncover(match: Match, view: GameView, dt: number) {
     if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); }
-    const { bits, bugs } = match.scene, points = [...bits, ...bugs].map((b) => ({ at: view.project(b.x, b.y, 35), rival: !('me' in b) || (!b.me && !b.ally) }));
+    const fingers = this.act.fingers(), { bits, bugs } = match.scene, points = [...bits, ...bugs].map((b) => ({ at: view.project(b.x, b.y, 35), rival: !('me' in b) || (!b.me && !b.ally) }));
     for (const { e, at } of this.corners) {
       const behind = points.filter(({ at: [x, y] }) => x > at.left - 25 && x < at.right + 25 && y > at.top - 25 && y < at.bottom + TAG), rival = behind.some((p) => p.rival);
-      e.classList.toggle('clear', behind.length > 0); e.classList.toggle('through', e === this.side ? this.fighting || (!this.touch.matches && (this.company || rival)) : this.fighting && rival && !this.touch.matches);
+      e.classList.toggle('clear', behind.length > 0); e.classList.toggle('through', e === this.side ? this.fighting || (!fingers && (this.company || rival)) : this.fighting && rival && !fingers);
     }
   }
   /** What uploading is for, once in the life of a player: with something to lose, and when nobody is about to take it. */
@@ -169,7 +169,7 @@ export class Hud {
       if (this.lesson <= 0 || (cut && this.lesson < LESSON - READ)) this.act.taught();
       if (cut || this.lesson <= 0 || me.upload) { this.lesson = 0; if (this.about === 'upload') this.say('', 0); }
     } else if (me.tokens >= WORTH_KEEPING && !this.fighting && !this.company && !this.busy && this.toastFor <= 0 && this.act.untaught()) {
-      this.lesson = LESSON; this.say(this.touch.matches ? t().uploadWhyTouch : t().uploadWhy, LESSON, 'upload');
+      this.lesson = LESSON; this.say(this.act.fingers() ? t().uploadWhyTouch : t().uploadWhy, LESSON, 'upload');
     }
     this.uploadButton.classList.toggle('nudge', this.lesson > 0);
   }
@@ -181,7 +181,7 @@ export class Hud {
   }
   /** Says what each one is for when it is new, and that this is the moment to use one the first time that it is. */
   private consumables(me: Self, dt: number) {
-    const x = t(), touch = () => this.touch.matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
+    const x = t(), touch = () => this.act.fingers(), { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
     const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
     // In the shop it has just been read, and there it would cover the list.
     if (fresh >= 0) { const p = patches[fresh]!; if (this.shop === null) this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4, 'patch'); if (this.boughtFor <= 0) this.act.found(); }
@@ -221,21 +221,34 @@ export class Hud {
     });
     this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i); b.classList.toggle('ready', this.throwing === i); });
   }
+  /** What a button uses, for whoever wants to aim it. */
+  skill(button: Element): Skill | null {
+    const { me } = this, i = this.abilities.findIndex((a) => a.button === button), k = this.slots.findIndex((b) => b === button), p = me?.patches[k];
+    return !me ? null : i >= 0 ? { k: 'ability', i: i as 0 | 1, id: me.abilities[i as 0 | 1] } : p ? { k: 'patch', i: k, id: p } : null;
+  }
+
   private buttons(match: Match, me: Self) {
-    const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);
+    const x = t(), hint = this.hint(match), fingers = this.act.fingers(), home = fingers ? this.root : this.exits; this.me = me;
     this.when(this.shopButton, `${me.order?.item} ${me.order && Math.ceil(me.order.left)} ${this.shop} ${x.play}`, () => { 
       const n = me.order && Math.max(1, Math.ceil(me.order.left)); this.shopButton.classList.toggle('coming', !!me.order);
       this.label(this.shopButton, 'B', shopIcon(), n === null ? x.portable : seconds(n), me.order && n !== null ? fill(x.arriving, { item: itemName(me.order.item), n }) : x.shopKey);
     });
     this.when(this.uploadButton, `${!!me.upload} ${x.play}`, () => this.label(this.uploadButton, 'T', uploadIcon(), me.upload ? x.cancelUpload : x.upload, me.upload ? x.cancelUpload : x.uploadKey));
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
-    this.useButton.hidden = !hint; if (hint) this.useButton.textContent = hint.text;
+    // Next to the thumb and not in the corner.
+    if (this.useButton.parentElement !== home) home.prepend(this.useButton);
+    this.useButton.hidden = !hint; if (hint) this.when(this.useButton, `${hint.text} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text)));
     // Standing still leaves the mouse free, so a box can be opened with it too.
-    this.useButton.classList.toggle('touch', !(hint && 'use' in hint && hint.use.k === 'open'));
+    this.useButton.classList.toggle('touch', hint?.use.k !== 'open');
+  }
+  private picture(match: Match, use: UseHint): Element[] {
+    if (use.k === 'machine') return [shopIcon()]; const l = use.k === 'take' && match.scene.loot.find((q) => q.id === use.loot);
+    return !l ? [] : l.kind === 'weapon' ? [weaponIcon(l.weapon)] : l.kind === 'ability' ? [abilityIcon(l.ability)] : [];
   }
 
   private label(b: HTMLElement, key: string, icon: SVGElement, word: string, about: string) { b.replaceChildren(h('b', null, key), icon, h('span', null, word)); b.title = b.ariaLabel = about; }
 
+  private me: Self | null = null;
   /** Who is first and how far we are. The map has the rest. */
   private rows(match: Match, me: Self, most: number): HTMLElement[] {
     const row = (n: number, name: string, amount: number, mine: boolean) => h('div', { class: mine ? 'mine' : '' }, h('span', null, `${n}. ${name}`), h('span', null, number(amount)));
@@ -249,7 +262,7 @@ export class Hud {
     const portable = this.shop === 'portable', bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t();
     this.when(this.store, [portable, this.shelf, me.tokens, me.team + me.bombs, bullets, x.play].join(), () => {
       this.store.hidden = false;
-      faceOf(this.store).replaceChildren(h('h2', null, portable ? x.portableTitle : x.machine),
+      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : x.machine),
         portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : tabs(x.machine, SHELF_IDS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }),
         ...this.stock.map((id, i) => {
           const cost = costOf(id, portable ? 'portable' : 'machine', me.team + me.bombs, bullets);
