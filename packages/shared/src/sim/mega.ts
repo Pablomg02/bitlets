@@ -110,7 +110,7 @@ function attack(sim: Sim, m: Mega, bug: Bug, seen: Bit[]) {
 function drop(sim: Sim, m: Mega, bug: Bug) { const { rain } = MEGA; for (const b of rivals(sim, m, bug).slice(0, rain.most)) blow(sim, m, b, b, rain.radius, { ...rain, warning: METEOR_SECONDS }); }
 function blow(sim: Sim, m: Mega, from: Point, to: Point, r: number, { warning, damage, push }: { warning: number; damage: number; push: number }) {
   const { x, y } = from, { x: x2, y: y2 } = to; m.blows.push({ x, y, x2, y2, r, left: warning, warning, damage, push });
-  sim.emit(x, y, m.attack === 'rain' ? { k: 'meteor', x, y, r } : m.attack === 'lane' ? { k: 'lane', x, y, x2, y2, r } : { k: 'warn', x, y, r, c: '#ff6a5a' });
+  sim.emit(x, y, m.attack === 'rain' ? { k: 'meteor', x, y, r } : m.attack === 'lane' ? { k: 'lane', x, y, x2, y2, r } : { k: 'warn', x, y, r, c: '#ff6a5a', left: warning });
 }
 
 /** The closest place to somebody of the line that a blow hits. */

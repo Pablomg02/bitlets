@@ -74,10 +74,10 @@ test('better pieces have more points and cost more, and the heavy one slows down
   const { sim, put, run } = island(), a = put(0), b = put(0); a.armor = fullArmor('heavy'); b.x += 100; const from = [a.y, b.y]; run(1, () => { a.my = b.my = -1; }); assert.ok(from[0]! - a.y < from[1]! - b.y); void sim;
 });
 
-test('only the big bugs drop the heavy one', () => {
+test('only The Firewall and The Goose drop the heavy one', () => {
   const rng = new Rng(5), of = (type: BugId) => { const seen = new Set<string>(); for (let i = 0; i < 2000; i++) seen.add(armorFrom(rng, type)?.id ?? 'none'); return [...seen].sort(); };
   const got = Object.fromEntries((Object.keys(BUGS) as BugId[]).map((t) => [t, of(t)]));
-  assert.deepEqual(got, { leak: ['none'], daemon: ['light', 'none'], firewall: ['heavy'], goose: ['heavy'], trojan: ['light', 'medium'], sniffer: ['medium'],
+  assert.deepEqual(got, { leak: ['none'], daemon: ['light', 'none'], firewall: ['heavy'], goose: ['heavy'], trojan: ['light', 'medium'], sniffer: ['medium'], ransomware: ['medium'], overflow: ['medium'],
     // The one that a shell drops is the one it wears: see kinds.test.ts.
     shell: ['none'], worm: ['none'], miner: ['none'],
     // One of its three prizes: see mega.test.ts.

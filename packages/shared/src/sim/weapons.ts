@@ -41,9 +41,9 @@ function goesFor(sim: Sim, b: Bit, range: number): Bit | null {
   const it = first as Bit | Bug | null; return it?.kind === 'bit' ? it : null;
 }
 
-/** The bullets of one shot, whoever makes it. */
-export function fire(sim: Sim, by: Bit | Bug, id: WeaponId) {
-  const w: Weapon = WEAPONS[id], x = by.x + Math.cos(by.a) * MUZZLE, y = by.y + Math.sin(by.a) * MUZZLE;
+/** The bullets of one shot, whoever makes it, that come out so far from its middle. */
+export function fire(sim: Sim, by: Bit | Bug, id: WeaponId, from = MUZZLE) {
+  const w: Weapon = WEAPONS[id], x = by.x + Math.cos(by.a) * from, y = by.y + Math.sin(by.a) * from;
   for (let i = 0; i < (w.pellets ?? 1); i++) {
     const a = by.a + sim.rng.range(-w.spread!, w.spread!);
     sim.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, damage: w.damage, by, weapon: id });
@@ -85,6 +85,8 @@ export const sellBullets = (b: Bit, kind: AmmoId) => addBullets(b, kind, AMMO[ki
 export const inHands = (b: Bit): Weapon => (isArmed(b, b.weapon) ? WEAPONS[b.weapon.id] : { ...WEAPONS[b.weapon.id], ...SHOVE, kind: 'melee' });
 /** The best it carries. */
 export const tierOf = (b: Bit) => Math.max(WEAPONS[b.weapon.id].tier, foundOf(b) ? WEAPONS[foundOf(b)!.id].tier : 0);
+/** Whether it would rather have that one than the best it carries: a better one or, among equals, one that costs more. The dearest ones are those that no machine sells. */
+export const prefers = (b: Bit, id: WeaponId) => { const w: Weapon = WEAPONS[id], mine: Weapon = WEAPONS[(foundOf(b) ?? b.base).id], best = tierOf(b); return w.tier > best || (w.tier === best && w.tier > 2 && (w.price ?? 0) > (mine.price ?? 0)); };
 /** Keeps the best weapon that still works in its hands, and the magazine full while nobody is around. */
 export function handle(sim: Sim, b: Bit, target: { x: number; y: number } | null, fleeing = false) {
   const other = foundOf(b), calm = !target, far = target ? Math.hypot(target.x - b.x, target.y - b.y) : Infinity;

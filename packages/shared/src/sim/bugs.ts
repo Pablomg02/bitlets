@@ -8,6 +8,7 @@ import type { Bug } from './types.ts';
 import { updateHelper } from './abilities.ts';
 import { callReach, dig, share, wearFor } from './kinds.ts';
 import { armFor, updateArmed } from './armed.ts';
+import { updateBig } from './big.ts';
 import { steer } from './bots.ts';
 import { isHidden } from './patches.ts';
 import { somewhere } from './places.ts';
@@ -17,7 +18,7 @@ export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_RE
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
   hp: BUGS[type].hp, gone: false, respawn: 0, owed: 0, alone: false, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0, frost: 0,
-  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, worn: wearFor(sim, BUGS[type]), pile: 0, called: 0, echo: 0, whole: null, halves: null,
+  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, line: 0, rush: 0, pound: 0, ahead: 0, lead: 0, heat: null, worn: wearFor(sim, BUGS[type]), pile: 0, robbed: true, called: 0, echo: 0, whole: null, halves: null,
 });
 
 /**
@@ -37,7 +38,7 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     // There is never another worm while a half of this one is left.
     if (bug.whole || bug.halves?.some((h) => !h.gone) || (bug.respawn -= dt) > 0) return;
     // The ones that are loose never come back to the same place: nobody can wait for them.
-    if (spec.count) [bug.homeX, bug.homeY] = somewhere(sim, ringAt(bug.homeX, bug.homeY));
+    if (spec.count) [bug.homeX, bug.homeY] = somewhere(sim, ringAt(bug.homeX, bug.homeY), bug.type);
     // Never appear in front of a person.
     if (sim.bitsNear(bug.homeX, bug.homeY, 900).some((b) => !b.bot)) { bug.respawn = 5; return; }
     Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
@@ -46,7 +47,7 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
   bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt;
   if (bug.wait <= 0) { const late = -bug.wait; bug.wait = rng.range(0.25, 0.45); decide(sim, bug); dig(sim, bug, bug.wait + late); }
 
-  const t = bug.target, fight = bug.gun && updateArmed(sim, bug, dt);
+  const t = bug.target, fight = bug.gun && (spec.blow ? updateBig : updateArmed)(sim, bug, dt);
   let speed = 0, dir = bug.a;
   if (fight) ({ dir, speed } = fight);
   else if (bug.windup > 0) {
@@ -57,8 +58,8 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     if (d >= (bug.type === 'firewall' ? 120 : bug.r + t.r + 10)) speed = spec.speed;
     else if (bug.recover <= 0 && (!spec.turn || Math.abs(angleTo(bug.a, dir)) < 0.8)) {
       bug.windup = bug.type === 'firewall' ? SLAM_WARNING : BITE_WARNING;
-      if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a' });
-      if (bug.type === 'goose') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: bug.r + t.r + BITE_REACH, c: '#ff6a5a' });
+      if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a', left: SLAM_WARNING });
+      if (bug.type === 'goose') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: bug.r + t.r + BITE_REACH, c: '#ff6a5a', left: BITE_WARNING });
     }
   } else if (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) > 40) {
     dir = Math.atan2(bug.goalY - bug.y, bug.goalX - bug.x); speed = spec.speed * 0.37;

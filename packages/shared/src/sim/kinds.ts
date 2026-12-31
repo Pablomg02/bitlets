@@ -1,6 +1,6 @@
-/** What makes some bugs different: the armour of the shell, the worm that splits in two and the miner that digs and calls for help. The rest is in bugs.ts. */
-import { ARMOR, BUGS, type BugSpec } from '../content.ts';
-import { angleTo } from '../math.ts';
+/** What makes some bugs different: the armour of the shell, the worm that splits in two, the miner that digs and calls for help and The Overflow that grows. The rest is in bugs.ts. */
+import { ARMOR, BUGS, type BugId, type BugSpec } from '../content.ts';
+import { angleTo, clamp, lerp } from '../math.ts';
 import { absorb, fullArmor, isBetter, remains, type Worn } from './armor.ts';
 import { newBug } from './bugs.ts';
 import { isHidden } from './patches.ts';
@@ -11,10 +11,13 @@ const specOf = (m: Bug): BugSpec => BUGS[m.type];
 /** Half a worm has half of everything. */
 export const share = (m: Bug) => (m.whole ? 0.5 : 1);
 export const fullHp = (m: Bug) => specOf(m).hp * share(m);
-/** What it drops, which everybody can see: a miner has its pile next to it. */
+/** What it drops, which everybody can see: a miner has its pile next to it, and what The Ransomware has taken is written over it. */
 export const tokensOf = (m: Bug) => specOf(m).tokens * share(m) + Math.floor(m.pile);
 /** How often it drops the rest. */
 export const oddsFor = (m: Bug, chance: number) => chance * share(m);
+
+/** How wide it is with so much of its health, from 0 to 1. Everybody can work it out, so it is never sent. */
+export const girthOf = (type: BugId, hp: number) => { const { radius, grows }: BugSpec = BUGS[type]; return grows ? lerp(grows.radius, radius, clamp(hp, 0, 1)) : radius; };
 
 /* ---------- The shell ---------- */
 export const wearFor = (sim: Sim, spec: BugSpec): Worn | null => (spec.wears ? fullArmor(sim.rng.pick(spec.wears)) : null);
