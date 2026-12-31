@@ -6,7 +6,7 @@ import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W), INK = PALETTE.ink;
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** The player has used a consumable, or has been told how to. */ learnt(): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -35,10 +35,12 @@ export class Hud {
   private store = plate({ class: 'shop', hidden: true });
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
   /** What it carried a moment ago, and its health. */
-  private carried: readonly PatchId[] = []; private lastHp = 0; private boughtFor = 0; private nudge: number | null = null; private nudgeFor = 0; private knows: boolean;
+  private carried: readonly PatchId[] = []; private lastHp = 0; private boughtFor = 0; private nudge: number | null = null; private nudgeFor = 0;
+  /** Whether the player has used one, or has been told how to. It is not kept: the hint comes back with the next visit. */
+  private knows = false;
 
-  constructor(act: HudActions, knows: boolean) {
-    this.act = act; this.knows = knows;
+  constructor(act: HudActions) {
+    this.act = act;
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store);
@@ -102,10 +104,10 @@ export class Hud {
     const x = t(), touch = () => matchMedia('(pointer: coarse)').matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
     const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
     if (fresh >= 0) { const p = patches[fresh]!; this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
-    if (used) { this.nudge = null; if (!this.knows) { this.knows = true; this.act.learnt(); } }
+    if (used) { this.nudge = null; this.knows = true; }
     if (!this.knows && hurt && me.hp <= 60) {
       const p = HELPS.find((q) => patches.includes(q));
-      if (p) { this.nudge = patches.indexOf(p); this.nudgeFor = 6; this.knows = true; this.act.learnt(); this.say(fill(touch() ? x.tryPatchTouch : x.tryPatch, { name: x.patch[p], key: this.nudge + 1 }), 6); }
+      if (p) { this.nudge = patches.indexOf(p); this.nudgeFor = 6; this.knows = true; this.say(fill(touch() ? x.tryPatchTouch : x.tryPatch, { name: x.patch[p], key: this.nudge + 1 }), 6); }
     }
     if ((this.nudgeFor -= dt) <= 0) this.nudge = null;
     if (this.throwing !== null) { if (patches[this.throwing] !== 'frost') this.throwing = null; else this.say(x.throwWhere, 0.2); }

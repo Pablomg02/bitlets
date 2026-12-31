@@ -51,7 +51,7 @@ function start() {
   const input = new Input(stage, act);
   // With the mouse or a finger, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, learnt: () => { settings.usesPatches = true; saveSettings(settings); }, found: () => audio.ui('take'), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) }, settings.usesPatches);
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;

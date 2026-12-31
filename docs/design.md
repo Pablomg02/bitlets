@@ -233,8 +233,8 @@ Patch is one of them. The code calls all of them patches.
 **People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
 trojan 15 and a sniffer 20. The Firewall and The Goose always do.
 
-**The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows bugs and vehicles too, and does nothing
-to the team of whoever threw it.
+**The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
+bugs and vehicles too, and does nothing to the team of whoever threw it.
 
 **Smoke** hides like the cloak, and from everybody outside the team: people, bots and bugs, also from those who are inside too.
 
@@ -252,7 +252,21 @@ Before, only 19 out of 100 lives of a bot used one, and those of the easy ones n
 | Times deleted per 10 min | 4.2 | 4.4 |
 | Times deleted per 10 min: easy, normal and hard | 4.5, 4.6 and 2.4 | 4.9, 4.8 and 2.6 |
 
-@@EACH@@
+Nobody becomes harder to delete, so the island is as violent as before. None is a must either. With 8 of 40 normal bots starting every life with one of a kind, over 12
+rooms of 15 minutes, to within half a deletion:
+
+| Starts with | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Nothing | 4.2 | 4.5 |
+| Patch | 5.0 | 4.6 |
+| Overclock | 5.0 | 4.5 |
+| Encryption | 4.5 | 3.7 |
+| Reboot | 3.8 | 4.6 |
+| Bullet box | 4.0 | 4.6 |
+| Frost grenade | 4.2 | 4.4 |
+| Smoke | 4.1 | 4.5 |
+
+People will get more out of the grenade and the smoke than bots do, so watch them with real players.
 
 ## Challenges
 
