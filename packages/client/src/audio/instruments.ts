@@ -18,7 +18,7 @@ const strings = (n: number, stiff: number, tau: number, sour: number): Partial[]
 
 export const TUNED: Record<Tuned, TunedVoice> = {
   piano: {
-    rate: 16000, from: 32, to: 80, level: 0.42, pan: -0.15,
+    rate: 16000, from: 32, to: 77, level: 0.42, pan: -0.15,
     play(s, f) { const x = s.struck(f, strings(9, 0.0009, 1.5, 1.0055)), felt = s.struck(170, BONE), b = s.low(), n = s.noise(); return s.room(s.make(2.2, (t) => 0.5 * x(t) + 0.35 * felt(t) + 0.3 * b(n(), 700) * decay(t, 0.02)), 13, 1.6, 0.4, 1700); },
   },
   box: {
@@ -27,7 +27,7 @@ export const TUNED: Record<Tuned, TunedVoice> = {
     play(s, f) { const a = s.struck(f, [[1, 1, 0.6], [1.0115, 0.65, 0.5], [2.76, 0.2, 0.2], [5.4, 0.2, 0.06], [8.9, 0.1, 0.02]]), pin = s.struck(2300, BONE); return s.room(s.make(1.8, (t) => a(t) + 0.1 * pin(t)), 7, 1.1, 0.35, 2300); },
   },
   bow: {
-    rate: 24000, from: 56, to: 88, level: 0.16, pan: 0.3, held: true,
+    rate: 24000, from: 56, to: 86, level: 0.16, pan: 0.3, held: true,
     play(s, f) {
       const saws = [0.9935, 1, 1.008].map((d) => [d, s.saw()] as const), n = s.noise(), hair = s.band(), low = s.low(), body = s.band();
       return s.make(4.2, (t) => {
@@ -38,7 +38,7 @@ export const TUNED: Record<Tuned, TunedVoice> = {
     },
   },
   voice: {
-    rate: 16000, from: 58, to: 78, level: 0.24, pan: -0.3, held: true,
+    rate: 16000, from: 58, to: 77, level: 0.24, pan: -0.3, held: true,
     // Nobody in particular, with the mouth almost shut.
     play(s, f) {
       const saws = [0.992, 1, 1.0065].map((d, i) => [d, s.saw(), 4.3 + i * 0.6] as const), n = s.noise(), a = s.band(), b = s.band(), c = s.band(), air = s.band();
@@ -49,7 +49,7 @@ export const TUNED: Record<Tuned, TunedVoice> = {
     },
   },
   growl: {
-    rate: 16000, from: 28, to: 56, level: 0.25, pan: 0,
+    rate: 16000, from: 28, to: 55, level: 0.25, pan: 0,
     play(s, f) { const o = s.saw(), p = s.pulse(), sub = s.sine(), low = s.low(); return s.make(0.7, (t) => (Math.tanh(3.2 * low(o(f) + 0.7 * p(f * 1.006, 0.3), glide(t, 1500, 260, 0.09), 1.6)) * 0.7 + 0.5 * sub(f)) * env(t, 0.003, 0.2)); },
   },
   toll: {

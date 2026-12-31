@@ -31,7 +31,7 @@ const read = (melody: string): Sung[] => {
   melody.split(' ').forEach((word, step) => { if (word === '.') { if (out.length) out.at(-1)!.steps++; } else if (word) out.push({ step, pitch: midi(word), steps: 1 }); });
   return out;
 };
-/** Jingle Bells (James Pierpont, 1857, public domain) with the third, the second and the sixth pulled down. */
+/** Jingle Bells (James Pierpont, 1857, public domain) with the third and the second pulled down, and at the end the fifth. */
 const JINGLE = ['Eb5 . Eb5 . Eb5 . . .', 'Eb5 . Eb5 . Eb5 . . .', 'Eb5 . G5 . C5 . . Db5', 'Eb5 . . . . . . .', 'F5 . F5 . F5 . . F5', 'F5 . Eb5 . Eb5 . . Eb5', 'Eb5 . Db5 . Db5 . Eb5 .', 'Db5 . . . Gb5 . . .'];
 
 function tools(rnd: () => number) {

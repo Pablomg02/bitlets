@@ -13,7 +13,7 @@ const RELEASE = 0.45;
 /** One performance of a song. Changing songs fades one out and starts another. */
 interface Player { song: SongName; season: Season; next: ReturnType<typeof createSong>; nextAt: number; out: GainNode; seats: Map<number, StereoPannerNode> }
 
-/** Plays the song from its notes: a handful of short buffers at a time, which costs next to nothing. */
+/** Plays the song from its notes: some ten buffers at a time, already computed, which costs next to nothing. */
 export function createMusic(bank: Bank, output: () => { ctx: AudioContext; out: AudioNode } | null) {
   let place: MusicPlace = 'off', level = 0, season: Season = 'normal', volume = 1, player: Player | null = null, master: GainNode | null = null, timer: ReturnType<typeof setInterval> | null = null;
 

@@ -1,4 +1,4 @@
-/** Everything that can be computed ahead of time, by key: `coin3` is a take of a sound and `kalimba:64` a note of an instrument. */
+/** Everything that can be computed ahead of time, by key: `coin3` is a take of a sound and `piano:64` a note of an instrument. */
 import { BAND_KEYS, playInstrument, rateOf } from './instruments.ts';
 import { RECIPES } from './recipes.ts';
 import { type SoundName, LEVELS, SOUND_NAMES, takesOf } from './sounds.ts';
