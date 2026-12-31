@@ -70,7 +70,7 @@ export const WEAPONS = {
   pistol: { damage: 18, cooldown: 0.36, range: 480, weight: 1, tier: 0, kind: 'bullet', speed: 820, spread: 0.04, prefer: 230, ammo: 'pistol', magazine: 12, reload: 1 },
   shotgun: { damage: 10, cooldown: 0.9, range: 290, weight: 0.92, tier: 1, kind: 'bullet', speed: 780, spread: 0.3, pellets: 6, prefer: 130, ammo: 'shotgun', magazine: 5, reload: 2, price: 90 },
   rifle: { damage: 8, cooldown: 0.1, range: 540, weight: 0.74, tier: 2, kind: 'bullet', speed: 900, spread: 0.12, prefer: 270, ammo: 'rifle', magazine: 30, reload: 1.8, price: 180 },
-  raygun: { damage: 46, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, ammo: 'energy', magazine: 5, reload: 2.4, price: 320 },
+  raygun: { damage: 52, cooldown: 1.05, range: 600, weight: 0.86, tier: 3, kind: 'beam', prefer: 340, ammo: 'energy', magazine: 5, reload: 2.4, price: 320 },
   katana: { damage: 50, cooldown: 1.05, range: 90, weight: 1.03, tier: 0, kind: 'melee', prefer: 60 },
   sniper: { damage: 75, cooldown: 1.5, range: 720, weight: 0.7, tier: 3, kind: 'bullet', speed: 1500, spread: 0, prefer: 480, ammo: 'sniper', magazine: 4, reload: 2.6, sight: 0.6, price: 320 },
   smg: { damage: 8, cooldown: 0.08, range: 330, weight: 0.96, tier: 1, kind: 'bullet', speed: 800, spread: 0.14, prefer: 150, ammo: 'pistol', magazine: 24, reload: 1.4, price: 70 },

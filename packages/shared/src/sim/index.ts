@@ -1,6 +1,7 @@
 export type * from './types.ts';
 export { abilityOut } from './abilities.ts';
 export * from './armor.ts';
+export { BITE_WARNING, SLAM_RADIUS } from './bugs.ts';
 export { boxPlaces, gunInside } from './boxes.ts';
 export { suppliesOut } from './given.ts';
 export { isHidden } from './patches.ts';

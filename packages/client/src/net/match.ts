@@ -1,5 +1,5 @@
 import {
-  ARMOR_IDS, unpackArmor,
+  BITE_WARNING, SLAM_RADIUS, ARMOR_IDS, unpackArmor,
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
@@ -169,7 +169,7 @@ export class Match {
       case 'ring': if (e.wide && e.r > 140 && this.distance(e.x, e.y) < 900) this.shake = Math.max(this.shake, 6); break;
       default: break;
     }
-    if (fx.length < 260) fx.push({ e, age: 0, life: LIFE[e.k], seed: Math.random() * 6 });
+    if (fx.length < 260) fx.push({ e, age: 0, life: e.k === 'warn' && e.r < SLAM_RADIUS ? BITE_WARNING : LIFE[e.k], seed: Math.random() * 6 });
   }
   private distance(x: number, y: number) { const b = this.scene.bits.find((q) => q.id === this.id); return b ? Math.hypot(b.x - x, b.y - y) : Infinity; }
 

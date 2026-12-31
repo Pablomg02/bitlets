@@ -80,7 +80,7 @@ test('it ends at the first one it touches, walls stop it, and a shield cools it'
 });
 
 test('hits to delete count how it heats up', () => {
-  const { sim, me, them: [foe] } = street('laser', 150); let hits = 0; foe!.a = 0; sim.events.hit = () => { hits++; }; me.firing = true; run(sim, 4, () => { if (foe!.gone) me.firing = false; }); assert.ok(foe!.gone); assert.equal(hits, hitsOf('laser')); assert.equal(hitsOf('raygun'), 3);
+  const { sim, me, them: [foe] } = street('laser', 150); let hits = 0; foe!.a = 0; sim.events.hit = () => { hits++; }; me.firing = true; run(sim, 4, () => { if (foe!.gone) me.firing = false; }); assert.ok(foe!.gone); assert.equal(hits, hitsOf('laser')); assert.equal(hitsOf('raygun'), 2);
 });
 
 test('where the laser ends does not tell where somebody hidden is', () => {
