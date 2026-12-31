@@ -1,4 +1,4 @@
-import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, CLAIM_MINUTES } from '@bitlets/shared';
 import { LANGUAGES, fill, itemName, language, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
@@ -16,7 +16,12 @@ import { Wardrobe, type Player } from './wardrobe.ts';
 
 export type Sheet = 'bit' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
 export interface MenuActions { play(): void; createRoom(): void; changed(): void }
-export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** Tokens spent on idle compute since the last visit. */ idle: number; claim: { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean } | null }
+export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** Tokens spent on idle compute since the last visit. */ idle: number; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
+export interface Claim { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean; until: number }
+/** A place for something stored that goes to a match. */
+type Slot = 'chosen' | 'chosenAbility' | 'chosenArmor';
+/** Something from the inventory that the final screen offers for the next life. Choosing it returns what there is to say about it. */
+export type Offer = { on: boolean; pick(on: boolean): string } & ({ weapon: WeaponId; skin: WeaponSkin } | { ability: AbilityId } | { armor: Worn })
 
 const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, a[href]')];
 
@@ -24,7 +29,7 @@ const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:no
 export class Menu {
   readonly root: HTMLElement;
   sheet: Sheet | null = null;
-  readonly session: Session = { profile: null, info: null, room: null, idle: 0, claim: null };
+  readonly session: Session = { profile: null, info: null, room: null, idle: 0, claims: [] };
   private settings: Settings; private act: MenuActions; private forms: AccountForms; private ideas: SuggestForm;
   /** Whether they went to sign in from the form for suggestions, and whether they came for it. */
   private returning = false; private wanted = false;
@@ -53,14 +58,20 @@ export class Menu {
     if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }
-  show(error = '') { this.error = error; this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
+  show(error = '') { this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); this.session.idle = 0; }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
   open(s: Sheet | null) { this.sheet = this.sheet === s ? null : s; this.returning = false; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul. */
-  keep(token: string, amount: number, things: boolean) { this.session.claim = { token, tokens: amount, things }; this.sheet = null; this.open('account'); this.forms.go('signUp'); }
+  keep() { this.sheet = null; this.open('account'); this.forms.go('signUp'); }
+  private forgetLate() { this.session.claims = this.session.claims.filter((c) => c.until > Date.now()); }
+  /** What a guest had uploaded before and still waits, with the minutes left for the first of it that goes. */
+  waiting(): { tokens: number; things: boolean; minutes: number } | null {
+    this.forgetLate(); const { claims } = this.session; if (!claims.length) return null;
+    return { tokens: claims.reduce((n, c) => n + c.tokens, 0), things: claims.some((c) => c.things), minutes: Math.max(1, Math.ceil((Math.min(...claims.map((c) => c.until)) - Date.now()) / 60_000)) };
+  }
 
   /** The stored weapon and ability chosen for the next match, while they are still in the inventory. They are never remembered: they can be lost, so taking them is a choice of each time. */
   private chosen: number | null = null; private chosenAbility: number | null = null; private chosenArmor: number | null = null;
@@ -80,6 +91,26 @@ export class Menu {
   /** What can still come along with the chosen weapon and ability, besides so much. */
   private room(rest = 0) { return entryWith(this.stored?.weapon ?? null, this.found?.ability ?? null, rest); }
   private get worn() { const { armor } = this; return armor ? armorPrice(armor.armor, armor.points) : 0; }
+  /** A life has ended: what it leaves in the account, or what waits for one. The rest is read again with the menu. */
+  received(m: Extract<ServerMessage, { t: 'end' }>) {
+    const { profile: p, claims } = this.session, { weapon, ability, armor, supplies } = m;
+    if (m.claim && !claims.some((c) => c.token === m.claim)) claims.push({ token: m.claim, tokens: m.summary.tokens, things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
+    if (!p || !m.saved) return; if (m.balance !== null) p.tokens = m.balance;
+    const there = (list: { id: number }[], id: number) => list.some((s) => s.id === id); this.back = {};
+    if (m.stored && weapon) { this.back.chosen = m.stored; if (!there(p.stored, m.stored)) p.stored.push({ id: m.stored, weapon: weapon.id, skin: weapon.skin, until: 0 }); }
+    if (m.storedAbility && ability) { this.back.chosenAbility = m.storedAbility; if (!there(p.storedAbilities, m.storedAbility)) p.storedAbilities.push({ id: m.storedAbility, ability: ability.id, until: 0 }); }
+    if (m.storedArmor && armor) { this.back.chosenArmor = m.storedArmor; if (!there(p.storedArmor, m.storedArmor)) p.storedArmor.push({ id: m.storedArmor, armor: armor.id, points: armor.points }); }
+    if (supplies) { for (const q of supplies.patches) p.supplies.patches[q]++; for (const k of AMMO_IDS) p.supplies.ammo[k] += supplies.ammo[k]; }
+  }
+  /** What the final screen offers to take: what has just been uploaded or, in a private match, what it had lent. */
+  private back: Partial<Record<Slot, number>> = {};
+  /** What goes in each place when what is offered does not: something protected, or nothing. */
+  private usual: Partial<Record<Slot, number | null>> = {};
+  offers(): Offer[] {
+    const p = this.session.profile, { back } = this, of = (slot: Slot) => ({ on: this[slot] === back[slot], pick: (on: boolean) => { if (on) this.usual[slot] = this[slot]; this.take(slot, on ? back[slot]! : this.usual[slot] ?? null); const { error } = this; this.error = ''; return error; } });
+    const gun = p?.stored.find((s) => s.id === back.chosen), ability = p?.storedAbilities.find((s) => s.id === back.chosenAbility), piece = p?.storedArmor.find((s) => s.id === back.chosenArmor);
+    return [...(gun ? [{ ...of('chosen'), weapon: gun.weapon, skin: gun.skin }] : []), ...(ability ? [{ ...of('chosenAbility'), ability: ability.ability }] : []), ...(piece ? [{ ...of('chosenArmor'), armor: { id: piece.armor, points: piece.points } }] : [])];
+  }
   /** The match has them now. */
   spent({ patches, ammo }: Supplies) { const s = this.session.profile?.supplies; if (!s) return; for (const q of patches) s.patches[q] = Math.max(0, s.patches[q] - 1); for (const k of AMMO_IDS) s.ammo[k] = Math.max(0, s.ammo[k] - ammo[k]); }
   /** For the final screen: what would go to the next life, and whether to take it. */
@@ -112,7 +143,7 @@ export class Menu {
     return problem;
   }
   /** What was chosen last goes in. If something else does not fit with it, that stays, and the menu says so. */
-  private take(what: 'chosen' | 'chosenAbility' | 'chosenArmor', id: number | null) {
+  private take(what: Slot, id: number | null) {
     this[what] = id; this.error = ''; const { stored, found, armor } = this;
     for (const s of [stored, found]) if (s && s.id === id) { if (isProtected(s)) this.safe.add(s.id); else this.safe.delete(s.id); }
     const things = [...(stored ? [{ slot: 'chosen' as const, name: weaponName(stored.weapon, stored.skin), price: priceOf(stored.weapon) ?? 0 }] : []), ...(found ? [{ slot: 'chosenAbility' as const, name: t().ability[found.ability], price: abilityPrice(found.ability) }] : []), ...(armor ? [{ slot: 'chosenArmor' as const, name: itemName(armor.armor), price: this.worn }] : [])];
@@ -123,8 +154,11 @@ export class Menu {
     this.render();
   }
   say(error: string) { this.error = error; this.render(); }
-  /** The match has it now. What is protected stays, and stays chosen. */
-  taken() { if (!isProtected(this.stored)) this.chosen = null; if (!isProtected(this.found)) this.chosenAbility = null; this.chosenArmor = null; }
+  /** The match has it now. What is protected stays, and stays chosen. A private match only has a copy of the rest, so it can go again. */
+  taken(isPrivate: boolean) {
+    const { stored, found, armor } = this; if (!isPrivate) this.back = {}; else { if (stored && !isProtected(stored)) this.back.chosen = stored.id; if (found && !isProtected(found)) this.back.chosenAbility = found.id; if (armor) this.back.chosenArmor = armor.id; }
+    if (!isProtected(this.stored)) this.chosen = null; if (!isProtected(this.found)) this.chosenAbility = null; this.chosenArmor = null;
+  }
   private arm(w: WeaponId, skin: WeaponSkin = 'stock') { this.chosen = null; this.error = ''; this.settings.skin = skin; this.set('weapon', w); }
   private async sell(id: number) {
     const before = this.session.profile, r = await api.sell(id); this.bag.sold();
@@ -183,12 +217,14 @@ export class Menu {
     const x = t(), { profile: p, info, room } = this.session, s = this.settings;
     const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, armor, supplies, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, rest = this.worn + suppliesPrice(supplies), gear = MAX_ENTRY - this.room(rest), extras = p ? p.storedArmor.length + Object.values(p.supplies.patches).reduce((a, b) => a + b, 0) + AMMO_IDS.filter((k) => p.supplies.ammo[k]).length : 0, pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
     const name = h('input', { value: s.name, maxLength: 16, placeholder: x.namePlaceholder, 'aria-label': x.name, autocomplete: 'off', spellcheck: false, oninput: () => { s.name = name.value.replace(/[^\p{L}\p{N}_-]/gu, ''); if (name.value !== s.name) name.value = s.name; saveSettings(s); } });
+    const late = p ? null : this.waiting();
     const note = gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : !rest && [stored, found].every((s) => !s || isProtected(s)) ? x.inventory.gearSafe : isProtected(stored) || isProtected(found) ? x.inventory.gearSome : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null;
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env.BASE_URL}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`)) : h('div', { class: 'field' }, name),
       this.session.idle > 0 ? h('p', { class: 'note' }, fill(x.idle, { n: number(this.session.idle), safe: number(IDLE.safe) })) : null,
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
+      late ? h('button', { type: 'button', class: 'plain warn', onclick: () => this.keep() }, fill(late.tokens ? x.waitsFor : x.waitsForThings, { n: number(late.tokens), m: late.minutes })) : null,
       h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : x.play),
       info?.suggestions ? h('button', { type: 'button', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       this.error ? h('p', { class: 'error', role: 'alert' }, this.error) : null,

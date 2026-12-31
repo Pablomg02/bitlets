@@ -1,50 +1,108 @@
-import { ARMOR, BOT_CHOICES, CLAIM_MINUTES, PROTECTED_DAYS, hasSupplies, noSupplies, partsOf, type BotChoice, type Look, type ServerMessage, type Supplies } from '@bitlets/shared';
-import { duration, fill, itemName, number, rewardName, suppliesNames, t, unlockName, weaponName } from '../i18n/index.ts';
+import { ARMOR, BOT_CHOICES, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
+import { challengeCount, challengeText, duration, fill, itemName, number, rewardName, suppliesNames, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon, armorIcon } from './icons.ts';
+import type { Offer } from './menu.ts';
 import { packed, picture, prize, reward } from './reward.ts';
+import { bar } from './wardrobe.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
+/** The tokens for the next life. */
+interface Entry { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void }
+export interface EndingActions {
+  studio: Studio; look: Look; isPrivate: boolean; guest: boolean;
+  entry: (() => Entry) | null;
+  /** The bullets and consumables that could go to the next life, and whether they do. */
+  packing(): { all: Supplies; on: boolean }; pack(on: boolean): void;
+  /** What else from the inventory could go. */
+  offers(): Offer[];
+  /** What a guest had uploaded in other lives and still waits for an account. */
+  earlier: { tokens: number; minutes: number } | null;
+  again(): void; menu(): void; keep(): void;
+}
+/** What the tokens of an upload take to go up. */
+const COUNT_MS = 900;
 
 /** The panel in the middle of the screen: one at a time. */
 export class Dialog {
   readonly root = plate({ class: 'dialog', role: 'dialog', hidden: true });
   get open() { return !this.root.hidden; }
-  close() { this.root.hidden = true; }
-  show(...children: (Node | null)[]) { faceOf(this.root).replaceChildren(...children.filter((c) => c !== null)); this.root.hidden = false; this.root.querySelector<HTMLElement>('input, button.main')?.focus({ preventScroll: true }); }
+  close() { this.forget(); this.root.hidden = true; }
+  private coming: (() => void) | null = null; private due: ReturnType<typeof setTimeout> | undefined;
+  private forget() { clearTimeout(this.due); this.coming = null; }
+  /** Closes what there is and shows something else in a moment. Until then there is nothing to press. */
+  later(ms: number, show: () => void) { this.close(); this.coming = show; this.due = setTimeout(() => this.hurry(), ms); }
+  /** Shows now what was coming. False when nothing was. */
+  hurry() { const { coming } = this; this.forget(); coming?.(); return !!coming; }
+  show(...children: (Node | null)[]) { this.forget(); faceOf(this.root).replaceChildren(...children.filter((c) => c !== null)); this.root.hidden = false; this.root.querySelector<HTMLElement>('input, button.main')?.focus({ preventScroll: true }); }
 
   leave(carried: number, go: () => void) {
     const x = t();
     this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo));
   }
 
-  ended(m: Ending, o: { entry: (() => { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void }) | null; /** The bullets and consumables that could go to the next life, and whether they do. */ packing(): { all: Supplies; on: boolean }; pack(on: boolean): void; isPrivate: boolean; studio: Studio; look: Look; again(): void; menu(): void; keep(claim: string): void }) {
-    const x = t(), s = m.summary, found = s.discovered.filter((d) => !m.weapon || m.weapon.sold || d.weapon !== m.weapon.id || d.skin !== m.weapon.skin).map((d) => { const c = h('canvas', { class: 'gun' }); requestAnimationFrame(() => o.studio.gun(c, d.weapon, d.skin, true)); return h('figure', null, c, h('figcaption', null, `${x.weapon[d.weapon]}${d.skin === 'stock' ? '' : `, ${x.skin[d.skin]}`}`)); });
+  ended(m: Ending, o: EndingActions) {
+    const x = t(), s = m.summary, up = m.how === 'uploaded', { claim } = m, found = s.discovered.filter((d) => !m.weapon || m.weapon.sold || d.weapon !== m.weapon.id || d.skin !== m.weapon.skin).map((d) => h('figure', null, picture('gun', (c) => o.studio.gun(c, d.weapon, d.skin, true)), h('figcaption', null, weaponName(d.weapon, d.skin))));
     const facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
     const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, unlockName(id)))).concat((m.won ?? []).map(({ reward: r }) => h('figure', null, prize(o.studio, r), h('figcaption', null, rewardName(r), h('small', null, partsOf(r).kind === 'skin' ? x.inventory.forEver : fill(x.inventory.safeFor, { n: PROTECTED_DAYS }))))));
-    const tail = [won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null];
-    if (m.how === 'uploaded') {
-      const claim = m.claim ?? null;
-      this.show(h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : tokens(s.tokens, 'big'), this.kept(o.studio, m, !!claim), h('p', null, [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '', m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : claim ? fill(m.weapon || m.ability || m.armor || m.supplies ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES }) : o.isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ')), ...tail,
-        claim ? h('button', { class: 'main', type: 'button', onclick: () => o.keep(claim) }, x.keepThem) : null, h('button', { class: claim ? '' : 'main', type: 'button', onclick: o.menu }, x.toMenu));
-      return;
-    }
-    const who = m.by?.bit ? fill(x.deletedBy, { name: m.by.bit }) : m.by?.bug ? x.deletedByBug[m.by.bug] : m.by?.vest ? x.deletedByVest : x.deletedPlain;
-    const { entry } = o, box = h('div', { class: 'again' });
-    // Each one takes room from the other, so both are painted again. Whoever uses the keyboard stays in the row where they were.
-    const draw = (row = -1) => {
-      const e = entry!(), { all, on } = o.packing(), y = x.inventory;
-      box.replaceChildren(h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, e.options, e.value, (n) => { e.pick(n); draw(0); })), ...(hasSupplies(all) ? [h('div', { class: 'field' }, h('small', null, y.bringThem), choice(y.bringThem, [{ value: 1, label: packed(all), title: suppliesNames(all).join(', ') }, { value: 0, label: y.bringNothing }], Number(on), (n) => { o.pack(!!n); draw(1); }))] : []));
-      box.children[row]?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    const things = h('div', { class: 'taking' }), bring = h('div', { class: 'again' }); let said = '';
+    // What goes takes room from the rest, so everything is painted again. Whoever uses the keyboard stays where they were.
+    const draw = () => {
+      const row = [things, bring].find((b) => b.contains(document.activeElement)), at = row ? [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
+      things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) bring.replaceChildren(...this.bringing(o.entry(), o, draw));
+      if (row) [...row.querySelectorAll('button')][at]?.focus({ preventScroll: true });
     };
-    if (entry) draw();
-    this.show(h('h2', null, who), h('p', null, m.by?.vest ? x.lostVest : s.lost > 9 ? fill(x.lostSome, { n: number(s.lost) }) : x.lostNothing), ...tail, entry ? box : null, h('button', { class: 'main', type: 'button', onclick: o.again }, x.again), h('button', { type: 'button', onclick: o.menu }, x.toMenu));
+    draw();
+    const { earlier } = o, again = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.again }, up ? x.playAgain : x.again), menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
+    this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o.studio)), things,
+      earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, m.next ? this.next(m.next, o) : null, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null, bring),
+      // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
+      h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut ? null : again(!up || !claim), !up && earlier ? keep(false) : null, menu(!!m.cut && !claim)));
   }
 
-  private kept(studio: Studio, { weapon: w, ability: a, armor, supplies }: Ending, waits: boolean) {
-    const x = t(), things = [w && !w.sold ? h('figure', null, picture('gun', (c) => studio.gun(c, w.id, w.skin, true)), h('figcaption', null, weaponName(w.id, w.skin))) : null, a && !a.sold ? h('figure', null, abilityIcon(a.id), h('figcaption', null, x.ability[a.id])) : null, armor && !armor.sold ? h('figure', null, armorIcon(armor.id), h('figcaption', null, itemName(armor.id), h('small', null, fill(x.inventory.points, { n: armor.points, total: ARMOR[armor.id].points })))) : null].filter((f) => f !== null), rest = supplies ?? noSupplies();
-    return things.length || hasSupplies(rest) ? h('div', { class: 'found' }, h('h3', null, waits ? x.weaponWaits : x.weaponKept), things.length ? h('div', null, things) : null, hasSupplies(rest) ? packed(rest) : null) : null;
+  /** What got out, and what happens with it now. */
+  private saved(m: Ending, { isPrivate }: EndingActions): (Node | null)[] {
+    const x = t(), s = m.summary, things = m.weapon || m.ability || m.armor || m.supplies;
+    const text = [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
+        m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
+    return [h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens), m.best ? h('p', { class: 'best' }, x.newBest) : null, text ? h('p', null, text) : null];
+  }
+  /** Who did it, what with and how close it was. */
+  private lost({ by, summary: { lost } }: Ending, studio: Studio): (Node | null)[] {
+    const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : x.deletedPlain;
+    return [h('h2', null, who), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
+      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : x.lostNothing)];
+  }
+  /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
+  private counting(n: number) {
+    const e = tokens(n, 'big'), shown = e.lastElementChild!; if (n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return e;
+    e.setAttribute('role', 'img'); e.ariaLabel = number(n); shown.textContent = '0'; let from = 0;
+    const step = (now: number) => {
+      if (!e.isConnected || !this.open) return;
+      const part = Math.min(1, (now - (from ||= now)) / COUNT_MS); shown.textContent = number(n * (1 - (1 - part) ** 3)); if (part < 1) requestAnimationFrame(step); else e.classList.add('pop');
+    };
+    requestAnimationFrame(step); return e;
+  }
+  /** The challenge that is closest to being done. */
+  private next(c: Nearest, { studio, look, guest }: EndingActions) {
+    const x = t(), timed = 'reward' in c, goal = timed ? TIMED[c.id].goal : CHALLENGES[c.id].goal;
+    return h('div', { class: 'next' }, h('h3', null, x.nextChallenge), timed ? prize(studio, c.reward) : reward(studio, c.id, look), h('div', null, h('b', null, timed ? timedText(TIMED[c.id]) : challengeText(c.id)), h('small', null, timed ? rewardName(c.reward) : unlockName(c.id)),
+      bar(c.value / goal, [timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value), guest ? x.nextGuest : ''].filter(Boolean).join('. '))));
+  }
+  /** The tokens for the next life, and the bullets and consumables. */
+  private bringing(e: Entry, o: EndingActions, draw: () => void) {
+    const x = t(), y = x.inventory, { all, on } = o.packing();
+    return [h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, e.options, e.value, (n) => { e.pick(n); draw(); })), ...(hasSupplies(all) ? [h('div', { class: 'field' }, h('small', null, y.bringThem), choice(y.bringThem, [{ value: 1, label: packed(all), title: suppliesNames(all).join(', ') }, { value: 0, label: y.bringNothing }], Number(on), (n) => { o.pack(!!n); draw(); }))] : [])];
+  }
+  /** What is in the inventory, or waits for one. What can go to the next life is chosen right here. */
+  private things(m: Ending, o: EndingActions, picked: (note: string) => void): Node[] {
+    const x = t(), { weapon: w, ability: a, armor, supplies } = m, rest = supplies ?? noSupplies(), offers = m.cut ? [] : o.offers();
+    const gun = (id: WeaponId, skin: WeaponSkin) => [picture('gun', (c) => o.studio.gun(c, id, skin, true)), h('span', null, weaponName(id, skin))], power = (id: AbilityId) => [abilityIcon(id), h('span', null, x.ability[id])], piece = (p: Worn) => [armorIcon(p.id), h('span', null, itemName(p.id)), h('small', null, fill(x.inventory.points, { n: p.points, total: ARMOR[p.id].points }))];
+    const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin) : 'ability' in f ? power(f.ability) : piece(f.armor), h('small', null, f.on ? x.goesAgain : x.takeAgain)))
+      : [w && !w.sold ? gun(w.id, w.skin) : null, a && !a.sold ? power(a.id) : null, armor && !armor.sold ? piece(armor) : null].filter((f) => f !== null).map((f) => h('figure', null, f));
+    return shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [];
   }
 
   /** What the match to create will be like. */

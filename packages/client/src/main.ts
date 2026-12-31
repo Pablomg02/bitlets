@@ -24,6 +24,9 @@ const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), st
 /** What each notice sounds like. The rest are silent. */
 const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied' };
 
+/** What the picture has to itself after being deleted, so that one sees what happened before reading it. */
+const LAST_LOOK_MS = 700;
+
 /** The 3D picture is most of the page. It comes on its own so that the menu does not wait for it. */
 const world = import('./render/view.ts');
 const failed = (e: unknown) => { console.error(e); stage.append(h('div', { class: 'plate dialog' }, h('div', { class: 'face' }, h('h2', null, t().noGraphics), h('p', null, t().noGraphicsText)))); };
@@ -39,14 +42,14 @@ function start() {
   let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
 
   const act = (a: Action): boolean => {
-    if (!match || !connection || (dialog.open && a.k !== 'menu')) return false;
+    if (!match || !connection || ((dialog.open || connection.over) && a.k !== 'menu')) return false;
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
     if (a.k === 'slot') { if (hud.shop === null) usePatch(a.i); else if (hud.stock[a.i]) buy(hud.stock[a.i]!); }
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
-    if (a.k === 'menu') { if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
@@ -86,10 +89,11 @@ function start() {
   function receive(m: ServerMessage) {
     // Only the server knows what a new life has taken: this page may be going back to one that had already started.
     if ((m.t === 'welcome' || m.t === 'resume') && m.took) menu.spent(m.took);
+    if (m.t === 'resume') menu.taken(isPrivate);
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
-      const back = !!match; isPrivate = m.private; menu.taken();
+      const back = !!match; isPrivate = m.private; menu.taken(isPrivate);
       match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
@@ -100,12 +104,13 @@ function start() {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
     // It may still say that it is getting back to the match.
     if (m.how === 'uploaded') hud.say('', 0);
-    hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
-    dialog.ended(m, {
-      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies }); },
-      entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on),
-      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, !!(m.weapon || m.ability || m.armor || m.supplies)); },
+    hud.close(); input.release(); const earlier = menu.waiting(), { profile } = menu.session; menu.received(m);
+    const show = () => dialog.ended(m, {
+      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
+      entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(),
+      isPrivate, guest: !profile, earlier, keep: () => { toMenu(); menu.keep(); },
     });
+    if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }
   function toMenu(error = '') {
     connection?.leave(); connection = null; match = null; input.enabled = false; hud.stop(); dialog.close(); audio.music('menu');
@@ -129,7 +134,7 @@ function start() {
     if (match) {
       debt = Math.min(debt + dt, step * 8);
       for (; debt >= step; debt -= step) {
-        const bit = match.scene.bits.find((b) => b.me), free = dialog.open || connection?.cut;
+        const bit = match.scene.bits.find((b) => b.me), free = dialog.open || !!connection?.over || !!connection?.cut;
         const c = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
         if (out) connection?.send(out);
       }
