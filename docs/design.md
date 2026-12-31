@@ -29,7 +29,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 
 ## A match
 
-1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with a short shield.
 3. **Hunt bugs** for tokens and the odd ability.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -45,7 +45,7 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory |
+| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
@@ -71,7 +71,7 @@ deleted as often, 4.1 times. They upload less, 92 tokens against 140, because th
 ### Bringing tokens in
 
 Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you, or bring a weapon and an ability you have stored. The amount is capped at 500 because it buys power, and the price of both counts. Simulated over 8 rooms of one hour with bots:
+stop you, or bring [what you have stored](#inventory). The amount is capped at 500 because it buys power, and what everything from the inventory is worth counts too. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -241,7 +241,7 @@ Points that are spent before health. Everybody can see what somebody wears and h
 - **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
 - **It is put on by walking over it,** if it is better than what one wears: a better piece, or the same one with more left. No points are lost when changing, and the old piece stays there for somebody else, unless it is empty.
 - **It comes on top** of the weapon or the ability taken from whoever is deleted.
-- It is lost when uploading. Keeping it between matches will come together with bullets and consumables.
+- When uploading, it goes to the inventory with the points it has left: see [Bullets, consumables and armour](#bullets-consumables-and-armour).
 - The bomb vest of the pacts is something else: it goes over the armour, does not wear out and nobody can take it.
 
 It replaced a vest that took away 40% of the damage until its owner was deleted. Every 10 minutes, in 8 simulated matches of 14 minutes with 40 bots:
@@ -317,7 +317,7 @@ Patch is one of them. The code calls all of them patches.
 | Frost grenade | 50 | Thrown up to 8 m away. Whoever is within 2.8 m when it lands goes at half speed for 3 s |
 | Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
 
-**People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
+**People find them.** The first bug that somebody deletes in each life always drops a Patch, which cannot go to the inventory. After that, a leak drops something 4 times out of 100, a daemon 10, a
 trojan 15 and a sniffer 20. The Firewall and The Goose always do.
 
 **The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
@@ -415,6 +415,25 @@ An account keeps up to 10 weapons and 10 abilities between matches. Skins come w
 - What can always be chosen, and protected weapons, take up no room, because they cannot be lost.
 - Private matches lend a copy. Nothing comes in or goes out.
 - A guest who creates an account in time gets what it carried too.
+
+### Bullets, consumables and armour
+
+They follow the same rules as weapons, so the inventory is where the next match is prepared with everything that got out.
+
+| | Bullets and consumables | Armour |
+|---|---|---|
+| Room | 20 consumables, and four full reserves of each class of bullets | 10 pieces, each with the points it has left |
+| If there is no room | Lost | Sold for half of what it is worth |
+| Taking them | As many as a bit can carry: 3 consumables, and the bullets that fit on top of the ones that come with its weapons | One piece |
+| What they count for of the 500 | What they are worth, and part of a token counts as a whole one | What it is worth, less what charging the missing points is worth |
+| Selling them | Never | Half of what it is worth |
+
+- **What everybody gets is only for that match.** Of the bullets, only what goes over the ones that came with the first weapons is kept, also after shooting some. The Patch of the first
+  bug is not kept either. Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
+  them into something to keep.
+- **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
+- **The menu remembers** which consumables and classes of bullets went the last time, and takes them again while there are any left. After being deleted, the final screen shows them
+  and lets one leave them at home. Weapons, abilities and armour are chosen each time.
 
 ## Pacts
 
