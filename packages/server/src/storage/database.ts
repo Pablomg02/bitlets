@@ -99,6 +99,14 @@ const MIGRATIONS = [
   // left of a piece of armour. Of everything else there is one in each row.
   `ALTER TABLE stored ADD COLUMN amount INTEGER NOT NULL DEFAULT 1 CHECK (amount >= 0);
    CREATE UNIQUE INDEX stored_amounts ON stored (account, kind, item) WHERE kind IN ('ammo', 'patch');`,
+  // Looks bought with tokens. `spent` is the sum of what they cost, so that the ranking can count it. Being away does not cost tokens any more, so what worked it out goes.
+  `CREATE TABLE bought (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, item TEXT NOT NULL, since INTEGER NOT NULL, price INTEGER NOT NULL, PRIMARY KEY (account, item)) STRICT, WITHOUT ROWID;
+   ALTER TABLE accounts ADD COLUMN spent INTEGER NOT NULL DEFAULT 0 CHECK (spent >= 0);
+   DROP INDEX accounts_by_tokens;
+   CREATE INDEX accounts_by_worth ON accounts (tokens + spent DESC) WHERE in_ranking = 1;
+   ALTER TABLE accounts DROP COLUMN idle_base;
+   ALTER TABLE accounts DROP COLUMN idle_charged;
+   ALTER TABLE accounts DROP COLUMN last_match;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

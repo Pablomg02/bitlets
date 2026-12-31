@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bombPrice, costOf, dropOnDeletion, idleCost, isEntry, priceOf, uploadSeconds, SHELVES, WEAPONS } from '../src/index.ts';
+import { bombPrice, costOf, dropOnDeletion, isEntry, priceOf, uploadSeconds, SHELVES, WEAPONS } from '../src/index.ts';
 
-const DAY = 86_400_000;
 
 test('half of what a deleted bit carried drops, never less than the minimum', () => {
   assert.equal(dropOnDeletion(400), 200);
@@ -27,11 +26,4 @@ test('everything a machine sells has a price, and base weapons do not', () => {
 test('only the listed amounts can be brought in', () => {
   assert.ok(isEntry(500));
   for (const bad of [1000, -100, 50, '500', NaN, null]) assert.ok(!isEntry(bad), String(bad));
-});
-
-test('idle compute spares the first 1000, waits a day and stops at 30%', () => {
-  assert.equal(idleCost(1000, 0, 300 * DAY), 0);
-  assert.equal(idleCost(100_000, 0, 1.9 * DAY), 0);
-  assert.equal(idleCost(100_000, 0, 2 * DAY), 990);
-  assert.equal(idleCost(100_000, 0, 400 * DAY), 29_700);
 });

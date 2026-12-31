@@ -360,21 +360,44 @@ export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[];
 export const ZONES = ['forest', 'autumn', 'farm', 'lakes', 'ruins', 'firewall', 'node', 'motherboard', 'power', 'sea'] as const;
 export type ZoneId = (typeof ZONES)[number];
 
-export const COLORS = ['#ff5a4e', '#2f8bff', '#ffb61e', '#14b88a', '#9a5cff', '#ff6fb1', '#ff8a1f', '#3ec7e6', '#8bd13f'] as const;
-export const SHAPES = ['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri'] as const;
-export const HATS = ['none', 'headband', 'cowboy', 'pirate', 'astronaut', 'duck', 'chef'] as const;
-export const EYES = ['dots', 'round', 'visor'] as const;
+/** The ones that everybody has, and then the ones for sale. */
+export const COLORS = ['#ff5a4e', '#2f8bff', '#ffb61e', '#14b88a', '#9a5cff', '#ff6fb1', '#ff8a1f', '#3ec7e6', '#8bd13f', '#3a49ff', '#f02cc4'] as const;
+export const FREE_COLORS = 9;
+export const SHAPES = ['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri', 'cloud', 'floppy', 'monitor', 'chip', 'pointer'] as const;
+export const HATS = ['none', 'headband', 'cowboy', 'pirate', 'astronaut', 'duck', 'chef', 'cone', 'mug', 'plant', 'tinfoil', 'fan', 'anvil', 'spinner', 'tophat'] as const;
+export const EYES = ['dots', 'round', 'visor', 'prompt', 'crosses', 'webcam'] as const;
 export type Shape = (typeof SHAPES)[number];
 export type Hat = (typeof HATS)[number];
 export type Eyes = (typeof EYES)[number];
+/**
+ * What comes on top of a look, and all of it is for sale. None of it may help anybody in a match: a pattern keeps the outline of the body, a paint the shape of the weapon, what one leaves behind
+ * goes with whoever hides, and the beam of an upload can be seen just as well.
+ */
+export const EXTRAS = {
+  /** A pattern on the body, in darker tones of its colour. */
+  finish: ['bars', 'progress', 'checker', 'corrupt'],
+  /** On any weapon that has no skin of its own. */
+  paint: ['beige', 'cardboard', 'hazard', 'blueprint', 'rgb', 'gold'],
+  /** What it leaves behind when it walks. */
+  trail: ['cookies', 'packets', 'pointers', 'cable'],
+  /** What becomes of whoever it deletes. */
+  wipe: ['bin', 'error', 'pixels', 'void'],
+  /** What comes when it uploads. */
+  lift: ['cloud', 'blocks', 'saucer'],
+  /** How its name is written. */
+  tag: ['exe', 'html', 'typo', 'verified'],
+} as const;
+export type Extra = keyof typeof EXTRAS;
+export type ExtraId<K extends Extra> = (typeof EXTRAS)[K][number];
+export const EXTRA_KINDS = Object.keys(EXTRAS) as Extra[];
 
 /** How a bit looks. Never affects the simulation. */
-export interface Look {
+export type Look = {
   shape: Shape;
   /** Index into COLORS. */
   color: number;
   eyes: Eyes;
   hat: Hat;
-}
-/** Everybody has all of this: nothing in here may need a challenge. */
-export const DEFAULT_LOOK: Look = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };
+} & { [K in Extra]?: ExtraId<K> };
+/** Everybody has all of this: nothing in here may need a challenge or cost anything. With nothing on the head, so that the body can be seen. */
+export const DEFAULT_LOOK: Look = { shape: 'pill', color: 0, eyes: 'dots', hat: 'none' };

@@ -108,7 +108,7 @@ test('the periods on the page are the ones of the server', async () => {
   assert.match(cookie, new RegExp(`^bitlets_session=.*Max-Age=${60 * 86_400}`)); const mine = cookie.split(';')[0]!;
   assert.equal((await send('PUT', '/api/me/name', { name: 'Correlimos', password }, mine)).status, 200); const { previousUntil } = (await (await send('POST', '/api/me/recovery', { password }, mine)).json()) as { previousUntil: number }; assert.equal(previousUntil - time, 7 * DAY);
   const data = (await (await fetch(`${base}/api/me/export`, { headers: { cookie: mine } })).json()) as { reserved_names: { until: number }[] }; assert.equal(data.reserved_names[0]!.until - time, 30 * DAY); assert.equal(CLAIM_MINUTES, 15);
-  const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); for (let i = 0; i < 25; i++) db.prepare("INSERT INTO accounts (name, password, recovery, created, tokens, look, last_match) VALUES (?, '', '', 0, ?, '{}', 0)").run(`rich_${i}`, i + 1); db.close();
+  const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); for (let i = 0; i < 25; i++) db.prepare("INSERT INTO accounts (name, password, recovery, created, tokens, look) VALUES (?, '', '', 0, ?, '{}')").run(`rich_${i}`, i + 1); db.close();
   assert.equal(((await (await fetch(`${base}/api/leaderboard`)).json()) as unknown[]).length, 20);
 });
 

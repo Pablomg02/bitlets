@@ -305,15 +305,10 @@ test('nothing counts after leaving', async () => {
   assert.equal(server.accounts.profile(id)!.tokens, 600); assert.ok(![...room.players].some((p) => p.account === id));
 });
 
-test('idle compute is charged once, however often the profile is read', async () => {
+test('being away costs nothing', async () => {
   const { Accounts } = await import('../src/storage/accounts.ts'), { openDatabase } = await import('../src/storage/database.ts');
-  let now = 0; const DAY = 86_400_000, browser = { device: null, session: null }, acc = new Accounts(openDatabase(':memory:'), () => now, null, passwords), r = await acc.signUp('saver', 'correct horse', {}, browser); assert.ok(typeof r === 'object');
-  acc.refund(r.account, 11_000); now = 3 * DAY;
-  assert.equal(acc.profile(r.account)!.idle, 199); assert.equal(acc.profile(r.account)!.idle, 0); assert.equal(acc.profile(r.account)!.tokens, 10_801);
-  const v = await acc.signUp('careless', 'correct horse', {}, browser); assert.ok(typeof v === 'object'); acc.refund(v.account, 11_000); const start = now; now += 30 * DAY;
-  acc.record(v.account, { life: { seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, gear: 0, packed: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'left', tokens: 0 }); assert.equal(acc.profile(v.account)!.tokens, 8_472, 'playing without looking at the profile does not skip it'); now = start;
-  now = 900 * DAY; assert.equal(acc.profile(r.account)!.tokens, 8_000, 'never more than 30% of what is over 1000');
-  assert.ok(acc.bring(r.account, 500)); assert.equal(acc.profile(r.account)!.tokens, 7_500);
+  let now = 0; const DAY = 86_400_000, acc = new Accounts(openDatabase(':memory:'), () => now, null, passwords), r = await acc.signUp('saver', 'correct horse', {}, { device: null, session: null }); assert.ok(typeof r === 'object');
+  acc.refund(r.account, 48_000); now = 700 * DAY; assert.equal(acc.profile(r.account)!.tokens, 48_000); assert.ok(acc.bring(r.account, 500)); assert.equal(acc.profile(r.account)!.tokens, 47_500);
 });
 
 test('telemetry reaches the disk without names, and closing gives back what players carried', async () => {

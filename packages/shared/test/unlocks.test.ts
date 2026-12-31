@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITY_IDS, ABILITY_ODDS, ABILITIES, BASE_WEAPONS, CHALLENGES, COLORS, DEFAULT_LOOK, PARTS, Sim, UNLOCK_IDS, WEAPONS, canStartWith, isDone, isOpen, progress, rarityOf, statsOf, wearable, type AbilityId, type Part } from '../src/index.ts';
+import { ABILITY_IDS, ABILITY_ODDS, ABILITIES, BASE_WEAPONS, CHALLENGES, DEFAULT_LOOK, FREE_COLORS, PARTS, Sim, UNLOCK_IDS, WEAPONS, canStartWith, isDone, isOpen, progress, rarityOf, statsOf, wearable, type AbilityId, type Part } from '../src/index.ts';
 
 const all = Object.entries(PARTS).flatMap(([kind, list]) => list.map((id) => `${kind}:${id}` as Part));
 
@@ -15,7 +15,7 @@ test('someone new has enough to choose from, and the look everybody starts with 
 });
 
 test('a look loses only what is locked', () => {
-  const look = { shape: 'toast', color: COLORS.length - 1, eyes: 'visor', hat: 'duck' } as const;
+  const look = { shape: 'toast', color: FREE_COLORS - 1, eyes: 'visor', hat: 'duck' } as const;
   assert.deepEqual(wearable(look), { ...look, shape: DEFAULT_LOOK.shape, eyes: DEFAULT_LOOK.eyes, hat: 'none' });
   assert.deepEqual(wearable(look, new Set(['hat:duck'])), { ...look, shape: DEFAULT_LOOK.shape, eyes: DEFAULT_LOOK.eyes });
   assert.deepEqual(wearable(look, new Set(['hat:duck', 'eyes:visor', 'shape:toast'])), look);
