@@ -47,7 +47,7 @@ const patchWords = (id: PatchId) => { const p = PATCHES[id], { frost } = PATCHES
 export const patchDoes = (id: PatchId) => fill(t().patchDoes[id], patchWords(id)), patchMore = (id: PatchId) => fill(t().patchMore[id], patchWords(id));
 /** Descriptions take their numbers from the balance data, so they never go stale. */
 /** The numbers that the texts about a weapon may need. */
-function weaponFacts(id: WeaponId) { const { pellets = 1, magazine = 0, burst }: Weapon = WEAPONS[id]; return { hits: hitsOf(id), pellets, magazine, burst: burst?.shots ?? 1, rate: Math.round(rateOf(id)) }; }
+function weaponFacts(id: WeaponId) { const { pellets = 1, magazine = 0, burst, chill }: Weapon = WEAPONS[id]; return { hits: hitsOf(id), pellets, magazine, burst: burst?.shots ?? 1, chills: chill?.hits ?? 0, rate: Math.round(rateOf(id)) }; }
 export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
   if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
   if (id in PATCHES) return fill(t().patchInfo[id as PatchId], patchWords(id as PatchId));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { costOf, AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, secondsFor, suppliesOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId, fullArmor } from '../src/index.ts';
+import { cellOf, costOf, spareOf, AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, secondsFor, suppliesOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId, fullArmor } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
@@ -11,15 +11,15 @@ function alone(o: Partial<SpawnOptions> = {}) {
 }
 const gun = (id: WeaponId) => ({ weapon: { id, skin: 'stock' as const } });
 const GUNS = WEAPON_IDS.filter((id) => (WEAPONS[id] as Weapon).ammo);
-const everything = (b: Bit, id: WeaponId) => loadedOf(b.weapon) + b.ammo[(WEAPONS[id] as Weapon).ammo!];
+const everything = (b: Bit, id: WeaponId) => loadedOf(b.weapon) + spareOf(b, id);
 
 test('every weapon that shoots has a magazine, and fits what it starts with', () => {
-  for (const id of WEAPON_IDS) { const w: Weapon = WEAPONS[id]; assert.equal(w.kind === 'melee', !w.ammo, id); if (w.ammo) { assert.ok(w.magazine && w.reload, id); assert.ok(w.magazine! * START_MAGAZINES <= AMMO[w.ammo].max, id); } }
+  for (const id of WEAPON_IDS) { const w: Weapon = WEAPONS[id]; assert.equal(w.kind === 'melee', !w.ammo, id); if (w.ammo) { assert.ok(w.magazine && w.reload, id); assert.ok((w.magazine! / cellOf(id)) * START_MAGAZINES <= AMMO[w.ammo].max, id); } }
 });
 
 test('a weapon shoots exactly the bullets it has, and then only shoves', () => {
   for (const id of GUNS) {
-    const { sim, me, notices, count } = alone(gun(id)), total = everything(me, id), w: Weapon = WEAPONS[id]; assert.equal(total, w.magazine! + suppliesOf(id));
+    const { sim, me, notices, count } = alone(gun(id)), total = everything(me, id), w: Weapon = WEAPONS[id]; assert.equal(total, w.magazine! + suppliesOf(id) * cellOf(id));
     me.firing = true; run(sim, secondsFor(id, total) + 2);
     assert.equal(count.shots, total, id); assert.equal(everything(me, id), 0); assert.equal(notices.filter((n) => n.startsWith('no_bullets')).length, 1, `${id} says it once`);
   }

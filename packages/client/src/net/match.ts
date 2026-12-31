@@ -8,17 +8,19 @@ import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
 export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
-export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt' | 'armor'; age: number; dx: number }
-interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number }
-interface Anim { phase: number; recoil: number; squash: number; flash: number }
+export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt' | 'armor'; age: number; dx: number; /** Whose damage it adds up, or -1. */ of: number }
+interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number; cold: boolean }
+interface Anim { phase: number; recoil: number; squash: number; flash: number; /** Seconds left of its ray, and how hot it is. */ burning: number; heat: number }
 
 const DT = 1 / TICK_RATE;
+/** Seconds that a ray stays in sight after each moment of it: a bit more than what the next one takes. */
+const RAY = 0.16;
 /** How close to us a line has to pass to be pointing at us. */
 const CLOSE_CALL = 50;
 /** Seconds that somebody who stops aiming at us stays in the picture. */
 const CALM_DOWN = 0.8;
-const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
-const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0 });
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
+const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
 
 /** The match as this browser knows it: turns snapshots into a scene that moves at the screen's own pace. */
@@ -36,6 +38,8 @@ export class Match {
   threat: BitView | BugView | null = null;
   /** Seconds since its line pointed at us. */
   private threatAge = 0;
+  /** Whom our own ray is on, and how hot it is. */
+  private burnt: number | null = null; private heat = 0; private sinceBurnt = 9;
   prediction: Prediction | null = null;
   /** Heard for every effect as it is shown. */
   onFx: (e: FxEvent) => void = () => {};
@@ -74,7 +78,7 @@ export class Match {
     // What involves us is shown right away; the rest waits until its moment is drawn. A warning cannot wait: it is there to give time.
     for (const e of m.fx) {
       const own = 'o' in e && e.o === this.id, onMe = e.k === 'hurt' && e.v === this.id;
-      if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'slash' || (e.k === 'reload' && this.sinceReload < 0.9))) continue;
+      if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'ray' || e.k === 'slash' || (e.k === 'reload' && this.sinceReload < 0.9))) continue;
       // It started for something that only the server knew, such as an upload that has just been cancelled.
       if (own && e.k === 'reload') this.sinceReload = 0;
       if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn' || e.k === 'frost')) this.show(e); else this.waiting.push({ t, e });
@@ -95,7 +99,7 @@ export class Match {
     const press = (c.fire ? PRESS.fire : 0) | c.press, q: InputTick = [Math.round(c.mx * 100), Math.round(c.my * 100), Math.round(c.a * 100), press];
     this.aim = q[2] / 100; this.seq++;
     const { gun } = this.prediction, reloading = gun.reload > 0, done = this.prediction.press(this.seq, q); this.batch.push(q);
-    this.sinceShot += DT; this.sinceReload += DT; this.firing = shoots(this.prediction.gun, c.fire) && !this.prediction.gun.reload;
+    this.sinceShot += DT; this.sinceReload += DT; this.sinceBurnt += DT; this.firing = shoots(this.prediction.gun, c.fire) && !this.prediction.gun.reload;
     if (done === 'shot' || done === 'shove') this.fire(gun.weapon.id, done === 'shove', loadedOf(this.prediction.gun.weapon));
     if (!reloading && gun.reload > 0) { this.sinceReload = 0; this.show({ k: 'reload', x: this.me.x, y: this.me.y, o: this.id }); }
     if (this.batch.length < 2) return null;
@@ -111,7 +115,29 @@ export class Match {
     this.sinceShot = 0; this.lastShot = kind; this.lastLoaded = loaded;
     if (w.kind === 'melee' || empty) this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
     else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
+    else if (w.kind === 'ray') {
+      const { length, on } = this.reach(at, w.range), same = on !== null && on === this.burnt && this.sinceBurnt < w.heat!.grace, heat = same ? Math.min(1, this.heat + w.cooldown / w.heat!.seconds) : 0;
+      // A shield cools it down. While it is on nobody it keeps what it had, for a moment.
+      if (on !== null) { this.burnt = this.scene.bits.find((o) => o.id === on)?.shield ? null : on; this.heat = heat; this.sinceBurnt = 0; }
+      this.show({ k: 'ray', x, y, x2: at.x + Math.cos(a) * length, y2: at.y + Math.sin(a) * length, r: Math.round(heat * 10), o: this.id }); this.shake = Math.max(this.shake, 0.6 + heat);
+    }
     else { for (let i = 0; i < (w.pellets ?? 1); i++) this.show({ k: 'shot', x, y, a: a + (Math.random() * 2 - 1) * w.spread!, w: id, o: this.id }); this.shake = Math.max(this.shake, w.pellets ? 4 : 1.2); }
+  }
+
+  private sameTeam(a: number, b: number) {
+    const p = this.bits.latest(a), q = this.bits.latest(b); if (a === b) return true; if (!p || !q || (p[7] | q[7]) & FLAG.traitor) return false;
+    return (p[10] >= 0 ? p[10] : a) === (q[10] >= 0 ? q[10] : b);
+  }
+  /** Where a ray ends, and who it is on. */
+  private reach(b: { id: number; x: number; y: number; a: number }, range: number): { length: number; on: number | null } {
+    let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);
+    // It goes through the team of whoever shoots, except a person who aims at their own boss.
+    const turnsOn = (o: BitView) => this.bits.latest(b.id)?.[10] === o.id && !rider?.bot && !(rider?.ride && rider.ride === o.ride);
+    const look = (o: { id: number; x: number; y: number }, r: number) => { const dx = o.x - b.x, dy = o.y - b.y, along = dx * ca + dy * sa; if (along > 0 && along - r * 0.5 < length && Math.abs(dy * ca - dx * sa) < r + 4) { length = Math.max(MUZZLE, along - r * 0.5); on = o.id; } };
+    for (const o of this.scene.bits) if (o.id !== b.id && (!this.sameTeam(b.id, o.id) || turnsOn(o))) look(o, BIT_RADIUS);
+    // Whose helper it is, is only known when it is ours.
+    for (const o of this.scene.bugs) if (!o.helper || ours !== (o.helper === 'ours')) look(o, BUGS[o.type].radius);
+    return { length, on };
   }
 
   /* ---------- Effects ---------- */
@@ -120,16 +146,20 @@ export class Match {
     this.onFx(e); if (e.k === 'reload') return;
     const { fx, debris } = this.scene;
     switch (e.k) {
-      case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o }); this.anim(e.o).recoil = 1; fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
+      case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o, cold: !!w.chill }); this.anim(e.o).recoil = 1; fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
       case 'hurt': {
-        const a = this.anim(e.v); a.flash = 0.1; a.squash = 0.8;
+        // A ray hurts ten times a second: it blinks, and its numbers are added up into one.
+        const a = this.anim(e.v), ray = this.anim(e.o).burning > 0; if (!ray || a.flash < -0.12) { a.flash = 0.1; a.squash = 0.8; }
         if (e.v === this.id) this.shake = Math.min(10, this.shake + e.n * 0.15);
-        if (e.v === this.id || e.o === this.id) this.numbers.push({ x: e.x, y: e.y, n: e.n, kind: e.armor ? 'armor' : e.v === this.id ? 'mine' : 'dealt', age: 0, dx: Math.random() * 24 - 12 });
+        const kind = e.armor ? 'armor' as const : e.v === this.id ? 'mine' as const : 'dealt' as const, sum = ray && (e.v === this.id || e.o === this.id) ? this.numbers.find((q) => q.of === e.v && q.kind === kind && q.age < 0.3) : undefined;
+        if (sum) { sum.n += e.n; sum.age = 0.05; sum.x = e.x; sum.y = e.y; } else if (e.v === this.id || e.o === this.id) this.numbers.push({ x: e.x, y: e.y, n: e.n, kind, of: ray ? e.v : -1, age: 0, dx: Math.random() * 24 - 12 });
         return;
       }
       case 'boom':
         for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 190; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: i % 3 ? e.c ?? '#c9c4ea' : '#ffffff' }); }
         break;
+      case 'ray': { const a = this.anim(e.o); a.burning = RAY; a.heat = e.r / 10; a.recoil = 0.25; if (Math.random() < 0.6) debris.push({ x: e.x2, y: e.y2, vx: Math.random() * 160 - 80, vy: Math.random() * 160 - 80, age: 0, life: 0.3, size: 2 + a.heat * 3, color: '#ff9ad8' }); return; }
+      case 'freeze': for (let i = 0; i < 9; i++) { const a = Math.random() * 6.283; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, age: 0, life: 0.5, size: 5, color: '#dff6ff' }); } break;
       case 'beam': case 'slash': this.anim(e.o).recoil = 1; break;
       case 'ring': if (e.wide && e.r > 140 && this.distance(e.x, e.y) < 900) this.shake = Math.max(this.shake, 6); break;
       default: break;
@@ -161,7 +191,7 @@ export class Match {
     this.shake *= Math.exp(-dt * 9);
   }
 
-  private settle(id: number, speed: number, dt: number): Anim { const a = this.anim(id); a.phase += speed * dt * 0.06; a.recoil *= Math.exp(-dt * 14); a.flash -= dt; a.squash += (1 - a.squash) * Math.min(1, dt * 12); return a; }
+  private settle(id: number, speed: number, dt: number): Anim { const a = this.anim(id); a.phase += speed * dt * 0.06; a.recoil *= Math.exp(-dt * 14); a.flash -= dt; a.burning -= dt; a.squash += (1 - a.squash) * Math.min(1, dt * 12); return a; }
 
   private addBits(t: number, dt: number, k: number, rides: Map<number, VehicleView>) {
     const s = this.scene; s.bits = []; const best = this.top[0], boss = this.bits.latest(this.id)?.[10] ?? -1;
@@ -178,7 +208,7 @@ export class Match {
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
-        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost),
+        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,
@@ -187,6 +217,9 @@ export class Match {
   }
   private addLines(dt: number) {
     const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(), all = [...this.scene.bits, ...this.scene.bugs]; let near = Infinity, threat: BitView | BugView | null = null;
+    // Whoever goes out of sight does not come back with the ray that they had.
+    const seen = new Set(this.scene.bits.map((b) => b.id)); for (const [id, a] of this.anims) if (!seen.has(id)) a.burning = 0;
+    for (const b of this.scene.bits) if (b.ray) b.ray.length = this.reach(b, WEAPONS[b.weapon].range).length;
     for (const b of all) {
       if (!b.line) continue;
       const { range } = WEAPONS['gun' in b ? b.gun!.id : (b as BitView).weapon]; b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || ('ally' in b && b.ally)) continue;
@@ -227,7 +260,7 @@ export class Match {
         q.x += (q.vx * dt) / n; q.y += (q.vy * dt) / n;
         if (world.insideWall(q.x, q.y) || this.touches(q)) { s.fx.push({ e: { k: 'spark', x: q.x, y: q.y }, age: 0, life: LIFE.spark, seed: Math.random() * 6 }); return false; }
       }
-      s.bullets.push({ x: q.x, y: q.y, a: Math.atan2(q.vy, q.vx), mine: q.by === this.id });
+      s.bullets.push({ x: q.x, y: q.y, a: Math.atan2(q.vy, q.vx), mine: q.by === this.id, cold: q.cold });
       return true;
     });
   }

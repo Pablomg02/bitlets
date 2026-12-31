@@ -10,7 +10,7 @@ export interface BitView {
   weapon: WeaponId; skin: WeaponSkin;
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;
-  shield: boolean; cloak: boolean; /** The bomb vest of an ally. */ vest: boolean; armor?: Worn | null; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; frost?: boolean; firing: boolean; traitor: boolean;
+  shield: boolean; cloak: boolean; /** The bomb vest of an ally. */ vest: boolean; armor?: Worn | null; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; frost?: boolean; frozen?: boolean; /** The ray that comes out of its weapon, and how hot it is, from 0 to 1. */ ray?: { length: number; heat: number } | null; firing: boolean; traitor: boolean;
   line?: Line | null;
   ride: VehicleView | null; upload: number;
   me: boolean; ally: boolean; crown: boolean; mood?: Expression; scale?: number;
@@ -19,7 +19,7 @@ export interface BugView { id: number; type: BugId; x: number; y: number; a: num
   /** What it fights with, and whether it is in its hands. */
   gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null }
 export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number } | { kind: 'armor'; armor: ArmorId; points: number });
-export interface BulletView { x: number; y: number; a: number; mine: boolean }
+export interface BulletView { x: number; y: number; a: number; mine: boolean; cold?: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
 export interface Bit3 { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }
 

@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 13;
+export const BALANCE_VERSION = 14;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -22,7 +22,8 @@ export interface Weapon {
   /** Walking speed multiplier while holding it. */
   weight: number;
   tier: 0 | 1 | 2 | 3;
-  kind: 'melee' | 'bullet' | 'beam';
+  /** A beam goes through everybody at once. A ray is a beam that does not stop, and ends at the first one it touches. */
+  kind: 'melee' | 'bullet' | 'beam' | 'ray';
   speed?: number;
   spread?: number;
   pellets?: number;
@@ -36,7 +37,15 @@ export interface Weapon {
   magazine?: number; reload?: number;
   /** A thin line shows everybody where it aims. It is there for this many seconds before it can shoot: after taking it in the hands and after reloading. */
   sight?: number;
+  /** Shots that come out of each bullet of its class, for those that spend it little by little. */
+  cell?: number;
+  /** Each hit slows down for this long, and so many in a row freeze: see FROZEN. */
+  chill?: { seconds: number; hits: number };
+  /** Its damage grows up to `most` while it stays on the same target for so many seconds. It may lose it for `grace` and still find it hot. */
+  heat?: { most: number; seconds: number; grace: number };
 }
+/** On the spot for a second, and then nobody can do it again for a while. Hits further apart than `memory` do not add up. */
+export const FROZEN = { seconds: 1, immune: 5, memory: 1.2 } as const;
 
 /** Bullets are shared by every weapon of a class. `max` is what a bit can carry outside the magazine and `pack` what a bug drops; the machine sells two packs for `price`. */
 export const AMMO = {
@@ -67,6 +76,8 @@ export const WEAPONS = {
   smg: { damage: 8, cooldown: 0.08, range: 330, weight: 0.96, tier: 1, kind: 'bullet', speed: 800, spread: 0.14, prefer: 150, ammo: 'pistol', magazine: 24, reload: 1.4, price: 70 },
   double: { damage: 11, cooldown: 0.16, range: 270, weight: 0.88, tier: 2, kind: 'bullet', speed: 780, spread: 0.34, pellets: 6, prefer: 110, ammo: 'shotgun', magazine: 2, reload: 2.4, price: 160 },
   burst: { damage: 14, cooldown: 0.43, burst: { shots: 3, gap: 0.07 }, range: 600, weight: 0.72, tier: 2, kind: 'bullet', speed: 1000, spread: 0.025, prefer: 260, ammo: 'rifle', magazine: 24, reload: 1.9, price: 220 },
+  freezer: { damage: 12, cooldown: 0.2, range: 430, weight: 0.84, tier: 3, kind: 'bullet', speed: 950, spread: 0.03, prefer: 200, ammo: 'energy', cell: 3, magazine: 15, reload: 2.2, chill: { seconds: 1.2, hits: 5 }, price: 400 },
+  laser: { damage: 4, cooldown: 0.1, range: 430, weight: 0.8, tier: 3, kind: 'ray', prefer: 240, ammo: 'energy', cell: 8, magazine: 40, reload: 2.6, heat: { most: 13, seconds: 1.2, grace: 0.25 }, price: 420 },
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
@@ -83,8 +94,10 @@ export const WEAPON_SKINS = ['stock', 'mint', 'sunset', 'glitch', 'firewall', 'g
 export type WeaponSkin = (typeof WEAPON_SKINS)[number];
 /** Skins that exist for a weapon. Only the two big bugs carry the last two, always on a raygun, and nobody on the island carries a katana with another skin. */
 export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, w === 'katana' ? 1 : 4));
+/** Damage of each hit, after so many seconds on the same target. */
+export const damageAt = (w: WeaponId, seconds: number) => { const { damage, heat }: Weapon = WEAPONS[w]; return heat ? damage + (heat.most - damage) * Math.min(1, seconds / heat.seconds) : damage; };
 /** Times it has to hit to delete someone unprotected. */
-export const hitsOf = (w: WeaponId) => { const { damage, pellets = 1 }: Weapon = WEAPONS[w]; return Math.ceil(MAX_HP / (damage * pellets)); };
+export const hitsOf = (w: WeaponId) => { const { cooldown, pellets = 1 }: Weapon = WEAPONS[w]; let n = 0; for (let left = MAX_HP; left > 0.001; n++) left -= damageAt(w, n * cooldown) * pellets; return n; };
 /** Shots per second while the magazine lasts. */
 export const rateOf = (w: WeaponId) => { const { cooldown, burst }: Weapon = WEAPONS[w]; return burst ? burst.shots / ((burst.shots - 1) * burst.gap + cooldown) : 1 / cooldown; };
 /** Seconds from the first shot to the last one of `n`, reloading when it runs out. */
@@ -195,7 +208,9 @@ export interface BugSpec {
   /** How far it notices somebody, and how far from home it goes after them. */
   sight: number; leash: number;
   /** How often it drops an ability, a magazine and a consumable, from 0 to 1. */
-  abilityDrop: number; bullets: number; patch: number;
+  abilityDrop: number; bullets: number;
+  /** A weapon that it drops now and then without using it. */
+  gift?: { weapon: WeaponId; chance: number }; patch: number;
   /** The weapons it may carry. It always drops the one it has. */
   arms?: readonly WeaponId[];
   /** How many there are on the island, for those that can be anywhere, and seconds until another one comes. */
@@ -204,8 +219,8 @@ export interface BugSpec {
 export const BUGS = {
   leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04 },
   daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1, gift: { weapon: 'laser', chance: 0.35 } },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, gift: { weapon: 'freezer', chance: 0.35 } },
   trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: 6, back: 150 },
   sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: 2, back: 300 },
 } as const satisfies Record<string, BugSpec>;

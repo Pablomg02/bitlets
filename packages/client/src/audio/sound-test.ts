@@ -28,6 +28,8 @@ const EVENTS = {
   sniper: (at) => send({ k: 'shot', w: 'sniper', o: 1 }, at),
   smg: (at) => volley('smg', 14, at), double: (at) => volley('double', 2, at), burst: (at) => volley('burst', 6, at),
   raygun: (at) => send({ k: 'beam', o: 1 }, at),
+  freezer: (at) => volley('freezer', 6, at), freeze: (at) => send({ k: 'freeze', o: 1 }, at),
+  laser: (at) => { for (let i = 0; i < 24; i++) later(i * WEAPONS.laser.cooldown, () => send({ k: 'ray', o: 1, r: Math.min(10, Math.round((i * WEAPONS.laser.cooldown * 10) / WEAPONS.laser.heat.seconds)) }, at)); },
   dash: (at) => { shooter++; const o = shooter; times(6, 0.03, () => send({ k: 'ghost', o }, at)); },
   cloak: (at) => times(7, 0, () => send({ k: 'puff', x: Math.random() * 44 - 22, y: Math.random() * 44 - 22 }, at)),
   hook: (at) => send({ k: 'hook', o: 1 }, at),
@@ -49,7 +51,7 @@ const GROUPS: [string, [SoundName, string, string][]][] = [
   ['Weapons', [
     ['knife', 'Knife', 'A swing'], ['pistol', 'Pistol', 'One shot'], ['shotgun', 'Shotgun', 'Many pellets, one sound'],
     ['rifle', 'Rifle', 'A burst'], ['raygun', 'Raygun', 'One beam'], ['sniper', 'Sniper rifle', 'One shot, from far away'], ['reload', 'Reload', 'A new magazine'],
-    ['smg', 'Machine pistol', 'Half a magazine'], ['double', 'Double barrel', 'Both barrels'], ['burst', 'Burst rifle', 'Two bursts'],
+    ['smg', 'Machine pistol', 'Half a magazine'], ['double', 'Double barrel', 'Both barrels'], ['burst', 'Burst rifle', 'Two bursts'], ['freezer', 'Freezer', 'Six shots, enough to freeze'], ['freeze', 'Frozen', 'Somebody stops on the spot'], ['laser', 'Laser', 'Getting hotter on the same target'],
   ]],
   ['Abilities', [
     ['dash', 'Dash', 'A burst of speed'], ['cloak', 'Cloak', 'Fading from view'], ['hook', 'Hook', 'Thrown'],

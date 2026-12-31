@@ -31,6 +31,10 @@ const STEP = 1 / 60;
 export const noBullets = (): Bullets => Object.fromEntries(AMMO_IDS.map((id) => [id, 0])) as Bullets;
 export const ammoOf = (id: WeaponId): AmmoId | null => (WEAPONS[id] as Weapon).ammo ?? null;
 export const magazineOf = (id: WeaponId) => (WEAPONS[id] as Weapon).magazine ?? 0;
+/** Shots that come out of each bullet of its class. */
+export const cellOf = (id: WeaponId) => (WEAPONS[id] as Weapon).cell ?? 1;
+/** Shots it could still make with what is outside the magazine. */
+export const spareOf = (g: Gunner, id: WeaponId) => { const kind = ammoOf(id); return kind ? g.ammo[kind] * cellOf(id) : 0; };
 export const loadedOf = (w: Held) => w.loaded ?? magazineOf(w.id);
 export const foundOf = (g: Gunner): Held | null => (g.weapon !== g.base ? g.weapon : g.found);
 export const backOf = (g: Gunner): Held | null => (g.weapon !== g.base ? g.base : g.found);
@@ -45,7 +49,7 @@ export const isAiming = (g: Gunner) => (WEAPONS[g.weapon.id] as Weapon).sight !=
 export function takeAim(g: Gunner) { g.fireWait = Math.max(g.fireWait, (WEAPONS[g.weapon.id] as Weapon).sight ?? 0); }
 
 /** Bullets that come with a weapon, besides the ones inside. */
-export const suppliesOf = (id: WeaponId) => { const kind = ammoOf(id); return kind ? Math.max(magazineOf(id), AMMO[kind].pack) * START_MAGAZINES : 0; };
+export const suppliesOf = (id: WeaponId) => { const kind = ammoOf(id); return kind ? Math.max(Math.ceil(magazineOf(id) / cellOf(id)), AMMO[kind].pack) * START_MAGAZINES : 0; };
 /** At least the bullets that come with a weapon. More are kept. */
 export function supply(g: Gunner, id: WeaponId) { const kind = ammoOf(id); if (kind) g.ammo[kind] = Math.max(g.ammo[kind], suppliesOf(id)); }
 /** Adds what fits and returns what does not. */
@@ -56,8 +60,10 @@ export function endBurst(g: Gunner) { if (g.burst > 0) { g.burst = 0; g.fireWait
 /** Shooting ends these two, so what was left of a burst must not waste them. */
 export const cutsBurst = (id: AbilityId) => id === 'shield' || id === 'cloak';
 
+/** Whole bullets that fit in the magazine: one that gives several shots waits until there is room for all of them. */
+const roomOf = (w: Held) => Math.floor((magazineOf(w.id) - loadedOf(w)) / cellOf(w.id));
 export function startReload(g: Gunner): boolean {
-  const kind = ammoOf(g.weapon.id); if (!kind || g.reload > 0 || g.ammo[kind] <= 0 || loadedOf(g.weapon) >= magazineOf(g.weapon.id)) return false;
+  const kind = ammoOf(g.weapon.id); if (!kind || g.reload > 0 || g.ammo[kind] <= 0 || roomOf(g.weapon) < 1) return false;
   endBurst(g); g.reload = (WEAPONS[g.weapon.id] as Weapon).reload!; return true;
 }
 /** Both weapons share the wait between shots, so changing is never a way to shoot sooner. */
@@ -71,8 +77,8 @@ export function stepGun(g: Gunner, dt: number) {
   g.fireWait = Math.max(-1, g.fireWait - dt);
   if (g.reload <= 0 || (g.reload -= dt) > READY) return;
   g.reload = 0; const kind = ammoOf(g.weapon.id); if (!kind) return;
-  const n = Math.min(magazineOf(g.weapon.id) - loadedOf(g.weapon), g.ammo[kind]);
-  g.weapon.loaded = loadedOf(g.weapon) + n; g.ammo[kind] -= n; takeAim(g);
+  const n = Math.min(roomOf(g.weapon), g.ammo[kind]);
+  g.weapon.loaded = loadedOf(g.weapon) + n * cellOf(g.weapon.id); g.ammo[kind] -= n; takeAim(g);
 }
 
 export type Pull = 'shot' | 'shove' | 'reload' | null;

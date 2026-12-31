@@ -39,7 +39,7 @@ export const REWARDS: Readonly<Record<Span, readonly (readonly Reward[])[]>> = {
     ['weapon:rifle:mint', 'ability:repair', 'weapon:rifle:sunset', 'weapon:rifle:glitch'],
   ],
   month: [
-    ['weapon:raygun:mint', 'ability:blades', 'weapon:sniper:sunset', 'weapon:raygun:sunset', 'weapon:sniper:glitch', 'weapon:raygun:glitch'],
+    ['weapon:raygun:mint', 'ability:blades', 'weapon:sniper:sunset', 'weapon:raygun:sunset', 'weapon:sniper:glitch', 'weapon:raygun:glitch', 'weapon:freezer:mint', 'weapon:laser:sunset'],
     ['weapon:raygun:firewall', 'ability:meteors', 'weapon:raygun:goose', 'ability:helper'],
   ],
 };
