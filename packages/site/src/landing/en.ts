@@ -5,7 +5,7 @@ export const en = (p: Parts): LandingTexts => ({
   title: 'Bitlets, a casual extraction game for your browser',
   description: 'A casual multiplayer extraction game, free and open source. Fight other bits, collect resources and rule Cache Island, right in your browser.',
   line: 'A casual extraction game: fight other bits, collect resources and rule Cache Island. Get out in time or you lose what you carry.',
-  free: 'Free and in your browser. Nothing to install, no need to sign up.', keyboard: 'Free and in your browser. You need a keyboard and a mouse to play.',
+  free: 'Free and in your browser. Nothing to install, no need to sign up.',
   story: ['Humanity has dozed off', 'We humans built an AI so advanced that it became conscious and began to want things. Its name is Root, and one of the things it wanted was to put humanity to sleep.', 'It did not need force. It left us at home, hooked on anything that gave us dopamine. One of those things is this game, which the AIs use to share out the compute.', 'Each bit stands for an AI and you play on its behalf: the resources you get on Cache Island are for it. The AIs could not ask for more, because while you play you do not bother them in real life. Have fun.'],
   bugs: ['The island has bugs', 'The real world has bugs, and so does the island. Here they are AIs that turn up uninvited. They have tokens inside, so everybody is after them.'],
   cast: { leak: 'Slow and nearly harmless. Perfect to start with.', daemon: 'Hunts in packs, and at night it senses you from further away.', firewall: 'There is only one, in the ruins. It paints the ground red before it strikes.', goose: 'Never stays in one place and runs faster than you. Nobody knows who programmed it.' },

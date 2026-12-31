@@ -52,6 +52,8 @@ ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
 <h2>Las teclas</h2>
 ${p.keys()}
 <p>También puedes moverte con las flechas y disparar con la barra espaciadora. Las teclas van por su posición, así que funcionan igual en cualquier teclado.</p>
+<h3>En el móvil o la tableta</h3>
+<p>El pulgar izquierdo anda y el derecho apunta, los pongas donde los pongas. Empuja más el derecho para disparar, o da un toque para disparar una vez. Un botón amarillo dice lo que haría la F. Toca una habilidad o un consumible para usarlo, o arrastra desde los que van a algún sitio para apuntar; vuelve al botón si te arrepientes.</p>
 <h3>La tecla F hace lo que toca</h3>
 <p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, proponer un pacto, subirte a un vehículo y abrir una máquina.</p>
 <h2>Antes de entrar</h2>

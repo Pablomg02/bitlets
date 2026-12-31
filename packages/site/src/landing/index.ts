@@ -4,7 +4,7 @@ import { STOPS } from './stops.ts';
 
 type Entry = [title: string, ...paragraphs: string[]];
 export interface LandingTexts {
-  title: string; description: string; line: string; free: string; keyboard: string;
+  title: string; description: string; line: string; free: string;
   story: Entry; bugs: Entry; /** What each bug is like, in one line. */ cast: { leak: string; daemon: string; firewall: string; goose: string };
   tokens: Entry; match: Entry; prepare: Entry; hunt: Entry; machines: Entry; pacts: Entry; cloud: Entry; lose: string; controls: string;
   fair: Entry; open: Entry; code: string; docs: string; licences: Entry[];

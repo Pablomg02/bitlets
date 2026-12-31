@@ -634,6 +634,20 @@ hard beats normal 76% and hard beats easy 91%. In 12 matches of 15 minutes with 
 On average a bit is deleted as often as with the first bots, 4.5 times against 4.7, so the island is no more violent than before. It is a little
 with hard ones only: 5.9 times. The easy ones are already better than the first bots, which lost 7 out of 10 duels against them.
 
+## Phones and tablets
+
+The same match with the same rules, upright or on its side. The left thumb walks and the right one aims, each with a stick that appears where the thumb lands. The one
+that aims shoots when it is pushed further, and a tap shoots once. One button says what `F` would do. What goes somewhere (dash, blink, hook, meteors and
+the frost grenade) is aimed by dragging from its button, and coming back to it cancels. With just a tap, what moves the bit goes where it walks and
+the rest where it aims.
+
+Thumbs get a little help to aim, because they cover what they aim at. The browser gives it, with what the player can see:
+
+- It never looks at whoever is hidden, out of the picture, behind a wall or out of reach.
+- It turns the weapon by at most 60% of what is missing, within 11 degrees, so the thumb is always in charge.
+- It has to stay behind a mouse. In a model of three players shooting at somebody who dodges, over the pistol, the fast rifle and the freezer at 150, 250 and 380
+  units, a thumb goes from 21.6 to 25.6 of damage per second. An ordinary mouse makes 30.0 and a good one 36.7. It is a model: watch it with people.
+
 ## Look
 
 Low-poly 3D in pastel colours without textures: warm light, cool shadows. The world is pastel and the bits are vivid. Low camera by
