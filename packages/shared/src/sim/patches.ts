@@ -44,7 +44,7 @@ function throwFrost(sim: Sim, b: Bit, at?: Point) {
 /** It slows down everybody around, bugs included, except the team of whoever threw it. A shield stops it, as it stops everything else. */
 function freeze(sim: Sim, { x, y, by, friends }: Frost) {
   const { radius, seconds } = PATCHES.frost;
-  for (const o of sim.bitsNear(x, y, radius)) if (o !== by && !friends.includes(o) && !sim.sameTeam(o, by) && o.shield <= 0) { o.frost = seconds; alarm(sim, o, by); }
+  for (const o of sim.bitsNear(x, y, radius)) if (o !== by && !friends.includes(o) && !sim.sameTeam(o, by) && o.shield <= 0) { o.frost = seconds; by.truce = 0; alarm(sim, o, by); }
   for (const m of sim.bugsNear(x, y, radius)) if (!sim.friendly(m, by) && !friends.includes(m.owner!)) m.frost = seconds;
 }
 

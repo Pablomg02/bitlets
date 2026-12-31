@@ -10,7 +10,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -125,6 +125,8 @@ export interface Self {
   ammo: Record<AmmoId, number>;
   /** The id of the box it is opening, or 0. Who asked for it counts the seconds: see BOXES. */
   opening: number;
+  /** Bugs deleted towards the weapon that they lend: see FIRST_WEAPON. */
+  hunted: number;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }
@@ -139,7 +141,7 @@ export type UseHint =
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
-  | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
+  | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved';
 
@@ -168,7 +170,9 @@ export type ServerMessage =
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
       weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
-      /** The same for the ability, when it is one that has to be found. */
+      /** It uploaded with a weapon that a bug had lent, which stays on the island. */
+      lent?: 1;
+      /** The same as `weapon` for the ability, when it is one that has to be found. */
       ability?: { id: AbilityId; sold: number };
       /** The same for the armour. */
       armor?: Worn & { sold: number };

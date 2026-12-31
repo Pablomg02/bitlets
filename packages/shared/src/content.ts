@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 18;
+export const BALANCE_VERSION = 19;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -302,6 +302,10 @@ export const BOX_COUNT = RINGS.reduce((n, ring) => n + BOX_KINDS[ring].count, 0)
  * and `few` of the small ones are within `sight`, on the screen, so that there is something to do at once. The big ones and those with a weapon are `far`.
  */
 export const LANDING = { shore: [70, 750], alone: [1000, 620, 300], clear: 240, sight: 520, few: 2, far: 900 } as const;
+/** Seconds after landing in which no bot starts a fight with whoever has just landed. Shooting at a bit, or taking what somebody else had earned, ends them. */
+export const TRUCE = 10;
+/** Somebody who only carries a basic weapon gets one of these every so many `bugs` of the same life, with a magazine to spare. It is lent: see sim/given.ts. */
+export const FIRST_WEAPON = { bugs: 5, one: ['smg', 'shotgun'] } as const satisfies { bugs: number; one: readonly WeaponId[] };
 
 /** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
 export interface BotSkill {

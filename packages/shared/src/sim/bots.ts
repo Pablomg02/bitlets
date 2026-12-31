@@ -85,7 +85,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   const consider = (o: Foe, v: number) => { if (o === brain.target) v *= 1.4; if (v > most && sim.world.sees(b, o)) { most = v; best = o; } };
   for (const o of sim.bitsNear(b.x, b.y, skill.sight)) {
     // Without bullets it only looks for more, and leaks have them.
-    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0) continue;
+    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0 || o.truce > 0) continue;
     const e = lerp(edge(b, o), b.hp > 60 ? 1.2 : 0.6, blind * 0.7), win = oddsOf(e), eager = 0.5 + brain.temper;
     // Peaceful ones only fight when it is easy or worth a lot.
     if (win < BOT_CALM.sure - brain.temper * BOT_CALM.temper - Math.min(BOT_CALM.rich, o.tokens / 1200)) continue;

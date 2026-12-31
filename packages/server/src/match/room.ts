@@ -41,8 +41,8 @@ export interface Player {
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
 }
 
-/** The weapon that goes with a bit when it uploads, in its hands or on its back. A protected one is already in the account, and so are the basic ones. */
-export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin } : null; };
+/** The weapon that goes with a bit when it uploads, in its hands or on its back. A protected one is already in the account, and so are the basic ones. The one that a bug lent stays on the island. */
+export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !w.given && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin } : null; };
 /** The armour that goes with it, in whole points. */
 export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id, points: Math.floor(armor.points) };
 /** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */
@@ -61,7 +61,7 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 /** What a room needs from the rest of the server. */
 export interface RoomHost {
   /** Saves a finished life, and what goes to the inventory when it was uploaded, and returns what to tell the player. */
-  finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary'>;
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary' | 'lent'>;
 }
 
 export class Room {
@@ -83,7 +83,8 @@ export class Room {
     this.sim = new Sim({
       seed, bots,
       events: {
-        notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
+        // The last one is what stays on the screen, and that a weapon is lent matters more than that it is new.
+        notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { if (code === 'lent_weapon') this.discover(pl); this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
         deleted: (b, by, lost) => {
           t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0);
           const pl = this.playerOf(b);
@@ -193,7 +194,7 @@ export class Room {
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
     p.endedAt = Date.now();
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
-    p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...saved };
+    p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
     if (p.ws) this.send(p, p.end); else p.unseen = true;
   }
 
