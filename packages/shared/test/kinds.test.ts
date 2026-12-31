@@ -19,8 +19,8 @@ test('the armour of a shell stops what comes from the front, and nothing from be
   const { sim, bug, me } = meet(['shell'], 100); bug.worn = { id: 'light', points: 25 }; const { hp } = BUGS.shell;
   sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp, 5]); assert.equal(sim.fx.at(-1)!.e.k === 'hurt' && (sim.fx.at(-1)!.e as { armor?: 1 }).armor, 1, 'everybody sees that the armour took it');
   sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp - 15, 0]);
-  bug.worn.points = 25; me.x = 1900; sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp - 15 - 20 * BUGS.shell.behind, 25]);
-  // A bullet counts from where it hits, wherever whoever shot it is by then.
+  bug.worn.points = 25; me.x = 1900; sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp - 15 - 20 * BUGS.shell.behind.times, 25]);
+  // It counts from where it comes, wherever whoever did it is by then.
   sim.hurt(bug, 10, me, bug.x + 20, bug.y); assert.equal(bug.worn.points, 15);
 });
 
@@ -28,6 +28,22 @@ test('a shell drops the armour in sight, and more of it to whoever gets behind',
   for (const [side, points] of [[1, ARMOR.medium.points / 2], [-1, ARMOR.medium.points]] as const) {
     const { sim, bug, me } = meet(['shell'], 100 * side); bug.worn = { id: 'medium', points: ARMOR.medium.points };
     assert.deepEqual(unpackArmor(rowOf(sim, bug)[11]), bug.worn); sim.hurt(bug, 9999, me); assert.deepEqual(armour(sim), [['medium', points]]);
+  }
+});
+
+test('a bullet hits the side it comes from, also when whoever shoots is right next to it', () => {
+  for (const weapon of ['pistol', 'shotgun', 'smg'] as const) for (const away of [35, 40, 60, 150]) for (const side of [1, -1]) {
+    const { sim, bug, me } = meet(['shell'], away * side), what = `${weapon} at ${away * side}`; bug.worn = { id: 'medium', points: 500 }; me.weapon = { id: weapon, skin: 'stock' }; me.a = side > 0 ? Math.PI : 0;
+    sim.shoot(me); run(sim, 0.3, () => { Object.assign(bug, { a: 0, x: 2000, y: Y, kx: 0, ky: 0 }); me.hp = MAX_HP; }); assert.deepEqual([bug.worn.points < 500, bug.hp < BUGS.shell.hp], side > 0 ? [true, false] : [false, true], what);
+  }
+});
+
+test('a helper and a meteor hit a shell from where they are, not from where their bit is', () => {
+  for (const side of [1, -1]) {
+    { const { sim, bug, me } = meet(['shell'], 200); bug.worn = { id: 'medium', points: 50 }; me.abilities = ['dash', 'helper']; sim.ability(me, 1); const helper = sim.bugs.find((m) => m.owner)!; me.quarrel = { with: bug, at: sim.time };
+      run(sim, 1.5, () => { Object.assign(bug, { a: 0, x: 2000, y: Y, target: null, wait: 9 }); Object.assign(helper, { x: 2000 + 45 * side, y: Y }); }); assert.deepEqual([bug.worn.points < 50, bug.hp < BUGS.shell.hp], side > 0 ? [true, false] : [false, true], `helper ${side}`); }
+    { const { sim, bug, me } = meet(['shell'], 200); bug.worn = { id: 'medium', points: 50 }; sim.meteors = [{ x: 2000 + 40 * side, y: Y, wait: 0, left: DT / 2, r: 62, by: me, friends: [], off: false }]; sim.step(DT);
+      assert.deepEqual([bug.worn.points < 50, bug.hp < BUGS.shell.hp], side > 0 ? [true, false] : [false, true], `meteor ${side}`); assert.ok(bug.kx * side < -100, 'it pushes it, also when the armour takes it all'); }
   }
 });
 
@@ -69,7 +85,9 @@ test('a miner calls the small bugs around when it is attacked, unless it cannot 
     sim.hurt(bug, 5, me); assert.equal(calling(sim), 1); assert.deepEqual([daemon, leak, trojan, goose].map((m) => m!.target === me), [true, true, false, false]);
     sim.hurt(bug, 5, me); assert.equal(calling(sim), 1, 'not at every blow'); let near = Infinity; run(sim, 4, () => { me.hp = MAX_HP; near = Math.min(near, Math.hypot(daemon!.x - me.x, daemon!.y - me.y)); }); assert.ok(near < 60, `the daemon arrives: ${near}`);
     run(sim, calls.seconds); sim.fx = []; sim.hurt(bug, 5, me); assert.equal(calling(sim), 1, 'and it calls again later'); }
-  { const { sim, bug, me } = meet(['miner', 'daemon'], 200, 300); me.cloak = 2; sim.hurt(bug, 5, me); assert.equal(calling(sim), 1); assert.equal(sim.bugs[1]!.target, null); }
+  { const { sim, bug, me } = meet(['miner', 'daemon'], 200, 300); me.cloak = 2; for (let i = 0; i < 3; i++) sim.hurt(bug, 5, me); assert.equal(calling(sim), 1, 'heard once'); assert.equal(sim.bugs[1]!.target, null);
+    me.cloak = 0; sim.hurt(bug, 5, me); assert.equal(calling(sim), 2); assert.equal(sim.bugs[1]!.target, me, 'the real call was still to come'); }
+  { const { sim, bug, me } = meet(['miner'], 200); run(sim, 1, () => { me.cloak = 1; bug.hp = BUGS.miner.hp; sim.hurt(bug, 1, me); }); assert.equal(calling(sim), 1); run(sim, calls.echo, () => { me.cloak = 1; bug.hp = BUGS.miner.hp; sim.hurt(bug, 1, me); }); assert.equal(calling(sim), 2); }
 });
 
 test('the hook and the cold work on them, and a helper leaves the miner alone', () => {

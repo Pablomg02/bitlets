@@ -119,7 +119,7 @@ ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta c
 <p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
 <h2>Caparazón</h2>
 ${p.figure('shell', 'Dos caparazones: uno verde se esconde tras sus placas y otro azul tiene la espalda rosa al alcance de un bit con katana')}
-<p>Por delante es todo armadura, verde si es ligera y azul si es media. Por detrás solo hay piel: ahí nada para tus golpes, y duelen un ${p.percent(p.BUGS.shell.behind - 1)} más. Se gira despacio, así que acércate y rodéalo.</p>
+<p>Por delante es todo armadura, verde si es ligera y azul si es media. Por detrás solo hay piel: ahí nada para tus golpes, y duelen un ${p.percent(p.BUGS.shell.behind.times - 1)} más. Se gira despacio, así que acércate y rodéalo.</p>
 <p>Suelta la armadura que le ves. Si se la rompes, te la llevas a medias. Por la espalda, entera.</p>
 <h2>Gusano</h2>
 ${p.figure('worm', 'Un gusano rosa y largo, con una boca redonda llena de dientes, y las dos mitades de otro')}

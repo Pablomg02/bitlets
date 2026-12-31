@@ -115,6 +115,8 @@ export interface Bug {
   worn: Worn | null; pile: number;
   /** Seconds that a call for help lasts: for who has called, until it can call again, and for who comes, how long it takes no notice of the distance. */
   called: number;
+  /** Seconds until it can be heard calling again when nobody can come. */
+  echo: number;
   /** For half a worm, the whole one; and for the whole one, its halves once it has split. */
   whole: Bug | null; halves: Bug[] | null;
 }
@@ -130,8 +132,8 @@ export interface Vehicle {
 export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
 /** A frost grenade in the air, and where it will land. */
 export interface Frost { x: number; y: number; left: number; by: Bit; /** Who was in the team when it was thrown, as with meteors. */ friends: Bit[] }
-/** `by` is who is opening it and `done` for how long. `left` is the seconds until it goes, once open, and until there is another one, once `gone`. */
-export interface Box { id: number; x: number; y: number; by: Bit | null; done: number; open: boolean; gone: boolean; left: number }
+/** `by` is who is opening it and `done` for how long. `quiet` is the seconds until it can be heard again, whoever tries. `left` is the seconds until it goes, once open, and until there is another one, once `gone`. */
+export interface Box { id: number; x: number; y: number; by: Bit | null; done: number; quiet: number; open: boolean; gone: boolean; left: number }
 export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 

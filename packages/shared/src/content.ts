@@ -213,16 +213,16 @@ export interface BugSpec {
   gift?: { weapon: WeaponId; chance: number }; patch: number;
   /** The weapons it may carry. It always drops the one it has. */
   arms?: readonly WeaponId[];
-  /** The armour it may wear. It only covers the front, and what is left of it always drops. From behind it hurts this many times more. */
-  wears?: readonly ArmorId[]; behind?: number;
+  /** The armour it may wear. It only covers the front, and what is left of it always drops. What comes from further than `from` radians from where it looks hurts so many `times` more. */
+  wears?: readonly ArmorId[]; behind?: { from: number; times: number };
   /** How fast it can turn, in radians per second. The others turn at once. */
   turn?: number;
-  /** When it is deleted it splits in two halves, once. Between them they have the health and drop what it says here. */
-  splits?: boolean;
+  /** When it is deleted it splits in two halves, once, each of them so much as wide. Between them they have the health and drop what it says here. */
+  splits?: number;
   /** While nobody is closer than `alone` it finds a token every so many seconds, up to `most`. They fall with the rest. */
   digs?: { seconds: number; most: number; alone: number };
-  /** When it is attacked, the small bugs this close come to help, for a while. */
-  calls?: { reach: number; seconds: number };
+  /** When it is attacked, the small bugs this close come to help, for so many seconds, and until then it does not call again. If nobody can come, it only waits `echo` to make the noise again. */
+  calls?: { reach: number; seconds: number; echo: number };
   /** How many there are on the island, for those that can be anywhere, and seconds until another one comes. */
   count?: number; back?: number;
 }
@@ -233,9 +233,9 @@ export const BUGS = {
   goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, gift: { weapon: 'freezer', chance: 0.35 } },
   trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: 6, back: 150 },
   sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: 2, back: 300 },
-  shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: 1.5, turn: 1.4, count: 6, back: 180 },
-  worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: true, count: 12, back: 60 },
-  miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8 }, count: 5, back: 240 },
+  shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: 6, back: 180 },
+  worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: 0.75, count: 12, back: 60 },
+  miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8, echo: 1.5 }, count: 5, back: 240 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
 
@@ -265,9 +265,9 @@ export const WIELD: Partial<Record<WeaponId, Wield>> = {
 /**
  * Boxes to open, next to houses and in ruins and farms. `count` is how many there are at once and `back` the seconds until there is another one, somewhere else. `seconds` is what one takes to
  * open, making a noise, and `reach` how close one has to be. `holds` is how often each thing is inside, from 0 to 1. The armour is light, and the weapon one of those that machines sell:
- * special ones never come from here.
+ * special ones never come from here. None turns up closer than `unseen` to a bit, nor than `apart` to another one, and `noise` is the least there is between two noises of the same one.
  */
-export const BOXES = { count: 14, back: 100, seconds: 2, reach: 56, stays: 4, holds: { patch: 0.7, ammo: 0.8, armor: 0.2, weapon: 0.08 } } as const;
+export const BOXES = { count: 14, back: 100, seconds: 2, reach: 56, stays: 4, unseen: 900, apart: 450, noise: 0.5, holds: { patch: 0.7, ammo: 0.8, armor: 0.2, weapon: 0.08 } } as const;
 
 /** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
 export interface BotSkill {

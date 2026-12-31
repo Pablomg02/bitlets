@@ -17,14 +17,12 @@ export const tokensOf = (m: Bug) => specOf(m).tokens * share(m) + Math.floor(m.p
 export const oddsFor = (m: Bug, chance: number) => chance * share(m);
 
 /* ---------- The shell ---------- */
-/** From here on, in radians from where it looks, it is hit from behind. */
-const BEHIND = 1.9;
 export const wearFor = (sim: Sim, spec: BugSpec): Worn | null => (spec.wears ? fullArmor(sim.rng.pick(spec.wears)) : null);
-/** What a blow takes from it, and how much of that gets to its health. `x` and `y` are where it was hit: in its middle, it comes from whoever did it. */
+/** What a blow takes from it, and how much of that gets to its health. `x` and `y` are where it comes from: if they are its own, from whoever did it. */
 export function blow(m: Bug, damage: number, by: Bit | Bug, x: number, y: number): { dealt: number; through: number } {
   const { behind } = specOf(m); if (!behind) return { dealt: damage, through: damage };
   const from = x === m.x && y === m.y ? by : { x, y };
-  if (Math.abs(angleTo(m.a, Math.atan2(from.y - m.y, from.x - m.x))) > BEHIND) return { dealt: damage * behind, through: damage * behind };
+  if (Math.abs(angleTo(m.a, Math.atan2(from.y - m.y, from.x - m.x))) > behind.from) return { dealt: damage * behind.times, through: damage * behind.times };
   return { dealt: damage, through: absorb(m.worn, damage) };
 }
 /** The armour that falls with it. Whoever gets behind it takes a better piece, because nothing has been spent. */
@@ -37,7 +35,7 @@ export function split(sim: Sim, m: Bug, by: Bit | null): boolean {
   m.halves = [1, -1].map((side) => {
     const a = m.a + (Math.PI / 2) * side, half = newBug(sim, m.type, m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8);
     // They jump apart, and take a moment to bite.
-    return Object.assign(half, { whole: m, hp: fullHp(m) / 2, r: m.r * 0.75, a: m.a + side * 0.7, kx: Math.cos(a) * 330, ky: Math.sin(a) * 330, homeX: m.homeX, homeY: m.homeY, target: by, chase: by ? 5 : 0, recover: 0.6 });
+    return Object.assign(half, { whole: m, hp: fullHp(m) / 2, r: m.r * specOf(m).splits!, a: m.a + side * 0.7, kx: Math.cos(a) * 330, ky: Math.sin(a) * 330, homeX: m.homeX, homeY: m.homeY, target: by, chase: by ? 5 : 0, recover: 0.6 });
   });
   sim.bugs.push(...m.halves); return true;
 }
@@ -50,10 +48,12 @@ export function dig(sim: Sim, m: Bug, seconds: number) {
   const { digs } = specOf(m); if (!digs || m.pile >= digs.most) return;
   if (!m.target && !sim.bitsNear(m.x, m.y, digs.alone).some((b) => !isHidden(b))) m.pile = Math.min(digs.most, m.pile + seconds / digs.seconds);
 }
-/** Everybody hears it. The ones with a weapon and the big ones do not come, and nobody comes for whoever is hidden: it would say where it is. */
+/** Everybody hears it. The ones with a weapon and the big ones do not come, and nobody comes for whoever is hidden: it would say where it is. That call is only a noise, and the real one is still to come. */
 export function cry(sim: Sim, m: Bug, from: Bit) {
   const { calls } = specOf(m); if (!calls || m.called > 0) return;
-  m.called = calls.seconds; sim.emit(m.x, m.y, { k: 'call', x: m.x, y: m.y }); if (isHidden(from)) return;
+  const seen = !isHidden(from); if (!seen && m.echo > 0) return;
+  m.echo = calls.echo; sim.emit(m.x, m.y, { k: 'call', x: m.x, y: m.y }); if (!seen) return;
+  m.called = calls.seconds;
   for (const o of sim.bugsNear(m.x, m.y, calls.reach)) if (!o.owner && !o.gun && o.r < 30 && o !== m && specOf(o).speed && !o.target) { o.target = from; o.chase = o.called = calls.seconds; }
 }
 /** How far somebody who has been called can be from who it is after. */

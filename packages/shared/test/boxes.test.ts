@@ -34,6 +34,26 @@ test('what stops it: walking, being hit, shooting, dashing, uploading and being 
   sim.toggleUpload(other); stopAll(sim); assert.equal(sim.hint(other)?.k, 'open'); other.frozen = 1; assert.equal(sim.hint(other), null, 'nor frozen');
 });
 
+test('starting over and over again does not make more noise', () => {
+  const { sim, box, me } = meet(); let noises = 0; run(sim, 3, () => { me.mx = me.opening ? 1 : 0; me.x = box.x + 10; if (!me.opening) sim.use(me); noises += sim.fx.filter(({ e }) => e.k === 'pry').length; sim.fx = []; });
+  assert.ok(noises >= 3 && noises <= 3 / BOXES.noise + 1, `${noises} noises in 3 s`);
+});
+
+test('the key does what is closest: a box, a vehicle or a pact', () => {
+  const { sim, box, me, other } = meet(), v = sim.vehicles[0]!, at = (o: { x: number; y: number }, d: number) => Object.assign(o, { x: me.x + d, y: me.y }), hint = () => sim.hint(me)?.k; Object.assign(v, { battery: 1, driver: null }); me.bombs = 1;
+  at(box, 20); at(v, 40); at(other, 60); assert.equal(hint(), 'open'); at(v, -10); assert.equal(hint(), 'ride'); at(other, 5); assert.equal(hint(), 'pact'); at(v, 900); at(box, 900); at(other, 150); assert.equal(hint(), 'pact'); at(other, 900); assert.equal(hint(), undefined);
+});
+
+test('what is inside never falls into a wall, wherever the box is', () => {
+  const w = getWorld(), { sim, box, me, other } = meet(); sim.remove(other); let away = 0, fell = 0;
+  for (const [x, y] of boxPlaces()) for (let k = 0; k < 3; k++) {
+    const a = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ((i + k * 3) * Math.PI) / 4).find((q) => w.free(x + Math.cos(q) * 40, y + Math.sin(q) * 40, 20))!; sim.loot = []; Object.assign(box, { x, y, open: false, gone: false, by: null, done: 0 }); Object.assign(me, { x: x + Math.cos(a) * 40, y: y + Math.sin(a) * 40, opening: null, vx: 0, vy: 0 });
+    sim.use(me); assert.equal(me.opening, box); box.done = BOXES.seconds; sim.step(DT); assert.ok(box.open);
+    for (const l of sim.loot) { fell++; away += +(Math.hypot(l.toX - x, l.toY - y) > 30); assert.ok(w.free(l.toX, l.toY, 10), `${l.kind} at ${Math.round(x)}, ${Math.round(y)}`); }
+  }
+  assert.ok(away > fell * 0.75, `${away} of ${fell} next to it`);
+});
+
 test('who opens it from inside smoke or cloaked is heard, and never named', () => {
   for (const hide of ['cloak', 'smoke'] as const) {
     const { sim, box, me, other } = meet(); other.x += 400; if (hide === 'cloak') me.abilities = ['cloak', 'dash']; else me.patches = ['smoke']; if (hide === 'cloak') sim.ability(me, 0); else sim.usePatch(me, 0); sim.step(DT); sim.fx = []; sim.use(me); assert.ok(me.opening);

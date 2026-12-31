@@ -22,7 +22,7 @@ import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Meteor,
 
 /** Nobody lands in sight of a bug with a weapon. */
 const FAR_SIGHT = 700;
-const TOUCH = 28, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
+const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
 /** A stray bullet is forgiven: only an ally who keeps hitting its boss, this long after being warned, is a traitor. */
@@ -211,7 +211,7 @@ export class Sim {
   botSkin(): WeaponSkin { return this.rng.chance(0.55) ? 'stock' : this.rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]); }
 
   /* ---------- Damage ---------- */
-  /** `weapon` is what did it: by the time a bullet arrives, whoever shot it may be holding something else. */
+  /** `x` and `y` are where a bit is hit and, for a bug, where it comes from: only the shell minds. `weapon` is what did it: by the time a bullet arrives, whoever shot it may be holding something else. */
   hurt(target: Bit | Bug, damage: number, by: Bit | Bug, x = target.x, y = target.y, weapon: WeaponId | null = by.kind === 'bit' ? by.weapon.id : null): boolean {
     if (target.gone) return false;
     const from = by.kind === 'bit' ? by : null;
@@ -357,9 +357,9 @@ export class Sim {
     const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     if (b.opening) return null;
-    const box = boxNear(this, b); if (box) return { k: 'open', box: box.id };
-    const pal = this.recruit(b); if (pal) return { k: 'pact', bit: pal.id };
-    const v = b.frozen <= 0 && this.vehicleNear(b); if (v) return { k: 'ride', vehicle: v.id };
+    // Of what is around, the closest.
+    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, next = closest([box, pal, v].filter((o) => o !== null), b, PACT_REACH);
+    if (next) return next === box ? { k: 'open', box: box.id } : next === pal ? { k: 'pact', bit: pal.id } : { k: 'ride', vehicle: next.id };
     const m = this.machineNear(b); if (m) return { k: 'machine', machine: this.world.machines.indexOf(m) };
     return null;
   }
@@ -540,7 +540,9 @@ export class Sim {
         if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
         for (const o of close) {
           if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || this.spares(q.by, o)) continue;
-          if (this.hurt(o, q.damage, q.by, q.x, q.y, q.weapon)) chill(this, o, q.weapon); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }, o.kind === 'bit' ? o : null);
+          // Up close it comes out on the other side of whoever it hits: what counts for a bug is where it was flying from.
+          const from = o.kind === 'bug' ? { x: o.x - q.vx, y: o.y - q.vy } : q;
+          if (this.hurt(o, q.damage, q.by, from.x, from.y, q.weapon)) chill(this, o, q.weapon); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }, o.kind === 'bit' ? o : null);
           if (o.r < 40) { o.kx += q.vx * 0.04; o.ky += q.vy * 0.04; }
           return false;
         }
@@ -556,8 +558,10 @@ export class Sim {
       l.age += dt;
       if (l.kind === 'weapon' || l.kind === 'ability') return l.age < 26;
       if (l.age < 0.4) { l.x += (l.toX - l.x) * dt * 9; l.y += (l.toY - l.y) * dt * 9; return true; }
+      // Most things have nobody around: that is found out first, without making any list.
+      let near = false; for (const o of on) if (Math.abs(o.x - l.x) < LOOT_PULL && Math.abs(o.y - l.y) < LOOT_PULL) { near = true; break; }
       const wants = (list: Bit[]) => (l.kind === 'patch' ? list.filter((o) => o.patches.length < MAX_PATCHES) : l.kind === 'ammo' ? list.filter((o) => o.ammo[l.ammo] < AMMO[l.ammo].max) : l.kind === 'armor' ? list.filter((o) => isBetter(o.armor, { id: l.armor, points: l.points })) : list);
-      const touching = hides.length ? closest(wants(hides), l, TOUCH) : null, b = touching ?? closest(wants(pulls), l, 95);
+      const touching = near && hides.length ? closest(wants(hides), l, TOUCH) : null, b = touching ?? (near ? closest(wants(pulls), l, LOOT_PULL) : null);
       if (b) {
         if (!touching) { const k = 1 - Math.exp(-dt * 9); l.x += (b.x - l.x) * k; l.y += (b.y - l.y) * k; }
         if (Math.hypot(b.x - l.x, b.y - l.y) < TOUCH) { if (l.kind === 'token') this.earn(b, l.value); else if (l.kind === 'armor') {

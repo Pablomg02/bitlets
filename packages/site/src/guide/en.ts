@@ -119,7 +119,7 @@ ${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line 
 <p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. They leave medium armour behind too. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
 <h2>Shell</h2>
 ${p.figure('shell', 'Two shells: a green one hides behind its plates, and the pink back of a blue one is in reach of a bit with a katana')}
-<p>In front it is all armour, green if it is light and blue if it is medium. Behind there is only skin: nothing stops your blows there, and they hurt ${p.percent(p.BUGS.shell.behind - 1)} more. It turns slowly, so stay close and walk around it.</p>
+<p>In front it is all armour, green if it is light and blue if it is medium. Behind there is only skin: nothing stops your blows there, and they hurt ${p.percent(p.BUGS.shell.behind.times - 1)} more. It turns slowly, so stay close and walk around it.</p>
 <p>It drops the armour that you see. If you break it, you take it half charged. From behind you take it whole.</p>
 <h2>Worm</h2>
 ${p.figure('worm', 'A long pink worm with a round mouth full of teeth, and the two halves of another one')}

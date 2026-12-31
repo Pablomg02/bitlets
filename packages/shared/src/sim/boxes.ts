@@ -13,11 +13,6 @@ import type { Sim } from './sim.ts';
 import type { Bit, Box } from './types.ts';
 import { bulletsOf, needs } from './weapons.ts';
 
-/** Seconds between two noises of whoever is opening one. */
-const NOISE = 0.5;
-/** No box turns up closer than this to somebody, as with bugs, nor this close to another one. */
-const UNSEEN = 900, APART = 450;
-
 let places: (readonly [number, number])[] | undefined;
 /** Everywhere there may be one: by the door of the houses, against the walls of the ruins and next to the fields. */
 export function boxPlaces() {
@@ -35,12 +30,12 @@ export function boxPlaces() {
 
 /** Puts it where nobody is, never where it was. False if there is no such place now. */
 function move(sim: Sim, box: Box): boolean {
-  const free = boxPlaces().filter(([x, y]) => (x !== box.x || y !== box.y) && !sim.bitsNear(x, y, UNSEEN).length && !sim.boxes.some((o) => o !== box && !o.gone && Math.hypot(o.x - x, o.y - y) < APART));
+  const free = boxPlaces().filter(([x, y]) => (x !== box.x || y !== box.y) && !sim.bitsNear(x, y, BOXES.unseen).length && !sim.boxes.some((o) => o !== box && !o.gone && Math.hypot(o.x - x, o.y - y) < BOXES.apart));
   if (!free.length) return false;
-  const [x, y] = sim.rng.pick(free); Object.assign(box, { id: sim.id(), x, y, by: null, done: 0, open: false, gone: false, left: 0 }); return true;
+  const [x, y] = sim.rng.pick(free); Object.assign(box, { id: sim.id(), x, y, by: null, done: 0, quiet: 0, open: false, gone: false, left: 0 }); return true;
 }
 export function placeBoxes(sim: Sim) {
-  for (let i = 0; i < BOXES.count; i++) { const box: Box = { id: 0, x: 0, y: 0, by: null, done: 0, open: false, gone: true, left: 0 }; if (move(sim, box)) sim.boxes.push(box); }
+  for (let i = 0; i < BOXES.count; i++) { const box: Box = { id: 0, x: 0, y: 0, by: null, done: 0, quiet: 0, open: false, gone: true, left: 0 }; if (move(sim, box)) sim.boxes.push(box); }
 }
 
 /* ---------- Opening one ---------- */
@@ -51,7 +46,8 @@ export function boxNear(sim: Sim, b: Bit): Box | null {
   for (const o of sim.boxes) { if (o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < near) { near = d; best = o; } }
   return best;
 }
-const noise = (sim: Sim, box: Box) => sim.emit(box.x, box.y, { k: 'pry', x: box.x, y: box.y });
+/** Starting over and over again does not make more noise. */
+const noise = (sim: Sim, box: Box) => { if (box.quiet <= 0) { box.quiet = BOXES.noise; sim.emit(box.x, box.y, { k: 'pry', x: box.x, y: box.y }); } };
 export function openBox(sim: Sim, b: Bit, box: Box) { if (box !== boxNear(sim, b)) return; box.by = b; box.done = 0; b.opening = box; noise(sim, box); }
 export function stopOpening(sim: Sim, b: Bit, why: NoticeCode | null) {
   const box = b.opening; if (!box) return;
@@ -61,11 +57,10 @@ export function stepBoxes(sim: Sim, dt: number) {
   for (const box of sim.boxes) {
     if (box.gone) { if ((box.left -= dt) <= 0 && !move(sim, box)) box.left = 5; continue; }
     if (box.open) { if ((box.left -= dt) <= 0) { box.gone = true; box.left = BOXES.back; } continue; }
-    const b = box.by; if (!b) continue;
+    box.quiet -= dt; const b = box.by; if (!b) continue;
     if (b.gone || b.opening !== box) { box.by = null; box.done = 0; continue; }
     if (Math.hypot(b.mx, b.my) > 0.1 || b.firing || b.burst > 0 || b.dash > 0 || b.ride || Math.hypot(b.x - box.x, b.y - box.y) > BOXES.reach + 16) { stopOpening(sim, b, 'open_moved'); continue; }
-    const before = Math.floor(box.done / NOISE); box.done += dt;
-    if (box.done >= BOXES.seconds) unpack(sim, box, b); else if (Math.floor(box.done / NOISE) > before) noise(sim, box);
+    if ((box.done += dt) >= BOXES.seconds) unpack(sim, box, b); else noise(sim, box);
   }
 }
 
@@ -75,14 +70,17 @@ const GUNS = WEAPON_IDS.filter(isSold), priceOf = (id: WeaponId) => (WEAPONS[id]
 export function gunInside(rng: Rng): WeaponId { let left = rng.next() * ALL; return GUNS.find((id) => (left -= 1 / priceOf(id)) < 0) ?? GUNS[0]!; }
 
 function unpack(sim: Sim, box: Box, b: Bit) {
-  const { rng } = sim, { holds } = BOXES, { x, y } = box; b.opening = null; box.by = null; box.open = true; box.left = BOXES.stays;
+  const { rng } = sim, { holds } = BOXES, { x, y } = box, side = Math.atan2(b.y - y, b.x - x);
+  // Everything falls on the side of whoever opens it: behind there may be a house. Where there is no room it stays on top.
+  const beside = (turn: number): [number, number] => { const a = side + turn, p = [x + Math.cos(a) * 42, y + Math.sin(a) * 42] as const; return sim.world.free(p[0], p[1], 10) ? [...p] : [x, y]; };
+  b.opening = null; box.by = null; box.open = true; box.left = BOXES.stays;
   sim.emit(x, y, { k: 'lid', x, y });
   const gun = rng.chance(holds.weapon) ? gunInside(rng) : null, armor = rng.chance(holds.armor), kind = gun && ammoOf(gun);
-  if (gun) sim.drop(x, y + 40, { kind: 'weapon', weapon: { id: gun, skin: 'stock' } });
-  if (armor) sim.leave(x, y - 34, fullArmor('light'));
-  const ammo = rng.chance(holds.ammo) || kind ? bulletsOf(rng, b, kind) : null; if (ammo) sim.drop(x + 6, y, { kind: 'ammo', ...ammo }, 0, x + 44, y + 12);
+  if (gun) sim.drop(...beside(0), { kind: 'weapon', weapon: { id: gun, skin: 'stock' } });
+  if (armor) sim.leave(...beside(1.6), fullArmor('light'));
+  const ammo = rng.chance(holds.ammo) || kind ? bulletsOf(rng, b, kind) : null; if (ammo) sim.drop(x, y, { kind: 'ammo', ...ammo }, 0, ...beside(-0.8));
   // It is never empty.
-  if (rng.chance(holds.patch) || !(gun || armor || ammo)) sim.drop(x - 6, y, { kind: 'patch', patch: rng.pick(PATCH_IDS) }, 0, x - 44, y + 12);
+  if (rng.chance(holds.patch) || !(gun || armor || ammo)) sim.drop(x, y, { kind: 'patch', patch: rng.pick(PATCH_IDS) }, 0, ...beside(0.8));
 }
 
 /* ---------- For bots ---------- */

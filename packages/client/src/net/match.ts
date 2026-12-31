@@ -20,6 +20,7 @@ const CLOSE_CALL = 50;
 /** Seconds that somebody who stops aiming at us stays in the picture. */
 const CALM_DOWN = 0.8;
 const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
+const radiusOf = (b: BugView) => BUGS[b.type].radius * (b.half ? BUGS.worm.splits : 1);
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
 
@@ -140,7 +141,7 @@ export class Match {
     const look = (o: { id: number; x: number; y: number }, r: number) => { const dx = o.x - b.x, dy = o.y - b.y, along = dx * ca + dy * sa; if (along > 0 && along - r * 0.5 < length && Math.abs(dy * ca - dx * sa) < r + 4) { length = Math.max(MUZZLE, along - r * 0.5); on = o.id; } };
     for (const o of this.scene.bits) if (o.id !== b.id && (!this.sameTeam(b.id, o.id) || turnsOn(o))) look(o, BIT_RADIUS);
     // Whose helper it is, is only known when it is ours.
-    for (const o of this.scene.bugs) if (!o.helper || ours !== (o.helper === 'ours')) look(o, BUGS[o.type].radius);
+    for (const o of this.scene.bugs) if (!o.helper || ours !== (o.helper === 'ours')) look(o, radiusOf(o));
     return { length, on };
   }
 
@@ -280,7 +281,7 @@ export class Match {
     for (const b of this.scene.bits) if (b.id !== q.by && !(b.ally && q.by === this.id) && Math.hypot(b.x - q.x, b.y - q.y) < 24) return true;
     // Bugs do not hurt each other.
     const bug = this.scene.bugs.some((b) => b.id === q.by);
-    for (const b of this.scene.bugs) { if (b.id === q.by || (bug && !b.helper) || (b.helper === 'ours' && q.by === this.id)) continue; const r = BUGS[b.type].radius * (b.half ? 0.75 : 1) + 4; if (Math.abs(b.x - q.x) < r && Math.hypot(b.x - q.x, b.y - q.y) < r) return true; }
+    for (const b of this.scene.bugs) { if (b.id === q.by || (bug && !b.helper) || (b.helper === 'ours' && q.by === this.id)) continue; const r = radiusOf(b) + 4; if (Math.abs(b.x - q.x) < r && Math.hypot(b.x - q.x, b.y - q.y) < r) return true; }
     return false;
   }
 }
