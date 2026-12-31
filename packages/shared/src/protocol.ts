@@ -3,14 +3,14 @@
  * wire.ts. The server ignores binary messages, so nothing a client sends reaches that code.
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
-import type { AbilityId, AmmoId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 21;
+export const PROTOCOL = 22;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -102,7 +102,8 @@ export type FxEvent =
   | { k: 'spark' | 'guard' | 'puff'; x: number; y: number }
   /** Somebody is opening a box, a box has been opened and a miner calls for help. Never whose doing it is. */
   | { k: 'pry' | 'lid' | 'call'; x: number; y: number }
-  | { k: 'boom'; x: number; y: number; r: number; c?: string }
+  /** `wipe` when whoever did it has a way of their own to delete. It says neither who, nor that somebody hidden did it. */
+  | { k: 'boom'; x: number; y: number; r: number; c?: string; wipe?: ExtraId<'wipe'> }
   | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
   /** It lands METEOR_SECONDS later, and hits that far. */
   | { k: 'meteor'; x: number; y: number; r: number }

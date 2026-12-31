@@ -144,7 +144,7 @@ export class Rooms implements RoomHost {
   private takeWhat(account: number | null, m: Join, { entry: asked, supplies: extra }: Wanted, isPrivate: boolean): SpawnOptions {
     const { accounts } = this, gun = account !== null ? accounts.takeOut(account, m.stored, isPrivate) : null, stored = gun?.weapon ?? null;
     const waiting = account !== null ? accounts.storedAbilities(account).find((s) => s.id === m.storedAbility) : undefined, taken = waiting && entryWith(stored?.id ?? null, waiting.ability) >= 0 ? accounts.takeOutAbility(account!, waiting.id, isPrivate) : null, found = taken?.ability ?? null;
-    const owned = account !== null ? this.accounts.collection(account) : undefined, base: WeaponId = canStartWith(m.weapon, owned) ? m.weapon : 'pistol', left = (rest = 0) => entryWith(stored?.id ?? null, found, rest);
+    const owned = account !== null ? this.accounts.owned(account) : undefined, base: WeaponId = canStartWith(m.weapon, owned) ? m.weapon : 'pistol', left = (rest = 0) => entryWith(stored?.id ?? null, found, rest);
     const piece = account !== null ? accounts.storedArmor(account).find((s) => s.id === m.storedArmor) : undefined, armor = piece && left(armorPrice(piece.armor, piece.points)) >= 0 ? accounts.takeOutArmor(account!, piece.id, isPrivate) : null, worn = armor ? armorPrice(armor.id, armor.points) : 0;
     const supplies = account !== null ? accounts.takeSupplies(account, extra, stored ? [stored.id, base] : [base], left(worn), isPrivate) : noSupplies();
     const entry = isEntry(asked) && asked > 0 && asked <= left(worn + suppliesPrice(supplies)) && account !== null && this.accounts.bring(account, asked) ? asked : 0, skin = m.weapon === base && owned && hasSkin(base, m.skin, owned) ? m.skin : 'stock';

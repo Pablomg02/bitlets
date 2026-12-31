@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, ringAt, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
+import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
+import { Trails, type Piece } from './trails.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
 import { MONOLITH_SIZE, monolithArm, monolithFace, monolithFoot, monolithModel, poseOf } from './monolith.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
@@ -26,7 +28,8 @@ export class Actors {
   private lit = new THREE.MeshBasicMaterial({ vertexColors: true });
   private bits: BitParts[] = [];
   private pools = new Map<string, { list: THREE.Mesh<THREE.BufferGeometry, any>[]; used: number }>();
-  private debris: THREE.InstancedMesh; private shots: THREE.InstancedMesh; private bullets: THREE.InstancedMesh; private darts: THREE.InstancedMesh; private tokens: THREE.InstancedMesh;
+  private debris: THREE.InstancedMesh; private shots: THREE.InstancedMesh; private bullets: THREE.InstancedMesh; private darts: THREE.InstancedMesh; private tokens: THREE.InstancedMesh; private arrows: THREE.InstancedMesh;
+  private trails = new Trails();
   private dummy = new THREE.Object3D();
   private tint = new THREE.Color();
   private ringShape = flat(new THREE.RingGeometry(0.84, 1, 30)); private wideRing = flat(new THREE.RingGeometry(0.6, 1, 30)); private disc = flat(new THREE.CircleGeometry(1, 30));
@@ -42,10 +45,11 @@ export class Actors {
     this.debris = many(primitive('ico0'), 360, new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.12 }), true);
     const plain = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.shots = many(whiteBox(), 240, plain, false); this.bullets = many(bulletModel(false), 240, plain, false); this.darts = many(bulletModel(true), 240, plain, false);
+    this.arrows = many(arrowModel(), 90, plain, false);
     this.tokens = many(tokenModel(), 400, matte({ emissive: '#ffb52e', emissiveIntensity: 0.3 }), true);
     const clear = { transparent: true };
     this.rehearsal = [matte(clear), new THREE.MeshLambertMaterial(clear), this.lit, new THREE.MeshBasicMaterial(clear), new THREE.MeshBasicMaterial({ ...clear, side: THREE.DoubleSide })].map((m) => { const x = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(unitBox(), m); x.scale.setScalar(0); x.frustumCulled = false; return x; });
-    this.rehearsal.push(this.debris, this.shots, this.bullets, this.darts, this.tokens); for (const x of this.rehearsal) x.visible = false;
+    this.rehearsal.push(this.debris, this.shots, this.bullets, this.darts, this.arrows, this.tokens); for (const x of this.rehearsal) x.visible = false;
   }
   set visible(v: boolean) { this.root.visible = v; }
   /**
@@ -77,13 +81,19 @@ export class Actors {
 
   draw(s: SceneState, t: number) {
     for (const p of this.pools.values()) p.used = 0;
-    this.debris.count = this.shots.count = this.bullets.count = this.darts.count = this.tokens.count = 0;
+    this.debris.count = this.shots.count = this.bullets.count = this.darts.count = this.arrows.count = this.tokens.count = 0;
     s.bits.forEach((b, i) => this.bit(this.bits[i] ?? this.newBit(), b, t));
     for (let i = s.bits.length; i < this.bits.length; i++) show(this.bits[i]!.root, false);
     for (const b of s.bugs) this.bug(b, t);
     this.things(s, t); this.effects(s, t);
+    // The last ones, with what room is left: they are only there to be looked at.
+    this.trails.draw(s.bits, t, (p) => this.piece(p));
     for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) show(p.list[i]!, false);
-    for (const i of [this.debris, this.shots, this.bullets, this.darts, this.tokens]) if (i.count) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
+    for (const i of [this.debris, this.shots, this.bullets, this.darts, this.arrows, this.tokens]) if (i.count) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
+  }
+
+  private piece({ kind, x, y, z, a, s, color }: Piece) {
+    if (kind === 'crumb') this.put(this.debris, x, z, y, s, s * 0.6, s, color, 0, a); else if (kind === 'arrow') this.put(this.arrows, x, z, y, s, 1, s, color, 0, -a); else if (kind === 'cord') this.put(this.shots, x, z, y, 2.4, 2.4, s, color, 0, Math.PI / 2 - a); else this.put(this.shots, x, z, y, s, s, s, color, 0, a);
   }
 
   /* ---------- Bits ---------- */
@@ -115,13 +125,13 @@ export class Actors {
     const push = this.kick && WEAPONS[b.weapon].kind !== 'melee' ? b.recoil * (0.25 + 0.75 * weightOf(b.weapon)) : 0; if (push) { tilt.rotation.x -= push * 0.2; tilt.position.z = -push * 0.2; } else tilt.position.z = 0;
 
     const m = body.material, struck = clamp(b.flash / FLASH, 0, 1);
-    body.geometry = bodyModel(b.look.shape); body.castShadow = visible;
+    body.geometry = bodyModel(b.look.shape, b.look.finish); body.castShadow = visible;
     m.color.set(mix(color, '#ffffff', 0.16 + struck * 0.26)); m.emissive.set(b.encrypt ? '#8f7df0' : struck ? mix(color, '#ffffff', struck * 0.5) : color); m.emissiveIntensity = (b.encrypt ? 0.35 : this.glow) + struck * 0.17; m.opacity = visible ? 1 : 0.32;
     p.eyes.geometry = eyesModel(b.look.eyes, b.mood ?? (ride ? 'calm' : b.hp < 35 ? 'scared' : b.traitor || (b.firing && b.tokens > 150) ? 'angry' : 'calm'));
     p.eyes.position.set(0, spec.face[1] + 0.06, spec.face[0]); p.eyes.rotation.x = -spec.face[2]; p.eyes.scale.set(1, (t + b.id * 1.37) % 3.6 < 0.1 ? 0.12 : 1, 1);
-    p.hat.visible = visible && hat !== 'none'; if (p.hat.visible) { p.hat.geometry = hatModel(hat); p.hat.position.y = spec.top; }
+    p.hat.visible = visible && hat !== 'none'; if (p.hat.visible) { p.hat.geometry = hatModel(hat); p.hat.position.y = spec.top; p.hat.rotation.y = turnOf(hat, t + b.id); }
     p.dome.visible = visible && hat === 'astronaut'; p.dome.scale.set(b.look.shape === 'pill' ? 1.5 : 1.34, 1.34, 1.34); p.dome.position.y = 0.08;
-    p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : 0.62); }
+    p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : hat === 'tophat' ? 1.02 : 0.62); }
     p.armor.visible = visible && !!b.armor; if (b.armor && visible) { p.armor.geometry = armorModel(b.armor.id, b.armor.points <= 0); p.armor.scale.set(spec.vest[0], 1, spec.vest[1]); }
     // Over the armour, if there is any.
     const over = b.armor ? 1.1 : 1; p.vest.visible = visible && b.vest; if (p.vest.visible) { p.vest.geometry = vestModel(); p.vest.scale.set(spec.vest[0] * over, 1, spec.vest[1] * over); }
@@ -129,7 +139,7 @@ export class Actors {
     p.weapon.visible = visible && !(ride && ride.driver === b.id);
     if (p.weapon.visible) {
       const melee = WEAPONS[b.weapon].kind === 'melee', r = b.recoil;
-      p.weapon.geometry = weaponModel(b.weapon, b.skin); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34 + push * 0.3)); p.weapon.rotation.set(melee ? 0 : -r * 0.22 - push * 0.2, melee ? r * 1.5 - 0.15 : 0.08, 0);
+      p.weapon.geometry = weaponModel(b.weapon, (b.skin === 'stock' && b.look.paint) || b.skin); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34 + push * 0.3)); p.weapon.rotation.set(melee ? 0 : -r * 0.22 - push * 0.2, melee ? r * 1.5 - 0.15 : 0.08, 0);
     }
     p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;
@@ -148,8 +158,17 @@ export class Actors {
     if (b.repair) for (let i = 0; i < 5; i++) { const k = (t * 0.9 + i / 5) % 1, a = i * 2.4 + b.id, r = 3.4 * Math.sin(k * Math.PI) + 0.5, x = b.x + Math.cos(a) * 25, y = b.y + Math.sin(a) * 25, z = 8 + k * 62; this.put(this.shots, x, z, y, r * 3, r, r, '#7ef0b0'); this.put(this.shots, x, z, y, r, r * 3, r, '#7ef0b0'); }
     if (b.upload > 0) {
       const column = this.flat(this.beam, b.x, 450, b.y, 1, '#fff3c4', 0.16 + b.upload * 0.3); column.scale.set(26 + b.upload * 14, 900, 26 + b.upload * 14);
-      this.flat(this.ringShape, b.x, 4, b.y, 90 * (1 - b.upload) + 26, '#fff3c4', 0.95);
+      this.flat(this.ringShape, b.x, 4, b.y, 90 * (1 - b.upload) + 26, '#fff3c4', 0.95); if (b.look.lift) this.lift(b, b.look.lift, t);
     }
+  }
+
+  /** On top of the beam that everybody has: it can always be seen just as well, or better. */
+  private lift(b: BitView, kind: ExtraId<'lift'>, t: number) {
+    const k = Math.min(1, b.upload * 6), high = 130 + Math.sin(t * 1.7) * 3;
+    if (kind === 'cloud') { const m = this.solid('prop'); m.geometry = puffModel(); m.position.set(b.x, high + (1 - k) * 60, b.y); m.rotation.set(0, Math.sin(t * 0.6) * 0.3, 0); m.scale.setScalar(k * 0.62); }
+    if (kind === 'saucer') { const m = this.solid('prop'); m.geometry = saucerModel(); m.position.set(b.x + Math.sin(t * 1.1) * 4 + (1 - k) * 260, high + 8 + (1 - k) * 160, b.y); m.rotation.set(Math.sin(t * 1.3) * 0.08, t * 2.2, Math.cos(t * 1.6) * 0.08); m.scale.setScalar(0.5); }
+    // As many as what is done, one after another.
+    if (kind === 'blocks') for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU - Math.PI / 2, on = b.upload * 12 - i, up = Math.max(0, Math.min(1, on * 3)), s = on > 0 ? 11 : 5; this.put(this.shots, b.x + Math.cos(a) * 46, 4 + Math.sin(up * Math.PI) * 16 + (on > 0 ? 5 : 0), b.y + Math.sin(a) * 46, s, on > 0 ? 18 : 5, s, on > 0 ? '#ffcf4a' : '#fff6e0', 0, -a); }
   }
 
   private line(b: { x: number; y: number; a: number }, { length, hot }: Line, mine = false) {
@@ -248,6 +267,7 @@ export class Actors {
       const k = Math.min(1, age / life), o = 1 - k;
       switch (e.k) {
         case 'boom':
+          if (e.wipe) { this.wipe(e, e.wipe, k, seed, chunk); break; }
           if (k < 0.55) chunk(e.x, 24, e.y, e.r * (0.5 + k * 1.6) * (1 - k * 1.4), k < 0.15 ? '#ffffff' : '#ffd27a', k * 3, k * 2);
           for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + seed, d = e.r * (0.4 + k * 1.5); chunk(e.x + Math.cos(a) * d, 16 + k * 40 + (i % 3) * 8, e.y + Math.sin(a) * d, e.r * 0.42 * o, i % 2 ? '#ff9d7a' : '#fff0d0', a, k * 3); }
           break;
@@ -308,9 +328,33 @@ export class Actors {
           }
           break;
         }
-        case 'ghost': { const b = s.bits.find((q) => q.id === e.o); if (b) { const m = this.flat(bodyModel(b.look.shape), e.x, 21, e.y, 23 * (1 - k * 0.25), COLORS[b.look.color] ?? COLORS[0], o * 0.4); m.rotation.y = Math.PI / 2 - b.a; } break; }
+        case 'ghost': { const b = s.bits.find((q) => q.id === e.o); if (b) { const m = this.flat(bodyModel(b.look.shape, b.look.finish), e.x, 21, e.y, 23 * (1 - k * 0.25), COLORS[b.look.color] ?? COLORS[0], o * 0.4); m.rotation.y = Math.PI / 2 - b.a; } break; }
         default: break;
       }
+    }
+  }
+
+  /** What becomes of somebody deleted by whoever has bought another way of doing it. It stays where they were, low, and takes no longer than what they drop takes to land. */
+  private wipe(e: { x: number; y: number; c?: string }, kind: ExtraId<'wipe'>, k: number, seed: number, chunk: (x: number, y: number, z: number, r: number, color: string, a?: number, b?: number) => void) {
+    const c = e.c ?? '#c9c4ea', out = Math.max(0, (k - 0.8) / 0.2), prop = (g: THREE.BufferGeometry, y: number, s: number) => { const m = this.solid('prop'); m.geometry = g; m.position.set(e.x, y, e.y); m.rotation.set(0, 0, 0); m.scale.setScalar(Math.max(0.01, s)); return m; };
+    if (kind === 'bin') {
+      const rise = Math.min(1, k * 7), s = 1.05 * rise * (1 - out), fall = clamp((k - 0.12) / 0.38, 0, 1), shut = clamp((k - 0.5) / 0.1, 0, 1), shake = k > 0.5 && k < 0.75 ? Math.sin(k * 90) * 0.12 : 0;
+      prop(binModel('bin'), 0, s).rotation.z = shake; const lid = prop(binModel('lid'), 31 * s, s); lid.position.x -= (1 - shut) * 13 * s; lid.rotation.z = (1 - shut) * 1.1 + shake;
+      if (fall < 1) chunk(e.x, 92 * (1 - fall ** 2) + 26, e.y, 13 * (1 - fall * 0.45), c, k * 9, k * 14);
+    }
+    if (kind === 'error') {
+      // It comes up at once, insists for a moment and falls on its back. Another one stays behind.
+      const up = Math.min(1, k * 9), tip = out * 1.5, jump = k < 0.35 ? Math.sin(k * 80) * 1.6 : 0;
+      for (const [d, late] of [[-9, 0.16], [0, 0]] as const) { const s = 0.72 * clamp((k - late) * 9, 0, 1) * (1 - out * 0.4); if (s > 0) { const m = prop(windowModel(), 8 * up + d * -0.7, s); m.position.x += d + jump; m.position.z += d; m.rotation.x = -0.5 - tip; } }
+    }
+    if (kind === 'pixels') for (let i = 0; i < 27; i++) {
+      // The body in a grid that comes apart column by column.
+      const gx = (i % 3) - 1, gy = (Math.floor(i / 3) % 3) - 1, gz = Math.floor(i / 9), late = ((i * 7 + Math.floor(seed * 10)) % 9) / 18, q = clamp((k - late) / (1 - late), 0, 1), s = 12 * (1 - q), step = (v: number) => Math.round(v / 6) * 6;
+      if (s > 0.6) this.put(this.shots, e.x + gx * 13 + step(gx * q * 26), 8 + gz * 13 + step(q * q * 70), e.y + gy * 13 + step(gy * q * 26), s, s, s, i % 5 === 0 ? '#ffffff' : i % 3 === 0 ? mix(c, '#2b2350', 0.35) : c);
+    }
+    if (kind === 'void') {
+      const open = Math.min(1, k * 5) * (1 - clamp((k - 0.72) / 0.28, 0, 1)); this.flat(this.disc, e.x, 4.2, e.y, 44 * open, '#1d1740', 0.96); this.flat(this.ringShape, e.x, 4.6, e.y, 48 * open, '#b79cff', 0.9);
+      for (let i = 0; i < 16; i++) { const late = (i % 4) * 0.1, q = clamp((k - late) / 0.62, 0, 1), a = seed + i * 2.4 + q * 5, d = 46 * (1 - q); if (q < 1 && q > 0) chunk(e.x + Math.cos(a) * d, 6 + 30 * (1 - q) ** 2, e.y + Math.sin(a) * d, (6 + (i % 3) * 2) * (1 - q * 0.8), i % 4 ? c : '#ffffff', a, q * 6); }
     }
   }
 }

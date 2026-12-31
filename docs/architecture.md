@@ -201,6 +201,10 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - `nearest` (`packages/shared/src/challenges.ts`) says which challenge is closest, and the server sends it with `end`, when it has already counted that life.
 - What permanent challenges give (`packages/shared/src/unlocks.ts`) is kept in `collection`, next to the weapons discovered. It is given when a life is saved,
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
+- What the shop sells (`packages/shared/src/goods.ts`) is kept in `bought`. One transaction takes the tokens, only if there are enough, and writes the row, so two tabs cannot spend the same ones nor
+  buy the same thing twice. Tokens that are inside a match have already left the account. The browser says the price that it has shown, and at any other nothing is sold. `spent` is the sum, for the ranking.
+- A look (`Look`) travels once to each person who meets the bit. Paints, trails and what comes with an upload are part of it, and the browser of whoever is watching draws them. Only a way of deleting goes in the
+  effect itself, because who did it may be far away or hidden.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
 - When the server shuts down, everything players were carrying goes to their accounts, or waits for one if they are guests, and their final
   screen says so. A guest whose connection fell first, as when a proxy stops too, finds the haul on returning with the token for that.
@@ -236,7 +240,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 
 ### Ranking
 
-- `/api/leaderboard` shows anyone the name and tokens of the 20 richest accounts. Players are in it unless they leave, in **Account** and
+- `/api/leaderboard` shows anyone the name and tokens of the 20 accounts that have saved the most, counting what they spent in the shop. Players are in it unless they leave, in **Account** and
   without a password (`PUT /api/me/ranking`).
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.

@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase,
   type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
@@ -171,9 +171,10 @@ export class Sim {
     const count = (l: BotLevel) => this.bits.filter((b) => b.brain?.level === l).length;
     return BOT_LEVEL_IDS.reduce((a, b) => ((count(b) + 1) / BOT_MIX[b] < (count(a) + 1) / BOT_MIX[a] ? b : a));
   }
+  /** Never anything that is for sale: whoever wears it is a person who has saved for it. */
   private randomLook(): Look {
     const { rng } = this;
-    return { shape: rng.pick(['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri']), color: Math.floor(rng.next() * COLORS.length), eyes: rng.chance(0.75) ? 'dots' : rng.pick(['round', 'visor']), hat: rng.pick(['none', 'headband', 'cowboy', 'pirate', 'astronaut', 'duck', 'chef']) };
+    return { shape: rng.pick(['ball', 'cube', 'toast', 'ghost', 'star', 'mushroom', 'pill', 'onigiri']), color: Math.floor(rng.next() * FREE_COLORS), eyes: rng.chance(0.75) ? 'dots' : rng.pick(['round', 'visor']), hat: rng.pick(['none', 'headband', 'cowboy', 'pirate', 'astronaut', 'duck', 'chef']) };
   }
   botWeapon(): Held {
     const { rng } = this, id = rng.chance(0.12) ? 'shotgun' : rng.pick(['pistol', 'pistol', 'knife'] as const);
@@ -259,7 +260,8 @@ export class Sim {
 
   private deleteBit(b: Bit, by: DeletedBy) {
     if (b.ride) this.dismount(b);
-    this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0] });
+    const wipe = by?.kind === 'bit' && by.bit !== b && !isHidden(by.bit) ? by.bit.look.wipe : undefined;
+    this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0], ...(wipe ? { wipe } : {}) });
     const lost = Math.floor(b.tokens), blast = by?.kind === 'vest', dropped = blast ? 0 : by ? dropOnDeletion(lost) : Math.floor(lost * DROP_SHARE), group = this.id();
     // In a team tokens are shared in fractions, which nobody can drop or take home: they vanish too.
     this.events.flow('vanished', b.tokens - dropped, b.bot);

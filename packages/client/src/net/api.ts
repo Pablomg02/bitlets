@@ -1,5 +1,5 @@
 import type { Language } from '../i18n/index.ts';
-import type { AbilityId, ArmorId, BotChoice, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AbilityId, ArmorId, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -14,9 +14,9 @@ export interface StoredArmor { id: number; armor: ArmorId; points: number }
 /** A challenge of this week or this month. */
 export interface Pending { id: TimedId; span: Span; ends: number; stat: TimedStat; goal: number; value: number; reward: Reward; done: boolean }
 export interface Profile {
-  name: string; tokens: number; look: Look; rank: number; created: number; idle: number;
+  name: string; tokens: number; look: Look; rank: number; created: number;
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
-  collection: string[]; totals: Record<string, number>; challenges: Pending[];
+  collection: string[]; /** What it has bought in the shop. */ bought: string[]; totals: Record<string, number>; challenges: Pending[];
   /** Weapons and abilities kept between matches. */
   stored: Stored[]; storedAbilities: StoredAbility[]; storedArmor: StoredArmor[];
   /** Bullets and consumables. */
@@ -41,7 +41,7 @@ export interface Profile {
 export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; /** Whether it stays open after closing the browser. */ kept: boolean; current: boolean }
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
-  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed'
+  | 'need_code' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed'
   | 'too_short' | 'too_long' | 'nonsense' | 'sent_many' | 'suggestions_full' | 'suggestions_closed' | 'other_account';
 /** `until` comes with `slow_down` when the pause is on the codes from the app. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError; until?: number };
@@ -75,6 +75,8 @@ export const api = {
   endTwoStep: (name: string, password: string, code: string, keep: boolean) => call<Wait | Entered>('POST', '/api/recover/2fa', { name, password, code, keep }),
   signOut: () => call<object>('POST', '/api/logout', {}),
   sell: (id: number) => call<{ profile: Profile }>('POST', '/api/me/stored/sell', { id }),
+  /** `price` is what the player has seen: at any other nothing is sold. */
+  buy: (item: Good, price: number) => call<{ profile: Profile }>('POST', '/api/me/bought', { item, price }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

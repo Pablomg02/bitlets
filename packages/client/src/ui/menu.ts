@@ -1,5 +1,5 @@
-import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, CLAIM_MINUTES } from '@bitlets/shared';
-import { LANGUAGES, fill, itemName, language, list, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
+import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, within, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, CLAIM_MINUTES } from '@bitlets/shared';
+import { LANGUAGES, fill, itemName, language, list, partName, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
@@ -10,13 +10,13 @@ import { Card } from './card.ts';
 import { choice, faceOf, h, legal, plate, tokens } from './dom.ts';
 import { abilityIcon, weaponIcon } from './icons.ts';
 import { Inventory, isProtected } from './inventory.ts';
-import { packed } from './reward.ts';
+import { packed, withPart } from './reward.ts';
 import { SuggestForm } from './suggest.ts';
-import { Wardrobe, type Player } from './wardrobe.ts';
+import { Wardrobe, savings, type Player } from './wardrobe.ts';
 
-export type Sheet = 'bit' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
+export type Sheet = 'bit' | 'shop' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
 export interface MenuActions { play(): void; createRoom(): void; /** Shows the link for friends, and makes one if there is none. */ invite(): void; /** Forgets it. */ alone(): void; changed(): void }
-export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** The invitation to play with friends that it has made or opened, and who is playing with it. */ friends: string | null; mates: string[]; /** Tokens spent on idle compute since the last visit. */ idle: number; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
+export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** The invitation to play with friends that it has made or opened, and who is playing with it. */ friends: string | null; mates: string[]; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
 export interface Claim { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean; until: number }
 /** A place for something stored that goes to a match. */
 type Slot = 'chosen' | 'chosenAbility' | 'chosenArmor';
@@ -24,12 +24,14 @@ type Slot = 'chosen' | 'chosenAbility' | 'chosenArmor';
 export type Offer = { on: boolean; pick(on: boolean): string } & ({ weapon: WeaponId; skin: WeaponSkin } | { ability: AbilityId } | { armor: Worn })
 
 const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, a[href]')];
+/** What a button is, for when everything is painted again: there may be more of them before it, or fewer. */
+const nameOf = (e: HTMLElement) => { const group = e.closest('[role="group"]'); return e.dataset.item ?? (group ? `${group.getAttribute('aria-label')} ${stops(group as HTMLElement).indexOf(e)}` : null); };
 
 /** The main menu: what you need to start on the left, everything else in a sheet on the right. */
 export class Menu {
   readonly root: HTMLElement;
   sheet: Sheet | null = null;
-  readonly session: Session = { profile: null, info: null, room: null, friends: null, mates: [], idle: 0, claims: [] };
+  readonly session: Session = { profile: null, info: null, room: null, friends: null, mates: [], claims: [] };
   private settings: Settings; private act: MenuActions; private forms: AccountForms; private ideas: SuggestForm;
   /** Whether they went to sign in from the form for suggestions, and whether they came for it. */
   private returning = false; private wanted = false;
@@ -41,7 +43,7 @@ export class Menu {
     this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); if (this.returning && this.session.profile && this.forms.view === 'home' && !this.forms.kept) { const { said } = this.forms; this.open('suggest'); this.ideas.say(said); } this.render(); });
     this.ideas = new SuggestForm(this.session, { enter: (view) => { this.open('account'); this.forms.go(view); this.returning = true; }, signedOut: () => { this.signedOut(); this.changed(); }, look: () => void this.load(), redraw: () => this.render() });
     this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
-    this.wardrobe = new Wardrobe(studio, (look) => this.wear(look), redraw);
+    this.wardrobe = new Wardrobe(studio, { wear: (look) => this.wear(look), buy: (g) => void this.buy(g), wish: (g) => { this.settings.wish = g; saveSettings(this.settings); this.render(); }, signUp: () => { this.open('account'); this.forms.go('signUp'); }, redraw });
     this.bag = new Inventory(studio, this.card, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), takeArmor: (id) => this.take('chosenArmor', id), takePatch: (p, n) => this.takePatch(p, n), takeBullets: (k) => this.takeBullets(k), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
   }
@@ -62,13 +64,13 @@ export class Menu {
     if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
     // Without an account there is nothing unlocked, whatever this browser remembers.
     if (me.ok && !me.value) { this.signedOut(); this.changed(); }
-    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
+    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }
   show(error = '') { this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
-  hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); this.session.idle = 0; }
+  hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { this.sheet = this.sheet === s ? null : s; this.returning = false; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); }
+  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.returning = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul. */
@@ -102,12 +104,19 @@ export class Menu {
   received(m: Extract<ServerMessage, { t: 'end' }>) {
     const { profile: p, claims } = this.session, { weapon, ability, armor, supplies } = m;
     if (m.claim && !claims.some((c) => c.token === m.claim)) claims.push({ token: m.claim, tokens: m.summary.tokens, things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
-    if (!p || !m.saved) return; if (m.balance !== null) p.tokens = m.balance;
+    if (!p || !m.saved) return; if (m.balance !== null) { for (const g of GOOD_IDS) if (GOODS[g] > p.tokens && GOODS[g] <= m.balance && !p.bought.includes(g)) this.fresh.add(g); p.tokens = m.balance; }
     const there = (list: { id: number }[], id: number) => list.some((s) => s.id === id); this.back = {};
     if (m.stored && weapon) { this.back.chosen = m.stored; if (!there(p.stored, m.stored)) p.stored.push({ id: m.stored, weapon: weapon.id, skin: weapon.skin, until: 0 }); }
     if (m.storedAbility && ability) { this.back.chosenAbility = m.storedAbility; if (!there(p.storedAbilities, m.storedAbility)) p.storedAbilities.push({ id: m.storedAbility, ability: ability.id, until: 0 }); }
     if (m.storedArmor && armor) { this.back.chosenArmor = m.storedArmor; if (!there(p.storedArmor, m.storedArmor)) p.storedArmor.push({ id: m.storedArmor, armor: armor.id, points: armor.points }); }
     if (supplies) { for (const q of supplies.patches) p.supplies.patches[q]++; for (const k of AMMO_IDS) p.supplies.ammo[k] += supplies.ammo[k]; }
+  }
+  /** What has come within reach with the last matches, until they look at it in the shop. */
+  private fresh = new Set<Good>(); /** Where the focus was, if it could not go back there yet. */ private held: string | null = null;
+  private async buy(g: Good) {
+    const before = this.session.profile, r = await api.buy(g, GOODS[g]); this.wardrobe.sold(r.ok); this.error = '';
+    if (this.session.profile !== before) { void this.load(); return; }
+    if (r.ok) { this.session.profile = r.value.profile; if (this.settings.wish === g) this.settings.wish = null; this.wear(withPart(this.settings.look, g)); } else { this.error = t().error[r.error]; if (r.error === 'signed_out') { this.signedOut(); this.changed(); } else if (r.error !== 'offline') void this.load(); this.render(); }
   }
   /** What the final screen offers to take: what has just been uploaded or, in a private match, what it had lent. */
   private back: Partial<Record<Slot, number>> = {};
@@ -185,12 +194,12 @@ export class Menu {
   setEntry(n: number) { this.settings.entry = n; saveSettings(this.settings); }
 
   /** What had been unlocked stays with the account. */
-  signedOut() { this.session.profile = null; this.settings.look = wearable(this.settings.look); }
-  private get owned(): ReadonlySet<string> { return new Set(this.session.profile?.collection ?? []); }
+  signedOut() { this.session.profile = null; this.fresh.clear(); this.settings.look = wearable(this.settings.look); }
+  private get owned(): ReadonlySet<string> { const p = this.session.profile; return new Set(p ? [...p.collection, ...p.bought] : []); }
   /** The basic weapon to start with when nothing is taken from the inventory: the pistol if the chosen one is no longer available. */
   get basic(): { weapon: WeaponId; skin: WeaponSkin } { const { weapon, skin } = this.settings, w: WeaponId = canStartWith(weapon, this.owned) ? weapon : BASE_WEAPONS[0]; return { weapon: w, skin: w === weapon && hasSkin(w, skin, this.owned) ? skin : 'stock' }; }
   get weapon(): WeaponId { return this.stored?.weapon ?? this.basic.weapon; }
-  private get player(): Player { const p = this.session.profile; return { look: this.settings.look, weapon: this.weapon, skin: this.basic.skin, owned: this.owned, stats: statsOf(p?.totals ?? {}, p?.weapons ?? []), guest: !p }; }
+  private get player(): Player { const p = this.session.profile; return { look: this.settings.look, weapon: this.weapon, skin: this.basic.skin, owned: this.owned, stats: statsOf(p?.totals ?? {}, p?.weapons ?? []), guest: !p, name: p?.name || this.settings.name || t().guest, tokens: p?.tokens ?? 0, wish: this.settings.wish, fresh: this.fresh }; }
 
   private wear(look: Settings['look']) { this.settings.look = look; this.changed(); this.render(); if (this.session.profile) { clearTimeout(this.saving); this.saving = setTimeout(() => void api.saveLook(this.settings.look), 700); } }
   /** The abilities of the next match. One from the inventory takes the place of the second. */
@@ -205,13 +214,16 @@ export class Menu {
 
   render() {
     // Everything is painted again, so whoever uses the keyboard has to find themselves where they were.
-    const at = document.activeElement, place = [this.start, this.nav, this.panel].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1;
+    const at = document.activeElement, place = [this.start, this.nav, this.panel].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, name = i >= 0 ? nameOf(at as HTMLElement) : at === document.body ? this.held : null;
     this.paint(); this.card.follow();
-    if (place && i >= 0 && !at?.isConnected) stops(place)[i]?.focus({ preventScroll: true });
+    // While something is being bought its button cannot have the focus: it gets it back afterwards.
+    this.held = null; if (at?.isConnected && at !== document.body) return;
+    if (name) { const same = stops(place ?? this.panel).find((e) => nameOf(e) === name); if (same) { same.focus({ preventScroll: true }); return; } if (name === 'act') { this.held = name; return; } }
+    if (place && i >= 0) stops(place)[i]?.focus({ preventScroll: true });
   }
   private paint() {
     this.renderStart(); const x = t(), guide = guideIn(this.session.info, language());
-    const tabs: [Sheet, string][] = [['bit', x.tabBit], ['inventory', x.tabInventory], ['ranking', x.tabRanking], ['options', x.tabOptions], ['account', this.session.profile ? `${x.tabAccount}${warning(this.session.profile) ? ' (1)' : ''}` : x.signIn]];
+    const tabs: [Sheet, string][] = [['bit', x.tabBit], ['shop', `${x.tabShop}${this.fresh.size ? ` (${this.fresh.size})` : ''}`], ['inventory', x.tabInventory], ['ranking', x.tabRanking], ['options', x.tabOptions], ['account', this.session.profile ? `${x.tabAccount}${warning(this.session.profile) ? ' (1)' : ''}` : x.signIn]];
     this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)), ...(guide ? [h('a', { href: guide, target: '_blank', rel: 'noopener' }, x.guide)] : []));
     this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet; this.root.classList.toggle('with-sheet', !!this.sheet);
     if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': x.close }, '✕'), ...this[this.sheet]());
@@ -220,6 +232,11 @@ export class Menu {
   private keys() { const x = t(); return ([[x.moveWith, x.moveKeys], [x.mouse, x.aimKeys], [x.space, x.shootKey], ['Q  E', x.abilityKeys], ['F', x.useKey], ['R', x.reloadKey], ['X', x.swapKey], ['1  2  3', x.patchKeys], ['T', x.uploadKey], ['G', x.peaceKey], ['B', x.shopKey], ['M', x.mapKey]] as const).map(([k, v]) => h('div', null, h('b', null, k), h('span', null, v))); }
 
   /* ---------- Left panel ---------- */
+  /** What the saved tokens are for: what they want or, if they have not said, what they can already have or what comes next. */
+  private goal(p: Profile) {
+    const x = t().shop, { wish } = this.settings, { now, next } = within(p.tokens, this.owned), g = wish && !this.owned.has(wish) ? wish : now ?? next; if (!g) return null;
+    const can = GOODS[g] <= p.tokens; return h('button', { type: 'button', class: can ? 'saving can' : 'saving', onclick: () => { if (this.sheet !== 'shop') this.open('shop'); this.wardrobe.try(g); this.render(); } }, h('span', null, fill(can ? x.canHave : x.saving, { name: partName(g) })), can ? null : savings(g, p.tokens));
+  }
   private renderStart() {
     const x = t(), { profile: p, info, room, friends, mates } = this.session, s = this.settings;
     const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, armor, supplies, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, rest = this.worn + suppliesPrice(supplies), gear = MAX_ENTRY - this.room(rest), extras = p ? p.storedArmor.length + Object.values(p.supplies.patches).reduce((a, b) => a + b, 0) + AMMO_IDS.filter((k) => p.supplies.ammo[k]).length : 0, pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
@@ -228,8 +245,7 @@ export class Menu {
     const note = gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : !rest && [stored, found].every((s) => !s || isProtected(s)) ? x.inventory.gearSafe : isProtected(stored) || isProtected(found) ? x.inventory.gearSome : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null;
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env.BASE_URL}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
-      p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`)) : h('div', { class: 'field' }, name),
-      this.session.idle > 0 ? h('p', { class: 'note' }, fill(x.idle, { n: number(this.session.idle), safe: number(IDLE.safe) })) : null,
+      p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`), this.goal(p)) : h('div', { class: 'field' }, name),
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       late ? h('button', { type: 'button', class: 'plain warn', onclick: () => this.keep() }, fill(late.tokens ? x.waitsFor : x.waitsForThings, { n: number(late.tokens), m: late.minutes })) : null,
       h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : friends ? (mates.length ? fill(x.playWith, { names: list(mates) }) : x.playWithFriends) : x.play),
@@ -252,9 +268,11 @@ export class Menu {
   }
 
   /* ---------- Sheets ---------- */
-  private bit(): HTMLElement[] { return this.wardrobe.render(this.player); }
+  private bit(): HTMLElement[] { return [...this.complaint(), ...this.wardrobe.render(this.player)]; }
+  private shop(): HTMLElement[] { return [...this.complaint(), ...this.wardrobe.shop(this.player)]; }
   /** On a small screen the panel with the errors is behind this one. */
-  private inventory(): HTMLElement[] { return [...(this.error ? [h('p', { class: 'error here', role: 'alert' }, this.error)] : []), ...this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found, this.armor, this.supplies)]; }
+  private complaint() { return this.error ? [h('p', { class: 'error here', role: 'alert' }, this.error)] : []; }
+  private inventory(): HTMLElement[] { return [...this.complaint(), ...this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found, this.armor, this.supplies)]; }
   /** With `extras`, where the bullets, the consumables and the armour are. */
   private showStored(extras = false) { this.bag.home(); if (this.sheet === 'inventory') this.render(); else this.open('inventory'); if (extras) this.panel.querySelector('.extras')?.scrollIntoView({ block: 'start' }); }
 

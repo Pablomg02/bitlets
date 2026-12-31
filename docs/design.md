@@ -132,10 +132,51 @@ Again, now that bullets, consumables and armour can come from the inventory, ove
 - Whoever carries tokens is deleted more, because they are worth chasing. That is why 500 tokens come out worse than the same in things.
 - If it is too much with people, the first thing to try is that armour counts for more than what it is worth.
 
-### Idle compute
+## The shop
 
-Existing costs compute. While you are away, saved tokens above 1,000 shrink by 1% a day, starting one day after your last match and
-never by more than 30% in one absence. It keeps old fortunes from piling up without punishing a holiday. The first 1,000 are safe.
+What saved tokens are for, besides the next match: looks, for ever. The list with every price is `GOODS` in `packages/shared/src/goods.ts`, and nothing else has to change to retune it.
+
+- **It never helps.** Everything only changes how somebody looks, how others see their name or what comes with something that happens anyway.
+- **Never by chance and never for money.** There are no boxes, no offers with an end and no other way to pay. What a challenge gives is not sold, so it still says what somebody has done.
+- **Everything can be tried on,** also by guests, who are told that buying needs an account. From 3,000 tokens on it asks before selling, because nothing is given back.
+- **Something is always close and something is far away.** The menu says what the tokens can already have or what comes next, and one can choose what to save for. The shop goes from the cheapest to the dearest.
+- **Buying never costs a place in the ranking,** which counts what has been saved and what has been spent in the shop. Otherwise the richest would be whoever wishes for nothing.
+- **Bots never wear any of it.** Whoever does is a person who has saved for it.
+- **Being away costs nothing.** Before the shop, saved tokens above 1,000 shrank by 1% a day.
+
+| Family | What there is | What it may never do |
+|---|---|---|
+| Bodies | Cloud, floppy disk, old monitor, microchip and pointer | Be smaller or bigger than the ones that are free or come with a challenge, from any side |
+| Eyes | Prompt, not responding and webcam | |
+| On the head | Traffic cone, coffee, office plant, tinfoil hat, fan, anvil, loading and enterprise edition | Be wider or taller than the hats of challenges, or hide the crown more than the one of the chef does |
+| Colours | Blue screen and magenta | Be harder to see on the ground, by day or at night, than half of the free ones |
+| Patterns | Scan lines, progress bar, missing texture and corrupted | Hide the outline of the body |
+| Weapon paints | Beige box, prototype, do not touch, blueprint, RGB and gold plated | Change the shape of the weapon, or what shines in it |
+| What one leaves behind | Cookies, packet loss, mouse trail and unplugged | Last over a second, be bigger than a bullet box, or be there when whoever leaves it is hidden or rides |
+| When deleting somebody | Recycle bin, unexpected error, segmentation fault and /dev/null | Say who did it, or that somebody hidden did. Hide who is behind more than the explosion that everybody has |
+| When uploading | The cloud, progress bar and abduction | Hide the beam, or who is behind: at least 70% of what is seen through the beam alone stays in sight |
+| Names | .exe, <name/>, typo and verified | Look like part of the name, or use the colours of friends and rivals |
+
+**Weapon paints belong to the bit, not to the weapon.** Bought once, a paint goes on whatever weapon its owner holds: basic, bought, found or lent. It cannot be lost, dropped or taken, and the weapon that
+falls is the plain one. A weapon with a skin of its own keeps it, so finding skins is still worth it, and the collection only counts those.
+
+### How long it takes
+
+In 16 simulated matches of 15 minutes, a bot uploads 148 tokens every 10 minutes if it is an easy one, 276 if it is normal and 292 if it is hard. A person who is still learning is taken here for 100. The Monolith usually pays 190 to 400 to each
+of about seven, every 7 to 9 minutes: the last column is for whoever plays well and helps with every other one. Hours are of playing.
+
+| Price | Things up to it | Still learning: 100 every 10 min | Plays well: 275 | With The Monolith: 460 |
+|---|---|---|---|---|
+| 200, the first one | 1 | 20 min | 7 min | 4 min |
+| 1,000 | 10 | 1.7 h | 35 min | 20 min |
+| 3,000 | 20 | 5 h | 1.8 h | 65 min |
+| 10,000 | 34 | 17 h | 6 h | 3.6 h |
+| 30,000, the last one | 43 | 50 h | 18 h | 11 h |
+| Everything: 276,150 | 43 | 460 h | 167 h | 100 h |
+
+- **The first evening** gives for something, whoever plays. At five hours a week, the dearest takes ten weeks of whoever is learning and between two and four of whoever plays well.
+- With The Monolith and the sign of peace, 8 simulated matches of 14 minutes gave 199 every 10 minutes on average, about what a mix of bots does without them. It shares tokens out more than it adds.
+- These are figures of bots, who bring nothing in. People do, and lose it: watch in the [balance report](telemetry.md) what they save and what goes to looks. If it is too fast, raise the prices from 3,000 on and leave the first ones alone.
 
 ## Weapons
 
@@ -459,13 +500,13 @@ People will get more out of the grenade and the smoke than bots do, so watch the
 
 | Challenge | What it gives | How long |
 |---|---|---|
-| Permanent | Bodies, eyes and skins for your bit, and basic weapons | For ever, with no deadline |
+| Permanent | Bodies, eyes and hats for your bit, and basic weapons | For ever, with no deadline |
 | Weekly and monthly | Skins of basic weapons | For ever |
 | | Other weapons with their skins, and abilities that have to be found | Protected for 7 days, then they can be lost |
 
 - Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
 - What is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
-- Everything a guest needs to look good is free: four bodies, two kinds of eyes, two skins and every colour. The rest needs an account.
+- Everything a guest needs to look good is free: four bodies, two kinds of eyes, two hats and nine colours. The rest needs an account.
 - Permanent rewards are never stronger. The weapons of weekly and monthly challenges can be, because in the end they are lost. Nothing random is ever paid for.
 - Starting your statistics over keeps what you have unlocked.
 
@@ -805,7 +846,7 @@ Thumbs get a little help to aim, because they cover what they aim at. The browse
 
 Low-poly 3D in pastel colours without textures: warm light, cool shadows. The world is pastel and the bits are vivid. Low camera by
 default, tilted as an option. The day moves through morning, sunset and night. Bits are simple shapes with dot eyes. In-world labels
-have no boxes: an icon and an outlined number.
+have no boxes: an icon and an outlined number. A new bit wears nothing on its head, so that its body is the first thing one sees.
 
 A fight has to be readable at a glance. A shot is one number, with what armour takes apart in blue. A hit makes its target lighter for an instant,
 without hiding its shape. Bullets have an outline: ours are bars, cream or, from the team, mint, and everybody else's are red darts, so the shape says it
@@ -821,5 +862,5 @@ It should sound neither like a party nor like Halloween: both have been tried. A
 ## Accounts and guests
 
 Guests can play straight away and lose everything when they leave. When a guest uploads, the exit screen offers to create an account
-and keep that haul, with the ones from before that still wait. Accounts keep tokens, the inventory, what challenges unlock, statistics and the collection. The collection shows what you have
+and keep that haul, with the ones from before that still wait. Accounts keep tokens, the inventory, what the shop has sold them, what challenges unlock, statistics and the collection. The collection shows what you have
 never held as a dark silhouette.

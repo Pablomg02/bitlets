@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, AMMO_IDS, ARMOR, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -81,7 +81,9 @@ export const challengeCount = (id: Unlock, done: number) => { const u = unitOf(i
 export const timedText = ({ stat, goal }: { stat: TimedStat; goal: number }) => { const n = goal / unitOfStat(stat), [one, many] = t().timed[stat as keyof ReturnType<typeof t>['timed']]; return fill(n === 1 ? one! : many!, { n: decimal(n), least: LEAST_HAUL }); };
 export const timedCount = ({ stat, goal, value }: { stat: TimedStat; goal: number; value: number }) => { const u = unitOfStat(stat); return fill(t().inventory.count, { n: decimal(Math.floor((value / u) * 10) / 10), total: decimal(goal / u) }); };
 export const rewardName = (r: Reward) => { const p = partsOf(r); return p.kind === 'ability' ? t().ability[p.ability] : weaponName(p.weapon, p.skin); };
-export function unlockName(id: Unlock): string {
-  const x = t(), [kind, name] = id.split(':') as [string, string];
-  return kind === 'shape' ? x.shapes[name as Shape] : kind === 'eyes' ? x.eyeKinds[name as Eyes] : kind === 'hat' ? x.hats[name as Hat] : x.weapon[name as WeaponId];
+/** The name of anything that a bit can wear or start with. */
+export function partName(id: Part): string {
+  const x = t(), [kind, name] = id.split(':') as [string, string], one = (list: object) => (list as Record<string, string>)[name];
+  return one(kind === 'shape' ? x.shapes : kind === 'eyes' ? x.eyeKinds : kind === 'hat' ? x.hats : kind === 'color' ? x.colors : kind === 'weapon' ? x.weapon : x.extras[kind as Extra]) ?? `${x.color} ${Number(name) + 1}`;
 }
+export const wareText = (id: Good) => fill(t().wares[id], { n: number(GOODS[id]) });

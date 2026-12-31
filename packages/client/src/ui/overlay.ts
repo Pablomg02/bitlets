@@ -1,12 +1,13 @@
-import { ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import { t } from '../i18n/index.ts';
+import { ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
+import { NAME_FONT, writeName } from './names.ts';
 
-const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif', TEXT = '"Figtree Variable", system-ui, sans-serif';
+const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif';
 type Shape = readonly (readonly [number, number])[];
 const COIN: [Shape, string][] = [
   [[[-0.5, -1.12], [0.5, -1.12], [1.12, -0.5], [1.12, 0.5], [0.5, 1.12], [-0.5, 1.12], [-1.12, 0.5], [-1.12, -0.5]], INK], [[[-0.4, -0.9], [0.4, -0.9], [0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [-0.9, 0.4], [-0.9, -0.4]], '#ffcf4a'],
@@ -21,12 +22,14 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
 /** The colour of our team on the map, too. */
 const TEAM = '#7ef0b0';
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
+/** Hats that would hide the health if it were not higher. */
+const TALL: ReadonlySet<Hat> = new Set<Hat>(['cone', 'plant', 'tinfoil', 'anvil', 'tophat']);
 /** Health under which the picture warns, and seconds of each beat. */
 const LOW_HEALTH = 30, BEAT = 1.5;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88, monolith: 320 } as const;
 
 /** How high what is written over a bit starts. */
-const headOf = (b: BitView) => 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0);
+const headOf = (b: BitView) => 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : TALL.has(b.look.hat) ? 22 : 12) + (b.crown ? 16 : 0);
 
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
 export class Overlay {
@@ -49,8 +52,8 @@ export class Overlay {
         // On the same scale as health. An empty one is still in sight: it can be taken.
         const top = b.armor ? y - 9 : y; if (b.armor && (!b.me || b.armor.points < ARMOR[b.armor.id].points)) { const w = ARMOR[b.armor.id].points * 0.4; this.bar(x - 20 + w / 2, top, w, b.armor.points / ARMOR[b.armor.id].points, ARMOR_BLUE); }
         if (b.me || !b.name) continue;
-        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, top - 13); c.fillStyle = b.ally ? TEAM : '#fff'; c.fillText(b.name, x, top - 13);
-        if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, top - 19, b.level);
+        const wide = writeName(c, b.name, b.look.tag, x, top - 13, 14, b.ally ? TEAM : '#fff');
+        if (b.bot) this.face(x + wide / 2 + 4, top - 19, b.level);
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }
       for (const b of scene.bugs) if (b.armor || b.pile) {
@@ -97,7 +100,7 @@ export class Overlay {
       const a = Math.atan2(dy * 0.75, dx), ca = Math.cos(a), sa = Math.sin(a), px = w / 2 + ca * (w / 2 - 64), py = h / 2 + sa * (h / 2 - Math.min(96, h * 0.17));
       const turned = (list: Shape): Shape => list.map(([p, q]) => [p * ca - q * sa, p * sa + q * ca]);
       this.poly(turned([[17, 0], [-10, -14], [-5, 0], [-10, 14]]), px, py, 1, INK); this.poly(turned([[11, 0], [-5, -8], [-1, 0], [-5, 8]]), px, py, 1, TEAM);
-      c.textAlign = 'center'; const ty = py + (sa > 0.3 ? -34 : 22); c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK;
+      c.textAlign = 'center'; const ty = py + (sa > 0.3 ? -34 : 22); c.font = `800 14px ${NAME_FONT}`; c.lineWidth = 4; c.strokeStyle = INK;
       const text = c.measureText(name).width / 2 + 6, tx = clamp(px, text, w - text); c.strokeText(name, tx, ty); c.fillStyle = TEAM; c.fillText(name, tx, ty);
       this.outlined(`${Math.round(far / METRE)} m`, tx, ty + 15, 12);
     }

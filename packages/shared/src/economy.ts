@@ -50,17 +50,3 @@ export function priceOf(item: ItemId, bombsHeld = 0, bullets: AmmoId | null = nu
   const w = WEAPONS[item as keyof typeof WEAPONS];
   return w && 'price' in w ? w.price : null;
 }
-
-const DAY = 86_400_000;
-export const IDLE = { safe: 1000, daily: 0.01, graceDays: 1, maxShare: 0.3 } as const;
-
-/**
- * Tokens left after being away: existing costs compute. Computed when the account is next read, so it needs no background job.
- * `since` is the end of the last match and `settled` the share already charged for this same absence.
- */
-export function idleCost(tokens: number, since: number, now: number): number {
-  const days = Math.floor((now - since) / DAY) - IDLE.graceDays;
-  const exposed = tokens - IDLE.safe;
-  if (days <= 0 || exposed <= 0) return 0;
-  return Math.floor(exposed * Math.min(IDLE.maxShare, 1 - (1 - IDLE.daily) ** days));
-}

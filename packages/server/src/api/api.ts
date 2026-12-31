@@ -14,7 +14,7 @@ const MINUTE = 60_000;
 const HASHES_PER_ADDRESS = 4;
 /** From one address. There is no limit for a whole day, because addresses are forgotten after an hour. */
 export const SUGGESTIONS_PER_HOUR = 5;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, slow_down: 429 };
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
@@ -121,6 +121,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     switch (route) {
       case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
       case 'POST /api/me/stored/sell': return accounts.sell(id, body.id) ? json(res, 200, { profile: accounts.profile(id) }) : json(res, 404, { error: 'not_found' });
+      case 'POST /api/me/bought': { const no = accounts.buy(who, body.item, body.price); return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) }); }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));

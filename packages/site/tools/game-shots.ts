@@ -26,7 +26,7 @@ async function shoot(language: 'en' | 'es') {
   const account = await page.request.post(`${base}/api/signup`, { data: { name: 'Nova', password: crypto.randomUUID(), look: LOOK }, headers: { origin: base } });
   if (!account.ok()) throw new Error(await account.text());
   const db = (server.accounts as any).db, { id } = db.prepare('SELECT id FROM accounts WHERE name = ?').get('Nova');
-  db.prepare('UPDATE accounts SET tokens = 1840, idle_base = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
+  db.prepare('UPDATE accounts SET tokens = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
   await page.goto(base); await page.waitForTimeout(1500); await save('menu');
   await page.locator('.menu nav button').nth(1).click(); await page.locator('.tabs button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
   await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(1200);

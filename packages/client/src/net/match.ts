@@ -3,7 +3,7 @@ import {
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MegaRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
-import { FLASH, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
+import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
@@ -25,7 +25,7 @@ const CLOSE_CALL = 50;
 const CALM_DOWN = 0.8;
 const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7, fall: MEGA.landing, lane: MEGA.lane.warning + 0.35 };
 /** The same one has a time of its own when it comes from somebody else. */
-const lifeOf = (e: FxEvent) => (e.k === 'warn' && e.r !== SLAM_RADIUS ? (e.r < SLAM_RADIUS ? BITE_WARNING : MEGA.slam.warning) : e.k === 'fall' && !e.r ? 1.3 : LIFE[e.k]);
+const lifeOf = (e: FxEvent) => (e.k === 'warn' && e.r !== SLAM_RADIUS ? (e.r < SLAM_RADIUS ? BITE_WARNING : MEGA.slam.warning) : e.k === 'fall' && !e.r ? 1.3 : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k]);
 const radiusOf = (b: BugView) => BUGS[b.type].radius * (b.half ? BUGS.worm.splits : 1);
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: -1, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
@@ -174,7 +174,8 @@ export class Match {
         return;
       }
       case 'boom':
-        for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 190; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: i % 3 ? e.c ?? '#c9c4ea' : '#ffffff' }); }
+        // Whoever has another way of deleting leaves no pieces of this one.
+        for (let i = 0; i < (e.wipe ? 0 : 12); i++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 190; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: i % 3 ? e.c ?? '#c9c4ea' : '#ffffff' }); }
         break;
       case 'ray': { const a = this.anim(e.o); a.burning = RAY; a.heat = e.r / 10; a.recoil = 0.25; if (Math.random() < 0.6) debris.push({ x: e.x2, y: e.y2, vx: Math.random() * 160 - 80, vy: Math.random() * 160 - 80, age: 0, life: 0.3, size: 2 + a.heat * 3, color: '#ff9ad8' }); return; }
       case 'freeze': for (let i = 0; i < 9; i++) { const a = Math.random() * 6.283; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, age: 0, life: 0.5, size: 5, color: '#dff6ff' }); } break;

@@ -155,7 +155,7 @@ ${p.figure('monolith', 'El Monolito, un gigante hecho de ordenadores viejos con 
 ${p.tip(`<strong>A los grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
-      title: 'Tokens', lead: 'Un token es cómputo, y existir gasta cómputo. Son tu dinero y también tu puntuación.', alt: 'Dos bits se disputan un montón de tokens junto a un campo de trigo',
+      title: 'Tokens', lead: 'Un token es cómputo, que es lo que quiere toda IA. Son tu dinero y también tu puntuación.', alt: 'Dos bits se disputan un montón de tokens junto a un campo de trigo',
       body: (p, to) => `
 <h2>Ganarlos y perderlos</h2>
 ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
@@ -168,10 +168,12 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
 <p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
 <p>Si entras con un arma guardada, lo que vale cuenta para ese máximo. Es más de lo que cuesta en una máquina: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. Las habilidades que hay que encontrar cuentan igual: ${p.n(p.ABILITIES.repair.price)} una de tipo «${p.t.rarity.rare.toLowerCase()}», ${p.n(p.ABILITIES.blades.price)} una de tipo «${p.t.rarity.ultra.toLowerCase()}» y ${p.n(p.ABILITIES.meteors.price)} una de tipo «${p.t.rarity.legendary.toLowerCase()}». También cuentan las balas, los consumibles y la armadura que saques del inventario.</p>
-<h2>Lo que cuesta existir</h2>
-<p>Los primeros ${p.tokens(p.IDLE.safe)} de tu cuenta están siempre a salvo. De lo que tengas por encima, cada día sin jugar se va un ${p.percent(p.IDLE.daily)}. Empieza a contar al segundo día y nunca pasa del ${p.percent(p.IDLE.maxShare)} en una misma ausencia. Puedes irte de vacaciones tranquilo.</p>
+<h2>La tienda</h2>
+<p>En el menú, los tokens guardados compran aspectos: ${p.goods.count} cosas, desde ${p.tokens(p.goods.least)} hasta ${p.n(p.goods.most)}. Hay cuerpos, gorros, acabados, pinturas para las armas, rastros y formas de borrar y de subir. Ninguna te ayuda en la partida y todas son tuyas para siempre. Puedes probártelo todo antes de comprar, también sin cuenta.</p>
+<p>Una pintura va en cualquier arma que lleves y no se pierde nunca. Si el arma tiene skin propia, se ve esa.</p>
+<p>La clasificación cuenta lo que gastas aquí, así que comprar nunca te quita el puesto. Y no jugar no cuesta nada: tus tokens seguirán ahí cuando vuelvas.</p>
 <h2>No son dinero</h2>
-<p>Los tokens no son una criptomoneda y no se compran ni se venden. Tampoco se pueden pasar de un servidor a otro. Lo único que puedes hacer con ellos es ${to('machines', 'gastarlos en las máquinas')} o presumir.</p>`,
+<p>Los tokens no son una criptomoneda y no se compran ni se venden. Tampoco se pueden pasar de un servidor a otro. Lo único que puedes hacer con ellos es ${to('machines', 'gastarlos en las máquinas')} o en tu aspecto.</p>`,
     },
     machines: {
       title: 'Máquinas y tienda', lead: 'Dónde gastar los tokens. En una máquina hay de todo; con la tienda portátil, lo justo y más caro.', alt: 'Dos bits delante de dos máquinas, al atardecer',
@@ -462,15 +464,15 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>Las partidas privadas</strong> no cuentan.</li>
 </ul>
 <h2>Desafíos sin fecha límite</h2>
-<p>Desbloquean cuerpos, ojos y skins para tu bit, y también la katana. Lo que dan es tuyo para siempre:</p>
+<p>Desbloquean cuerpos, ojos y gorros para tu bit, y también la katana. Lo que dan es tuyo para siempre:</p>
 ${p.challenges()}
 <h2>Todas las skins</h2>
 ${p.guns()}
 <h2>Tu bit</h2>
-${p.figure('shapes', 'Los ocho cuerpos disponibles, cada uno con un complemento distinto')}
-<p>Puedes elegir cuerpo, color, ojos y complemento, y cambiarlos cuando quieras. Todo está disponible desde el principio. El tamaño real es el mismo para todos, así que ningún cuerpo es más difícil de acertar.</p>
+${p.figure('shapes', 'Ocho de los cuerpos, cada uno con un complemento distinto')}
+<p>Puedes elegir cuerpo, color, ojos y complemento, y cambiarlos cuando quieras. Algunos están desde el principio, otros los da un desafío y el resto está en la ${to('tokens', 'tienda')}. El tamaño real es el mismo para todos, así que ningún cuerpo es más difícil de acertar.</p>
 <h2>Sin cajas ni sorteos</h2>
-<p>En Bitlets no hay cajas sorpresa, ruletas ni nada que se compre con dinero real. Las skins se encuentran jugando, y no te dan ninguna ventaja.</p>`,
+<p>En Bitlets no hay cajas sorpresa, ruletas ni nada que se compre con dinero real. Las skins se encuentran jugando, los aspectos se compran con los tokens que guardas, y nada de eso te da ventaja.</p>`,
     },
   },
 };

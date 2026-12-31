@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { IDLE } from '@bitlets/shared';
 import { MOST_DAYS, REPOSITORY, type Config } from '../config.ts';
 import { en } from './en.ts';
 import { es } from './es.ts';
@@ -18,7 +17,7 @@ export interface Facts {
   outside: boolean;
   /** Periods, such as "2 years" or "90 days". No days at all means that there is nothing to keep. */
   inactive: string; /** Whether accounts are kept for less than what every server says at first, so some people may have been told longer. */ shortened: boolean; telemetry: string; backups: string | null; logs: string | null; noBackups: boolean; noLogs: boolean;
-  minimumAge: number; signup: boolean; /** Whether players can send suggestions. */ suggestions: boolean; source: string; /** Whether the host says that the game is not the original. */ changed: boolean; safeTokens: string;
+  minimumAge: number; signup: boolean; /** Whether players can send suggestions. */ suggestions: boolean; source: string; /** Whether the host says that the game is not the original. */ changed: boolean;
 }
 export interface LegalTexts {
   other: string; skip: string; pages: string; revised: string; tabs: Record<LegalPage, string>;
@@ -44,7 +43,6 @@ export function factsOf(c: Config, l: LegalLanguage, suggestions = c.suggestions
     country: c.serverCountry ? new Intl.DisplayNames(l, { type: 'region' }).of(c.serverCountry) ?? null : null,
     outside: !!c.serverCountry && !EEA.includes(c.serverCountry), inactive: days(c.inactiveDays), shortened: c.inactiveDays < MOST_DAYS, telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
     minimumAge: c.minimumAge, signup: c.allowSignup, suggestions, source: link(c.sourceUrl, escape(c.sourceUrl.replace(/^https?:\/\//, ''))), changed: c.sourceUrl !== REPOSITORY,
-    safeTokens: new Intl.NumberFormat(l, { useGrouping: 'always' } as Intl.NumberFormatOptions).format(IDLE.safe),
   };
 }
 

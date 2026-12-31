@@ -17,6 +17,7 @@ import { emptyWal } from '../src/storage/file.ts';
 import { Retention, type Surroundings } from '../src/storage/retention.ts';
 import { stepAt, totp } from '../src/storage/totp.ts';
 import { Vault } from '../src/storage/vault.ts';
+import { BEFORE_SHOP } from './before-shop.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 1440 * MINUTE, PASSWORD = 'correct horse', browser = { device: null, session: null };
@@ -59,7 +60,7 @@ const protect = async ({ cookie, id }: { cookie: string; id: number }) => {
 /** The job on its own, with accounts nobody has used since `used`. By default nobody plays. */
 const alone = (t: TestContext, many: number, more: Partial<Surroundings> = {}, used = time - 1000 * DAY) => {
   const at = mkdtempSync(join(dir, 'alone-')), db = openDatabase(at), accounts = new Accounts(db, () => time, null, passwords), ids: number[] = [];
-  const add = db.prepare("INSERT INTO accounts (name, password, recovery, created, look, last_match, used) VALUES (?, '', '', 0, '{}', 0, ?)"); for (let i = 0; i < many; i++) ids.push(Number(add.run(`account_${i}`, used).lastInsertRowid));
+  const add = db.prepare("INSERT INTO accounts (name, password, recovery, created, look, used) VALUES (?, '', '', 0, '{}', ?)"); for (let i = 0; i < many; i++) ids.push(Number(add.run(`account_${i}`, used).lastInsertRowid));
   /** As if it had done it yesterday. */
   const ran = () => { db.prepare('UPDATE retention_job SET at = ?').run(time - DAY); }; ran();
   const job = new Retention(db, accounts, {
@@ -188,7 +189,7 @@ test('it happens at start, every day and in the first quiet minute', async (t) =
   const free = () => s.db.prepare('PRAGMA freelist_count').get()!.freelist_count as number;
   s.db.exec("CREATE TABLE big (x TEXT) STRICT"); transaction(s.db, () => { for (let i = 0; i < 500; i++) s.db.prepare('INSERT INTO big VALUES (?)').run('x'.repeat(500)); }); s.db.exec('DROP TABLE big'); assert.ok(free() > 10);
   t.mock.timers.tick(MINUTE); await s.job.idle(); assert.ok(free() > 10, 'people are playing'); quiet = true; t.mock.timers.tick(MINUTE); await s.job.idle(); assert.equal(free(), 0, 'the file has been written again');
-  s.db.prepare("INSERT INTO accounts (name, password, recovery, created, look, last_match) VALUES ('later', '', '', 0, '{}', 0)").run(); t.mock.timers.tick(DAY); await rest(2); assert.deepEqual(s.left(), []);
+  s.db.prepare("INSERT INTO accounts (name, password, recovery, created, look) VALUES ('later', '', '', 0, '{}')").run(); t.mock.timers.tick(DAY); await rest(2); assert.deepEqual(s.left(), []);
 });
 
 /* ---------- What stays in the files ---------- */
@@ -196,7 +197,7 @@ test('it happens at start, every day and in the first quiet minute', async (t) =
 const traces = (at: string, mark: string) => ['bitlets.sqlite', 'bitlets.sqlite-wal'].map((f) => (existsSync(join(at, f)) ? readFileSync(join(at, f)).toString('latin1').split(mark).length - 1 : 0));
 /** Accounts whose name and secrets have a mark, among others that stay. */
 const marked = (db: DatabaseSync, mark: string, used: number) => transaction(db, () => {
-  const add = db.prepare("INSERT INTO accounts (name, password, recovery, created, look, last_match, used) VALUES (?, ?, ?, 0, '{}', 0, ?)"), item = db.prepare('INSERT INTO collection VALUES (?, ?, 0)');
+  const add = db.prepare("INSERT INTO accounts (name, password, recovery, created, look, used) VALUES (?, ?, ?, 0, '{}', ?)"), item = db.prepare('INSERT INTO collection VALUES (?, ?, 0)');
   for (let i = 0; i < 300; i++) { const who = i % 3 ? mark : 'stays', { lastInsertRowid } = add.run(`${who}${i}`, `${who} hash ${'x'.repeat(60)}`, `${who} code`, i % 3 ? used : time); item.run(lastInsertRowid, `${who} weapon`); }
 });
 
@@ -239,7 +240,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

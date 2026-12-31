@@ -4,6 +4,8 @@ import type { Expression } from './models.ts';
 
 /** Seconds that somebody who is hit stays lighter. */
 export const FLASH = 0.08;
+/** Seconds that a way of deleting from the shop takes. */
+export const WIPE_SECONDS = 1.1;
 export interface VehicleView { id: number; kind: VehicleId; x: number; y: number; a: number; battery: number; driver: number; passenger: number }
 /** The line that shows where somebody aims, and whether it points at us. */
 export interface Line { length: number; hot: boolean }

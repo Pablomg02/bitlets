@@ -63,7 +63,7 @@ many as on its best day.
 | `vanished` | The half that is lost with each deletion, and what nobody picks up | Whoever is deleted, or left it on the ground |
 | `removed` | What goes with the bots that make room for people and with matches that end | Whoever carried it or left it on the ground |
 | `upload` | Taken out of the island | Whoever uploads |
-| `idle` | Lost by accounts while away | People |
+| `looks` | Spent in the shop of the menu | People |
 | `gear` | What the weapons, abilities, armour, bullets and consumables that they bring from the inventory would sell for. Nobody buys the last two, so they count as half of what they are worth, like the rest. Not what a challenge has given and is still protected, which never leaves the account | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. For people alone, or for bots, they are not: each pick
