@@ -5,7 +5,7 @@ import { STOPS } from './stops.ts';
 type Entry = [title: string, ...paragraphs: string[]];
 export interface LandingTexts {
   title: string; description: string; line: string; free: string;
-  story: Entry; bugs: Entry; /** What each bug is like, in one line. */ cast: { leak: string; daemon: string; firewall: string; goose: string };
+  story: Entry; bugs: Entry; /** What each bug is like, in one line. */ cast: { leak: string; daemon: string; firewall: string; goose: string; monolith: string };
   tokens: Entry; match: Entry; prepare: Entry; hunt: Entry; machines: Entry; pacts: Entry; cloud: Entry; /** The plot of each player, and what everything is for. */ home: Entry; lose: string; controls: string;
   fair: Entry; open: Entry; code: string; docs: string; licences: Entry[];
   play: string; pause: string;
@@ -25,7 +25,7 @@ export function sections(x: LandingTexts, p: Parts, links: { source: string; doc
   const pairs = <T>(list: readonly T[]) => list.flatMap((_, i) => (i % 2 ? [] : [list.slice(i, i + 2)])), short = (title: string, q: string) => `<div><h3>${title}</h3>${text(q)}</div>`;
   const bodies: Record<string, string> = {
     story: entry(x.story),
-    bugs: `${entry(x.bugs)}<div class="cast">${pairs(['leak', 'daemon', 'firewall', 'goose'] as const).map((two) => step(two.map((id) => short(p.words.bugNames[id], x.cast[id])).join(''))).join('')}</div>`,
+    bugs: `${entry(x.bugs)}<div class="cast">${pairs(['leak', 'daemon', 'firewall', 'goose', 'monolith'] as const).map((two) => step(two.map((id) => short(p.words.bugNames[id], x.cast[id])).join(''))).join('')}</div>`,
     tokens: entry(x.tokens), match: entry(x.match) + entry(x.prepare, 3), hunt: entry(x.hunt), machines: entry(x.machines), pacts: entry(x.pacts),
     cloud: `${entry(x.cloud)}${step(text(`<strong>${x.lose}</strong>`))}${step(`<h3>${x.controls}</h3>${p.keys()}`, ' controls')}`,
     home: entry(x.home),

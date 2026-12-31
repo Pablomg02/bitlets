@@ -53,11 +53,13 @@ footer .brand{font-size:44px}footer .play{--b:transparent;font-size:30px;min-hei
 .wide .plate{width:auto;max-width:1240px;margin:auto;filter:none;align-items:flex-start;padding-top:clamp(74px,10vh,104px)}
 .wide .plate>div{background:none;clip-path:none;padding:0;display:flow-root;font-size:clamp(17px,1.4vw,19.5px)}.wide .step>div{display:block}
 .wide h2{float:left;width:46%;font-size:clamp(38px,4.6vw,62px)}.wide p{font-weight:600}.wide .step p{margin:0 0 .7em 51%}.dark .plate{color:#fff}
-.cast{clear:both;padding-top:14px;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 30px;font-size:17px;line-height:1.4}.cast :is(.step,.step>div){display:contents}.wide .cast p{margin:0}
+.cast{clear:both;padding-top:14px;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px 26px;font-size:clamp(15.5px,1.3vw,17px);line-height:1.4}.cast h3{font-size:clamp(19px,1.8vw,25px)}.cast :is(.step,.step>div){display:contents}.wide .cast p{margin:0}
 #open .plate>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 clamp(28px,5vw,80px)}#open .step>div{display:grid;gap:12px}#open h2{float:none;width:auto}#open p{margin:0}#open .step+.step{margin-top:12px}#open .aside{grid-column:2;grid-row:1/span 9;margin:0}#open .aside>div{gap:22px}}
 
+/* The whole menu in one line */
+@media(min-width:861px) and (max-width:980px){.top nav{column-gap:16px}.top .play{font-size:18px;padding-inline:14px}}
 /* The plate with the controls is the longest one, and laptops are low */
-@media(min-width:861px) and (min-height:700px) and (max-height:859px){section:not(.wide) .plate{width:min(560px,100%)}section:not(.wide) .plate>div{gap:12px;padding:26px 32px 30px;font-size:17px}section:not(.wide) h2{font-size:40px}.keys{gap:7px 18px;font-size:15.5px}}
+@media(min-width:861px) and (min-height:700px) and (max-height:859px){section:not(.wide) .plate{width:min(560px,100%)}section:not(.wide) .plate>div{gap:12px;padding:26px 32px 30px;font-size:17px}section:not(.wide) h2{font-size:40px}.wide .plate{padding-top:70px}.wide .plate h2{font-size:clamp(34px,3.7vw,48px)}.keys{gap:7px 18px;font-size:15.5px}}
 
 /*
  * Without room for a whole section, each step is a plate. They stick to the same place and take turns: page.ts hides the one that leaves

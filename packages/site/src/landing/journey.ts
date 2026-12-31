@@ -31,10 +31,10 @@ interface Pose { x: number; y: number; up: number; tilt: number; dist: number; s
 const pose = (s: Stop, W: number, H: number): Pose => {
   const phone = W <= 860 && H > 480, tablet = phone && W >= 600, low = !phone && (H <= 480 || H < 700), big = s.id === 'open', top = s.id === 'top', wide = s.text === 'wide';
   const side = phone || top || (wide && !low) ? 0 : (s.text === 'right' ? -1 : 1) * (wide ? 0.17 : 0.21), shape = phone ? 1.4 : W / H < 1.35 ? 1.15 : 1;
-  // Where the middle of the scene goes, from the top. On short phones the plates take more of the screen, so it is higher; on tablets they take little.
+  // Where the middle of the scene goes, from the top. On short phones the plates take more of the screen, so it is higher; on tablets they take little. On squarer windows the texts of the sky need more lines.
   const free = tablet ? 0.42 : (top ? 0.32 : 0.36) - clamp(2.1 - H / W, 0, 0.6) * 0.24;
   const dist = s.dist * (phone ? (s.phone?.dist ?? shape) * (tablet ? 0.8 : 1) : big ? 1 : shape), back = Math.max(0, dist - s.dist * 1.4);
-  return { x: s.x + (phone ? s.phone?.x ?? 0 : 0), y: s.y, up: s.up, tilt: s.tilt + (phone && !top && !big ? 5 : 0), dist, sx: side, sy: phone ? free - 0.5 : low && wide && !top ? 0.08 : s.down ?? 0.04, time: s.time, near: (s.fog?.[0] ?? 1500) + back, far: ((s.fog?.[1] ?? 4600) + back) * (big && phone ? 1.15 : 1) };
+  return { x: s.x + (phone ? s.phone?.x ?? 0 : 0), y: s.y, up: s.up, tilt: s.tilt + (phone && !top && !big ? 5 : 0), dist, sx: side, sy: phone ? free - 0.5 : low && wide && !top ? 0.08 : (s.down ?? 0.04) + (wide && !top && !big && W / H < 1.35 ? 0.05 : 0), time: s.time, near: (s.fog?.[0] ?? 1500) + back, far: ((s.fog?.[1] ?? 4600) + back) * (big && phone ? 1.15 : 1) };
 };
 export const smooth = (k: number) => k * k * (3 - 2 * k);
 /** Flies from one stop to the next: up and back in the middle, so you see the island go by. */
@@ -65,9 +65,9 @@ export class Journey {
     const k = clamp(p.dist * 1.25, 1150, 9900), sun = isl.sun, c = sun.shadow.camera; Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: 2600 + k * 3 }); c.updateProjectionMatrix();
     if (k > 1200) { const d = (1500 + k * 1.3) / Math.hypot(...mood.sunFrom); sun.position.set(sun.target.position.x + mood.sunFrom[0] * d, mood.sunFrom[1] * d, sun.target.position.z + mood.sunFrom[2] * d); }
     const th = (p.tilt * Math.PI) / 180, cam = this.cam; cam.position.set(p.x, p.up + p.dist * Math.sin(th), p.y + p.dist * Math.cos(th)); cam.lookAt(p.x, p.up, p.y); cam.setViewOffset(this.W, this.H, -p.sx * this.W, -p.sy * this.H, this.W, this.H);
-    const s = emptyScene(); s.machines = getWorld().machines;
+    const above = this.W > 860 && this.H >= 700, s = emptyScene(); s.machines = getWorld().machines;
     getWorld().vehicles.forEach((v, n) => s.vehicles.push({ id: 900 + n, kind: v.kind, x: v.x, y: v.y, a: Math.PI / 2, battery: 0.8, driver: -1, passenger: -1 }));
-    enact(s, STOPS[i]!.cast(t), i); if (j !== i && at - i > 0.02) enact(s, STOPS[j]!.cast(t), j);
+    enact(s, STOPS[i]!.cast(t, above), i); if (j !== i && at - i > 0.02) enact(s, STOPS[j]!.cast(t, above), j);
     this.actors.glow = Math.max(isl.glow, 0.05); this.actors.draw(s, t); this.renderer.render(isl.scene, cam);
   }
 }
