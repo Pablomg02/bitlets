@@ -1,5 +1,5 @@
 import { WebSocket } from 'ws';
-import { ABILITY_IDS, PATCHES, PRESS, PROTOCOL, Rng, SHELVES, SnapshotReader, TICK_RATE, getWorld, costOf, type ClientMessage, type InputTick, type ServerMessage, type Snapshot } from '@bitlets/shared';
+import { ABILITY_IDS, PRESS, PROTOCOL, Rng, SHELVES, SnapshotReader, TICK_RATE, getWorld, costOf, type ClientMessage, type InputTick, type ServerMessage, type Snapshot } from '@bitlets/shared';
 
 /** What all the players have seen since `recording` was turned on. */
 export interface Tally { recording: boolean; snapshots: number; received: number; sent: number; gaps: number[]; errors: Map<string, number> }
@@ -86,7 +86,7 @@ export class FakePlayer {
   private think(view: Snapshot, me: NonNullable<Snapshot['me']>) {
     const { rng } = this, stuck = Math.hypot(me.x - this.checked.x, me.y - this.checked.y) < 60;
     this.checked = { x: me.x, y: me.y };
-    const token = nearest(me, view.loot.filter((l) => l[1] === 0).map((l) => ({ x: l[2], y: l[3] }))), to = me.tokens >= PATCHES.patch.price && rng.chance(0.5) ? nearest(me, getWorld().machines) : token;
+    const token = nearest(me, view.loot.filter((l) => l[1] === 0).map((l) => ({ x: l[2], y: l[3] }))), to = me.tokens >= costOf('patch', 'machine')! && rng.chance(0.5) ? nearest(me, getWorld().machines) : token;
     if (stuck || rng.chance(0.1)) this.heading = rng.range(-Math.PI, Math.PI);
     else if (to) this.heading = Math.atan2(to.y - me.y, to.x - me.x);
     if (me.use?.k === 'machine') this.shop(me);

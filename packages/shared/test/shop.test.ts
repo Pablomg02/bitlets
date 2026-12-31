@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, ARMOR, Lens, PORTABLE, SHELVES, SHOP, Sim, SnapshotReader, SnapshotWriter, WEAPONS, bombPrice, costOf, entryWith, fullArmor, isSold, priceOf, saleValue, type Bit, type ItemId, type NoticeCode, type WeaponId } from '../src/index.ts';
+import { AMMO, AMMO_IDS, ARMOR, machineBeside, Lens, PORTABLE, SHELVES, SHOP, Sim, SnapshotReader, SnapshotWriter, WEAPONS, bombPrice, costOf, entryWith, fullArmor, isSold, priceOf, saleValue, type Bit, type ItemId, type NoticeCode, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60, FAR = { x: 2820, y: 5000 };
 function island() {
@@ -25,6 +25,16 @@ test('a machine is cheaper than what things are worth, and ordering costs half a
   assert.ok(PORTABLE.every((item) => !(item in WEAPONS)), 'weapons are only in the machines'); assert.ok(PORTABLE.every(isSold));
 });
 
+test('ordering is dearer for every class of bullets, never more than double', () => {
+  for (const kind of AMMO_IDS) { const here = costOf('ammo', 'machine', 0, kind)!, there = costOf('ammo', 'portable', 0, kind)!; assert.ok(there > here && there <= here * 2, kind); }
+});
+
+test('what a machine sells is within reach also where the `use` key would do something else', () => {
+  const sim = new Sim({ seed: 4, bugs: false }), b = sim.spawn({ name: 'me' }), m = sim.world.machines.findIndex((q) => sim.vehicles.some((v) => Math.hypot(v.x - q.x, v.y - q.y - 40) < 70)), at = sim.world.machines[m]!;
+  const v = sim.vehicles.find((q) => Math.hypot(q.x - at.x, q.y - at.y - 40) < 70)!; Object.assign(b, { x: (at.x + v.x) / 2, y: at.y + 45, tokens: 100 }); assert.equal(sim.hint(b)!.k, 'ride'); assert.equal(machineBeside(b), m); assert.ok(sim.buy(b, 'patch'));
+  assert.equal(machineBeside({ x: at.x, y: at.y + 20 + SHOP.reach + 1 }), null); assert.equal(machineBeside(FAR), null);
+});
+
 test('buying to sell never pays, and cheap machines do not let more power into a match', () => {
   for (const w of SHELVES.hardware) if (w !== 'ammo') { assert.ok(costOf(w, 'machine')! > saleValue(w), w); assert.equal(entryWith(w as WeaponId), 500 - priceOf(w)!); }
 });
@@ -43,7 +53,7 @@ test('any hit cancels it, also one that armour takes, but not one that a shield 
 
 test('nothing arrives after an upload or a deletion', () => {
   const { sim, put, run, paid, notices } = island(), b = put(), foe = put('foe'); foe.x += 400;
-  sim.order(b, 'patch'); sim.toggleUpload(b); assert.equal(b.order, null); assert.equal(notices.at(-1), 'order_upload'); assert.equal(sim.order(b, 'patch'), false); assert.equal(notices.at(-1), 'order_upload'); sim.toggleUpload(b);
+  sim.order(b, 'patch'); sim.toggleUpload(b); assert.equal(b.order, null); assert.equal(notices.at(-1), 'order_dropped'); assert.equal(sim.order(b, 'patch'), false); assert.equal(notices.at(-1), 'order_upload'); sim.toggleUpload(b);
   for (const end of [() => sim.hurt(b, 9999, foe), () => sim.forfeit(b)]) { sim.order(b, 'patch'); end(); assert.ok(b.gone); assert.equal(b.order, null); assert.equal(sim.order(b, 'patch'), false); sim.place(b, 500); b.shield = 0; run(SHOP.seconds + 1); assert.deepEqual([paid, b.tokens], [[], 500]); }
 });
 

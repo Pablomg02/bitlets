@@ -406,7 +406,7 @@ export class Sim {
   toggleUpload(b: Bit) {
     if (b.gone) return;
     if (b.upload) { b.upload = null; return; }
-    cancelOrder(this, b, 'order_upload');
+    cancelOrder(this, b, 'order_dropped');
     if (b.ride) this.dismount(b);
     if (b.reload > 0) { b.reload = 0; takeAim(b); }
     b.upload = { done: 0, total: uploadSeconds(b.tokens) };

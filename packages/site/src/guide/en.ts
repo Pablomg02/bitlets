@@ -47,7 +47,7 @@ ${p.tour('hud-en', 'Game screen during a match', [
   { x: 50.5, y: 88, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
   { x: 60, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
   { x: 73, y: 88, title: 'Patches', text: `Up to ${p.MAX_PATCHES}. Use them with the number keys.` },
-  { x: 86, y: 86, title: 'Upload and menu', text: 'Uploading saves what you carry. Leaving through the menu loses it.' },
+  { x: 86, y: 86, title: 'Shop, upload and menu', text: 'The shop opens anywhere, but it is dearer than the machines. Uploading saves what you carry. Leaving through the menu loses it.' },
 ])}
 <h2>The keys</h2>
 ${p.keys()}
@@ -161,7 +161,7 @@ ${p.shelf('armor', { light: `Absorbs ${p.ARMOR.light.points} damage before your 
 ${p.shelf('patches')}
 <p>You can carry ${p.MAX_PATCHES}, and use them with <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> whenever you want, even in the middle of a fight. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs.</p>
 <h2>The portable shop</h2>
-<p>Press <kbd>B</kbd> anywhere. It costs half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
+<p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
 <p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
     },

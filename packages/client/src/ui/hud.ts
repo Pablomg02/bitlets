@@ -1,4 +1,4 @@
-import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, costOf, zoneAt, type ItemId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
@@ -28,7 +28,7 @@ export class Hud {
   private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
   private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onclick: () => this.act.patch(i) }));
-  private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private shopButton = h('button', { type: 'button', onclick: () => this.act.shop() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
+  private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private shopButton = h('button', { type: 'button', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: () => this.act.shop() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
   /** It takes no focus, or the space bar would buy again instead of shooting. */
   private store = plate({ class: 'shop', hidden: true, onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault() });
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
@@ -78,10 +78,15 @@ export class Hud {
   toggleShop(match: Match): boolean {
     if (this.shop !== null) { this.close(); return true; }
     const use = match.me?.use; if (use?.k !== 'machine') return false;
-    this.close(); this.shop = use.machine; this.shelf = getWorld().machines[use.machine]!.kind; return true;
+    this.enter(use.machine); return true;
   }
-  /** Next to a machine it opens the machine, which is cheaper. */
-  togglePortable(match: Match) { if (this.toggleShop(match) || !match.me) return; if (match.me.order) { this.say(t().notice.order_busy); return; } this.close(); this.shop = 'portable'; }
+  private enter(machine: number) { this.close(); this.shop = machine; this.shelf = getWorld().machines[machine]!.kind; }
+  /** Next to a machine it opens the machine, which is cheaper, also when the `use` key would do something else there. */
+  togglePortable(match: Match) {
+    if (this.shop !== null) { this.close(); return; }
+    if (!match.me) return; const near = machineBeside(match.me); if (near !== null) { this.enter(near); return; }
+    if (match.me.order) { this.say(t().notice.order_busy); return; } this.close(); this.shop = 'portable';
+  }
   nextShelf() { this.shelf = SHELF_IDS[(SHELF_IDS.indexOf(this.shelf) + 1) % SHELF_IDS.length]!; }
   get stock(): readonly ItemId[] { return this.shop === null ? [] : this.shop === 'portable' ? PORTABLE : SHELVES[this.shelf]; }
 

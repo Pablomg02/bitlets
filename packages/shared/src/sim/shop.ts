@@ -6,6 +6,7 @@ import { ARMOR, CHARGE, MAX_PATCHES, PATCHES, PORTABLE, SHELVES, SHOP, type Ammo
 import { MAX_TEAM, costOf } from '../economy.ts';
 import { foundOf, supply, type Held } from '../gun.ts';
 import type { NoticeCode } from '../protocol.ts';
+import { getWorld } from '../world.ts';
 import { fullArmor, outranks } from './armor.ts';
 import type { Sim } from './sim.ts';
 import type { Bit } from './types.ts';
@@ -45,8 +46,14 @@ function purchase(sim: Sim, b: Bit, item: ItemId, cost: number | null, bullets: 
   return true;
 }
 
+/** Which machine is close enough to buy from it, if any: the place of the closest one in the list of the island. The browser asks the same question. */
+export function machineBeside(at: { x: number; y: number }): number | null {
+  let best: number | null = null, d: number = SHOP.reach;
+  getWorld().machines.forEach((m, i) => { const q = Math.hypot(m.x - at.x, m.y + 20 - at.y); if (q < d) { d = q; best = i; } });
+  return best;
+}
 export function buy(sim: Sim, b: Bit, item: ItemId): boolean {
-  return !b.gone && onShelves(item) && !!sim.machineNear(b, SHOP.reach) && purchase(sim, b, item, costFor(sim, b, item), classFor(b));
+  return !b.gone && onShelves(item) && machineBeside(b) !== null && purchase(sim, b, item, costFor(sim, b, item), classFor(b));
 }
 
 /** Asks for something from anywhere. One thing at a time. */
@@ -56,7 +63,7 @@ export function order(sim: Sim, b: Bit, item: ItemId): boolean {
   const no = b.order ? 'order_busy' : b.upload ? 'order_upload' : cost === null ? 'bullets_none' : refusal(sim, b, item, cost, bullets); if (no) { sim.events.notice(b, no); return false; }
   b.order = { item, left: SHOP.seconds, bullets }; return true;
 }
-export function cancelOrder(sim: Sim, b: Bit, why: 'order_hit' | 'order_upload') { if (b.order) { b.order = null; sim.events.notice(b, why); } }
+export function cancelOrder(sim: Sim, b: Bit, why: 'order_hit' | 'order_dropped') { if (b.order) { b.order = null; sim.events.notice(b, why); } }
 export function stepOrder(sim: Sim, b: Bit, dt: number) {
   const o = b.order; if (!o || (o.left -= dt) > 0) return;
   b.order = null; purchase(sim, b, o.item, costFor(sim, b, o.item, 'portable', o.bullets), o.bullets);

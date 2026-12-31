@@ -47,7 +47,7 @@ ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 50.5, y: 88, title: 'La otra arma', text: 'La que llevas a la espalda. Cambias de una a otra con la X.' },
   { x: 60, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
   { x: 73, y: 88, title: 'Parches', text: `Hasta ${p.MAX_PATCHES}. Se usan con los números.` },
-  { x: 86, y: 86, title: 'Subir a la nube y menú', text: 'Subir guarda lo que llevas. Salir por el menú lo pierde.' },
+  { x: 86, y: 86, title: 'Tienda, subir a la nube y menú', text: 'La tienda se abre en cualquier sitio, pero es más cara que las máquinas. Subir guarda lo que llevas. Salir por el menú lo pierde.' },
 ])}
 <h2>Las teclas</h2>
 ${p.keys()}
@@ -161,7 +161,7 @@ ${p.shelf('armor', { light: `Absorbe ${p.ARMOR.light.points} de daño antes que 
 ${p.shelf('patches')}
 <p>Puedes llevar ${p.MAX_PATCHES} y los usas con <kbd>1</kbd>, <kbd>2</kbd> y <kbd>3</kbd> cuando quieras, incluso en mitad de una pelea. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos.</p>
 <h2>La tienda portátil</h2>
-<p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
+<p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta más o menos la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
 <p>Lo que pides tarda ${p.SHOP.seconds} segundos en llegar y lo pagas entonces. Puedes seguir andando, pero <strong>si te hacen daño o empiezas a subir a la nube, se cancela</strong>. Sirve para prepararte, no para salvarte en mitad de una pelea.</p>
 ${p.tip('<strong>Los patinetes y las motos se recargan junto a las máquinas.</strong> Llega, compra y sal sobre ruedas.')}`,
     },

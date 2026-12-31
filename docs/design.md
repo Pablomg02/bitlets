@@ -57,7 +57,7 @@ You also take the victim's patches and half of their bullets, and choose **one**
 |---|---|---|
 | Where | 9 on the island. The typical spot has one 40 m away | Anywhere, with B |
 | What | Weapons, armour, bomb vests, bullets and patches | Patch, light armour, armour charge and bullets. Never weapons |
-| Price | Three quarters of what each thing is worth | Half as much again as a machine |
+| Price | Three quarters of what each thing is worth | About half as much again as a machine |
 | When | At once | 4 s later. Being hit or uploading cancels it |
 
 - **An order is paid when it arrives,** so there is never anything to give back. One at a time, and one can walk meanwhile.

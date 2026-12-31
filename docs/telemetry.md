@@ -59,7 +59,7 @@ many as on its best day.
 | `entry` | Brought in | People: bots never do |
 | `start` | What bots carry when a match opens | Bots |
 | `sale` | Half the price of the weapon it has found, when a bot uploads | Bots |
-| `machine` | Spent in machines | Whoever buys |
+| `machine` | Spent in machines and in the portable shop, which are not told apart | Whoever buys |
 | `vanished` | The half that is lost with each deletion, and what nobody picks up | Whoever is deleted, or left it on the ground |
 | `removed` | What goes with the bots that make room for people and with matches that end | Whoever carried it or left it on the ground |
 | `upload` | Taken out of the island | Whoever uploads |
