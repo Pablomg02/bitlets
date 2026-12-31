@@ -25,6 +25,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .fingers .hud .bar > * { position: absolute; }
 .fingers .vitals { left: var(--v); bottom: var(--b); width: 128px; min-width: 0; } .fingers .slot.rounds { left: calc(var(--v) + 135px); bottom: var(--b); width: 94px; height: 52px; }
 .fingers .exits { left: var(--l); right: auto; top: calc(var(--t) + 46px); bottom: auto; grid-template-columns: repeat(3, 50px); } .fingers .exit { width: 50px; height: 50px; } .fingers .slot.exit .icon { margin-top: 1px; }
+.fingers .goal { left: calc(var(--l) + 2px); top: calc(var(--t) + 106px); max-width: calc(100% - 28px); font-size: 15px; }
 
 .fingers .bar > .slot:not(.rounds) { --w: 56px; right: calc(var(--cx) - var(--x) - var(--w) / 2); bottom: calc(var(--cy) + var(--y) - var(--w) / 2); width: var(--w); height: var(--w); padding: 3px; font-size: 11.5px; line-height: 1.05; }
 .fingers .slot.first { --x: -97px; --y: 4px; } .fingers .slot.second { --x: -64px; --y: 76px; } .fingers .bar > .slot.back { --x: 16px; --y: 98px; }

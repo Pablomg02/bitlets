@@ -65,7 +65,7 @@ export class Dialog {
   /** What got out, and what happens with it now. */
   private saved(m: Ending, { isPrivate }: EndingActions): (Node | null)[] {
     const x = t(), s = m.summary, things = m.weapon || m.ability || m.armor || m.supplies;
-    const text = [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
+    const text = [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
         m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
     return [h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens), m.best ? h('p', { class: 'best' }, x.newBest) : null, text ? h('p', null, text) : null];
   }

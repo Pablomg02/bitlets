@@ -4,7 +4,7 @@
  */
 import { AMMO, AMMO_IDS, BACK_WEIGHT, SHOVE, START_MAGAZINES, SWAP_SECONDS, WEAPONS, type AbilityId, type AmmoId, type Weapon, type WeaponId, type WeaponSkin } from './content.ts';
 
-export interface Held { id: WeaponId; skin: WeaponSkin; /** Bullets in the magazine. Missing means full. */ loaded?: number }
+export interface Held { id: WeaponId; skin: WeaponSkin; /** Bullets in the magazine. Missing means full. */ loaded?: number; /** Lent by a bug: it is never kept nor sold. See sim/given.ts. */ given?: true }
 export type Bullets = Record<AmmoId, number>;
 export interface Gunner {
   /** The one in the hands: `base`, or the one that was found. */

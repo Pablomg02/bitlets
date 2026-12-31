@@ -27,7 +27,8 @@ function refusal(sim: Sim, b: Bit, item: ItemId, cost: number, bullets: AmmoId |
   if (item === 'charge') return !b.armor ? 'armor_none' : b.armor.points >= ARMOR[b.armor.id].points ? 'armor_full' : null;
   if (item === 'bomb') return b.boss || sim.allies(b).length + b.bombs >= MAX_TEAM - 1 ? 'team_full' : null;
   if (item === 'ammo') return hasRoom(b, bullets!) ? null : 'bullets_full';
-  return foundOf(b)?.id === item ? 'already_yours' : null;
+  // Buying the one that was lent is the way to keep it.
+  const found = foundOf(b); return found?.id === item && !found.given ? 'already_yours' : null;
 }
 
 /** Pays for it and hands it over, or says why not. */

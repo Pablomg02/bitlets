@@ -16,7 +16,7 @@ export const en: GuideTexts = {
 <p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
 <h2>Your first match</h2>
 ${p.steps([
-  { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up. The first bug you delete also drops a ${p.t.patch.patch.toLowerCase()}.` },
+  { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up. The first bug you delete also drops a ${p.t.patch.patch.toLowerCase()}, and after ${p.n(p.FIRST_WEAPON.bugs)} you get a weapon for that match.` },
   { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.cost('patch')} and gives you back ${p.PATCHES.patch.heal} health. ${p.cost('shotgun')} already buys a shotgun.` },
   { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above a bit you see how many tokens it carries, from ${p.facts.shownFrom} up. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
   { picture: 'cloak', alt: 'A bit half hidden in a cloud of smoke by the forest', title: 'Find a quiet spot', text: 'Once you carry an amount you would hate to lose, get away from the roads and the machines.' },
@@ -260,7 +260,8 @@ ${p.magazines()}
 <h2>Two weapons</h2>
 <p>The basic weapon you start with always stays with you. You can carry one more: bought, picked up or stored from another match. <kbd>X</kbd> changes between them. If you take a new one, you drop the one you had found before.</p>
 <p>What you carry on your back weighs too, though half as much as in your hands. With the knife and a rifle on your back you run slower than with the knife alone.</p>
-<p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers, The Firewall and The Goose. Now and then there is one in ${to('machines', 'a box')}.</p>
+<p><strong>The first one comes by itself.</strong> While you only have a basic weapon, every ${p.n(p.FIRST_WEAPON.bugs)} bugs you delete drop a ${p.t.weapon.smg.toLowerCase()} or a ${p.t.weapon.shotgun.toLowerCase()}. It is lent, so it does not go to your inventory.</p>
+<p>Weapons stay on the ground for less than half a minute. You also get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers, The Firewall and The Goose. Now and then there is one in ${to('machines', 'a box')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
@@ -306,7 +307,7 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> is a consumable that costs ${p.cos
 <p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
-<p>You lose the tokens you carried, the weapon you had found, the bullets, the consumables and the armour. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
+<p>You lose the tokens you carried, the weapon you had found, the bullets, the consumables and the armour. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot. Bots do not start a fight with you for ${p.TRUCE} seconds, unless you shoot at someone or take what somebody else had earned.</p>
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
@@ -432,7 +433,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>
 <li><strong>Armour</strong> works the same way, with ${p.MAX_STORED} places of its own. It keeps the points it had left, and is worth less without them.</li>
 <li><strong>Bullets and consumables</strong> too, but they cannot be sold. Up to ${p.MAX_STORED_PATCHES} consumables fit, and ${p.STORED_RESERVES} times the bullets of each kind that a bit can carry. What does not fit is lost.</li>
-<li><strong>Some things are only for that match:</strong> the bullets everybody starts with, and the ${p.t.patch.patch.toLowerCase()} of the first bug. You take home the bullets you have over the ones you started with.</li>
+<li><strong>Some things are only for that match:</strong> the bullets everybody starts with, the ${p.t.patch.patch.toLowerCase()} of the first bug and the weapon that bugs lend you. You take home the bullets you have over the ones you started with.</li>
 <li><strong>The menu remembers</strong> the bullets and consumables you chose the last time, and takes them again while there are any left.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>

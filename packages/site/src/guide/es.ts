@@ -16,7 +16,7 @@ export const es: GuideTexts = {
 <p>Juegas con un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
 <h2>Tu primera partida</h2>
 ${p.steps([
-  { picture: 'leak', alt: 'Tres fugas de colores en la hierba', title: 'Caza fugas', text: `Son las bolas lentas de colores. Hacen poco daño y sueltan ${p.tokens(p.BUGS.leak.tokens)} cada una. Pasa por encima de los tokens para recogerlos. El primer bug que borres suelta además un ${p.t.patch.patch.toLowerCase()}.` },
+  { picture: 'leak', alt: 'Tres fugas de colores en la hierba', title: 'Caza fugas', text: `Son las bolas lentas de colores. Hacen poco daño y sueltan ${p.tokens(p.BUGS.leak.tokens)} cada una. Pasa por encima de los tokens para recogerlos. El primer bug que borres suelta además un ${p.t.patch.patch.toLowerCase()}, y al llegar a ${p.n(p.FIRST_WEAPON.bugs)} te dan un arma para esa partida.` },
   { picture: 'scooter', alt: 'Un bit junto a dos máquinas expendedoras y dos patinetes', title: 'Ve a una máquina', text: `Salen en el minimapa. Un ${p.t.patch.patch.toLowerCase()} cuesta ${p.cost('patch')} y te devuelve ${p.PATCHES.patch.heal} de vida. Con ${p.cost('shotgun')} ya tienes una escopeta.` },
   { picture: 'hook', alt: 'Un bit vaquero atrapa a otro con un gancho', title: 'Cuidado con los demás', text: `Encima de un bit ves cuántos tokens lleva, a partir de ${p.facts.shownFrom}. Si borras a uno, la mitad cae al suelo. Si te borran a ti, pasa lo mismo.` },
   { picture: 'cloak', alt: 'Un bit medio escondido en una nube de humo junto al bosque', title: 'Busca un sitio tranquilo', text: 'Cuando lleves una cantidad que te dolería perder, aléjate de los caminos y de las máquinas.' },
@@ -260,7 +260,8 @@ ${p.magazines()}
 <h2>Dos armas</h2>
 <p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
 <p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
-<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso. Muy de vez en cuando hay una en ${to('machines', 'una caja')}.</p>
+<p><strong>La primera llega sola.</strong> Mientras solo tengas un arma básica, cada ${p.n(p.FIRST_WEAPON.bugs)} bugs que borras cae una ${p.t.weapon.smg.toLowerCase()} o una ${p.t.weapon.shotgun.toLowerCase()}. Es prestada, así que no va a tu inventario.</p>
+<p>Las armas del suelo duran menos de medio minuto. También las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso. Muy de vez en cuando hay una en ${to('machines', 'una caja')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
@@ -306,7 +307,7 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> es un consumible de ${p.cost('rebo
 <p>Del arma y la habilidad <strong>solo puedes quedarte una</strong>. Al coger una con <kbd>F</kbd>, la otra desaparece. Si llevaba una pistola o un cuchillo de serie, solo queda la habilidad.</p>
 ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen a gente, y quien llega el último a una pelea suele ser quien se lleva el botín.')}
 <h2>Si te borran</h2>
-<p>Pierdes los tokens que llevabas, el arma que hubieras encontrado, las balas, los consumibles y la armadura. Vuelves a la costa con tu arma básica y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
+<p>Pierdes los tokens que llevabas, el arma que hubieras encontrado, las balas, los consumibles y la armadura. Vuelves a la costa con tu arma básica y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas. Los bots no empiezan una pelea contigo durante ${p.TRUCE} segundos, salvo que dispares a alguien o cojas lo que se había ganado otro.</p>
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
@@ -432,7 +433,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>Vende las que no quieras</strong> por la mitad de su valor.</li>
 <li><strong>La armadura</strong> funciona igual y tiene otros ${p.MAX_STORED} huecos. Conserva los puntos que le quedaran, y sin ellos vale menos.</li>
 <li><strong>Las balas y los consumibles</strong> también se guardan, pero no se venden. Caben hasta ${p.MAX_STORED_PATCHES} consumibles, y de cada tipo de balas, ${p.STORED_RESERVES} veces las que puede llevar un bit. Lo que no cabe se pierde.</li>
-<li><strong>Hay cosas que solo valen para esa partida:</strong> las balas con las que empieza todo el mundo y el ${p.t.patch.patch.toLowerCase()} del primer bug. Te llevas las balas que pasen de las que tenías al empezar.</li>
+<li><strong>Hay cosas que solo valen para esa partida:</strong> las balas con las que empieza todo el mundo, el ${p.t.patch.patch.toLowerCase()} del primer bug y el arma que te prestan los bugs. Te llevas las balas que pasen de las que tenías al empezar.</li>
 <li><strong>El menú recuerda</strong> las balas y los consumibles que elegiste la última vez, y los vuelve a llevar mientras queden.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>
