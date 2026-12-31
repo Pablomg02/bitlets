@@ -100,7 +100,7 @@ Do not cross them. They are deleted after `TELEMETRY_DAYS`.
 
 - **The ranking**, `/api/leaderboard`: name and tokens of the 20 accounts with most, except those that have left it. No account is needed to see it.
 - **In a match**, for those who play it: name, look, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
-  place on the map of the first five. The final screen says who deleted you, what they had in their hands and how much health they had left.
+  place on the map of the first five. For the [friends](design.md#friends) somebody plays with, where they are, however far. The final screen says who deleted you, what they had in their hands and how much health they had left.
 - **How many people play**, in `/api/config` and `/healthz`.
 
 ### Only in memory
@@ -109,7 +109,8 @@ Gone when the server stops, and never written to the disk by the game.
 
 | What | Until |
 |---|---|
-| Addresses, to limit tries, sign-ups, private rooms, suggestions and connections. An IPv6 address loses its second half | The connection or the private room closes, or an hour after the last try |
+| Addresses, to limit tries, sign-ups, private rooms, invitations, suggestions and connections. An IPv6 address loses its second half | The connection, the private room or the invitation ends, or an hour after the last try |
+| Invitations to play with friends: a random code, and who is playing with it | 15 minutes after the last of them leaves |
 | The match: name, look, position, what each player presses | It ends for that player, or 20 seconds after the connection drops |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
 | The same for guests: a mark on their bit | They leave. What stays is one more in the count |

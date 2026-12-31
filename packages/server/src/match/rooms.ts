@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, AMMO_IDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
+  ABILITIES, AMMO_IDS, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
   type AbilityId, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
 } from '@bitlets/shared';
 import type { Config } from '../config.ts';
@@ -10,6 +10,7 @@ import { cleanLook, isName, type Accounts, type Ending } from '../storage/accoun
 import { readable } from '../storage/passwords.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
+import { Friends, type Team } from './friends.ts';
 import { Room, armorOut, summaryOf, weaponOut, type Player, type RoomHost } from './room.ts';
 
 /** Private rooms one address may have open at once. */
@@ -30,6 +31,7 @@ const report = (armor: Worn | null, sold: number, asked: Supplies, kept = asked)
 /** Every match running on this server, and the way into them. */
 export class Rooms implements RoomHost {
   readonly rooms = new Map<string, Room>();
+  readonly friends = new Friends();
   private config: Config;
   private accounts: Accounts;
   private telemetry: Telemetry | null;
@@ -87,10 +89,20 @@ export class Rooms implements RoomHost {
   }
   /** A code is an invitation to a private match. Only someone who was already in a public one can name it. */
   private pick(code: string | null, returning: boolean): Room | Refused {
-    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r || (!r.isPrivate && !returning) ? 'no_room' : r.full ? 'full' : r; }
-    const open = [...this.rooms.values()].filter((r) => !r.isPrivate && !r.full).sort((a, b) => b.players.size - a.players.size)[0];
-    return open ?? this.open(false) ?? 'full';
+    if (code) { const r = this.rooms.get(code.toUpperCase()); return !r || (!r.isPrivate && !returning) ? 'no_room' : r.places > 0 ? r : 'full'; }
+    return this.withPlaces(1) ?? this.open(false) ?? 'full';
   }
+  /** What is left of a match after what it keeps for friends who are on their way, other than those of `team`. */
+  private placesIn(room: Room, team: Team | null) { return room.places - this.friends.kept(room, team); }
+  /** The fullest public match where so many people fit. */
+  private withPlaces(n: number, team: Team | null = null): Room | undefined { return [...this.rooms.values()].filter((r) => !r.isPrivate && this.placesIn(r, team) >= n).sort((a, b) => b.players.size - a.players.size)[0]; }
+  /** The match of a team or, for the first one who goes in, one where all of them fit. */
+  private meet(team: Team): Room | Refused {
+    const there = this.friends.members(team).length; if (there >= FRIENDS.most) return 'team_full';
+    if (there) return this.placesIn(team.room!, team) > 0 ? team.room! : 'match_full';
+    return this.withPlaces(Math.min(FRIENDS.most, this.config.roomSize), team) ?? this.open(false) ?? this.withPlaces(1, team) ?? 'full';
+  }
+  left(p: Player) { this.friends.left(p.friends); }
   playing(account: number): boolean { return !!this.find((p) => p.account === account); }
   private find(test: (p: Player) => boolean): { room: Room; player: Player } | null {
     for (const room of this.rooms.values()) for (const player of room.players) if (test(player)) return { room, player };
@@ -121,7 +133,7 @@ export class Rooms implements RoomHost {
    * is always saying something. Whoever does not is asked with a ping, which browsers answer by themselves, even in a hidden tab. It counts looks and not time, so a pause
    * of the server itself blames nobody.
    */
-  private look() { for (const line of this.lines) if (line.quiet >= QUIET_LOOKS) line.ws.terminate(); else if (line.quiet++) line.ws.ping(); }
+  private look() { this.friends.sweep(); for (const line of this.lines) if (line.quiet >= QUIET_LOOKS) line.ws.terminate(); else if (line.quiet++) line.ws.ping(); }
 
   /**
    * Checks what the player chose. Anything missing or not allowed falls back to the basics. What is stored leaves the inventory here, and the tokens leave the account, so
@@ -191,7 +203,13 @@ export class Rooms implements RoomHost {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
       // The account may have been deleted since the connection was opened.
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
-      const back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && (p.resume === m.resume || p.before === m.resume)) : null;
+      let back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && (p.resume === m.resume || p.before === m.resume)) : null;
+      // Whoever has nothing left to play in another match can go straight to their friends. Whoever has, goes back to it: the page says that it is not the one they asked for.
+      const team = m.friends === undefined ? null : this.friends.find(m.friends);
+      if (back && team && back.player.bit.gone && back.player.friends !== team.code && typeof m.resume !== 'string') {
+        const { room, player } = back; back = null;
+        if (player.ws) { room.send(player, { t: 'error', code: 'elsewhere' }); player.ws.close(4001); } room.receive(player, { t: 'leave' });
+      }
       // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
       const kept = account === null ? this.accounts.claims.find(m.resume) : null;
       const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...this.nextFor(kept.life, 'uploaded', kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}), ...(kept.ability ? { ability: { id: kept.ability, sold: 0 } } : {}), ...report(kept.armor, 0, kept.supplies) };
@@ -207,10 +225,12 @@ export class Rooms implements RoomHost {
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
-      const room = this.pick(code, typeof m.resume === 'string');
+      if (m.friends !== undefined && !team) { refuse('no_team'); return; }
+      const room = team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
+      const crew = team ? this.friends.enter(team, room) : 0;
       chosen = m;
-      seat = { room, player: room.join(ws, { account, session: account !== null ? session!.id : null, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']) }, this.spawnOptions(account, m, m, room.isPrivate)) };
+      seat = { room, player: room.join(ws, { account, session: account !== null ? session!.id : null, address, collection: account !== null ? this.accounts.collection(account) : new Set(['pistol:stock', 'knife:stock']), friends: team?.code ?? null }, { ...this.spawnOptions(account, m, m, room.isPrivate), crew }) };
     };
 
     const receive = (m: ClientMessage) => {

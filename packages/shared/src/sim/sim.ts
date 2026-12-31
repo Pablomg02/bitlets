@@ -2,7 +2,7 @@ import {
   ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, PATCHES, BOMB_VEST, WEAPONS, isBase,
   type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
-import { DROP_SHARE, MAX_TEAM, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
+import { DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
@@ -19,7 +19,7 @@ import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts'
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
-import { buy, cancelOrder, costFor, order, stepOrder } from './shop.ts';
+import { buy, cancelOrder, costFor, order, stepOrder, teamLeft } from './shop.ts';
 import { bulletsOf, change, reload, shoot, tierOf } from './weapons.ts';
 import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
 
@@ -41,7 +41,7 @@ const silent: SimEvents = {
 };
 
 export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel }
 
 export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 0, kills: 0, brought, gear, packed, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
@@ -88,12 +88,15 @@ export class Sim {
 
   /* ---------- Who is where ---------- */
   static boss(b: Bit): Bit { return b.boss ?? b; }
-  sameTeam(a: Bit, b: Bit) { return Sim.boss(a) === Sim.boss(b) && !a.traitor && !b.traitor; }
+  /** What two of the same team have in common: the friends of the boss, if it came with any, or the boss. An ally of one is on the side of all of them. */
+  static side(b: Bit): Bit | number { const boss = Sim.boss(b); return boss.crew || boss; }
+  sameTeam(a: Bit, b: Bit) { return Sim.side(a) === Sim.side(b) && !a.traitor && !b.traitor; }
   /** A person may turn its weapon on its own boss, except from the back of the same motorbike. Bots only do it once they decide to betray. */
   turnsOn(b: Bit, target: Bit) { return !b.brain && b.boss === target && !(b.ride && b.ride === target.ride); }
   /** Whether a bug is the helper of someone in the team. */
   friendly(m: Bug, b: Bit) { return m.owner !== null && this.sameTeam(m.owner, b); }
-  allies(boss: Bit) { return this.bits.filter((b) => !b.gone && b.boss === boss); }
+  /** Those who wear a vest of this boss, or of any of its friends. */
+  allies(boss: Bit) { return this.bits.filter((b) => !b.gone && b.boss && (b.boss === boss || (boss.crew !== 0 && b.boss.crew === boss.crew))); }
   bitsNear(x: number, y: number, r: number) { return near(this.bits, x, y, r); }
   bugsNear(x: number, y: number, r: number) { return near(this.bugs, x, y, r); }
 
@@ -104,7 +107,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
-      patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, order: null, opening: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -125,7 +128,7 @@ export class Sim {
     // It comes back with the same character and no memory of whoever deleted it.
     if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
     takeAim(b);
-    [b.x, b.y] = landing(this);
+    [b.x, b.y] = landing(this, b);
     b.a = this.rng.range(0, TAU);
     for (const w of [b.weapon, b.base]) { b.life.held.add(`${w.id}:${w.skin}`); supply(b, w.id); }
     // Those of bots are like what bugs drop: there is no inventory behind them.
@@ -311,7 +314,7 @@ export class Sim {
 
   /** Whoever picks up tokens shares them with the team members close by. */
   private earn(b: Bit, tokens: number) {
-    const team = this.bits.filter((o) => !o.gone && Sim.boss(o) === Sim.boss(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
+    const team = this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
     for (const o of team) o.tokens += tokens / team.length;
   }
 
@@ -322,8 +325,8 @@ export class Sim {
     return closest(this.vehicles.filter((v) => (v.driver ? v.kind === 'moto' && !v.passenger && this.sameTeam(v.driver, b) : v.battery >= 0.06)), b, RIDE_REACH);
   }
   private recruit(b: Bit) {
-    if (!b.bombs || b.boss || this.allies(b).length >= MAX_TEAM - 1) return null;
-    return closest(this.bits.filter((o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.offer && !o.ride && !this.allies(o).length), b, PACT_REACH);
+    if (!b.bombs || b.boss || !teamLeft(this, b)) return null;
+    return closest(this.bits.filter((o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.crew && !o.offer && !o.ride && !this.allies(o).length), b, PACT_REACH);
   }
   hint(b: Bit): UseHint | null {
     if (b.gone) return null;
@@ -348,7 +351,7 @@ export class Sim {
   }
 
   offerPact(boss: Bit, b: Bit) {
-    if (!boss.bombs || b.gone || b.boss || this.sameTeam(boss, b)) return;
+    if (!boss.bombs || b.gone || b.boss || b.crew || this.sameTeam(boss, b)) return;
     if (!b.brain) {
       // People decide for themselves: the `use` key accepts, doing nothing refuses.
       b.offer = { from: boss, left: OFFER_SECONDS };
@@ -360,7 +363,7 @@ export class Sim {
   /** Puts `b` in the team of `boss`, wearing one of its bomb vests. */
   private join(b: Bit, boss: Bit) {
     b.offer = null;
-    if (!boss.bombs || boss.gone || boss.boss || b.boss || this.allies(b).length || this.allies(boss).length >= MAX_TEAM - 1) return;
+    if (!boss.bombs || boss.gone || boss.boss || b.boss || b.crew || this.allies(b).length || !teamLeft(this, boss)) return;
     boss.bombs--; b.boss = boss; b.vest = true; b.traitor = false; b.strayed = 0; b.warned = -1; boss.life.pacts++; b.life.pacts++;
     if (b.brain) b.brain.foe = null;
     this.halo(b, 80, '#ff9a5a');

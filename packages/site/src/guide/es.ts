@@ -85,8 +85,15 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>Lo siguiente que querrás saber es ${to('tokens', 'qué hacer con los tokens guardados')}.</p>`,
     },
     friends: {
-      title: 'Jugar con amigos', lead: 'Crea una partida privada y manda el enlace. No hace falta montar ningún servidor.', alt: 'Cinco bits de colores en fila, a la orilla de la isla',
+      title: 'Jugar con amigos', lead: 'Manda un enlace y jugad en el mismo equipo. No hace falta montar ningún servidor.', alt: 'Cinco bits de colores en fila, a la orilla de la isla',
       body: (p, to) => `
+<h2>En el mismo equipo</h2>
+<ol class="plain">
+<li>En el menú, pulsa <strong>${p.t.withFriend}</strong>. El enlace se copia solo: mándalo.</li>
+<li>Entra cuando quieras, antes o después que tus amigos. Quien abra el enlace aparece a tu lado.</li>
+</ol>
+<p>Podéis ser hasta ${p.FRIENDS.most}, en una partida pública. No os podéis hacer daño, os repartís los tokens que cojáis cerca y siempre veis dónde están los demás. Lo que subáis a la nube se guarda, como siempre.</p>
+<p>Si os borran o subís a la nube, podéis volver con vuestros amigos. El enlace vale mientras juegue alguno de vosotros, y ${p.FRIENDS.minutes} minutos más.</p>
 <h2>Una partida privada</h2>
 <ol class="plain">
 <li>En el menú, pulsa <strong>${p.t.createRoom}</strong> y elige cómo de bien juegan los bots.</li>
@@ -95,8 +102,8 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 </ol>
 <p>La isla es la misma y tiene los mismos bugs. Los huecos se llenan con bots. Pueden ser una mezcla, como en las partidas públicas, o todos fáciles, normales o difíciles.</p>
 ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los tokens, ni las armas que descubras, ni las estadísticas. Si no fuera así, dos amigos podrían dejarse ganar por turnos para hacerse ricos. Si metes tokens de tu cuenta, los recuperas al salir.')}
-<h2>En la misma partida pública</h2>
-<p>Al pulsar Jugar entras en la partida pública con más gente que tenga sitio, así que es fácil coincidir. Lo que ganes ahí sí cuenta, pero todos los bits son rivales hasta que ${to('pacts', 'hacéis un pacto')}.</p>
+<h2>Si sois más</h2>
+<p>Al pulsar Jugar entras en la partida pública con más gente que tenga sitio, así que es fácil coincidir. Quien no sea de tu equipo es un rival hasta que ${to('pacts', 'hacéis un pacto')}.</p>
 <h2>Vuestro propio servidor</h2>
 <p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
     },

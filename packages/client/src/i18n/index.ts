@@ -11,6 +11,8 @@ export const language = () => current;
 export function setLanguage(l: Language) { current = l; document.documentElement.lang = l; }
 export const guessLanguage = (): Language => (navigator.languages.find((l) => /^(es|en)\b/.test(l))?.startsWith('es') ? 'es' : 'en');
 
+/** Names one after another, such as "Ana and Leo". */
+export const list = (names: readonly string[]) => new Intl.ListFormat(current).format(names);
 /** The texts of the current language. */
 export const t = (): Texts => texts[current];
 /** Fills in the {placeholders} of a text. */

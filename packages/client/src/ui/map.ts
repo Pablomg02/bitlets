@@ -37,7 +37,12 @@ function drawMarks(canvas: HTMLCanvasElement, match: Match, size = 1, big = fals
     const beside = x + (m.kind === 'patches' ? -8 : 8) * size; box(beside, y, 18, 18, INK); box(beside, y, 14, 14, color);
     c.font = `400 ${11 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(letter(), beside, y + 0.5 * size);
   }
-  for (const b of match.scene.bits) if (b.ally) dot(b.x, b.y, 4, COLORS.ally);
+  const bits = new Map(match.scene.bits.map((b) => [b.id, b])); for (const b of bits.values()) if (b.ally) dot(b.x, b.y, 4, COLORS.ally);
+  for (const [id, name, fx, fy, hp] of match.friends) {
+    if (!hp) continue; const { x, y } = bits.get(id) ?? { x: fx, y: fy }; dot(x, y, 5, COLORS.ally); if (!big) continue;
+    c.font = `800 ${14 * size}px 'Figtree Variable', system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4 * size; c.strokeStyle = INK;
+    const half = c.measureText(name).width / 2 + 4 * size, at = Math.min(canvas.width - half, Math.max(half, x * k)), up = y * k > 34 * size ? -18 : 18; c.strokeText(name, at, y * k + up * size); c.fillStyle = COLORS.ally; c.fillText(name, at, y * k + up * size);
+  }
   const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, COLORS.first);
   const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, COLORS.me);
 }

@@ -1,5 +1,5 @@
 import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, CLAIM_MINUTES } from '@bitlets/shared';
-import { LANGUAGES, fill, itemName, language, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
+import { LANGUAGES, fill, itemName, language, list, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
@@ -15,8 +15,8 @@ import { SuggestForm } from './suggest.ts';
 import { Wardrobe, type Player } from './wardrobe.ts';
 
 export type Sheet = 'bit' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
-export interface MenuActions { play(): void; createRoom(): void; changed(): void }
-export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** Tokens spent on idle compute since the last visit. */ idle: number; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
+export interface MenuActions { play(): void; createRoom(): void; /** Shows the link for friends, and makes one if there is none. */ invite(): void; /** Forgets it. */ alone(): void; changed(): void }
+export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** The invitation to play with friends that it has made or opened, and who is playing with it. */ friends: string | null; mates: string[]; /** Tokens spent on idle compute since the last visit. */ idle: number; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
 export interface Claim { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean; until: number }
 /** A place for something stored that goes to a match. */
 type Slot = 'chosen' | 'chosenAbility' | 'chosenArmor';
@@ -29,7 +29,7 @@ const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:no
 export class Menu {
   readonly root: HTMLElement;
   sheet: Sheet | null = null;
-  readonly session: Session = { profile: null, info: null, room: null, idle: 0, claims: [] };
+  readonly session: Session = { profile: null, info: null, room: null, friends: null, mates: [], idle: 0, claims: [] };
   private settings: Settings; private act: MenuActions; private forms: AccountForms; private ideas: SuggestForm;
   /** Whether they went to sign in from the form for suggestions, and whether they came for it. */
   private returning = false; private wanted = false;
@@ -46,7 +46,14 @@ export class Menu {
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
   }
 
+  /** Who is playing with the invitation. Null when it could not find out. If it is not good any more it is forgotten, and the menu says so. */
+  async look(): Promise<string[] | null> {
+    const { friends } = this.session; if (!friends) return null; const r = await api.friends(friends); if (this.session.friends !== friends) return null;
+    if (!r.ok) { if (r.error === 'not_found') { this.act.alone(); this.say(t().error.no_team); } return null; }
+    this.session.mates = r.value.names; return r.value.names;
+  }
   async load() {
+    void this.look().then((names) => { if (names) this.render(); });
     const before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
     if (info.ok) this.session.info = info.value; else this.error = t().error.offline;
     if (this.wanted && info.ok) { this.wanted = false; if (info.value.suggestions && !this.sheet) this.askForIdeas(); }
@@ -214,7 +221,7 @@ export class Menu {
 
   /* ---------- Left panel ---------- */
   private renderStart() {
-    const x = t(), { profile: p, info, room } = this.session, s = this.settings;
+    const x = t(), { profile: p, info, room, friends, mates } = this.session, s = this.settings;
     const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, armor, supplies, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, rest = this.worn + suppliesPrice(supplies), gear = MAX_ENTRY - this.room(rest), extras = p ? p.storedArmor.length + Object.values(p.supplies.patches).reduce((a, b) => a + b, 0) + AMMO_IDS.filter((k) => p.supplies.ammo[k]).length : 0, pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
     const name = h('input', { value: s.name, maxLength: 16, placeholder: x.namePlaceholder, 'aria-label': x.name, autocomplete: 'off', spellcheck: false, oninput: () => { s.name = name.value.replace(/[^\p{L}\p{N}_-]/gu, ''); if (name.value !== s.name) name.value = s.name; saveSettings(s); } });
     const late = p ? null : this.waiting();
@@ -225,7 +232,9 @@ export class Menu {
       this.session.idle > 0 ? h('p', { class: 'note' }, fill(x.idle, { n: number(this.session.idle), safe: number(IDLE.safe) })) : null,
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       late ? h('button', { type: 'button', class: 'plain warn', onclick: () => this.keep() }, fill(late.tokens ? x.waitsFor : x.waitsForThings, { n: number(late.tokens), m: late.minutes })) : null,
-      h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : x.play),
+      h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : friends ? (mates.length ? fill(x.playWith, { names: list(mates) }) : x.playWithFriends) : x.play),
+      info?.friends && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.invite() }, friends ? x.friendsLink : x.withFriend) : null,
+      friends && !room ? h('button', { type: 'button', class: 'plain', disabled: this.busy, onclick: () => { this.act.alone(); this.act.play(); } }, x.playAlone) : null,
       info?.suggestions ? h('button', { type: 'button', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       this.error ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
       h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, this.entryOptions(), this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)),
