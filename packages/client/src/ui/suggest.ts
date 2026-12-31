@@ -40,7 +40,7 @@ export class SuggestForm {
     if (r.ok) {
       // They may have gone on writing while the answer was on its way.
       if (cleanSuggestion(this.box.value) === text) { this.box.value = ''; this.sent = this.aim = true; } this.error = null; this.act.redraw();
-    } else { if (r.error === 'signed_out') this.act.signedOut(); if (r.error === 'other_account') this.act.look(); this.fail(r.error); }
+    } else { if (r.error === 'signed_out') this.act.signedOut(); if (r.error === 'other_account') { this.said = ''; this.act.look(); } this.fail(r.error); }
   }
   private fail(e: ApiError) { this.error = e; this.act.redraw(); this.box.focus(); }
   private get complaint() { const x = t(), e = this.error!; return e === 'too_short' ? fill(x.suggest.short, { min: SUGGESTION.least }) : e === 'signed_out' ? x.suggest.signedOut : x.error[e] ?? x.error.server; }
