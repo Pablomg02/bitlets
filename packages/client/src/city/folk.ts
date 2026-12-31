@@ -29,6 +29,8 @@ export class Folk {
   private bit(look: Look, x: number, y: number, z: number, a: number): Bit { const tilt = new THREE.Mesh(figure(look), this.skin), root = new THREE.Group(); root.scale.setScalar(SIZE); root.add(tilt); this.scene.add(root); const b = { root, tilt, lean: BODY[look.shape].lean, x, y, z, a, speed: 0, phase: this.rng.next() * 6 }; this.bits.push(b); return b; }
   /** Who lives in a plot comes out to its garden. */
   settle(home: Home) { const { x, y, z } = SITES[home.seat]!, walker = new Walker(home.plot, new Rng(home.seat * 91 + 7)), bit = this.bit(home.look, x + walker.x, y, z + walker.z, walker.a); if (home.own) { this.self = bit; this.from = { walker, seat: home.seat }; } else this.homes.push({ bit, walker, seat: home.seat }); }
+  /** Whoever lived in a plot moves out. */
+  leave(seat: number) { const h = this.homes.find((o) => o.seat === seat); if (!h) return; this.homes = this.homes.filter((o) => o !== h); this.bits = this.bits.filter((b) => b !== h.bit); this.scene.remove(h.bit.root); h.bit.tilt.geometry.dispose(); }
   /** Those who are passing by, from somewhere else. */
   crowd(row: number) { const o = TERRACES[row]!, { rng } = this; for (let i = 0; i < STREET[row]!; i++) { const way = rng.chance(0.5) ? 1 : -1, z = o.z + (i % 2 ? FRONT.far : FRONT.walk), look: Look = { shape: rng.pick(SHAPES.slice(0, 9)), color: Math.floor(rng.next() * COLORS.length), eyes: 'dots', hat: rng.pick(HATS.slice(0, 8)) }; this.strollers.push({ bit: this.bit(look, rng.range(o.first, o.last), o.y - 9, z, way > 0 ? 0 : Math.PI), row, way, rest: 0, z, hello: 0, to: 0 }); } }
   /** One's own bit goes to look at a house, or is in its garden with null. */

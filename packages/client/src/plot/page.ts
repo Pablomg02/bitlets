@@ -27,7 +27,7 @@ interface Held { what: Goes; kind: ThingId; spot: Spot; done: Done | PlotRefusal
 interface Making { kind: ThingId; spot: Spot; things: Thing[] }
 interface Pressed { x: number; y: number; moved: boolean; /** How far it is from the middle of what it moves. */ grab: { x: number; y: number } | null; /** What it would carry. */ thing: Thing | null; painting: boolean; hold: ReturnType<typeof setTimeout> | undefined }
 export interface PageActions {
-  leave(): void; signUp(): void; /** To the island. */ play(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void; /** To the city, or why not. */ city(): Promise<ApiError | null>;
+  leave(): void; signUp(): void; /** To the island. */ play(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void; /** Whether they would lose something that they have built to try it and have not been told. It is only said once. */ loses(): boolean; /** To the city, or why not. */ city(): Promise<ApiError | null>;
   /** Takes pictures of what can be bought. */ photograph(wanted: { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]): void;
 }
 
@@ -341,9 +341,9 @@ export class PlotPage {
     return [h('button', { type: 'button', class: 'main', onclick: () => this.act.play() }, fill(x.toIsland, { n: number(n) })), h('button', { type: 'button', class: 'mark', 'aria-pressed': mine, onclick: () => { this.act.setPlan(mine ? null : what); this.audio.ui('take'); this.render(); } }, mine ? x.isGoal : x.asGoal)];
   }
   /** What is in the way of something that fits nowhere. */
-  private leaving = false; private static asked = false;
+  private leaving = false;
   /** Whoever has built something to try it is told once that it stays behind, and how to have one of their own. */
-  private goodbye() { const built = this.trial && !PlotPage.asked && (this.plot.house > 0 || this.plot.things.some((o) => o.paid !== undefined)); if (!built) { this.act.leave(); return; } this.drop(false); this.chosen = null; this.tray = null; this.making = this.sweep = null; PlotPage.asked = this.leaving = true; this.render(); this.measure(); this.bottom.querySelector<HTMLElement>('.main')?.focus({ preventScroll: true }); }
+  private goodbye() { if (!this.act.loses()) { this.act.leave(); return; } this.drop(false); this.chosen = null; this.tray = null; this.making = this.sweep = null; this.leaving = true; this.render(); this.measure(); this.bottom.querySelector<HTMLElement>('.main')?.focus({ preventScroll: true }); }
   private room(m: Making): (Node | null)[] {
     const x = t().plot, { actions, rest } = clearing(this.plot, m.things, areaOf(m.kind, m.spot)), one = m.kind in x.one ? x.one[m.kind as keyof typeof x.one] : x.what[m.kind];
     return [h('div', { class: 'title' }, this.picture(m.kind, 'hand '), h('div', null, h('h2', null, fill(x.space, { name: one })), h('p', null, fill(x.inTheWay, { what: this.names(m.things) })), rest.length ? h('p', null, actions.length ? x.clearRest : x.clearHand) : null)), h('div', { class: 'ways-of' }, actions.length ? h('button', { type: 'button', class: 'main', onclick: () => this.clear() }, x.clearIt) : null, h('button', { type: 'button', onclick: () => { this.making = null; this.render(); this.measure(); if (!this.tray) this.homeward(); } }, x.cancel))];

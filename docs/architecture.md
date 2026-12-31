@@ -273,6 +273,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - **Nobody walks through all the accounts.** `until` says when to look at a seat, and the daily job only takes those that are due, by an index. If the account has been used since, it gets another date. If not, `until` is empty and the seat is free, with its row still
   there for whoever comes back. So a seat can be free up to a day late. No date is ever further than `CITY.away` from today: one from a clock that was ahead is put right that day too.
 - **`POST /api/me/city`** says whether one is seen. It is in `accounts.in_city` and not with the seat, because whoever hides, goes away and comes back is still hidden.
+- **Both `POST` carry whose page it is,** in `as`, and the answers say whose city it is, in `name`. Another tab may have changed the account, and then nothing is done for somebody who has not asked for it (`other_account`).
 - **What is sent is what `seen` leaves,** of the plot as `mend` puts it today. A test looks at every key of the answer.
 - **It is worked out in pieces.** Making sure that everything fits takes 1.5 ms for the fullest plot, so there is a rest after each one and the result is remembered for a minute. Then the names, and who is still seen, are read again without any rest. Answers are
   worked out one after another, so many at once wait for each other and not the matches.
@@ -398,7 +399,9 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 `src/city` is a script of its own, asked for when somebody goes there. It uses the camera, the models and the walkers of the plot, and `door.ts` opens and closes it.
 
 - `people.ts` says who is in each seat: the people that the server names, one's own plot as the page has it, and a bot everywhere else. For guests, and for whoever has no seat, `pretend` makes up a city with bots only.
-  Guests never ask the server for one, and nobody gets a seat without pressing on it. What the server says is good for a minute.
+  Guests never ask the server for one, and nobody gets a seat without pressing on it.
+- `lodging.ts` keeps where they live and whether they are seen, and only what the server has said. When an answer is lost nobody knows whether the thing was done, so it asks again before the page says anything, and until then it is not known.
+- While somebody is there the page asks once a minute, and when it comes back into sight. `renew` in `world.ts` then changes only the houses that are not the same, and the camera stays where it is.
 - `camera.ts` has one number for how close one is: 0 is the hill, 1 a street and more than 1 a house. Everything in between is a straight line towards what one looks at, so going down and coming up is a single movement.
 - **Each house has two versions.** `far.ts` has the simple one, with the same colours and sizes, and `home.ts` joins either of them. Only the house in front and the two next to it have everything. Those are built while one is there, and six are kept at most.
 - **There are no lamps.** `join.ts` works out what the lamps give to each corner, once, and leaves it in the fourth number of the colour. The materials of `skins.ts` add it when it is dark. The map of shadows is only drawn again when something that casts them changes.

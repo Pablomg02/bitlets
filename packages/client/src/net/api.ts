@@ -1,5 +1,6 @@
+import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
-import type { AbilityId, ArmorId, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin, CityState, PlotAction, PlotRefusal, PlotState } from '@bitlets/shared';
+import type { AbilityId, ArmorId, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin, PlotAction, PlotRefusal, PlotState } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -83,10 +84,10 @@ export const api = {
   build: (o: PlotAction, cost: number) => call<PlotState & { profile: Profile }>('POST', '/api/me/plot', { do: o, cost }),
   collect: () => call<PlotState & { profile: Profile; got: number }>('POST', '/api/me/plot/collect', {}),
   /** The city where they live. Without a seat, whoever draws it makes one up. */
-  city: () => call<CityState>('GET', '/api/me/city'),
+  city: () => call<Told>('GET', '/api/me/city'),
   /** They want to live in one: from then on their neighbours see them. */
-  moveIn: () => call<CityState>('POST', '/api/me/city/enter', {}),
-  showInCity: (shown: boolean) => call<{ shown: boolean }>('POST', '/api/me/city', { shown }),
+  moveIn: (as: string) => call<Told>('POST', '/api/me/city/enter', { as }),
+  showInCity: (shown: boolean, as: string) => call<{ shown: boolean }>('POST', '/api/me/city', { shown, as }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

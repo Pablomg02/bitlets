@@ -23,7 +23,7 @@ const ask = (method: string, path: string, cookie = '', body?: object, more: Rec
 /** Somebody on the server, with the plot open unless it says otherwise. */
 async function visitor(plot = true) {
   const name = `visitor_${++n}`, cookie = (await ask('POST', '/api/signup', '', { name, ...proof, keep: true })).headers.get('set-cookie')!.split(';')[0]!; if (plot) await ask('GET', '/api/me/plot', cookie);
-  return { name, cookie, id: server.accounts.find(name)!.id, city: async () => (await (await ask('GET', '/api/me/city', cookie)).json()) as CityState, enter: async () => (await (await ask('POST', '/api/me/city/enter', cookie, {})).json()) as CityState, show: (shown: unknown) => ask('POST', '/api/me/city', cookie, { shown }) };
+  return { name, cookie, id: server.accounts.find(name)!.id, city: async () => (await (await ask('GET', '/api/me/city', cookie)).json()) as CityState, enter: async () => (await (await ask('POST', '/api/me/city/enter', cookie, { as: name })).json()) as CityState, show: (shown: unknown) => ask('POST', '/api/me/city', cookie, { as: name, shown }) };
 }
 
 /** A database of its own, so that the numbers of the cities are known. */
@@ -56,8 +56,8 @@ test('looking gives no seat, whatever there is, and tells nothing', async () => 
 
 test('a link or a form in another website makes nobody visible', async () => {
   const a = await visitor(false), cross = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', origin: 'https://elsewhere.example' }, none = async () => assert.deepEqual([(await a.city()).seat, ((await (await ask('GET', '/api/me/export', a.cookie)).json()) as { plots: object[] }).plots], [null, []]);
-  assert.equal((await ask('GET', '/api/me/city', a.cookie, undefined, cross)).status, 200); await none(); assert.equal((await ask('GET', '/api/me/city/enter', a.cookie, undefined, cross)).status, 404); await none(); assert.equal((await ask('POST', '/api/me/city/enter', a.cookie, {}, cross)).status, 403); await none();
-  assert.equal((await ask('POST', '/api/me/city/enter', a.cookie, {}, { 'content-type': 'text/plain' })).status, 400); await none(); assert.deepEqual(await (await ask('POST', '/api/me/city/enter', '', {})).json(), { error: 'signed_out' }); assert.ok((await a.enter()).seat !== null);
+  assert.equal((await ask('GET', '/api/me/city', a.cookie, undefined, cross)).status, 200); await none(); assert.equal((await ask('GET', '/api/me/city/enter', a.cookie, undefined, cross)).status, 404); await none(); assert.equal((await ask('POST', '/api/me/city/enter', a.cookie, { as: a.name }, cross)).status, 403); await none();
+  assert.equal((await ask('POST', '/api/me/city/enter', a.cookie, { as: a.name }, { 'content-type': 'text/plain' })).status, 400); await none(); assert.deepEqual(await (await ask('POST', '/api/me/city/enter', '', {})).json(), { error: 'signed_out' }); assert.ok((await a.enter()).seat !== null);
 });
 
 test('people fill a city before the next one opens, in any seat', async () => {
@@ -147,6 +147,12 @@ test('a server that was stopped for over a month gives everybody another one bef
   const stopped = time; time += 45 * DAY; s = await open(); await s.retention.idle(); assert.equal(taken(), 2);
   // It runs every day from then on.
   const until = time + 30 * DAY; for (; time < until - DAY; time += 5 * DAY) { await s.retention.run(); assert.equal(taken(), 2); } time = until; await s.retention.run(); assert.equal(taken(), 0); await s.close(); time = stopped;
+});
+
+test('a page of one account changes nothing in another that has signed in since', async () => {
+  const a = await visitor(), b = await visitor(), as = (path: string, body: object) => ask('POST', path, b.cookie, body); await a.enter();
+  for (const [path, body] of [['/api/me/city/enter', {}], ['/api/me/city', { shown: false }]] as const) { const r = await as(path, { ...body, as: a.name }); assert.deepEqual([r.status, await r.json()], [409, { error: 'other_account' }]); for (const odd of [undefined, null, 7, {}]) assert.equal((await as(path, { ...body, as: odd })).status, 400); }
+  assert.deepEqual([(await b.city()).seat, (await b.city()).shown, (await a.city()).shown], [null, true, true]); for (const x of [a, b]) assert.equal((await x.city() as CityState & { name: string }).name, x.name, 'and each answer says whose it is'); assert.ok((await b.enter()).seat !== null);
 });
 
 /** The most that there can be in a plot: servers in every place and something in every cell. */

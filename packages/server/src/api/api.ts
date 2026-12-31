@@ -38,7 +38,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     try { return await work(); } finally { hashing.leave(address, hashes); }
   };
 
-  const showCity = async (req: IncomingMessage, res: ServerResponse, session: Session, enter: boolean) => { const r = await accounts.city(session, enter); return r ? longJson(req, res, r) : refused(res, 'signed_out'); };
+  const showCity = async (req: IncomingMessage, res: ServerResponse, session: Session, enter: boolean) => { const r = await accounts.city(session, enter); /* With whose it is: another tab may have changed the account, and then the page is not to take it as its own. */ return r ? longJson(req, res, `{"name":${JSON.stringify(accounts.nameOf(session.account))},${r.slice(1)}`) : refused(res, 'signed_out'); };
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy); if (!requests.ok(address)) return refused(res, 'slow_down');
@@ -139,8 +139,12 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       // From then on the neighbours see it. A link in another site can make a browser ask for something, but not like this.
-      case 'POST /api/me/city/enter': return visited.ok(address) ? showCity(req, res, session, true) : refused(res, 'slow_down');
-      case 'POST /api/me/city': if (typeof body.shown !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInCity(id, body.shown); return json(res, 200, { shown: body.shown });
+      // `as` is whose page it is. The cookie may be of somebody else by now, who has not asked to be seen or to hide.
+      case 'POST /api/me/city/enter': case 'POST /api/me/city': {
+        if (typeof body.as !== 'string') return json(res, 400, { error: 'bad_request' }); if (body.as !== name) return json(res, 409, { error: 'other_account' });
+        if (path.endsWith('/enter')) return visited.ok(address) ? showCity(req, res, session, true) : refused(res, 'slow_down');
+        if (typeof body.shown !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInCity(id, body.shown); return json(res, 200, { shown: body.shown });
+      }
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });

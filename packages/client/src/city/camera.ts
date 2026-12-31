@@ -13,9 +13,11 @@ export interface Stand { x: number; row: number; k: number; up: number }
 interface Pose { p: Point; far: number; pitch: number }
 export const CLOSEST = 1.8;
 /** Looking at the hill, on a phone that stands and at a street. */
-const PITCH = { hill: 0.3, tall: 0.4, street: 0.285, close: 0.2 } as const;
+const PITCH = { hill: 0.3, tall: 0.5, street: 0.285, close: 0.2 } as const;
 /** So that a small house does not come so close that one loses its neighbours, and room for its name. */
 const LEAST = 330, NAME = 95;
+/** The least dots from one house to the next, seen from afar, so that their names fit. */
+const APART = 92;
 const ease = (k: number) => k * k * (3 - 2 * k), mid = (a: number, b: number, k: number) => a * (b / a) ** k;
 const between = (a: Pose, b: Pose, k: number): Pose => ({ p: [lerp(a.p[0], b.p[0], k), lerp(a.p[1], b.p[1], k), lerp(a.p[2], b.p[2], k)], far: mid(a.far, b.far, k), pitch: lerp(a.pitch, b.pitch, k) });
 /** The same as an `Eye`, with a point at some depth in the middle of the picture. */
@@ -28,11 +30,11 @@ const SKYLINE: Point = [0, TERRACES.at(-1)!.y + topOf(6) + 150, TERRACES.at(-1)!
 /** The camera of a city in a window. `houses` are the levels of them, by seat. It is worked out once for each window. */
 export class Lens {
   readonly frame: Frame; /** How far one can go away: 0, or less where the hill does not fit at first. */ readonly least: number;
-  private all: Pose; private start: Pose; private near: Pose[]; private side: number;
+  private all: Pose; private start: Pose; private near: Pose[]; /** How far to each side one can go up there. */ readonly side: number;
   constructor(houses: readonly number[], f: Frame) {
     this.frame = f; const tall = f.w / f.h < 1.1, pitch = tall ? PITCH.tall : PITCH.hill, most = Math.max(...SITES.map((s) => Math.abs(s.x))), whole = fit([...hill(most), SKYLINE, WATER], pitch, f), some = fit([...hill(1.05 * GAP), SKYLINE, WATER], pitch, f);
-    // Standing, the whole hill would be a strip in the middle of the phone: it starts closer, and one can still see it all.
-    const closer = some.far < whole.far * 0.8; this.all = poseOf(whole, -DEEP); this.start = closer ? { ...poseOf(some, -DEEP), p: [0, poseOf(some, -DEEP).p[1], -DEEP] } : this.all; this.least = closer ? -1 : 0; this.side = Math.max(0, most + HALF - this.across(this.start.far) / 2);
+    // Standing, all of the hill at once would be too small to read the names. It shows as much as it can, and one can go to the sides or see it all.
+    const { p: [, y], pitch: down } = poseOf(some, -DEEP), far = Math.max(some.far, (f.height * GAP) / (2 * Math.tan((29 * Math.PI) / 360) * APART)), closer = tall && far < whole.far * 0.92; this.all = poseOf(whole, -DEEP); this.start = closer ? { p: [0, y, -DEEP], far, pitch: down } : this.all; this.least = closer ? -1 : 0; this.side = Math.max(0, most + HALF - this.across(this.start.far) / 2);
     const wide = f.w / f.h > 1.1 ? HALF + 24 : HALF - 60; this.near = SITES.map(({ seat, x, y, z }) => { const top = Math.max(LEAST, topOf(houses[seat]!)) + NAME, e = fit([...cornersOf(-wide, wide, 0, -HALF, HALF + (tall ? 90 : 60)), ...cornersOf(-170, 170, top, -HALF + 40, -HALF + 200)].map(([a, b, c]): Point => [x + a, y + b, z + c]), PITCH.street, f); return poseOf(e, z - HALF + 200); });
     this.tops = SITES.map((s) => topOf(houses[s.seat]!));
   }
