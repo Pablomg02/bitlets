@@ -303,7 +303,8 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
   the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
 - The build leaves a Brotli and a gzip copy next to each text file (`packages/client/compress.ts`), and the server sends the smallest one the
-  browser takes, so compressing never competes with the matches. Without those copies it sends the originals.
+  browser takes, so compressing never competes with the matches. Without those copies it sends the originals. `index.html` is the exception: a
+  preview of the link needs the whole address of its picture (`og:image`), so the server writes there the one it was asked by and sends it as it is.
 - `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls.
 
 ## Without a server
