@@ -369,6 +369,12 @@ Low-poly 3D in pastel colours without textures: warm light, cool shadows. The wo
 default, tilted as an option. The day moves through morning, sunset and night. Bits are simple shapes with dot eyes. In-world labels
 have no boxes: an icon and an outlined number.
 
+## Sound
+
+The world looks kind and sounds like it is not. Dissonance, dark tones and materials nobody would make an instrument of: iron, bone and
+breath. The menu plays a cheerful tune on a music box that something got to: it sticks, goes sour and winds down. Matches play a chase in
+seven quavers, behind the fight. At Christmas both add chains, a church bell and a carol in a minor key.
+
 ## Accounts and guests
 
 Guests can play straight away and lose everything when they leave. When a guest uploads, the exit screen offers to create an account

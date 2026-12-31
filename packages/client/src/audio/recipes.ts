@@ -1,124 +1,138 @@
-/** What the game sounds like: corks, wood, rubber and a kalimba. Soft and round, like the pastel world. */
+/** What the game sounds like: iron, bone and breath. The world may be pastel, but it wants you gone. */
 import { METEOR_SECONDS } from '@bitlets/shared';
-import { GLASS, KALIMBA, MARIMBA, WOOD, type Partial, type Synth, TAU, decay, env, gate, glide, note, pentatonic, ramp } from './synth.ts';
 import type { Recipe, SoundName } from './sounds.ts';
+import { BONE, IRON, type Partial, type Synth, TAU, TINE, decay, env, gate, glide, note, ramp } from './synth.ts';
 
-/** A cork leaving a bottle: the pitch jumps up while it dies. */
-const pop = (s: Synth, from: number, to: number, length: number) => { const o = s.sine(); return (t: number) => (t < 0 ? 0 : o(to + (from - to) * Math.exp(-t / (length * 0.6))) * env(t, 0.0015, length)); };
-const thump = (s: Synth, from: number, to: number, bend: number, tau: number) => { const o = s.sine(); return (t: number) => (t < 0 ? 0 : o(glide(t, from, to, bend)) * env(t, 0.002, tau)); };
+const drive = (x: number, amount: number) => Math.tanh(x * amount) / Math.tanh(amount);
+const thump = (s: Synth, from: number, to: number, bend: number, tau: number) => { const o = s.sine(); return (t: number) => (t < 0 ? 0 : o(glide(t, from, to, bend)) * env(t, 0.0015, tau)); };
 const air = (s: Synth) => { const n = s.noise(), b = s.band(); return (cutoff: number, q = 1) => b(n(), cutoff, q); };
-const tune = (s: Synth, notes: number[], every: number, wood: readonly Partial[]) => { const bars = notes.map((n) => s.struck(note(n), wood)); return (t: number) => bars.reduce((x, bar, i) => x + bar(t - i * every), 0); };
+const dust = (s: Synth) => { const n = s.noise(), l = s.low(); return (cutoff: number) => l(n(), cutoff); };
+/** What a small speaker can play of a shot: a hard knock in the middle and a burst of grit. */
+const crack = (s: Synth, from: number, to: number, tau: number, grit: number) => { const knock = thump(s, from, to, tau * 0.5, tau), a = air(s), b = air(s); return (t: number) => (t < 0 ? 0 : drive(1.1 * knock(t) + 3 * a(grit, 0.6) * decay(t, tau * 0.55) + 1.5 * b(grit * 2.1, 0.9) * decay(t, tau * 0.2), 2.4)); };
+const short = (material: readonly Partial[], by: number) => material.map(([r, l, t]) => [r, l, t * by] as const);
+const tune = (s: Synth, notes: number[], every: number, of: readonly Partial[]) => { const bars = notes.map((n) => s.struck(note(n), of)); return (t: number) => bars.reduce((x, bar, i) => x + bar(t - i * every), 0); };
+/** Two voices a sour semitone apart, which grind against each other. */
+const pair = (s: Synth) => { const a = s.saw(), b = s.saw(); return (f: number, apart = 1.059) => a(f) + 0.8 * b(f * apart); };
+/** Blues scale for the tokens: it climbs without ever sounding happy. */
+const CLIMB = [0, 3, 5, 6, 7, 10];
 
 export const RECIPES: Record<SoundName, Recipe> = {
   knife(s, k) {
-    const a = air(s), tock = s.struck(1500 + k * 70, WOOD);
-    return s.make(0.2, (t) => a(500 + 2600 * Math.sin(Math.PI * ramp(t, 0, 0.14)), 1.6) * 2 * Math.sin(Math.PI * ramp(t, 0, 0.15)) + 0.12 * tock(t - 0.05));
+    const a = air(s), steel = s.struck(1850 + k * 90, short(IRON, 0.7)), low = dust(s);
+    return s.make(0.26, (t) => a(400 + 2300 * Math.sin(Math.PI * ramp(t, 0, 0.13)), 2) * 2 * Math.sin(Math.PI * ramp(t, 0, 0.14)) + 0.13 * steel(t - 0.045) + 0.7 * low(420) * env(t - 0.05, 0.01, 0.03));
   },
   pistol(s, k) {
-    const p = pop(s, 260 + k * 14, 1050 + k * 40, 0.035), a = air(s), body = thump(s, 260, 120, 0.02, 0.05);
-    return s.room(s.make(0.16, (t) => p(t) + 0.6 * body(t) + a(1600) * decay(t, 0.008)), 1.2, 0.12, 0.25);
+    const hit = crack(s, 900 + k * 35, 260, 0.032, 1300), body = thump(s, 330 + k * 14, 82, 0.022, 0.06), slide = s.struck(720 + k * 45, short(IRON, 0.35));
+    return s.room(s.make(0.24, (t) => hit(t) + 0.55 * body(t) + 0.2 * slide(t - 0.02)), 3.2, 0.32, 0.28, 1900);
   },
   shotgun(s, k) {
-    const pops = [0, 0.012, 0.021, 0.034, 0.05].map((at, i) => [at, pop(s, 180 + i * 30 + k * 8, 620 + i * 130, 0.05)] as const), body = thump(s, 190, 62, 0.05, 0.13), a = air(s);
-    return s.room(s.make(0.36, (t) => pops.reduce((x, [at, p]) => x + p(t - at) * 0.55, 0) + 1.5 * body(t) + 1.3 * a(700, 0.6) * env(t, 0.004, 0.05)), 2, 0.25, 0.3);
+    const hit = crack(s, 560 + k * 20, 150, 0.06, 680), body = thump(s, 230 + k * 8, 50, 0.045, 0.14), a = air(s), d = dust(s), pump = s.struck(480, short(IRON, 0.35)), pellets = Array.from({ length: 5 }, (_, i) => i * 0.009 + s.range(0, 0.005));
+    return s.room(s.make(0.5, (t) => 0.8 * hit(t) + drive(0.6 * body(t) + 1.3 * a(720, 0.7) * pellets.reduce((x, at) => x + (t < at ? 0 : decay(t - at, 0.018)), 0) + 2.2 * d(glide(t, 1900, 420, 0.08)) * env(t, 0.003, 0.09), 1.8) + 0.14 * pump(t - 0.19) + 0.1 * pump(t - 0.27)), 5.5, 0.6, 0.35, 1600);
   },
   rifle(s, k) {
-    const f = [820, 910, 770, 860][k], tock = s.struck(f, [[1, 1, 0.02], [2.57, 0.4, 0.01]]), p = pop(s, 350, 1150 + k * 40, 0.018);
-    return s.make(0.09, (t) => 0.7 * tock(t) + 0.7 * p(t));
+    const hit = crack(s, 1050 + k * 40, 330, 0.02, 1500), body = thump(s, 300, 110, 0.014, 0.03), bolt = s.struck([640, 700, 610, 670][k], short(IRON, 0.18));
+    return s.room(s.make(0.12, (t) => hit(t) + 0.45 * body(t) + 0.3 * bolt(t - 0.004)), 2, 0.12, 0.2, 1900);
   },
   raygun(s) {
-    const o = s.sine(), h = s.sine(), bell = s.struck(note(27), GLASS);
-    return s.room(s.make(0.65, (t) => { const f = glide(t, 1700, 260, 0.2) * (1 + 0.06 * ramp(t, 0.04, 0.3) * Math.sin(TAU * 11 * t)); return (o(f) + 0.22 * h(f * 3)) * env(t, 0.006, 0.24) + 0.3 * bell(t); }), 2.5, 0.35, 0.3);
+    const p = pair(s), low = s.low(), o = s.sine(), a = air(s), sub = thump(s, 150, 48, 0.1, 0.22);
+    return s.room(s.make(0.75, (t) => { const f = glide(t, 1250, 92, 0.13); return drive(low(p(f, 1.045), 400 + f * 2.5, 1.5) * env(t, 0.004, 0.2) * (1 + 0.5 * Math.sin(TAU * 38 * t)), 1.8) + 0.5 * o(f * 1.41) * env(t, 0.004, 0.12) + 0.8 * sub(t) + 0.5 * a(900) * env(t, 0.02, 0.14); }), 5, 0.7, 0.35, 2000);
   },
   dash(s) {
-    const a = air(s), o = s.sine();
-    return s.make(0.22, (t) => 1.8 * a(500 + 3200 * ramp(t, 0, 0.16) ** 1.5, 1.8) * Math.sin(Math.PI * ramp(t, 0, 0.2)) + 0.3 * o(300 + 2300 * t) * Math.sin(Math.PI * ramp(t, 0, 0.17)));
+    const a = air(s), d = dust(s), o = s.sine();
+    return s.make(0.26, (t) => 1.7 * a(300 + 1700 * ramp(t, 0, 0.13) - 900 * ramp(t, 0.13, 0.24), 1.8) * Math.sin(Math.PI * ramp(t, 0, 0.23)) + 0.8 * d(300) * env(t, 0.01, 0.07) + 0.3 * o(190 - 330 * t) * Math.sin(Math.PI * ramp(t, 0, 0.2)));
   },
   cloak(s) {
-    const bells = tune(s, [22, 19, 15, 12, 10], 0.07, KALIMBA), a = air(s);
-    return s.room(s.make(0.62, (t) => 0.5 * bells(t) * (1 - 0.6 * ramp(t, 0, 0.4)) + 0.9 * a(2600 - 2200 * ramp(t, 0, 0.5), 1.2) * Math.sin(Math.PI * ramp(t, 0, 0.5))), 3, 0.5, 0.5);
+    // Breathed in, not out.
+    const a = air(s), b = air(s), bells = tune(s, [7, 6, 1, 0], 0.09, TINE);
+    return s.room(s.make(0.75, (t) => 1.6 * a(480 + 900 * ramp(t, 0, 0.55), 3) * ramp(t, 0, 0.5) ** 2 * (1 - ramp(t, 0.52, 0.6)) + 0.7 * b(1900, 4) * ramp(t, 0.1, 0.5) ** 3 * (1 - ramp(t, 0.52, 0.58)) + 0.16 * bells(t)), 7, 0.9, 0.5, 1800);
   },
   hook(s) {
-    // A rubber band let go: the wobble slows down as it settles.
-    const o = s.tri(), snap = s.struck(1100, WOOD), low = s.low();
-    return s.make(0.46, (t) => low(o((190 + 330 * ramp(t, 0, 0.1)) * (1 + 0.28 * Math.exp(-t / 0.16) * Math.sin(TAU * 17 * t))), 1900) * env(t, 0.003, 0.15) + 0.5 * snap(t));
+    // A chain paid out, and the jerk at the end of it.
+    const links = Array.from({ length: 9 }, (_, i) => [i * 0.021 + s.range(0, 0.008), s.struck(s.range(800, 1500), short(IRON, 0.22))] as const), jerk = s.struck(330, short(IRON, 0.8)), a = air(s), o = s.tri();
+    return s.room(s.make(0.46, (t) => links.reduce((x, [at, l]) => x + 0.35 * l(t - at), 0) + 0.8 * jerk(t - 0.2) + 1.1 * a(700 + 1100 * ramp(t, 0, 0.18), 1.6) * Math.sin(Math.PI * ramp(t, 0, 0.2)) + 0.4 * o(glide(t, 240, 110, 0.06)) * env(t, 0.003, 0.09)), 3.5, 0.4, 0.25, 2100);
   },
   pulse(s) {
-    const body = thump(s, 210, 68, 0.09, 0.22), a = air(s), o = s.sine();
-    return s.room(s.make(0.55, (t) => 1.3 * body(t) + 1.2 * a(glide(t, 300, 1900, 0.15), 0.8) * Math.sin(Math.PI * ramp(t, 0, 0.4)) + 0.35 * o(glide(t, 260, 640, 0.12)) * env(t, 0.02, 0.12)), 2.5, 0.35, 0.3);
+    const body = thump(s, 190, 41, 0.08, 0.26), p = pair(s), low = s.low(), d = dust(s);
+    return s.room(s.make(0.7, (t) => drive(0.6 * body(t) + 0.8 * low(p(glide(t, 130, 62, 0.15), 1.05), 900 - 600 * ramp(t, 0, 0.4)) * env(t, 0.01, 0.17) + 2.6 * d(glide(t, 1700, 330, 0.12)) * env(t, 0.006, 0.14), 1.6)), 7, 0.9, 0.4, 1400);
   },
   meteor(s) {
-    // A whistle that comes down and a soft thud when it lands.
-    const o = s.sine(), a = air(s), body = thump(s, 150, 46, 0.08, 0.2), b = s.low(), n = s.noise(), L = METEOR_SECONDS;
-    return s.room(s.make(L + 0.55, (t) => 0.32 * o(glide(t, 1500, 330, 0.5)) * Math.sin(Math.PI * ramp(t, 0, L)) ** 1.4 + 0.5 * a(1500 - 900 * ramp(t, 0, L), 1.4) * ramp(t, 0.1, L) * (t < L ? 1 : 0) + (t < L ? 0 : 1.2 * body(t - L) + 1.5 * b(n(), glide(t - L, 1900, 170, 0.1)) * env(t - L, 0.003, 0.14))), 2.5, 0.35, 0.3);
+    // It screams on the way down.
+    const a = s.sine(), b = s.sine(), w = air(s), body = thump(s, 140, 36, 0.09, 0.26), d = dust(s), L = METEOR_SECONDS;
+    return s.room(s.make(L + 0.8, (t) => {
+      const f = glide(t, 1050, 210, 0.6) * (1 + 0.02 * Math.sin(TAU * 9 * t)), fall = Math.sin(Math.PI * ramp(t, 0, L)) ** 1.3;
+      return t < L ? 0.24 * (a(f) + 0.8 * b(f * 1.059)) * fall + 0.7 * w(1000 - 650 * ramp(t, 0, L), 1.4) * ramp(t, 0.1, L) : drive(0.7 * body(t - L) + 3 * d(glide(t - L, 2100, 300, 0.12)) * env(t - L, 0.003, 0.17), 1.8);
+    }), 6, 0.9, 0.35, 1500);
   },
   guard(s) {
-    const ding = s.struck(note(22), GLASS), tock = s.struck(900, WOOD);
-    return s.make(0.55, (t) => ding(t) + 0.5 * tock(t));
+    const plate = s.struck(415, IRON), other = s.struck(587, IRON), knock = s.struck(210, BONE);
+    return s.room(s.make(0.55, (t) => plate(t) + 0.6 * other(t) + knock(t)), 4, 0.5, 0.25, 2300);
   },
   impact(s, k) {
-    const tock = s.struck(520 + k * 85, WOOD), a = air(s);
-    return s.make(0.1, (t) => tock(t) + 0.8 * a(1200) * decay(t, 0.008));
+    const bone = s.struck(290 + k * 42, BONE), a = air(s), d = dust(s);
+    return s.make(0.12, (t) => drive(bone(t) + a(1100, 0.8) * decay(t, 0.007) + 0.8 * d(500) * decay(t, 0.02), 1.6));
   },
   hurt(s, k) {
-    const o = s.tri(), sq = s.sine(), a = air(s), low = s.low();
-    return s.make(0.2, (t) => low(o(glide(t, 560 + k * 30, 170, 0.045)), 1800) * env(t, 0.002, 0.07) + 0.3 * sq(1150 + k * 60 + 5200 * Math.min(t, 0.05)) * gate(t, 0.004, 0.075, 0.012) + 1.2 * a(900, 0.6) * decay(t, 0.012));
+    // Something wet, and a growl cut short.
+    const p = pair(s), low = s.low(), a = air(s), knock = s.struck(165 + k * 12, BONE), throat = s.band();
+    return s.make(0.26, (t) => { const v = drive(low(p(glide(t, 250 + k * 16, 82, 0.07)), 1300), 1.8) * env(t, 0.004, 0.08) * (1 + 0.6 * Math.sin(TAU * 47 * t)); return 0.6 * v + 0.6 * throat(v, 620, 3) + knock(t) + 1.2 * a(800, 0.7) * decay(t, 0.014); });
   },
   gone(s) {
-    const p = pop(s, 200, 900, 0.05), body = thump(s, 240, 75, 0.05, 0.13), a = air(s), bits = [27, 34, 22, 31, 39, 24].map((n, i) => [0.05 + i * 0.045 + s.range(0, 0.02), s.struck(note(n), KALIMBA)] as const);
-    return s.room(s.make(0.7, (t) => p(t) + 1.3 * body(t) + 1.8 * a(1500, 0.5) * decay(t, 0.025) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.32 * 0.85 ** i, 0)), 2, 0.3, 0.3);
+    // It breaks, the pieces ring on the way down, and the current goes.
+    const body = thump(s, 210, 40, 0.06, 0.18), a = air(s), d = dust(s), p = pair(s), low = s.low(), bits = [10, 4, 9, 3, -3, -9].map((n, i) => [0.05 + i * 0.062 + s.range(0, 0.02), s.struck(note(n), short(IRON, 1.1))] as const);
+    return s.room(s.make(0.95, (t) => drive(0.6 * body(t) + 3.4 * a(1100, 0.5) * decay(t, 0.035) + 1.8 * d(700) * env(t, 0.004, 0.08), 1.8) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.34 * 0.92 ** i, 0) + 0.4 * low(p(glide(Math.max(0, t - 0.05), 260, 44, 0.2)), 650) * gate(t, 0.05, 0.7, 0.06)), 6, 0.9, 0.38, 1700);
   },
   blast(s) {
-    const body = thump(s, 170, 42, 0.12, 0.34), a = air(s), b = s.low(), n = s.noise(), bits = Array.from({ length: 11 }, (_, i) => [0.12 + i * 0.055 + s.range(0, 0.04), s.struck(s.range(500, 1700), WOOD)] as const);
-    return s.room(s.make(1, (t) => 1.1 * body(t) + 1.9 * b(n(), glide(t, 2600, 160, 0.16)) * env(t, 0.004, 0.26) + a(900) * decay(t, 0.03) + bits.reduce((x, [at, w], i) => x + w(t - at) * 0.4 * 0.86 ** i, 0)), 4, 0.6, 0.35);
+    const body = thump(s, 160, 33, 0.12, 0.42), d = dust(s), a = air(s), bits = Array.from({ length: 12 }, (_, i) => [0.16 + i * 0.065 + s.range(0, 0.05), s.struck(s.range(240, 1100), i % 2 ? BONE : short(IRON, 0.7))] as const);
+    return s.room(s.make(1.4, (t) => drive(0.7 * body(t) + 3.4 * d(glide(t, 2600, 260, 0.2)) * env(t, 0.003, 0.27) + 2 * a(800, 0.6) * decay(t, 0.05), 1.8) + bits.reduce((x, [at, w], i) => x + w(t - at) * 0.3 * 0.9 ** i, 0)), 9, 1.4, 0.4, 1400);
   },
   blip(s) {
-    const o = s.sine();
-    return s.make(0.12, (t) => o(480 + 900 * ramp(t, 0, 0.07) ** 2) * Math.sin(Math.PI * ramp(t, 0, 0.11)));
+    const o = s.sine(), h = s.sine();
+    return s.make(0.15, (t) => { const f = 300 + 330 * ramp(t, 0, 0.09) ** 2; return (o(f) + 0.5 * h(f * 1.414)) * Math.sin(Math.PI * ramp(t, 0, 0.14)); });
   },
   firewall(s) {
-    // A wood roll that climbs and speeds up, over a drum doing the same.
-    const hits = Array.from({ length: 13 }, (_, i) => { const at = 0.9 * (1 - (1 - i / 13) ** 1.5); return [at, s.struck(note(-14 + i * 1.5), MARIMBA), thump(s, 130 + i * 5, 62 + i * 4, 0.03, 0.09), 0.5 + i * 0.045] as const; });
-    return s.room(s.make(1, (t) => hits.reduce((x, [at, bar, drum, level]) => x + (bar(t - at) + 1.1 * drum(t - at)) * level, 0)), 3, 0.3, 0.25);
+    // Iron beaten faster and faster, over a siren that only knows two notes.
+    const hits = Array.from({ length: 13 }, (_, i) => { const at = 0.9 * (1 - (1 - i / 13) ** 1.5); return [at, s.struck(190 + i * 15, short(IRON, 0.8)), thump(s, 120 + i * 4, 45 + i * 3, 0.03, 0.09), 0.45 + i * 0.05] as const; }), p = pair(s), low = s.low();
+    return s.room(s.make(1.05, (t) => hits.reduce((x, [at, iron, drum, level]) => x + (0.5 * iron(t - at) + 1.2 * drum(t - at)) * level, 0) + 0.5 * drive(low(p(110 + 46 * ramp(t, 0, 0.9)), 500 + 900 * ramp(t, 0, 0.9)), 1.6) * ramp(t, 0, 0.85) * (1 - ramp(t, 0.92, 1))), 6, 0.6, 0.3, 1800);
   },
   goose(s) {
-    // The horn of a clown's car: a reed squeezed twice through a rubber bulb.
-    const o = s.saw(), q = s.pulse(), f1 = s.band(), f2 = s.band(), f3 = s.band();
-    const at = (t: number, start: number, length: number, base: number) => (t < start || t > start + length ? null : [base * (0.82 + 0.18 * ramp(t, start, start + 0.035) - 0.14 * ramp(t, start + length * 0.6, start + length)), gate(t, start, start + length, 0.02)] as const);
-    return s.room(s.make(0.62, (t) => { const h = at(t, 0, 0.17, 300) ?? at(t, 0.23, 0.32, 330), x = h ? (o(h[0]) + 0.6 * q(h[0], 0.3)) * h[1] : 0; return f1(x, 720, 5) + 0.9 * f2(x, 1350, 6) + 0.35 * f3(x, 2700, 6); }), 1.5, 0.15, 0.2);
+    // Still a goose. Bigger than it should be, and not joking.
+    const o = s.saw(), q = s.pulse(), under = s.saw(), f1 = s.band(), f2 = s.band(), f3 = s.band(), hiss = air(s);
+    const at = (t: number, start: number, length: number, base: number) => (t < start || t > start + length ? null : [base * (0.8 + 0.2 * ramp(t, start, start + 0.05) - 0.24 * ramp(t, start + length * 0.5, start + length)), gate(t, start, start + length, 0.02)] as const);
+    return s.room(s.make(0.8, (t) => { const h = at(t, 0, 0.17, 196) ?? at(t, 0.23, 0.48, 185), x = h ? drive(o(h[0]) + 0.6 * q(h[0] * 1.03, 0.3) + 0.9 * under(h[0] / 2), 1.6) * h[1] * (1 + 0.5 * Math.sin(TAU * 31 * t)) : 0; return f1(x, 480, 3.5) + 0.8 * f2(x, 980, 5) + 0.25 * f3(x, 2300, 6) + 0.3 * hiss(2600, 1) * gate(t, 0.25, 0.75, 0.12); }), 6, 0.7, 0.35, 1900);
   },
   coin(s, step) {
-    const f = note(10 + pentatonic(step)), a = s.struck(f, KALIMBA), b = s.struck(f * 2, KALIMBA);
-    return s.make(0.42, (t) => a(t) + 0.45 * b(t - 0.045));
+    const f = note(1 + CLIMB[step % 6] + 12 * Math.floor(step / 6)), a = s.struck(f, TINE), tooth = s.struck(1500, BONE);
+    return s.make(0.42, (t) => a(t) + 0.25 * a(t) * Math.sin(TAU * 11 * t) + 0.18 * tooth(t));
   },
   buy(s) {
-    const bars = tune(s, [3, 7, 10], 0.06, MARIMBA), clack = s.struck(700, WOOD), ding = s.struck(note(27), KALIMBA), a = air(s);
-    return s.room(s.make(0.75, (t) => 0.8 * bars(t) + 0.7 * clack(t) + 0.8 * ding(t - 0.2) + 0.7 * a(2200) * env(t - 0.17, 0.005, 0.012)), 1.5, 0.2, 0.2);
+    // A coin drops into a machine that has not been oiled.
+    const drop = s.struck(690, short(IRON, 0.5)), slot = s.struck(300, BONE), bars = tune(s, [-9, -3], 0.09, TINE), n = air(s), hum = s.saw(), low = s.low();
+    return s.room(s.make(0.75, (t) => 0.6 * drop(t) + 0.4 * drop(t - 0.07) + 1.2 * slot(t - 0.17) + 0.8 * bars(t - 0.17) + 0.5 * n(1300) * env(t - 0.17, 0.004, 0.02) + 0.35 * low(hum(58), 500) * gate(t, 0.2, 0.62, 0.08)), 3, 0.35, 0.25, 2000);
   },
   take(s) {
-    const bars = tune(s, [3, 10], 0.075, MARIMBA), p = pop(s, 300, 1000, 0.03);
-    return s.make(0.42, (t) => bars(t) + 0.7 * p(t));
+    const latch = s.struck(520, short(IRON, 0.45)), knock = s.struck(230, BONE), bars = tune(s, [-9, -2], 0.075, TINE);
+    return s.room(s.make(0.42, (t) => 0.7 * latch(t) + knock(t) + 0.6 * latch(t - 0.07) + 0.6 * bars(t)), 2.5, 0.25, 0.2, 2200);
   },
   denied(s) {
-    const a = s.struck(note(-14), MARIMBA), b = s.struck(note(-20), MARIMBA), k = s.struck(330, WOOD), l = s.struck(260, WOOD);
-    return s.make(0.42, (t) => a(t) + b(t - 0.13) + 0.6 * (k(t) + l(t - 0.13)));
+    const p = pair(s), low = s.low(), k = s.struck(190, BONE);
+    return s.make(0.42, (t) => 0.8 * drive(low(p(t < 0.15 ? 116 : 98), 850), 1.8) * (gate(t, 0, 0.1, 0.008) + gate(t, 0.15, 0.36, 0.02)) + 0.8 * (k(t) + k(t - 0.15)));
   },
   upload(s) {
-    const bells = tune(s, [-2, 3, 7, 10, 15, 19, 22, 27, 34], 0.085, KALIMBA), pads = [3, 10, 15, 19].map((n) => [note(n), s.sine()] as const), a = air(s);
-    return s.room(s.make(1.5, (t) => 0.8 * bells(t) + 0.2 * pads.reduce((x, [f, o]) => x + o(f * (1 + 0.003 * Math.sin(TAU * 5 * t))), 0) * ramp(t, 0.1, 0.75) * (1 - ramp(t, 0.9, 1.5)) + 0.5 * a(600 + 3800 * ramp(t, 0, 0.8), 2) * Math.sin(Math.PI * ramp(t, 0, 0.95))), 4, 0.9, 0.45);
+    // You got away. It opens up, but it does not quite resolve.
+    const bells = tune(s, [-14, -7, -2, 1, 5, 10, 13], 0.12, TINE), pads = [-26, -19, -14, -11, -2].map((n) => [note(n), s.saw(), s.saw()] as const), low = s.low(), a = air(s);
+    return s.room(s.make(1.9, (t) => 0.55 * bells(t) + 0.32 * low(pads.reduce((x, [f, o, q]) => x + o(f) + q(f * 1.006), 0), 300 + 1300 * ramp(t, 0, 1.1)) * ramp(t, 0, 0.9) ** 1.5 * (1 - ramp(t, 1.15, 1.9)) + 0.6 * a(400 + 1700 * ramp(t, 0, 1), 2) * Math.sin(Math.PI * ramp(t, 0, 1.2))), 10, 1.5, 0.45, 2200);
   },
   sniper(s) {
-    // A big cork, and the hill that answers.
-    const p = pop(s, 150, 900, 0.045), body = thump(s, 230, 58, 0.05, 0.16), a = air(s), crack = s.struck(1900, WOOD);
-    return s.room(s.make(0.7, (t) => p(t) + 1.4 * body(t) + 0.5 * crack(t) + 1.2 * a(1300, 0.6) * decay(t, 0.02) + 0.3 * a(500, 0.8) * env(t - 0.16, 0.03, 0.12)), 4, 0.5, 0.4);
+    const hit = crack(s, 780, 190, 0.055, 1150), body = thump(s, 260, 46, 0.045, 0.17), d = dust(s), bolt = s.struck(1250, short(IRON, 0.25));
+    return s.room(s.make(1, (t) => hit(t) + drive(0.5 * body(t) + 2.4 * d(glide(t, 1500, 330, 0.1)) * env(t, 0.003, 0.12), 1.8) + 0.25 * bolt(t) + 1.1 * d(650) * env(t - 0.24, 0.05, 0.16)), 13, 1.5, 0.45, 1300);
   },
   reload(s) {
-    // The old magazine out and the new one in: two pieces of wood that fit.
-    const out = s.struck(640, WOOD), into = s.struck(980, WOOD), click = s.struck(1500, WOOD), a = air(s);
-    return s.make(0.5, (t) => 0.7 * out(t) + 0.7 * a(1100, 1.4) * Math.sin(Math.PI * ramp(t, 0.06, 0.2)) + into(t - 0.24) + 0.7 * click(t - 0.31));
+    const out = s.struck(430, short(IRON, 0.35)), into = s.struck(560, short(IRON, 0.4)), knock = s.struck(240, BONE), click = s.struck(1100, short(IRON, 0.15)), a = air(s);
+    return s.room(s.make(0.5, (t) => 0.6 * out(t) + 0.8 * a(900, 2.4) * Math.sin(Math.PI * ramp(t, 0.05, 0.2)) + 0.8 * into(t - 0.24) + knock(t - 0.24) + 0.7 * click(t - 0.32)), 2.2, 0.18, 0.2, 2200);
   },
   deleted(s) {
-    const o = s.tri(), low = s.low(), bars = tune(s, [15, 10, 6, 3], 0.13, MARIMBA), end = thump(s, 130, 48, 0.06, 0.2);
-    return s.room(s.make(1.25, (t) => 0.8 * bars(t) + 0.6 * low(o(glide(Math.max(0, t - 0.1), 420, 70, 0.4) * (1 + 0.05 * Math.sin(TAU * 7 * t))), 900) * gate(t, 0.1, 0.8, 0.08) + 1.5 * end(t - 0.72)), 3, 0.5, 0.35);
+    // The lights go out one by one, the motor winds down, and the heart gives one more beat.
+    const bars = tune(s, [-2, -8, -9, -15], 0.17, [[1, 1, 0.4], [1.008, 0.6, 0.35], [1.19, 0.4, 0.3], [2.01, 0.4, 0.2], [2.83, 0.2, 0.08]]), p = pair(s), low = s.low(), hit = thump(s, 150, 38, 0.07, 0.26), heart = thump(s, 100, 42, 0.05, 0.13), d = dust(s), a = air(s);
+    return s.room(s.make(2.1, (t) => 0.55 * bars(t) + drive(1.3 * hit(t) + 1.3 * d(700) * env(t, 0.003, 0.1), 2) + 0.55 * drive(low(p(glide(Math.max(0, t - 0.1), 233, 31, 0.5), 1.059), 750 - 450 * ramp(t, 0.2, 1.3)), 1.5) * gate(t, 0.08, 1.35, 0.25) + 0.5 * a(560, 2.5) * Math.sin(Math.PI * ramp(t, 0.7, 1.7)) ** 2 + 1.4 * drive(heart(t - 1.5), 2) + 0.7 * heart(t - 1.72)), 11, 1.6, 0.4, 1500);
   },
 };

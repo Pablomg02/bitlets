@@ -3,53 +3,62 @@ import { test } from 'node:test';
 import type { Bank } from '../src/audio/bank.ts';
 import { BAND_KEYS, DRUMS, TUNED, recordingOf } from '../src/audio/instruments.ts';
 import { createMusic } from '../src/audio/music.ts';
-import { type SongName, type Tuned, createSong, songFor } from '../src/audio/song.ts';
+import { type Drum, type Season, type SongName, type Tuned, createSong, seasonOf } from '../src/audio/song.ts';
 
-const SONGS = ['normal', 'christmas'] as const;
 const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const play = (name: SongName, seed: number, bars: number) => Array.from({ length: bars }, createSong(name, random(seed)));
-/** The white keys, plus the F sharp of D7 and the A flat of F minor. */
-const IN_KEY = [0, 2, 4, 5, 6, 7, 8, 9, 11];
-/** The first bar of the tune: E G E D C. */
-const TUNE = [76, 79, 76, 74, 72];
+const play = (name: SongName, season: Season, seed: number, bars: number) => Array.from({ length: bars }, createSong(name, season, random(seed)));
+/** How the menu's question starts: E flat, G, E flat, D flat, C. */
+const TUNE = [75, 79, 75, 73, 72];
 
-for (const name of SONGS) {
-  test(`the ${name} song goes on for an hour, in tune and within reach of its instruments`, () => {
-    for (const bar of play(name, 7, 1700)) {
-      assert.ok(bar.notes.length > 0 && bar.notes.length < 60, `${bar.notes.length} notes in a bar`);
+for (const name of ['corrupt', 'hunted'] as const) for (const season of ['normal', 'christmas'] as const) {
+  const bars = play(name, season, 7, 1700), notes = bars.flatMap((b) => b.notes);
+  test(`${name}, ${season}: it goes on for an hour, within reach of its instruments`, () => {
+    for (const bar of bars) {
+      assert.ok(bar.notes.length > 0 && bar.notes.length < 60, `${bar.notes.length} notes in a bar of ${bar.section}`);
       for (const n of bar.notes) {
         assert.ok(n.at >= 0 && n.at < bar.seconds && n.length > 0 && n.level > 0 && n.level < 1.5);
+        const { key, speed } = recordingOf(n.by, n.pitch);
+        assert.ok(BAND_KEYS.includes(key), `${key} is not recorded`);
         if (n.by in DRUMS) continue;
-        const { from, to } = TUNED[n.by as Tuned], { key, speed } = recordingOf(n.by, n.pitch), semitone = (((n.pitch - bar.key) % 12) + 12) % 12;
-        assert.ok(IN_KEY.includes(semitone), `${n.by} plays ${semitone} semitones above the key in ${bar.section}`);
+        const { from, to } = TUNED[n.by as Tuned];
         assert.ok(n.pitch >= from && n.pitch <= to, `${n.by} ${n.pitch} is out of its range`);
-        assert.ok(BAND_KEYS.includes(key));
         assert.ok(Math.abs(Number(key.split(':')[1]) + 12 * Math.log2(speed) - n.pitch) < 1e-6, `${n.by} ${n.pitch} sounds at another pitch`);
       }
     }
   });
-  test(`the ${name} tune comes back in several keys, and no round is like another`, () => {
-    const bars = play(name, 3, 400), rounds = bars.flatMap((b, i) => (b.section === 'ask' && bars[i - 1]?.section !== 'ask' ? [i] : []));
-    assert.ok(rounds.length >= 7);
-    for (const i of rounds) assert.deepEqual(bars[i].notes.slice(0, 5).map((n) => n.pitch - bars[i].key - (n.by === 'bells' ? 12 : 0)), TUNE);
-    assert.ok(new Set(rounds.map((i) => bars[i].key)).size > 2);
-    const played = rounds.slice(0, -1).map((i, r) => bars.slice(i, rounds[r + 1]).map((b) => b.notes.map((n) => `${n.by}${n.pitch}`).join()).join('|'));
-    assert.equal(new Set(played).size, played.length);
+  test(`${name}, ${season}: no two minutes are alike, and only Christmas has chains and a carol`, () => {
+    const spans = Array.from({ length: 28 }, (_, i) => bars.slice(i * 60, i * 60 + 60).map((b) => b.notes.map((n) => `${n.by}${n.pitch}`).join()).join('|'));
+    assert.equal(new Set(spans).size, spans.length);
+    assert.equal(bars.some((b) => b.section === 'carol'), season === 'christmas');
+    assert.equal(notes.some((n) => n.by === 'chain' || n.by === 'toll'), season === 'christmas');
   });
 }
 
+test('the tune of the menu always comes back, sometimes with a fault in it', () => {
+  const asked = play('corrupt', 'normal', 3, 600).filter((b, i, all) => b.section === 'ask' && all[i - 1]?.section !== 'ask').map((b) => b.notes.filter((n) => n.by === 'box').map((n) => n.pitch));
+  assert.ok(asked.length > 8);
+  const whole = asked.filter((box) => box.join() === TUNE.join()).length;
+  assert.ok(whole > 0 && whole < asked.length, `${whole} of ${asked.length} without a fault`);
+});
+
+test('no instrument is recorded for nothing', () => {
+  const heard = new Set((['corrupt', 'hunted'] as const).flatMap((name) => (['normal', 'christmas'] as const).flatMap((season) => play(name, season, 11, 1200).flatMap((b) => b.notes.map((n): Tuned | Drum => n.by)))));
+  for (const by of [...Object.keys(TUNED), ...Object.keys(DRUMS)] as (Tuned | Drum)[]) assert.ok(heard.has(by), `nobody plays the ${by}`);
+});
+
 test('it is Christmas from December until the Three Kings', () => {
-  assert.equal(songFor(new Date(2026, 10, 30)), 'normal');
-  assert.equal(songFor(new Date(2026, 11, 1)), 'christmas');
-  assert.equal(songFor(new Date(2027, 0, 6)), 'christmas');
-  assert.equal(songFor(new Date(2027, 0, 7)), 'normal');
+  assert.equal(seasonOf(new Date(2026, 10, 30)), 'normal');
+  assert.equal(seasonOf(new Date(2026, 11, 1)), 'christmas');
+  assert.equal(seasonOf(new Date(2027, 0, 6)), 'christmas');
+  assert.equal(seasonOf(new Date(2027, 0, 7)), 'normal');
 });
 
 test('the player leaves no gaps, starts nothing late and stops when told to', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
   const starts: number[] = [], levels: number[] = [];
+  let outs = 0;
   const param = () => ({ value: 0, setTargetAtTime: (v: number) => { levels.push(v); }, setValueAtTime() {}, linearRampToValueAtTime() {} });
-  const node = () => ({ gain: param(), pan: param(), playbackRate: param(), connect: (to: unknown) => to, disconnect() {}, stop() {}, start(at: number) { assert.ok(at >= ctx.currentTime, 'a note starts late'); starts.push(at); } });
+  const node = () => ({ gain: param(), pan: param(), playbackRate: param(), connect: (to: unknown) => to, disconnect() { outs++; }, stop() {}, start(at: number) { assert.ok(at >= ctx.currentTime, 'a note starts late'); starts.push(at); } });
   const ctx = { currentTime: 0, state: 'running', createGain: node, createStereoPanner: node, createBufferSource: node };
   let unlocked = false, ready = false;
   const bank = { ready: () => ready, get: () => ({}) } as unknown as Bank;
@@ -62,8 +71,13 @@ test('the player leaves no gaps, starts nothing late and stops when told to', (t
   assert.equal(starts.length, 0, 'it plays before the band is there');
   ready = true; wait(120);
   const sorted = [...starts].sort((a, b) => a - b);
-  assert.ok(sorted.at(-1)! > ctx.currentTime && sorted.every((at, i) => i === 0 || at - sorted[i - 1] < 1.2), 'there is a hole in the song');
-  music.play('match', 'normal'); assert.ok(levels.at(-1)! > 0 && levels.at(-1)! < 0.5);
+  assert.ok(sorted.at(-1)! > ctx.currentTime && sorted.every((at, i) => i === 0 || at - sorted[i - 1] < 1.6), 'the song is silent for longer than its spring takes to give out');
+  const menu = levels.at(-1)!;
+  outs = 0; levels.length = 0; music.play('match', 'normal'); wait(2);
+  // The new level, and then the song of the menu fading out.
+  assert.ok(levels[0] > 0 && levels[0] < menu / 2, 'the fight is not in front of the song');
+  assert.equal(levels[1], 0);
+  assert.equal(outs, 1, 'the song of the menu goes on in the match');
 
   music.setVolume(0); starts.length = 0; wait(20);
   assert.equal(starts.length, 0, 'it works while it is turned off');
