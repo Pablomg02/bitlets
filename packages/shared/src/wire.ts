@@ -56,7 +56,7 @@ const FX = {
   boom: ['x', 'y', 'r', 'c', 'wipe'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'left'], ghost: ['x', 'y', 'o'], freeze: ['x', 'y', 'o'], ray: ['x', 'y', 'x2', 'y2', 'r', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v', 'armor'], meteor: ['x', 'y', 'r'], frost: ['x', 'y', 'x2', 'y2', 'r', 'o'],
 } as const satisfies Record<FxEvent['k'], readonly string[]>;
 const FX_KINDS = Object.keys(FX) as FxEvent['k'][];
-/** Angles go in milliradians, `left` in hundredths of a second, seconds in hundredths and colours as numbers. An absent colour is -1. */
+/** Angles go in milliradians, seconds in hundredths and colours as numbers. An absent colour is -1. */
 const fxNumber = (column: string, v: unknown): number =>
   column === 'a' ? to(angleTo(0, v as number), 1000) : column === 'left' ? to(v as number, 100) : column === 'w' ? WEAPON_IDS.indexOf(v as never) : column === 'c' ? (v ? parseInt((v as string).slice(1), 16) : -1) : column === 'wipe' ? EXTRAS.wipe.indexOf(v as never) : Math.round((v as number | undefined) ?? 0);
 const fxValue = (column: string, n: number): unknown =>

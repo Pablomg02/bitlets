@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUGS, BUG_FLAG, FROZEN, Lens, MAX_HP, Sim, WEAPONS, WIELD, foundOf, girthOf, ringAt, type Bit, type Bug, type BugSpec, type NoticeCode, type TokenFlow } from '../src/index.ts';
+import { BUGS, BUG_FLAG, FROZEN, Lens, MAX_HP, Sim, SnapshotReader, SnapshotWriter, WEAPONS, WIELD, foundOf, girthOf, ringAt, type Bit, type Bug, type BugSpec, type NoticeCode, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
 const BIG = ['ransomware', 'overflow'] as const, WEAPON = { ransomware: 'freezer', overflow: 'laser' } as const, AT = { x: 7000, y: 6300 };
@@ -148,4 +148,9 @@ test('friends share what falls, and what happens to one of them does not happen 
     sim.take(friend, gun); assert.equal(foundOf(friend)!.id, WEAPON[type]); Object.assign(friend, { a: -Math.PI / 2, firing: true }); run(sim, 3, () => { Object.assign(me, { x: friend.x, y: friend.y - 200 }); }); assert.deepEqual([me.hp, me.frozen <= 0, me.frost <= 0], [MAX_HP, true, true]);
     Object.assign(other, { x: friend.x, y: friend.y - 200 }); me.x += 600; friend.weapon.loaded = 15; friend.reload = friend.fireWait = 0; run(sim, 0.5); assert.ok(other.hp < MAX_HP, 'it does shoot');
   }
+});
+
+test('how long the ground is red gets to whoever plays', () => {
+  const { sim, me } = meet('overflow', 400); for (const left of [0.28, 0.65, 0.9, 1.2]) sim.emit(me.x, me.y, { k: 'warn', x: 10, y: 20, r: 117, c: '#ff6a5a', left });
+  assert.deepEqual(new SnapshotReader().read(new SnapshotWriter().write(new Lens(sim).snapshot(me, me, 1, 0, new Set(), false))).fx.flatMap((e) => (e.k === 'warn' ? [e.left] : [])), [0.28, 0.65, 0.9, 1.2]);
 });
