@@ -18,14 +18,14 @@ export interface Facts {
   outside: boolean;
   /** Periods, such as "2 years" or "90 days". No days at all means that there is nothing to keep. */
   inactive: string; /** Whether accounts are kept for less than what every server says at first, so some people may have been told longer. */ shortened: boolean; telemetry: string; backups: string | null; logs: string | null; noBackups: boolean; noLogs: boolean;
-  minimumAge: number; signup: boolean; source: string; /** Whether the host says that the game is not the original. */ changed: boolean; safeTokens: string;
+  minimumAge: number; signup: boolean; /** Whether players can send suggestions. */ suggestions: boolean; source: string; /** Whether the host says that the game is not the original. */ changed: boolean; safeTokens: string;
 }
 export interface LegalTexts {
   other: string; skip: string; pages: string; revised: string; tabs: Record<LegalPage, string>;
   privacy(f: Facts): string; terms(f: Facts): string; notice(f: Facts): string;
 }
 /** Change it together with the texts: the pages show it. */
-export const REVISED = '2026-12-30';
+export const REVISED = '2026-12-31';
 const TEXTS: Record<LegalLanguage, LegalTexts> = { en, es };
 
 const EEA = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ');
@@ -43,7 +43,7 @@ export function factsOf(c: Config, l: LegalLanguage): Facts {
     server: escape(c.serverName), operator: said(c.operatorName), contact: c.operatorContact ? reach(c.operatorContact) : null, byEmail: /^[^\s@]+@[^\s@]+$/.test(c.operatorContact), details: said(c.operatorDetails), hosting: said(c.hostingProvider),
     country: c.serverCountry ? new Intl.DisplayNames(l, { type: 'region' }).of(c.serverCountry) ?? null : null,
     outside: !!c.serverCountry && !EEA.includes(c.serverCountry), inactive: days(c.inactiveDays), shortened: c.inactiveDays < MOST_DAYS, telemetry: days(c.telemetryDays), backups: period(c.backupDays), logs: period(c.logDays), noBackups: c.backupDays === 0, noLogs: c.logDays === 0,
-    minimumAge: c.minimumAge, signup: c.allowSignup, source: link(c.sourceUrl, escape(c.sourceUrl.replace(/^https?:\/\//, ''))), changed: c.sourceUrl !== REPOSITORY,
+    minimumAge: c.minimumAge, signup: c.allowSignup, suggestions: c.suggestions, source: link(c.sourceUrl, escape(c.sourceUrl.replace(/^https?:\/\//, ''))), changed: c.sourceUrl !== REPOSITORY,
     safeTokens: new Intl.NumberFormat(l, { useGrouping: 'always' } as Intl.NumberFormatOptions).format(IDLE.safe),
   };
 }

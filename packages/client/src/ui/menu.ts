@@ -10,26 +10,30 @@ import { Card } from './card.ts';
 import { choice, faceOf, h, legal, plate, tokens } from './dom.ts';
 import { abilityIcon, weaponIcon } from './icons.ts';
 import { Inventory, isProtected } from './inventory.ts';
+import { SuggestForm } from './suggest.ts';
 import { Wardrobe, type Player } from './wardrobe.ts';
 
-export type Sheet = 'bit' | 'inventory' | 'ranking' | 'options' | 'account';
+export type Sheet = 'bit' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
 export interface MenuActions { play(): void; createRoom(): void; changed(): void }
 export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** Tokens spent on idle compute since the last visit. */ idle: number; claim: { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean } | null }
 
-const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]')];
+const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, a[href]')];
 
 /** The main menu: what you need to start on the left, everything else in a sheet on the right. */
 export class Menu {
   readonly root: HTMLElement;
   sheet: Sheet | null = null;
   readonly session: Session = { profile: null, info: null, room: null, idle: 0, claim: null };
-  private settings: Settings; private act: MenuActions; private forms: AccountForms;
+  private settings: Settings; private act: MenuActions; private forms: AccountForms; private ideas: SuggestForm;
+  /** Whether they went to sign in from the form for suggestions, and whether they came for it. */
+  private returning = false; private wanted = false;
   private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' });
   private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private error = ''; private busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
     this.settings = settings; this.act = act;
-    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); this.render(); });
+    this.forms = new AccountForms(this.session, settings, () => { if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); if (this.returning && this.session.profile && this.forms.view === 'home' && !this.forms.kept) this.askForIdeas(); else this.render(); });
+    this.ideas = new SuggestForm(this.session, { enter: (view) => { this.open('account'); this.forms.go(view); this.returning = true; }, signedOut: () => { this.signedOut(); this.changed(); }, redraw: () => this.render() });
     this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
     this.wardrobe = new Wardrobe(studio, (look) => this.wear(look), redraw);
     this.bag = new Inventory(studio, this.card, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
@@ -39,6 +43,7 @@ export class Menu {
   async load() {
     const before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
     if (info.ok) this.session.info = info.value; else this.error = t().error.offline;
+    if (this.wanted && info.ok) { this.wanted = false; if (info.value.suggestions && !this.sheet) this.askForIdeas(); }
     // Signing in or out while this was on its way is newer than what it says.
     if (this.session.profile !== before) { this.render(); return; }
     if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
@@ -50,7 +55,9 @@ export class Menu {
   show(error = '') { this.error = error; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); this.session.idle = 0; }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { this.sheet = this.sheet === s ? null : s; this.forms.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); }
+  open(s: Sheet | null) { this.sheet = this.sheet === s ? null : s; this.returning = false; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); }
+  /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
+  askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul. */
   keep(token: string, amount: number, things: boolean) { this.session.claim = { token, tokens: amount, things }; this.sheet = null; this.open('account'); this.forms.go('signUp'); }
 
@@ -146,6 +153,7 @@ export class Menu {
       this.session.idle > 0 ? h('p', { class: 'note' }, fill(x.idle, { n: number(this.session.idle), safe: number(IDLE.safe) })) : null,
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => this.act.play() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : x.play),
+      info?.suggestions ? h('button', { type: 'button', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       this.error ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
       h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, this.entryOptions(), this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)),
       h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
@@ -185,6 +193,7 @@ export class Menu {
       h('p', { class: 'note links' }, legal('privacy', x.privacy), legal('terms', x.terms), legal('notice', x.legalNotice), this.session.info ? h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source) : null)];
   }
   private account(): HTMLElement[] { return this.forms.render(); }
+  private suggest(): HTMLElement[] { return this.ideas.render(); }
 
   /** Called every frame while the menu is visible. */
   animate(time: number) { this.wardrobe.animate(time); this.card.animate(time); }

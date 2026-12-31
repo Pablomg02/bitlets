@@ -66,6 +66,7 @@ not what is in them.
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
+| Suggestions | A year, read or not, or with the account that sent them |
 | Match counters | `TELEMETRY_DAYS` |
 | Backups, and what was here before restoring one | `BACKUP_DAYS` |
 | Numbers of deleted accounts, without anything else | No backup has the account |
@@ -251,6 +252,21 @@ Checking a password takes about a tenth of a second, and anything can happen mea
 afterwards, in the same transaction that writes. In `Accounts`, everything sensitive goes through `proven`, which also uses up the code
 last: a refused request never costs one.
 
+## Suggestions
+
+With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and `POST /api/suggestions` keeps what it sends.
+
+- A suggestion goes with the account only when the form has said so. If the session has ended meanwhile it is refused, and never kept without the
+  name that the player was counting on.
+- It has from 20 to 1,000 characters. `packages/shared/src/suggestion.ts` cleans the text and decides, both in the form and in the server.
+- Text that is clearly not a sentence is refused, without a dictionary, because that would stop other languages, slang and typos. On 17,481 phrases in
+  about 200 languages, taken from the menus and descriptions of desktop programs, it was wrong with 14. It stops keys pressed at random
+  about two times in three, and says nothing about whether an idea is any good.
+- One address sends 5 in an hour. There is no limit for a day, because addresses are forgotten after an hour. One account sends 20 in a day. Those
+  refused do not count, and the same text twice is kept once.
+- 20,000 fit in the server. Then the form says so, and the log too.
+- `src/suggestions/main.ts` [reads them](self-hosting.md#read-what-players-suggest) from the computer of the server. Nothing in the network does.
+
 ## Client
 
 | Path | Contents |
@@ -323,6 +339,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `MAX_ROOMS` | `8` | Rooms open at once. A quarter of them, at least one, is kept for public matches |
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |
 | `ALLOW_SIGNUP` | `true` | Whether new accounts can be created |
+| `SUGGESTIONS` | `false` | Whether the menu has a form where players [suggest improvements](#suggestions). Off by default, because ideas about the game are of little use to someone who only hosts it |
 | `TRUST_PROXY` | `false` | Read the client address, host and protocol from the `X-Forwarded-*` headers. Turn it on behind a proxy, and only then |
 | `MAX_PER_ADDRESS` | `12` | Connections allowed from one address |
 | `SIGNUPS_PER_HOUR` | `5` | New accounts allowed from one address |
@@ -338,6 +355,6 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 | `GUIDE_URL` | none | Website with the guide of the game, such as `https://bitlets.io`. The menu links to `/guide/` there, or to `/es/guide/` in Spanish |
 
-From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say. [Privacy](privacy.md) explains each one.
+From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say, and so is `SUGGESTIONS`. [Privacy](privacy.md) explains each one.
 
 `GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.

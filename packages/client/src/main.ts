@@ -50,6 +50,8 @@ function start() {
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
+  // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
+  if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
 
   async function play(code: string | null) {
     menu.working(true); dialog.close(); room = code;

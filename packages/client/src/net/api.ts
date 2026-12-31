@@ -1,7 +1,7 @@
 import type { Language } from '../i18n/index.ts';
 import type { AbilityId, BotChoice, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 /** The guide of the game in a language. The website has English at its root and the others in folders. */
@@ -37,7 +37,8 @@ export interface Profile {
 export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; /** Whether it stays open after closing the browser. */ kept: boolean; current: boolean }
 export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
-  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed';
+  | 'need_code' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed'
+  | 'too_short' | 'too_long' | 'nonsense' | 'sent_many' | 'suggestions_full' | 'suggestions_closed';
 /** `until` comes with `slow_down` when the pause is on the codes from the app. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError; until?: number };
 
@@ -89,5 +90,7 @@ export const api = {
   closeSession: (id: OpenSession['id']) => call<object>('DELETE', `/api/me/sessions/${encodeURIComponent(id)}`, {}),
   closeOthers: () => call<object>('DELETE', '/api/me/sessions', {}),
   exportData: () => call<unknown>('GET', '/api/me/export'),
+  /** `named` is whether it goes with the account. If the session has ended, then it is not sent. */
+  suggest: (text: string, named: boolean) => call<object>('POST', '/api/suggestions', { text, named }),
   createRoom: (bots: BotChoice) => call<{ code: string }>('POST', '/api/rooms', { bots }),
 };

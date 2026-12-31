@@ -88,6 +88,13 @@ const MIGRATIONS = [
      account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, ends INTEGER NOT NULL, value INTEGER NOT NULL, won TEXT, PRIMARY KEY (account, id)
    ) STRICT, WITHOUT ROWID;
    CREATE INDEX challenges_by_end ON challenges (ends);`,
+  // What players suggest. `mark` is what whoever reads them thinks (see suggestions.ts). The last index finds a text that is already there.
+  `CREATE TABLE suggestions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER REFERENCES accounts ON DELETE CASCADE, at INTEGER NOT NULL, text TEXT NOT NULL, mark TEXT
+   ) STRICT;
+   CREATE INDEX suggestions_by_account ON suggestions (account, at);
+   CREATE INDEX suggestions_by_age ON suggestions (at);
+   CREATE INDEX suggestions_by_text ON suggestions (substr(text, 1, 40));`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

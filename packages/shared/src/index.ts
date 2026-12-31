@@ -10,3 +10,4 @@ export * from './world.ts';
 export * from './sim/index.ts';
 export * from './view.ts';
 export * from './wire.ts';
+export * from './suggestion.ts';

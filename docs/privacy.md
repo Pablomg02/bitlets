@@ -72,12 +72,13 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, `until` it is free, and whether it was the host who changed it (`by_host`) | 30 days. One that the host took away, 30 days after its owner has read about it, because until then it is the only name they know. Four years at most, or with the account |
 | `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the weapon and the ability it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `suggestions` | Only with `SUGGESTIONS=true`: the `text` of each one, `at` when, its number (`id`) and the `mark` of whoever read it (useful or discarded). It has an `account` only if they sent it signed in. Without one nobody can tell whose it is, not even them. Never an address | A year, or with the account |
 | `host_actions` | Nothing about anyone: `what` the host has done with [the tool](#the-tool) and when (`at`), in one numbered row (`id`) for each thing | The server writes it in its log, within a second or when it starts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
 | `deleted_accounts` | The number (`id`) of each account that somebody asked to delete, and the `day`, counted from 1970. Nothing else. Without it, restoring a backup would bring the account back | No backup has the account: `BACKUP_DAYS` after the deletion, and a day or two more. While new backups fail the old ones stay, and so does this. Two years if `BACKUP_DAYS` is empty, a day at most if it is `0` |
 | `retention_job` | Nothing about anyone: when the daily job last ran (`at`), until when it leaves accounts alone (`wait`) and when the last good backup was made (`copied`), in one row (`id`) | For ever |
 
-Every table but `accounts`, `claims` and the last four points to its `account` and goes with it. What has expired stops counting at once, and its row
+Every table but `accounts`, `claims` and the last four points to its `account` and goes with it, except suggestions sent without one. What has expired stops counting at once, and its row
 goes within a day. SQLite also counts how many accounts and stored things there have ever been, in
 `sqlite_sequence`.
 
@@ -108,7 +109,7 @@ Gone when the server stops, and never written to the disk by the game.
 
 | What | Until |
 |---|---|
-| Addresses, to limit tries, sign-ups, private rooms and connections. An IPv6 address loses its second half | The connection or the private room closes, or an hour after the last try |
+| Addresses, to limit tries, sign-ups, private rooms, suggestions and connections. An IPv6 address loses its second half | The connection or the private room closes, or an hour after the last try |
 | The match: name, look, position, what each player presses | It ends for that player, or 20 seconds after the connection drops |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
 | The same for guests: a mark on their bit | They leave. What stays is one more in the count |
@@ -169,6 +170,7 @@ authority, or a player.
 | Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
 | Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names, and until midnight, in memory, the number of each account that has played | The provider | `TELEMETRY_DAYS` |
+| Suggestions, if you take them | Improve the game | Legitimate interest, 6.1.f | Whoever sends one: text, date and, if signed in, the account | The provider, and those who make the game, without names, if you pass an idea on | A year, or with the account |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts, and the numbers of the deleted ones | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |
 | Other messages | Look at a name, a mistake or a fault that somebody reports. No law makes you answer these | Legitimate interest, 6.1.f | Whoever writes: address and message | Your email provider | When it is settled, three years at most |
