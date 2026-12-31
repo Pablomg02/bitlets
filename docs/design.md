@@ -279,24 +279,24 @@ Before, only 19 out of 100 lives of a bot used one, and those of the easy ones n
 
 | | Before | After |
 |---|---|---|
-| Lives that use at least one | 19% | 70% |
-| The same, of those that last over a minute | 29% | 85% |
-| Times deleted per 10 min | 4.2 | 4.5 |
-| Times deleted per 10 min: easy, normal and hard | 4.6, 4.5 and 2.7 | 5.0, 4.9 and 2.8 |
+| Lives that use at least one | 19% | 71% |
+| The same, of those that last over a minute | 29% | 86% |
+| Times deleted per 10 min | 3.8 | 4.3 |
+| Times deleted per 10 min: easy, normal and hard | 4.0, 4.1 and 2.9 | 4.6, 4.5 and 3.2 |
 
-Nobody becomes harder to delete, so the island is about as violent as before. None is a must either. With 8 of 40 normal bots starting every life with one of a kind, over 12
+Nobody becomes harder to delete: with more to fight with, bits delete each other a little more often. None is a must either. With 8 of 40 normal bots starting every life with one of a kind, over 12
 rooms of 15 minutes, to within half a deletion:
 
 | Starts with | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
-| Nothing | 4.3 | 4.6 |
-| Patch | 5.0 | 4.2 |
-| Overclock | 4.6 | 4.3 |
-| Encryption | 4.5 | 3.5 |
-| Reboot | 4.3 | 4.7 |
-| Bullet box | 3.7 | 4.6 |
-| Frost grenade | 4.4 | 4.5 |
-| Smoke | 4.2 | 4.0 |
+| Nothing | 4.2 | 4.7 |
+| Patch | 5.2 | 4.6 |
+| Overclock | 5.1 | 4.3 |
+| Encryption | 4.8 | 3.6 |
+| Reboot | 3.8 | 4.6 |
+| Bullet box | 3.9 | 4.4 |
+| Frost grenade | 4.2 | 4.5 |
+| Smoke | 3.9 | 4.0 |
 
 People will get more out of the grenade and the smoke than bots do, so watch them with real players.
 

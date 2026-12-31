@@ -42,12 +42,12 @@ ${p.tour('hud-en', 'Game screen during a match', [
   { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below are the bits carrying the most tokens right now.` },
   { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
   { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
-  { x: 28.5, y: 91, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
-  { x: 42, y: 88, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
-  { x: 50.5, y: 88, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
-  { x: 60, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
-  { x: 73, y: 88, title: 'Consumables', text: `Up to ${p.MAX_PATCHES}. Each one says what it does. Use them with the number keys or by pressing on them.` },
-  { x: 86, y: 86, title: 'Upload and menu', text: 'Uploading saves what you carry. Leaving through the menu loses it.' },
+  { x: 14.5, y: 91.5, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
+  { x: 33.7, y: 88.5, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
+  { x: 42, y: 88.5, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
+  { x: 52, y: 88.5, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
+  { x: 72, y: 88.5, title: 'Consumables', text: `Up to ${p.MAX_PATCHES}. Each one says what it does. Use them with the number keys or by pressing on them.` },
+  { x: 95, y: 86, title: 'Upload and menu', text: 'Uploading saves what you carry. Leaving through the menu loses it.' },
 ])}
 <h2>The keys</h2>
 ${p.keys()}

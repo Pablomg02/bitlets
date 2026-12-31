@@ -42,12 +42,12 @@ ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo salen los bits que más tokens llevan ahora mismo.` },
   { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. Encima ves su vida y, si llevas armadura, otra barra azul. La corona la lleva quien va primero.' },
   { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida, su armadura en azul y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
-  { x: 28.5, y: 91, title: 'Vida y armadura', text: `La barra azul es la armadura y se gasta antes. Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
-  { x: 42, y: 88, title: 'Balas', text: 'Las del cargador y las que te quedan. Se ponen en rojo cuando van a acabarse.' },
-  { x: 50.5, y: 88, title: 'La otra arma', text: 'La que llevas a la espalda. Cambias de una a otra con la X.' },
-  { x: 60, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
-  { x: 73, y: 88, title: 'Consumibles', text: `Hasta ${p.MAX_PATCHES}. Cada uno dice qué hace. Se usan con los números o pulsando en ellos.` },
-  { x: 86, y: 86, title: 'Subir a la nube y menú', text: 'Subir guarda lo que llevas. Salir por el menú lo pierde.' },
+  { x: 14.5, y: 91.5, title: 'Vida y armadura', text: `La barra azul es la armadura y se gasta antes. Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
+  { x: 33.7, y: 88.5, title: 'Balas', text: 'Las del cargador y las que te quedan. Se ponen en rojo cuando van a acabarse.' },
+  { x: 42, y: 88.5, title: 'La otra arma', text: 'La que llevas a la espalda. Cambias de una a otra con la X.' },
+  { x: 52, y: 88.5, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
+  { x: 72, y: 88.5, title: 'Consumibles', text: `Hasta ${p.MAX_PATCHES}. Cada uno dice qué hace. Se usan con los números o pulsando en ellos.` },
+  { x: 95, y: 86, title: 'Subir a la nube y menú', text: 'Subir guarda lo que llevas. Salir por el menú lo pierde.' },
 ])}
 <h2>Las teclas</h2>
 ${p.keys()}
