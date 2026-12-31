@@ -14,7 +14,7 @@ export const en: GuideTexts = {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
 <p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
-<p>What you get out is yours. With an account, it builds the house of the AI you play for, which starts with one old computer.</p>
+<p>What you get out is yours. With an account, it builds ${to('plot', 'the house')} of the AI you play for, which starts with one old computer.</p>
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up. The first bug you delete also drops a ${p.t.patch.patch.toLowerCase()}, and after ${p.n(p.FIRST_WEAPON.bugs)} you get a weapon for that match.` },
@@ -73,7 +73,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
       body: (p, to) => `
 <h2>The difference</h2>
 ${p.table(['', 'Guest', 'Account'], [
-  ['Play', 'Yes', 'Yes'], ['Keep the tokens you upload', 'No', 'Yes'], ['Start a match with tokens', 'No', `Up to ${p.n(p.ENTRY.at(-1)!)}`], ['Keep the weapons, armour and the rest that you get out', 'No', 'Yes'], ['Build your house', 'No', 'Yes'], ['Buy looks', 'No', 'Yes'], ['Win challenges', 'No', 'Yes'], ['Collection and statistics', 'No', 'Yes'], ['Appear in the server ranking', 'No', 'Yes'],
+  ['Play', 'Yes', 'Yes'], ['Keep the tokens you upload', 'No', 'Yes'], ['Start a match with tokens', 'No', `Up to ${p.n(p.ENTRY.at(-1)!)}`], ['Keep the weapons, armour and the rest that you get out', 'No', 'Yes'], [to('plot', 'Build your house'), 'No', 'Yes'], ['Buy looks', 'No', 'Yes'], ['Win challenges', 'No', 'Yes'], ['Collection and statistics', 'No', 'Yes'], ['Appear in the server ranking', 'No', 'Yes'],
 ])}
 <p>Did you have a great match as a guest? When you upload, the game offers to create an account and keep what you were carrying. You have ${p.CLAIM_MINUTES} minutes.</p>
 <h2>Creating an account</h2>
@@ -183,7 +183,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
 <p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one. So do the bullets, the consumables and the armour that you bring from the inventory.</p>
 <h2>What to save for</h2>
-<p>Above all, your house. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
+<p>Above all, ${to('plot', 'your house')}. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
 <p>They also make a few tokens every day. A server without energy goes off, but it does not break. And if you are away for a while, the house stays as you left it.</p>
 <p>Later on there will be cities, where your house stands next to everybody else's, and weekly leagues, where capacity is what scores.</p>
 <h2>The shop</h2>
@@ -191,7 +191,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
 <p>The ranking counts what you spend here, so buying something never costs you a place. And being away costs nothing: your tokens will be there when you come back.</p>
 <h2>They are not money</h2>
-<p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')}, on looks or on your house.</p>`,
+<p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')}, on looks or on ${to('plot', 'your house')}.</p>`,
     },
     machines: {
       title: 'Machines and shop', lead: 'Where to spend your tokens. A machine has everything; the portable shop has the basics, for more.', alt: 'Two bits in front of two machines, at sunset',
@@ -234,7 +234,7 @@ ${p.uploads()}
 <p>It is cancelled if you move, use ${p.t.ability.dash} or ${p.t.ability.blink}, or take damage, and you have to start again. You can turn around and shoot while you upload.</p>
 <h2>What you take with you</h2>
 <ul class="plain">
-<li><strong>All the tokens</strong> you carry. They are what ${to('tokens', 'your house and your looks')} are paid with.</li>
+<li><strong>All the tokens</strong> you carry. They are what ${to('plot', 'your house')} and ${to('tokens', 'your looks')} are paid with.</li>
 <li><strong>The weapon you have found,</strong> in your hands or on your back. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}. The one that bugs lend you stays on the island.</li>
 <li><strong>The ability you have found,</strong> in the same way.</li>
 <li><strong>Your bullets, consumables and armour,</strong> which also go to ${to('collection', 'your inventory')}. The bullets that everybody starts with do not count.</li>
@@ -492,6 +492,37 @@ ${p.figure('shapes', 'Eight of the bodies, each with a different accessory')}
 <p>You can choose a body, a colour, eyes and an accessory, and change them whenever you like. Some are there from the start, others come with a challenge and the rest are in the ${to('tokens', 'shop')}. The real size is the same for all of them, so no body is harder to hit.</p>
 <h2>No loot boxes</h2>
 <p>Bitlets has no loot boxes, no roulettes and nothing you can buy with real money. Skins are found by playing, looks are bought with the tokens you save, and neither gives you an advantage.</p>`,
+    },
+    plot: {
+      title: 'Your plot', lead: 'A piece of land that is only yours, to turn a small house with an old computer into a data centre.', alt: 'A house of two floors with servers, next to windmills, solar panels and a garden',
+      body: (p, to) => `
+<p>With an account you have a plot of ${p.plot.size} by ${p.plot.size} squares, and it is what you see behind the menu. ${p.t.plot.title} in the menu takes you there. Everything in it is bought with the tokens that you have ${to('upload', 'uploaded')}.</p>
+<h2>Servers and energy</h2>
+<p>Servers go inside the house and give you capacity. Each one needs energy, and some comes from the street for free: ${p.plot.grid}. For the rest you need stations, which go outside.</p>
+${p.machines(['Server', 'Price', 'Capacity', 'Energy it uses'], 'compute')}
+${p.machines(['Station', 'Price', 'Energy it gives', 'Squares'], 'give')}
+<p>The dearer a server is, the more it does with each bit of energy and of room. If there is not enough energy for all, the counter turns red and says how much is short. What there is goes where it gives the most capacity, so another server never leaves you with less. A new rack may turn off the old computer until you put a solar panel. The ones without energy go dark, with a bolt crossed out in front, and come back as soon as there is enough. Nothing ever breaks.</p>
+<p>Your servers also make a few tokens while you are away: ${p.plot.tip(10)} a day with a capacity of ${p.n(10)}, and ${p.plot.tip(1000)} with ${p.n(1000)}. They wait in the jar of the house, up to ${p.plot.hours} hours of them: press on it to collect them.</p>
+<p>Windmills like room. Each one gives one more for each side with nothing tall right next to it, up to ${p.plot.wind}. Paths, flowers, ponds, benches and rocks are low, so the wind goes over them.</p>
+<h2>A bigger house</h2>
+${p.houses(['House', 'Price', 'Floors', 'Servers that fit'])}
+${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on top, with a reactor and a garden', 'The biggest one, with a megaserver next to it.')}
+<p>The ground that the next house will take is marked while you build. Small things move out of its way by themselves, and the game shows you what else has to move. Your saved tokens fill the tanks on the ground floor, and the weapons of your inventory hang on the wall, or in the loft once you have one.</p>
+<h2>Colours</h2>
+<p>In <strong>${p.t.plot.paint}</strong> you choose the roof and the walls, and you see them on your house before you pay. Three of each are free. The rest cost up to ${p.plot.paint}, once, and then you can change back and forth.</p>
+<h2>Building</h2>
+<ul>
+<li>Press <strong>${p.t.plot.build}</strong>, choose something and then its place. The ground shows where it fits: a white edge if it does, stripes if it does not. Places inside light up.</li>
+<li>Before you pay, you see what happens to your capacity and your energy.</li>
+<li>To change a server for a better one, put it on top. The price already counts what you get for the old one.</li>
+<li>If something fits nowhere, the game shows you the best place for it and what is in the way.</li>
+<li>Drag things to move them. With a finger, keep it on them for a moment first. Drag with a path in your hand to paint it.</li>
+<li>Is something still too dear? Set it as your goal, and you will see how much is missing in the menu and after each match.</li>
+<li>Press on something to move it, which is free, or to sell it for ${p.plot.sale} of what you paid. During the first ${p.plot.undo} minutes you get all of it back, and <strong>${p.t.plot.undo}</strong> does it with one press. The computer from the first day was a present, so it gives nothing.</li>
+<li>One finger moves the picture and two bring it closer. Your bit goes where you press on the ground, or with the arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. With the keyboard you also have <kbd>Enter</kbd> to choose and to put, <kbd>R</kbd> to turn, <kbd>+</kbd> and <kbd>-</kbd> to zoom, and <kbd>Esc</kbd> to go back.</li>
+</ul>
+<h2>Without an account</h2>
+<p>You can try it with ${p.plot.trial} that are not real. Nothing of it is kept.</p>`,
     },
   },
 };

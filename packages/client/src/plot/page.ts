@@ -1,0 +1,368 @@
+/** One's own plot, to build on it: what the fingers, the mouse and the keys do, and everything that is not the picture. */
+import { DEAR, DOORWAY, HOUSES, METRE, PAINTS, PLOT, airOf, areaOf, energyOf, fits, giveBack, houseArea, isFresh, isLand, leftOf, overlap, paintCost, thingOf, tipOf, type Balance, type PlotAction, type PlotPart, type PlotRefusal, type RoofColor, type Spot, type Thing, type ThingId, type Turn, type WallColor } from '@bitlets/shared';
+import type { Audio } from '../audio/index.ts';
+import { fill, list, number, soon, t } from '../i18n/index.ts';
+import type { ApiError } from '../net/api.ts';
+import { coin, faceOf, h, plate, tabs, tokens } from '../ui/dom.ts';
+import { bolt, chipIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon } from '../ui/icons.ts';
+import { PITCH, arrival, cornersOf, facing, fit, groundAt, panned, zoomed, type Eye, type Frame } from './camera.ts';
+import type { Moment } from './clock.ts';
+import { goalOf, stationFor, type Goal, type Plan } from './goals.ts';
+import { HALF, rooms, slotAt, topOf } from './layout.ts';
+import { SHELVES, along, around, attempt, balance, becalmed, clearing, deal, growing, instead, isServer, lacks, propose, slots, squeeze, suggest, windsOf, type Deal, type Done, type Goes, type Shelf } from './place.ts';
+import { ROOFS, WALLS } from './paint.ts';
+import './plot.css';
+import type { PlotStore } from './store.ts';
+import type { PlotWorld } from './world.ts';
+
+type Tray = Shelf | 'house' | 'paint';
+type Shade = ({ part: 'roof'; color: RoofColor } | { part: 'walls'; color: WallColor }) & { /** Whether it has asked, because it costs a lot. */ sure?: boolean };
+/** Something that has just been bought: all of it at once, such as a path. */
+interface Bought { ids: number[] }
+/** With this many left or fewer, it says so. */
+const FEW = 15;
+/** Something in the hand, on its way to a place. */
+interface Held { what: Goes; kind: ThingId; spot: Spot; done: Done | PlotRefusal; /** The place where the last one of the same was put, to go on in a line. */ last: Spot | null; /** Whether it has said how much it costs and waits for an answer. */ sure: boolean; /** A finger or the mouse is carrying something that was already there, and lets it go when it stops. */ carried?: boolean }
+/** Something that fits nowhere yet, the place that it would take and what is there. */
+interface Making { kind: ThingId; spot: Spot; things: Thing[] }
+interface Pressed { x: number; y: number; moved: boolean; /** How far it is from the middle of what it moves. */ grab: { x: number; y: number } | null; /** What it would carry. */ thing: Thing | null; painting: boolean; hold: ReturnType<typeof setTimeout> | undefined }
+export interface PageActions {
+  leave(): void; signUp(): void; /** To the island. */ play(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void;
+  /** Takes pictures of what can be bought. */ photograph(wanted: { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]): void;
+}
+
+/** Dots that a finger or the mouse can move and still be a tap, and how close a place inside has to be. */
+const STILL = 7, REACH = 90;
+/** The least that a cell may measure while one builds, in dots: with a finger and with the mouse. */
+const CELL = 30, FINE = 20;
+/** Milliseconds in which the second click of a double click is not an answer. */
+const PAUSE = 400;
+/** Milliseconds that a finger stays on something to lift it. */
+const LIFT = 380;
+/** What goes without a question when one removes several things, and what can be painted. */
+const CHEAP = 200, painted = (kind: ThingId) => !!thingOf(kind).flat || kind === 'hedge';
+const WAYS: Partial<Record<string, readonly [number, number]>> = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+
+export class PlotPage {
+  readonly root: HTMLElement;
+  private world: PlotWorld; private store: PlotStore; private audio: Audio; private act: PageActions; private trial: boolean;
+  private tray: Tray | null = null; private held: Held | null = null; private chosen: number | null = null; private shade: Shade | null = null; private bought: Bought[] = []; private stroke: number[] = []; private fresh = ''; private making: Making | null = null; /** Removing one thing after another, and what they have given. */ private sweep: { got: number } | null = null; private selling = 0; private asked = 0; private note: 'capacity' | 'energy' | 'tokens' | null = null; private told = false;
+  private surface = h('div', { class: 'land', tabIndex: 0, role: 'application' }); private figures = h('div', { class: 'figures' }); private aim = h('div', { class: 'advice' }); private bottom = h('div', { class: 'foot' }); private collect = h('button', { type: 'button', class: 'collect', hidden: true }); private side = h('div', { class: 'corner' }); private undoer = h('button', { type: 'button', class: 'undo', hidden: true }); private toast = h('p', { class: 'word', role: 'status' }); private air = h('div', { class: 'air', 'aria-hidden': 'true' }); private spoken = h('p', { class: 'spoken', role: 'status' });
+  private pointers = new Map<number, { x: number; y: number }>(); private pressed: Pressed | null = null; private pushed = new Set<string>(); private fingers = matchMedia('(pointer: coarse)').matches;
+  private saying = 0; private shown = { tokens: 0, capacity: 0 }; private flying = 0; private pictures = new Map<string, HTMLCanvasElement>(); private missing: { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[] = []; private watch: ResizeObserver;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  constructor(o: { world: PlotWorld; store: PlotStore; audio: Audio; act: PageActions; trial: boolean }) {
+    this.world = o.world; this.store = o.store; this.audio = o.audio; this.act = o.act; this.trial = o.trial; this.world.calm = this.calm.matches; this.world.onTold = (what) => this.heard(what);
+    this.root = h('div', { class: 'plot' }, this.surface, this.air, h('div', { class: 'high' }, this.figures, this.aim, this.undoer), h('button', { type: 'button', class: 'out', onclick: () => this.goodbye(), 'aria-label': t().plot.leave }, '✕'), this.collect, this.toast, this.side, this.bottom, this.spoken);
+    this.surface.setAttribute('aria-label', t().plot.here); this.collect.onclick = () => this.gather(); this.undoer.onclick = () => this.undo(); this.shown = { tokens: this.store.tokens, capacity: balance(this.plot).compute };
+    this.listen(); this.watch = new ResizeObserver(() => this.measure(true)); this.render();
+  }
+  private get plot() { return this.store.plot!; }
+  /** Once it is on the page. */
+  begin() { this.watch.observe(this.root); this.measure(true); this.world.look(arrival(this.plot.house, this.world.room)); this.surface.focus({ preventScroll: true }); }
+  end() { this.world.wear(null); this.watch.disconnect(); clearTimeout(this.pressed?.hold); removeEventListener('keydown', this.keys); removeEventListener('keyup', this.keys); removeEventListener('blur', this.still); this.still(); this.world.ghost(null); this.world.point({}); this.root.remove(); }
+
+  /* ---------- What has changed ---------- */
+  /** The store has something new, or has gone back to what is true. */
+  changed(error: ApiError | null) {
+    this.world.update(this.plot); if (error === 'new_price') { this.audio.ui('denied'); this.selling = 0; this.say(t().plot.priceNow, 5); if (this.held) this.hold(this.held.spot); this.render(); return; } if (error) { this.audio.ui('denied'); this.drop(); this.chosen = null; this.making = null; this.say(error === 'slow_down' ? t().plot.tooFast : t().error[error] ?? t().error.offline, 5); }
+    if (this.chosen !== null && !this.plot.things.some((o) => o.id === this.chosen)) this.chosen = null; if (this.held) this.hold(this.held.spot); else this.render();
+  }
+  private say(text: string, seconds = 3) { this.toast.textContent = text; this.saying = seconds; }
+  private heard(what: 'land' | 'floor' | 'grown') { if (what === 'land') this.audio.play({ k: 'lid', x: 0, y: 0 }, 160, 0); else if (what === 'floor') this.audio.play({ k: 'boom', x: 0, y: 0, r: 20 }, 120, 0); else { this.audio.ui('upload'); if (!this.tray && !this.held) this.homeward(); this.say(fill(t().plot.grown, { n: this.places(this.plot.house) }), 4); } }
+  private places = (level: number) => HOUSES[level]!.slots.reduce((a, b) => a + b, 0);
+
+  /* ---------- The camera ---------- */
+  /** The part of the window that nothing covers. */
+  private measure(now = false) {
+    const w = this.root.clientWidth, height = this.root.clientHeight; if (!w || !height) return; const top = this.root.getBoundingClientRect(), low = (this.bottom.firstElementChild as HTMLElement | null)?.getBoundingClientRect(), high = (w < 640 && w < height && !this.held && !this.tray ? this.aim : this.figures).getBoundingClientRect(), side = !!low && low.height > height * 0.6; this.root.style.setProperty('--low', `${side || !low ? 0 : height - (low.top - top.top)}px`);
+    const y = Math.min(height * 0.42, high.bottom - top.top + 6), f: Frame = { width: w, height, x: 0, y, w: side ? low.left - top.left : w, h: Math.max(90, (side || !low ? height : low.top - top.top) - y - 4) }; this.world.room = f; if (now) this.world.frame = f;
+  }
+  private homeward() { this.root.classList.remove('moved'); this.world.aside(false); this.world.look(arrival(this.plot.house, this.world.room)); }
+  /** Looks at where things of a kind go. */
+  private focus(kind: ThingId | 'house', spot: Spot | null) {
+    const f = this.world.room, inside = kind !== 'house' && !!thingOf(kind).inside; this.world.aside(inside || kind === 'house'); if (kind === 'house') { const r = rooms(Math.min(HOUSES.length - 1, this.plot.house + 1)); this.world.look(growing(this.plot).way.length ? fit(cornersOf(r.x - r.w / 2 - 60, r.x + r.w / 2 + 60, 20, r.z - r.d / 2 - 40, r.front + 60), PITCH.ground, f) : fit(cornersOf(r.x - r.w / 2 - 50, r.x + r.w / 2 + 50, topOf(this.world.growing ? this.plot.house : Math.min(HOUSES.length - 1, this.plot.house + 1)) + 50, r.z, r.front + 70), PITCH.home, f)); return; }
+    if (inside) { const r = rooms(this.plot.house), all = fit(cornersOf(r.x - r.w / 2 - 14, r.x + r.w / 2 + 14, topOf(this.plot.house) - 10, r.front - 60, r.front), PITCH.inside, f), near = (f.height / 0.517) * (40 / 44), at = spot && slotAt(this.plot.house, spot.floor!, spot.x); this.world.look(all.far > near + 300 && at ? { ...facing([r.x, at.y + 30, at.z], PITCH.inside, near), u: r.x } : all); return; }
+    const all = fit(cornersOf(-HALF - 10, HALF + 10, 0, -HALF, HALF + 10), PITCH.ground, f), most = (METRE * f.height) / (0.517 * (this.fingers ? CELL : FINE)), x = spot ? (spot.x + thingOf(kind).w / 2) * METRE - HALF : 0, z = spot ? (spot.y + thingOf(kind).d / 2) * METRE - HALF : 0; this.world.look(all.far <= most ? all : facing([x, 0, z], PITCH.ground, most));
+  }
+
+  /* ---------- Choosing and putting ---------- */
+  private open(tray: Tray | null) { this.leaving = false; this.drop(false); this.chosen = null; this.making = null; this.sweep = null; this.selling = 0; this.note = null; this.tray = tray; this.try(null); this.render(); this.measure(); if (tray === 'paint') this.world.aside(true); if (tray === 'paint') this.world.look(arrival(this.plot.house, this.world.room)); else if (tray === 'house') this.focus('house', null); else if (tray) this.focus(tray === 'servers' ? 'rack' : 'path', null); else this.homeward(); }
+  /** Takes something in the hand: a new one, or one that is there. */
+  private take(what: Goes, spot: Spot | null = null) {
+    const thing = 'id' in what ? this.plot.things.find((o) => o.id === what.id) : null, kind = 'kind' in what ? what.kind : thing!.kind, at = spot ?? (thing ? { floor: thing.floor, x: thing.x, y: thing.y, turn: thing.turn } : propose(this.plot, kind));
+    if (!at) { if (!thingOf(kind).inside && leftOf(this.plot, kind)) { this.makeRoom(kind); return; } this.audio.ui('denied'); this.say(thingOf(kind).inside ? t().plot.noSlot : t().plot.full, 4); return; } if ('kind' in what) this.making = null; this.sweep = null; this.chosen = null; this.note = null; this.held = { what, kind, spot: at, done: 'bad_spot', last: null, sure: false }; this.hold(at); this.measure(); this.focus(kind, at);
+    this.say(t().plot[thingOf(kind).inside ? 'slotPlace' : painted(kind) && 'kind' in what ? 'paintPlace' : this.fingers ? 'touchPlace' : 'mousePlace'], 3); this.surface.focus({ preventScroll: true });
+  }
+  /** It fits nowhere: shows the place with the least in its way, and what that is. */
+  private makeRoom(kind: ThingId) {
+    const s = squeeze(this.plot, kind); this.drop(false); this.chosen = null; this.note = null; this.sweep = null; if (!s) { this.audio.ui('denied'); this.say(t().plot.noRoom, 4); this.render(); return; }
+    this.making = { kind, ...s }; this.render(); this.measure(); this.focus(kind, s.spot);
+  }
+  /** Moves what is small away from there, and goes on if nothing else is left. */
+  private clear() {
+    const m = this.making; if (!m) return; const { actions } = clearing(this.plot, m.things, areaOf(m.kind, m.spot)); if (!actions.length || !this.store.build(actions)) { this.audio.ui('denied'); return; }
+    this.audio.ui('take'); this.world.update(this.plot); for (const o of actions) if (o.a === 'move') this.world.drop(o.id); this.resume();
+  }
+  /** One thing less in the way: puts what was waiting for it, or goes on asking. */
+  private resume() { const m = this.making; if (!m) return; const a = areaOf(m.kind, m.spot), things = this.plot.things.filter((o) => o.floor === null && overlap(a, areaOf(o.kind, o))); this.chosen = null; if (!things.length) { this.making = null; this.take({ kind: m.kind }, m.spot); return; } this.making = { ...m, things }; this.render(); this.measure(); this.focus(m.kind, m.spot); }
+  /** Leaves what it had in the hand. */
+  private drop(paint = true) { if (!this.held) return; this.held = null; this.say('', 0); this.world.ghost(null); if (paint) { this.render(); this.measure(); } }
+  /** Moves it to another place, and works out what would happen there. */
+  private hold(spot: Spot) {
+    const o = this.held; if (!o) return; const same = o.spot.x === spot.x && o.spot.y === spot.y && o.spot.floor === spot.floor && o.spot.turn === spot.turn; o.spot = spot; o.done = attempt(this.plot, o.what, spot, this.store.time); if (!same) o.sure = false;
+    this.world.ghost({ kind: o.kind, spot, fits: typeof o.done !== 'string', ...('id' in o.what ? { id: o.what.id } : {}) }); if (!same || !this.marked) this.mark(); this.render(); this.spoken.textContent = typeof o.done === 'string' ? this.why(o.done) : t().plot.fits;
+  }
+  private marked = false; private lastPut = 0;
+  private mark() {
+    const o = this.held, it = this.chosen === null ? null : this.plot.things.find((q) => q.id === this.chosen) ?? null; this.marked = !!o; if (!o) { const m = this.making; this.world.point({ chosen: it, ...(m ? { wanted: areaOf(m.kind, m.spot), blocked: m.things } : this.tray === 'house' ? { next: true, blocked: growing(this.plot).rest } : {}) }); return; }
+    const self = 'id' in o.what ? o.what.id : 0; if (thingOf(o.kind).inside) { this.world.point({ slots: slots(this.plot, o.kind, self) }); return; }
+    const probe = thingOf(o.kind).flat ? 'path' as const : 'hedge' as const, cells: { x: number; y: number }[] = []; for (let y = 0; y < PLOT.cells; y++) for (let x = 0; x < PLOT.cells; x++) if (!fits(this.plot, probe, { floor: null, x, y, turn: 0 }, self)) cells.push({ x, y }); const { done } = o, air = typeof done === 'string' ? [] : done.plot.things.filter((q) => thingOf(q.kind).air && (q.id === done.id || becalmed(this.plot, done.plot).ids.includes(q.id))).map((q) => ({ area: areaOf(q.kind, q), air: airOf(done.plot, q) })); this.world.point({ cells, next: true, air });
+  }
+  private why(r: PlotRefusal) { const x = t().plot, o = this.held; return r === 'taken' ? x.taken : r === 'plot_full' ? x.full : o && o.spot.floor === null && overlap(areaOf(o.kind, o.spot), DOORWAY) ? x.doorway : x.notHere; }
+  /** `sure` when it comes from the button that asks. */
+  private put() {
+    const o = this.held; if (!o) return; const { done } = o; if (typeof done === 'string') { this.audio.ui('denied'); this.say(this.why(done)); return; }
+    const less = done.cost - this.store.tokens; if (less > 0) { this.audio.ui('denied'); this.say(fill(t().plot.missing, { n: number(less) })); return; }
+    // The second half of a double click is not another one. What one walks over is put as fast as one likes.
+    if ('kind' in o.what && !thingOf(o.kind).flat && performance.now() - this.lastPut < PAUSE) return;
+    if (done.cost >= DEAR && !o.sure) { o.sure = true; this.asked = performance.now(); this.render(); return; } if (o.sure && performance.now() - this.asked < PAUSE) return;
+    if (!this.store.build(done.actions, done.cost)) { this.audio.ui('denied'); return; } this.lastPut = performance.now(); if (done.cost > 0) this.audio.ui('buy'); this.say('', 0); if ('kind' in o.what && this.act.plan() === o.kind) this.act.setPlan(null); this.world.update(this.plot); this.world.drop(done.id); if ('kind' in o.what) { this.bought.push({ ids: [done.id] }); }
+    // Decoration goes one after another; everything else, once.
+    const { kind } = o, more = 'kind' in o.what && SHELVES.garden.includes(kind) && thingOf(kind).price <= this.store.tokens && thingOf(kind).price < DEAR, next = more ? along(this.plot, kind, o.spot, o.last) : null; if (!next) { this.drop(); if ('id' in o.what) { if (this.making) { this.resume(); return; } if (!o.carried || this.fingers) { this.chosen = o.what.id; this.render(); this.measure(); } } if (!o.carried) this.focus(kind, o.spot); const it = this.plot.things.find((q) => q.id === done.id); if (it) this.spoken.textContent = `${t().plot.what[kind]}. ${this.state(it, balance(this.plot))}`; if (it && thingOf(kind).air && windsOf(this.plot, it) === 4) this.say(fill(t().plot.windAll, { n: number(energyOf(this.plot, it)) }), 4); return; }
+    o.last = o.spot; this.marked = false; this.hold(next);
+  }
+  private turn() { const o = this.held; if (!o || thingOf(o.kind).inside) return; const a = areaOf(o.kind, o.spot); this.hold(around(o.kind, a.x + a.w / 2, a.y + a.d / 2, ((o.spot.turn + 1) % 4) as Turn)); }
+  private choose(id: number | null) { this.leaving = false; if (id === null && this.making) { this.resume(); return; } this.drop(false); this.chosen = id; this.selling = 0; this.note = null; this.render(); this.measure(); if (id !== null) { const it = this.plot.things.find((o) => o.id === id)!; this.audio.ui('take'); this.spoken.textContent = `${t().plot.what[it.kind]}. ${this.state(it, balance(this.plot))}`; } }
+  private sell(it: Thing) {
+    if (!isLand(it) && this.selling !== it.id) { this.selling = it.id; this.asked = performance.now(); this.render(); return; } if (this.selling === it.id && performance.now() - this.asked < PAUSE) return;
+    const n = this.back(it); if (!this.away(it)) return; if (this.making) { this.resume(); return; } if (this.sweep) { this.sweep.got += n; this.chosen = null; this.render(); this.measure(); return; } this.choose(null);
+  }
+  /** What was on the button that removes it, or what it gives now if there was none. */
+  private offer: { id: number; n: number } | null = null; private gives = 0;
+  /** Whether it can only go: nobody paid for it. */
+  private free(it: Thing) { return !this.back(it); }
+  /** What going back gives: with a server that has taken the place of another, what is left after having that one again. */
+  private back(it: Thing) { const now = this.store.time; return giveBack(it, now) - (it.was && isFresh(it, now) ? it.was.gave : 0); }
+  private away(it: Thing): boolean {
+    this.gives = this.offer?.id === it.id ? this.offer.n : this.back(it); const a = areaOf(it.kind, it), at = it.floor === null ? { x: (a.x + a.w / 2) * METRE - HALF, y: 0, z: (a.y + a.d / 2) * METRE - HALF } : slotAt(this.plot.house, it.floor, it.x); const n = this.gives; if (!this.store.build([{ a: 'sell', id: it.id }], -n)) return false;
+    this.audio.ui(n ? 'coin' : 'take'); this.world.update(this.plot); if (this.plot.things.some((q) => q.id === it.id)) this.world.drop(it.id); else this.world.puff(at.x, at.y, at.z, 18, 12); return true;
+  }
+  private canSweep(it: Thing) { return it.floor === null && thingOf(it.kind).price <= CHEAP && !thingOf(it.kind).give; }
+  /** Removes it and goes on with the next ones without a question, unless they are dear. */
+  private sweepOne(it: Thing) { this.sweep ??= { got: 0 }; if (!this.canSweep(it)) { this.choose(it.id); return; } const n = this.back(it); if (!this.away(it)) return; this.sweep.got += n; this.chosen = null; this.render(); this.measure(); }
+  /* ---------- Changing one's mind ---------- */
+  /** Minutes for which all of it still comes back, or zero. */
+  private minutes(it: Thing) { const now = this.store.time; return isFresh(it, now) ? Math.max(1, Math.ceil(PLOT.undo - (now - it.at!) / 60_000)) : 0; }
+  /** The last thing bought that can still be given back for all that it cost, also from another visit. */
+  private get last(): Bought | null { while (this.bought.length) { const b = this.bought.at(-1)!; if (this.plot.things.some((q) => b.ids.includes(q.id) && this.minutes(q))) return b; this.bought.pop(); } const it = this.plot.things.filter((q) => this.minutes(q)).sort((p, q) => q.at! - p.at!)[0]; return it ? { ids: [it.id] } : null; }
+  private undo() {
+    const b = this.last; if (!b || this.world.growing) return; this.bought.pop(); const things = this.plot.things.filter((q) => b.ids.includes(q.id)), before = this.store.tokens;
+    if (this.held && !this.held.carried) this.drop(false); if (!this.store.build(things.map((q): PlotAction => ({ a: 'sell', id: q.id })))) { this.audio.ui('denied'); return; } this.chosen = null; this.spoken.textContent = ''; this.audio.ui('coin'); this.world.update(this.plot);
+    for (const q of things) { const a = areaOf(q.kind, q), at = q.floor === null ? { x: (a.x + a.w / 2) * METRE - HALF, y: 0, z: (a.y + a.d / 2) * METRE - HALF } : slotAt(this.plot.house, q.floor, q.x); this.world.puff(at.x, at.y, at.z, 16, 8); } this.render(); this.measure(); this.say(fill(t().plot.undone, { n: number(this.store.tokens - before) }), 3);
+  }
+
+  /* ---------- Colours ---------- */
+  /** Shows a colour on the house before paying for it. One that costs nothing stays at once. */
+  private try(s: Shade | null) { this.shade = s; this.world.wear(s ? { ...this.plot.paint, [s.part]: s.color } : null); if (s && !paintCost(this.plot, s.part, s.color)) this.paintIt(); else if (s) { this.audio.ui('take'); this.render(); } }
+  private paintIt() { const s = this.shade; if (!s) return; const cost = paintCost(this.plot, s.part, s.color), same = this.plot.paint[s.part] === s.color, { sure, ...wanted } = s;
+    if (cost >= DEAR && !sure) { this.shade = { ...s, sure: true }; this.asked = performance.now(); this.render(); return; } if (sure && performance.now() - this.asked < PAUSE) return;
+    if (!same && !this.store.build([{ a: 'paint', ...wanted }], cost)) { this.audio.ui('denied'); return; } this.shade = null; if (!same) this.audio.ui(cost ? 'buy' : 'take'); this.world.wear(null); this.world.update(this.plot); if (cost) { const r = rooms(this.plot.house); this.world.puff(r.x, 0, r.front, r.w / 2, 22, 1.3); } this.render(); }
+  private colors(): HTMLElement {
+    const x = t().plot, { paint } = this.plot, s = this.shade, row = <K extends PlotPart>(part: K, name: string, tints: Record<string, string>) => h('div', { class: 'shades', role: 'group', 'aria-label': name }, h('b', null, name), h('div', null, Object.keys(PAINTS[part]).map((c) => { const color = c as RoofColor & WallColor, cost = paintCost(this.plot, part, color), worn = paint[part] === color, on = s?.part === part ? s.color === color : worn; return h('button', { type: 'button', class: worn ? 'shade worn' : 'shade', 'aria-pressed': on, 'aria-label': `${x.colors[color]}${cost ? `, ${number(cost)} ${x.tokens}` : ''}`, title: x.colors[color], onclick: () => this.try({ part, color } as Shade) }, h('i', { style: `background:${tints[c]}` }), h('small', null, cost ? number(cost) : worn ? x.worn : x.yoursNow)); })));
+    const cost = s ? paintCost(this.plot, s.part, s.color) : 0; return h('div', { class: 'colors-of' }, row('roof', x.roof, ROOFS), row('walls', x.walls, WALLS), s ? h('div', { class: 'ways-of' }, ...(cost > this.store.tokens ? [this.needs(cost - this.store.tokens, 'house')[0]!] : [h('button', { type: 'button', class: s.sure ? 'main sure' : 'main', onclick: () => this.paintIt() }, fill(s.sure ? x.sure : x.paintFor, { n: number(cost) }))]), h('button', { type: 'button', onclick: () => { this.try(null); this.render(); } }, x.cancel)) : h('p', null, x.paintHow));
+  }
+  private grow() {
+    const next = HOUSES[this.plot.house + 1]; if (!next || this.world.growing) return; const { actions, rest } = growing(this.plot); if (next.price > this.store.tokens || rest.length) { this.audio.ui('denied'); return; } if (next.price >= DEAR && !this.selling) { this.selling = -1; this.asked = performance.now(); this.render(); return; } if (this.selling && performance.now() - this.asked < PAUSE) return;
+    this.selling = 0; if (!this.store.build([...actions, { a: 'grow' }], next.price)) return; if (this.act.plan() === 'house') this.act.setPlan(null); this.audio.ui('buy'); this.world.update(this.plot); this.tray = null; this.render(); this.measure(); this.focus('house', null); this.world.grow();
+  }
+  private follow(g: Goal) { if (g.what === 'house') { this.open('house'); return; } this.tray = isServer(g.what) ? 'servers' : thingOf(g.what).give ? 'energy' : 'garden'; if (g.why === 'space') this.makeRoom(g.what); else this.take({ kind: g.what }); }
+
+  /* ---------- Collecting ---------- */
+  /** They fly from the tanks to where they are counted, one by one. */
+  private gather() {
+    const from = this.collect.getBoundingClientRect(), n = this.store.collect(); if (!n) return; const box = this.root.getBoundingClientRect(), to = this.figures.querySelector('.coin')!.getBoundingClientRect(), many = this.calm.matches ? 0 : Math.min(16, Math.max(5, n)); this.collect.hidden = true; this.world.visit(this.world.vault()[0], this.world.vault()[2] + 90); if (!many) { this.audio.ui('coin'); this.render(); return; }
+    this.flying += many; for (let i = 0; i < many; i++) {
+      const c = h('i', null, coin()), a = Math.random() * 6.28, far = 26 + Math.random() * 46, x = from.left + from.width / 2 - box.left, y = from.top + from.height / 2 - box.top, u = to.left + to.width / 2 - box.left, v = to.top + to.height / 2 - box.top, at = (p: number, q: number, s: number) => `translate(${p}px, ${q}px) scale(${s})`; this.air.append(c);
+      const move = c.animate([{ transform: at(x, y, 0.3), opacity: 0 }, { transform: at(x + Math.cos(a) * far, y + Math.sin(a) * far - 20, 1.15), opacity: 1, offset: 0.3, easing: 'cubic-bezier(.5,0,.8,.4)' }, { transform: at(u, v, 0.75), opacity: 1 }], { duration: 620 + i * 48, easing: 'ease-out', fill: 'both' });
+      const there = () => { c.remove(); this.flying--; this.audio.ui('coin'); this.pop('tokens'); this.shown.tokens = this.store.tokens - Math.round((n * (many - i - 1)) / many); this.count(); }; move.onfinish = there; move.oncancel = () => { c.remove(); this.flying--; };
+    } this.render();
+  }
+  /** When there will be something to collect. */
+  private empty() { const x = t().plot, s = this.store.next; return s === null ? x.jarOff : fill(x.jarEmpty, { when: soon(Date.now() + s * 1000) }); }
+  private pop(which: string) { const e = this.figures.querySelector(`.${which} b`); if (!e || this.calm.matches) return; e.classList.remove('pop'); void (e as HTMLElement).offsetWidth; e.classList.add('pop'); }
+  private count() { const set = (q: string, v: string) => { const e = this.figures.querySelector(q); if (e && e.textContent !== v) e.textContent = v; }; set('.tokens b', number(this.shown.tokens)); set('.capacity b', number(this.shown.capacity)); }
+
+  /** Called every frame. */
+  animate(dt: number) {
+    this.follows(dt); const it = this.chosen === null ? undefined : this.plot.things.find((q) => q.id === this.chosen), fresh = `${it ? this.minutes(it) : ''} ${!!this.last}`; if (fresh !== this.fresh) { this.fresh = fresh; if (it && this.offer?.id === it.id && this.offer.n !== this.back(it) && this.selling === it.id) { this.selling = 0; this.say(t().plot.priceNow, 5); } this.render(); }
+    if (this.missing.length) this.act.photograph(this.missing.splice(0, 4)); if (this.saying > 0 && (this.saying -= dt) <= 0) this.toast.textContent = '';
+    const near = (a: number, b: number) => (Math.abs(b - a) < 1 || this.calm.matches ? b : a + (b - a) * (1 - Math.exp(-dt * 9))); const { compute } = balance(this.plot); if (!this.flying) this.shown.tokens = near(this.shown.tokens, this.store.tokens); if (this.shown.capacity !== compute) { this.shown.capacity = near(this.shown.capacity, compute); if (this.shown.capacity === compute) this.pop('capacity'); } this.count();
+    const n = this.store.ready, away = !n || !!this.held || !!this.making || !!this.sweep || this.world.growing || this.flying > 0; if (this.collect.hidden !== away) this.collect.hidden = away; if (away) return;
+    if (this.collect.dataset.n !== String(n)) { this.collect.dataset.n = String(n); this.collect.setAttribute('aria-label', fill(t().plot.collect, { n: number(n) })); this.collect.replaceChildren(h('span', null, coin(), h('b', null, number(n)))); }
+    const [x, y] = this.world.on(this.world.vault()), f = this.world.frame, k = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)); this.collect.style.transform = `translate(${k(x, f.x + 44, f.x + f.w - 44)}px, ${k(y - 14, f.y + 56, f.y + f.h - 8)}px) translate(-50%, -100%)`;
+  }
+
+  /* ---------- The mouse, the fingers and the keys ---------- */
+  private listen() {
+    this.root.addEventListener('pointerdown', (e) => { this.fingers = e.pointerType !== 'mouse'; }, true); const s = this.surface, at = (e: PointerEvent | WheelEvent) => { const r = s.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, gap = () => { const [a, b] = [...this.pointers.values()]; return { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2, d: Math.hypot(a!.x - b!.x, a!.y - b!.y) }; };
+    s.addEventListener('pointerdown', (e) => { if (e.button > 1) return; const p = at(e); try { s.setPointerCapture(e.pointerId); } catch { /* It has already gone. */ } this.pointers.set(e.pointerId, p); clearTimeout(this.pressed?.hold); if (this.pointers.size > 1) { if (this.held?.carried) this.letGo(); this.pressed = null; return; }
+      const it = this.held || this.sweep ? null : this.world.under(p.x, p.y), thing = it && typeof it !== 'string' ? it : null, o: Pressed = this.pressed = { ...p, moved: false, grab: this.grabbed(p), thing: thing && (!this.fingers || thing.id === this.chosen) ? thing : null, painting: false, hold: undefined };
+      // A finger that stays on something lifts it; one that moves at once drags the picture.
+      if (thing && this.fingers && !o.thing) o.hold = setTimeout(() => { if (this.pressed !== o || o.moved) return; o.thing = thing; if (this.chosen !== thing.id) this.choose(thing.id); this.say(t().plot.lifted, 2); }, LIFT);
+    });
+    s.addEventListener('pointermove', (e) => {
+      const p = at(e), was = this.pointers.get(e.pointerId); if (!was) { if (e.pointerType === 'mouse' && this.held && !this.held.sure) { this.fingers = false; this.aimAt(p.x, p.y); } return; }
+      if (this.pointers.size === 2) { const a = gap(); this.pointers.set(e.pointerId, p); const b = gap(); this.steer(zoomed(panned(this.world.eye, b.x - a.x, b.y - a.y, this.world.frame), a.d / Math.max(1, b.d), b.x, b.y, this.plot.house, this.world.frame)); return; }
+      this.pointers.set(e.pointerId, p); const o = this.pressed; if (!o) return; if (!o.moved && Math.hypot(p.x - o.x, p.y - o.y) < STILL) return;
+      clearTimeout(o.hold);
+      if (this.held && 'kind' in this.held.what && painted(this.held.kind)) { if (!o.painting) { o.painting = o.moved = true; this.paint(o.x, o.y, o.x, o.y); } this.paint(was.x, was.y, p.x, p.y); return; }
+      if (o.thing && !o.moved) { const [x, y] = this.seat(o.thing, o.thing.kind); o.grab = { x: x - o.x, y: y - o.y }; o.moved = true; this.carry(o.thing); } if (o.grab) { o.moved = true; this.aimAt(p.x + o.grab.x, p.y + o.grab.y); return; } const from = o.moved ? was : o; o.moved = true; this.steer(panned(this.world.eye, p.x - from.x, p.y - from.y, this.world.frame));
+    });
+    const up = (e: PointerEvent) => { if (!this.pointers.delete(e.pointerId)) return; const o = this.pressed; this.pressed = null; clearTimeout(o?.hold); if (this.held?.carried) { this.letGo(); return; } if (o?.painting) { this.paintedAll(); return; } if (o && !o.moved && e.type === 'pointerup' && !(o.thing && this.fingers && this.chosen === o.thing.id && o.hold)) this.tap(at(e)); }; s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+    s.addEventListener('wheel', (e) => { e.preventDefault(); const p = at(e); this.steer(zoomed(this.world.eye, Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * (e.ctrlKey ? 0.008 : 0.0022)), p.x, p.y, this.plot.house, this.world.frame)); }, { passive: false }); s.addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('keydown', this.keys); addEventListener('keyup', this.keys); addEventListener('blur', this.still);
+  }
+  /** Something that was already there goes along with the finger or the mouse. */
+  private carry(it: Thing) { this.chosen = null; const spot: Spot = { floor: it.floor, x: it.x, y: it.y, turn: it.turn }; this.held = { what: { id: it.id }, kind: it.kind, spot, done: 'bad_spot', last: null, sure: false, carried: true }; this.audio.ui('take'); this.hold(spot); }
+  /** It stays where it is let go or, if it does not fit, where it was. */
+  private letGo() {
+    const o = this.held; if (!o || !('id' in o.what)) return; const { id } = o.what, it = this.plot.things.find((q) => q.id === id), same = !!it && it.x === o.spot.x && it.y === o.spot.y && it.floor === o.spot.floor;
+    if (typeof o.done !== 'string' && !same) { this.put(); return; } const why = typeof o.done === 'string' ? this.why(o.done) : ''; this.drop(); if (this.making) this.resume(); else if (this.fingers) { this.chosen = id; this.render(); this.measure(); } if (why && !same) { this.audio.ui('denied'); this.say(why); }
+  }
+  /** Puts one in each cell between two dots of the window. */
+  private paint(x0: number, y0: number, x1: number, y1: number) {
+    const o = this.held; if (!o) return; const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 8)); for (let i = 1; i <= n; i++) {
+      const g = groundAt(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, this.world.eye, this.world.frame); if (!g || Math.abs(g.x) > HALF || Math.abs(g.z) > HALF) continue; const spot = around(o.kind, (g.x + HALF) / METRE, (g.z + HALF) / METRE, o.spot.turn); if (o.last && o.last.x === spot.x && o.last.y === spot.y) continue;
+      const done = attempt(this.plot, o.what, spot, this.store.time); if (typeof done === 'string') continue; if (done.cost > this.store.tokens) { this.say(fill(t().plot.missing, { n: number(done.cost - this.store.tokens) })); return; } o.last = spot; o.spot = spot; if (!this.store.build(done.actions, done.cost)) return; if (this.act.plan() === o.kind) this.act.setPlan(null); this.audio.ui('take'); this.stroke.push(done.id); this.world.update(this.plot); this.world.drop(done.id);
+    }
+  }
+  private paintedAll() { if (this.stroke.length) this.bought.push({ ids: this.stroke }); this.stroke = []; const o = this.held; if (!o) return; const next = o.last && along(this.plot, o.kind, o.last, null); this.marked = false; if (next) this.hold(next); else this.drop(); }
+  private steer(e: Eye) { this.root.classList.add('moved'); this.world.look(e, true); }
+  /** How far from its middle a finger has taken what is in the hand, or null if it has not. */
+  private grabbed(p: { x: number; y: number }) { const o = this.held; if (!o || !this.fingers) return null; const [x, y] = this.seat(o.spot, o.kind), far = Math.hypot(p.x - x, p.y - y), [u] = this.world.on([METRE, 0, 0]), [v] = this.world.on([0, 0, 0]); return far < Math.max(34, Math.abs(u - v) * 0.6 * Math.max(thingOf(o.kind).w, thingOf(o.kind).d)) ? { x: x - p.x, y: y - p.y } : null; }
+  private seat(s: Spot, kind: ThingId) { if (s.floor !== null) { const a = slotAt(this.plot.house, s.floor, s.x); return this.world.on([a.x, a.y + 40, a.z + 18]); } const { w: a, d: b } = areaOf(kind, s); return this.world.on([(s.x + a / 2) * METRE - HALF, 0, (s.y + b / 2) * METRE - HALF]); }
+  /** Takes what is in the hand to under a dot of the window. */
+  private aimAt(x: number, y: number) {
+    const o = this.held; if (!o) return; let spot: Spot | null = null; if (thingOf(o.kind).inside) { let least = REACH; for (const [floor, n] of HOUSES[this.plot.house]!.slots.entries()) for (let i = 0; i < n; i++) { const s: Spot = { floor, x: i, y: 0, turn: 0 }, [u, v] = this.seat(s, o.kind), far = Math.hypot(u - x, v - y); if (far < least) { least = far; spot = s; } } }
+    else { const g = groundAt(x, y, this.world.eye, this.world.frame); if (g) spot = around(o.kind, (g.x + HALF) / METRE, (g.z + HALF) / METRE, o.spot.turn); } if (spot && (spot.x !== o.spot.x || spot.y !== o.spot.y || spot.floor !== o.spot.floor)) this.hold(spot);
+  }
+  private tap(p: { x: number; y: number }) {
+    if (this.held) { if (this.held.sure) return; this.aimAt(p.x, p.y); if (!this.fingers) this.put(); return; } const it = this.world.under(p.x, p.y); if (this.sweep) { if (it && typeof it !== 'string') this.sweepOne(it); else if (this.chosen !== null) this.choose(null); return; }
+    if (it === 'jar') { if (this.store.ready) this.gather(); else this.say(this.empty(), 4); } else if (it === 'house') { if (this.tray !== 'house') this.open('house'); } else if (it) this.choose(it.id); else { if (this.chosen !== null) this.choose(null); else if (this.note) { this.note = null; this.render(); } const g = groundAt(p.x, p.y, this.world.eye, this.world.frame); if (g && Math.abs(g.x) < HALF && Math.abs(g.z) < HALF) this.world.send(g.x, g.z); }
+  }
+  /** Nobody is leading one's own bit any more. */
+  private still = () => { this.pushed.clear(); this.world.push(0, 0); };
+  private keys = (e: KeyboardEvent) => {
+    const o = this.held, go = WAYS[e.code], arrow = e.code.startsWith('Arrow'), here = document.activeElement === this.surface || document.activeElement === document.body;
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && e.type === 'keydown') { e.preventDefault(); this.undo(); return; }
+    if (e.type === 'keyup') { if (this.pushed.delete(e.code)) this.lead(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Escape') { if (o) { this.drop(); if (this.making) this.resume(); } else if (this.chosen !== null) this.choose(null); else if (this.making || this.sweep) { this.making = this.sweep = null; this.render(); this.measure(); } else if (this.note) { this.note = null; this.render(); } else if (this.tray) this.open(null); else this.goodbye(); e.preventDefault(); return; }
+    if (e.code === 'KeyR' && o && !e.repeat) { this.turn(); return; } if (e.code === 'Home' || e.code === 'KeyH') { this.homeward(); return; } if (e.key === '+' || e.key === '-' || e.key === '=') { const f = this.world.frame; this.world.look(zoomed(this.world.want ?? this.world.eye, e.key === '-' ? 1.2 : 1 / 1.2, f.x + f.w / 2, f.y + f.h / 2, this.plot.house, f)); return; }
+    // With something in the hand they move it, with something chosen the arrows go to the next one, and otherwise one walks.
+    if (go) { if (o) { if (here) { e.preventDefault(); this.nudge(o, go[0], go[1]); } } else if (arrow && this.chosen !== null) { if (here) { e.preventDefault(); this.hop(go[0], go[1]); } } else { e.preventDefault(); this.pushed.add(e.code); this.lead(); } return; }
+    if (!here) return; if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { e.preventDefault(); if (o) this.put(); else if (this.chosen === null) this.hop(0, 0); else this.take({ id: this.chosen }); } if ((e.code === 'Delete' || e.code === 'Backspace') && this.chosen !== null) { const it = this.plot.things.find((q) => q.id === this.chosen)!; if (this.sweep) this.sweepOne(it); else this.sell(it); }
+  };
+  private lead() { let x = 0, z = 0; for (const k of this.pushed) { x += WAYS[k]![0]; z += WAYS[k]![1]; } this.world.push(Math.sign(x), Math.sign(z)); }
+  /** The picture goes along when one's own bit walks out of it. */
+  private follows(dt: number) { if (!this.pushed.size) return; const [x, y] = this.world.on(this.world.bit), f = this.world.frame, out = (v: number, a: number, size: number) => { const m = size * 0.2; return v < a + m ? v - a - m : v > a + size - m ? v - a - size + m : 0; }, dx = out(x, f.x, f.w), dy = out(y, f.y, f.h); if (dx || dy) { const k = Math.min(1, dt * 5); this.steer(panned(this.world.want ?? this.world.eye, -dx * k, -dy * k, f)); } }
+  private nudge(o: Held, dx: number, dy: number) {
+    const { spot: s, kind } = o; if (s.floor !== null) { const { slots: n } = HOUSES[this.plot.house]!, floor = Math.min(n.length - 1, Math.max(0, s.floor - dy)); this.hold({ ...s, floor, x: Math.min(n[floor]! - 1, Math.max(0, s.x + dx)) }); } else { const { w: a, d: b } = areaOf(kind, s); this.hold({ ...s, x: Math.min(PLOT.cells - a, Math.max(0, s.x + dx)), y: Math.min(PLOT.cells - b, Math.max(0, s.y + dy)) }); }
+    const [x, y] = this.seat(o.spot, kind), f = this.world.frame; if (x < f.x + 40 || x > f.x + f.w - 40 || y < f.y + 40 || y > f.y + f.h - 40) this.focus(kind, o.spot);
+  }
+  /** Chooses the closest thing in a direction or, with none, the closest to the middle. */
+  private hop(dx: number, dy: number) {
+    const f = this.world.frame, now = this.plot.things.find((q) => q.id === this.chosen), [x, y] = now ? this.seat(now, now.kind) : [f.x + f.w / 2, f.y + f.h / 2]; let best: Thing | null = null, least = Infinity;
+    for (const it of this.plot.things) { if (it === now) continue; const [u, v] = this.seat(it, it.kind), a = u - x, b = v - y, ahead = a * dx + b * dy, aside = Math.abs(a * dy) + Math.abs(b * dx); if ((dx || dy) && ahead < 4) continue; const far = dx || dy ? ahead + aside * 2.2 : Math.hypot(a, b); if (far < least) { least = far; best = it; } } if (best) this.choose(best.id);
+  }
+
+  /* ---------- What is written ---------- */
+  render() {
+    // What is in the way, or chosen, changes with the plot and with the tray. What is in the hand marks its own.
+    if (!this.held) this.mark();
+    const at = document.activeElement, place = [this.figures, this.aim, this.bottom].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, rows = [...this.bottom.querySelectorAll('.wares, .shades > div')].map((e) => e.scrollLeft), down = this.bottom.querySelector('.face')?.scrollTop ?? 0;
+    this.renderFigures(); this.renderAim(); if (!this.held?.carried) this.renderBottom(); this.renderSide(); const undo = !!this.last && !this.held?.carried && !this.making && !this.leaving && !this.world.growing; this.undoer.hidden = !undo; if (undo && this.undoer.dataset.of !== t().plot.undo) { this.undoer.dataset.of = t().plot.undo; this.undoer.replaceChildren(undoIcon(), t().plot.undo); } this.root.classList.toggle('building', this.held ? !this.held.carried || this.fingers : !!this.tray || this.chosen !== null || !!this.making || !!this.sweep || this.leaving); const face = this.bottom.querySelector('.face'); this.bottom.querySelectorAll('.wares, .shades > div').forEach((e, i) => { e.scrollLeft = rows[i] ?? 0; }); if (face) face.scrollTop = down;
+    if (place && i >= 0 && !at?.isConnected) { const s = stops(place); (s[i] ?? s.at(-1) ?? this.surface).focus({ preventScroll: true }); }
+  }
+  /** How things would be with what is in the hand, or null if nothing changes. */
+  private get after(): Balance | null { const d = this.held?.done; if (!d || typeof d === 'string') return null; return balance(d.plot); }
+  private renderFigures() {
+    const x = t().plot, b = balance(this.plot), a = this.after, more = a && a.compute !== b.compute ? a : null, power = a && (a.power !== b.power || a.wanted !== b.wanted) ? a : null, short = b.wanted - b.power, of = (q: Balance) => `${number(q.wanted)} / ${number(q.power)}`, day = (q: Balance) => fill(x.aDay, { n: number(tipOf(q.compute)) });
+    const figure = (which: 'capacity' | 'energy' | 'tokens', icon: SVGElement, name: string | HTMLElement, label: string, ...what: (Node | null)[]) => h('button', { type: 'button', class: `figure ${which}`, 'aria-pressed': this.note === which, 'aria-label': label, onclick: () => { this.note = this.note === which ? null : which; this.render(); } }, icon, h('span', null, ...what.filter((e) => e !== null), typeof name === 'string' ? h('small', null, name) : name));
+    // The bar is as long as the energy there is. What servers ask for can go over its end.
+    const wide = (n: number, all: number) => `${Math.min(1, n / Math.max(1, all)) * 100}%`, all = Math.max(b.power, a?.power ?? 0), over = short > 0 ? Math.max(0.12, Math.min(0.32, short / b.power)) : 0;
+    this.figures.replaceChildren(
+      figure('capacity', chipIcon(), x.capacity, `${x.capacity}: ${number(b.compute)}. ${day(b)}`, h('b', null, number(this.shown.capacity)), h('em', { class: 'day' }, day(more ?? b)), more ? h('em', { class: more.compute < b.compute ? 'worse' : 'gain' }, `→ ${number(more.compute)}`) : null),
+      figure('energy', bolt(), short > 0 ? h('small', { class: 'worse' }, fill(x.short, { n: number(short) })) : x.energy, `${x.energy}: ${fill(x.asked, { n: number(b.wanted), total: number(b.power) })}${short > 0 ? `. ${fill(x.short, { n: number(short) })}` : ''}`, h('b', { class: short > 0 ? 'short' : '' }, of(b)), power ? h('em', { class: power.wanted > power.power ? 'worse' : 'gain' }, `→ ${of(power)}`) : null,
+        h('i', { class: short > 0 ? 'fuel over' : 'fuel' }, h('s', { style: `width:${wide(b.power, all)}` }), a && a.wanted > b.wanted ? h('u', { style: `width:${wide(a.wanted, all)}` }) : null, h('b', { style: `width:${wide(Math.min(b.wanted, b.power), all)}` }), over ? h('em', { style: `left:${wide(b.power, all)};width:${over * 100}%` }) : null)),
+      figure('tokens', coin(), x.tokens, `${x.tokens}: ${number(this.store.tokens)}`, h('b', null, number(this.shown.tokens)), a && this.held && typeof this.held.done !== 'string' && this.held.done.cost ? h('em', { class: this.held.done.cost > this.store.tokens ? 'worse' : this.held.done.cost > 0 ? '' : 'gain' }, `${this.held.done.cost > 0 ? '−' : '+'}${number(Math.abs(this.held.done.cost))}`) : null));
+  }
+  /** What is always there and is not for building: seeing it all again, and the light. */
+  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
+  private goalText(g: Goal) {
+    const x = t().plot, what = g.what === 'house' ? x.nextHouse : x.what[g.what], one = g.what in x.one ? x.one[g.what as keyof typeof x.one] : what;
+    return { plan: fill(x.planned, { name: what }), off: fill(g.n === 1 ? x.offOne : x.offMany, { n: g.n, name: one }), energy: fill(x.nextEnergy, { name: one }), room: x.nextRoom, clear: fill(x.clear, { what: g.why === 'clear' ? this.names(growing(this.plot).rest) : '' }), space: fill(x.space, { name: one }), server: fill(x.nextServer, { name: what }), nice: fill(x.nextNice, { name: what }) }[g.why];
+  }
+  private renderAim() {
+    const x = t().plot, b = balance(this.plot), says: (Node | null)[] = []; if (this.note) { const { note } = this; says.push(plate({ class: 'tell' }, h('p', null, note === 'capacity' ? fill(x.capacityMore, { n: number(tipOf(b.compute)) }) : note === 'energy' ? fill(x.energyMore, { n: number(b.wanted), total: number(b.power) }) : this.trial ? x.trialText : x.tokensMore), h('button', { type: 'button', onclick: () => { this.note = null; this.render(); } }, x.gotIt))); this.aim.replaceChildren(...says.filter((e) => e !== null)); return; }
+    if (this.held || this.making || this.sweep || this.leaving) { this.aim.replaceChildren(); return; } const g = goalOf(this.plot, this.store.tokens, this.act.plan(), this.store.time);
+    if (g) {
+      const text = this.goalText(g), can = g.price <= this.store.tokens;
+      says.push(h('button', { type: 'button', class: `next-step${can ? ' can' : ''}`, onclick: () => this.follow(g) }, this.picture(g.what, 'aim '), h('span', null, h('b', null, text), can ? h('small', null, tokens(g.price), ` ${x.yours}`) : h('span', { class: 'saved' }, h('i', { class: 'meter' }, h('b', { style: `width:${(this.store.tokens / g.price) * 100}%` })), h('small', null, fill(x.used, { n: number(this.store.tokens), total: number(g.price) }))))));
+    } else says.push(h('p', { class: 'word still' }, x.nothing));
+    const fresh = !this.told && !this.tray && this.chosen === null && this.plot.house === 0 && this.plot.things.filter((o) => isServer(o.kind) || thingOf(o.kind).give).length < 2; if (fresh) says.push(plate({ class: 'tell' }, h('p', null, this.trial ? `${x.first} ${x.trialShort}` : x.first), h('button', { type: 'button', onclick: () => { this.told = true; this.render(); } }, x.gotIt)));
+    if (this.trial && !this.tray && this.chosen === null && !fresh) says.push(plate({ class: 'tell' }, h('p', null, `${x.trialText} ${x.trialKeep}`), h('button', { type: 'button', onclick: () => this.act.signUp() }, t().signUp))); this.aim.replaceChildren(...says.filter((e) => e !== null));
+  }
+  private renderBottom() {
+    const x = t().plot, it = this.chosen === null ? null : this.plot.things.find((o) => o.id === this.chosen) ?? null; if (this.held) { this.bottom.replaceChildren(plate({ class: 'hand' }, ...this.hand(this.held))); return; } if (it) { this.bottom.replaceChildren(plate({ class: 'hand' }, ...this.about(it))); return; }
+    if (this.leaving) { this.bottom.replaceChildren(plate({ class: 'hand' }, h('div', { class: 'title bare' }, h('div', null, h('h2', null, x.leaveTitle), h('p', null, x.leaveText))), h('div', { class: 'ways-of' }, h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp), h('button', { type: 'button', onclick: () => this.act.leave() }, x.leaveAnyway), h('button', { type: 'button', class: 'close', onclick: () => { this.leaving = false; this.render(); this.measure(); this.homeward(); }, 'aria-label': t().close }, '✕')))); return; }
+    if (this.making) { this.bottom.replaceChildren(plate({ class: 'hand' }, ...this.room(this.making))); return; } if (this.sweep) { this.bottom.replaceChildren(plate({ class: 'hand' }, h('div', { class: 'title bare' }, h('div', null, h('h2', null, x.sweeping), h('p', null, this.sweep.got ? fill(x.swept, { n: number(this.sweep.got) }) : x.sweepHow))), h('div', { class: 'ways-of' }, h('button', { type: 'button', class: 'main', onclick: () => { this.sweep = null; this.render(); this.measure(); } }, x.done)))); return; }
+    if (!this.tray) { this.bottom.replaceChildren(h('div', { class: 'dock' }, h('button', { type: 'button', class: 'main', onclick: () => this.open('servers') }, x.build), h('button', { type: 'button', class: 'go', onclick: () => this.act.play() }, t().play))); return; }
+    const tab = (value: Tray, icon: SVGElement, name: string) => ({ value, label: [icon, h('span', null, name)] });
+    this.bottom.replaceChildren(plate({ class: 'tray' }, h('div', { class: 'heads' }, tabs(x.shelves, [tab('servers', chipIcon(), x.servers), tab('energy', bolt(), x.energy), tab('house', houseIcon(), x.house), tab('garden', gardenIcon(), x.garden), tab('paint', paintIcon(), x.paint)], this.tray, (v) => { if (v !== this.tray) { this.selling = 0; this.open(v); } }), h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': t().close }, '✕')), this.tray === 'house' ? this.next() : this.tray === 'paint' ? this.colors() : h('div', { class: 'wares' }, SHELVES[this.tray].map((k) => this.ware(k)))));
+  }
+  /** What it adds and what it takes. In the place of another server, the difference. */
+  private figuresOf({ compute, power, give }: Pick<Deal, 'compute' | 'power' | 'give'>) { const sign = (n: number) => `${n < 0 ? '−' : '+'}${number(Math.abs(n))}`; return [compute ? h('span', { class: 'gain' }, chipIcon(), sign(compute)) : null, power ? h('span', { class: 'needs' }, bolt(), sign(-power)) : null, give ? h('span', { class: 'gain' }, bolt(), sign(give)) : null]; }
+  /** What so much more capacity adds to the tokens of each day. */
+  private tip(more: number) { const { compute } = balance(this.plot), n = tipOf(compute + more) - tipOf(compute); return `${n < 0 ? '−' : '+'}${fill(t().plot.aDay, { n: number(Math.abs(n)) })}`; }
+  /** With what a windmill would give where it would go. */
+  private dealOf(kind: ThingId): Deal { const d = deal(this.plot, kind, this.store.time); if (!thingOf(kind).air) return d; const spot = propose(this.plot, kind), done = spot && attempt(this.plot, { kind }, spot, this.store.time); return done && typeof done !== 'string' ? { ...d, give: energyOf(done.plot, done.plot.things.at(-1)!) } : d; }
+  private ware(kind: ThingId) {
+    const x = t().plot, d = this.dealOf(kind), left = thingOf(kind).inside ? Infinity : leftOf(this.plot, kind), { cost, compute, power, give, swap } = d, can = cost <= this.store.tokens, words = [x.what[kind], swap ? fill(x.swaps, { name: x.what[swap.kind] }) : '', compute ? `+${fill(x.computes, { n: number(compute) })}, ${this.tip(compute)}` : '', power ? `−${fill(x.uses, { n: number(power) })}` : '', give ? `+${fill(x.gives, { n: number(give) })}` : '', `${number(cost)} ${x.tokens}`, can ? '' : fill(x.missing, { n: number(cost - this.store.tokens) })].filter(Boolean).join(', ');
+    return h('button', { type: 'button', class: `ware-of${can ? '' : ' far'}`, 'aria-label': words, onclick: () => this.take({ kind }) }, this.picture(kind), h('strong', null, x.what[kind]), h('span', { class: 'does' }, ...this.figuresOf(d)), compute ? h('span', { class: 'tip' }, this.tip(compute)) : null, left <= FEW ? h('span', { class: 'tip' }, fill(x.left, { n: left })) : null, h('span', { class: 'cost' }, swap ? h('small', null, fill(x.insteadOf, { name: x.what[swap.kind] })) : null, tokens(cost), can ? null : h('i', { class: 'meter' }, h('b', { style: `width:${(Math.max(0, this.store.tokens) / cost) * 100}%` }))));
+  }
+  /** Instead of a button that does nothing: where the tokens that are missing come from. */
+  private needs(n: number, what: Plan): HTMLElement[] {
+    const x = t().plot, mine = this.act.plan() === what; if (this.trial) return [h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp)];
+    return [h('button', { type: 'button', class: 'main', onclick: () => this.act.play() }, fill(x.toIsland, { n: number(n) })), h('button', { type: 'button', class: 'mark', 'aria-pressed': mine, onclick: () => { this.act.setPlan(mine ? null : what); this.audio.ui('take'); this.render(); } }, mine ? x.isGoal : x.asGoal)];
+  }
+  /** What is in the way of something that fits nowhere. */
+  private leaving = false; private static asked = false;
+  /** Whoever has built something to try it is told once that it stays behind, and how to have one of their own. */
+  private goodbye() { const built = this.trial && !PlotPage.asked && (this.plot.house > 0 || this.plot.things.some((o) => o.paid !== undefined)); if (!built) { this.act.leave(); return; } this.drop(false); this.chosen = null; this.tray = null; this.making = this.sweep = null; PlotPage.asked = this.leaving = true; this.render(); this.measure(); this.bottom.querySelector<HTMLElement>('.main')?.focus({ preventScroll: true }); }
+  private room(m: Making): (Node | null)[] {
+    const x = t().plot, { actions, rest } = clearing(this.plot, m.things, areaOf(m.kind, m.spot)), one = m.kind in x.one ? x.one[m.kind as keyof typeof x.one] : x.what[m.kind];
+    return [h('div', { class: 'title' }, this.picture(m.kind, 'hand '), h('div', null, h('h2', null, fill(x.space, { name: one })), h('p', null, fill(x.inTheWay, { what: this.names(m.things) })), rest.length ? h('p', null, actions.length ? x.clearRest : x.clearHand) : null)), h('div', { class: 'ways-of' }, actions.length ? h('button', { type: 'button', class: 'main', onclick: () => this.clear() }, x.clearIt) : null, h('button', { type: 'button', onclick: () => { this.making = null; this.render(); this.measure(); if (!this.tray) this.homeward(); } }, x.cancel))];
+  }
+  /** Each kind once, with how many there are. */
+  private names(things: readonly Thing[]) { const x = t().plot.what, n = new Map<ThingId, number>(); for (const o of things) n.set(o.kind, (n.get(o.kind) ?? 0) + 1); return list([...n].map(([k, m]) => (m > 1 ? `${x[k]} (${m})` : x[k]))); }
+  private hand(o: Held): (Node | null)[] {
+    const x = t().plot, { done, kind } = o, b = balance(this.plot), after = this.after, moves = 'id' in o.what, notes: [string, boolean][] = []; if (typeof done === 'string') notes.push([this.why(done), true]); else if (after) {
+      const off = isServer(kind) ? lacks(done.plot, done.id, after) : 0, lost = [...b.on].filter((id) => !after.on.has(id) && id !== done.swap?.id), won = [...after.on].filter((id) => !b.on.has(id) && id !== done.id).length; if (off) notes.push([fill(x.wouldBeOff, { n: number(off) }), true]); if (lost.length === 1) { const it = done.plot.things.find((q) => q.id === lost[0])!; notes.push([fill(x.goesOff, { name: x.what[it.kind], n: number(lacks(done.plot, it.id, after)) }), true]); } else if (lost.length) notes.push([fill(x.turnsOff, { n: lost.length }), true]); if (won) notes.push([fill(x.turnsOn, { n: won }), false]); const calm = becalmed(this.plot, done.plot); if (calm.less) notes.push([fill(x.windLost, { n: number(calm.less) }), true]); const it = done.plot.things.find((q) => q.id === done.id); if (it && thingOf(kind).air) { const n = windsOf(done.plot, it); notes.push([n ? fill(n === 1 ? x.windOne : x.wind, { n: number(n) }) : x.windNone, false]); } if (done.swap) notes.push([fill(x.swaps, { name: x.what[done.swap.kind] }), false]); if (done.cost > this.store.tokens) notes.push([fill(x.missing, { n: number(done.cost - this.store.tokens) }), false]); if (o.spot.floor === null && this.plot.house < HOUSES.length - 1 && overlap(areaOf(kind, o.spot), houseArea(this.plot.house + 1))) notes.push([x.houseLater, false]); if (!notes.length) notes.push([SHELVES.garden.includes(kind) ? x.onlyLooks : x.fits, false]);
+    }
+    const ok = typeof done !== 'string', mill = typeof done !== 'string' && thingOf(kind).air ? done.plot.things.find((q) => q.id === done.id) : undefined, cost = ok ? done.cost : 0, label = moves ? x.moveHere : o.sure ? fill(x.sure, { n: number(cost) }) : !ok ? x.put : cost < 0 ? fill(x.getBack, { n: number(-cost) }) : fill(done.swap ? x.changeFor : x.putFor, { n: number(cost) });
+    return [h('div', { class: 'title' }, this.picture(kind, 'hand '), h('div', null, h('h2', null, x.what[kind]), h('span', { class: 'does' }, ...this.figuresOf(ok && done.swap ? instead(kind, done.swap, this.store.time) : { compute: 0, power: 0, give: 0, ...thingOf(kind), ...(mill && typeof done !== 'string' ? { give: energyOf(done.plot, mill) } : {}) })), after && after.compute !== b.compute ? h('span', { class: after.compute < b.compute ? 'tip less' : 'tip' }, this.tip(after.compute - b.compute)) : null, ...notes.slice(0, 3).map(([s, bad]) => h('p', { class: bad ? 'bad' : '' }, s)))), h('div', { class: 'ways-of' }, ...(cost > this.store.tokens ? this.needs(cost - this.store.tokens, kind) : [h('button', { type: 'button', class: `main${o.sure ? ' sure' : ''}`, disabled: !ok, onclick: () => this.put() }, label), !moves && this.act.plan() === kind ? h('button', { type: 'button', onclick: () => { this.act.setPlan(null); this.render(); } }, x.isGoal) : null]), thingOf(kind).inside || thingOf(kind).flat ? null : h('button', { type: 'button', onclick: () => this.turn() }, x.turn), h('button', { type: 'button', onclick: () => { this.drop(); if (this.making) this.resume(); else if (!this.tray) this.homeward(); } }, moves ? x.cancel : o.last ? x.done : x.cancel))];
+  }
+  private state(it: Thing, b: Balance) { const x = t().plot, s = thingOf(it.kind), off = isServer(it.kind) ? lacks(this.plot, it.id, b) : 0; return s.compute ? (off ? fill(x.isOff, { n: number(off) }) : fill(x.isOn, { n: number(s.compute), m: number(s.power ?? 0) })) : s.give ? `${fill(x.isStation, { n: number(energyOf(this.plot, it)) })}${s.air ? `. ${windsOf(this.plot, it) ? fill(windsOf(this.plot, it) === 1 ? x.windOne : x.wind, { n: number(windsOf(this.plot, it)) }) : x.windNone}` : ''}` : isLand(it) ? x.wild : x.onlyLooks; }
+  private about(it: Thing): (Node | null)[] {
+    this.offer = { id: it.id, n: this.back(it) }; const x = t().plot, b = balance(this.plot), s = thingOf(it.kind), off = isServer(it.kind) ? lacks(this.plot, it.id, b) : 0, sure = this.selling === it.id, lost = s.give ? [...b.on].filter((id) => !balance({ ...this.plot, things: this.plot.things.filter((o) => o !== it) }).on.has(id)).length : 0;
+    return [h('div', { class: 'title' }, this.picture(it.kind, 'hand '), h('div', null, h('h2', null, x.what[it.kind]), h('p', { class: off ? 'bad' : '' }, this.state(it, b)), this.free(it) && !isLand(it) ? h('p', sure ? { class: 'bad', role: 'alert' } : null, x.gift) : null, this.minutes(it) && this.back(it) ? h('p', null, fill(x.allBack, { m: number(this.minutes(it)) })) : null, sure && lost ? h('p', { class: 'bad', role: 'alert' }, fill(x.turnsOff, { n: lost })) : null)), h('div', { class: 'ways-of' }, off ? h('button', { type: 'button', class: 'main', onclick: () => { this.tray = 'energy'; this.take({ kind: stationFor(b.wanted - b.power).kind }); } }, x.moreEnergy) : null, h('button', { type: 'button', onclick: () => this.take({ id: it.id }) }, x.move), h('button', { type: 'button', class: sure ? 'sure' : '', onclick: () => this.sell(it) }, isLand(it) ? x.remove : it.was && this.minutes(it) ? (sure ? fill(x.sure, { n: `+${number(this.back(it))}` }) : fill(x.bringBack, { name: x.what[it.was.kind] })) : this.free(it) ? (sure ? x.removeSure : x.remove) : fill(sure ? x.sellSure : x.sell, { n: number(this.back(it)) })), this.canSweep(it) && !sure && !this.making && !this.sweep ? h('button', { type: 'button', onclick: () => this.sweepOne(it) }, x.sweep) : null, h('button', { type: 'button', class: 'close', onclick: () => this.choose(null), 'aria-label': t().close }, '✕'))];
+  }
+  private next(): HTMLElement {
+    const x = t().plot, now = HOUSES[this.plot.house]!, next = HOUSES[this.plot.house + 1]; if (!next) return h('div', { class: 'bigger' }, h('p', null, x.biggest)); const floors = (s: typeof now) => s.slots.length + (s.loft ? 1 : 0), { way, rest } = growing(this.plot), stuck = rest.length, calm = rest.length ? 0 : becalmed(this.plot, { ...growing(this.plot).plot, house: this.plot.house + 1 }).less, short = next.price - this.store.tokens, sure = this.selling === -1, row = (name: string, a: number, b: number) => h('p', null, `${name}: `, a === b ? h('b', null, a) : h('b', null, `${a} → ${b}`));
+    return h('div', { class: 'bigger' }, this.picture('house'), h('div', null, h('h2', null, x.nextHouse), short > 0 || stuck ? tokens(next.price) : null, row(x.places, this.places(this.plot.house), this.places(this.plot.house + 1)), row(x.floors, floors(now), floors(next)), next.loft && !now.loft ? h('p', null, x.loft) : null), h('div', { class: 'ways-of' }, stuck ? h('p', { class: 'bad', role: 'status' }, fill(x.clearFirst, { what: this.names(rest) })) : way.length ? h('p', null, fill(x.movesAway, { what: this.names(way) })) : null, calm ? h('p', { class: 'bad' }, fill(x.houseWind, { n: number(calm) })) : null, ...(short > 0 && !stuck ? this.needs(short, 'house') : [h('button', { type: 'button', class: `main${sure ? ' sure' : ''}`, disabled: stuck > 0, onclick: () => this.grow() }, fill(sure ? x.sure : x.grow, { n: number(next.price) }))])));
+  }
+  /** `where` tells apart two of the same that are on the page at once. */
+  private picture(kind: ThingId | 'house', where = '') { const key = `${where}${kind}${kind === 'house' ? this.plot.house : ''}`; let c = this.pictures.get(key); if (!c) { c = h('canvas', { class: 'shot', width: 192, height: 144 }); this.pictures.set(key, c); this.missing.push({ kind, canvas: c }); } return c; }
+}

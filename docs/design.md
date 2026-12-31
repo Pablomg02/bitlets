@@ -48,6 +48,7 @@ Both ways out should leave you wanting another match, so both let you start agai
   more than anybody nearby could see. After an ability or a run-over it also says what was in their hands, not what did it.
 - **The closest challenge** is the one with the largest part done. Records, such as the best upload, only count when there is nothing else, because each match starts them from zero. Guests see the
   one that this match would have left them closest to. Private matches do not count for any, so they show none.
+- **What one brings is chosen each time that it is lost.** After being deleted the amount goes back to none, the button to play says how much would go in, and the final screen always says how much is saved.
 - **A guest can play again without losing the haul.** Everything uploaded in the last 15 minutes waits, and one account gets it all. The final screens and the menu say how long is left.
 
 ## Tokens
@@ -140,7 +141,7 @@ What saved tokens are for, besides the next match: looks, for ever. The list wit
 - **Never by chance and never for money.** There are no boxes, no offers with an end and no other way to pay. What a challenge gives is not sold, so it still says what somebody has done.
 - **Everything can be tried on,** also by guests, who are told that buying needs an account. From 3,000 tokens on it asks before selling, because nothing is given back.
 - **Something is always close and something is far away.** The menu says what the tokens can already have or what comes next, and one can choose what to save for. The shop goes from the cheapest to the dearest.
-- **Buying never costs a place in the ranking,** which counts what has been saved and what has been spent in the shop. Otherwise the richest would be whoever wishes for nothing.
+- **Buying never costs a place in the ranking,** which counts what has been saved and what has been spent in the shop and on the plot. Otherwise the richest would be whoever wishes for nothing.
 - **Bots never wear any of it.** Whoever does is a person who has saved for it.
 - **Being away costs nothing.** Before the shop, saved tokens above 1,000 shrank by 1% a day.
 
@@ -177,6 +178,101 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 - **The first evening** gives for something, whoever plays. At five hours a week, the dearest takes ten weeks of whoever is learning and between two and four of whoever plays well.
 - With The Monolith and the sign of peace, 8 simulated matches of 14 minutes gave 199 every 10 minutes on average, about what a mix of bots does without them. It shares tokens out more than it adds.
 - These are figures of bots, who bring nothing in. People do, and lose it: watch in the [balance report](telemetry.md) what they save and what goes to looks. If it is too fast, raise the prices from 3,000 on and leave the first ones alone.
+
+## The plot
+
+Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
+instead of the island. Every number is in `packages/shared/src/plot.ts`.
+
+- **Capacity is what one builds for.** It will be what scores in the leagues. Meanwhile it gives a tip in tokens, well below what playing gives, that stops growing after a day.
+- **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
+- **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
+- **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.
+- **A server can take the place of another** for the difference. During the ten minutes, changing one's mind brings the old one back and everything is as it was.
+- **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. The house and its colours cannot be given back.
+- **The land can be cleared and planted again.** The trees and rocks from the start give nothing when they go, and the shop has more for a few tokens. The first computer was a present, so it gives nothing either.
+- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, benches and rocks are low and do not stop it, and neither does the edge
+  of the plot.
+- **There can be 160 things outside, and 200 paths apart from them.** Servers have the places of the house.
+- **The house has a colour for the roof and another for the walls.** Three of each are free. The rest are bought once, from 200 to 3,000 tokens, and stay with the plot.
+- **What one owns is there.** Saved tokens fill the tanks, stored weapons hang on the wall and one's own bit walks around. With no loft only the best two weapons fit.
+- **Decoration helps in nothing.**
+
+What the page adds to those rules:
+
+- **There is always one next step in sight,** the one that costs the least for each unit of capacity among what is not too far away. Energy goes first if something is off or would be. A bigger house counts with its new places full, and the second one comes as soon as the first is full, because it is the first thing that one sees grow. When there is nothing left to improve it suggests
+  decoration. People can mark something else as their goal, decoration too. There is one goal at a time: what they mark in the shop takes its place, and the other way round.
+- **The goal goes with them.** The menu and the final screen of a match say how much is missing. In the plot, what one cannot afford yet has a button to the island.
+- **A goal never leads to a dead end.** If something fits nowhere, the plot shows the place with the least in its way. Trees, paths and other small things move out of it by themselves, also when the house grows; stations and servers are for their owner to move.
+- **One sees what happens before paying:** where it fits, and how capacity and energy would be. A server that would be off, or that another one would turn off, is named with the energy that it lacks. From 3,000 tokens on it asks first, as the shop does. Energy is what servers ask for against what there is, so a server that is off shows as a number that is over.
+- **A server goes on top of a worse one** to change it. The price that one sees everywhere is what is left to pay.
+- **Colour never says anything alone.** What fits has a whole white edge and what does not has stripes and a dark one; a server without energy is dark and has a bolt crossed out in front.
+- **The front of the house is always open and the camera always looks from the street.** It moves and gets closer, but does not turn, so nobody gets lost and everything inside is in sight.
+- **It has the light of the clock of whoever looks,** and a button for another one, until they close the page. Lamps, servers, the crystal and the goose shine at night.
+- **One's own bit does what one says,** with the keys or by pressing on the ground, and goes back to its own business after ten seconds.
+- **What has just been bought can be undone** with one button, for as long as all of it comes back. Nothing is ever bought or sold at a price other than the one on the button.
+- **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
+- **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
+- **Guests can try it** with tokens that are not real. It is said from the start and once more when they leave, and nothing of it is kept.
+
+### What it costs
+
+Everything is in `HOUSES`, `THINGS` and `TIP`, in `packages/shared/src/plot.ts`. Hours are of playing and without the tip, with the same three players as in [the shop](#how-long-it-takes).
+
+| Step | Tokens | Still learning: 100 every 10 min | Plays well: 275 | With The Monolith: 460 |
+|---|---|---|---|---|
+| Another old computer, the first server | 120 | 12 min | 4 min | 3 min |
+| A solar panel | 200 | 20 min | 7 min | 4 min |
+| The second house | 500 | 50 min | 18 min | 11 min |
+| A rack and a panel for it | 750 | 75 min | 27 min | 16 min |
+| The third house | 1,500 | 2.5 h | 55 min | 33 min |
+| The fourth house, the first with a loft | 2,500 | 4 h | 1.5 h | 54 min |
+| A blade | 3,000 | 5 h | 1.8 h | 65 min |
+| The fifth house | 3,500 | 6 h | 2.1 h | 76 min |
+| The sixth house | 4,500 | 7.5 h | 2.7 h | 1.6 h |
+| The biggest house | 5,500 | 9 h | 3.3 h | 2 h |
+| A quantum computer | 11,000 | 18 h | 7 h | 4 h |
+| All the colours | 11,800 | 20 h | 7 h | 4.3 h |
+| All the houses | 18,000 | 30 h | 11 h | 6.5 h |
+| A megaserver | 60,000 | 100 h | 36 h | 22 h |
+| Full: the biggest house with the best servers, three megaservers and their energy | about 724,000 | 1,200 h | 440 h | 260 h |
+
+**The tip** grows with the square root of the computing capacity, so that it never becomes the way of getting tokens. It waits for a day and stops there.
+
+| Computing capacity | When | Tokens a day | In time of whoever plays well |
+|---|---|---|---|
+| 2 | A new plot | 11 | 24 s |
+| 32 | Four racks | 45 | 100 s |
+| 152 | A month of playing well | 99 | 3.6 min |
+| 726 | Three months with The Monolith | 216 | 8 min |
+| 3,930 | Everything | 502 | 18 min |
+
+How a sensible player grows, playing 30 minutes a day, simulated for 180 days: they collect the tip once a day, put 15% into decoration, and buy what costs the least for each unit of capacity among what takes no more than half of what the plot has cost so far.
+A bigger house counts with its new places full. In brackets, if 30% of what they earn goes to looks.
+
+| | Still learning: 300 a day | Plays well: 825 | With The Monolith: 1,380 |
+|---|---|---|---|
+| Second and third house, on day | 8 and 18 (11 and 24) | 3 and 7 (4 and 10) | 2 and 5 (3 and 6) |
+| Fourth to seventh house | 39, 70, 97, 126 (52, 93, 127, 163) | 16, 30, 42, 55 (22, 41, 57, 75) | 10, 19, 26, 35 (14, 26, 36, 48) |
+| Capacity after 30 days | 64 (40) | 152 (120) | 256 (184) |
+| After 60 | 144 (88) | 296 (216) | 474 (348) |
+| After 90 | 200 (144) | 456 (330) | 726 (528) |
+| After 180 | 402 (312) | 942 (690) | 1,366 (1,058) |
+| The longest time without buying anything, in the first month and in the third | 4 and 9 days (5 and 10) | 4 and 3 (2 and 8) | 2 and 1 (3 and 2) |
+| Of what they get, from tips | 26% (30%) | 16% (19%) | 13% (15%) |
+
+- **Energy goes where it computes the most,** out of all the ways of sharing it out, so one more server or station never leaves anybody with less, unless it takes the wind away from a windmill. The street gives 5 for nothing: the first rack can run in place of the
+  old computer, and a panel brings that one back.
+- **A bigger house is always worth more than changing the racks of the one there is.** That is what its price has to keep, and a test looks at it. Each one from the fourth on is a whole floor more, so whoever plays well has a new one every one or two weeks
+  during the first two months, and whoever is learning every month.
+- **Better servers cost more for each unit of capacity,** and take less room and energy. A megaserver does not cost more: it takes a piece of the garden instead of a place in the house. Changing them is what there is to do once the house is the biggest.
+- **No way of putting windmills is the best for everything.** In the open, each unit of energy costs 43 tokens. In rows, 48. Together, 56, but then a garden gives almost half as much again. A solar panel is 50 and takes the most room of all. So at first one
+  leaves room around them and fills it with flowers and water, and gets them closer when room runs out.
+- **Two more servers were tried,** between the rack and the blade and between the blade and the quantum computer. They made nobody grow faster and took the place of the third house, so there are none.
+- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but nothing that looks new. Colours take two weeks of what
+  they earn, and then it is for decoration that changes every week and for leagues.
+- Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
+- It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
 
 ## Weapons
 

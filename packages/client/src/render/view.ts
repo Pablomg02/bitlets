@@ -39,6 +39,8 @@ export class GameView {
     this.width = width; this.height = height; const { sharpness, most } = LEVELS[this.level]!;
     this.renderer.setPixelRatio(Math.min(most, (devicePixelRatio || 1) * sharpness)); this.renderer.setSize(width, height, false);
   }
+  /** Side of the shadow map of the quality that there is now. */
+  get shadows() { return LEVELS[this.level]!.shadows; }
   /** `level` is where to start when the picture chooses by itself. */
   setQuality(q: Quality, level: number) {
     if (q !== 'auto') { this.pace = null; this.use({ high: 0, medium: 1, low: 2 }[q]); } else if (!this.pace) { this.pace = new Pace(level, LEVELS.length - 1); this.use(level); }
@@ -48,12 +50,15 @@ export class GameView {
     this.level = level; this.island.setShadows(LEVELS[level]!.shadows); this.resize(this.width, this.height);
   }
 
+  /** Goes on with the island, also while something else is on screen. False when there is nothing left to do. */
+  build(): boolean {
+    if (!this.island.ready) { const end = performance.now() + BUILDING; do this.island.buildNext(); while (!this.island.ready && performance.now() < end); return true; }
+    if (this.map) return false; this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = !hidden; }); return true;
+  }
   draw(scene: SceneState, focus: Focus | null, day: number, o: ViewOptions, t: number, dt: number) {
     this.ready ||= !this.actors.rehearse();
-    if (!this.island.ready) { const end = performance.now() + BUILDING; do this.island.buildNext(); while (!this.island.ready && performance.now() < end); }
-    else if (!this.map) this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = !hidden; });
     // Building takes time that says nothing about how the picture will run afterwards.
-    else if (this.pace?.frame(t - this.before)) { this.use(this.pace.level); this.onAdapt(this.level); }
+    if (!this.build() && this.pace?.frame(t - this.before)) { this.use(this.pace.level); this.onAdapt(this.level); }
     this.before = t;
     const aspect = this.width / this.height, tilt = (o.tilt * Math.PI) / 180, sin = Math.sin(tilt), cos = Math.cos(tilt);
     if (focus) {

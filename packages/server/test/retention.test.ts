@@ -17,6 +17,7 @@ import { emptyWal } from '../src/storage/file.ts';
 import { Retention, type Surroundings } from '../src/storage/retention.ts';
 import { stepAt, totp } from '../src/storage/totp.ts';
 import { Vault } from '../src/storage/vault.ts';
+import { BEFORE_PLOTS } from './before-plots.ts';
 import { BEFORE_SHOP } from './before-shop.ts';
 import { BEFORE_NAMES } from './before-names.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -241,7 +242,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec(BEFORE_NAMES); db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec(BEFORE_PLOTS); db.exec(BEFORE_NAMES); db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, farIn, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
 import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
+import { moodAt } from './sky.ts';
 
 const TAU = Math.PI * 2, CELL = 100;
 /** Each tile is cut in this many pieces across and down, so that less of what is off the screen gets drawn. Not worth it for small things. */
@@ -55,15 +56,7 @@ export class Island {
     this.lampPower = m.lampPower; this.glow = m.glow; this.water.emissiveIntensity = m.glow > 0.2 ? 0.02 : 0.12;
   }
   /** `day` goes from 0 to 1: morning, sunset, night and morning again. */
-  setDay(day: number) {
-    const keys = [[0, 'morning'], [0.24, 'morning'], [0.4, 'sunset'], [0.55, 'sunset'], [0.66, 'night'], [0.9, 'night'], [1, 'morning']] as const;
-    let i = 0; while (i < keys.length - 2 && keys[i + 1]![0] < day) i++;
-    const a = MOODS[keys[i]![1]], b = MOODS[keys[i + 1]![1]], k = clamp((day - keys[i]![0]) / (keys[i + 1]![0] - keys[i]![0]), 0, 1);
-    this.light(a === b ? a : {
-      sky: mix(a.sky, b.sky, k), sun: mix(a.sun, b.sun, k), above: mix(a.above, b.above, k), below: mix(a.below, b.below, k), windows: mix(a.windows, b.windows, k), lamps: mix(a.lamps, b.lamps, k),
-      sunPower: lerp(a.sunPower, b.sunPower, k), fill: lerp(a.fill, b.fill, k), lampPower: lerp(a.lampPower, b.lampPower, k), glow: lerp(a.glow, b.glow, k), sunFrom: [0, 1, 2].map((q) => lerp(a.sunFrom[q]!, b.sunFrom[q]!, k)) as unknown as Mood['sunFrom'],
-    });
-  }
+  setDay(day: number) { this.light(moodAt(day)); }
   /** Moves the shadows, the lit lamps and the ripples to where the camera is looking. */
   follow(x: number, y: number, t: number, distance: number) {
     for (const m of this.fresh.splice(0, this.drawn)) m.frustumCulled = true; this.drawn = this.fresh.length;

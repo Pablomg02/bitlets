@@ -207,6 +207,18 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   or when the profile is read if a challenge is new. A look or a basic weapon that is still locked is taken off on joining, whatever the browser says.
 - What the shop sells (`packages/shared/src/goods.ts`) is kept in `bought`. One transaction takes the tokens, only if there are enough, and writes the row, so two tabs cannot spend the same ones nor
   buy the same thing twice. Tokens that are inside a match have already left the account. The browser says the price that it has shown, and at any other nothing is sold. `spent` is the sum, for the ranking.
+- **The plot** (`packages/shared/src/plot.ts`) is one row of `plots`, with everything that is in it as JSON. The page and the server decide with the same function, `act`: the page to show it at once, and the
+  server again with what is stored, in the transaction that moves the tokens. So of two tabs, the second finds the place taken, the thing sold or another price.
+  - A request says one action and the cost that the page has shown. `readAction` (`src/storage/plots.ts`) copies what the rules know out of it and nothing else.
+  - The tip is worked out when somebody asks, with the clock of the server. Each change first settles what there was with the servers from before it. `collect` pays whole tokens and leaves the fraction.
+  - Each thing keeps what was paid for it (`paid`) and, while all of it comes back, when (`at`). `now` in `PlotState` is the clock of the server, for the page to work out the same. If one of them is a moment late, the cost is another one and nothing is sold.
+    `at` goes away with the next change after those minutes. What was there from the start, and the first computer, have no `paid` and give nothing back.
+  - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. Leagues will have to count in the same way.
+  - What goes in is added to `spent` of the account, and to `spent` of the plot. Selling takes what was paid away from both and gives back that or half, so no circle raises a place in the ranking.
+  - **When the rules change,** `mend` puts back what still fits, in order. What does not is given back at what was paid for it, also if its kind is not in the game any more. So a price, a kind or a place can change without breaking a plot. What was
+    stored before prices were written down counts as if it had cost what it costs today.
+  - The colours are in `paint`, a column of their own. `PAINTS` has their names and prices. What each one looks like is for the page.
+  - A plot exists from the first time that its owner opens it. The tip counts from then.
 - A look (`Look`) travels once to each person who meets the bit. Paints, trails and what comes with an upload are part of it, and the browser of whoever is watching draws them. Only a way of deleting goes in the
   effect itself, because who did it may be far away or hidden.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
@@ -244,7 +256,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 
 ### Ranking
 
-- `/api/leaderboard` shows anyone the name and tokens of the 20 accounts that have saved the most, counting what they spent in the shop. Players are in it unless they leave, in **Account** and
+- `/api/leaderboard` shows anyone the name and tokens of the 20 accounts that have saved the most, counting what they spent in the shop and have in their plot. Players are in it unless they leave, in **Account** and
   without a password (`PUT /api/me/ranking`).
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.
@@ -323,6 +335,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/ui` | Menu, match interface and the labels over characters |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
+| `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
@@ -343,6 +356,21 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
   preview of the link needs the whole address of its picture (`og:image`), so the server writes there the one it was asked by and sends it as it is.
 - `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls. `--touch --size 844x390`
   does it as a phone, with two thumbs on the screen.
+
+### The plot
+
+`packages/shared/src/plot.ts` has the rules, and the page and the server run the same ones.
+
+- `store.ts` keeps what one sees. What one does shows at once and is sent one thing after another, with the price that the page has worked out. If something is refused or there is no answer, everything goes back to what the server says.
+  It also keeps how far the clock of the server is, because what comes back depends on the time, and refuses by itself what is no longer at the price that was shown.
+  `trial.ts` stands in for the server in the memory of the page, for guests and for the demo.
+- `door.ts` is what the rest of the page knows: whether the plot is behind the menu, whether somebody is in it and when it has to go. It is small and comes with the menu. The rest is its own script, asked for once the island is ready, so
+  the first load does not wait for it. The plot is built a few milliseconds per frame.
+- `world.ts` draws with the renderer of the match. Whatever stands still is joined into one geometry per material each time that something changes, so 160 things take as many draw calls as 20. Lights blink because their
+  material does, in three groups. When a match starts it is all disposed of.
+- `camera.ts`, `clock.ts`, `layout.ts`, `place.ts`, `goals.ts` and `walk.ts` are plain numbers, and are tested without a picture. `page.ts` is the only one that touches the page. Its
+  styles stay loaded during a match, so its classes need names that nothing else has.
+- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages.
 
 ## Without a server
 

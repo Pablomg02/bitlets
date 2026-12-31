@@ -35,6 +35,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)), passwords);
   const telemetry = new Telemetry(config.dataDir, script('telemetry/writer'));
   accounts.onBought = (n) => telemetry.flow('looks', n, false);
+  accounts.onPlot = (flow, n) => telemetry.flow(flow, n, false);
   accounts.onDeleted = (id) => telemetry.forgetWho(id);
   accounts.claims.startOver();
   const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now));
