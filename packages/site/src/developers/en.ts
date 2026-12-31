@@ -62,6 +62,12 @@ ${p.run(p.clone, 'cd bitlets', 'podman build -t localhost/bitlets .', 'podman ru
 <li>Prepare the computer, only once.</li><li>Download the game and build it.</li><li>Create the key that protects two-step verification, and keep it somewhere safe.</li><li>Say which domain is yours.</li><li>Start it. It asks for the <code>https</code> certificate by itself.</li>
 </ol>
 <p>The exact commands for each step, and what to do if something fails, are in ${p.doc('docs/self-hosting.md', 'the guide to run a server')}.</p>
+<h2>The website is separate</h2>
+<p>To play, the game is enough. If you want a website too, choose:</p>
+<ul class="plain">
+<li><strong>Link to the official one.</strong> With the setting <code>GUIDE_URL=${p.officialSite}</code>, the menu of your game leads to its guide. There is nothing else to set up.</li>
+<li><strong>Have your own.</strong> Landing page, guides and privacy, with your addresses and the numbers of your version of the game. It uses the same settings as your server, and works anywhere that serves files. The steps are in ${p.doc('docs/site.md#put-it-online', 'the document about the website')}.</li>
+</ul>
 <h2>How many people fit</h2>
 <p>With the normal settings, ${p.n(p.players)} people in ${p.maxRooms} matches. A fast computer can take more: there are ${p.doc('docs/architecture.md#load', 'figures and a tool to measure yours')}.</p>
 <h2>What you take on</h2>

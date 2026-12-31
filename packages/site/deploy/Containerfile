@@ -13,7 +13,11 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 RUN npm ci --ignore-scripts --no-audit --no-fund && rm -rf /root/.npm
 COPY tsconfig.base.json ./
 COPY packages packages
-# What the privacy page says about whoever runs the website. It comes from bitlets.env.
+# Whose website it is: its addresses, and who runs it for the privacy page. They come from bitlets.env, and without them it is the official one.
+ARG SITE_DOMAIN
+ARG DOMAIN
+ARG SOURCE_URL
+ARG ROOM_SIZE
 ARG OPERATOR_NAME
 ARG OPERATOR_CONTACT
 ARG HOSTING_PROVIDER

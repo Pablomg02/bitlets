@@ -62,6 +62,12 @@ ${p.run(p.clone, 'cd bitlets', 'podman build -t localhost/bitlets .', 'podman ru
 <li>Preparar el ordenador, una sola vez.</li><li>Descargar el juego y construirlo.</li><li>Crear la clave que protege la verificación en dos pasos, y guardarla en un sitio seguro.</li><li>Decir cuál es tu dominio.</li><li>Arrancarlo. El certificado para <code>https</code> se pide solo.</li>
 </ol>
 <p>Las órdenes exactas de cada paso, y qué hacer si algo falla, están en ${p.doc('docs/self-hosting.md', 'la guía para montar un servidor')}.</p>
+<h2>La web va aparte</h2>
+<p>Para jugar basta con el juego. Si además quieres una web, elige:</p>
+<ul class="plain">
+<li><strong>Enlazar la oficial.</strong> Con el ajuste <code>GUIDE_URL=${p.officialSite}</code>, el menú de tu juego lleva a su guía. No tienes que montar nada más.</li>
+<li><strong>Montar la tuya.</strong> Portada, guías y privacidad, con tus direcciones y los números de tu versión del juego. Usa los mismos ajustes que tu servidor, y vale en cualquier sitio que sirva archivos. Los pasos están en ${p.doc('docs/site.md#put-it-online', 'el documento de la web')}.</li>
+</ul>
 <h2>Cuánta gente cabe</h2>
 <p>Con los ajustes normales, ${p.n(p.players)} personas en ${p.maxRooms} partidas. Un ordenador rápido aguanta más: hay ${p.doc('docs/architecture.md#load', 'medidas y una herramienta para medir el tuyo')}.</p>
 <h2>A qué te comprometes</h2>
