@@ -191,7 +191,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <p>Una pintura va en cualquier arma que lleves y no se pierde nunca. Si el arma tiene skin propia, se ve esa.</p>
 <p>La clasificación cuenta lo que gastas aquí, así que comprar nunca te quita el puesto. Y no jugar no cuesta nada: tus tokens seguirán ahí cuando vuelvas.</p>
 <h2>No son dinero</h2>
-<p>Los tokens no son una criptomoneda y no se compran ni se venden. Tampoco se pueden pasar de un servidor a otro. Lo único que puedes hacer con ellos es ${to('machines', 'gastarlos en las máquinas')} o en tu aspecto.</p>`,
+<p>Los tokens no son una criptomoneda y no se compran ni se venden. Tampoco se pueden pasar de un servidor a otro. Lo único que puedes hacer con ellos es ${to('machines', 'gastarlos en las máquinas')}, en tu aspecto o en tu casa.</p>`,
     },
     machines: {
       title: 'Máquinas y tienda', lead: 'Dónde gastar los tokens. En una máquina hay de todo; con la tienda portátil, lo justo y más caro.', alt: 'Dos bits delante de dos máquinas, al atardecer',

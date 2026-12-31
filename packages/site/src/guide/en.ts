@@ -191,7 +191,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
 <p>The ranking counts what you spend here, so buying something never costs you a place. And being away costs nothing: your tokens will be there when you come back.</p>
 <h2>They are not money</h2>
-<p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')} or on looks.</p>`,
+<p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')}, on looks or on your house.</p>`,
     },
     machines: {
       title: 'Machines and shop', lead: 'Where to spend your tokens. A machine has everything; the portable shop has the basics, for more.', alt: 'Two bits in front of two machines, at sunset',

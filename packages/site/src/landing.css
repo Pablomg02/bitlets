@@ -22,6 +22,8 @@ h1,h2,h3{line-height:1.05}h3{font-size:clamp(22px,2.2vw,28px)}p{max-width:60ch}
 /* The first screen has its own title and button */
 .top :is(.brand,.play){visibility:hidden}.on .top :is(.brand,.play),.top :is(.brand,.play):focus-visible{visibility:visible}
 
+/* What cannot be seen cannot be pressed */
+.gone,.gone *{pointer-events:none!important}
 main{position:relative;z-index:2}section{padding:0 max(5vw,16px);min-height:175vh;position:relative}
 #top{min-height:150vh}#top>div{position:sticky;top:0;height:100vh;height:100svh;display:grid;justify-items:center;align-content:start;text-align:center;gap:clamp(8px,1.6vh,18px);padding-top:58px}
 h1{font-size:clamp(84px,min(14vw,20vh),215px)}h1 img{height:1.222em}
@@ -64,7 +66,7 @@ footer .brand{font-size:44px}footer .play{--b:transparent;font-size:30px;min-hei
 @media(max-width:860px),(max-height:699px){
 section{min-height:0}section:not(#top)::after{content:"";display:block;height:46vh;height:46svh}
 .plate,.plate>div,.cast{display:contents}
-.step{position:sticky;top:0;min-height:100vh;min-height:100svh;padding:60px 0 72px;display:flex;pointer-events:none}.step.gone>div{pointer-events:none}.step+.step,.cast .step{margin-top:6vh;margin-top:6svh}
+.step{position:sticky;top:0;min-height:100vh;min-height:100svh;padding:60px 0 72px;display:flex;pointer-events:none}.step+.step,.cast .step{margin-top:6vh;margin-top:6svh}
 .step>div{width:100%;pointer-events:auto}.step>div,.hello{gap:10px;padding:22px 22px 26px;font-size:16px;line-height:1.42;background:var(--paper);clip-path:var(--cut)}.step,.hello{filter:var(--under)}
 .plate h2{font-size:28px}.plate h3{font-size:20px}.button{font-size:17px;padding:10px 18px 12px;min-height:50px}.go{gap:12px;margin-top:4px}}
 /* Upright, the plates go below the scene */
@@ -91,4 +93,4 @@ section{min-height:0}section:not(#top)::after{content:"";display:block;height:46
 /* Tiny screens, and small ones without JavaScript to make the plates take turns: one after another, as in any page */
 @media(max-height:300px),(max-width:560px) and (max-height:480px),(scripting:none) and (max-width:860px),(scripting:none) and (max-height:699px){.step.step{position:static;min-height:0;margin:0;padding:12px 0}.step.step>div{width:100%}section:not(#top){padding-top:110px;padding-bottom:90px}section:not(#top)::after{display:none}}
 @media(scripting:none){.dark .plate{color:inherit}}
-@media print{#back,#motion,.top{display:none}section,#top,.plate,.step{min-height:0!important;position:static!important;opacity:1!important}section::after{display:none!important}.step.step{margin:0;padding:6px 0;break-inside:avoid}.step.step,.plate{filter:none}#top>div{position:static;height:auto}.dark .plate{color:inherit}}
+@media print{#back,#motion,.top{display:none}section,#top,#top>div,.plate,.step{min-height:0!important;position:static!important;opacity:1!important}section::after{display:none!important}.step.step{margin:0;padding:6px 0;break-inside:avoid}.step.step,.plate{filter:none}#top>div{position:static;height:auto}.dark .plate{color:inherit}}

@@ -11,6 +11,8 @@ let tops: number[] = [], cards: Card[] = [], live = false, paused = false, asked
 
 /** Where each section starts, and after them the end of the page. On small screens, also where each of its steps does: they stick, so they cannot say it themselves. */
 const measure = () => {
+  // Another size may have other cards, and whatever is no longer one has to be seen.
+  for (const { el } of cards) { el.style.opacity = ''; el.classList.remove('gone'); }
   tops = [...sections.map((s) => s.offsetTop), document.documentElement.scrollHeight - innerHeight];
   cards = sections.flatMap((s, i) => {
     const wide = s.classList.contains('wide') && bare.matches, end = tops[i]! + s.offsetHeight, room = (el: Element) => (el.firstElementChild as HTMLElement).offsetTop - MENU; let y = tops[i]!;
@@ -42,7 +44,7 @@ function picture(n: number) {
 const follow = () => {
   const a = at(); if (innerWidth === width) seen = scrollY; document.body.classList.toggle('on', scrollY > innerHeight * 0.55); picture(Math.round(a));
   // With reduced motion nothing fades, but the steps still have to take turns and nothing goes under the menu.
-  cards.forEach((c, i) => { const [come, leave] = seenOf(i), k = Math.min(calm && !c.step ? 1 : come, leave); c.el.style.opacity = String(calm ? Math.round(k) : k); c.el.classList.toggle('gone', c.step && k < 0.1); });
+  cards.forEach((c, i) => { const [come, leave] = seenOf(i), k = Math.min(calm && !c.step ? 1 : come, leave); c.el.style.opacity = String(calm ? Math.round(k) : k); c.el.classList.toggle('gone', k < 0.1); });
 };
 const label = () => { const off = paused || !asked; button.classList.toggle('off', off); button.title = off ? play! : pause!; button.setAttribute('aria-label', button.title); };
 async function move() {
@@ -61,8 +63,8 @@ const resize = () => {
   const into = Math.min(1, (seen - tops[i]!) / Math.max(1, tops[i + 1]! - tops[i]!));
   measure(); scrollTo({ top: tops[i]! + into * (tops[i + 1]! - tops[i]!), behavior: 'instant' }); follow();
 };
-/** Whoever moves with the keyboard may land on a step that is waiting for its turn, or that has already had it. */
-addEventListener('focusin', (e) => { const c = cards.find((q) => q.step && q.el.contains(e.target as Node)); if (c && c.el.style.opacity !== '1' && (e.target as Element).matches(':focus-visible')) scrollTo({ top: c.y, behavior: 'instant' }); });
+/** Whoever moves with the keyboard may land on something that is waiting for its turn, or that has already had it. */
+addEventListener('focusin', (e) => { const c = cards.find((q) => q.el.contains(e.target as Node)); if (c && c.el.style.opacity !== '1' && (e.target as Element).matches(':focus-visible')) scrollTo({ top: c.y, behavior: 'instant' }); });
 addEventListener('scroll', follow, { passive: true }); addEventListener('resize', resize); again(); void document.fonts.ready.then(again);
 button.hidden = false; label();
 // People who asked for less motion, or to save data, see still pictures and can start the movement with the button.
