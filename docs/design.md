@@ -229,10 +229,10 @@ With 8 of the 40 bots starting with one and nothing else, over 10 rooms of 10 mi
 |---|---|---|
 | Nothing but the basic weapon | 3.5 | 3.8 |
 | Raygun | 3.4 | 3.5 |
-| Freezer | 3.4 | 3.0 |
-| Laser | 4.1 | 3.1 |
+| Freezer | 3.7 | 3.4 |
+| Laser | 4.3 | 2.6 |
 
-Chance moves these by three or four tenths. People keep a beam on somebody better than bots, so watch the laser with them.
+Chance moves these by three or four tenths. The laser is the best there is in the hands of bots, as few get one. People may keep the beam on somebody even better, so watch it with them.
 
 ### Where special weapons come from
 
