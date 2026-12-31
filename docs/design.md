@@ -190,6 +190,7 @@ Six can always be chosen before a match, whatever their rarity: dash, blink, shi
 | Meteors | Legendary | 320 | Six fall around the place you aim at. The ground warns 0.9 s before each one, which takes 30 |
 | Helper | Legendary | 320 | A tame leak attacks whoever you are fighting for 15 s. It can be deleted, and is worth nothing |
 
+- Those that go somewhere (dash, blink, hook and meteors) go where you aim, whichever way you are walking.
 - They are meant to be combined: the hook brings someone among the blades, a shield keeps the healing going.
 - They always go on the second key, so nobody carries two of them.
 - Nothing they do hurts the team, nor whoever used them. When an ally betrays its boss, its meteors stop with it.
