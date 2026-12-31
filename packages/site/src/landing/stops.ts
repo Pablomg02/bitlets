@@ -56,6 +56,8 @@ export const STOPS: Stop[] = [
     bits: [{ x: 11150, y: 7710, a: 0.35, look: HERO, weapon: 'raygun', skin: 'mint' }, { x: 11250, y: 7710, a: 2.75, look: L('mushroom', 5), vest: true, ally: true }, { x: 11320, y: 7610, a: 2.3 + Math.sin(t) * 0.2, look: L('star', 4, 'cowboy'), weapon: 'rifle' }] }) },
   { id: 'cloud', x: 3390, y: 5400, up: 74, tilt: 15, dist: 800, text: 'left', time: 2, cast: (t) => ({
     bits: [{ x: 3390, y: 5470, a: P / 2, look: HERO, upload: 0.25 + saw(t, 8) * 0.72, tokens: 400 }, { x: 3540, y: 5510, a: P + 0.1, look: L('ghost', 3, 'pirate'), weapon: 'rifle', firing: true, recoil: Math.max(0, 1 - saw(t, 0.9) * 4) }], bullets: [{ x: 3500 - saw(t, 0.9) * 85, y: 5505 - saw(t, 0.9) * 22, a: P + 0.25 }] }) },
+  { id: 'home', x: 5000, y: 2080, up: 34, tilt: 14, dist: 520, text: 'right', time: 2.1, cast: (t) => ({
+    bits: [{ x: 4960, y: 2160, a: P / 2 + Math.sin(t * 0.8) * 0.3, look: HERO }] }) },
   { id: 'fair', x: 5233, y: 1116, up: 40, tilt: 14, dist: 760, text: 'wide', time: 2.25, down: 0.17, cast: (t) => ({
     bits: [{ x: 5173, y: 1316, a: P / 2 + 0.3, look: HERO }, { x: 5273, y: 1331, a: P / 2 + 0.7 + Math.sin(t * 0.7) * 0.2, look: L('mushroom', 5) }, { x: 5063, y: 1301, a: P / 2 - 0.4 + Math.sin(t * 0.8) * 0.2, look: L('star', 4, 'cowboy') }, { x: 5368, y: 1306, a: P / 2 + 0.4, look: L('ghost', 3, 'pirate') }, { x: 4978, y: 1321, a: 1, look: L('cube', 1) }],
     bugs: [{ type: 'goose', id: 14, x: 5483, y: 1286, a: 1.9, speed: 50, phase: t * 5 }] }) },

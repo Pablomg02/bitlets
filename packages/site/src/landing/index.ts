@@ -6,7 +6,7 @@ type Entry = [title: string, ...paragraphs: string[]];
 export interface LandingTexts {
   title: string; description: string; line: string; free: string;
   story: Entry; bugs: Entry; /** What each bug is like, in one line. */ cast: { leak: string; daemon: string; firewall: string; goose: string };
-  tokens: Entry; match: Entry; prepare: Entry; hunt: Entry; machines: Entry; pacts: Entry; cloud: Entry; lose: string; controls: string;
+  tokens: Entry; match: Entry; prepare: Entry; hunt: Entry; machines: Entry; pacts: Entry; cloud: Entry; /** The plot of each player, and what everything is for. */ home: Entry; lose: string; controls: string;
   fair: Entry; open: Entry; code: string; docs: string; licences: Entry[];
   play: string; pause: string;
 }
@@ -20,6 +20,7 @@ export function sections(x: LandingTexts, p: Parts, links: { source: string; doc
     bugs: split(x.bugs, `<div class="cast">${(['leak', 'daemon', 'firewall', 'goose'] as const).map((id) => `<div><h3>${p.words.bugNames[id]}</h3><p>${x.cast[id]}</p></div>`).join('')}</div>`),
     tokens: entry(x.tokens), match: entry(x.match) + entry(x.prepare, 3), hunt: entry(x.hunt), machines: entry(x.machines), pacts: entry(x.pacts),
     cloud: `${entry(x.cloud)}<p><strong>${x.lose}</strong></p><div class="controls"><h3>${x.controls}</h3>${p.keys()}</div>`,
+    home: entry(x.home),
     fair: split(x.fair),
     open: `<div class="stack">${entry(x.open)}<p class="go"><a class="button" href="${links.source}">${x.code}</a><a class="button light" href="${links.docs}">${x.docs}</a></p></div><div class="stack">${x.licences.map((q) => entry(q, 3)).join('')}</div>`,
   };
