@@ -13,7 +13,7 @@ export const BUG_IDS = Object.keys(BUGS) as BugId[];
 const cents = (a: number) => Math.round(angleTo(0, a) * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (isHidden(b) ? FLAG.cloak : 0) | (b.vest ? FLAG.vest : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
-  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0) | (b.frost > 0 ? FLAG.frost : 0);
+  (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0) | (b.frost > 0 ? FLAG.frost : 0) | (b.frozen > 0 ? FLAG.frozen : 0);
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}) });
 const bitRow = (b: Bit): BitRow => [
@@ -33,7 +33,7 @@ const lootRow = (l: Loot): LootRow => {
 };
 
 /** Effects that would tell where somebody is without being an attack that others have to see. */
-const isQuiet = ({ e, of }: PlacedFx) => (e.k === 'puff' && of !== null) || e.k === 'ghost' || e.k === 'hurt' || e.k === 'guard' || e.k === 'spark' || e.k === 'reload' || (e.k === 'ring' && !e.wide);
+const isQuiet = ({ e, of }: PlacedFx) => (e.k === 'puff' && of !== null) || e.k === 'ghost' || e.k === 'freeze' || e.k === 'hurt' || e.k === 'guard' || e.k === 'spark' || e.k === 'reload' || (e.k === 'ring' && !e.wide);
 /** Whether it is about this bit or its team. Being close is not enough: two enemies may be in the same cloud. */
 const concerns = (sim: Sim, { e, of }: PlacedFx, me: Bit) => ('o' in e && e.o === me.id) || ('v' in e && e.v === me.id) || of === me || (of !== null && sim.sameTeam(of, me));
 
@@ -46,7 +46,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
     x: round2(b.x), y: round2(b.y), vx: round2(b.vx), vy: round2(b.vy), kx: round2(b.kx), ky: round2(b.ky), hp: Math.max(0, Math.ceil(b.hp)), tokens: Math.floor(b.tokens + 0.001),
     weapon: b.weapon.id, skin: b.weapon.skin, abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
-    overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)),
+    overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
     loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };

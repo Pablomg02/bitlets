@@ -13,7 +13,7 @@ browser ──HTTP──> /            static client
 ## Match loop
 
 - The simulation in `packages/shared` advances in fixed steps of 1/60 s. The server runs it; the client uses the same movement code to
-  predict its own bit.
+  predict its own bit, also while it is slowed down or frozen.
 - The client sends what was pressed on each tick, abilities included, two ticks per message. The server applies one per tick, so
   sending faster never makes anyone faster, and says in every snapshot which one it has reached. The client applies the later ones
   again on top: that is why walking, dashing and blinking never wait for the network.

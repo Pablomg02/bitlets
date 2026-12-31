@@ -120,11 +120,11 @@ ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta c
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende, y de vez en cuando un ${p.t.weapon.laser.toLowerCase()}.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
-<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el rayo o el francotirador.</p>
-<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada, su propio ${p.t.weapon.raygun.toLowerCase()} y, de vez en cuando, un ${p.t.weapon.freezer.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
@@ -195,7 +195,7 @@ ${p.uploads()}
 </ul>`,
     },
     weapons: {
-      title: 'Armas', lead: 'Hay diez. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
+      title: 'Armas', lead: 'Hay doce. Las mejores pesan más, y todas menos las básicas se pueden perder.', alt: 'Cinco bits en fila, cada uno con un arma distinta',
       body: (p, to) => `
 ${p.weapons()}
 <p>Todos los bits tienen ${p.facts.health} de vida, y el cuerpo que elijas no cambia nada. El alcance de la escopeta engaña: los perdigones se abren, y de lejos solo te dará alguno.</p>
@@ -215,10 +215,19 @@ ${p.quickest()}
 <li><strong>${p.t.weapon.burst}:</strong> con un clic salen ${p.WEAPONS.burst.burst.shots} balas, aunque sueltes el botón. Mantiene la puntería de lejos y pesa aún más que el otro fusil.</li>
 <li><strong>${p.t.weapon.raygun}:</strong> no falla por poco y atraviesa a todos los que estén en línea. Entre disparo y disparo pasa más de un segundo.</li>
 <li><strong>${p.t.weapon.sniper}:</strong> ${p.hits('sniper')} disparos desde más lejos que nadie. De cerca no sirve y es la que más pesa: si te alcanzan, cambia al arma básica.</li>
+<li><strong>${p.t.weapon.freezer}:</strong> cada acierto frena, y ${p.WEAPONS.freezer.chill.hits} seguidos dejan a alguien clavado en el sitio. Pega poco más que la pistola, así que congela y remata con lo que más duela.</li>
+<li><strong>${p.t.weapon.laser}:</strong> para quien tiene buen pulso. Cuanto más tiempo lo mantienes sobre alguien, más duele, y si lo pierdes empieza de nuevo.</li>
 </ul>
 <h2>La línea del francotirador</h2>
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
+<h2>El congelador y el láser</h2>
+<p>Tampoco se venden. ${to('bugs', 'El Ganso')} suelta de vez en cuando un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Cortafuegos')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
+<ul class="plain">
+<li><strong>Si te congelan,</strong> no puedes andar, ni usar ${p.t.ability.dash} o ${p.t.ability.blink}, durante ${p.n(p.FROZEN.seconds)} segundo. Sí puedes disparar y usar el escudo. Después nadie puede volver a congelarte en ${p.n(p.FROZEN.immune)} segundos, aunque sean varios.</li>
+<li><strong>Para que no te congelen,</strong> no te quedes a tiro: el escudo para el frío, y detrás de algo no te llegan los disparos. Si pasa algo más de un segundo sin que te den, la cuenta vuelve a empezar.</li>
+<li><strong>Contra el láser,</strong> ponte detrás de algo. Se para en lo primero que toca, y al volver a darte empieza desde abajo.</li>
+</ul>
 <h2>Balas</h2>
 <p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto. Dos tienen el cargador pequeño y traen más: la ${p.t.weapon.double.toLowerCase()}, ${p.supplies('double')} cartuchos de repuesto, y el ${p.t.weapon.burst.toLowerCase()}, ${p.supplies('burst')} balas.</p>
 ${p.magazines()}

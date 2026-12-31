@@ -1,4 +1,4 @@
-import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
@@ -142,18 +142,18 @@ export class Hud {
     if (match.prediction) {
       const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = twins ? weaponName(id, skin) : x.weapon[id], other = !back ? '' : twins ? weaponName(back.id, back.skin) : x.weapon[back.id];
       this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / (WEAPONS[id] as Weapon).reload!) * 100}%` : '0';
-      if (kind) this.when(this.gun, [name, loaded, gun.ammo[kind], gun.reload > 0, x.play].join(), () => {
-        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${gun.ammo[kind]}`; this.held.textContent = gun.reload > 0 ? x.reloading : name;
-        this.gun.classList.toggle('low', loaded <= magazineOf(id) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${name}, ${loaded} / ${gun.ammo[kind]}`);
+      if (kind) this.when(this.gun, [name, loaded, spareOf(gun, id), gun.reload > 0, x.play].join(), () => {
+        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.textContent = gun.reload > 0 ? x.reloading : name;
+        this.gun.classList.toggle('low', loaded <= magazineOf(id) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${name}, ${loaded} / ${spareOf(gun, id)}`);
       });
       this.other.hidden = !back;
-      if (back) this.when(this.other, [other, loadedOf(back), backKind && gun.ammo[backKind], x.play].join(), () => {
-        this.other.replaceChildren(h('b', null, 'X'), h('span', { class: 'what' }, other, h('small', null, backKind ? `${loadedOf(back)} / ${gun.ammo[backKind]}` : ''))); this.other.setAttribute('aria-label', fill(x.otherWeapon, { weapon: other }) + (backKind ? `, ${loadedOf(back)} / ${gun.ammo[backKind]}` : ''));
+      if (back) this.when(this.other, [other, loadedOf(back), backKind && spareOf(gun, back.id), x.play].join(), () => {
+        this.other.replaceChildren(h('b', null, 'X'), h('span', { class: 'what' }, other, h('small', null, backKind ? `${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''))); this.other.setAttribute('aria-label', fill(x.otherWeapon, { weapon: other }) + (backKind ? `, ${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''));
       });
     }
     const cool = match.prediction?.cooldowns ?? me.cooldowns;
     this.abilities.forEach(({ shade, text, button }, i) => {
-      const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
+      const id = me.abilities[i as 0 | 1]; shade.style.height = `${me.frozen > 0 && stuck(id) ? 100 : (cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
       this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
     this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i); b.classList.toggle('ready', this.throwing === i); });
