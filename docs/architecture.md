@@ -20,6 +20,9 @@ browser ──HTTP──> /            static client
 - Magazines, reloading and changing weapon work the same way (`packages/shared/src/gun.ts`): the browser counts its own bullets and shows its
   shots at once, and the server decides how many there really are. A burst that is still coming out is part of that state, so it travels too.
 - Armour is in `packages/shared/src/sim/armor.ts`. The server decides everything about it; the browser only needs to know the piece it wears, because the heavy one slows down.
+- The island is in `packages/shared/src/world.ts`, made of tiles that go in rings: `ringAt` says how far in a place is. What lives in each ring and what its boxes hold is in `content.ts`, and
+  where everything starts and comes back in `sim/places.ts`.
+- A bug that is only strolling moves at every third tick, as often as positions are sent, and half as often if nobody has it on the screen (`rests` in `sim/bugs.ts`). What it owes is added up, so it goes as far.
 - Boxes are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
 - The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits, and those inside smoke, are left out entirely, with what they
   drive, their helper and the effects that would say where they are.
@@ -328,6 +331,8 @@ Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, N
 
 One core can go over 100% because the garbage collector and telemetry have threads of their own.
 
+- **Since the island grew** from 300 × 210 m to 400 × 280 m, with more than twice as many bugs, that table has not been measured again. Side by side on a busy computer, with 160 players, a tick takes 3% longer than
+  before. The simulation alone, with 40 bots, goes from 0.14 to 0.15 ms.
 - **How many fit:** about 800 on a core like this one, which leaves room for busy moments. With 1,500 everybody still gets 20 snapshots
   per second, but unevenly and with nothing to spare. The cores of a small rented server are slower: measure yours before raising
   `MAX_ROOMS`.

@@ -30,8 +30,8 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 ## A match
 
 1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
-2. **Spawn on the coast**, away from everyone, with a short shield.
-3. **Hunt bugs** for tokens and the odd ability.
+2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield.
+3. **Hunt bugs** for tokens and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
 5. **Meet other bits.** Fight, run, or offer a pact.
 6. **Upload.** Stand still for 8 seconds, plus 1 for every 100 tokens you carry. A beam gives you away. Moving or being hit cancels.
@@ -67,7 +67,7 @@ You also take the victim's consumables and half of their bullets, and choose **o
 
 | | Machine | Portable shop |
 |---|---|---|
-| Where | 9 on the island. The typical spot has one 40 m away | Anywhere, with B |
+| Where | 13, none of them on the coast. The typical spot has one 42 m away | Anywhere, with B |
 | What | Weapons, armour, bomb vests, bullets and consumables | Patch, light armour, armour charge and bullets. Never weapons |
 | Price | Three quarters of what each thing is worth | About half as much again as a machine |
 | When | At once | 4 s later. Being hit or uploading cancels it |
@@ -510,18 +510,50 @@ A team is one boss and up to four allies. The boss buys a bomb vest and offers i
 
 ## The island
 
-Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) when people are missing.
+Up to 400 × 280 m for 40 bits, bots included. Rooms fill with [bots](#bots) when people are missing.
+
+**It goes in rings, and how far in one goes is how far one has come.** Everybody lands on the coast. What lives further in is harder and gives more, so nobody has to be told where to go next.
+
+| Ring | Bugs | What there is | How it looks |
+|---|---|---|---|
+| Coast | Leaks and worms, always one close by. None with a weapon | Where one lands. Simple boxes, and a scooter at the end of each road | Green: farms, lakes and woods |
+| Inland | Packs of daemons, Trojans, shells, miners and The Goose | The machines, in villages by the roads, and better boxes | Orange, with some darker woods |
+| Middle | More daemons, Sniffers, The Firewall and the rest | The best boxes and most tokens, and one pair of machines | Violet: ruins and crystals, deeper towards the centre |
+
+- **Every bug belongs to a ring** and comes back in it. It may follow somebody out of it, but not for long. The Goose never goes to the coast by itself.
+- **The colour of the ground says where one is,** and the map has a dotted line around the inland and another around the middle.
+- **Walls in the ruins stop bullets,** so the middle has more cover than the rest, for whoever goes in and for whoever waits there.
+- **Bots do the same as people should:** the ones with nothing hunt by the sea, the ones with something to spend look for a machine, and the well armed go in.
+
+A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island that there was before, of 300 × 210 m and with everything mixed, and on this one:
+
+| | Before | Now |
+|---|---|---|
+| Ends before 30 s | 25% | 10% |
+| Median life | 61 s | 116 s |
+| Uploads | 4% | 10% |
+| Ends without having found another weapon | 56% | 54% |
+| Seconds until it meets another bit | 8 | 24 |
+| Times that a bit is deleted per 10 min, all of them | 4.4 | 2.5 |
+| Of the way along the coast, with a bug in sight | 52% | 90% |
+| Tokens from bugs for each bit in 10 min: coast, inland and middle | 659, 455 and 741 | 862, 1,009 and 1,481 |
+
+- **It gives time to grow, not a weapon.** Lives last twice as long, but as many as before end with the basic weapon. That needs something else.
+- **Half of the stretches of coast without a bug in sight take under 2 s to walk,** and nine out of ten under 6 s. Before it was 5 and 17.
+- **More tokens go around,** about 70% more for each bit, because there are more bugs for the same people. Prices have not changed: watch whether things get too cheap.
+- **Bots go in as they grow:** 86% of the time of those with nothing goes on the coast. Those with a weapon and armour spend 54% inland and 26% in the middle.
+- The tables of weapons, abilities, armour and what is brought in come from the smaller island, where everybody was deleted more often. They still say what is better than what.
 
 | Bug | Behaviour |
 |---|---|
-| Leak | Slow and nearly harmless |
-| Daemon | Hunts in packs; senses you from further away at night |
-| Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun, a rifle or a machine pistol sticks out of its back. Up close, it draws |
-| Sniffer | Up to two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
-| Shell | Up to six, anywhere. Armour in front and skin behind. Turns slowly |
-| Worm | Up to twelve, anywhere. Splits in two when it is deleted, once |
-| Miner | Up to five, anywhere. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
-| The Firewall | One, in the ruins. Paints the ground red before it strikes |
+| Leak | On the coast, and a few inland. Slow and nearly harmless |
+| Daemon | From the inland on. Hunts in packs; senses you from further away at night |
+| Trojan | Up to ten, inland and in the middle. Looks like a leak from afar, but a shotgun, a rifle or a machine pistol sticks out of its back. Up close, it draws |
+| Sniffer | Up to three, in the middle. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
+| Shell | Up to thirteen, inland and in the middle. Armour in front and skin behind. Turns slowly |
+| Worm | Up to thirty, most of them on the coast. Splits in two when it is deleted, once |
+| Miner | Up to ten, inland and in the middle. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
+| The Firewall | One, at the centre of the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Nobody knows who wrote it |
 
 Big bugs that carry special weapons are not built yet: see "Where special weapons come from". Neither is one that is announced on the map.
@@ -531,18 +563,21 @@ Big bugs that carry special weapons are not built yet: see "Where special weapon
 - **Worm.** Its halves have half of everything, so between them they drop what one worm should. It counts as one deleted bug, when the last half goes.
 - **Miner.** It finds a token every 2 s, up to 60, and they lie next to it for everybody to see. It stops while somebody is within 13 m, so waiting next to one is good for
   nothing. At the first blow the small bugs within 20 m come for 8 s, but not the ones with a weapon. It does not see whoever is hidden, so then nobody comes.
-- All of them come back somewhere else, like the ones with weapons, and never close to anybody.
+- All of them come back somewhere else in their ring, like the ones with weapons, and never close to anybody.
 
 ### Boxes
 
-Fourteen at once, in 76 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
+Twenty-five at once, in 200 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
 
-| Inside | How often |
-|---|---|
-| Bullets, usually of a class that whoever opens it is short of | 80% |
-| A consumable | 70%, and always when there is nothing else |
-| Light armour | 20% |
-| One of the weapons that machines sell, the cheaper the likelier | 8% |
+| Inside | Coast | Inland | Middle |
+|---|---|---|---|
+| Boxes at once | 9 | 9 | 7 |
+| Bullets, usually of a class that whoever opens it is short of | 80% | 80% | 90% |
+| A consumable, always when there is nothing else | 70% | 70% | 80% |
+| Armour | 15%, light | 25%, light | 60%, two out of three medium |
+| One of the weapons that machines sell | 8%, the cheaper the likelier | 16%, the cheaper the likelier | 35%, the dearer the likelier |
+
+The ones in the middle are golden with dark straps, and the rest the other way round.
 
 - **Never tokens or special weapons.** Boxes are for getting ready, not for getting rich.
 - **It all falls to the ground,** where anyone can take it.
@@ -550,9 +585,9 @@ Fourteen at once, in 76 places next to houses, in ruins and in farms. The `use` 
 - **Walking, shooting, a dash or any hit stop it,** and it has to start again. A shield keeps it going, as with an upload. Nobody does both things at once.
 - **One bit at a time.** Whoever comes later has to stop the first one.
 - With a vehicle or somebody to offer a pact to around, the key does what is closest.
-- **Nobody can wait for one.** It goes 4 s after it is opened. Another one turns up 100 s later in some other place, chosen at random among those with nobody within 22 m.
+- **Nobody can wait for one.** It goes 4 s after it is opened. Another one turns up 100 s later in some other place of the same ring, chosen at random among those with nobody within 22 m.
 
-With the three new bugs and the boxes, over 40 rooms of 12 minutes with 40 bots, before and after:
+When the three new bugs and the boxes came, still on the smaller island, over 40 rooms of 12 minutes with 40 bots, before and after:
 
 | | Before | After |
 |---|---|---|
