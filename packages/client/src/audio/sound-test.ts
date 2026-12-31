@@ -3,7 +3,7 @@ import { type FxEvent, WEAPONS, type Weapon, type WeaponId, secondsFor } from '@
 import { type UiSound, createAudio } from './index.ts';
 import type { MusicPlace } from './music.ts';
 import { renderSound } from './render.ts';
-import { type SongName, songFor } from './song.ts';
+import { type Season, seasonOf } from './song.ts';
 import type { SoundName } from './sounds.ts';
 
 const audio = createAudio();
@@ -34,6 +34,7 @@ const EVENTS = {
   pulse: (at) => send({ k: 'ring', r: 170, wide: 1 }, at),
   guard: (at) => send({ k: 'guard' }, at),
   meteor: (at) => send({ k: 'meteor', r: 62 }, at),
+  frost: (at) => send({ k: 'frost', r: 110, o: 1 }, at),
   impact: (at) => send({ k: 'spark' }, at),
   hurt: (at) => send({ k: 'hurt', n: 15 }, at),
   gone: (at) => send({ k: 'boom', r: 34 }, at),
@@ -52,11 +53,11 @@ const GROUPS: [string, [SoundName, string, string][]][] = [
   ]],
   ['Abilities', [
     ['dash', 'Dash', 'A burst of speed'], ['cloak', 'Cloak', 'Fading from view'], ['hook', 'Hook', 'Thrown'],
-    ['pulse', 'Pulse', 'A shockwave that pushes'], ['guard', 'Shield hit', 'A shot that does nothing'], ['meteor', 'Meteor', 'Falling, then the blow'],
+    ['pulse', 'Pulse', 'A shockwave that pushes'], ['guard', 'Shield hit', 'A shot that does nothing'], ['meteor', 'Meteor', 'Falling, then the blow'], ['frost', 'Frost grenade', 'Thrown, then the ice'],
   ]],
   ['Hits', [
     ['impact', 'Bullet impact', 'On a wall or a body'], ['hurt', 'Damage', 'Someone is hurt'], ['gone', 'Deleted', 'A bit or a bug'],
-    ['blast', 'Bomb vest', 'The biggest explosion'], ['blip', 'Small ring', 'Patches, blinks and arrivals'],
+    ['blast', 'Bomb vest', 'The biggest explosion'], ['blip', 'Small ring', 'Consumables, blinks and arrivals'],
   ]],
   ['Big bugs', [['firewall', 'The Firewall', 'Warning, then the blow'], ['goose', 'The Goose', 'It is about to bite']]],
   ['Tokens and menus', [
@@ -134,14 +135,14 @@ for (const gesture of ['pointerdown', 'pointerup', 'keydown']) addEventListener(
 $('fight').onclick = fight;
 $('crowd').onclick = crowd;
 
-let place: MusicPlace = 'off', song: SongName = songFor(new Date());
-/** One button of each group is down at a time, and any of them starts the song. */
-function tune(nextPlace: MusicPlace, nextSong: SongName) {
-  place = nextPlace; song = nextSong;
-  audio.music(place, song);
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-song]')) b.setAttribute('aria-pressed', String(b.dataset.song === song));
+let place: MusicPlace = 'off', season: Season = seasonOf(new Date());
+/** One button of each group is down at a time, and any of them starts the music. */
+function tune(nextPlace: MusicPlace, nextSeason: Season) {
+  place = nextPlace; season = nextSeason;
+  audio.music(place, season);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === season));
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-place]')) b.setAttribute('aria-pressed', String(b.dataset.place === place));
 }
-for (const b of document.querySelectorAll<HTMLButtonElement>('[data-song]')) b.onclick = () => tune(place === 'off' ? 'menu' : place, b.dataset.song as SongName);
-for (const b of document.querySelectorAll<HTMLButtonElement>('[data-place]')) b.onclick = () => tune(b.dataset.place as MusicPlace, song);
-tune('off', song);
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-season]')) b.onclick = () => tune(place === 'off' ? 'menu' : place, b.dataset.season as Season);
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-place]')) b.onclick = () => tune(b.dataset.place as MusicPlace, season);
+tune('off', season);

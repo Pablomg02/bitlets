@@ -1,6 +1,6 @@
 /** Turns the counters of docs/telemetry.md into answers about the balance. The method is explained there too. */
 import type { DatabaseSync } from 'node:sqlite';
-import { BALANCE_VERSION, ENTRY_OPTIONS, METRE, WEAPON_IDS, WORLD_H, WORLD_W, ZONES, coast, priceOf, zoneAt, type TokenFlow, type WeaponId, type ZoneId } from '@bitlets/shared';
+import { BALANCE_VERSION, ENTRY_OPTIONS, METRE, WEAPON_IDS, WORLD_H, WORLD_W, ZONES, coast, costOf, priceOf, zoneAt, type TokenFlow, type WeaponId, type ZoneId } from '@bitlets/shared';
 import { HEAT_CELL_METRES, TABLES, type TableName } from '../telemetry/schema.ts';
 import { CLEAR, MOST_UNCOUNTED, STREAK, UNKNOWN, above, countRange, enough, limitOf, needed, perTenMinutes, ratioRange, scale, streakOf, type Range } from './luck.ts';
 
@@ -166,7 +166,7 @@ function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd)
   const flow = (s: 'entry' | 'gear' | 'idle') => total(flows.filter((f) => f.source === s), (f) => f.tokens), most = limitFor('people', crowd), saves = lives.filter((l) => l.bot === 0 && (l.ending === 'uploaded' || l.ending === 'stopped'));
   const home = total(saves, (l) => l.tokens), uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), idle = flow('idle'), out = brought + gear + idle, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
   const used: Range = home ? { value: out / home, low: out / range.high, high: range.low ? out / range.low : Infinity } : UNKNOWN, perHour = per(home - out, hours);
-  const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours), raygun = priceOf('raygun')!;
+  const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours), raygun = costOf('raygun', 'machine')!;
   let answer = nobody('people');
   if (hours && crowd === null) answer = UNCOUNTED;
   else if (hours && missing !== 0) answer = missing === null ? 'Not enough data yet, because no person has uploaded.' : waitFor([missing], 'people', crowd);

@@ -1,5 +1,5 @@
 /** Movement shared by the server and by the client's prediction of its own bit. Keep it free of anything the client cannot know. */
-import { ABILITIES, VEHICLES, PATCHES, type VehicleId, type WeaponId } from './content.ts';
+import { ABILITIES, ARMOR, VEHICLES, PATCHES, type ArmorId, type VehicleId, type WeaponId } from './content.ts';
 import { weightOf } from './gun.ts';
 import { angleTo, clamp, lerp } from './math.ts';
 import { METRE, onRoad, type World } from './world.ts';
@@ -11,7 +11,10 @@ export const DASH = { seconds: 0.17, speed: 1150 } as const;
 export interface Mover { x: number; y: number; vx: number; vy: number; kx: number; ky: number }
 export interface Drivable { kind: VehicleId; x: number; y: number; a: number; battery: number; speed: number }
 
-export const walkSpeed = (weapon: WeaponId, overclocked: boolean, back: WeaponId | null = null) => WALK * weightOf(weapon, back) * (overclocked ? PATCHES.overclock.speed : 1);
+/** What the cold leaves of the speed of somebody, given the seconds of it that are left. */
+export const thaw = (frost: number) => (frost > 0 ? PATCHES.frost.speed : 1);
+export const walkSpeed = (weapon: WeaponId, overclocked: boolean, back: WeaponId | null = null, armor: ArmorId | null = null, frost = 0) =>
+  WALK * weightOf(weapon, back) * (armor ? 1 - ARMOR[armor].slower : 1) * (overclocked ? PATCHES.overclock.speed : 1) * thaw(frost);
 
 /** Moves in small sub-steps so fast bodies never cross a wall. */
 export function slide(world: World, m: { x: number; y: number }, vx: number, vy: number, r: number, dt: number) {
@@ -39,13 +42,13 @@ export function blink(world: World, m: { x: number; y: number }, a: number): boo
   return true;
 }
 
-export function drive(world: World, v: Drivable, m: Mover, mx: number, my: number, dt: number) {
+export function drive(world: World, v: Drivable, m: Mover, mx: number, my: number, dt: number, frost = 0) {
   const spec = VEHICLES[v.kind];
   let want = 0;
   if (Math.hypot(mx, my) > 0.1 && v.battery > 0) {
     const turn = angleTo(v.a, Math.atan2(my, mx));
     v.a += turn * Math.min(1, dt * 5);
-    want = spec.speed * (1 - Math.min(0.6, Math.abs(turn) * 0.35)) * (onRoad(m.x, m.y, 20) ? 1 : 0.82) * (world.inPond(m.x, m.y) ? 0.3 : 1);
+    want = spec.speed * (1 - Math.min(0.6, Math.abs(turn) * 0.35)) * (onRoad(m.x, m.y, 20) ? 1 : 0.82) * (world.inPond(m.x, m.y) ? 0.3 : 1) * thaw(frost);
     v.battery = Math.max(0, v.battery - dt / spec.battery);
   }
   v.speed = lerp(v.speed, want, clamp(dt * spec.acceleration, 0, 1));

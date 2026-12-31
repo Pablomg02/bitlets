@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO_IDS, MACHINES, MAX_ENTRY, Sim, WEAPONS, WEAPON_IDS, isBase, isSold, loadedOf, priceOf, rateOf, secondsFor, suppliesOf, type Bit, type Weapon, type WeaponId } from '../src/index.ts';
+import { AMMO_IDS, MAX_ENTRY, SHELVES, Lens, Sim, WEAPONS, WEAPON_IDS, isBase, costOf, isSold, loadedOf, priceOf, rateOf, secondsFor, suppliesOf, type Bit, type Weapon, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60, W = WEAPONS.burst, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
 /** Somebody alone, and the moment of each of its shots. */
@@ -38,6 +38,12 @@ test('whatever makes no sense while shooting cuts the burst, and never lets it s
   }
 });
 
+test('every bullet of a burst that comes out of the smoke gives away who shoots', () => {
+  const { sim, me, shots } = alone(), foe = sim.spawn({ name: 'foe' }); Object.assign(foe, { x: me.x + 400, y: me.y, shield: 0 }); me.patches = ['smoke']; sim.usePatch(me, 0); run(sim, 1);
+  const seen = () => new Lens(sim).snapshot(foe, foe, 1, 0, new Set(), false).bits.some((r) => r[0] === me.id); assert.equal(seen(), false, 'hidden'); click(sim, me); assert.ok(seen()); const exposed = me.exposed;
+  run(sim, 2 * W.burst.gap + 0.03); assert.equal(shots.length, W.burst.shots); assert.ok(me.exposed > exposed - 0.05, 'the last one counts again'); run(sim, 1.2); assert.equal(seen(), false);
+});
+
 test('uploading does not cut a burst, and being deleted does', () => {
   { const { sim, me, shots } = alone(); click(sim, me); sim.toggleUpload(me); run(sim, 0.5); assert.equal(shots.length, W.burst.shots); assert.ok(me.upload); }
   { const { sim, me, shots } = alone(); click(sim, me); sim.forfeit(me); run(sim, 0.5); sim.place(me, 0); run(sim, 0.5); assert.equal(shots.length, 1); }
@@ -52,11 +58,11 @@ test('the rate and the time that everything else trusts are the real ones', () =
 });
 
 test('everything the machine sells can be paid with what can be brought in, comes with bullets, and some bot buys it', () => {
-  const sold = MACHINES.hardware.filter((i): i is Extract<typeof i, WeaponId> => i in WEAPONS), bought = new Set<string>(); assert.deepEqual(sold, WEAPON_IDS.filter((id) => isSold(id)).sort((a, b) => sold.indexOf(a as never) - sold.indexOf(b as never)));
+  const sold = SHELVES.hardware.filter((i): i is Extract<typeof i, WeaponId> => i in WEAPONS), bought = new Set<string>(); assert.deepEqual(sold, WEAPON_IDS.filter((id) => isSold(id)).sort((a, b) => sold.indexOf(a as never) - sold.indexOf(b as never)));
   for (const id of sold) {
     assert.ok(!isBase(id) && priceOf(id)! <= MAX_ENTRY, id); const { sim, me } = alone('knife'), m = sim.world.machines.find((q) => q.kind === 'hardware')!;
     Object.assign(me, { x: m.x, y: m.y + 48, tokens: 500 }); assert.ok(sim.buy(me, id)); assert.equal(me.ammo[(WEAPONS[id] as Weapon).ammo!], suppliesOf(id));
-    for (let i = 0; i < 4; i++) { const b = sim.spawn({ name: 'b', bot: 'easy', weapon: { id: 'knife', skin: 'stock' }, tokens: Math.ceil(priceOf(id)! * 1.15) }); Object.assign(b, { x: m.x, y: m.y + 60 }); sim.events.bought = (_, item) => { bought.add(item); }; run(sim, 2); sim.remove(b); }
+    for (let i = 0; i < 4; i++) { const b = sim.spawn({ name: 'b', bot: 'easy', weapon: { id: 'knife', skin: 'stock' }, tokens: Math.ceil(costOf(id, 'machine')! * 1.15) }); Object.assign(b, { x: m.x, y: m.y + 60 }); sim.events.bought = (_, item) => { bought.add(item); }; run(sim, 2); sim.remove(b); }
   }
   assert.deepEqual([...bought].filter((i) => i in WEAPONS).sort(), [...sold].sort());
 });

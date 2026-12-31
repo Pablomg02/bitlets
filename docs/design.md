@@ -23,7 +23,8 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Patches / Hardware | The two vending machines: consumables, and weapons, bullets and vests |
+| Machines | The vending machines. All of them sell weapons, armour and consumables |
+| Portable shop | The basics from anywhere, dearer and with a wait |
 | Upload to the cloud | Leaving the match with what you carry |
 
 ## A match
@@ -48,7 +49,24 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
-You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities.
+You also take the victim's consumables and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
+
+### Machines and the portable shop
+
+| | Machine | Portable shop |
+|---|---|---|
+| Where | 9 on the island. The typical spot has one 40 m away | Anywhere, with B |
+| What | Weapons, armour, bomb vests, bullets and consumables | Patch, light armour, armour charge and bullets. Never weapons |
+| Price | Three quarters of what each thing is worth | About half as much again as a machine |
+| When | At once | 4 s later. Being hit or uploading cancels it |
+
+- **An order is paid when it arrives,** so there is never anything to give back. One at a time, and one can walk meanwhile.
+- **It is for getting ready.** The wait is there so that nobody buys health in the middle of a fight.
+- **What things are worth does not change.** It is what counts for selling them and for the 500 tokens that can be brought in. Cheaper machines do not let more power into a match.
+- The colour of a machine only says which shelf it shows first.
+
+In 8 simulated matches of 14 minutes, bots spend 60% more than when there were two kinds of machine at full price, 265 tokens every 10 minutes against 168. They are
+deleted as often, 4.1 times. They upload less, 92 tokens against 140, because they spend it: watch whether people do the same.
 
 ### Bringing tokens in
 
@@ -135,7 +153,7 @@ Weapons that shoot have a magazine and can run out. Every weapon of a class shar
   shells with the double barrel and 60 bullets with the burst rifle. A weapon from the machine comes with the same. One from the ground has what was left in it.
 - **Reloading:** when you ask for it, or by itself if you shoot with an empty magazine. You can walk meanwhile. Changing weapon, driving and uploading stop it, and
   nobody reloads while uploading.
-- **Finding more:** most bugs drop a magazine of the first weapon of a class, usually of one you are short of. The Hardware machine sells two at a time.
+- **Finding more:** most bugs drop a magazine of the first weapon of a class, usually of one you are short of. The machines sell two at a time.
 - **With none left** you can still hit with the weapon, weakly, so nobody is ever defenceless.
 
 Magazines take something away only from the weapons that shoot, so the pistol and the rifle hurt a little more than before. In simulated matches the basic weapons
@@ -180,8 +198,8 @@ Two hits from further away than anything else. It is the heaviest weapon and use
 
 - **It never deletes with one shot** someone who has all their health.
 - **A thin line shows where it aims,** as far as it reaches, to everyone who can see it. It goes when it reloads, changes weapon, drives or runs out.
-- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak there
-  is no line, so pulling the trigger only ends the cloak, and then it warns like everybody else.
+- **It warns first.** After taking it in the hands and after reloading, 0.6 s go by with the line in sight before it can shoot. Hidden by the cloak or by
+  smoke there is no line, so pulling the trigger only gives away whoever is hidden, and then it warns like everybody else.
 - **Whoever it aims at sees who it is.** The line gets thicker and the camera goes further away until both are in the picture. It only moves to a side when that is not
   enough, on a phone held upright or with the tilted camera, because moving it would turn the weapon of whoever is aiming.
 
@@ -208,11 +226,42 @@ Machines sell the ordinary weapons. The sniper rifle, and the special ones that 
 - They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
+### Armour
+
+Points that are spent before health. Everybody can see what somebody wears and how much is left.
+
+| Piece | Points | Rarity | Where it comes from |
+|---|---|---|---|
+| Light | 25 | Common | Machines, Trojans and, now and then, daemons |
+| Medium | 50 | Rare | Machines, Trojans and Sniffers |
+| Heavy | 75, and walks 5% slower | Ultra rare | The Firewall and The Goose. Never sold |
+
+- **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
+- **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
+- **It is put on by walking over it,** if it is better than what one wears: a better piece, or the same one with more left. No points are lost when changing, and the old piece stays there for somebody else, unless it is empty.
+- **It comes on top** of the weapon or the ability taken from whoever is deleted.
+- It is lost when uploading. Keeping it between matches will come together with bullets and consumables.
+- The bomb vest of the pacts is something else: it goes over the armour, does not wear out and nobody can take it.
+
+It replaced a vest that took away 40% of the damage until its owner was deleted. Every 10 minutes, in 8 simulated matches of 14 minutes with 40 bots:
+
+| Wearing | Share of the time | Deletes | Is deleted |
+|---|---|---|---|
+| Nothing | 51% | 3.2 | 4.2 |
+| Light | 27% | 3.7 | 4.1 |
+| Medium | 18% | 5.2 | 3.4 |
+| Heavy | 3% | 7.5 | 4.8 |
+
+- The vest was worn 11% of the time, by bits that deleted 8.9 times and were deleted 1.5. Now armour is noticed but nobody is nearly impossible to delete.
+- On average a bit is deleted 3.9 times, against 4.2 with the vest.
+- Good bots wear more of it, so part of the difference between rows is theirs. The heavy one is seen too seldom to trust its row.
+
 ### Rarity
 
 Basic, common, rare, ultra rare and legendary. It says how hard something is to come by, not how strong it is.
 
 - **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry on the island is legendary.
+- **Armour:** the better the piece, the harder it is to find.
 - **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. On the island, the legendary ones only come
   from The Firewall and The Goose, which always drop one.
 
@@ -251,6 +300,60 @@ None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6
 
 In this test they were used at random moments, except repair, which was saved for when nobody was hitting them. People will get more out of the ones that need timing, so
 watch meteors and blades with real players.
+
+### Consumables
+
+What works once: up to three, in any mix, on the keys 1, 2 and 3 or with their buttons. The machines sell them, and what you carry drops if you are deleted.
+Patch is one of them. The code calls all of them patches.
+
+| Consumable | Worth | What it does |
+|---|---|---|
+| Patch | 25 | Heals 50 at once |
+| Overclock | 30 | 40% faster for 10 s |
+| Encryption | 45 | 40% less damage for 12 s |
+| Reboot | 35 | Recharges both abilities |
+| Bullet box | 30 | Fills the reserve of the weapon in the hands or, if it uses no bullets, of the other one |
+| Frost grenade | 50 | Thrown up to 8 m away. Whoever is within 2.8 m when it lands goes at half speed for 3 s |
+| Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
+
+**People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
+trojan 15 and a sniffer 20. The Firewall and The Goose always do.
+
+**The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
+bugs and vehicles too, and does nothing to the team of whoever threw it.
+
+**Smoke** hides like the cloak, and from everybody outside the team: people, bots and bugs, also from those who are inside too.
+
+- Shooting or throwing something from inside gives you away for a second. So a sniper rifle always shows its line before it shoots from there.
+- What somebody hidden drives cannot be seen either, nor their helper.
+- The hook, the pulse and the meteors do not end the smoke, as they do not end the cloak. Nobody hides behind spinning katanas.
+- What is on the ground does not fly towards somebody hidden, who only picks up what they touch.
+- Everybody can see the cloud, so it says that somebody may be there.
+
+Before, only 33 out of 100 lives of a bot used one, and those of the easy ones almost never did. Simulated over 30 rooms of 15 minutes, before and after:
+
+| | Before | After |
+|---|---|---|
+| Lives that use at least one | 33% | 71% |
+| The same, of those that last over a minute | 50% | 86% |
+| Times deleted per 10 min | 4.1 | 4.3 |
+| Times deleted per 10 min: easy, normal and hard | 4.7, 4.2 and 2.6 | 4.8, 4.4 and 3.0 |
+
+Nobody becomes harder to delete, and the island is about as violent as before. None is a must either. With 8 of 40 normal bots starting every life with one of a
+kind, over 12 rooms of 15 minutes, to within half a deletion:
+
+| Starts with | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|
+| Nothing | 4.1 | 4.3 |
+| Patch | 5.0 | 4.2 |
+| Overclock | 4.8 | 4.4 |
+| Encryption | 4.0 | 3.4 |
+| Reboot | 3.8 | 4.4 |
+| Bullet box | 4.1 | 4.3 |
+| Frost grenade | 4.0 | 4.0 |
+| Smoke | 3.5 | 4.0 |
+
+People will get more out of the grenade and the smoke than bots do, so watch them with real players.
 
 ## Challenges
 
@@ -292,7 +395,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 ## Inventory
 
 What is yours, in one place: the basic, stored and protected weapons you can start with, the abilities, the collection of everything you have ever held, and the
-challenges. Abilities and weapons have a card with a demonstration, played with the real rules of the game.
+challenges. Abilities, weapons and consumables have a card with a demonstration, played with the real rules of the game.
 
 ### Stored weapons and abilities
 
@@ -348,8 +451,8 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 | Level | How it plays | Face next to its name |
 |---|---|---|
 | Easy | It knows what everything is for, but reacts late, aims so-so and does not dodge | Wide open eyes |
-| Normal | It dodges now and then, carries a patch and keeps out of fights that it would lose | Half closed eyes |
-| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and patches, and uploads before it gets greedy | A frown |
+| Normal | It dodges now and then, carries a Patch and keeps out of fights that it would lose | Half closed eyes |
+| Hard | It keeps the distance that suits its weapon, uses each ability for what it is good for, buys armour and consumables, and uploads before it gets greedy | A frown |
 
 - **Public matches** have 4 easy ones, 4 normal and 2 hard out of every 10, so there is always somebody to beat and somebody to fear.
 - **Whoever creates a match** chooses that mix or a single level.
@@ -374,6 +477,12 @@ with hard ones only: 5.9 times. The easy ones are already better than the first 
 Low-poly 3D in pastel colours without textures: warm light, cool shadows. The world is pastel and the bits are vivid. Low camera by
 default, tilted as an option. The day moves through morning, sunset and night. Bits are simple shapes with dot eyes. In-world labels
 have no boxes: an icon and an outlined number.
+
+## Sound
+
+The world looks kind and sounds like it is not. Dissonance, dark tones and materials nobody would make an instrument of: iron, bone and
+breath. The menu plays a cheerful tune on a music box that something got to: it sticks, goes sour and winds down. Matches play a chase in
+seven quavers, behind the fight. At Christmas both add chains, a church bell and a carol in a minor key.
 
 ## Accounts and guests
 

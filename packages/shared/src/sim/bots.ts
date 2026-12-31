@@ -1,12 +1,15 @@
-import { ABILITIES, AMMO, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
-import { priceOf } from '../economy.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, PORTABLE, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
-import { METEOR_SECONDS } from '../protocol.ts';
+import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
+import { isBetter, outranks } from './armor.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
+import { inSmoke } from './patches.ts';
+import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
-import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
+import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
@@ -94,7 +97,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
-    if (pain > b.hp * 0.8 || (big && b.hp < 60)) continue;
+    if (pain > lifeOf(b) * 0.8 || (big && b.hp < 60)) continue;
     consider(m, (BUGS[fooled ? 'leak' : m.type].tokens + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
   return best;
@@ -115,17 +118,26 @@ function losing(sim: Sim, b: Bit, brain: Brain, t: Foe): boolean {
   return fear < (brain.fleeing ? 0.9 : 0.6) && !(caught && judgement > 0.5);
 }
 
-/* ---------- Patches and abilities ---------- */
+/* ---------- Consumables and abilities ---------- */
 const slotOf = (b: Bit, id: AbilityId): 0 | 1 | null => (b.abilities[0] === id && b.cooldowns[0] <= 0 ? 0 : b.abilities[1] === id && b.cooldowns[1] <= 0 ? 1 : null);
 const ready = (b: Bit, ...ids: AbilityId[]) => ids.some((id) => slotOf(b, id) !== null);
 
+/** Whether smoke would hide it: not right after giving itself away, nor with blades, nor twice in the same place. */
+const smokes = (sim: Sim, b: Bit) => b.exposed <= 0 && b.blades <= 0 && !inSmoke(sim, b);
 function patchUp(sim: Sim, b: Bit, brain: Brain) {
-  const { craft } = brain.skill, t = brain.target, use = (p: PatchId) => { const i = b.patches.indexOf(p); if (i >= 0 && sim.rng.chance(craft)) sim.usePatch(b, i); };
+  const { craft } = brain.skill, t = brain.target, use = (p: PatchId, at?: { x: number; y: number }) => { const i = b.patches.indexOf(p), now = i >= 0 && sim.rng.chance(craft); if (now) sim.usePatch(b, i, at); return now; };
   if (b.hp <= MAX_HP - PATCHES.patch.heal + (b.patches.length === MAX_PATCHES ? 10 : 0)) use('patch');
+  const kind = classFor(b); if (kind && b.ammo[kind] < AMMO[kind].pack && (t || b.patches.length === MAX_PATCHES)) use('bullets');
   // Any hit stops it, so it takes a moment of peace.
   const mend = slotOf(b, 'repair'); if (mend !== null && b.hp <= 65 && b.calm > 1 && (!t || gap(b, t) > 420 || !sim.world.sees(b, t)) && sim.rng.chance(craft)) sim.ability(b, mend);
-  if (!t || t.kind === 'bug') return;
-  const d = gap(b, t);
+  if (!t) return;
+  const d = gap(b, t), { reach, radius } = PATCHES.frost;
+  // To get away from whoever is close, or to catch up with whoever keeps away from its blade. It aims where the other one will be.
+  if (t.frost <= 0 && !(b.fogged && brain.fleeing) && d < reach + radius * 0.5 && (t.kind === 'bug' ? t.r > 30 && brain.fleeing : t.shield <= 0 && (brain.fleeing ? d < 260 : inHands(b).kind === 'melee' ? d > 130 : d < 200 && WEAPONS[t.weapon.id].kind === 'melee')) && sim.world.sees(b, t)) {
+    const lead = FROST_SECONDS * brain.skill.lead; if (use('frost', { x: t.x + brain.seenX * lead, y: t.y + brain.seenY * lead })) return;
+  }
+  if (t.kind === 'bug') return;
+  if (brain.fleeing && b.cloak <= 0 && smokes(sim, b) && d > 90 && b.calm < 3) use('smoke');
   if (b.encrypt <= 0 && b.calm < 1.5) use('encrypt');
   if (b.overclock <= 0 && (brain.fleeing || (d > 120 && d < 500))) use('overclock');
   if (Math.min(...b.cooldowns) > 3) use('reboot');
@@ -178,8 +190,9 @@ const TASTE: Record<'melee' | 'other', AbilityId[]> = {
 };
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
-  if (l.kind === 'patch') return b.patches.length < MAX_PATCHES;
+  if (l.kind === 'patch') return b.patches.length < MAX_PATCHES && (l.patch !== 'bullets' || classFor(b) !== null);
   if (l.kind === 'weapon') return WEAPONS[l.weapon.id].tier > tierOf(b);
+  if (l.kind === 'armor') return isBetter(b.armor, { id: l.armor, points: l.points - 5 });
   if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;
   const taste = TASTE[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other'];
   return brain.skill.judgement > 0.5 && b.abilities[0] !== l.ability && taste.indexOf(l.ability) < taste.indexOf(b.abilities[1]);
@@ -189,7 +202,8 @@ function worth(b: Bit, brain: Brain, l: Loot): boolean {
 function stay(sim: Sim, b: Bit, brain: Brain): boolean {
   if (brain.skill.judgement < 0.5) return true;
   const left = b.upload!.total - b.upload!.done, near = sim.bitsNear(b.x, b.y, 380).some((o) => o !== b && !hidden(o) && !sim.sameTeam(o, b) && sim.world.sees(b, o));
-  if (!near) return true;
+  if (!near || b.fogged) return true;
+  const smoke = b.patches.indexOf('smoke'); if (smoke >= 0 && smokes(sim, b) && left < PATCHES.smoke.seconds + 1 && sim.rng.chance(brain.skill.craft)) { sim.usePatch(b, smoke); return true; }
   if (left < ABILITIES.shield.seconds) { const i = slotOf(b, 'shield'); if (i !== null) sim.ability(b, i); return true; }
   if (left < 3) return true;
   b.upload = null; return false;
@@ -211,27 +225,34 @@ function roam(sim: Sim, b: Bit, brain: Brain) {
   }
 }
 
+const EXTRAS = { melee: ['frost', 'smoke'], other: ['encrypt', 'smoke'] } as const satisfies Record<string, PatchId[]>;
 /** The weapons of the machine, from worst to best. */
 const SOLD = WEAPON_IDS.filter(isSold).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier);
 /** What it would buy with what it carries, the most useful first. */
 function wish(b: Bit, brain: Brain): ItemId | null {
-  const { stock } = brain.skill, spare = b.tokens - stock * PATCHES.patch.price * 0.5;
-  const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= AMMO[kind].price, best = foundOf(b) ?? b.base;
+  const { stock } = brain.skill, patch = costOf('patch', 'machine')!, spare = b.tokens - stock * patch * 0.5;
+  const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= costOf('ammo', 'machine', 0, kind)!, best = foundOf(b) ?? b.base;
+  /** A better piece, or points for the one it wears once it has lost half of them. */
+  const armour = (tokens: number): ItemId | null => (['medium', 'light'] as const).find((id) => !outranks(b.armor, id) && tokens >= costOf(id, 'machine')!) ?? (b.armor && b.armor.points < ARMOR[b.armor.id].points / 2 && tokens >= costOf('charge', 'machine')! ? 'charge' : null);
   // Nothing is as useful as being able to shoot.
   if (short && !isArmed(b, best)) return 'ammo';
-  if (stock > 1 && !b.vest && b.tokens >= priceOf('vest')!) return 'vest';
-  if (b.tokens >= PATCHES.patch.price && b.patches.length < stock) return 'patch';
+  if (stock > 1 && b.patches.length) { const piece = armour(b.tokens); if (piece) return piece; }
+  // One of each: first what heals, and then what its weapon asks for.
+  const more = b.patches.length < stock && (['patch', ...EXTRAS[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other']] as const).find((p) => !b.patches.includes(p) && b.tokens >= costOf(p, 'machine')!); if (more) return more;
   // The best it can pay for. Between two that are as good, some bots like one and some the other.
-  const guns = SOLD.filter((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1), top = guns.filter((w) => WEAPONS[w].tier === WEAPONS[guns.at(-1)!].tier); if (top.length) return top[b.id % top.length]!;
+  const guns = SOLD.filter((w) => WEAPONS[w].tier > tierOf(b) && spare >= costOf(w, 'machine')! * 1.1), top = guns.filter((w) => WEAPONS[w].tier === WEAPONS[guns.at(-1)!].tier); if (top.length) return top[b.id % top.length]!;
   if (short) return 'ammo';
-  return !b.vest && spare > priceOf('vest')! * 1.6 ? 'vest' : null;
+  return armour(spare / 1.6);
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {
-  const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0) return;
+  const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0 || b.order) return;
   // An ally does not leave its boss alone for a purchase: far enough, it would count as running away.
   if (boss && boss.calm < 4) return;
-  const kind = want in PATCHES ? 'patches' : 'hardware'; let best = kind === 'patches' ? 1500 : 2600;
-  for (const m of sim.world.machines) if (m.kind === kind && !(boss && gap(boss, m) > 400)) { const d = gap(b, m); if (d < best) { best = d; brain.detour = [m.x, m.y + 44]; } }
+  let best = want in PATCHES ? 1500 : 2600;
+  for (const m of sim.world.machines) if (!(boss && gap(boss, m) > 400)) { const d = gap(b, m); if (d < best) { best = d; brain.detour = [m.x, m.y + 44]; } }
+  // Far from all of them, it orders what it can, if that does not leave it with nothing.
+  const cost = best > 1100 && b.calm > 4 && !b.upload && brain.skill.judgement > 0.5 && (PORTABLE as readonly ItemId[]).includes(want) ? costFor(sim, b, want, 'portable', needs(b)) : null;
+  if (cost !== null && b.tokens >= cost * 1.5) { if (want === 'ammo' && classFor(b) !== needs(b)) sim.swap(b); if (sim.order(b, want)) { brain.detour = null; return; } }
   if (!brain.detour || best >= 95) return;
   // The machine sells bullets for the weapon in its hands.
   if (want === 'ammo' && classFor(b) !== needs(b)) sim.swap(b);
@@ -256,7 +277,8 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     const flight = w.speed ? (d / w.speed) * skill.lead : 0, aim = Math.atan2(t.y + brain.seenY * flight - b.y, t.x + brain.seenX * flight - b.x) + brain.slip;
     if (!trick) {
       const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d < w.range * 0.95;
-      const keep = b.cloak > 0 ? melee && within : b.shield <= 0 || !brain.fleeing;
+      // Whoever runs into smoke does not give itself away.
+      const keep = b.cloak > 0 ? melee && within : !brain.fleeing || (b.shield <= 0 && !b.fogged);
       b.firing = keep && within && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
     }
     if (brain.fleeing) { dir = brain.exit; speed = 1; }
@@ -299,6 +321,7 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   // Everybody understands a red circle on the ground.
   for (const m of sim.meteors) if (m.wait <= 0 && !m.off && m.by !== b && !m.friends.includes(b) && METEOR_SECONDS - m.left > react * 0.6 && gap(m, b) < m.r + 14) return facing(m, b);
   if (!brain.alert) return null;
+  for (const f of sim.frosts) if (f.by !== b && !f.friends.includes(b) && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
   if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.bugs) {
     if (m.gone || m.windup <= 0 || sim.friendly(m, b) || Math.abs(m.x - b.x) > 200) continue;
     const slam = m.type === 'firewall', reach = slam ? SLAM_RADIUS + 25 : m.r + b.r + BITE_REACH + 8;

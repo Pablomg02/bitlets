@@ -7,7 +7,7 @@ const byId = <T extends readonly unknown[]>(rows: T[]) => [...rows].sort((a, b) 
 /** Twice, because rounding can take an angle just past half a turn. */
 const angle = (v: number): number => Math.round(Math.atan2(Math.sin(v), Math.cos(v)) * 1000) / 1000;
 const rounded = (e: FxEvent) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === 'a' ? angle(angle(v as number)) : typeof v === 'number' ? Math.round(v) : v]));
-const plain = (s: Snapshot) => JSON.parse(JSON.stringify({ ...s, bits: byId(s.bits), bugs: byId(s.bugs), vehicles: byId(s.vehicles), loot: byId(s.loot), fx: s.fx.map(rounded) }));
+const plain = (s: Snapshot) => JSON.parse(JSON.stringify({ ...s, bits: byId(s.bits), bugs: byId(s.bugs), vehicles: byId(s.vehicles), loot: byId(s.loot), smokes: byId(s.smokes), fx: s.fx.map(rounded) }));
 
 /** People who do a bit of everything, seen through one connection each. */
 function match(seed: number, seconds: number, each: (p: { bit: Bit; writer: SnapshotWriter; reader: SnapshotReader; known: Set<number> }, lens: Lens, n: number, rng: Rng) => void) {
@@ -40,7 +40,7 @@ test('a snapshot reads back as it was written, whatever happens in the match and
     if (!s.me) seen.gone++; else { seen.ride += +(s.me.vehicle >= 0); seen.dash += +!!s.me.dash; seen.upload += +!!s.me.upload; seen.patches += +(s.me.patches.length > 1); if (s.me.use) seen.use.add(s.me.use.k); }
     for (const e of s.fx) seen.fx.add(e.k);
   });
-  assert.ok(seen.ride && seen.dash && seen.upload && seen.gone && seen.patches && seen.use.size >= 4 && seen.fx.size >= 11, `the match covers what matters: ${JSON.stringify({ ...seen, use: [...seen.use], fx: [...seen.fx] })}`);
+  assert.ok(seen.ride && seen.dash && seen.upload && seen.gone && seen.patches && seen.use.size >= 4 && seen.fx.size >= 12, `the match covers what matters: ${JSON.stringify({ ...seen, use: [...seen.use], fx: [...seen.fx] })}`);
   assert.ok(bytes * 4 < json, `${Math.round(bytes / count)} bytes instead of ${Math.round(json / count)}`);
 });
 

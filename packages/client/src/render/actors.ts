@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { ABILITIES, BUGS, COLORS, METEOR_SECONDS, WEAPONS } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
-import { BODY, ammoModel, armsModel, bodyModel, bugModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
+import { BODY, ammoModel, armorModel, armsModel, bodyModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
 import type { BitView, BugView, Line, SceneState } from './scene.ts';
 
 const TAU = Math.PI * 2;
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-interface BitParts { root: THREE.Group; tilt: THREE.Group; body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; eyes: Part; hat: Part; weapon: Part; vest: Part; crown: Part; led: Part; dome: Part; bubble: Part; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; outline: Part }
+interface BitParts { root: THREE.Group; tilt: THREE.Group; body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; eyes: Part; hat: Part; weapon: Part; vest: Part; armor: Part; crown: Part; led: Part; dome: Part; bubble: Part; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; outline: Part }
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
 /** Draws bits, bugs, loot and effects. Meshes are kept and reused, so a busy frame creates nothing. */
@@ -17,6 +17,8 @@ export class Actors {
   private root = new THREE.Group();
   private matte = matte();
   private hurt = matte({ emissive: '#ffffff', emissiveIntensity: 0.65 });
+  /** Smoke in which nothing can be seen, and the one with somebody in sight. */
+  private thick = matte({ transparent: true, opacity: 0.97 }); private thin = matte({ transparent: true, opacity: 0.3, depthWrite: false });
   private lit = new THREE.MeshBasicMaterial({ vertexColors: true });
   private bits: BitParts[] = [];
   private pools = new Map<string, { list: THREE.Mesh<THREE.BufferGeometry, any>[]; used: number }>();
@@ -74,7 +76,7 @@ export class Actors {
     s.bits.forEach((b, i) => this.bit(this.bits[i] ?? this.newBit(), b, t));
     for (let i = s.bits.length; i < this.bits.length; i++) show(this.bits[i]!.root, false);
     for (const b of s.bugs) this.bug(b);
-    this.things(s, t); this.effects(s);
+    this.things(s, t); this.effects(s, t);
     for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) show(p.list[i]!, false);
     for (const i of [this.debris, this.shots, this.tokens]) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
   }
@@ -84,21 +86,21 @@ export class Actors {
     const part = (m: THREE.Material = this.matte): any => { const x = new THREE.Mesh(new THREE.BufferGeometry(), m); x.castShadow = true; x.renderOrder = 2; return x; };
     const clear = (k: 'ico1' | 'ico3', o: THREE.MeshLambertMaterialParameters): Part => { const x = new THREE.Mesh(primitive(k), new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, ...o })); x.renderOrder = 3; return x; };
     const p: BitParts = {
-      root: new THREE.Group(), tilt: new THREE.Group(), body: part(matte({ transparent: true })), eyes: part(), hat: part(), weapon: part(), vest: part(), crown: part(),
+      root: new THREE.Group(), tilt: new THREE.Group(), body: part(matte({ transparent: true })), eyes: part(), hat: part(), weapon: part(), vest: part(), armor: part(), crown: part(),
       led: new THREE.Mesh(primitive('ico1'), new THREE.MeshBasicMaterial({ color: '#ff3040' })), dome: clear('ico3', { color: '#dff4ff', opacity: 0.3 }), bubble: clear('ico1', { color: '#a9ecff', emissive: '#4ab8ff', emissiveIntensity: 0.35, opacity: 0.42 }),
       ring: new THREE.Mesh(this.ringShape, new THREE.MeshBasicMaterial({ transparent: true })),
       // Drawn only where something else is in front: you never lose your own bit behind a house.
       outline: new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 })),
     };
     p.outline.renderOrder = 1; p.led.renderOrder = 2;
-    p.tilt.add(p.body, p.eyes, p.hat, p.vest, p.crown, p.led, p.dome, p.outline); p.root.add(p.tilt, p.weapon, p.ring, p.bubble);
+    p.tilt.add(p.body, p.eyes, p.hat, p.vest, p.armor, p.crown, p.led, p.dome, p.outline); p.root.add(p.tilt, p.weapon, p.ring, p.bubble);
     this.root.add(p.root); this.bits.push(p);
     return p;
   }
 
   private bit(p: BitParts, b: BitView, t: number) {
     const { root, tilt, body } = p, spec = BODY[b.look.shape], { hat } = b.look, ride = b.ride, visible = !b.cloak, speed = ride ? 0 : Math.hypot(b.vx, b.vy);
-    const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, speed / 120), breath = Math.sin(t * 2.4 + b.id * 1.7) * 0.018, wide = 1 + (1 - b.squash) * 0.5 - breath, color = COLORS[b.look.color] ?? COLORS[0];
+    const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, speed / 120), breath = Math.sin(t * 2.4 + b.id * 1.7) * 0.018, wide = 1 + (1 - b.squash) * 0.5 - breath, color = b.frost ? mix(COLORS[b.look.color] ?? COLORS[0], '#bfeaff', 0.65) : COLORS[b.look.color] ?? COLORS[0];
     show(root, true); root.position.set(b.x, ride ? (ride.kind === 'moto' ? 27 : 11) : 0, b.y); root.rotation.y = Math.PI / 2 - b.a; root.scale.setScalar(24.4 * (b.scale ?? 1));
     if (ride && ride.driver === b.id) { root.position.x -= Math.cos(b.a) * 9; root.position.z -= Math.sin(b.a) * 9; }
     const heading = Math.atan2(b.vy, b.vx) - b.a, lean = Math.min(1, speed / 215) * 0.16;
@@ -112,8 +114,10 @@ export class Actors {
     p.hat.visible = visible && hat !== 'none'; if (p.hat.visible) { p.hat.geometry = hatModel(hat); p.hat.position.y = spec.top; }
     p.dome.visible = visible && hat === 'astronaut'; p.dome.scale.set(b.look.shape === 'pill' ? 1.5 : 1.34, 1.34, 1.34); p.dome.position.y = 0.08;
     p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : 0.62); }
-    p.vest.visible = visible && b.vest > 0; if (p.vest.visible) { p.vest.geometry = vestModel(b.vest === 2); p.vest.scale.set(spec.vest[0], 1, spec.vest[1]); }
-    p.led.visible = b.vest === 2 && Math.sin(t * (b.traitor ? 42 : 12)) > 0; p.led.scale.setScalar(0.17); p.led.position.set(0, -0.2, 1.16);
+    p.armor.visible = visible && !!b.armor; if (b.armor && visible) { p.armor.geometry = armorModel(b.armor.id, b.armor.points <= 0); p.armor.scale.set(spec.vest[0], 1, spec.vest[1]); }
+    // Over the armour, if there is any.
+    const over = b.armor ? 1.1 : 1; p.vest.visible = visible && b.vest; if (p.vest.visible) { p.vest.geometry = vestModel(); p.vest.scale.set(spec.vest[0] * over, 1, spec.vest[1] * over); }
+    p.led.visible = b.vest && Math.sin(t * (b.traitor ? 42 : 12)) > 0; p.led.scale.setScalar(0.17); p.led.position.set(0, -0.2, 1.16);
     p.weapon.visible = visible && !(ride && ride.driver === b.id);
     if (p.weapon.visible) {
       const melee = WEAPONS[b.weapon].kind === 'melee', r = b.recoil;
@@ -123,6 +127,7 @@ export class Actors {
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;
     p.bubble.visible = b.shield; if (b.shield) { p.bubble.scale.setScalar(1.66 + Math.sin(t * 9) * 0.03); p.bubble.position.y = 1; p.bubble.rotation.y = t * 0.8; }
     if (b.line && visible) this.line(b, b.line, b.me);
+    if (b.frost) { this.flat(this.disc, b.x, 3, b.y, 30, '#dff6ff', 0.6); for (let i = 0; i < 6; i++) { const a = i * 1.05 + b.id; this.put(this.debris, b.x + Math.cos(a) * 24, 6, b.y + Math.sin(a) * 24, 5, 12 + (i % 3) * 5, 5, '#c9efff', Math.sin(a) * 0.35, a); } }
     if (b.overclock) { const k = (t * 40) % 14; this.flat(this.ringShape, b.x, 4, b.y, 26 + k, '#ffcf5a', 0.7 - k / 22); }
     if (b.blades) for (let i = 0; i < 3; i++) {
       const a = t * 7 + (i * TAU) / 3, d = ABILITIES.blades.reach * 0.72, m = this.solid('blade'); m.geometry = weaponModel('katana', 'stock', false); m.position.set(b.x + Math.cos(a) * d, 26 + Math.sin(t * 5 + i) * 3, b.y + Math.sin(a) * d);
@@ -174,13 +179,14 @@ export class Actors {
       const bob = Math.sin(t * 3 + l.x) * 3;
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
       const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
-      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
-      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
+      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else if (l.kind === 'armor') { m.geometry = armorModel(l.armor); m.position.y += 8; m.scale.setScalar(15); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
+      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : l.kind === 'armor' ? RARITY_COLORS[ARMOR[l.armor].rarity] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
     }
   }
 
   /* ---------- Effects ---------- */
-  private effects(s: SceneState) {
+  private effects(s: SceneState, t: number) {
+    for (const c of s.smokes) { const m = this.solid('cloud'), r = PATCHES.smoke.radius * (0.4 + 0.6 * c.k), up = r * (0.72 + Math.sin(t * 1.3 + c.id) * 0.03) * c.k; m.geometry = cloudModel(); m.material = c.thin ? this.thin : this.thick; m.castShadow = !c.thin; m.renderOrder = 4; m.position.set(c.x, 0, c.y); m.rotation.y = c.id + t * 0.12; m.scale.set(r, Math.max(0.01, up), r); }
     const chunk = (x: number, y: number, z: number, r: number, color: string, a = 0, b = 0) => { if (r > 0.05) this.put(this.debris, x, y, z, r, r, r, color, a, b); };
     for (const d of s.debris) { const k = d.age / d.life, r = d.size * (1 - k); chunk(d.x, 14 + Math.sin(k * Math.PI) * 34, d.y, r, d.color, k * 9, k * 7); }
     for (const { e, age, life, seed } of s.fx) {
@@ -210,6 +216,17 @@ export class Actors {
             if (hit < 0.5) chunk(e.x, 14, e.y, e.r * (0.5 + hit) * (1 - hit * 1.6), hit < 0.15 ? '#ffffff' : '#ffb25e', hit * 3, hit * 2);
             this.flat(this.wideRing, e.x, 5, e.y, e.r * (0.4 + hit * 0.8), '#ffd27a', (1 - hit) * 0.8);
             for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + seed, d = e.r * (0.25 + hit * 0.9); chunk(e.x + Math.cos(a) * d, 8 + Math.sin(hit * Math.PI) * 34, e.y + Math.sin(a) * d, 9 * (1 - hit), i % 2 ? '#7a5a6c' : '#ff9d7a', a, hit * 4); }
+          }
+          break;
+        }
+        case 'frost': {
+          const fly = age / FROST_SECONDS, hit = (age - FROST_SECONDS) / (life - FROST_SECONDS);
+          if (fly < 1) {
+            this.flat(this.disc, e.x2, 4, e.y2, e.r * (0.25 + 0.75 * fly), '#8fd3ff', 0.4); this.flat(this.ringShape, e.x2, 4.5, e.y2, e.r, '#6fb4ff', 0.9);
+            const m = this.solid('loot'); m.geometry = patchModel('frost'); m.position.set(e.x + (e.x2 - e.x) * fly, 24 + Math.sin(fly * Math.PI) * 70, e.y + (e.y2 - e.y) * fly); m.rotation.set(fly * 9, seed, fly * 5); m.scale.setScalar(13);
+          } else {
+            this.flat(this.disc, e.x2, 4, e.y2, e.r * Math.min(1, 0.5 + hit * 3), '#dff6ff', (1 - hit) * 0.75); this.flat(this.wideRing, e.x2, 5, e.y2, e.r * (0.5 + hit * 0.5), '#ffffff', (1 - hit) * 0.7);
+            for (let i = 0; i < 11; i++) { const a = i * 2.4 + seed, d = e.r * Math.sqrt((i + 0.6) / 11), up = Math.sin(Math.min(1, hit * 2.2) * Math.PI * 0.5) * (1 - hit ** 3); this.put(this.debris, e.x2 + Math.cos(a) * d, 8 * up, e.y2 + Math.sin(a) * d, 7 * up, (16 + (i % 3) * 8) * up, 7 * up, i % 2 ? '#bfeaff' : '#f2fcff', Math.sin(a) * 0.4, a); }
           }
           break;
         }

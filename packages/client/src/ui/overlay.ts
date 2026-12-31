@@ -1,6 +1,6 @@
-import { BUGS, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
+import { ARMOR, BUGS, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
-import { PALETTE } from '../render/palette.ts';
+import { ARMOR_BLUE, PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif', TEXT = '"Figtree Variable", system-ui, sans-serif';
@@ -31,10 +31,12 @@ export class Overlay {
         const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0));
         if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
         if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? '#7ef0b0' : '#ff8f7a');
+        // On the same scale as health. An empty one is still in sight: it can be taken.
+        const top = b.armor ? y - 9 : y; if (b.armor && (!b.me || b.armor.points < ARMOR[b.armor.id].points)) { const w = ARMOR[b.armor.id].points * 0.4; this.bar(x - 20 + w / 2, top, w, b.armor.points / ARMOR[b.armor.id].points, ARMOR_BLUE); }
         if (b.me || !b.name) continue;
-        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, y - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, y - 13);
-        if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, y - 19, b.level);
-        if (b.tokens >= 60) this.money(x, y - 32, b.tokens, 16);
+        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, top - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, top - 13);
+        if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, top - 19, b.level);
+        if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }
       for (const b of scene.bugs) if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
@@ -42,6 +44,8 @@ export class Overlay {
     const me = scene.bits.find((b) => b.id === id);
     if (o.hint && me) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
+    // The same for what is on its way, smaller.
+    if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
   }
   private target(m: Match, u: UseHint): { x: number; y: number } | undefined {
     const s = m.scene;
@@ -54,10 +58,10 @@ export class Overlay {
     const { c } = this; c.font = `${size}px ${TITLE}`; c.textAlign = 'left'; const r = size * 0.5, left = x - (c.measureText(String(n)).width + r * 2.3) / 2;
     for (const [p, f] of COIN) this.poly(p, left + r, y, r, f); this.outlined(String(n), left + r * 2.4, y + size * 0.05, size);
   }
-  private bar(x: number, y: number, w: number, k: number, fill: string) { this.poly([[-w / 2 - 3, -4], [w / 2 + 3, -5], [w / 2 + 2, 5], [-w / 2 - 2, 5]], x, y, 1, INK); this.c.fillStyle = fill; this.c.fillRect(x - w / 2, y - 2, Math.max(2, w * clamp(k, 0, 1)), 4.5); }
+  private bar(x: number, y: number, w: number, k: number, fill: string) { this.poly([[-w / 2 - 3, -4], [w / 2 + 3, -5], [w / 2 + 2, 5], [-w / 2 - 2, 5]], x, y, 1, INK); this.c.fillStyle = fill; this.c.fillRect(x - w / 2, y - 2, k > 0 ? Math.max(2, w * clamp(k, 0, 1)) : 0, 4.5); }
   /** The small face that marks a bot. The better it plays, the worse it looks at you. */
   private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }
-  private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 44 + k * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
+  private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 44 + k * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
   private key(x: number, y: number, key: string, text: string) {
     const { c } = this; c.font = `17px ${TITLE}`; const left = x - (c.measureText(text).width + 33) / 2;
     this.poly([[-1, -14], [26, -13], [25, 15], [0, 14]], left, y, 1, INK); this.poly([[2, -11], [23, -10], [22, 9], [3, 8]], left, y, 1, '#ffcf4a');

@@ -39,21 +39,21 @@ export function duel(job: DuelJob): DuelResult {
 export interface RoomJob { kind: 'room'; seed: number; minutes: number; size: number; contestants: string[] }
 export interface Tally { minutes: number; kills: number; deaths: number; byBug: number; uploads: number; uploaded: number; earned: number; bigBugs: number; spent: number; stuck: number }
 export const noTally = (): Tally => ({ minutes: 0, kills: 0, deaths: 0, byBug: 0, uploads: 0, uploaded: 0, earned: 0, bigBugs: 0, spent: 0, stuck: 0 });
-export interface RoomResult { kind: 'room'; tallies: Record<string, Tally>; /** Milliseconds per step. */ load: number; weapons: Record<string, { seconds: number; kills: number; deaths: number }>; abilities: Record<string, { uses: number; kills: number }> }
+export interface RoomResult { kind: 'room'; tallies: Record<string, Tally>; /** Milliseconds per step. */ load: number; weapons: Record<string, { seconds: number; kills: number; deaths: number }>; abilities: Record<string, { uses: number; kills: number }>; /** By the piece it wears. */ armor: Record<string, { seconds: number; kills: number; deaths: number }> }
 
 /** A whole match, with its bugs and its machines, in which as many bits play like each contestant. */
 export function room(job: RoomJob): RoomResult {
   const tallies: Record<string, Tally> = Object.fromEntries(job.contestants.map((c) => [c, noTally()])), who = new Map<number, Tally>(), last = new Map<number, [number, number, number]>();
-  const weapons: RoomResult['weapons'] = {}, abilities: RoomResult['abilities'] = {}, weaponOf = (b: Bit) => (weapons[b.weapon.id] ??= { seconds: 0, kills: 0, deaths: 0 });
+  const weapons: RoomResult['weapons'] = {}, abilities: RoomResult['abilities'] = {}, armor: RoomResult['armor'] = {}, armorOf = (b: Bit) => (armor[b.armor?.id ?? 'none'] ??= { seconds: 0, kills: 0, deaths: 0 }), weaponOf = (b: Bit) => (weapons[b.weapon.id] ??= { seconds: 0, kills: 0, deaths: 0 });
   const sim = new Sim({
     seed: job.seed, events: {
-      deleted: (b, by) => { const t = who.get(b.id)!; t.deaths++; weaponOf(b).deaths++; if (by?.kind === 'bug') t.byBug++; if (by?.kind === 'bit' && by.bit !== b) { who.get(by.bit.id)!.kills++; (weapons[by.weapon] ??= { seconds: 0, kills: 0, deaths: 0 }).kills++; const l = by.bit.lastAbility; if (l && sim.time - l.at < 3) (abilities[l.id] ??= { uses: 0, kills: 0 }).kills++; } },
+      deleted: (b, by) => { const t = who.get(b.id)!; t.deaths++; weaponOf(b).deaths++; armorOf(b).deaths++; if (by?.kind === 'bug') t.byBug++; if (by?.kind === 'bit' && by.bit !== b) { who.get(by.bit.id)!.kills++; armorOf(by.bit).kills++; (weapons[by.weapon] ??= { seconds: 0, kills: 0, deaths: 0 }).kills++; const l = by.bit.lastAbility; if (l && sim.time - l.at < 3) (abilities[l.id] ??= { uses: 0, kills: 0 }).kills++; } },
       uploaded: (b, n) => { const t = who.get(b.id)!; t.uploads++; t.uploaded += n; },
       bought: (b, _i, price) => { who.get(b.id)!.spent += price; },
       ability: (_b, id) => { (abilities[id] ??= { uses: 0, kills: 0 }).uses++; },
       notice: (b, code) => { if (code === 'big_bug') who.get(b.id)!.bigBugs++; },
       sample: (b) => {
-        weaponOf(b).seconds++; const p = last.get(b.id), t = who.get(b.id)!, wants = Math.hypot(b.mx, b.my) > 0.3;
+        weaponOf(b).seconds++; armorOf(b).seconds++; const p = last.get(b.id), t = who.get(b.id)!, wants = Math.hypot(b.mx, b.my) > 0.3;
         if (p && wants && Math.hypot(b.x - p[0], b.y - p[1]) < 25 && p[2] > 0) t.stuck++;
         last.set(b.id, [b.x, b.y, wants ? 1 : 0]);
       },
@@ -66,7 +66,7 @@ export function room(job: RoomJob): RoomResult {
   for (let i = 0; i < steps; i++) { sim.step(STEP); sim.fx.length = 0; }
   const load = (performance.now() - started) / steps;
   for (const b of sim.bits) who.get(b.id)!.minutes += job.minutes;
-  return { kind: 'room', tallies, load, weapons, abilities };
+  return { kind: 'room', tallies, load, weapons, abilities, armor };
 }
 
 export type Job = DuelJob | RoomJob;

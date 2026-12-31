@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, secondsFor, suppliesOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId } from '../src/index.ts';
+import { costOf, AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, secondsFor, suppliesOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId, fullArmor } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
@@ -84,8 +84,8 @@ test('whoever is deleted drops half of its bullets, and a vest destroys them', (
 
 test('the machine sells bullets for the weapon that needs them', () => {
   const { sim, me, notices } = alone({ ...gun('raygun'), base: { id: 'knife', skin: 'stock' } }), m = sim.world.machines.find((q) => q.kind === 'hardware')!; Object.assign(me, { x: m.x, y: m.y + 48, tokens: 100 });
-  me.ammo.energy = 0; assert.ok(sim.buy(me, 'ammo')); assert.deepEqual([me.ammo.energy, me.tokens], [AMMO.energy.pack * 2, 100 - AMMO.energy.price]);
-  sim.swap(me); assert.equal(sim.price(me, 'ammo'), AMMO.energy.price, 'with the knife in the hands, they are for the other one');
+  me.ammo.energy = 0; assert.ok(sim.buy(me, 'ammo')); assert.deepEqual([me.ammo.energy, me.tokens], [AMMO.energy.pack * 2, 100 - costOf('ammo', 'machine', 0, 'energy')!]);
+  sim.swap(me); assert.equal(sim.price(me, 'ammo'), costOf('ammo', 'machine', 0, 'energy'), 'with the knife in the hands, they are for the other one');
   me.ammo.energy = AMMO.energy.max; assert.equal(sim.buy(me, 'ammo'), false); assert.equal(notices.at(-1), 'bullets_full');
   const other = alone(gun('knife')); Object.assign(other.me, { x: m.x, y: m.y + 48, tokens: 100 }); assert.equal(other.sim.buy(other.me, 'ammo'), false); assert.equal(other.notices.at(-1), 'bullets_none'); assert.equal(other.me.tokens, 100);
 });
@@ -112,14 +112,14 @@ test('the machine does not charge for bullets that do not fit', () => {
 
 test('a bot without bullets for its best weapon buys them and goes back to it', () => {
   const { sim, put } = alone(), b = put(2900, { ...gun('rifle'), bot: 'hard', tokens: 60 }), m = sim.world.machines.find((q) => q.kind === 'hardware')!;
-  Object.assign(b, { x: m.x, y: m.y + 60, vest: 1, patches: ['patch', 'patch', 'patch'] }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 4);
+  Object.assign(b, { x: m.x, y: m.y + 60, armor: fullArmor('medium'), patches: ['patch', 'patch', 'patch'] }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 4);
   assert.equal(b.weapon.id, 'rifle'); assert.ok(loadedOf(b.weapon) + b.ammo.rifle > 0);
 });
 
 test('without bullets, a bot buys them before anything else', () => {
   const { sim, put } = alone(), far = (m: { x: number; y: number }) => Math.min(...sim.world.machines.filter((q) => q.kind === 'patches').map((q) => Math.hypot(q.x - m.x, q.y - m.y)));
   const m = sim.world.machines.filter((q) => q.kind === 'hardware').sort((a, b) => far(b) - far(a))[0]!, b = put(2900, { ...gun('rifle'), base: { id: 'knife', skin: 'stock' }, bot: 'hard', tokens: 100 });
-  Object.assign(b, { x: m.x, y: m.y + 60, vest: 1 }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 3); assert.ok(loadedOf(foundOf(b)!) + b.ammo.rifle > 0);
+  Object.assign(b, { x: m.x, y: m.y + 60, armor: fullArmor('medium') }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 3); assert.ok(loadedOf(foundOf(b)!) + b.ammo.rifle > 0);
 });
 
 test('between two machines, the closest one serves', () => {

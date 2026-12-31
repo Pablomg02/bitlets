@@ -1,5 +1,7 @@
-import type { AbilityId, AmmoId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { Gunner, Held } from '../gun.ts';
+import type { Worn } from './armor.ts';
+import type { Order } from './shop.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
 export type { Held };
@@ -59,7 +61,10 @@ export interface Bit extends Gunner {
   /** The same with its second ability. */
   protectedAbility: boolean;
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number];
-  patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
+  patches: PatchId[]; bombs: number;
+  /** The bomb vest of an ally. */
+  vest: boolean;
+  armor: Worn | null;
   boss: Bit | null; traitor: boolean; strayed: number;
   /** Seconds since this ally was warned for shooting its boss, or -1. */
   warned: number;
@@ -69,11 +74,14 @@ export interface Bit extends Gunner {
   repair: number; blades: number; cuts: Map<number, number>;
   /** The last one it hurt or was hurt by. */
   quarrel: { with: Bit | Bug; at: number } | null;
-  shield: number; cloak: number; overclock: number; encrypt: number;
+  shield: number; cloak: number; overclock: number; encrypt: number; /** Seconds of cold left: see `thaw`. */ frost: number;
+  /** Inside smoke, where nobody can see it, and the seconds left until the smoke can hide it after giving itself away. */
+  fogged: boolean; exposed: number;
   dash: number; dashX: number; dashY: number;
   pull: { by: Bit; left: number } | null;
   ride: Vehicle | null;
   upload: { done: number; total: number } | null;
+  order: Order | null;
   /** Seconds since it was last hurt. */
   calm: number;
   /** Not on the island: bots come back when `respawn` runs out, players when they ask. */
@@ -92,7 +100,7 @@ export interface Bug {
   target: Bit | null; wait: number; windup: number; recover: number; chase: number; rest: number;
   /** Only for helpers: who they help, what they are after and the seconds they have left. */
   owner: Bit | null; prey: Bit | Bug | null; left: number;
-  pull: { by: Bit; left: number } | null;
+  pull: { by: Bit; left: number } | null; frost: number;
   /** For those that fight with a weapon: what they carry, whether it is in their hands, the shots left in a row, which way they step aside and the seconds without anybody. */
   gun: Gunner | null; drawn: boolean; burst: number; side: 1 | -1; calm: number;
   /** The last one it aimed at: the next one has to be warned too. */
@@ -108,6 +116,9 @@ export interface Vehicle {
 
 /** One that is about to fall. `wait` is what is left until it is announced. */
 export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
+/** A frost grenade in the air, and where it will land. */
+export interface Frost { x: number; y: number; left: number; by: Bit; /** Who was in the team when it was thrown, as with meteors. */ friends: Bit[] }
+export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (
@@ -116,6 +127,7 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'ability'; ability: AbilityId }
   | { kind: 'patch'; patch: PatchId }
   | { kind: 'ammo'; ammo: AmmoId; value: number }
+  | { kind: 'armor'; armor: ArmorId; points: number }
 );
 
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
@@ -141,4 +153,5 @@ export interface SimEvents {
   /** Once a second, for every bit on the island. */
   sample(bit: Bit, zone: ZoneId): void;
 }
-export interface PlacedFx { x: number; y: number; e: FxEvent }
+/** `of` is whose it is, for the ones that say where that bit is. It is never sent. */
+export interface PlacedFx { x: number; y: number; e: FxEvent; of: Bit | null }

@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 10;
+export const BALANCE_VERSION = 13;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -28,7 +28,7 @@ export interface Weapon {
   pellets?: number;
   /** A good distance to show it from. Bots work out their own: see sim/tactics.ts. */
   prefer: number;
-  /** What it is worth, and what it costs if a machine sells it. Base weapons have none. */
+  /** What it is worth. A machine that sells it asks for less: see SHOP. Base weapons have none. */
   price?: number;
   /** The class of its bullets. Without one it never runs out. */
   ammo?: AmmoId;
@@ -136,29 +136,56 @@ export const isFree = (id: AbilityId): id is Exclude<AbilityId, FoundAbility> =>
 export const FREE_ABILITIES: readonly AbilityId[] = ABILITY_IDS.filter(isFree);
 export const FOUND_ABILITIES = ABILITY_IDS.filter((id): id is FoundAbility => !isFree(id));
 
-/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. */
+/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. Snapshots have room for seven kinds: see wire.ts. */
 export const PATCHES = {
   patch: { price: 25, heal: 50 },
   overclock: { price: 30, seconds: 10, speed: 1.4 },
   encrypt: { price: 45, seconds: 12, damageTaken: 0.6 },
   reboot: { price: 35 },
+  /** Fills the reserve of the weapon in the hands. */
+  bullets: { price: 30 },
+  /** Thrown where it aims, up to `reach` away. Whoever is within `radius` when it lands walks at `speed` for a while. */
+  frost: { price: 50, seconds: 3, speed: 0.5, reach: 320, radius: 110 },
+  /** Falls where it is used. Nobody can see who is within `radius`. */
+  smoke: { price: 40, seconds: 6, radius: 150 },
 } as const;
 export type PatchId = keyof typeof PATCHES;
 export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
 export const MAX_PATCHES = 3;
 
-export const VESTS = { vest: { price: 120, damageTaken: 0.6 }, bomb: { price: 100, damageTaken: 0.75 } } as const;
-export type VestId = keyof typeof VESTS;
+/** What an ally wears while a pact lasts. It is not armour: it does not wear out, and nobody can take it. */
+export const BOMB_VEST = { price: 100, damageTaken: 0.75 } as const;
 
-/** `ammo` is bullets for the weapon of whoever buys. */
-export type ItemId = WeaponId | PatchId | VestId | 'ammo';
-export const MACHINES = {
-  patches: ['patch', 'overclock', 'encrypt', 'reboot'],
-  hardware: ['smg', 'shotgun', 'double', 'rifle', 'burst', 'raygun', 'vest', 'bomb', 'ammo'],
+/** Pieces from worst to best. `points` are spent before health, `slower` is the share of its speed that it takes from whoever wears it and `price` what it is worth. */
+export interface Armor { points: number; slower: number; rarity: Rarity; price: number }
+export const ARMOR = {
+  light: { points: 25, slower: 0, rarity: 'common', price: 45 },
+  medium: { points: 50, slower: 0, rarity: 'rare', price: 90 },
+  heavy: { points: 75, slower: 0.05, rarity: 'ultra', price: 200 },
+} as const satisfies Record<string, Armor>;
+export type ArmorId = keyof typeof ARMOR;
+export const ARMOR_IDS = Object.keys(ARMOR) as ArmorId[];
+/** What a machine gives back to a piece each time. */
+export const CHARGE = { points: 25, price: 15 } as const;
+
+/** `ammo` is bullets for the weapon of whoever buys, and `charge` points for the armour it wears. */
+export type ItemId = WeaponId | PatchId | ArmorId | 'bomb' | 'ammo' | 'charge';
+/** What every machine sells, shelf by shelf. */
+export const SHELVES = {
+  hardware: ['smg', 'shotgun', 'double', 'rifle', 'burst', 'raygun', 'ammo'],
+  armor: ['light', 'medium', 'charge', 'bomb'],
+  patches: ['patch', 'overclock', 'encrypt', 'reboot', 'bullets', 'frost', 'smoke'],
 } as const satisfies Record<string, readonly ItemId[]>;
-export type MachineId = keyof typeof MACHINES;
+export type ShelfId = keyof typeof SHELVES;
+export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
+/** All of them sell the same. This is the shelf it shows first, and what it looks like. */
+export type MachineId = 'hardware' | 'patches';
+/** What can be asked for from anywhere. Never weapons: walking to a machine has to be worth it. */
+export const PORTABLE = ['patch', 'ammo', 'light', 'charge'] as const satisfies readonly ItemId[];
+/** `cost` is how much of the worth of a thing each place asks for it, `reach` how close a machine has to be and `seconds` what an order from anywhere takes. */
+export const SHOP = { cost: { machine: 0.75, portable: 1.125 }, reach: 122, seconds: 4 } as const;
 /** Whether a machine has it. The rest is only found on the island or won. */
-export const isSold = (item: ItemId) => Object.values(MACHINES).some((stock) => (stock as readonly ItemId[]).includes(item));
+export const isSold = (item: ItemId) => SHELF_IDS.some((id) => (SHELVES[id] as readonly ItemId[]).includes(item));
 
 export interface BugSpec {
   hp: number; speed: number;
@@ -167,21 +194,27 @@ export interface BugSpec {
   radius: number; tokens: number;
   /** How far it notices somebody, and how far from home it goes after them. */
   sight: number; leash: number;
-  abilityDrop: number; bullets: number;
+  /** How often it drops an ability, a magazine and a consumable, from 0 to 1. */
+  abilityDrop: number; bullets: number; patch: number;
   /** The weapons it may carry. It always drops the one it has. */
   arms?: readonly WeaponId[];
   /** How many there are on the island, for those that can be anywhere, and seconds until another one comes. */
   count?: number; back?: number;
 }
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6 },
-  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1 },
-  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, arms: ['shotgun', 'rifle', 'smg'], count: 6, back: 150 },
-  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, arms: ['sniper'], count: 2, back: 300 },
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1 },
+  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: 6, back: 150 },
+  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: 2, back: 300 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
+
+/** How often each bug drops a piece of armour, from 0 to 1. Only the two big ones have the heavy one, which no machine sells. */
+export const ARMOR_DROPS: Partial<Record<BugId, Partial<Record<ArmorId, number>>>> = {
+  daemon: { light: 0.05 }, trojan: { light: 0.4, medium: 0.6 }, sniffer: { medium: 1 }, firewall: { heavy: 1 }, goose: { heavy: 1 },
+};
 
 /** How a bug uses each weapon: far worse than somebody who knows how to play, so that carrying a good one does not make it unbeatable. */
 export interface Wield {

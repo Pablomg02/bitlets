@@ -1,9 +1,9 @@
 /** Every character, weapon, bug, vehicle and machine. Bodies have radius 1 and look towards +z. */
 import * as THREE from 'three';
-import type { AmmoId, BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AmmoId, ArmorId, BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
 import { Mesher, cached, color, hull, mix, model, type Point } from './geometry.ts';
 import { OUTLINES, soften } from './outlines.ts';
-import { AMMO_COLORS, PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
+import { AMMO_COLORS, ARMOR_COLORS, PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
 
 const INK = PALETTE.ink, TAU = Math.PI * 2;
 export type Expression = 'calm' | 'angry' | 'scared';
@@ -56,10 +56,18 @@ export const hatModel = (k: Hat | 'crown') => model(`hat:${k}`, (m) => {
   if (k === 'crown') { m.add('cylinder', '#ffcf3f', { y: 0.1, sx: 0.58, sy: 0.24, sz: 0.58 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, x = Math.sin(a), z = Math.cos(a); m.add('cone4', '#ffdc5e', { x: x * 0.48, z: z * 0.48, y: 0.36, sx: 0.17, sy: 0.36, sz: 0.17 }).add('ico0', '#ff6f7d', { x: x * 0.58, z: z * 0.58, y: 0.1, s: 0.08 }); } }
 }, false, 5);
 
-export const vestModel = (bomb: boolean) => model(`vest:${bomb}`, (m) => {
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a), -0.5, Math.cos(a), 0.7, 0.42, 0.16, bomb ? '#ff9a5a' : '#8b93c8', { ry: a }); }
-  if (bomb) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; m.add('cylinder', '#e8475a', { x: Math.sin(a) * 1.14, y: -0.3, z: Math.cos(a) * 1.14, sx: 0.13, sy: 0.5, sz: 0.13 }); }
-  else for (const s of [-1, 1]) m.box(s * 0.36, -0.44, 0.98, 0.44, 0.32, 0.18, '#a9b0e0');
+export const vestModel = () => model('vest', (m) => {
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a), -0.5, Math.cos(a), 0.7, 0.42, 0.16, '#ff9a5a', { ry: a }); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; m.add('cylinder', '#e8475a', { x: Math.sin(a) * 1.14, y: -0.3, z: Math.cos(a) * 1.14, sx: 0.13, sy: 0.5, sz: 0.13 }); }
+}, false, 4);
+/** Plates around the body: the better the piece, the more there are. Empty, only the grey straps are left. */
+export const armorModel = (id: ArmorId, empty = false) => model(`armor:${id}:${empty}`, (m) => {
+  const [plate, strap] = empty ? ['#a9a5bd', '#7d7a96'] as const : ARMOR_COLORS[id], light = mix(plate, '#ffffff', 0.4);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a) * 0.99, -0.52, Math.cos(a) * 0.99, 0.7, empty ? 0.2 : 0.36, 0.14, strap, { ry: a }); }
+  if (empty) return;
+  for (const s of [-1, 1]) m.box(s * 0.36, -0.5, 1.02, 0.56, 0.44, 0.2, plate).box(s * 0.36, -0.36, 1.1, 0.4, 0.09, 0.12, light).box(s * 0.36, -0.5, -1.02, 0.56, 0.44, 0.2, plate);
+  if (id !== 'light') for (const s of [-1, 1]) m.box(s * 1.04, -0.16, 0, 0.3, 0.5, 0.8, plate, { rz: s * 0.24 }).box(s * 1.13, 0.06, 0, 0.26, 0.12, 0.62, light, { rz: s * 0.24 });
+  if (id === 'heavy') for (const s of [-1, 1]) m.add('cone4', light, { x: s * 1.26, y: 0.32, rz: s * -0.7, sx: 0.16, sy: 0.5, sz: 0.16 }).box(s * 0.98, -0.62, 0.62, 0.3, 0.5, 0.5, plate, { ry: s * 0.8 }).box(s * 0.98, -0.62, -0.62, 0.3, 0.5, 0.5, plate, { ry: s * -0.8 });
 }, false, 4);
 
 /* ---------- Weapons: held at the origin, pointing at +z ---------- */
@@ -157,13 +165,26 @@ export const machineModel = (k: MachineId) => model(`machine:${k}`, (m) => {
 export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
   const patches = k === 'patches';
   m.box(-6, 34, 19, 40, 56, 2, patches ? '#fff3d0' : '#d9f0ff').box(-6, 14, 19, 40, 14, 2, patches ? '#ffd9a8' : '#b8d8ff');
-  if (patches) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) m.box(-18 + i * 12, 38 + j * 18, 21, 7, 12, 4, Object.values(PATCH_COLORS)[(i + j * 2) % 4]!).box(-18 + i * 12, 50 + j * 18, 21, 4, 3, 4, '#ffffff');
+  if (patches) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) m.box(-18 + i * 12, 38 + j * 18, 21, 7, 12, 4, Object.values(PATCH_COLORS)[(i + j * 3) % 7]!).box(-18 + i * 12, 50 + j * 18, 21, 4, 3, 4, '#ffffff');
   else m.box(-6, 72, 21, 30, 6, 4, '#5a5480').box(-14, 66, 21, 6, 8, 4, '#5a5480').box(-6, 54, 21, 28, 5, 4, '#e07a62').box(-6, 40, 21, 18, 9, 4, '#7f8ac6').box(-6, 37, 21, 10, 4, 4, '#7f8ac6');
   m.box(21, 58, 20, 7, 7, 4, '#7ef0b0').box(21, 46, 20, 7, 7, 4, '#ffcf5a');
 }, true, 1);
 export const tokenModel = () => model('token', (m) => { m.add('cylinder', '#ffcf4a', { rx: Math.PI / 2, sy: 0.34, jitter: 0.1 }).add('cylinder', '#ffe48a', { rx: Math.PI / 2, z: 0.1, sx: 0.66, sy: 0.3, sz: 0.66 }); });
 export const gemModel = () => model('gem', (m) => { m.add('octahedron', '#b99bff', { sy: 1.3, jitter: 0.16 }).add('octahedron', '#fff4e2', { s: 0.5, y: 1.1 }); });
-export const patchModel = (k: PatchId) => model(`patch:${k}`, (m) => { const c = PATCH_COLORS[k]; m.add('cylinder', c, { y: -0.1, sx: 0.5, sy: 1, sz: 0.5 }).add('cylinder', c, { y: 0.5, sx: 0.28, sy: 0.5, sz: 0.28 }).add('cylinder', '#fff4e2', { y: 0.82, sx: 0.32, sy: 0.2, sz: 0.32 }).add('cylinder', '#fff4e2', { y: -0.1, sx: 0.53, sy: 0.36, sz: 0.53 }); });
+/** Little bottles, except what is thrown and the box of bullets, so that they can be told apart without the colour. */
+export const patchModel = (k: PatchId) => model(`patch:${k}`, (m) => {
+  const c = PATCH_COLORS[k], cream = '#fff4e2';
+  if (k === 'bullets') { m.box(0, -0.6, 0, 1.5, 1, 1.05, c).box(0, -0.25, 0, 1.58, 0.3, 1.13, cream).box(0, 0.4, 0, 1.6, 0.22, 1.15, PALETTE.dark); for (const x of [-0.4, 0, 0.4]) m.add('cylinder', '#ffcf5a', { x, y: -0.1, z: 0.62, sx: 0.14, sy: 0.74, sz: 0.14 }); return; }
+  if (k === 'frost') { m.add('ico1', c, { y: -0.05, s: 0.72, jitter: 0.1 }).box(0, 0.55, 0, 0.42, 0.26, 0.42, PALETTE.dark).box(0.3, 0.5, 0, 0.16, 0.5, 0.2, cream, { rz: 0.5 }); for (let i = 0; i < 6; i++) m.add('octahedron', '#e9f9ff', { x: Math.cos(i * 1.05) * 0.66, y: -0.05 + (i % 2) * 0.24, z: Math.sin(i * 1.05) * 0.66, sx: 0.17, sy: 0.4, sz: 0.17, rz: -Math.cos(i * 1.05) * 0.8, rx: Math.sin(i * 1.05) * 0.8 }); return; }
+  if (k === 'smoke') { m.add('cylinder', PALETTE.dark, { y: -0.15, sx: 0.48, sy: 1.3, sz: 0.48 }).add('cylinder', c, { y: -0.15, sx: 0.52, sy: 0.6, sz: 0.52 }).add('ico0', '#eef0fb', { y: 0.72, s: 0.36, jitter: 0.08 }).add('ico0', '#dfe3f6', { x: 0.36, y: 0.98, s: 0.27, jitter: 0.08 }).add('ico0', '#ffffff', { x: -0.22, y: 1.12, s: 0.24, jitter: 0.08 }); return; }
+  m.add('cylinder', c, { y: -0.1, sx: 0.5, sy: 1, sz: 0.5 }).add('cylinder', c, { y: 0.5, sx: 0.28, sy: 0.5, sz: 0.28 }).add('cylinder', cream, { y: 0.82, sx: 0.32, sy: 0.2, sz: 0.32 }).add('cylinder', cream, { y: -0.1, sx: 0.53, sy: 0.36, sz: 0.53 });
+});
+/** A cloud of smoke of radius 1. */
+export const cloudModel = () => model('cloud', (m) => {
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, s = 0.27 + (i % 3) * 0.03; m.add('ico1', i % 2 ? '#d3d8ee' : '#c2c8e4', { x: Math.cos(a) * (0.98 - s), y: 0.13 + (i % 2) * 0.06, z: Math.sin(a) * (0.98 - s), s, jitter: 0.05 }); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4; m.add('ico1', i % 2 ? '#eef0fb' : '#dfe3f6', { x: Math.cos(a) * 0.36, y: 0.34, z: Math.sin(a) * 0.36, s: 0.32, jitter: 0.05 }); }
+  m.add('ico1', '#f6f7ff', { y: 0.45, s: 0.34, jitter: 0.05 });
+});
 /** An open box with the tips of the bullets sticking out. */
 export const ammoModel = (k: AmmoId) => model(`ammo:${k}`, (m) => { m.box(0, -0.4, 0, 1.5, 0.7, 1, PALETTE.dark).box(0, -0.4, 0, 1.58, 0.26, 1.08, AMMO_COLORS[k]); for (const x of [-0.46, 0, 0.46]) for (const z of [-0.24, 0.24]) m.add('cylinder', AMMO_COLORS[k], { x, y: 0.3, z, sx: 0.17, sy: 0.75, sz: 0.17 }).add('cylinder', '#fff4e2', { x, y: 0.78, z, sx: 0.12, sy: 0.24, sz: 0.12 }); });
 export const unitBox = () => cached('unit-box', () => { const m = new Mesher(true); m.box(0, 0, 0, 1, 1, 1, '#5fe0a0'); return m.build(); });

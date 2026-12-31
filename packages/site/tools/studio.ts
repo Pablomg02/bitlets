@@ -34,7 +34,7 @@ for (const a of [outside, inside]) while (a.rehearse());
 function cast(s: Shot): SceneState {
   const out = emptyScene(); let id = 1;
   for (const b of (s.bits ?? []) as any[]) {
-    const bit: any = { id: id++, name: '', bot: false, a: Math.PI / 2, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ...b, ride: null };
+    const bit: any = { id: id++, name: '', bot: false, a: Math.PI / 2, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ...b, ride: null };
     if (b.ride) { bit.ride = { id: 500 + id, kind: b.ride, x: b.x, y: b.y, a: b.a, battery: 1, driver: bit.id, passenger: -1 }; out.vehicles.push(bit.ride); }
     // A passenger sits higher than the ground without driving.
     if (b.lift) bit.ride = { id: 499, kind: 'moto', x: b.x, y: b.y, a: b.a, battery: 1, driver: -5, passenger: bit.id };
@@ -43,7 +43,7 @@ function cast(s: Shot): SceneState {
   for (const b of (s.bugs ?? []) as any[]) out.bugs.push({ id: id++, a: Math.PI / 2, hp: 1, windup: 0, chasing: false, speed: 0, phase: 0, flash: 0, squash: 1, ...b });
   for (const l of (s.loot ?? []) as any[]) out.loot.push({ id: id++, age: 1, ...l });
   for (const b of (s.bullets ?? []) as any[]) out.bullets.push({ mine: true, ...b });
-  out.fx = (s.fx ?? []) as SceneState['fx'];
+  out.smokes = (s.smokes ?? []) as SceneState['smokes']; out.fx = (s.fx ?? []) as SceneState['fx'];
   if (!s.cut) { out.machines = getWorld().machines; getWorld().vehicles.forEach((v, i) => out.vehicles.push({ id: 900 + i, kind: v.kind, x: v.x, y: v.y, a: Math.PI / 2, battery: 0.8, driver: -1, passenger: -1 })); }
   return out;
 }

@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, CHALLENGES, MACHINES, METRE, PATCHES, VESTS, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, ARMOR, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -36,17 +36,24 @@ export const days = (n: number) => { const years = n % 365 === 0; return new Int
 const percent = (k: number) => Math.round(k * 100);
 export function itemName(id: ItemId): string {
   if (id in PATCHES) return t().patch[id as PatchId];
-  if (id in VESTS) return t().vestName[id as keyof typeof VESTS];
+  if (id in ARMOR) return t().armor[id as ArmorId];
+  if (id === 'charge') return t().charge;
+  if (id === 'bomb') return t().bombVest;
   if (id === 'ammo') return t().bullets;
   return t().weapon[id as WeaponId];
 }
+/** The numbers that the texts about a consumable may ask for. */
+const patchWords = (id: PatchId) => { const p = PATCHES[id], { frost } = PATCHES; return { heal: PATCHES.patch.heal, speed: percent(PATCHES.overclock.speed - 1), less: percent(1 - PATCHES.encrypt.damageTaken), slow: percent(1 - frost.speed), reach: decimal(frost.reach / METRE), radius: decimal(frost.radius / METRE), width: decimal((PATCHES.smoke.radius * 2) / METRE), seconds: 'seconds' in p ? p.seconds : 0 }; };
+export const patchDoes = (id: PatchId) => fill(t().patchDoes[id], patchWords(id)), patchMore = (id: PatchId) => fill(t().patchMore[id], patchWords(id));
 /** Descriptions take their numbers from the balance data, so they never go stale. */
 /** The numbers that the texts about a weapon may need. */
 function weaponFacts(id: WeaponId) { const { pellets = 1, magazine = 0, burst }: Weapon = WEAPONS[id]; return { hits: hitsOf(id), pellets, magazine, burst: burst?.shots ?? 1, rate: Math.round(rateOf(id)) }; }
 export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
   if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
-  if (id in PATCHES) return fill(t().patchInfo[id as PatchId], { heal: PATCHES.patch.heal, speed: percent(PATCHES.overclock.speed - 1), less: percent(1 - PATCHES.encrypt.damageTaken), seconds: id === 'encrypt' ? PATCHES.encrypt.seconds : PATCHES.overclock.seconds });
-  if (id in VESTS) return fill(t().vestInfo[id as keyof typeof VESTS], { less: percent(1 - VESTS.vest.damageTaken) });
+  if (id in PATCHES) return fill(t().patchInfo[id as PatchId], patchWords(id as PatchId));
+  if (id in ARMOR) return fill(t().armorInfo, { points: ARMOR[id as ArmorId].points });
+  if (id === 'charge') return fill(t().chargeInfo, { points: CHARGE.points });
+  if (id === 'bomb') return t().bombVestInfo;
   return fill(t().weaponInfo[id as WeaponId], weaponFacts(id as WeaponId));
 }
 const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
@@ -70,5 +77,3 @@ export function unlockName(id: Unlock): string {
   const x = t(), [kind, name] = id.split(':') as [string, string];
   return kind === 'shape' ? x.shapes[name as Shape] : kind === 'eyes' ? x.eyeKinds[name as Eyes] : kind === 'hat' ? x.hats[name as Hat] : x.weapon[name as WeaponId];
 }
-
-export const stockOf = (m: keyof typeof MACHINES): readonly ItemId[] => MACHINES[m];
