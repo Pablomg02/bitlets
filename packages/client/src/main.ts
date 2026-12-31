@@ -44,10 +44,12 @@ function start() {
   let nobody: Match | null = null;
   let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000;
 
+  const hailed = () => { if (!settings.hailed) { settings.hailed = true; saveSettings(settings); } };
   const act = (a: Action): boolean => {
     if (!match || !connection || ((dialog.open || connection.over) && a.k !== 'menu')) return false;
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
+    if (a.k === 'peace' && match.me) { connection.send({ t: 'peace' }); hailed(); }
     if (a.k === 'slot') { if (hud.shop === null) usePatch(a.i); else if (hud.stock[a.i]) buy(hud.stock[a.i]!); }
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
@@ -64,7 +66,7 @@ function start() {
   const hands = watchHands(() => { stage.classList.toggle('fingers', hands.fingers); hud.throwing = null; input.release(); thumbs.release(); }); stage.classList.toggle('fingers', hands.fingers); input.fingers = () => hands.fingers;
   // With the mouse, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
   /** Says that a button can also be aimed, once. */
   let told = false;
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
@@ -171,7 +173,7 @@ function start() {
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
-    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
+    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
   }
   void document.fonts.load('20px "Titan One"'); menu.show();
   world.then(({ GameView }) => requestAnimationFrame(() => {

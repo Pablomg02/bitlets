@@ -1,6 +1,7 @@
 import { ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
+import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
 
@@ -23,20 +24,25 @@ const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136,
 const LOW_HEALTH = 30, BEAT = 1.5;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88 } as const;
 
+/** How high what is written over a bit starts. */
+const headOf = (b: BitView) => 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0);
+
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
 export class Overlay {
   private canvas: HTMLCanvasElement; private c: CanvasRenderingContext2D; private w = 1; private h = 1;
   /** Red around the picture when there is little health left, and how much of it there is, from 0 to 1. */
   private edge = document.createElement('div'); private danger = 0; private shown = 0; private before = 0;
+  /** Since when each flag is up. */
+  private raised = new Map<number, number>();
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; this.edge.className = 'danger'; this.edge.hidden = true; canvas.before(this.edge); }
   resize(w: number, h: number) { const r = Math.min(2, devicePixelRatio || 1); this.w = w; this.h = h; this.canvas.width = w * r; this.canvas.height = h * r; this.c.setTransform(r, 0, 0, r, 0, 0); }
 
-  draw(match: Match, view: GameView, o: { names: boolean; hint: { text: string; use: UseHint } | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
+  draw(match: Match, view: GameView, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; hint: { text: string; use: UseHint } | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
     const { c, w, h } = this, { scene, id } = match; c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.lineJoin = 'round';
     const me = scene.bits.find((b) => b.id === id); if (o.guide && me) this.guide(me, o.guide, view);
     if (o.names) {
       for (const b of scene.bits) {
-        const [x, y] = view.project(b.x, b.y, 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : 12) + (b.crown ? 16 : 0));
+        const [x, y] = view.project(b.x, b.y, headOf(b));
         if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
         if (!b.me || b.hp < 100) this.bar(x, y, 40, b.hp / 100, b.me || b.ally ? HEALTH.ours : HEALTH.rivals);
         // On the same scale as health. An empty one is still in sight: it can be taken.
@@ -53,6 +59,7 @@ export class Overlay {
       }
       for (const b of scene.bugs) if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
+    if (o.signs) this.signs(match, view, o.names, o.still);
     for (const n of match.numbers) this.damage(n, view);
     if (me) this.friends(match, me, view);
     this.warn(match.me?.hp ?? MAX_HP, o.still);
@@ -62,6 +69,23 @@ export class Overlay {
     // The same for what is on its way, smaller.
     if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
   }
+  /** A white flag over whoever says that it is not shooting, on top of whatever else is written there. It tells itself apart by its shape, so it needs no colour. */
+  private signs({ scene, me }: Match, view: GameView, names: boolean, still: boolean) {
+    const now = performance.now() / 1000, before = this.raised; this.raised = new Map();
+    for (const b of scene.bits) if (b.peace) {
+      const since = before.get(b.id) ?? now, k = still ? 1 : Math.min(1, (now - since) / 0.18), [x, y] = view.project(b.x, b.y, headOf(b)); this.raised.set(b.id, since);
+      if (x < -30 || y < -40 || x > this.w + 30 || y > this.h + 80) continue;
+      // At the top of the picture it stays in sight.
+      this.flag(x + (b.me && me?.upload ? 36 : 0), Math.max(50, y - (b.armor ? 9 : 0) - (b.me || !names ? 12 : b.tokens >= 60 ? 44 : 24)), k * (1 + Math.sin(k * Math.PI) * 0.25), still ? 0.6 : (now - since) * 7);
+    }
+  }
+  private flag(x: number, y: number, k: number, wave: number) {
+    const { c } = this, fold = (i: number) => Math.sin(wave - i * 1.3) * 1.1 * i, top = [0, 1, 2, 3].map((i) => [2 + i * 11, -41 + fold(i)] as const), low = top.map(([a, b]) => [a, b + 22] as const), notch = [top[3]![0] - 7, (top[3]![1] + low[3]![1]) / 2] as const;
+    const cloth: Shape = [...top, notch, ...low.toReversed()], pole: Shape = [[-2, -43], [2, -43], [2, 0], [-2, 0]];
+    c.lineWidth = 6.5; c.strokeStyle = INK; for (const p of [pole, cloth]) { c.beginPath(); p.forEach(([a, b], i) => (i ? c.lineTo(x + a * k, y + b * k) : c.moveTo(x + a * k, y + b * k))); c.closePath(); c.stroke(); }
+    this.poly(pole, x, y, k, '#c98c66'); for (let i = 0; i < 3; i++) this.poly([top[i]!, top[i + 1]!, ...(i === 2 ? [notch] : []), low[i + 1]!, low[i]!], x, y, k, i === 1 ? '#dfe3fb' : '#ffffff');
+  }
+
   /** Whoever is out of the picture: which way and how far. They go around an oval, which leaves the corners to the map and the buttons. */
   private friends(match: Match, me: { x: number; y: number }, view: GameView) {
     const { c, w, h } = this;

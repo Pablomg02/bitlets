@@ -330,7 +330,10 @@ ${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los capa
 <li><strong>Fíjate en los ojos.</strong> Un bit con poca vida pone cara de susto.</li>
 <li><strong>Huir también es ganar.</strong> Si llevas ${p.tokens(300)} y el otro lleva ${p.tokens(20)}, tú tienes mucho más que perder.</li>
 </ul>
-<p>Y si no puedes con alguien, siempre puedes ${to('pacts', 'proponerle un pacto')}.</p>`,
+<h2>No pelear</h2>
+<p>Pulsa <kbd>G</kbd> y sale una bandera blanca encima de ti durante ${p.PEACE.up} segundos. Significa: <strong>no disparo</strong>. No cuesta nada ni promete nada: no impide que te disparen, y se va en cuanto disparas a un bit.</p>
+<p>Quien quiera lo mismo contesta con su bandera. Los bots también lo hacen. Los tranquilos y los que perderían suelen aceptar, y entonces te dejan en paz un rato. Los que te están ganando casi nunca aceptan, y de vez en cuando alguno miente. Si disparas después de hacer las paces, quienes lo hayan visto no te vuelven a creer hasta que empieces de nuevo.</p>
+<p>Y si quieres algo más, ${to('pacts', 'proponle un pacto')}.</p>`,
     },
     pacts: {
       title: 'Pactos', lead: `Un jefe, hasta ${MAX_TEAM - 1} aliados y un chaleco bomba para que nadie se arrepienta.`, alt: 'Un bit con dos aliados que llevan chaleco bomba, junto al lago, de noche',

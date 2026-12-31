@@ -6,6 +6,7 @@ export { boxPlaces, gunInside } from './boxes.ts';
 export { suppliesOut } from './given.ts';
 export { fullHp } from './kinds.ts';
 export { isHidden } from './patches.ts';
+export { atPeace, goodwill, makePeace } from './peace.ts';
 export { machineBeside, type Order } from './shop.ts';
 export { classFor } from './weapons.ts';
 export { Sim, newLife, type SimOptions, type SpawnOptions } from './sim.ts';

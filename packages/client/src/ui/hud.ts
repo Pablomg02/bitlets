@@ -1,15 +1,16 @@
-import { ABILITIES, ARMOR, FIRST_WEAPON, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
+import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import { ARMOR_BLUE, HEALTH } from '../render/palette.ts';
 import type { Skill } from '../touch/thumbs.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
-import { abilityIcon, armorIcon, bolt, heart, menuIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
+import { abilityIcon, armorIcon, bolt, heart, menuIcon, peaceIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -55,11 +56,11 @@ export class Hud {
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
   /** Like the map, they do not take the keyboard: the space bar would use the next one. */
   private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: `slot small p${i}`, type: 'button', onmousedown: (e) => e.preventDefault(), onclick: () => this.act.patch(i) }));
-  private shopButton = this.exit(() => this.act.shop()); private uploadButton = this.exit(() => this.act.upload()); private menuButton = this.exit(() => this.act.menu()); private useButton = h('button', { type: 'button', class: 'use touch', onclick: () => this.act.use() });
-  private exits = h('div', { class: 'exits' }, this.useButton, this.shopButton, this.uploadButton, this.menuButton);
+  private shopButton = this.exit(() => this.act.shop()); private uploadButton = this.exit(() => this.act.upload()); private peaceButton = this.exit(() => this.act.peace()); private peaceShade = h('u', null); private menuButton = this.exit(() => this.act.menu()); private useButton = h('button', { type: 'button', class: 'use touch', onclick: () => this.act.use() });
+  private exits = h('div', { class: 'exits' }, this.useButton, this.peaceButton, this.shopButton, this.uploadButton, this.menuButton);
   /** It takes no focus, or the space bar would buy again instead of shooting. */
   private store = plate({ class: 'shop', hidden: true, onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault() });
-  private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private inZone = 0; private zoneFor = 0; private named = new Set<ZoneId>(); private toastFor = 0; /** What the words on screen are about, when they may have to go before their time. */ private about: 'patch' | 'upload' | null = null; private lesson = 0; private keys = new Map<HTMLElement, string>();
+  private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private inZone = 0; private zoneFor = 0; private named = new Set<ZoneId>(); private toastFor = 0; /** What the words on screen are about, when they may have to go before their time. */ private about: 'patch' | 'upload' | 'peace' | null = null; private lesson = 0; private keys = new Map<HTMLElement, string>();
   /** Seconds since it last shot or was hurt, what it had left to be hurt then, and whether somebody who is not on its team is close. */
   private calm = CALM; private lastBody = 0; private company = false;
   /** Where the corners are, and seconds until they are measured again. */
@@ -70,6 +71,8 @@ export class Hud {
   private carried: readonly PatchId[] = []; private lastHp = 0; private boughtFor = 0; private nudge: number | null = null; private nudgeFor = 0;
   /** Whether the player has used one, or has been told how to. It is not kept: the hint comes back with the next visit. */
   private knows = false;
+  /** Its own sign of peace: whether it is up, and seconds until it can make another one. */
+  private signed = false; private signWait = 0;
 
   constructor(act: HudActions) {
     this.act = act;
@@ -81,14 +84,14 @@ export class Hud {
   /** Like the slots. It takes no focus, or the space bar would press it again. */
   private exit(go: () => void) { return h('button', { type: 'button', class: 'slot exit', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: go }); }
 
-  start() { this.done = false; this.named.clear(); this.lesson = this.zoneFor = this.lastBody = 0; this.calm = CALM; this.about = null; this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
+  start() { this.done = false; this.named.clear(); this.lesson = this.zoneFor = this.lastBody = 0; this.calm = CALM; this.about = null; this.signed = false; this.signWait = 0; this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
   /** The life has ended: takes away what the match was saying. */
   over() { this.say('', 0); this.zoneFor = 0; this.done = true; this.close(); }
   /** Closes the shop and the map, and puts away what was going to be thrown. */
   close() { this.shop = this.throwing = null; this.store.hidden = true; this.bigMap.hide(); this.side.hidden = false; this.keys.delete(this.store); }
 
-  say(text: string, seconds = 2.8, about: 'patch' | 'upload' | null = null) { if (this.done) return; this.toast.textContent = text; this.toastFor = seconds; this.about = about; }
+  say(text: string, seconds = 2.8, about: 'patch' | 'upload' | 'peace' | null = null) { if (this.done) return; this.toast.textContent = text; this.toastFor = seconds; this.about = about; }
   notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
     const words: Record<string, string | number> = { ...p }, x = t(); if (code === 'bought') this.boughtFor = 0.5;
     if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '');
@@ -142,7 +145,7 @@ export class Hud {
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
     this.arrive(zoneAt(bit.x, bit.y), dt); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me); this.explain(me, dt); this.next(me);
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me); this.explain(me, dt); this.peace(match, bit, dt); this.next(me);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     drawMap(this.map, match, view.map); this.bigMap.draw(match, view.map);
   }
@@ -174,6 +177,14 @@ export class Hud {
       this.lesson = LESSON; this.say(this.act.fingers() ? t().uploadWhyTouch : t().uploadWhy, LESSON, 'upload');
     }
     this.uploadButton.classList.toggle('nudge', this.lesson > 0);
+  }
+
+  /** The wait of its own sign and, the first time that somebody close makes one, what it is. */
+  private peace({ scene }: Match, me: BitView, dt: number) {
+    if (me.peace && !this.signed) this.signWait = PEACE.wait; this.signed = !!me.peace; this.signWait = Math.max(0, this.signWait - dt); this.peaceShade.style.height = `${(this.signWait / PEACE.wait) * 100}%`;
+    const who = this.act.unhailed() && this.toastFor <= 0 && !this.busy ? scene.bits.find((b) => b.peace && !b.me && !b.ally && Math.hypot(b.x - me.x, b.y - me.y) < NEAR) : null;
+    if (who) { this.act.hailed(); this.say(fill(this.act.fingers() ? t().peaceWhatTouch : t().peaceWhat, { name: who.name }), 5, 'peace'); }
+    if (me.peace && this.about === 'peace') this.say('', 0);
   }
 
   /** What to go for next, one thing at a time, until it has gone home once. It says nothing while there is something better to look at, nor how to upload: that is what `explain` is for. */
@@ -244,6 +255,7 @@ export class Hud {
       this.label(this.shopButton, 'B', shopIcon(), n === null ? x.portable : seconds(n), me.order && n !== null ? fill(x.arriving, { item: itemName(me.order.item), n }) : x.shopKey);
     });
     this.when(this.uploadButton, `${!!me.upload} ${x.play}`, () => this.label(this.uploadButton, 'T', uploadIcon(), me.upload ? x.cancelUpload : x.upload, me.upload ? x.cancelUpload : x.uploadKey));
+    this.when(this.peaceButton, x.play, () => { this.label(this.peaceButton, 'G', peaceIcon(), x.peace, x.peaceKey); this.peaceButton.prepend(this.peaceShade); });
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
     // Next to the thumb and not in the corner.
     if (this.useButton.parentElement !== home) home.prepend(this.useButton);

@@ -33,7 +33,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
-5. **Meet other bits.** Fight, run, or offer a pact. Or come with [friends](#friends).
+5. **Meet other bits.** Fight, run, [say that you are not shooting](#the-sign-of-peace) or offer a pact. Or come with [friends](#friends).
 6. **Upload.** Stand still for 8 seconds, plus 1 for every 100 tokens you carry. A beam gives you away. Moving or being hit cancels.
 
 If you are deleted you lose everything you carry and come back with your basic weapon and abilities.
@@ -544,6 +544,45 @@ A team is one boss and up to four allies. The boss buys a bomb vest and offers i
 - The boss cannot trigger it and gains nothing from it: the blast destroys everything the ally carried.
 - Earnings are split evenly between members nearby, and each vest costs twice the previous one.
 
+## The sign of peace
+
+Meeting somebody is a choice between getting on and fighting. `G`, or its button, raises a white flag over your bit for 5 s: "I am not shooting". A flag and not a colour, so that everybody can tell it
+from afar.
+
+- **It costs nothing and binds nobody.** It stops no shot, and it goes at once with your first shot at a bit, with anything else of yours that hurts one, and not with hunting. It can be raised again 8 s
+  after the last time. What was already in the air does not count, and neither does the first stray shot at somebody while you hunt.
+- **It says nothing about whoever is hidden:** nobody can see the flag of somebody they cannot see.
+- **It is not the truce** of whoever [has just landed](#the-first-weapon), which nobody has to ask for. A shot at a bit ends both.
+- The first time that somebody close raises it, one line says what it means and how to answer.
+
+Bots that see it within 13 m decide once. Those that say yes raise theirs, so that one learns that it works, and leave you alone for 20 to 40 s. How likely that is:
+
+- More with a good temper and the likelier they are to lose. Less for each token and weapon they could win, and much less in the middle of a fight that they are winning.
+- **Whoever says no does not think again for 30 s,** so insisting is no use.
+- A few of those who look for trouble say yes, wait a second and a half and attack.
+- **Going back on it is remembered.** The bots that see somebody shoot with the flag up do not believe them again in that life, nor does whoever had accepted and is shot at a moment later. A new life starts clean.
+- They raise it themselves too: the ones that would lose, the ones with more than 150 tokens and those next to a bug with a weapon in its hands. While it is up they keep their word, unless somebody hurts
+  them. The bots of a team keep the peace of their boss.
+
+With 40 bots, over 24 rooms of 10 minutes after 4 of warming up, and the same without the sign:
+
+| Every 10 minutes, for each bit | Without | With |
+|---|---|---|
+| Is deleted | 2.21 ± 0.07 | 1.96 ± 0.06 |
+| By another bit | 1.95 | 1.70 |
+| Tokens uploaded | 248 | 279 |
+| Flags that go up on its screen | 0 | 4.7 |
+
+| When it sees a flag | Yes | No | Yes, and attacks |
+|---|---|---|---|
+| Not fighting with them | 49% | 50% | 1% |
+| Fighting with them | 9% | 91% | 0.1% |
+
+- **It is a help and not a shield.** Eight peaceful bots that raise it every time they can are deleted 1.35 ± 0.07 times, against 1.75 ± 0.15 for the same eight if they never do, over 12 rooms each. In the middle of
+  a fight, 2% of the answers they get are yes. They do not take more home.
+- About a tenth fewer deletions is what peace costs the island. If it turns too quiet with people, `PEACE.yes` and `PEACE.ask` in `content.ts` are the first ones to move.
+- **To be seen with people:** whether they use it to get close and shoot first, and whether a flag that means so little is still worth raising.
+
 ## Friends
 
 "Play with a friend" gives a link. Whoever opens it plays in the same public match and in the same team, up to three. What they upload counts, as for anybody.
@@ -673,7 +712,7 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 - **Whoever creates a match** chooses that mix or a single level.
 - A better bot is not worth more: what it drops is what it carries, as with everybody.
 - Some look for trouble and others leave you alone, whatever their level.
-- They do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
+- They [make peace](#the-sign-of-peace), but do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
 
 `npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 79% of the time,
 hard beats normal 76% and hard beats easy 91%. In 12 matches of 15 minutes with the mix of the public ones:

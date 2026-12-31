@@ -9,6 +9,7 @@ import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import { spoils, tokensOf } from './kinds.ts';
 import { inSmoke } from './patches.ts';
+import { atPeace, holdsBack, inTheWay, isAccident, mind, newManners, wrong } from './peace.ts';
 import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
@@ -25,7 +26,7 @@ export function botName(sim: Sim) {
 }
 export const newBrain = (rng: Rng, level: BotLevel): Brain => ({
   level, skill: BOT_LEVELS[level], wait: rng.range(0, 0.3), side: rng.chance(0.5) ? 1 : -1, goalX: 0, goalY: 0, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: rng.next(),
-  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0,
+  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, manners: newManners(),
 });
 
 /** The direction closest to `dir` that is not blocked right ahead. */
@@ -36,6 +37,7 @@ export function steer(sim: Sim, e: { x: number; y: number; r: number }, dir: num
 
 /** Somebody has hurt `b`: it answers, and if it is a person, so do its bot allies. */
 export function alarm(sim: Sim, b: Bit, by: Foe) {
+  if (by.kind === 'bit') { if (atPeace(sim, b, by) && isAccident(sim, by)) return; wrong(b, by); }
   const warn = (brain: Brain | null) => { if (!brain) return; if (!brain.foe || brain.foe.gone || brain.foe === by || brain.foe.kind === 'bug' || by.kind === 'bit') brain.foe = by; brain.foeFor = 5; };
   warn(b.brain);
   if (!b.brain) for (const o of sim.allies(b)) if (o !== by && o.brain && !o.brain.foe && gap(o, b) < 700) warn(o.brain);
@@ -54,6 +56,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain, boss = b.boss, before = brain.target;
   handle(sim, b, brain.target, brain.fleeing);
   if (brain.foeFor <= 0 || (brain.foe && (brain.foe.gone || hidden(brain.foe) || gap(b, brain.foe) > Math.max(700, skill.sight)))) brain.foe = null;
+  mind(sim, b, brain);
   brain.alert = rng.chance(skill.dodge); brain.detour = null;
   // Tempting: a rich boss who is about to fall.
   if (boss && !b.traitor && boss.hp < 38 && boss.tokens > 120 && b.hp > 50 && rng.chance(0.06 * skill.react)) { b.traitor = true; brain.foe = boss; brain.foeFor = 9; }
@@ -85,7 +88,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   const consider = (o: Foe, v: number) => { if (o === brain.target) v *= 1.4; if (v > most && sim.world.sees(b, o)) { most = v; best = o; } };
   for (const o of sim.bitsNear(b.x, b.y, skill.sight)) {
     // Without bullets it only looks for more, and leaks have them.
-    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0 || o.truce > 0) continue;
+    if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0 || o.truce > 0 || holdsBack(sim, b, o)) continue;
     const e = lerp(edge(b, o), b.hp > 60 ? 1.2 : 0.6, blind * 0.7), win = oddsOf(e), eager = 0.5 + brain.temper;
     // Peaceful ones only fight when it is easy or worth a lot.
     if (win < BOT_CALM.sure - brain.temper * BOT_CALM.temper - Math.min(BOT_CALM.rich, o.tokens / 1200)) continue;
@@ -206,7 +209,7 @@ function worth(b: Bit, brain: Brain, l: Loot): boolean {
 /** Still uploading, unless somebody comes too close. */
 function stay(sim: Sim, b: Bit, brain: Brain): boolean {
   if (brain.skill.judgement < 0.5) return true;
-  const left = b.upload!.total - b.upload!.done, near = sim.bitsNear(b.x, b.y, 380).some((o) => o !== b && !hidden(o) && !sim.sameTeam(o, b) && sim.world.sees(b, o));
+  const left = b.upload!.total - b.upload!.done, near = sim.bitsNear(b.x, b.y, 380).some((o) => o !== b && !hidden(o) && !sim.sameTeam(o, b) && !atPeace(sim, b, o) && sim.world.sees(b, o));
   if (!near || b.fogged) return true;
   const smoke = b.patches.indexOf('smoke'); if (smoke >= 0 && smokes(sim, b) && left < PATCHES.smoke.seconds + 1 && sim.rng.chance(brain.skill.craft)) { sim.usePatch(b, smoke); return true; }
   if (left < ABILITIES.shield.seconds) { const i = slotOf(b, 'shield'); if (i !== null) sim.ability(b, i); return true; }
@@ -292,7 +295,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
       const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d < w.range * 0.95;
       // Whoever runs into smoke does not give itself away.
       const keep = b.cloak > 0 ? melee && within : !brain.fleeing || (b.shield <= 0 && !b.fogged);
-      b.firing = keep && within && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
+      b.firing = keep && within && !(t.kind === 'bit' && holdsBack(sim, b, t)) && !inTheWay(sim, b, t) && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
     }
     if (brain.fleeing) { dir = brain.exit; speed = 1; }
     else {

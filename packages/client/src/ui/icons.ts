@@ -48,5 +48,7 @@ export const bolt = () => draw('32 32', 'M19 3 6 18h8l-2 11 14-16h-8Z', [['#ffe4
 /** The ways out of the picture: the portable shop, uploading and the menu. */
 export const shopIcon = () => draw('32 32', 'M5 5h22l3 8-3 3v12H5V16l-3-3Z', [['#ff8f7a', 'M5 5h5l-2 11H5l-3-3Z'], ['#fff4e2', 'M10 5h6v11H8Z'], ['#ff8f7a', 'M16 5h6l2 11h-8Z'], ['#fff4e2', 'M22 5h5l3 8-3 3h-3Z'], ['#cdb8f2', 'M6 17h20v10H6Z'], ['#7a6aa8', 'M9 19h7v8H9Z'], ['#c4f0ff', 'M18 19h6v5h-6Z']]);
 export const uploadIcon = () => draw('32 32', 'M9 15 3 13 2 9l4-4 5 1 4-4 7 1 3 4 5 2v4l-6 2h-4v14h-6V15Z', [['#ffffff', 'M6 5l5 1 4-4 7 1-6 8-14-2Z'], ['#d9deff', 'M22 3l3 4 5 2v4l-6 2h-8l0-4Z'], ['#b7c3f5', 'M2 9l14 2v4H9l-6-2Z'], ['#ffcf4a', 'M13 17h6v12h-6Z'], ['#ffcf4a', 'M16 9l7 8H9Z'], ['#e9a52c', 'M16 9l7 8h-4v12h-3Z']]);
+/** The same white flag that goes up over whoever makes the sign of peace. */
+export const peaceIcon = () => draw('32 32', 'M5 3h4l7 2 6-2 8 2-4 7 4 7-8 1-6-2-7 1v10H5Z', [['#c98c66', 'M5 3h4v26H5Z'], ['#ffffff', 'M9 3.500l7 2v12.500l-7 1Z'], ['#dfe3fb', 'M16 5.500l6-2v16l-6-1.500Z'], ['#ffffff', 'M22 3.500l8 2-4 6.500 4 6.500-8 1Z']]);
 export const menuIcon = () => draw('32 32', 'M4 6l24-1v5L4 11ZM4 14l24-1v5L4 19ZM4 22l24-1v5L4 27Z', [['#fff4e2', 'M4 6l24-1v5L4 11Z'], ['#eadff5', 'M4 14l24-1v5L4 19Z'], ['#cdb8f2', 'M4 22l24-1v5L4 27Z']]);
 export const lock = () => draw('24 24', 'M5 11h2V8l3-4h4l3 4v3h2v10H5Z', [['#ffe08a', 'M5 11h14v5H5Z'], ['#f2b53f', 'M5 16h14v5H5Z'], ['#fff4e2', 'M7 11V8l3-4h4l3 4v3h-3V9l-1-2h-2l-1 2v2Z'], [INK, 'M11 14h2v4h-2Z']]);
