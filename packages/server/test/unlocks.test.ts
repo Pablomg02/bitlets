@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { CHALLENGES, PROTOCOL, newLife, type Life, type Look, type ServerMessage, type WeaponId } from '@bitlets/shared';
+import { CHALLENGES, PROTOCOL, newLife, noSupplies, type Life, type Look, type ServerMessage, type WeaponId } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -50,6 +50,6 @@ test('a challenge is won in the match that completes it, only once and for ever'
 });
 
 test('what a guest did counts when the account comes later', async () => {
-  const token = 'a'.repeat(43); server.accounts.claims.keep(token, { tokens: 20, weapon: null, ability: null, life: life({ bugs: { goose: 1 } }) });
+  const token = 'a'.repeat(43); server.accounts.claims.keep(token, { tokens: 20, weapon: null, ability: null, armor: null, supplies: noSupplies(), life: life({ bugs: { goose: 1 } }) });
   assert.ok((await someone({ claim: token })).profile.collection.includes('hat:duck'));
 });

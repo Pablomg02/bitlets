@@ -39,7 +39,7 @@ const places = (p: Places, grid: Report['grid']) => {
   out.push(`Time in each square of ${grid.metres} m, against the average: \`·\` less than a quarter, \`░\` less, \`▒\` about the same, \`▓\` more, \`█\` over three times.`, `\`\`\`text\n${rows.join('\n')}\n\`\`\``);
   return out.join('\n\n');
 };
-const saved = ({ saved: s }: Tokens) => table(['Saved tokens of people', 'Tokens'], [['Taken home, with what weapons and abilities would sell for', `+${whole(s.home)}`], ['Brought into a match', `-${whole(s.brought)}`], ['Stored weapons and abilities brought into a match', `-${whole(s.gear)}`], ['Lost to idle compute', `-${whole(s.idle)}`]]);
+const saved = ({ saved: s }: Tokens) => table(['Saved tokens of people', 'Tokens'], [['Taken home, with what weapons and the rest would sell for', `+${whole(s.home)}`], ['Brought into a match', `-${whole(s.brought)}`], ['Things from the inventory brought into a match', `-${whole(s.gear)}`], ['Lost to idle compute', `-${whole(s.idle)}`]]);
 const island = ({ island: i }: Tokens) => {
   const both = (s: OnIsland) => i.people[s] + i.bots[s], comes = (['bug', 'entry', 'start', 'sale'] as const), goes = (['machine', 'vanished', 'removed', 'upload'] as const), sum = (l: readonly OnIsland[], f = both) => l.reduce((n, s) => n + f(s), 0), all = sum(comes);
   if (!all) return '';
@@ -50,7 +50,7 @@ const island = ({ island: i }: Tokens) => {
     ['Still there, in open matches', '', '', whole(all - sum(goes)), percent((all - sum(goes)) / all)],
   ]);
 };
-const entry = (e: Entry) => table(['Tokens brought', 'Lives', 'Uploads', 'Taken home per life', 'Deletions per 10 min', 'Times deleted per 10 min'], e.rows.filter((r) => r.lives).map((r) => [String(r.brought), whole(r.lives), whole(r.uploads), range(r.home), range(r.kills), range(r.deaths)]));
+const entry = (e: Entry) => table(['Brought, up to', 'Lives', 'Uploads', 'Taken home per life', 'Deletions per 10 min', 'Times deleted per 10 min'], e.rows.filter((r) => r.lives).map((r) => [String(r.brought), whole(r.lives), whole(r.uploads), range(r.home), range(r.kills), range(r.deaths)]));
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 

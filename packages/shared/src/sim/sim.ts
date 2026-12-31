@@ -7,13 +7,15 @@ import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, sho
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
+import { suppliesValue, type Supplies } from '../supplies.ts';
 import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
 import { newBug, updateBug } from './bugs.ts';
+import { bulletsLeft, nothingGiven, spendGiven, takeBullets } from './given.ts';
 import { chill } from './special.ts';
-import { isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
+import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
 import { buy, cancelOrder, costFor, order, stepOrder } from './shop.ts';
 import { bulletsOf, change, reload, shoot, tierOf } from './weapons.ts';
 import type { Bit, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
@@ -36,9 +38,9 @@ const silent: SimEvents = {
 };
 
 export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; bot?: BotLevel }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel }
 
-export const newLife = (brought = 0, gear = 0): Life => ({ seconds: 0, kills: 0, brought, gear, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
+export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 0, kills: 0, brought, gear, packed, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
 /** One match. Advance it with `step`; everything that happens is reported through `events` and `fx`. */
 export class Sim {
@@ -94,23 +96,23 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
-      patches: [], bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, order: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
-    this.place(b, o.tokens ?? 0, o.gear, o.base);
+    this.place(b, o.tokens ?? 0, o.gear, o.base, o);
     return b;
   }
 
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. `base` is the basic weapon that goes with one that is not. */
-  place(b: Bit, tokens: number, gear = 0, base: Held = { id: 'pistol', skin: 'stock' }) {
-    const fresh = (w: Held): Held => ({ id: w.id, skin: w.skin }), alone = isBase(b.weapon.id);
+  place(b: Bit, tokens: number, gear = 0, base: Held = { id: 'pistol', skin: 'stock' }, { armor = null, supplies }: Pick<SpawnOptions, 'armor' | 'supplies'> = {}) {
+    const packed = supplies ? suppliesValue(supplies) : 0, fresh = (w: Held): Held => ({ id: w.id, skin: w.skin }), alone = isBase(b.weapon.id);
     b.weapon = fresh(b.weapon); b.base = alone ? b.weapon : fresh(base); b.found = alone ? null : b.weapon; b.ammo = noBullets(); b.reload = 0;
     // Nothing from the life before counts for this one.
     callOff(this, b);
     Object.assign(b, {
-      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, pull: null, ride: null, upload: null, order: null,
-      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, burst: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
+      hp: MAX_HP, tokens, patches: [...(supplies?.patches ?? [])], bombs: 0, vest: false, armor: armor && { ...armor }, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, pull: null, ride: null, upload: null, order: null,
+      calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, burst: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear, packed), lastAbility: null,
     });
     // It comes back with the same character and no memory of whoever deleted it.
     if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
@@ -118,7 +120,9 @@ export class Sim {
     [b.x, b.y] = this.landing();
     b.a = this.rng.range(0, TAU);
     for (const w of [b.weapon, b.base]) { b.life.held.add(`${w.id}:${w.skin}`); supply(b, w.id); }
-    if (tokens) this.events.flow('entry', tokens, b.bot); if (gear) this.events.flow('gear', gear, b.bot);
+    // Those of bots are like what bugs drop: there is no inventory behind them.
+    b.given = nothingGiven(b.bot ? undefined : { ...b.ammo }); if (supplies) for (const id of AMMO_IDS) addBullets(b, id, supplies.ammo[id]);
+    if (tokens) this.events.flow('entry', tokens, b.bot); if (gear + packed) this.events.flow('gear', gear + packed, b.bot);
     this.halo(b, 60, COLORS[b.look.color] ?? COLORS[0]);
   }
 
@@ -265,7 +269,7 @@ export class Sim {
     const bot = by?.bot ?? true; this.events.flow('bug', spec.tokens, bot); this.spill(bug.x, bug.y, spec.tokens, bot);
     if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(big ? LEGENDS : ABILITY_BAG) });
     if (this.rng.chance(spec.bullets)) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
-    const patch = patchOf(this.rng, spec, by); if (patch) this.drop(bug.x + 30, bug.y - 12, { kind: 'patch', patch });
+    const patch = patchOf(this.rng, spec, by); if (patch) this.drop(bug.x + 30, bug.y - 12, { kind: 'patch', patch, given: !!by && !by.bot && isFirstBug(by) });
     if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
     if (spec.gift && this.rng.chance(spec.gift.chance)) this.drop(bug.x + 4, bug.y + 34, { kind: 'weapon', weapon: { id: spec.gift.weapon, skin: this.botSkin() } });
     if (gun) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { ...gun.weapon } });
@@ -283,9 +287,9 @@ export class Sim {
       this.spill(b.x, b.y, dropped, b.bot);
       const gun = leaves(b); if (gun) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: gun }, group);
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
-      b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+      b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch, given: patch === 'patch' && b.given.patches-- > 0 }));
       if (b.armor) this.leave(b.x + 4, b.y - 38, remains(b.armor));
-      AMMO_IDS.forEach((ammo, i) => { const value = Math.floor(b.ammo[ammo] / 2); if (value) this.drop(b.x - 24 + i * 16, b.y - 30, { kind: 'ammo', ammo, value }); });
+      AMMO_IDS.forEach((ammo, i) => { const half = bulletsLeft(b, ammo); if (half.value) this.drop(b.x - 24 + i * 16, b.y - 30, { kind: 'ammo', ammo, ...half }); });
     }
     this.weaponLife(b).deaths++;
     if (by?.kind === 'bit' && by.bit !== b) { by.bit.life.kills++; this.weaponLife(by.bit, by.weapon).kills++; this.events.notice(by.bit, 'you_deleted', { name: b.name }); }
@@ -308,7 +312,7 @@ export class Sim {
   }
 
   /* ---------- Loot ---------- */
-  private drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y) {
+  private drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId; given: boolean } | { kind: 'ammo'; ammo: AmmoId; value: number; given?: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y) {
     this.loot.push({ id: this.id(), x, y, toX, toY, age: 0, group, ...what });
   }
   leave(x: number, y: number, { id, points }: Worn) { if (points >= 1) this.drop(x, y, { kind: 'armor', armor: id, points }); }
@@ -461,7 +465,7 @@ export class Sim {
       return;
     }
     if (b.brain) think(this, b, b.brain, dt);
-    stepGun(b, dt); stepOrder(this, b, dt);
+    const kind = b.reload > 0 ? ammoOf(b.weapon.id) : null, had = kind ? b.ammo[kind] : 0; stepGun(b, dt); if (kind && b.ammo[kind] < had) spendGiven(b, kind, had - b.ammo[kind]); stepOrder(this, b, dt);
     for (const k of ['shield', 'cloak', 'overclock', 'encrypt', 'frost', 'frozen', 'immune'] as const) b[k] = Math.max(-1, b[k] - dt);
     // Hidden, nobody sees its line: it warns when it comes out.
     if (isHidden(b) && isAiming(b)) takeAim(b);
@@ -557,7 +561,7 @@ export class Sim {
           if (!same) this.events.notice(b, 'took_armor', { armor: worn.id });
           // The one it wore stays there for somebody else, unless it is empty, as long as anything that has just fallen.
           if (left && left.points >= 1) { Object.assign(l, { armor: left.id, points: left.points, age: 0, toX: l.x, toY: l.y }); return true; }
-        } else if (l.kind === 'ammo') return (l.value = addBullets(b, l.ammo, l.value)) > 0; else b.patches.push(l.patch); return false; }
+        } else if (l.kind === 'ammo') return takeBullets(b, l); else { b.patches.push(l.patch); if (l.given) b.given.patches++; } return false; }
       }
       if (l.age < 40) return true;
       if (l.kind === 'token') this.events.flow('vanished', l.value, l.bot ?? true);

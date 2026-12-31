@@ -58,7 +58,7 @@ ${p.keys()}
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
 <p>In the menu you choose what you take to the island:</p>
 <ul class="plain">
-<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}.</li>
+<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}, and the bullets, consumables and armour you kept from other matches.</li>
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
@@ -79,7 +79,7 @@ ${p.table(['', 'Guest', 'Account'], [
 <p>Your account and your tokens belong to the server you play on. If you join somebody else's tomorrow, you start from zero there.</p>
 <h2>If the connection drops</h2>
 <p>Your bit stays on the island for ${p.RESUME_SECONDS} seconds, still and defenceless. Come back in time and you carry on where you were. Otherwise you lose everything, so disconnecting is no way out of a fight.</p>
-<p>If it is the server that stops, the tokens you were carrying go straight to your account, but not the weapon. As a guest, keep the page open: you have ${p.CLAIM_MINUTES} minutes from when it comes back to create one and keep them.</p>
+<p>If it is the server that stops, the tokens you were carrying go straight to your account, and the rest to your inventory. As a guest, keep the page open: you have ${p.CLAIM_MINUTES} minutes from when it comes back to create one and keep them.</p>
 <p>Next you will want to know ${to('tokens', 'what to do with saved tokens')}.</p>`,
     },
     friends: {
@@ -140,7 +140,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>Starting with saved tokens</h2>
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
-<p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one.</p>
+<p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one. So do the bullets, the consumables and the armour that you bring from the inventory.</p>
 <h2>What existing costs</h2>
 <p>The first ${p.tokens(p.IDLE.safe)} in your account are always safe. Of anything above that, ${p.percent(p.IDLE.daily)} goes for every day you do not play. It starts on the second day and never takes more than ${p.percent(p.IDLE.maxShare)} in one absence. Enjoy your holidays.</p>
 <h2>They are not money</h2>
@@ -165,7 +165,7 @@ ${p.cards([
   { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside except their team, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
 ], 'two')}
 <h3>Without paying</h3>
-<p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. They are not kept for the next match.</p>
+<p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
 <h2>The portable shop</h2>
 <p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
 <p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
@@ -182,6 +182,7 @@ ${p.uploads()}
 <ul class="plain">
 <li><strong>All the tokens</strong> you carry.</li>
 <li><strong>The weapon you have found,</strong> in your hands or on your back. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>Your bullets, consumables and armour,</strong> which also go to ${to('collection', 'your inventory')}. The bullets that everybody starts with do not count.</li>
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
 <h2>Not getting caught</h2>
@@ -291,7 +292,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Armour</h2>
 ${p.armor({ light: `From the machines, for ${p.cost('light')}. Daemons and Trojans drop it now and then.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
-<p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. You lose it when you upload.</p>
+<p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. If you upload with it on, it goes to ${to('collection', 'your inventory')} with the points it has left.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
 <h2>Fighting better</h2>
 <ul class="plain">
@@ -396,11 +397,15 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots, Trojans and Sniffers bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the two big bugs')} drop them. Sometimes a monthly challenge gives one too.</li>
 </ul>
-<h2>Stored weapons and abilities</h2>
+<h2>What you keep between matches</h2>
 <p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had found when you uploaded, in your hands or on your back, and ${to('abilities', 'the ability you had found')}.</p>
 <ul class="plain">
 <li><strong>Take one to a match</strong> whenever you like. While you play it is not in the inventory. If you upload with it, it comes back. If you get deleted, leave or swap it for another, you lose it.</li>
 <li><strong>Sell the ones you do not want</strong> for half of what they are worth.</li>
+<li><strong>Armour</strong> works the same way, with ${p.MAX_STORED} places of its own. It keeps the points it had left, and is worth less without them.</li>
+<li><strong>Bullets and consumables</strong> too, but they cannot be sold. Up to ${p.MAX_STORED_PATCHES} consumables fit, and ${p.STORED_RESERVES} times the bullets of each kind that a bit can carry. What does not fit is lost.</li>
+<li><strong>Some things are only for that match:</strong> the bullets everybody starts with, and the ${p.t.patch.patch.toLowerCase()} of the first bug. You take home the bullets you have over the ones you started with.</li>
+<li><strong>The menu remembers</strong> the bullets and consumables you chose the last time, and takes them again while there are any left.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>
 <h2>Weekly and monthly challenges</h2>

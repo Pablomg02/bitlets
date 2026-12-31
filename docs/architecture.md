@@ -153,12 +153,18 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - The host can take a name away. Its owner does not know the new one, so the old one still lets them in, with their password. They read it in the
   menu and in **Account**, and can choose another at once, but not that one. It stays reserved until 30 days after they have read it, and
   recovering the account does not bring it back.
-- Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics, weapons and ability of that life,
+- Guests need nothing. When one uploads, the haul waits 15 minutes in the database for an account: tokens, statistics, and what of that life can go to an inventory,
   under the hash of a token that only the guest's browser has. The first account created with it gets it. It goes within a minute of
   expiring, and a restart starts the 15 minutes again, because nobody could sign up meanwhile.
 - One life at a time per account: opening a second tab moves the match there.
-- What is stored (`stored`), a weapon or an ability, leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
+- What is stored (`stored`), such as a weapon or an ability, leaves its table when the match starts, and only the bit has it from then on. It is written again, with a new id, when it is uploaded.
   So there are never two, and an old id is good for nothing. Like the tokens brought in, it is lost if the process dies without closing.
+- Bullets and consumables have one row for each kind, with an `amount`. A browser says how many it wants, and `packSupplies` (`packages/shared/src/supplies.ts`) says how many go: the menu
+  shows its answer and the server asks it again with what there really is, in the transaction that
+  takes everything out. `welcome` and `resume` say what has left (`took`), because a page cannot know whether it went back to a life that had already started. A piece of armour is a row like those of weapons, and its `amount` is
+  the points it has left.
+- What cannot be kept is counted in the bit (`packages/shared/src/sim/given.ts`): the bullets it started with, and the given ones it has picked up from others. The loot
+  on the ground says how much of it was given.
 - Weekly and monthly challenges (`packages/shared/src/challenges.ts`) are drawn from the date alone, so there is nothing to schedule and the browser of a guest
   can show them too. `challenges` keeps how far each account is and what it won, until the week or the month ends.
 - A row of `stored` whose `until` has not come is protected: it stays there when the match starts and nothing comes back. After that it is a row like the rest,

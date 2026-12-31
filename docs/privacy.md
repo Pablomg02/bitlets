@@ -65,13 +65,13 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on | Starting over, or with the account |
 | `collection` | Each `item` ever held or unlocked in a challenge, and `since` when | Starting over, except what was unlocked, or with the account |
 | `challenges` | For each weekly or monthly challenge they have begun: `id`, `ends`, `value` (how far they are) and `won` (what it gave) | The week or the month ends, starting over unless it was won, or with the account |
-| `stored` | What they keep between matches: `id`, `kind`, `item`, `skin`, `since` when, and `until` when it is protected | Selling it, taking it into a match, or with the account |
+| `stored` | What they keep between matches, bullets, consumables and armour included: `id`, `kind`, `item`, `skin`, `amount` (how many, or the points left of a piece of armour), `since` when, and `until` when it is protected | Selling it, taking it into a match, or with the account |
 | `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
 | `backup_codes` | A `hash` of each unused backup code | Using it, asking for others, or turning two-step verification off |
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, `until` it is free, and whether it was the host who changed it (`by_host`) | 30 days. One that the host took away, 30 days after its owner has read about it, because until then it is the only name they know. Four years at most, or with the account |
-| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the weapon and the ability it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the weapon, ability, armour, bullets and consumables it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `suggestions` | The ones sent while `SUGGESTIONS` was `true`: the `text` of each one, `at` when, its number (`id`), a `hash` of the text to notice repeated ones, and the `mark` of whoever read it (useful or discarded). It has an `account` only if they sent it signed in. Without one nobody can tell whose it is, not even them. Never an address | A year, or with the account |
 | `host_actions` | Nothing about anyone: `what` the host has done with [the tool](#the-tool) and when (`at`), in one numbered row (`id`) for each thing | The server writes it in its log, within a second or when it starts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
@@ -125,7 +125,7 @@ not enough: we tried it.
 | What | When it appears | Until |
 |---|---|---|
 | Cookie `bitlets_session`: a random key, out of reach of scripts, `SameSite=Lax` and `Secure` behind HTTPS | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
-| Local storage, `bitlets`: guest name, look, weapon, abilities, tokens to bring, camera, picture quality, names, shake, volume, music and language | Changing something in the menu, or when the game lowers the picture quality by itself | The player clears it |
+| Local storage, `bitlets`: guest name, look, weapon, abilities, tokens, bullets and consumables to bring, camera, picture quality, names, shake, volume, music and language | Changing something in the menu, or when the game lowers the picture quality by itself | The player clears it |
 
 Nothing else: no session storage, no other databases, no service worker, and no request to any other site. The files with codes or data are
 only saved if the player asks for them.

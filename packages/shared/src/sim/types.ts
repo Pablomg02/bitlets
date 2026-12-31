@@ -1,6 +1,7 @@
 import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
+import type { Given } from './given.ts';
 import type { Order } from './shop.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
@@ -13,6 +14,8 @@ export interface Life {
   sold: number;
   /** What the stored weapon it came with would sell for. */
   gear: number;
+  /** The same for the bullets and consumables it came with, if anybody bought them. */
+  packed: number;
   bugs: Partial<Record<BugId, number>>;
   weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
   /** Every weapon and skin held, as "weapon:skin". */
@@ -62,6 +65,8 @@ export interface Bit extends Gunner {
   protectedAbility: boolean;
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number];
   patches: PatchId[]; bombs: number;
+  /** What cannot go to the inventory. */
+  given: Given;
   /** The bomb vest of an ally. */
   vest: boolean;
   armor: Worn | null;
@@ -129,8 +134,8 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }
-  | { kind: 'patch'; patch: PatchId }
-  | { kind: 'ammo'; ammo: AmmoId; value: number }
+  | { kind: 'patch'; patch: PatchId; /** See given.ts. */ given?: boolean }
+  | { kind: 'ammo'; ammo: AmmoId; value: number; /** How many of them were given: see given.ts. */ given?: number }
   | { kind: 'armor'; armor: ArmorId; points: number }
 );
 

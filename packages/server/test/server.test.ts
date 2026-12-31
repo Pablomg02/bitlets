@@ -113,7 +113,7 @@ test('tokens brought in are taken from the account, and uploading brings them ba
   const poor = new Client(a.cookie), pw = await poor.join({ entry: 250 });
   assert.equal(playerOf(pw).p.bit.tokens, 0, 'cannot bring what it does not have');
   poor.send({ t: 'leave' }); await poor.closed;
-  server.accounts.record(id, { life: { seconds: 0, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, gear: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'uploaded', tokens: 600 });
+  server.accounts.record(id, { life: { seconds: 0, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, gear: 0, packed: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'uploaded', tokens: 600 });
   const c = new Client(a.cookie), w = await c.join({ entry: 500 }), { bit } = calm(w);
   assert.equal(bit.tokens, 500); assert.equal(server.accounts.profile(id)!.tokens, 100);
   bit.tokens = 540; bit.weapon = { id: 'raygun', skin: 'mint' }; bit.life.held.add('raygun:mint'); bit.life.bugs.daemon = 3;
@@ -270,7 +270,7 @@ test('idle compute is charged once, however often the profile is read', async ()
   acc.refund(r.account, 11_000); now = 3 * DAY;
   assert.equal(acc.profile(r.account)!.idle, 199); assert.equal(acc.profile(r.account)!.idle, 0); assert.equal(acc.profile(r.account)!.tokens, 10_801);
   const v = await acc.signUp('careless', 'correct horse', {}, browser); assert.ok(typeof v === 'object'); acc.refund(v.account, 11_000); const start = now; now += 30 * DAY;
-  acc.record(v.account, { life: { seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, gear: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'left', tokens: 0 }); assert.equal(acc.profile(v.account)!.tokens, 8_472, 'playing without looking at the profile does not skip it'); now = start;
+  acc.record(v.account, { life: { seconds: 1, kills: 0, brought: 0, metres: 0, pacts: 0, sold: 0, gear: 0, packed: 0, bugs: {}, weapons: {}, held: new Set() }, ending: 'left', tokens: 0 }); assert.equal(acc.profile(v.account)!.tokens, 8_472, 'playing without looking at the profile does not skip it'); now = start;
   now = 900 * DAY; assert.equal(acc.profile(r.account)!.tokens, 8_000, 'never more than 30% of what is over 1000');
   assert.ok(acc.bring(r.account, 500)); assert.equal(acc.profile(r.account)!.tokens, 7_500);
 });

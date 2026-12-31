@@ -74,7 +74,7 @@ function start() {
       // What is known here may be from before the last match. It is better to stop than to start with another weapon without a word.
       const problem = me.ok && me.value ? menu.refresh(me.value) : null; if (problem) { if (match) toMenu(); menu.working(false); menu.say(problem); return; }
     }
-    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}) }, {
+    connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies }, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
       status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
@@ -84,11 +84,13 @@ function start() {
     const me = match?.scene.bits.find((b) => b.me); if (me) audio.play(e, Math.hypot(e.x - me.x, e.y - me.y), clamp((e.x - me.x) / 700, -1, 1));
   }
   function receive(m: ServerMessage) {
+    // Only the server knows what a new life has taken: this page may be going back to one that had already started.
+    if ((m.t === 'welcome' || m.t === 'resume') && m.took) menu.spent(m.took);
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
-      isPrivate = m.private; menu.taken();
-      const back = !!match; match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
+      const back = !!match; isPrivate = m.private; menu.taken();
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { hud.say('', 0); return; } menu.hide(); hud.start(); hud.say(t().notice.welcome, 5); input.enabled = true; input.release();
     }
     if (m.t === 's') match?.receive(m, performance.now() / 1000);
     if (m.t === 'notice') { hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
@@ -100,9 +102,9 @@ function start() {
     if (m.how === 'uploaded') hud.say('', 0);
     hud.close(); input.release(); const profile = menu.session.profile; if (profile && m.balance !== null) profile.tokens = m.balance;
     dialog.ended(m, {
-      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (connection?.alive) connection.send({ t: 'again', entry: menu.entry }); else void play(room); },
-      entry: profile ? { value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) } : null,
-      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, !!(m.weapon || m.ability)); },
+      studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies }); },
+      entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on),
+      isPrivate, keep: (claim) => { toMenu(); menu.keep(claim, m.summary.tokens, !!(m.weapon || m.ability || m.armor || m.supplies)); },
     });
   }
   function toMenu(error = '') {
