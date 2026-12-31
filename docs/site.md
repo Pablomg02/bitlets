@@ -42,8 +42,8 @@ about the original project and always links to it.
 
 What no setting changes is in `src`, for you to edit:
 
-- **Without sign-ups or private matches,** the landing page and the chapters about accounts, friends, the island and the collection still
-  talk about them.
+- **Without sign-ups or private matches,** the landing page and the chapters about accounts, friends, tokens, the island and the inventory
+  still talk about them.
 - **`SERVER_NAME` does not change the website.** The name is in the texts, and the logo in `packages/client/public/brand`.
 - **The licences.** Every page says that it is based on Bitlets and links to the original and to the licence of its texts and pictures. Keep
   that, and say what you changed.

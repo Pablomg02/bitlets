@@ -52,7 +52,7 @@ The server decides everything. A changed browser can only say which keys are pre
 
 - **Speed, walls, rate of fire, bullets, prices and damage** are worked out in the server. Sending more, or faster, does nothing.
 - **What cannot be seen is not sent:** whoever is hidden, and whatever is over 1,500 units away. That is further than the screen shows, so a changed browser can see a little more around. The place of the
-  five richest is for everybody.
+  five richest is for everybody, and so is where The Monolith is. Friends who play together always get each other's.
 - **Aim cannot be checked.** A program that aims for somebody looks like somebody who aims well.
 - **What goes into a match leaves the account at that moment,** in one step with everything else, so there are never two of anything.
 - **Messages** are 4 KB at most and 90 a second. Whoever sends many more, or does not read the answers, is cut.

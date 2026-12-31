@@ -16,11 +16,12 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 const LOOK = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };
 const COLLECTION = ['shotgun:stock', 'shotgun:mint', 'shotgun:glitch', 'rifle:stock', 'raygun:stock', 'raygun:firewall'];
 
+/** On a narrower screen the buttons of the corner cover the last consumable. The pictures are drawn smaller. */
 async function shoot(language: 'en' | 'es') {
   const dir = mkdtempSync(join(tmpdir(), 'bitlets-guide-')), server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir }, join(here, '../../client/dist'))), base = `http://localhost:${server.port}`;
-  const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, locale: language }), errors: string[] = [];
+  const page = await browser.newPage({ viewport: { width: 1440, height: 855 }, locale: language }), errors: string[] = [];
   page.on('pageerror', (e: Error) => errors.push(e.message));
-  const save = async (name: string) => { const png = await page.screenshot(); const webp: string = await page.evaluate(async (src: string) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')!.drawImage(i, 0, 0); return c.toDataURL('image/webp', 0.86); }, `data:image/png;base64,${png.toString('base64')}`); writeFileSync(join(out, `${name}-${language}.webp`), Buffer.from(webp.split(',')[1]!, 'base64')); console.log(`${name}-${language}.webp`); };
+  const save = async (name: string) => { const png = await page.screenshot(); const webp: string = await page.evaluate(async (src: string) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 1280; c.height = 760; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/webp', 0.86); }, `data:image/png;base64,${png.toString('base64')}`); writeFileSync(join(out, `${name}-${language}.webp`), Buffer.from(webp.split(',')[1]!, 'base64')); console.log(`${name}-${language}.webp`); };
   await page.addInitScript((s: string) => localStorage.setItem('bitlets', s), JSON.stringify({ name: 'Nova', look: LOOK, weapon: 'pistol', abilities: ['dash', 'shield'], entry: 0, camera: 'low', names: true, shake: false, language }));
   // A throwaway account in the temporary database, with a password nobody keeps.
   const account = await page.request.post(`${base}/api/signup`, { data: { name: 'Nova', password: crypto.randomUUID(), look: LOOK }, headers: { origin: base } });
@@ -28,13 +29,13 @@ async function shoot(language: 'en' | 'es') {
   const db = (server.accounts as any).db, { id } = db.prepare('SELECT id FROM accounts WHERE name = ?').get('Nova');
   db.prepare('UPDATE accounts SET tokens = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
   await page.goto(base); await page.waitForTimeout(1500); await save('menu');
-  await page.locator('.menu nav button').nth(1).click(); await page.locator('.tabs button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
+  await page.locator('.menu nav button').nth(2).click(); await page.locator('.tabs button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
   await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(1200);
   const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
   const { room, b } = player(), sim = room.sim, machine = sim.world.machines.find((m) => m.kind === 'hardware' && m.x > 13000)!;
   const stage = () => { sim.bugs = sim.bugs.filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 1200); for (const o of sim.bits) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 1200) { o.x += 3000; if (o.x > 15000) o.x = 1500; } };
   Object.assign(b, { x: machine.x - 160, y: machine.y + 210, a: 0.3, tokens: 340, hp: 72, shield: 0, patches: ['patch', 'frost', 'smoke'], armor: { id: 'medium', points: 32 } }); b.weapon = b.found = { id: 'shotgun', skin: 'stock' }; b.ammo.shotgun = 10; stage(); sim.loot = []; sim.day = 0.1;
-  await page.mouse.move(820, 330); await page.waitForTimeout(6200);
+  await page.mouse.move(920, 370); await page.waitForTimeout(6200);
   // Something to look at: two leaks, some tokens on the ground and another bit.
   const leaks = sim.bugs.filter((q) => q.type === 'leak').slice(0, 2), other = sim.bits.find((o) => o.bot)!; stage(); sim.bugs = [...sim.bugs.filter((q) => !leaks.includes(q)), ...leaks];
   leaks.forEach((q, i) => Object.assign(q, { x: b.x + 190 + i * 70, y: b.y + 90 - i * 60, homeX: b.x + 200, homeY: b.y + 50, target: null, rest: 9, a: 2.6 })); Object.assign(other, { x: b.x - 330, y: b.y - 40, tokens: 120, hp: 80, shield: 9, armor: { id: 'light', points: 18 } });

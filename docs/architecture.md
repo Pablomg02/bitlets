@@ -319,6 +319,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 |---|---|
 | `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
 | `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
+| `src/audio` | The music and the effects, all made with code |
 | `src/ui` | Menu, match interface and the labels over characters |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
@@ -373,10 +374,6 @@ One core can go over 100% because the garbage collector and telemetry have threa
   network and a seventh is reading what players press.
 - **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
 - Telemetry costs about 0.1 ms of work per second for each room of 40, too little to notice in those figures.
-
-To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
-simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
-the options. It only accepts servers on the same computer unless you say the server is yours.
 
 To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists

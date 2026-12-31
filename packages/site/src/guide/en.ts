@@ -14,13 +14,14 @@ export const en: GuideTexts = {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
 <p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
+<p>What you get out is yours. With an account, it builds the house of the AI you play for, which starts with one old computer.</p>
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up. The first bug you delete also drops a ${p.t.patch.patch.toLowerCase()}, and after ${p.n(p.FIRST_WEAPON.bugs)} you get a weapon for that match.` },
   { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.cost('patch')} and gives you back ${p.PATCHES.patch.heal} health. ${p.cost('shotgun')} already buys a shotgun.` },
   { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above a bit you see how many tokens it carries, from ${p.facts.shownFrom} up. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
   { picture: 'cloak', alt: 'A bit half hidden in a cloud of smoke by the forest', title: 'Find a quiet spot', text: 'Once you carry an amount you would hate to lose, get away from the roads and the machines.' },
-  { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 385 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. When it finishes, they are yours for good.` },
+  { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 340 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. When it finishes, they are yours for good.` },
 ])}
 <h2>Controls</h2>
 ${p.keys()}
@@ -29,7 +30,7 @@ ${p.keys()}
 <li><strong>Upload early and often.</strong> Several small uploads beat a big one that never makes it.</li>
 <li><strong>Stay off the road when you carry a lot.</strong> Everybody uses it.</li>
 <li><strong>Save an ability for running away.</strong> ${p.t.ability.dash}, ${p.t.ability.blink} or ${p.t.ability.cloak} get you out of almost anything.</li>
-<li><strong>Leave The Firewall and The Goose alone</strong> while you only have a pistol. Come back with something better.</li>
+<li><strong>Leave the big bugs alone</strong> while you only have a pistol. Come back with something better, or with company.</li>
 </ul>
 <p>Want to know more? Start with ${to('bugs', 'bugs')}, where tokens come from, or with ${to('upload', 'how to upload')} without getting caught.</p>`,
     },
@@ -38,16 +39,16 @@ ${p.keys()}
       body: (p, to) => `
 <h2>What you see while playing</h2>
 ${p.tour('hud-en', 'Game screen during a match', [
-  { x: 15.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted.' },
-  { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below are the bits carrying the most tokens right now.` },
-  { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
-  { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
-  { x: 14.5, y: 91.5, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
-  { x: 33.7, y: 88.5, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
-  { x: 42, y: 88.5, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
-  { x: 52, y: 88.5, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
-  { x: 72, y: 88.5, title: 'Consumables', text: `Up to ${p.MAX_PATCHES}. Each one says what it does. Use them with the number keys or by pressing on them.` },
-  { x: 90.6, y: 86, title: 'Shop, upload and menu', text: 'The shop opens anywhere, but it is dearer than the machines. Uploading saves what you carry. Leaving through the menu loses it.' },
+  { x: 14.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted. Until your first upload, a line below says what to go for next.' },
+  { x: 88, y: 4.5, title: 'Map and ranking', text: `The red dot is you, the green ones are your friends and the allies nearby, and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below is who carries the most tokens right now, and your place.` },
+  { x: 42, y: 34, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
+  { x: 14, y: 31, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The small face next to the name marks a bot.' },
+  { x: 18.8, y: 91.5, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
+  { x: 36.5, y: 88.5, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
+  { x: 43.6, y: 88.5, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
+  { x: 51, y: 88.5, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
+  { x: 69, y: 88.5, title: 'Consumables', text: `Up to ${p.MAX_PATCHES}. Each one says what it does. Use them with the number keys or by pressing on them.` },
+  { x: 91, y: 88.5, title: 'Peace, shop, upload and menu', text: 'Peace says that you are not shooting. The shop opens anywhere, but it is dearer than the machines. Uploading saves what you carry. Leaving through the menu loses it.' },
 ])}
 <h2>The keys</h2>
 ${p.keys()}
@@ -55,7 +56,7 @@ ${p.keys()}
 <h3>On a phone or a tablet</h3>
 <p>The left thumb walks and the right one aims, wherever you put them. Push the right one further to shoot, or tap to shoot once. A yellow button says what F would do. Tap an ability or a consumable to use it, or drag from the ones that go somewhere to aim them; go back to the button to change your mind.</p>
 <h3>F does what makes sense</h3>
-<p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, offer a pact, get on a vehicle and open a machine.</p>
+<p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, use whatever is closest among a box, a vehicle and somebody to offer a pact to, and open a machine.</p>
 <h2>Before you go in</h2>
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
 <p>In the menu you choose what you take to the island:</p>
@@ -64,6 +65,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
+<p>Along the top are how your bit looks, ${to('tokens', 'the shop')}, ${to('collection', 'your inventory')} and the ranking.</p>
 <p>In <strong>Options</strong> you can change the volume of the sound and the music, lower the picture quality if the game stutters, tilt the camera further, turn off the shake or hide the names.</p>`,
     },
     account: {
@@ -71,12 +73,13 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
       body: (p, to) => `
 <h2>The difference</h2>
 ${p.table(['', 'Guest', 'Account'], [
-  ['Play', 'Yes', 'Yes'], ['Keep the tokens you upload', 'No', 'Yes'], ['Start a match with tokens', 'No', `Up to ${p.n(p.ENTRY.at(-1)!)}`], ['Collection and statistics', 'No', 'Yes'], ['Appear in the server ranking', 'No', 'Yes'],
+  ['Play', 'Yes', 'Yes'], ['Keep the tokens you upload', 'No', 'Yes'], ['Start a match with tokens', 'No', `Up to ${p.n(p.ENTRY.at(-1)!)}`], ['Keep the weapons, armour and the rest that you get out', 'No', 'Yes'], ['Build your house', 'No', 'Yes'], ['Buy looks', 'No', 'Yes'], ['Win challenges', 'No', 'Yes'], ['Collection and statistics', 'No', 'Yes'], ['Appear in the server ranking', 'No', 'Yes'],
 ])}
 <p>Did you have a great match as a guest? When you upload, the game offers to create an account and keep what you were carrying. You have ${p.CLAIM_MINUTES} minutes.</p>
 <h2>Creating an account</h2>
 <p>All it takes is a name and a password (${p.t.account.passwordHelp.toLowerCase()}). We do not ask for your email.</p>
 <p>Instead, the game gives you a <strong>recovery code</strong>. It is the only way back in if you forget your password and it is shown only once, so keep it.</p>
+<p>Under <strong>Account</strong> you can also turn on two-step verification, which we recommend, and leave the ranking.</p>
 <h2>Every server is its own world</h2>
 <p>Your account and your tokens belong to the server you play on. If you join somebody else's tomorrow, you start from zero there.</p>
 <h2>If the connection drops</h2>
@@ -90,9 +93,10 @@ ${p.table(['', 'Guest', 'Account'], [
 <h2>On the same team</h2>
 <ol class="plain">
 <li>In the menu, press <strong>${p.t.withFriend}</strong>. The link is copied: send it.</li>
-<li>Go in whenever you like, before or after your friends. Whoever opens the link lands next to you.</li>
+<li>Go in whenever you like, before or after your friends. Whoever opens the link lands as close to you as possible.</li>
 </ol>
 <p>There can be up to ${p.FRIENDS.most} of you, in a public match. You cannot hurt each other, you share the tokens you pick up close together, and you always see where the others are. What you upload is saved, as always.</p>
+<p>Everybody lands on the coast, also when the others are further in. If you have just been fighting another bit, your friends land about ${p.metres(p.FRIENDS.away)} away: coming to help takes a walk.</p>
 <p>If you are deleted or you upload, you can come back to your friends. The link works while any of you is playing, and for ${p.FRIENDS.minutes} minutes more.</p>
 <h2>A private match</h2>
 <ol class="plain">
@@ -144,7 +148,7 @@ ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bi
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
-<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
+<p>It is worth the trouble: it drops ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 <h2>The Ransomware</h2>
 ${p.figure('ransomware', 'The Ransomware, a red padlock with legs, shoots a freezer at a bit that walks away, covered in ice')}
 <p>A padlock with legs and a ${p.t.weapon.freezer.toLowerCase()}, in the ${to('island', 'middle of the island')}. It is slow and very tough. A red line says where it is about to shoot. If it freezes you, it slides over, opens and keeps ${p.percent(p.BUGS.ransomware.blow.takes.part)} of your tokens. If it does not, its blows only hurt.</p>
@@ -157,7 +161,7 @@ ${p.figure('overflow', 'The Overflow, orange and bulging out of its tank, sweeps
 <p>There is one of each. They leave the weapon they use, an ability that is at least rare, medium armour, a consumable and bullets. Anybody can take them. Two bits can do it, or one who is well prepared and quick. The next one takes ${p.n(p.BUGS.overflow.back / 60)} minutes and turns up somewhere else.</p>
 <h2>The Monolith</h2>
 ${p.figure('monolith', 'The Monolith, a giant made of old computers with a screen for a face, about to strike three bits')}
-<p>Every ${p.n(p.megaMinutes)} minutes or so, the map marks a place inland and counts down a minute. That is where The Monolith falls. If nobody deletes it, it leaves after ${p.n(p.MEGA.stays / 60)} minutes.</p>
+<p>Every ${p.n(p.megaMinutes)} minutes or so, the map marks a place far from the coast and counts down a minute. That is where The Monolith falls. If nobody deletes it, it leaves after ${p.n(p.MEGA.stays / 60)} minutes.</p>
 <p>It mends itself all the time, so alone you will not get anywhere: it takes four or five of you. While it lives, whoever is next to you is more use alive. Bits that you do not know are too, and most bots think so.</p>
 <ul><li><strong>It raises its arms:</strong> it is going to hit everything around it. Get out of the circle.</li><li><strong>Its eyes go blue:</strong> it shoots along the ground at those who are furthest away. Step aside.</li><li><strong>Its face goes yellow:</strong> things fall where each of you stands, three times in a row. Keep moving.</li></ul>
 <p>Its ${p.tokens(p.BUGS.monolith.tokens)} are for everybody who helped. Half is shared out equally and the other half by how much each one did, from ${p.percent(p.MEGA.loot.least)} of its health up. There is also a weapon that nobody sells, a heavy armour and a legendary ability, for three of you at random. Only you can see and take your share, even if you were deleted during the fight: you have ${p.n(p.MEGA.loot.seconds)} seconds to come and get it. The top of the screen says what you would get.</p>
@@ -178,8 +182,12 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
 <p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one. So do the bullets, the consumables and the armour that you bring from the inventory.</p>
+<h2>What to save for</h2>
+<p>Above all, your house. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
+<p>They also make a few tokens every day. A server without energy goes off, but it does not break. And if you are away for a while, the house stays as you left it.</p>
+<p>Later on there will be cities, where your house stands next to everybody else's, and weekly leagues, where capacity is what scores.</p>
 <h2>The shop</h2>
-<p>In the menu, saved tokens buy looks: ${p.goods.count} things, from ${p.tokens(p.goods.least)} to ${p.n(p.goods.most)}. There are bodies, hats, patterns, paints for your weapons, trails, and ways of deleting and uploading. None of them helps you in a match, and all of them are yours for ever. You can try everything on before you buy it, also without an account.</p>
+<p>In the menu, saved tokens buy looks: ${p.goods.count} things, from ${p.tokens(p.goods.least)} to ${p.n(p.goods.most)}. There are bodies, eyes, hats, patterns, paints for your weapons, trails, and ways of deleting, of uploading and of writing your name. None of them helps you in a match, and all of them are yours for ever. You can try everything on before you buy it, also without an account.</p>
 <p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
 <p>The ranking counts what you spend here, so buying something never costs you a place. And being away costs nothing: your tokens will be there when you come back.</p>
 <h2>They are not money</h2>
@@ -204,7 +212,7 @@ ${p.cards([
   { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside except their team, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
 ], 'two')}
 <h3>Without paying</h3>
-<p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
+<p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the big ones')}, except The Monolith, always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
 <h2>Boxes</h2>
 ${p.figure('boxes', 'Two purple boxes with golden straps by a house: one is closed, and there is a patch and some bullets next to the open one')}
 <p>There are ${p.n(p.BOX_COUNT)} on the island, next to houses, in ruins and in farms. Get close to one, press <kbd>F</kbd> and stand still for ${p.BOXES.seconds} seconds. If you walk, shoot or are hit, you have to start again.</p>
@@ -226,8 +234,9 @@ ${p.uploads()}
 <p>It is cancelled if you move, use ${p.t.ability.dash} or ${p.t.ability.blink}, or take damage, and you have to start again. You can turn around and shoot while you upload.</p>
 <h2>What you take with you</h2>
 <ul class="plain">
-<li><strong>All the tokens</strong> you carry.</li>
-<li><strong>The weapon you have found,</strong> in your hands or on your back. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>All the tokens</strong> you carry. They are what ${to('tokens', 'your house and your looks')} are paid with.</li>
+<li><strong>The weapon you have found,</strong> in your hands or on your back. It goes to ${to('collection', 'your inventory')}. If that is full, it is sold for half its price: a shotgun, for example, adds ${p.tokens(p.saleValue('shotgun'))}. The one that bugs lend you stays on the island.</li>
+<li><strong>The ability you have found,</strong> in the same way.</li>
 <li><strong>Your bullets, consumables and armour,</strong> which also go to ${to('collection', 'your inventory')}. The bullets that everybody starts with do not count.</li>
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
@@ -266,9 +275,9 @@ ${p.quickest()}
 </ul>
 <h2>The line of the sniper rifle</h2>
 <p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
-<p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
+<p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, The Monolith may leave one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>The freezer and the laser</h2>
-<p>These are not sold either. ${to('bugs', 'The Ransomware')} carries a ${p.t.weapon.freezer.toLowerCase()} and ${to('bugs', 'The Overflow')}, a ${p.t.weapon.laser.toLowerCase()}. Some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
+<p>These are not sold either. ${to('bugs', 'The Ransomware')} carries a ${p.t.weapon.freezer.toLowerCase()} and ${to('bugs', 'The Overflow')}, a ${p.t.weapon.laser.toLowerCase()}. The Monolith and some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
 <ul class="plain">
 <li><strong>If they freeze you,</strong> you cannot walk, nor use ${p.t.ability.dash} or ${p.t.ability.blink}, for ${p.n(p.FROZEN.seconds)} second. You can still shoot and use the shield. After that nobody can freeze you again for ${p.n(p.FROZEN.immune)} seconds, however many they are.</li>
 <li><strong>To avoid it,</strong> do not stay in range: the shield stops the cold, and behind something no shots reach you. If a little over a second goes by without a hit, the count starts again.</li>
@@ -289,7 +298,7 @@ ${p.magazines()}
 <p><strong>The first one comes by itself.</strong> While you only have a basic weapon, every ${p.n(p.FIRST_WEAPON.bugs)} bugs you delete drop a ${p.t.weapon.smg.toLowerCase()} or a ${p.t.weapon.shotgun.toLowerCase()}. It is lent, so it does not go to your inventory.</p>
 <p>Weapons stay on the ground for less than half a minute. You also get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers and all the big ones. Now and then there is one in ${to('machines', 'a box')}.</p>
 <h2>Skins</h2>
-<p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
+<p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in the ${to('collection', 'collection')}.</p>
 <h2>Challenge weapons</h2>
 <p>The katana is yours for ever once you win it. ${to('collection', 'Weekly and monthly challenges')} give protected weapons: for ${p.PROTECTED_DAYS} days nobody can take them from you, and after that they are like any other.</p>`,
     },
@@ -330,14 +339,14 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> is a consumable that costs ${p.cos
       body: (p, to) => `
 <h2>If you delete someone</h2>
 <p>They leave behind their armour, their consumables, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets, consumables and armour by walking over them.</p>
-<p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
+<p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. People never lose their basic weapon, so if they had no other, only the ability is left. Bots do drop theirs when it has a skin.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
 <p>You lose the tokens you carried, the weapon you had found, the bullets, the consumables and the armour. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot. Bots do not start a fight with you for ${p.TRUCE} seconds, unless you shoot at someone or take what somebody else had earned.</p>
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
-${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans, Sniffers, The Ransomware and The Overflow drop it, and so do the blue shells.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans, Sniffers, The Ransomware and The Overflow drop it, and so do the blue shells. There is some in the golden boxes.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
 <p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. If you upload with it on, it goes to ${to('collection', 'your inventory')} with the points it has left.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
@@ -396,7 +405,7 @@ ${p.table(['Where', 'What lives there', 'What there is'], [
   ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'The machines and better boxes.'],
   ['Middle', 'More daemons, Sniffers, The Firewall, The Ransomware and The Overflow.', 'The best boxes and the most tokens. A pair of machines too.'],
 ])}
-<p>Bugs stay in their part of the island, although some will follow you for a while. The Goose can chase you as far as the beach.</p>
+<p>Bugs stay in their part of the island, although some will follow you for a while. The Goose can chase you as far as the beach. And now and then ${to('bugs', 'The Monolith')} falls somewhere away from the coast, and it takes several of you.</p>
 <h2>Areas</h2>
 ${p.table(['Area', 'What you find'], [
   [p.t.zone.farm, 'Open fields on the coast. The best place to start.'],
@@ -445,16 +454,8 @@ ${p.figure('scooter', 'Two scooters parked next to the machines')}
 <p>To recharge it, leave it parked next to a machine: it is full in ${p.facts.rechargeSeconds} seconds. That is why many of them are parked there. You will come across others along the roads.</p>`,
     },
     collection: {
-      title: 'Collection and skins', lead: 'Every weapon and skin you ever hold is written down in your account.', alt: 'Five bits with the raygun, each with a different skin',
+      title: 'Inventory and skins', lead: 'What you keep from one match to the next, the challenges, and every weapon and skin you have ever held.', alt: 'Five bits with the raygun, each with a different skin',
       body: (p, to) => `
-${p.figure('collection-en', 'Collection screen, with the undiscovered skins in the dark', 'What you have never held shows up in the dark.')}
-<h2>Discovering</h2>
-<p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
-<ul class="plain">
-<li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots and the bugs that shoot bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
-<li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the bugs of the same name')} drop them. Sometimes a monthly challenge gives one too.</li>
-</ul>
 <h2>What you keep between matches</h2>
 <p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had found when you uploaded, in your hands or on your back, and ${to('abilities', 'the ability you had found')}.</p>
 <ul class="plain">
@@ -476,6 +477,14 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <h2>Challenges with no deadline</h2>
 <p>They unlock bodies, eyes and hats for your bit, and the katana. What they give is yours for ever:</p>
 ${p.challenges()}
+<h2>Discovering</h2>
+${p.figure('collection-en', 'Collection screen, with the undiscovered skins in the dark', 'What you have never held shows up in the dark.')}
+<p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
+<ul class="plain">
+<li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots and the bugs that shoot bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
+<li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the bugs of the same name')} drop them. Sometimes a monthly challenge gives one too.</li>
+</ul>
 <h2>Every skin</h2>
 ${p.guns()}
 <h2>Your bit</h2>
