@@ -182,8 +182,8 @@ export const RECIPES: Record<SoundName, Recipe> = {
   },
   coin(s, step) {
     // One tap on glass, and its own reflection a moment later.
-    const f = note(CLIMB[step % 5] + 12 * Math.floor(step / 5)), a = fm(s, 2), b = fm(s, 1), touch = tap(s, 700, 0.005, 0.5), hit = (t: number) => env(t, 0.002, 0.06);
-    return s.make(0.4, (t) => a(f, (1.5 - 0.09 * step) * decay(t, 0.025)) * hit(t) + 0.3 * b(f * 2, 0.3) * hit(t - 0.075) + 0.15 * a(f, 0.2) * hit(t - 0.15) + 0.35 * touch(t));
+    const f = note(CLIMB[step % 5] + 12 * Math.floor(step / 5) + 12), a = fm(s, 2), b = fm(s, 1), c = fm(s, 2), touch = tap(s, 700, 0.005, 0.5), hit = (t: number) => env(t, 0.002, 0.06);
+    return s.make(0.4, (t) => a(f, (1.5 - 0.09 * step) * decay(t, 0.025)) * hit(t) + 0.3 * b(f, 0.3) * hit(t - 0.075) + 0.15 * c(f, 0.2) * hit(t - 0.15) + 0.35 * touch(t));
   },
   buy(s) {
     // A drawer that closes by itself, and the chord that says it is yours.

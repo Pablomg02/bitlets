@@ -1,5 +1,5 @@
 /** What the songs and the effects are both made of: tuned sines that bend each other, air that moves, and weight. No bare saws in the effects. */
-import { type Synth, TAU, decay, env, glide } from './synth.ts';
+import { type Synth, TAU, env, glide } from './synth.ts';
 
 export const drive = (x: number, amount: number) => Math.tanh(x * amount) / Math.tanh(amount);
 

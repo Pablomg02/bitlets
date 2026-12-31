@@ -5,7 +5,7 @@ export interface Note {
   /** Seconds from the start of the bar. */
   at: number;
   by: Tuned | Drum;
-  /** MIDI note; 0 for drums as they come. */
+  /** MIDI note; 0 for drums. */
   pitch: number;
   level: number;
   /** Seconds. Only for the instruments that hold their notes: the others ring and fade by themselves. */
@@ -58,7 +58,7 @@ export function paper(step: number, steps: number, swing: number, rnd: () => num
     const settle = (pad: number[], bass: number) => { const fits = new Set([...pad, bass].map((n) => n % 12)); for (const { at, note } of waiting) if (fits.has(note.pitch % 12)) add(note.by, at,
       note.pitch, note.level, note.length / step); };
     /** One character per semiquaver: `x` full, `o` softer, `-` a ghost. */
-    const beat = (by: Drum, pattern: string, level: number, pitch = 0) => { for (let i = 0; i < pattern.length; i++) if (pattern[i] !== '.') add(by, i, pitch,
+    const beat = (by: Drum, pattern: string, level: number) => { for (let i = 0; i < pattern.length; i++) if (pattern[i] !== '.') add(by, i, 0,
       level * (pattern[i] === 'x' ? 1 : pattern[i] === 'o' ? 0.6 : 0.3)); };
     return { notes, add, settle, beat };
   };

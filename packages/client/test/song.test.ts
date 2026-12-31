@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Bank } from '../src/audio/bank.ts';
-import { BAND_KEYS, DRUMS, TUNED, recordingOf } from '../src/audio/instruments.ts';
-import { createMusic } from '../src/audio/music.ts';
+import { BAND_KEYS, DRUMS, TUNED, placeOf, playInstrument, rateOf, recordingOf } from '../src/audio/instruments.ts';
+import { RELEASE, createMusic } from '../src/audio/music.ts';
 import type { Drum, Tuned } from '../src/audio/score.ts';
 import { type Season, type SongName, createSong, seasonOf } from '../src/audio/song.ts';
+import { Synth } from '../src/audio/synth.ts';
 
 const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const play = (name: SongName, season: Season, seed: number, bars: number) => Array.from({ length: bars }, createSong(name, season, random(seed)));
@@ -40,6 +41,14 @@ test('the tune of the menu always comes back', () => {
   assert.ok(starts.length > 20);
   // Either the piano or the lead has it.
   for (const bar of starts) assert.ok((['keys', 'float'] as const).some((by) => bar.notes.filter((n) => n.by === by).map((n) => n.pitch).join().startsWith(TUNE.join())), bar.section);
+});
+
+test('no held note outlasts its recording', () => {
+  const seconds = new Map(BAND_KEYS.filter((key) => placeOf(key.split(':')[0] as Tuned | Drum).held).map((key) => [key, playInstrument(new Synth(rateOf(key), 1), key).length / rateOf(key)]));
+  for (const name of ['menu', 'match'] as const) for (const bar of play(name, 'christmas', 5, 600)) for (const n of bar.notes) {
+    const { key, speed } = recordingOf(n.by, n.pitch), long = seconds.get(key);
+    if (long) assert.ok(long / speed >= n.length + RELEASE, `${key} lasts ${(long / speed).toFixed(2)} s and the note of ${bar.section} needs ${(n.length + RELEASE).toFixed(2)} s`);
+  }
 });
 
 test('no instrument is recorded for nothing', () => {

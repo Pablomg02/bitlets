@@ -235,7 +235,7 @@ const match: Song = (rnd, xmas) => {
       section === 'climb' ? 0.6 + 0.05 * bar : 0.42, 2);
 
     if (running) {
-      // The held bass is let go before the next note, so that there is never more than one.
+      // The held bass is let go before the next note, so that they only overlap while it fades.
       for (const [at, up, steps] of line) if (at >= second * 16 && at < second * 16 + 16) add(steps > 3 ? 'sub' : 'roll', at - second * 16, root + up, up === 12 ? 0.72 : at ? 0.88 : 1,
         Math.max(1, steps - 1.5));
       if (!second) add('reese', 0, root + 12, section === 'cruise' ? 1.1 : 0.62, 31);

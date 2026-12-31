@@ -9,12 +9,13 @@ export type MusicPlace = SongName | 'off';
 const LEVEL = { menu: 0.65, match: 0.225, off: 0 } as const;
 /** Seconds written ahead. Browsers run timers of hidden pages only once a second, and the song must not trip over that. */
 const AHEAD = 1.5, LOOK_EVERY = 400;
-const RELEASE = 0.45;
+/** Seconds that a held note takes to fade once it is let go. */
+export const RELEASE = 0.45;
 
 /** One performance of a song. Changing songs fades one out and starts another. */
 interface Player { song: SongName; season: Season; next: ReturnType<typeof createSong>; nextAt: number; out: GainNode; seats: Map<number, StereoPannerNode> }
 
-/** Plays the song from its notes: some ten buffers at a time, already computed, which costs next to nothing. */
+/** Plays the song from its notes: some thirty buffers at a time, already computed, which costs next to nothing. */
 export function createMusic(bank: Bank, output: () => { ctx: AudioContext; out: AudioNode } | null) {
   let place: MusicPlace = 'off', level = 0, season: Season = 'normal', volume = 1, player: Player | null = null, master: GainNode | null = null, timer: ReturnType<typeof setInterval> | null = null;
 

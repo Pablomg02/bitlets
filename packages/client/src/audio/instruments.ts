@@ -16,7 +16,7 @@ const pad = (pan: number, cents: number[], turn: number): TunedVoice => ({
   rate: 16000, from: 50, to: 70, level: 0.15, pan, held: true,
   play(s, f) {
     const saws = spread(s, cents), o = s.sine(), breath = air(s), a = s.low(), b = s.low(), swirl = phaser();
-    return s.make(3.4, (t) => {
+    return s.make(3.6, (t) => {
       const turning = 0.5 - 0.5 * Math.cos(TAU * (t / 5.6 + turn));
       return (swirl(b(a(saws(f), 750 + 1150 * turning, 0.8), 3000), 0.15 + 0.7 * turning) + 0.22 * o(f) + 0.5 * breath(f * 4, 9)) * Math.sin((Math.PI / 2) * ramp(t, 0, 0.55)) * decay(t, 9);
     });
@@ -67,7 +67,7 @@ export const TUNED: Record<Tuned, TunedVoice> = {
     rate: 12000, from: 29, to: 49, level: 0.33, pan: 0, held: true,
     play(s, f) {
       const o = s.sine(), two = s.sine(), three = s.sine(), four = s.sine();
-      return s.make(2.9, (t) => drive(0.85 * o(f) + (0.42 + 0.2 * decay(t, 0.25)) * two(f * 2) + (0.3 + 0.2 * decay(t, 0.2)) * three(f * 3) + (0.12 + 0.12 * decay(t, 0.15)) * four(f * 4),
+      return s.make(3.6, (t) => drive(0.85 * o(f) + (0.42 + 0.2 * decay(t, 0.25)) * two(f * 2) + (0.3 + 0.2 * decay(t, 0.2)) * three(f * 3) + (0.12 + 0.12 * decay(t, 0.15)) * four(f * 4),
         1.3) * env(t, 0.008, 2));
     },
   },
@@ -83,7 +83,7 @@ export const TUNED: Record<Tuned, TunedVoice> = {
     rate: 12000, from: 41, to: 57, level: 0.15, pan: 0, held: true,
     play(s, f) {
       const saws = spread(s, [-13, 0, 12]), a = s.low(), b = s.low(), swirl = phaser(6);
-      return s.make(2.9, (t) => { const open = 0.5 - 0.5 * Math.cos((TAU * t) / 1.4); return swirl(b(a(saws(f), 320 + 420 * open, 0.9), 1100), 0.1 + 0.4 * open) * env(t, 0.05, 6); });
+      return s.make(3.6, (t) => { const open = 0.5 - 0.5 * Math.cos((TAU * t) / 1.4); return swirl(b(a(saws(f), 320 + 420 * open, 0.9), 1100), 0.1 + 0.4 * open) * env(t, 0.05, 6); });
     },
   },
 };
@@ -129,8 +129,8 @@ export const BAND_KEYS = [...(Object.keys(TUNED) as Tuned[]).flatMap((by) => rec
 
 /** Which recording to use for a note, and how fast to play it. */
 export function recordingOf(by: Tuned | Drum, pitch: number): { key: string; speed: number } {
-  // Drums have no notes, only takes; one that is given a note is tuned by it.
-  if (by in DRUMS) return { key: `${by}:${Math.floor(Math.random() * (DRUMS[by as Drum].takes ?? 1))}`, speed: pitch ? 2 ** ((pitch - 72) / 12) : 1 };
+  // Drums have no notes, only takes.
+  if (by in DRUMS) return { key: `${by}:${Math.floor(Math.random() * (DRUMS[by as Drum].takes ?? 1))}`, speed: 1 };
   const nearest = recorded(TUNED[by as Tuned]).reduce((a, b) => (Math.abs(b - pitch) < Math.abs(a - pitch) ? b : a));
   return { key: `${by}:${nearest}`, speed: 2 ** ((pitch - nearest) / 12) };
 }
