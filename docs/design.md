@@ -157,14 +157,18 @@ Machines sell the ordinary weapons. The sniper rifle, and the special ones that 
 
 | Way | What it does |
 |---|---|
-| Bugs that carry weapons (not built yet) | Bring them to the island. They attack with the weapon and drop it when deleted. The strongest weapons are carried by big bugs |
+| Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. Sniffers carry the sniper rifle; the strongest weapons will come with big bugs, which are not built yet |
 | Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
 | Deleting another bit | Makes no new ones: the weapon changes hands |
 
-Until there are such bugs, The Firewall and The Goose drop a sniper rifle 4 times out of 10, besides what they always drop.
-
 - What a bug carries is in sight, so everyone can decide whether the fight is worth it.
 - Big bugs also give more of everything else, abilities included.
+- **It works like ours in their hands:** the same damage, magazine and line. They are easier than a bit because of how they use it: they take about a second to draw, in
+  sight and with a noise, stop between shots and stand still to aim.
+- They come back somewhere else, so nobody can wait for them.
+- There are few and they change hands: in simulated matches with 40 bots there were never more than 4 sniper rifles on the island at once, and they were taken from the
+  ground 37 times an hour for every 22 that Sniffers brought. Bots delete these bugs soon: on average there is one Trojan alive, and half of the time a Sniffer.
+- They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
 ### Rarity
@@ -186,6 +190,7 @@ Six can always be chosen before a match, whatever their rarity: dash, blink, shi
 | Meteors | Legendary | 320 | Six fall around the place you aim at. The ground warns 0.9 s before each one, which takes 30 |
 | Helper | Legendary | 320 | A tame leak attacks whoever you are fighting for 15 s. It can be deleted, and is worth nothing |
 
+- Those that go somewhere (dash, blink, hook and meteors) go where you aim, whichever way you are walking.
 - They are meant to be combined: the hook brings someone among the blades, a shield keeps the healing going.
 - They always go on the second key, so nobody carries two of them.
 - Nothing they do hurts the team, nor whoever used them. When an ally betrays its boss, its meteors stop with it.
@@ -288,10 +293,12 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 |---|---|
 | Leak | Slow and nearly harmless |
 | Daemon | Hunts in packs; senses you from further away at night |
+| Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun or a rifle sticks out of its back. Up close, it draws |
+| Sniffer | Up to two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
 
-Bugs that carry weapons, some of them big, are not built yet: see "Where special weapons come from".
+Big bugs that carry special weapons are not built yet: see "Where special weapons come from".
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.
