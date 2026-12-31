@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
   ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
+  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type ItemId, type PatchId, type Weapon, type WeaponId, type ZoneId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -49,15 +49,15 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     tour: (name: string, alt: string, points: { x: number; y: number; title: string; text: string }[]) => `<figure class="tour"><div>${img(name, alt)}${points.map((p, i) => `<b aria-hidden="true" style="left:${p.x}%;top:${p.y}%">${i + 1}</b>`).join('')}</div></figure><ol class="points">${points.map((p) => `<li><strong>${p.title}.</strong> ${p.text}</li>`).join('')}</ol>`,
     weapons: () => table([words.weapon, words.price, words.damage, words.rate, words.reach, words.walking], WEAPON_IDS.map((id) => {
       const w: Weapon = WEAPONS[id], price = priceOf(id);
-      return [`<span class="gun">${img(`gun-${id}-stock`, '')}${t.weapon[id]}</span>`, !price ? words.free : isSold(id) ? tokens(price) : words.notSold, w.pellets ? `${w.damage} × ${w.pellets}` : n(w.damage), `${n(1 / w.cooldown, 1)} ${words.perSecond}`, metres(w.range, 1), pace(w.weight)];
+      return [`<span class="gun">${img(`gun-${id}-stock`, '')}${t.weapon[id]}</span>`, !price ? words.free : isSold(id) ? tokens(price) : words.notSold, w.pellets ? `${w.damage} × ${w.pellets}` : n(w.damage), `${n(rateOf(id), 1)} ${words.perSecond}`, metres(w.range, 1), pace(w.weight)];
     }), 'wide'),
     /** The least time each weapon needs to delete an unprotected bit, hitting every shot. */
-    quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: (shots - 1) * w.cooldown }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
+    quickest: () => { const list = WEAPON_IDS.map((id) => { const w: Weapon = WEAPONS[id], shots = Math.ceil(FACTS.health / (w.damage * (w.pellets ?? 1))); return { id, shots, time: secondsFor(id, shots) }; }).sort((a, b) => a.time - b.time), most = Math.max(...list.map((q) => q.time)); return `<ul class="bars">${list.map((q) => `<li><span>${t.weapon[q.id]}</span><i style="width:${((q.time / most) * 100).toFixed(1)}%"></i><span>${s(q.time)} <small>${n(q.shots)} ${words.hits}</small></span></li>`).join('')}</ul>`; },
     guns: () => WEAPON_IDS.map((id) => `<h3>${t.weapon[id]}</h3><ul class="skins">${skinsOf(id).map((k) => `<li>${img(`gun-${id}-${k}`, '')}<span>${t.skin[k]}</span></li>`).join('')}</ul>`).join(''),
     /** What each kind of bullet costs in the machine. */
     bulletPrices: () => AMMO_IDS.map((id) => `${n(AMMO[id].price)} (${t.ammo[id]})`).join(', '),
     magazines: () => table([words.weapon, t.card.magazine, t.card.reload, words.most], WEAPON_IDS.filter((id) => magazineOf(id)).map((id) => { const w: Weapon = WEAPONS[id]; return [t.weapon[id], n(w.magazine!), s(w.reload!), n(AMMO[w.ammo!].max)]; })),
-    START_MAGAZINES, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, entryWith,
+    START_MAGAZINES, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, entryWith,
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,

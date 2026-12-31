@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId } from '../src/index.ts';
+import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, secondsFor, suppliesOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
@@ -19,8 +19,8 @@ test('every weapon that shoots has a magazine, and fits what it starts with', ()
 
 test('a weapon shoots exactly the bullets it has, and then only shoves', () => {
   for (const id of GUNS) {
-    const { sim, me, notices, count } = alone(gun(id)), total = everything(me, id), w: Weapon = WEAPONS[id]; assert.equal(total, w.magazine! * (1 + START_MAGAZINES));
-    me.firing = true; run(sim, total * w.cooldown + START_MAGAZINES * (w.reload! + 0.1) + 1);
+    const { sim, me, notices, count } = alone(gun(id)), total = everything(me, id), w: Weapon = WEAPONS[id]; assert.equal(total, w.magazine! + suppliesOf(id));
+    me.firing = true; run(sim, secondsFor(id, total) + 2);
     assert.equal(count.shots, total, id); assert.equal(everything(me, id), 0); assert.equal(notices.filter((n) => n.startsWith('no_bullets')).length, 1, `${id} says it once`);
   }
 });
