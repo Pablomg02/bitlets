@@ -66,7 +66,7 @@ test('a guest whose connection fell before the server did finds the haul on the 
 test('an upload that ends when the connection is dead and nobody has noticed is not lost', async () => {
   // The end of the match is sent, and nobody gets it. The guest comes back after the server finds out.
   const p = rich(await play(), 40); await upload(p); await ended(p); await p.drop(); const back = await play({ resume: p.welcome!.resume }), { claim, summary } = await back.wait('end');
-  assert.deepEqual([back.welcome, summary.tokens], [undefined, 40]); assert.equal((await signUp(claim)).body.profile.tokens, 40);
+  assert.ok(back.welcome, 'its place was kept, because it may not have known'); assert.equal(summary.tokens, 40); assert.equal((await signUp(claim)).body.profile.tokens, 40);
   // Or before, as when a phone changes networks. From that final screen it can play again.
   const q = rich(await play(), 50); await upload(q); await ended(q); const again = await play({ resume: q.welcome!.resume }), end = await again.wait('end'); assert.ok(again.welcome); assert.equal(end.summary.tokens, 50); assert.equal(again.bit!.gone, true);
   again.send({ t: 'again', entry: 0 }); await again.wait('resume'); assert.equal(again.bit!.gone, false); assert.equal((await signUp(end.claim)).body.profile.tokens, 50);

@@ -16,6 +16,8 @@ export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
 export const VIEW_RADIUS = 1500;
 export const RESUME_SECONDS = 20;
+/** The client closes with this a connection that has gone silent: it is coming back through another one. */
+export const COMING_BACK = 4003;
 /** From the warning on the ground to the blow. */
 export const METEOR_SECONDS = 0.9;
 /** What a frost grenade takes to land. */
