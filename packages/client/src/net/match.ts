@@ -3,7 +3,7 @@ import {
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
-import { FLASH, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
+import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
@@ -166,7 +166,8 @@ export class Match {
         return;
       }
       case 'boom':
-        for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 190; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: i % 3 ? e.c ?? '#c9c4ea' : '#ffffff' }); }
+        // Whoever has another way of deleting leaves no pieces of this one.
+        for (let i = 0; i < (e.wipe ? 0 : 12); i++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 190; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: i % 3 ? e.c ?? '#c9c4ea' : '#ffffff' }); }
         break;
       case 'ray': { const a = this.anim(e.o); a.burning = RAY; a.heat = e.r / 10; a.recoil = 0.25; if (Math.random() < 0.6) debris.push({ x: e.x2, y: e.y2, vx: Math.random() * 160 - 80, vy: Math.random() * 160 - 80, age: 0, life: 0.3, size: 2 + a.heat * 3, color: '#ff9ad8' }); return; }
       case 'freeze': for (let i = 0; i < 9; i++) { const a = Math.random() * 6.283; debris.push({ x: e.x, y: e.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, age: 0, life: 0.5, size: 5, color: '#dff6ff' }); } break;
@@ -174,7 +175,7 @@ export class Match {
       case 'ring': if (e.wide && e.r > 140 && this.distance(e.x, e.y) < 900) this.shake = Math.max(this.shake, 6); break;
       default: break;
     }
-    if (fx.length < 260) fx.push({ e, age: 0, life: e.k === 'warn' && e.r < SLAM_RADIUS ? BITE_WARNING : LIFE[e.k], seed: Math.random() * 6 });
+    if (fx.length < 260) fx.push({ e, age: 0, life: e.k === 'warn' && e.r < SLAM_RADIUS ? BITE_WARNING : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k], seed: Math.random() * 6 });
   }
   /** Shows damage that involves us. A shot is one number whatever it is made of, and so is a ray while it burns: only what armour takes goes apart. */
   private count(e: Extract<FxEvent, { k: 'hurt' }>, ray: boolean) {

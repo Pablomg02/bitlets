@@ -3,8 +3,9 @@ import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
+import { writeName } from './names.ts';
 
-const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif', TEXT = '"Figtree Variable", system-ui, sans-serif';
+const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif';
 type Shape = readonly (readonly [number, number])[];
 const COIN: [Shape, string][] = [
   [[[-0.5, -1.12], [0.5, -1.12], [1.12, -0.5], [1.12, 0.5], [0.5, 1.12], [-0.5, 1.12], [-1.12, 0.5], [-1.12, -0.5]], INK], [[[-0.4, -0.9], [0.4, -0.9], [0.9, -0.4], [0.9, 0.4], [0.4, 0.9], [-0.4, 0.9], [-0.9, 0.4], [-0.9, -0.4]], '#ffcf4a'],
@@ -40,8 +41,8 @@ export class Overlay {
         // On the same scale as health. An empty one is still in sight: it can be taken.
         const top = b.armor ? y - 9 : y; if (b.armor && (!b.me || b.armor.points < ARMOR[b.armor.id].points)) { const w = ARMOR[b.armor.id].points * 0.4; this.bar(x - 20 + w / 2, top, w, b.armor.points / ARMOR[b.armor.id].points, ARMOR_BLUE); }
         if (b.me || !b.name) continue;
-        c.textAlign = 'center'; c.font = `800 14px ${TEXT}`; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(b.name, x, top - 13); c.fillStyle = '#fff'; c.fillText(b.name, x, top - 13);
-        if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, top - 19, b.level);
+        const wide = writeName(c, b.name, b.look.tag, x, top - 13);
+        if (b.bot) this.face(x + wide / 2 + 4, top - 19, b.level);
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }
       for (const b of scene.bugs) if (b.armor || b.pile) {

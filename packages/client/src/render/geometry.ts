@@ -90,6 +90,29 @@ export class Mesher {
     const c = color(tint), p = this.points;
     for (let t = 0, i = 0; t < this.count; t++, i += 9) if (test((p[i]! + p[i + 3]! + p[i + 6]!) / 3, (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3)) this.paint(t, c, 1);
   }
+  /** Darkens or tints what passes the test, over the colours that it has. With `only`, no more than what is painted in that colour, give or take the variation of each face. */
+  tint(test: (x: number, y: number, z: number) => boolean, by: string | ((x: number, y: number, z: number) => string), only?: string) {
+    const p = this.points, k = this.colors, o = only ? color(only) : null;
+    for (let t = 0, i = 0; t < this.count; t++, i += 9) {
+      const x = (p[i]! + p[i + 3]! + p[i + 6]!) / 3, y = (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, z = (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3, q = t * 3;
+      if ((o && Math.abs(k[q]! - o.r) + Math.abs(k[q + 1]! - o.g) + Math.abs(k[q + 2]! - o.b) > 0.16) || !test(x, y, z)) continue;
+      const c = color(typeof by === 'string' ? by : by(x, y, z)); k[q]! *= c.r; k[q + 1]! *= c.g; k[q + 2]! *= c.b;
+    }
+    return this;
+  }
+  /** Cuts every triangle along some planes, all facing the same way and so far from the middle, so that a pattern has clean edges. */
+  slice([nx, ny, nz]: Point, at: readonly number[]): this {
+    for (const d of at) for (let t = 0, n = this.count; t < n; t++) {
+      const i = t * 9, v = [0, 3, 6].map((q) => { const x = this.points[i + q]!, y = this.points[i + q + 1]!, z = this.points[i + q + 2]!; return { x, y, z, s: x * nx + y * ny + z * nz - d }; });
+      if (v.every((a) => a.s >= -1e-6) || v.every((a) => a.s <= 1e-6)) continue;
+      // The corner that is alone on its side goes first.
+      while (v[1]!.s > 0 === v[0]!.s > 0 || v[2]!.s > 0 === v[0]!.s > 0) v.push(v.shift()!);
+      const [a, b, c] = v as [typeof v[0], typeof v[0], typeof v[0]] as { x: number; y: number; z: number; s: number }[], cut = (to: { x: number; y: number; z: number; s: number }) => { const k = a!.s / (a!.s - to.s); return [a!.x + (to.x - a!.x) * k, a!.y + (to.y - a!.y) * k, a!.z + (to.z - a!.z) * k] as const; }, of = (q: { x: number; y: number; z: number }) => [q.x, q.y, q.z] as const, ab = cut(b!), ac = cut(c!);
+      const first = this.grow(2), put = (q: number, corners: readonly (readonly [number, number, number])[]) => { corners.forEach((p, e) => this.points.set(p, q * 9 + e * 3)); if (q !== t) this.colors.copyWithin(q * 3, t * 3, t * 3 + 3); };
+      put(first, [ab, of(b!), of(c!)]); put(first + 1, [ab, of(c!), ac]); put(t, [of(a!), ab, ac]);
+    }
+    return this;
+  }
   /** Turns over the triangles that face down, for flat surfaces built in any order. */
   faceUp(): this {
     const p = this.positions;
