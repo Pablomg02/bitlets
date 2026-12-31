@@ -82,7 +82,7 @@ export function stepMeteors(sim: Sim, dt: number) {
     for (const o of [...sim.bitsNear(m.x, m.y, m.r + 20), ...sim.bugsNear(m.x, m.y, m.r + 60)]) {
       const dx = o.x - m.x, dy = o.y - m.y, d = Math.hypot(dx, dy) || 1; if (d > m.r + (o.r > 40 ? o.r : 0) || (o.kind === 'bug' ? sim.friendly(o, m.by) || m.friends.includes(o.owner!) : o === m.by || m.friends.includes(o) || sim.sameTeam(o, m.by))) continue;
       // Armour may take it all, and it still pushes. A shield does not let it.
-      const left = () => o.hp + (o.kind === 'bit' ? o.armor?.points ?? 0 : 0), before = left(); sim.hurt(o, ABILITIES.meteors.damage, m.by); if (o.r < 40 && left() < before) { o.kx += (dx / d) * 260; o.ky += (dy / d) * 260; }
+      const left = () => o.hp + ((o.kind === 'bit' ? o.armor : o.worn)?.points ?? 0), before = left(), at = o.kind === 'bug' ? m : o; sim.hurt(o, ABILITIES.meteors.damage, m.by, at.x, at.y); if (o.r < 40 && left() < before) { o.kx += (dx / d) * 260; o.ky += (dy / d) * 260; }
     }
     return false;
   });
@@ -94,13 +94,13 @@ function beside(sim: Sim, b: Bit): [number, number] {
   for (let i = 0; i < 8; i++) { const a = b.a + 2.4 + (i * TAU) / 8, x = b.x + Math.cos(a) * 48, y = b.y + Math.sin(a) * 48; if (sim.world.free(x, y, 18)) return [x, y]; }
   return [b.x, b.y];
 }
-/** It fights whoever its bit is fighting. Otherwise, small bugs that come close. It never starts a fight with another bit, and it keeps still while its bit is hidden. */
+/** It fights whoever its bit is fighting. Otherwise, small bugs that come close, except the miner, which would call the rest. It never starts a fight with another bit, and it keeps still while its bit is hidden. */
 function preyOf(sim: Sim, b: Bit): Bit | Bug | null {
   if (isHidden(b)) return null;
   const q = b.quarrel, near = (o: { x: number; y: number }, r: number) => Math.hypot(o.x - b.x, o.y - b.y) < r;
   if (q && sim.time - q.at < QUARREL_SECONDS && !q.with.gone && near(q.with, HELPER_LEASH) && (q.with.kind === 'bug' ? !sim.friendly(q.with, b) : !isHidden(q.with) && !sim.sameTeam(q.with, b))) return q.with;
   let best: Bug | null = null, d = 240;
-  for (const m of sim.bugsNear(b.x, b.y, d)) if (!m.owner && (m.r < 30 || m.target === b)) { const far = Math.hypot(m.x - b.x, m.y - b.y); if (far < d) { d = far; best = m; } }
+  for (const m of sim.bugsNear(b.x, b.y, d)) if (!m.owner && m.type !== 'miner' && (m.r < 30 || m.target === b)) { const far = Math.hypot(m.x - b.x, m.y - b.y); if (far < d) { d = far; best = m; } }
   return best;
 }
 export function updateHelper(sim: Sim, m: Bug, dt: number) {
@@ -112,7 +112,7 @@ export function updateHelper(sim: Sim, m: Bug, dt: number) {
   m.pull = null;
   const t = m.prey && !m.prey.gone && !isHidden(b) && !(m.prey.kind === 'bit' && sim.sameTeam(m.prey, b)) ? m.prey : null, to = t ?? b, dir = Math.atan2(to.y - m.y, to.x - m.x), d = Math.hypot(to.x - m.x, to.y - m.y), touching = d < m.r + to.r + 10;
   let speed = 0;
-  if (m.windup > 0) { if ((m.windup -= dt) <= 0 && t) { m.recover = 0.55; if (d < m.r + t.r + 28) { sim.hurt(t, spec.damage, b); if (t.r < 40) { t.kx += Math.cos(dir) * 120; t.ky += Math.sin(dir) * 120; } } } }
+  if (m.windup > 0) { if ((m.windup -= dt) <= 0 && t) { m.recover = 0.55; if (d < m.r + t.r + 28) { const at = t.kind === 'bug' ? m : t; sim.hurt(t, spec.damage, b, at.x, at.y); if (t.r < 40) { t.kx += Math.cos(dir) * 120; t.ky += Math.sin(dir) * 120; } } } }
   else if (t && touching) { if (m.recover <= 0) m.windup = 0.22; } else if (t || d > 70) speed = spec.speed;
   m.a += angleTo(m.a, dir) * Math.min(1, dt * 9);
   if (speed) { const s = steer(sim, m, m.a, 1); m.vx = lerp(m.vx, Math.cos(s) * speed, dt * 9); m.vy = lerp(m.vy, Math.sin(s) * speed, dt * 9); } else { const k = 1 - Math.min(1, dt * 9); m.vx *= k; m.vy *= k; }

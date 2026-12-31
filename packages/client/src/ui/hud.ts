@@ -79,6 +79,7 @@ export class Hud {
       case 'dismount': return match.me && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'machine': return { text: x.machine, use };
+      case 'open': return { text: x.openBox, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
       case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
@@ -162,6 +163,8 @@ export class Hud {
     const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);
     this.when(this.shopButton, `${me.order?.item} ${me.order && Math.ceil(me.order.left)} ${this.shop} ${x.play}`, () => { this.shopButton.textContent = me.order ? fill(x.arriving, { item: itemName(me.order.item), n: Math.max(1, Math.ceil(me.order.left)) }) : x.portable; this.shopButton.classList.toggle('coming', !!me.order); });
     this.uploadButton.textContent = me.upload ? x.cancelUpload : x.upload; this.menuButton.textContent = x.menuKey; this.useButton.hidden = !hint; if (hint) this.useButton.textContent = hint.text;
+    // Standing still leaves the mouse free, so a box can be opened with it too.
+    this.useButton.classList.toggle('touch', !(hint && 'use' in hint && hint.use.k === 'open'));
   }
 
   private rows(match: Match, me: Self): HTMLElement[] {

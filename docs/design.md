@@ -29,7 +29,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 
 ## A match
 
-1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with a short shield.
 3. **Hunt bugs** for tokens and the odd ability.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -45,7 +45,7 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory |
+| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
@@ -71,7 +71,7 @@ deleted as often, 4.1 times. They upload less, 92 tokens against 140, because th
 ### Bringing tokens in
 
 Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you, or bring a weapon and an ability you have stored. The amount is capped at 500 because it buys power, and the price of both counts. Simulated over 8 rooms of one hour with bots:
+stop you, or bring [what you have stored](#inventory). The amount is capped at 500 because it buys power, and what everything from the inventory is worth counts too. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -100,6 +100,25 @@ only compare figures of the same table, which are good to within a tenth:
 - A stored rifle or raygun deletes more than 500 tokens, because it saves the walk to the machine. In exchange, being deleted costs the weapon.
 - None of them makes anyone harder to delete than entering with nothing.
 - Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.
+
+Again, now that bullets, consumables and armour can come from the inventory, over 12 rooms of 14 minutes, to within four tenths. In each life they start with the same, however often they are deleted:
+
+| Brought in | Worth | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|---|
+| Nothing | 0 | 4.3 | 4.2 |
+| 500 tokens | 500 | 4.0 | 6.3 |
+| Rifle and 250 tokens | 430 | 4.7 | 5.3 |
+| Encryption, two Patches and 36 pistol bullets | 107 | 5.1 | 3.9 |
+| Medium armour | 90 | 4.5 | 3.7 |
+| Heavy armour | 200 | 4.5 | 3.3 |
+| Medium armour, Encryption, two Patches and 250 tokens | 435 | 6.3 | 4.3 |
+| Rifle, heavy armour, two Encryptions and 60 rifle bullets | 495 | 4.6 | 2.5 |
+
+- Bullets and consumables help to fight and change little of how often one is deleted.
+- **Armour does make whoever brings it harder to delete,** which no weapon or token did. The most is with a rifle and the heavy one, 2.5 times against 4.2. The heavy one is never sold, so each of
+  those lives costs a piece that only The Firewall and The Goose drop.
+- Whoever carries tokens is deleted more, because they are worth chasing. That is why 500 tokens come out worse than the same in things.
+- If it is too much with people, the first thing to try is that armour counts for more than what it is worth.
 
 ### Idle compute
 
@@ -262,15 +281,15 @@ Points that are spent before health. Everybody can see what somebody wears and h
 
 | Piece | Points | Rarity | Where it comes from |
 |---|---|---|---|
-| Light | 25 | Common | Machines, Trojans and, now and then, daemons |
-| Medium | 50 | Rare | Machines, Trojans and Sniffers |
+| Light | 25 | Common | Machines, shells, boxes, Trojans and, now and then, daemons |
+| Medium | 50 | Rare | Machines, Trojans, Sniffers and one shell out of three |
 | Heavy | 75, and walks 5% slower | Ultra rare | The Firewall and The Goose. Never sold |
 
 - **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
 - **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
 - **It is put on by walking over it,** if it is better than what one wears: a better piece, or the same one with more left. No points are lost when changing, and the old piece stays there for somebody else, unless it is empty.
 - **It comes on top** of the weapon or the ability taken from whoever is deleted.
-- It is lost when uploading. Keeping it between matches will come together with bullets and consumables.
+- When uploading, it goes to the inventory with the points it has left: see [Bullets, consumables and armour](#bullets-consumables-and-armour).
 - The bomb vest of the pacts is something else: it goes over the armour, does not wear out and nobody can take it.
 
 It replaced a vest that took away 40% of the damage until its owner was deleted. Every 10 minutes, in 8 simulated matches of 14 minutes with 40 bots:
@@ -346,8 +365,8 @@ Patch is one of them. The code calls all of them patches.
 | Frost grenade | 50 | Thrown up to 8 m away. Whoever is within 2.8 m when it lands goes at half speed for 3 s |
 | Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
 
-**People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
-trojan 15 and a sniffer 20. The Firewall and The Goose always do.
+**People find them.** The first bug that somebody deletes in each life always drops a Patch, which cannot go to the inventory. After that, a leak drops something 4 times out of 100, a daemon 10, a
+trojan 15, a sniffer 20, a shell 12, a worm 8 and a miner 15. The Firewall and The Goose always do.
 
 **The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
 bugs and vehicles too, and does nothing to the team of whoever threw it.
@@ -445,6 +464,25 @@ An account keeps up to 10 weapons and 10 abilities between matches. Skins come w
 - Private matches lend a copy. Nothing comes in or goes out.
 - A guest who creates an account in time gets what it carried too.
 
+### Bullets, consumables and armour
+
+They follow the same rules as weapons, so the inventory is where the next match is prepared with everything that got out.
+
+| | Bullets and consumables | Armour |
+|---|---|---|
+| Room | 20 consumables, and four full reserves of each class of bullets | 10 pieces, each with the points it has left |
+| If there is no room | Lost | Sold for half of what it is worth |
+| Taking them | As many as a bit can carry: 3 consumables, and the bullets that fit on top of the ones that come with its weapons | One piece |
+| What they count for of the 500 | What they are worth, and part of a token counts as a whole one | What it is worth, less what charging the missing points is worth |
+| Selling them | Never | Half of what it is worth |
+
+- **What everybody gets is only for that match.** Of the bullets, only what goes over the ones that came with the first weapons is kept, also after shooting some. The Patch of the first
+  bug is not kept either. Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
+  them into something to keep.
+- **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
+- **The menu remembers** which consumables and classes of bullets went the last time, and takes them again while there are any left. After being deleted, the final screen shows them
+  and lets one leave them at home. Weapons, abilities and armour are chosen each time.
+
 ## Pacts
 
 A team is one boss and up to four allies. The boss buys a bomb vest and offers it to another bit, who has 10 seconds to accept.
@@ -465,10 +503,54 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 | Daemon | Hunts in packs; senses you from further away at night |
 | Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun, a rifle or a machine pistol sticks out of its back. Up close, it draws |
 | Sniffer | Up to two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
+| Shell | Up to six, anywhere. Armour in front and skin behind. Turns slowly |
+| Worm | Up to twelve, anywhere. Splits in two when it is deleted, once |
+| Miner | Up to five, anywhere. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
 
-Big bugs that carry special weapons are not built yet: see "Where special weapons come from".
+Big bugs that carry special weapons are not built yet: see "Where special weapons come from". Neither is one that is announced on the map.
+
+- **Shell.** Its armour takes what hits it from the front. From behind nothing does, and it hurts half as much again. It drops the piece that everybody sees on it, with what
+  is left, or half charged: whoever gets behind it takes the piece whole.
+- **Worm.** Its halves have half of everything, so between them they drop what one worm should. It counts as one deleted bug, when the last half goes.
+- **Miner.** It finds a token every 2 s, up to 60, and they lie next to it for everybody to see. It stops while somebody is within 13 m, so waiting next to one is good for
+  nothing. At the first blow the small bugs within 20 m come for 8 s, but not the ones with a weapon. It does not see whoever is hidden, so then nobody comes.
+- All of them come back somewhere else, like the ones with weapons, and never close to anybody.
+
+### Boxes
+
+Fourteen at once, in 76 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
+
+| Inside | How often |
+|---|---|
+| Bullets, usually of a class that whoever opens it is short of | 80% |
+| A consumable | 70%, and always when there is nothing else |
+| Light armour | 20% |
+| One of the weapons that machines sell, the cheaper the likelier | 8% |
+
+- **Never tokens or special weapons.** Boxes are for getting ready, not for getting rich.
+- **It all falls to the ground,** where anyone can take it.
+- **Everybody hears it,** also when whoever opens it is cloaked or inside smoke. The noise says where the box is, never who is there.
+- **Walking, shooting, a dash or any hit stop it,** and it has to start again. A shield keeps it going, as with an upload. Nobody does both things at once.
+- **One bit at a time.** Whoever comes later has to stop the first one.
+- With a vehicle or somebody to offer a pact to around, the key does what is closest.
+- **Nobody can wait for one.** It goes 4 s after it is opened. Another one turns up 100 s later in some other place, chosen at random among those with nobody within 22 m.
+
+With the three new bugs and the boxes, over 40 rooms of 12 minutes with 40 bots, before and after:
+
+| | Before | After |
+|---|---|---|
+| Times deleted per 10 min | 4.2 | 4.2 |
+| Tokens that bugs drop, for each bit in 10 min | 496 | 531 |
+| Tokens on the island | 2,870 | 3,120 |
+| Consumables that a bit carries | 1.2 | 1.3 |
+| Wearing armour | 53% of the time | 58% |
+
+- Chance alone moves the deletions by a tenth, so the island is as violent as before.
+- In an hour, bots delete 481 worms, 117 shells and 71 miners, and open 301 boxes. At 8% that is 24 weapons, when bugs bring about 200.
+- A miner has 21 tokens next to it when a bot gets to it. Bots leave alone the ones that have hardly any. With fewer bits around the heaps should be bigger: watch it with people.
+- A step takes 0.25 ms against 0.27 before. The new things cost 12% more, and looking first at whether anybody is close to what is on the ground saves more than that.
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.

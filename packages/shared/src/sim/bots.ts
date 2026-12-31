@@ -5,7 +5,9 @@ import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import { isBetter, outranks } from './armor.ts';
+import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
+import { spoils, tokensOf } from './kinds.ts';
 import { inSmoke } from './patches.ts';
 import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
@@ -43,6 +45,7 @@ export function think(sim: Sim, b: Bit, brain: Brain, dt: number) {
   brain.wait -= dt; brain.foeFor -= dt; brain.shy -= dt;
   if (brain.wait <= 0) { brain.wait = brain.skill.react * sim.rng.range(0.8, 1.4); plan(sim, b, brain); }
   if (b.upload) { b.mx = b.my = 0; b.firing = false; if (!brain.target) return; b.upload = null; }
+  if (b.opening) { b.mx = b.my = 0; b.firing = false; if (!brain.target) return; stopOpening(sim, b, null); }
   act(sim, b, brain, dt);
 }
 
@@ -67,7 +70,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   brain.fleeing = !!brain.target && !b.traitor && losing(sim, b, brain, brain.target);
   if (brain.fleeing) brain.exit = escape(sim, b, dangers(sim, b, brain.target!), brain.exit);
   patchUp(sim, b, brain);
-  if (brain.target) cast(sim, b, brain, brain.target); else if (!b.upload || !stay(sim, b, brain)) errands(sim, b, brain);
+  if (brain.target) cast(sim, b, brain, brain.target); else if (!b.opening && (!b.upload || !stay(sim, b, brain))) errands(sim, b, brain);
   const l = sim.nearLoot(b);
   if (l && worth(b, brain, l)) sim.take(b, l);
 }
@@ -92,13 +95,15 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   for (const m of near) {
     // The helpers of other bits are worth nothing.
     if (m.owner || (!armed && m.type !== 'leak')) continue;
+    // With hardly anything next to it, a miner is not worth the bugs that it calls.
+    if (m.type === 'miner' && tokensOf(m) < 40 * skill.judgement) continue;
     // From afar a Trojan looks like a leak to them too.
     const fooled = m.type === 'trojan' && !m.drawn && gap(b, m) > 260;
-    const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
+    const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < (m.type === 'miner' ? 500 : 220)).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
     if (pain > lifeOf(b) * 0.8 || (big && b.hp < 60)) continue;
-    consider(m, (BUGS[fooled ? 'leak' : m.type].tokens + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
+    consider(m, ((fooled ? BUGS.leak.tokens : spoils(b, m)) + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
   return best;
 }
@@ -214,6 +219,7 @@ function errands(sim: Sim, b: Bit, brain: Brain) {
   let l: Loot | null = null, near = (200 + skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2);
   for (const o of sim.loot) { const d = gap(b, o); if (d < near && worth(b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
+  const box = boxFor(sim, b, 200 + skill.sight * 0.6, skill.judgement > 0.5); if (box) { if (box === boxNear(sim, b)) openBox(sim, b, box); else brain.detour = [box.x, box.y]; return; }
   shop(sim, b, brain); if (brain.detour) return;
   if (!b.boss && b.tokens > skill.bank * (0.8 + brain.temper * 0.5) && !b.upload && b.calm > 3 && !sim.bitsNear(b.x, b.y, 600 * skill.judgement).some((o) => o !== b && !hidden(o))) { sim.toggleUpload(b); return; }
   if (gap(b, { x: brain.goalX, y: brain.goalY }) < 60 || rng.chance(0.016 * skill.react) || !brain.goalX) roam(sim, b, brain);

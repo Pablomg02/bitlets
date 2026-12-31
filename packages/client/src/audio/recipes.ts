@@ -246,4 +246,22 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const a = fm(s, 2), b = fm(s, 1), low = s.low(), breath = air(s), swirl = phaser(6), f = note([-21, -16, -14, -9][k % 4]), L = 0.42;
     return s.make(L, (t) => swirl(low(drive(a(f, 1.6 + 0.6 * k) + 0.8 * b(f * 2.006, 1.2 + 0.4 * k), 1.5), 1500 + 500 * k) + 0.5 * breath(1600 + 450 * k, 2.5), 0.5 + 0.4 * Math.sin((TAU * 2 * t) / L)) * Math.sin(Math.PI * ramp(t, 0, L)) ** 0.7);
   },
+  pry(s, k) {
+    // A motor that strains against a lock: it climbs, it slips a tooth, and something inside clicks.
+    const v = near(k, 0.05), hum = fm(s, 1), low = s.low(), a = air(s), bolt = tap(s, 520 * v, 0.014, 0.9), give = weight(s, 240 * v, 90, 0.018, 0.05), teeth = Array.from({ length: 6 }, (_, i) => [0.03 + i * 0.044, tap(s, (300 + 28 * i) * v, 0.008, 0.6)] as const);
+    return s.make(0.46, (t) => { const u = ramp(t, 0, 0.3); return low(drive(hum((98 + 66 * u ** 1.6) * v, 1.4 + 2.2 * u), 1.6), 700 + 1500 * u) * 0.6 * gate(t, 0.005, 0.31, 0.02) + 0.6 * a(1100 + 900 * u, 2) * gate(t, 0.005, 0.31, 0.03) * u
+      + teeth.reduce((x, [at, c], i) => x + (0.35 + 0.06 * i) * c(t - at), 0) + 0.8 * bolt(t - 0.315) + 0.7 * give(t - 0.315); });
+  },
+  lid(s) {
+    // The lock lets go, the lid slides away, and what was kept in there breathes out over two notes that say it is open.
+    const give = weight(s, 230, 58, 0.03, 0.12, 2.2), hit = crack(s, 700, 1900, 0.018), rail = slide(s, 600, 1700, 0.05, 0.26), stop = tap(s, 260, 0.028, 0.9), out = tail(s, 3200, 700, 0.18, 0.17, 0.03), swirl = phaser(6), two = chime(s, [-6, 1, 6], 0.05, 0.2);
+    return s.room(s.make(0.85, (t) => 0.75 * give(t) + 0.5 * hit(t) + 0.9 * rail(t) + 0.8 * stop(t - 0.26) + 0.9 * swirl(out(t - 0.08), 0.2 + 0.7 * ramp(t, 0.08, 0.7)) + 0.45 * two(t - 0.27)), 7, 0.6, 0.26, 2200);
+  },
+  call(s) {
+    // A signal, not a throat: twice up a fourth with an edge on it, and the same thing answered from under the ground.
+    const a = fm(s, 1), b = fm(s, 2), low = s.low(), swirl = phaser(), deep = fm(s, 1), dull = s.low();
+    const cry = (t: number, at: number) => gate(t, at, at + 0.3, 0.015) * (0.7 + 0.3 * decay(t - at - 0.09, 0.1));
+    return s.room(s.make(1, (t) => { const at = t < 0.38 ? 0 : 0.38, f = 392 * 2 ** ((5 / 12) * ramp(t, at + 0.05, at + 0.1) - (2 / 12) * ramp(t, at + 0.18, at + 0.3)), trill = 1 + 0.35 * Math.sin(TAU * 26 * t);
+      return swirl(low(drive(a(f, 2.4) + 0.6 * b(f * 1.004, 1.8), 1.8), 2600), 0.5 + 0.4 * Math.sin(TAU * 3 * t)) * cry(t, at) * trill + 0.6 * dull(deep(98 * 2 ** ((5 / 12) * ramp(t, 0.62, 0.7)), 2), 420) * gate(t, 0.5, 0.95, 0.08); }), 10, 0.9, 0.3, 1900);
+  },
 };

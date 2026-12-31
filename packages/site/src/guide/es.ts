@@ -7,7 +7,7 @@ export const es: GuideTexts = {
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', points: 'Puntos', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', machinesHere: 'Máquina', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
-    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer' },
+    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer', shell: 'Caparazón', worm: 'Gusano', miner: 'Minero' },
   },
   chapters: {
     start: {
@@ -58,7 +58,7 @@ ${p.keys()}
 ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades y tokens que metes en la partida.')}
 <p>En el menú eliges con qué sales a la isla:</p>
 <ul class="plain">
-<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}.</li>
+<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}, y las balas, los consumibles y la armadura que te quedaran de otras partidas.</li>
 <li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
@@ -79,7 +79,7 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>Tu cuenta y tus tokens son del servidor en el que juegas. Si mañana entras en el de otra persona, allí empiezas de cero.</p>
 <h2>Si se corta la conexión</h2>
 <p>Tu bit se queda en la isla ${p.RESUME_SECONDS} segundos, quieto y sin defenderse. Si vuelves antes, sigues donde estabas. Si no, lo pierdes todo, así que desconectarse no sirve para escapar de una pelea.</p>
-<p>Si quien para es el servidor, los tokens que llevabas van directos a tu cuenta, pero el arma no. Si juegas como invitado, no cierres la página: tienes ${p.CLAIM_MINUTES} minutos desde que vuelva para crear una y quedártelos.</p>
+<p>Si quien para es el servidor, los tokens que llevabas van directos a tu cuenta, y lo demás, a tu inventario. Si juegas como invitado, no cierres la página: tienes ${p.CLAIM_MINUTES} minutos desde que vuelva para crear una y quedártelos.</p>
 <p>Lo siguiente que querrás saber es ${to('tokens', 'qué hacer con los tokens guardados')}.</p>`,
     },
     friends: {
@@ -117,6 +117,17 @@ ${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, co
 ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
 <p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
 <p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
+<h2>Caparazón</h2>
+${p.figure('shell', 'Dos caparazones: uno verde se esconde tras sus placas y otro azul tiene la espalda rosa al alcance de un bit con katana')}
+<p>Por delante es todo armadura, verde si es ligera y azul si es media. Por detrás solo hay piel: ahí nada para tus golpes, y duelen un ${p.percent(p.BUGS.shell.behind.times - 1)} más. Se gira despacio, así que acércate y rodéalo.</p>
+<p>Suelta la armadura que le ves. Si se la rompes, te la llevas a medias. Por la espalda, entera.</p>
+<h2>Gusano</h2>
+${p.figure('worm', 'Un gusano rosa y largo, con una boca redonda llena de dientes, y las dos mitades de otro')}
+<p>Es débil y se borra enseguida. Entonces se parte en dos y las dos mitades van a por ti. No se vuelven a partir, y entre las dos sueltan ${p.tokens(p.BUGS.worm.tokens)}, ni uno más. Déjate sitio para retroceder.</p>
+<h2>Minero</h2>
+${p.figure('miner', 'Un bug redondo con casco amarillo y pico, junto a un montón de tokens')}
+<p>No se mueve nunca. Mientras no haya nadie a menos de ${p.metres(p.BUGS.miner.digs.alone)}, cava, y el montón que tiene al lado crece hasta ${p.tokens(p.BUGS.miner.digs.most)}. Es todo para quien lo borre, así que mira el montón antes de atacar. Cuando ve a alguien, para: esperar a su lado es perder el tiempo.</p>
+<p>Al primer golpe pide ayuda, y los bugs pequeños que estén a menos de ${p.metres(p.BUGS.miner.calls.reach)} van a por ti. Mira antes alrededor, o date prisa.</p>
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
@@ -140,7 +151,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>Empezar con tokens guardados</h2>
 <p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
 <p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
-<p>Si entras con un arma guardada, lo que vale cuenta para ese máximo. Es más de lo que cuesta en una máquina: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. Las habilidades que hay que encontrar cuentan igual: ${p.n(p.ABILITIES.repair.price)} una de tipo «${p.t.rarity.rare.toLowerCase()}», ${p.n(p.ABILITIES.blades.price)} una de tipo «${p.t.rarity.ultra.toLowerCase()}» y ${p.n(p.ABILITIES.meteors.price)} una de tipo «${p.t.rarity.legendary.toLowerCase()}».</p>
+<p>Si entras con un arma guardada, lo que vale cuenta para ese máximo. Es más de lo que cuesta en una máquina: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. Las habilidades que hay que encontrar cuentan igual: ${p.n(p.ABILITIES.repair.price)} una de tipo «${p.t.rarity.rare.toLowerCase()}», ${p.n(p.ABILITIES.blades.price)} una de tipo «${p.t.rarity.ultra.toLowerCase()}» y ${p.n(p.ABILITIES.meteors.price)} una de tipo «${p.t.rarity.legendary.toLowerCase()}». También cuentan las balas, los consumibles y la armadura que saques del inventario.</p>
 <h2>Lo que cuesta existir</h2>
 <p>Los primeros ${p.tokens(p.IDLE.safe)} de tu cuenta están siempre a salvo. De lo que tengas por encima, cada día sin jugar se va un ${p.percent(p.IDLE.daily)}. Empieza a contar al segundo día y nunca pasa del ${p.percent(p.IDLE.maxShare)} en una misma ausencia. Puedes irte de vacaciones tranquilo.</p>
 <h2>No son dinero</h2>
@@ -165,7 +176,12 @@ ${p.cards([
   { picture: 'smoke', alt: 'Una nube de humo espesa esconde a quien está dentro, y un bit lo busca', title: p.t.patch.smoke, text: `Una nube de ${p.metres(p.PATCHES.smoke.radius * 2)} de ancho a tu alrededor. Nadie ve a quien está dentro salvo su equipo, tampoco los bots ni los bugs. Si disparas o lanzas algo desde ahí, todos te ven un momento.` },
 ], 'two')}
 <h3>Sin pagar</h3>
-<p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los dos grandes')}, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. No se guardan para la próxima partida.</p>
+<p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los dos grandes')}, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. Los que te queden al subir a la nube se guardan en ${to('collection', 'tu inventario')}, menos el ${p.t.patch.patch.toLowerCase()} del primer bug.</p>
+<h2>Cajas</h2>
+${p.figure('boxes', 'Dos cajas moradas con correas doradas junto a una casa: una está cerrada, y al lado de la abierta hay un parche y unas balas')}
+<p>Hay ${p.n(p.BOXES.count)} en la isla, junto a las casas, en las ruinas y en las granjas. Acércate a una, pulsa <kbd>F</kbd> y quédate quieto ${p.BOXES.seconds} segundos. Si andas, disparas o te dan, hay que empezar de nuevo.</p>
+<p>Dentro hay consumibles, balas, a veces una ${p.t.armor.light.toLowerCase()} y, muy de vez en cuando, un arma de las que venden las máquinas. Tokens, nunca. Todo cae al suelo y lo puede coger cualquiera.</p>
+<p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierta, la caja desaparece y sale otra en otro sitio.</p>
 <h2>La tienda portátil</h2>
 <p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta más o menos la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
 <p>Lo que pides tarda ${p.SHOP.seconds} segundos en llegar y lo pagas entonces. Puedes seguir andando, pero <strong>si te hacen daño o empiezas a subir a la nube, se cancela</strong>. Sirve para prepararte, no para salvarte en mitad de una pelea.</p>
@@ -182,6 +198,7 @@ ${p.uploads()}
 <ul class="plain">
 <li><strong>Todos los tokens</strong> que llevas encima.</li>
 <li><strong>El arma que hayas encontrado,</strong> la lleves en la mano o a la espalda. Se queda en ${to('collection', 'tu inventario')}. Si está lleno, se vende por la mitad de su precio: una escopeta, por ejemplo, suma ${p.tokens(p.saleValue('shotgun'))}.</li>
+<li><strong>Las balas, los consumibles y la armadura,</strong> que también se quedan en ${to('collection', 'tu inventario')}. Las balas con las que empieza todo el mundo no cuentan.</li>
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
 <h2>Que no te pillen</h2>
@@ -239,7 +256,7 @@ ${p.magazines()}
 <h2>Dos armas</h2>
 <p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
 <p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
-<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso.</p>
+<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso. Muy de vez en cuando hay una en ${to('machines', 'una caja')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
@@ -289,9 +306,9 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
-${p.armor({ light: `En las máquinas, por ${p.cost('light')}. A veces la sueltan los daemons y los troyanos.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos y los sniffers.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers y los caparazones azules.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.cost('charge')}. Aunque se quede a cero la sigues llevando puesta.</p>
-<p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Al subir a la nube se pierde.</p>
+<p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Si subes a la nube con ella puesta, se guarda en ${to('collection', 'tu inventario')} con los puntos que le queden.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>
 <h2>Pelear mejor</h2>
 <ul class="plain">
@@ -396,11 +413,15 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, los troyanos y los sniffers, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y las sueltan ${to('bugs', 'los dos bugs grandes')}. A veces también las da un desafío del mes.</li>
 </ul>
-<h2>Armas y habilidades guardadas</h2>
+<h2>Lo que guardas entre partidas</h2>
 <p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas y ${p.MAX_STORED} habilidades: el arma que hubieras encontrado al subir a la nube, la lleves en la mano o a la espalda, y ${to('abilities', 'la habilidad que hubieras encontrado')}.</p>
 <ul class="plain">
 <li><strong>Llévate una a una partida</strong> cuando quieras. Mientras juegas no está en el inventario. Si subes a la nube con ella, vuelve. Si te borran, te sales o la cambias por otra, la pierdes.</li>
 <li><strong>Vende las que no quieras</strong> por la mitad de su valor.</li>
+<li><strong>La armadura</strong> funciona igual y tiene otros ${p.MAX_STORED} huecos. Conserva los puntos que le quedaran, y sin ellos vale menos.</li>
+<li><strong>Las balas y los consumibles</strong> también se guardan, pero no se venden. Caben hasta ${p.MAX_STORED_PATCHES} consumibles, y de cada tipo de balas, ${p.STORED_RESERVES} veces las que puede llevar un bit. Lo que no cabe se pierde.</li>
+<li><strong>Hay cosas que solo valen para esa partida:</strong> las balas con las que empieza todo el mundo y el ${p.t.patch.patch.toLowerCase()} del primer bug. Te llevas las balas que pasen de las que tenías al empezar.</li>
+<li><strong>El menú recuerda</strong> las balas y los consumibles que elegiste la última vez, y los vuelve a llevar mientras queden.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>
 <h2>Desafíos de la semana y del mes</h2>

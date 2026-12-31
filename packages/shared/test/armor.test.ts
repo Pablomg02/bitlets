@@ -77,7 +77,9 @@ test('better pieces have more points and cost more, and the heavy one slows down
 test('only the big bugs drop the heavy one', () => {
   const rng = new Rng(5), of = (type: BugId) => { const seen = new Set<string>(); for (let i = 0; i < 2000; i++) seen.add(armorFrom(rng, type)?.id ?? 'none'); return [...seen].sort(); };
   const got = Object.fromEntries((Object.keys(BUGS) as BugId[]).map((t) => [t, of(t)]));
-  assert.deepEqual(got, { leak: ['none'], daemon: ['light', 'none'], firewall: ['heavy'], goose: ['heavy'], trojan: ['light', 'medium'], sniffer: ['medium'] });
+  assert.deepEqual(got, { leak: ['none'], daemon: ['light', 'none'], firewall: ['heavy'], goose: ['heavy'], trojan: ['light', 'medium'], sniffer: ['medium'],
+    // The one that a shell drops is the one it wears: see kinds.test.ts.
+    shell: ['none'], worm: ['none'], miner: ['none'] });
 });
 
 test('no weapon deletes somebody in full health and full armour with less than two hits', () => {

@@ -1,6 +1,6 @@
-import { BASE_WEAPONS, FREE_ABILITIES, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
-import { LANGUAGES, fill, language, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
-import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility } from '../net/api.ts';
+import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, abilityPrice, ENTRY_OPTIONS, IDLE, MAX_ENTRY, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { LANGUAGES, fill, itemName, language, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
+import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
 import { VOLUMES, saveSettings, type Settings } from '../settings.ts';
@@ -10,6 +10,7 @@ import { Card } from './card.ts';
 import { choice, faceOf, h, legal, plate, tokens } from './dom.ts';
 import { abilityIcon, weaponIcon } from './icons.ts';
 import { Inventory, isProtected } from './inventory.ts';
+import { packed } from './reward.ts';
 import { SuggestForm } from './suggest.ts';
 import { Wardrobe, type Player } from './wardrobe.ts';
 
@@ -36,7 +37,7 @@ export class Menu {
     this.ideas = new SuggestForm(this.session, { enter: (view) => { this.open('account'); this.forms.go(view); this.returning = true; }, signedOut: () => { this.signedOut(); this.changed(); }, look: () => void this.load(), redraw: () => this.render() });
     this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
     this.wardrobe = new Wardrobe(studio, (look) => this.wear(look), redraw);
-    this.bag = new Inventory(studio, this.card, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
+    this.bag = new Inventory(studio, this.card, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), takeArmor: (id) => this.take('chosenArmor', id), takePatch: (p, n) => this.takePatch(p, n), takeBullets: (k) => this.takeBullets(k), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
   }
 
@@ -52,7 +53,7 @@ export class Menu {
     if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.session.idle ||= me.value.idle; this.settings.look = me.value.look; this.changed(); }
     this.render();
   }
-  show(error = '') { this.error = error; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
+  show(error = '') { this.error = error; this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); this.session.idle = 0; }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
   open(s: Sheet | null) { this.sheet = this.sheet === s ? null : s; this.returning = false; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); }
@@ -62,46 +63,81 @@ export class Menu {
   keep(token: string, amount: number, things: boolean) { this.session.claim = { token, tokens: amount, things }; this.sheet = null; this.open('account'); this.forms.go('signUp'); }
 
   /** The stored weapon and ability chosen for the next match, while they are still in the inventory. They are never remembered: they can be lost, so taking them is a choice of each time. */
-  private chosen: number | null = null; private chosenAbility: number | null = null;
+  private chosen: number | null = null; private chosenAbility: number | null = null; private chosenArmor: number | null = null;
   get stored(): Stored | null { return this.session.profile?.stored.find((s) => s.id === this.chosen) ?? null; }
   get found(): StoredAbility | null { return this.session.profile?.storedAbilities.find((s) => s.id === this.chosenAbility) ?? null; }
+  get armor(): StoredArmor | null { return this.session.profile?.storedArmor.find((s) => s.id === this.chosenArmor) ?? null; }
+  /** Bullets and consumables stay at home in the next life, whatever was chosen. */
+  private leaves = false;
+  /** The bullets and consumables that go: what was chosen the last time, as far as there is any left and it fits with the rest. These are remembered. */
+  get supplies(): Supplies {
+    const p = this.session.profile; return !p || this.leaves ? noSupplies() : packSupplies(this.choice, p.supplies, this.weapons, this.room(this.worn));
+  }
+  private get choice(): Supplies { const { patches, ammo } = this.settings.supplies, all = noSupplies(); for (const k of ammo) all.ammo[k] = maxStoredBullets(k); return { patches, ammo: all.ammo }; }
+  private get weapons() { return [...(this.stored ? [this.stored.weapon] : []), this.basic.weapon]; }
+  /** After choosing something: says that some bullets or consumables had to stay because of what all of it is worth. */
+  private warn() { const p = this.session.profile; if (p && !this.error && isCutShort(this.choice, p.supplies, this.weapons, this.room(this.worn))) this.error = fill(t().inventory.cutShort, { max: MAX_ENTRY }); }
+  /** What can still come along with the chosen weapon and ability, besides so much. */
+  private room(rest = 0) { return entryWith(this.stored?.weapon ?? null, this.found?.ability ?? null, rest); }
+  private get worn() { const { armor } = this; return armor ? armorPrice(armor.armor, armor.points) : 0; }
+  /** The match has them now. */
+  spent({ patches, ammo }: Supplies) { const s = this.session.profile?.supplies; if (!s) return; for (const q of patches) s.patches[q] = Math.max(0, s.patches[q] - 1); for (const k of AMMO_IDS) s.ammo[k] = Math.max(0, s.ammo[k] - ammo[k]); }
+  /** For the final screen: what would go to the next life, and whether to take it. */
+  packing() { const on = !this.leaves; this.leaves = false; const all = this.supplies; this.leaves = !on; return { all, on }; }
+  pack(on: boolean) { this.leaves = !on; }
+  /** One more or one less of a consumable. */
+  private takePatch(id: PatchId, n: 1 | -1) {
+    const p = this.session.profile; if (!p) return;
+    const now = [...this.supplies.patches], at = now.lastIndexOf(id), no = n > 0 ? whyNot(id, this.supplies, p.supplies, this.room(this.worn)) : null;
+    if (no) { this.say(no === 'none' ? t().inventory.noMore : no === 'full' ? t().notice.patches_full : fill(t().inventory.tooDear, { max: MAX_ENTRY })); return; }
+    if (n > 0) now.push(id); else if (at >= 0) now.splice(at, 1); this.remember({ patches: now, ammo: this.settings.supplies.ammo }, n > 0);
+  }
+  /** All that fit of a class of bullets, or none. */
+  private takeBullets(id: AmmoId) {
+    const before = this.settings.supplies, on = this.supplies.ammo[id] > 0, others = before.ammo.filter((k) => k !== id); this.remember({ patches: this.supplies.patches, ammo: on ? others : [...others, id] }, !on);
+    if (!on && !this.supplies.ammo[id]) { this.remember(before, false); this.say(fill(t().inventory.tooDear, { max: MAX_ENTRY })); }
+  }
+  private remember(next: Settings['supplies'], more: boolean) { this.settings.supplies = next; this.error = ''; if (more) this.warn(); saveSettings(this.settings); this.render(); }
   /** What was protected when it was chosen. When that ends it can be lost, so it has to be chosen again. */
   private safe = new Set<number>();
   /** Takes in a newer profile. Says so when something chosen is no longer there or no longer protected. */
   refresh(p: Profile): string | null {
-    this.session.profile = p; let problem: string | null = null;
+    const before = this.session.profile && suppliesPrice(this.supplies); this.session.profile = p; let problem: string | null = null;
     for (const [what, list] of [['chosen', p.stored], ['chosenAbility', p.storedAbilities]] as const) {
       const id = this[what], thing = (list as { id: number; until: number }[]).find((s) => s.id === id); if (id === null || (thing && (isProtected(thing) || !this.safe.has(id)))) continue;
       this[what] = null; problem = thing ? t().inventory.ended : t().inventory.gone;
     }
+    if (this.chosenArmor !== null && !this.armor) { this.chosenArmor = null; problem = t().inventory.gone; }
+    if (!problem && before !== null && suppliesPrice(this.supplies) < before) problem = t().inventory.less;
     return problem;
   }
-  /** What was chosen last goes in. If the other thing does not fit with it, it stays, and the menu says so. */
-  private take(what: 'chosen' | 'chosenAbility', id: number | null) {
-    this[what] = id; this.error = ''; const { stored, found } = this;
+  /** What was chosen last goes in. If something else does not fit with it, that stays, and the menu says so. */
+  private take(what: 'chosen' | 'chosenAbility' | 'chosenArmor', id: number | null) {
+    this[what] = id; this.error = ''; const { stored, found, armor } = this;
     for (const s of [stored, found]) if (s && s.id === id) { if (isProtected(s)) this.safe.add(s.id); else this.safe.delete(s.id); }
-    if (stored && found && entryWith(stored.weapon, found.ability) < 0) {
-      const names = [weaponName(stored.weapon, stored.skin), t().ability[found.ability]], [a, b] = what === 'chosen' ? names : names.reverse();
-      this[what === 'chosen' ? 'chosenAbility' : 'chosen'] = null; this.error = fill(t().inventory.tooMuch, { a: a!, b: b!, max: MAX_ENTRY });
-    }
+    const things = [...(stored ? [{ slot: 'chosen' as const, name: weaponName(stored.weapon, stored.skin), price: priceOf(stored.weapon) ?? 0 }] : []), ...(found ? [{ slot: 'chosenAbility' as const, name: t().ability[found.ability], price: abilityPrice(found.ability) }] : []), ...(armor ? [{ slot: 'chosenArmor' as const, name: itemName(armor.armor), price: this.worn }] : [])];
+    const last = things.find((s) => s.slot === what), out: string[] = []; let left = MAX_ENTRY - (last?.price ?? 0);
+    for (const s of things) if (s !== last) { if (s.price <= left) left -= s.price; else { this[s.slot] = null; out.push(s.name); } }
+    if (last && out.length) this.error = fill(t().inventory.tooMuch, { a: last.name, b: out.join(', '), max: MAX_ENTRY });
+    if (last) this.warn();
     this.render();
   }
   say(error: string) { this.error = error; this.render(); }
   /** The match has it now. What is protected stays, and stays chosen. */
-  taken() { if (!isProtected(this.stored)) this.chosen = null; if (!isProtected(this.found)) this.chosenAbility = null; }
+  taken() { if (!isProtected(this.stored)) this.chosen = null; if (!isProtected(this.found)) this.chosenAbility = null; this.chosenArmor = null; }
   private arm(w: WeaponId, skin: WeaponSkin = 'stock') { this.chosen = null; this.error = ''; this.settings.skin = skin; this.set('weapon', w); }
   private async sell(id: number) {
     const before = this.session.profile, r = await api.sell(id); this.bag.sold();
     // Signing in or out while the answer was on its way is newer than what it says.
     if (this.session.profile !== before) { void this.load(); return; }
-    if (r.ok) { this.session.profile = r.value.profile; if (this.chosen === id) this.chosen = null; if (this.chosenAbility === id) this.chosenAbility = null; } else { this.error = t().error[r.error]; if (r.error === 'not_found') void this.load(); }
+    if (r.ok) { this.session.profile = r.value.profile; if (this.chosen === id) this.chosen = null; if (this.chosenAbility === id) this.chosenAbility = null; if (this.chosenArmor === id) this.chosenArmor = null; } else { this.error = t().error[r.error]; if (r.error === 'not_found') void this.load(); }
     const inside = this.panel.contains(document.activeElement); this.render();
     // The next thing in the same place would be another thing to sell.
     if (inside) this.panel.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
   }
 
   /** The most tokens the player can bring along with what is chosen. */
-  private get most() { return Math.min(this.session.profile?.tokens ?? 0, entryWith(this.stored?.weapon ?? null, this.found?.ability ?? null)); }
+  private get most() { return Math.min(this.session.profile?.tokens ?? 0, this.room(this.worn + suppliesPrice(this.supplies))); }
   /** What they want to bring. Nothing when it is more than they have saved, so nobody bets another amount without choosing it. The price of what comes from the inventory only lowers it. */
   get entry() { const { most } = this, { entry } = this.settings; return entry > (this.session.profile?.tokens ?? 0) ? 0 : Math.max(...ENTRY_OPTIONS.filter((n) => n === 0 || (n <= most && n <= entry))); }
   entryOptions() { const saved = this.most; return ENTRY_OPTIONS.map((n) => ({ value: n, label: n ? number(n) : t().bringNone, disabled: n > saved })); }
@@ -145,8 +181,9 @@ export class Menu {
   /* ---------- Left panel ---------- */
   private renderStart() {
     const x = t(), { profile: p, info, room } = this.session, s = this.settings;
-    const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, gear = (stored ? priceOf(stored.weapon) ?? 0 : 0) + (found ? abilityPrice(found.ability) : 0), pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
+    const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, armor, supplies, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, rest = this.worn + suppliesPrice(supplies), gear = MAX_ENTRY - this.room(rest), extras = p ? p.storedArmor.length + Object.values(p.supplies.patches).reduce((a, b) => a + b, 0) + AMMO_IDS.filter((k) => p.supplies.ammo[k]).length : 0, pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
     const name = h('input', { value: s.name, maxLength: 16, placeholder: x.namePlaceholder, 'aria-label': x.name, autocomplete: 'off', spellcheck: false, oninput: () => { s.name = name.value.replace(/[^\p{L}\p{N}_-]/gu, ''); if (name.value !== s.name) name.value = s.name; saveSettings(s); } });
+    const note = gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : !rest && [stored, found].every((s) => !s || isProtected(s)) ? x.inventory.gearSafe : isProtected(stored) || isProtected(found) ? x.inventory.gearSome : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null;
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env.BASE_URL}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`)) : h('div', { class: 'field' }, name),
@@ -156,13 +193,14 @@ export class Menu {
       info?.suggestions ? h('button', { type: 'button', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       this.error ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
       h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, this.entryOptions(), this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)),
+      extras ? h('div', { class: 'field' }, h('small', null, x.inventory.extras),
+        rest ? h('button', { type: 'button', class: 'pack', onclick: () => this.showStored(true) }, packed(supplies, armor && { id: armor.armor, points: armor.points })) : h('button', { type: 'button', class: 'plain', onclick: () => this.showStored(true) }, fill(x.inventory.fromInventory, { n: extras })), rest ? note : null) : null,
       h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
         stored ? this.card.on(h('button', { ...pressed(true), onclick: () => this.showStored() }, weaponIcon(stored.weapon), h('span', null, weaponName(stored.weapon, stored.skin))), { weapon: stored.weapon }) : null),
         !stored && kept ? h('button', { type: 'button', class: 'plain', onclick: () => this.showStored() }, fill(x.inventory.fromInventory, { n: kept })) : null),
       h('div', { class: 'field' }, h('small', null, x.twoAbilities), h('div', { class: 'gears', role: 'group', 'aria-label': x.twoAbilities }, FREE_ABILITIES.map((a) => this.card.on(h('button', { ...pressed(abilities.includes(a)), onclick: () => this.choose(a) }, abilityIcon(a), h('span', null, x.ability[a])), { ability: a })),
         found ? this.card.on(h('button', { ...pressed(true), onclick: () => this.showStored() }, abilityIcon(found.ability), h('span', null, x.ability[found.ability])), { ability: found.ability }) : null),
-        !found && waiting ? h('button', { type: 'button', class: 'plain', onclick: () => this.showStored() }, fill(x.inventory.fromInventory, { n: waiting })) : null,
-        gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : [stored, found].every((s) => !s || isProtected(s)) ? x.inventory.gearSafe : isProtected(stored) || isProtected(found) ? x.inventory.gearSome : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null),
+        !found && waiting ? h('button', { type: 'button', class: 'plain', onclick: () => this.showStored() }, fill(x.inventory.fromInventory, { n: waiting })) : null, rest ? null : note),
       info?.privateRooms && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.createRoom() }, x.createRoom) : null,
       info ? h('p', { class: 'note' }, info.players ? fill(x.playersOnline, { n: info.players }) : x.nobodyOnline) : null,
     ].filter((c) => c !== null));
@@ -171,8 +209,9 @@ export class Menu {
   /* ---------- Sheets ---------- */
   private bit(): HTMLElement[] { return this.wardrobe.render(this.player); }
   /** On a small screen the panel with the errors is behind this one. */
-  private inventory(): HTMLElement[] { return [...(this.error ? [h('p', { class: 'error here', role: 'alert' }, this.error)] : []), ...this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found)]; }
-  private showStored() { this.bag.home(); if (this.sheet === 'inventory') this.render(); else this.open('inventory'); }
+  private inventory(): HTMLElement[] { return [...(this.error ? [h('p', { class: 'error here', role: 'alert' }, this.error)] : []), ...this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found, this.armor, this.supplies)]; }
+  /** With `extras`, where the bullets, the consumables and the armour are. */
+  private showStored(extras = false) { this.bag.home(); if (this.sheet === 'inventory') this.render(); else this.open('inventory'); if (extras) this.panel.querySelector('.extras')?.scrollIntoView({ block: 'start' }); }
 
   private ranking(): HTMLElement[] {
     const x = t(), list = h('ol', { class: 'rich' }), p = this.session.profile;

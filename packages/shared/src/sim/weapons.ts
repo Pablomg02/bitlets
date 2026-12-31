@@ -62,9 +62,9 @@ export function change(_sim: Sim, b: Bit) { if (free(b)) swap(b); }
 export const classFor = (b: Bit): AmmoId | null => { const other = foundOf(b); return ammoOf(b.weapon.id) ?? (other && ammoOf(other.id)) ?? ammoOf(b.base.id); };
 /** The class it is short of, starting by the best weapon. */
 export const needs = (b: Bit): AmmoId | null => [foundOf(b), b.base].map((w) => w && ammoOf(w.id)).find((k) => k && b.ammo[k] < AMMO[k].pack) ?? classFor(b);
-/** One magazine, usually for whoever deleted the bug. */
-export function bulletsOf(rng: Rng, by: Bit | null): { ammo: AmmoId; value: number } {
-  const mine = by && needs(by), ammo = mine && rng.chance(0.75) ? mine : rng.pick(AMMO_IDS);
+/** One magazine, usually for whoever deleted the bug, unless it has to be of one class. */
+export function bulletsOf(rng: Rng, by: Bit | null, only: AmmoId | null = null): { ammo: AmmoId; value: number } {
+  const mine = by && needs(by), ammo = only ?? (mine && rng.chance(0.75) ? mine : rng.pick(AMMO_IDS));
   return { ammo, value: AMMO[ammo].pack };
 }
 /** Whether it is worth paying for more. */

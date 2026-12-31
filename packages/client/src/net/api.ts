@@ -1,5 +1,5 @@
 import type { Language } from '../i18n/index.ts';
-import type { AbilityId, BotChoice, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AbilityId, ArmorId, BotChoice, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -9,6 +9,8 @@ export const guideIn = (info: ServerInfo | null, l: Language) => (info?.guide ? 
 /** Until `until` it is protected: it cannot be lost or sold, and it takes up no room. */
 export interface Stored { id: number; weapon: WeaponId; skin: WeaponSkin; until: number }
 export interface StoredAbility { id: number; ability: AbilityId; until: number }
+/** With the points it has left. */
+export interface StoredArmor { id: number; armor: ArmorId; points: number }
 /** A challenge of this week or this month. */
 export interface Pending { id: TimedId; span: Span; ends: number; stat: TimedStat; goal: number; value: number; reward: Reward; done: boolean }
 export interface Profile {
@@ -16,7 +18,9 @@ export interface Profile {
   weapons: { id: WeaponId; seconds: number; kills: number; deaths: number }[];
   collection: string[]; totals: Record<string, number>; challenges: Pending[];
   /** Weapons and abilities kept between matches. */
-  stored: Stored[]; storedAbilities: StoredAbility[];
+  stored: Stored[]; storedAbilities: StoredAbility[]; storedArmor: StoredArmor[];
+  /** Bullets and consumables. */
+  supplies: Stock;
   twoFactor: boolean; backupLeft: number;
   /** Someone asked to end two-step verification: from when whoever has the password and the recovery code can do it. It may be in the past. */
   twoFactorEnds: number | null;

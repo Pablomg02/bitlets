@@ -1,6 +1,6 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
+  MAX_STORED_PATCHES, STORED_RESERVES, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BOXES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
   cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
@@ -36,7 +36,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
 
   return {
     t, words, n, percent, metres, s, tokens, cost, ordered, img, table, cards, facts: FACTS,
-    roomSize: place.roomSize, official: place.official, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
+    roomSize: place.roomSize, official: place.official, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,
@@ -54,7 +54,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** What each kind of bullet costs in the machine. */
     bulletPrices: () => AMMO_IDS.map((id) => `${n(costOf('ammo', 'machine', 0, id)!)} (${t.ammo[id]})`).join(', '),
     magazines: () => table([words.weapon, t.card.magazine, t.card.reload, words.most], WEAPON_IDS.filter((id) => magazineOf(id)).map((id) => { const w: Weapon = WEAPONS[id]; return [t.weapon[id], n(w.magazine!), s(w.reload!), n(AMMO[w.ammo!].max * cellOf(id))]; })),
-    START_MAGAZINES, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, entryWith,
+    START_MAGAZINES, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, MAX_STORED_PATCHES, STORED_RESERVES, entryWith,
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,

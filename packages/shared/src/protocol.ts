@@ -5,11 +5,12 @@
  */
 import type { AbilityId, AmmoId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Reward, TimedId } from './challenges.ts';
+import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 13;
+export const PROTOCOL = 15;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -33,6 +34,10 @@ export type ClientMessage =
       stored?: number;
       /** The id of a stored ability, to start with it instead of the second one of `abilities`. */
       storedAbility?: number;
+      /** The id of a stored piece of armour, to start with it on. */
+      storedArmor?: number;
+      /** Bullets and consumables from the inventory. As many go as there are and fit. */
+      supplies?: Supplies;
       /** The skin of a basic `weapon`, when a challenge has given it. */
       skin?: WeaponSkin }
   /**
@@ -40,7 +45,7 @@ export type ClientMessage =
    * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
    */
   | { t: 'in'; s: number; q: InputTick[] }
-  /** Take, ride, leave a vehicle, offer a pact or accept one: the server works out which from what is nearby. */
+  /** Take, ride, leave a vehicle, open a box, offer a pact or accept one: the server works out which from what is nearby. */
   | { t: 'use' }
   | { t: 'buy'; item: ItemId }
   /** From anywhere: it takes a while to arrive, and it is paid then. */
@@ -50,7 +55,7 @@ export type ClientMessage =
   /** Starts or cancels the upload. */
   | { t: 'upload' }
   /** After being deleted. */
-  | { t: 'again'; entry: number }
+  | { t: 'again'; entry: number; supplies?: Supplies }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
   | { t: 'leave' }
   | { t: 'ping'; n: number };
@@ -63,9 +68,9 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index */
-export type BugRow = [number, number, number, number, number, number, number, number, number, number, number];
-export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4 } as const;
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor) or the tokens of a miner */
+export type BugRow = [number, number, number, number, number, number, number, number, number, number, number, number];
+export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4, half: 8 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
 /** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets, 5 armour), x, y, value (tokens, or index in the matching id list), weapon skin index, number of bullets or points left */
@@ -73,6 +78,8 @@ export type LootRow = [number, 0 | 1 | 2 | 3 | 4 | 5, number, number, number, nu
 
 /** id, x, y, tenths of a second left */
 export type SmokeRow = [number, number, number, number];
+/** id, x, y, state (0 closed, 1 somebody is opening it, 2 open) */
+export type BoxRow = [number, number, number, number];
 
 /** Things that happen once: the client draws them and forgets them. */
 export type FxEvent =
@@ -82,6 +89,8 @@ export type FxEvent =
   | { k: 'ray'; x: number; y: number; x2: number; y2: number; r: number; o: number }
   | { k: 'slash' | 'flash'; x: number; y: number; a: number; o: number }
   | { k: 'spark' | 'guard' | 'puff'; x: number; y: number }
+  /** Somebody is opening a box, a box has been opened and a miner calls for help. Never whose doing it is. */
+  | { k: 'pry' | 'lid' | 'call'; x: number; y: number }
   | { k: 'boom'; x: number; y: number; r: number; c?: string }
   | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
   /** It lands METEOR_SECONDS later, and hits that far. */
@@ -112,6 +121,8 @@ export interface Self {
   back: { weapon: WeaponId; skin: WeaponSkin; loaded: number } | null;
   /** Bullets outside the magazines. */
   ammo: Record<AmmoId, number>;
+  /** The id of the box it is opening, or 0. Who asked for it counts the seconds: see BOXES. */
+  opening: number;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }
@@ -121,13 +132,14 @@ export type UseHint =
   | { k: 'dismount' }
   | { k: 'pact'; bit: number }
   | { k: 'accept'; bit: number }
-  | { k: 'machine'; machine: number };
+  | { k: 'machine'; machine: number }
+  | { k: 'open'; box: number };
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -141,12 +153,12 @@ export type ServerMessage =
    * `resume` lets the same player come back within RESUME_SECONDS if the connection drops. When the match of a guest ended meanwhile with something to keep, the answer to
    * it is an `end` and not a `welcome`.
    */
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string }
-  /** The token to return with from now on: each life has its own. */
-  | { t: 'resume'; resume: string }
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies }
+  /** Another life has started. The token to return with from now on, because each one has its own, and `took` as in `welcome`. */
+  | { t: 'resume'; resume: string; took?: Supplies }
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
-      info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; fx: FxEvent[];
+      info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; boxes: BoxRow[]; fx: FxEvent[];
       /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while hidden), and the player's own rank. Sent twice a second. */
       top?: [number, string, number, number, number][]; rank?: number;
     }
@@ -156,6 +168,10 @@ export type ServerMessage =
       weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
       /** The same for the ability, when it is one that has to be found. */
       ability?: { id: AbilityId; sold: number };
+      /** The same for the armour. */
+      armor?: Worn & { sold: number };
+      /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
+      supplies?: Supplies & { full?: 1 };
       /** Challenges with a deadline completed with this match, and what each one gave. */
       won?: { id: TimedId; reward: Reward }[];
       /** Permanent challenges completed with this match. */

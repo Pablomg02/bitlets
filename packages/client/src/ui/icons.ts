@@ -1,5 +1,5 @@
-import type { AbilityId, WeaponId } from '@bitlets/shared';
-import { PALETTE } from '../render/palette.ts';
+import type { AbilityId, AmmoId, ArmorId, WeaponId } from '@bitlets/shared';
+import { AMMO_COLORS, ARMOR_COLORS, PALETTE } from '../render/palette.ts';
 
 /** Icons cut in flat faces, like the world. They are constant drawings, so writing them as markup is safe. */
 const INK = PALETTE.ink;
@@ -39,4 +39,7 @@ const WEAPON: Record<WeaponId, readonly [string, readonly Face[]]> = {
 };
 export const abilityIcon = (id: AbilityId) => draw('32 32', ...ABILITY[id]);
 export const weaponIcon = (id: WeaponId) => draw('47 26', ...WEAPON[id]);
+/** Three bullets of the colour that the class has on the ground. */
+export const ammoIcon = (id: AmmoId) => draw('32 32', 'M4 14l3-6 3 6v14H4ZM13 9l3-6 3 6v19h-6ZM22 14l3-6 3 6v14h-6Z', [['#f7cd74', 'M4 14l3-6 3 6ZM13 9l3-6 3 6ZM22 14l3-6 3 6Z'], [AMMO_COLORS[id], 'M4 14h6v14H4ZM13 9h6v19h-6ZM22 14h6v14h-6Z'], ['rgb(255 255 255 / 0.45)', 'M4 14h3v14H4ZM13 9h3v19h-3ZM22 14h3v14h-3Z'], [INK, 'M4 23h6v2H4ZM13 23h6v2h-6ZM22 23h6v2h-6Z']]);
+export const armorIcon = (id: ArmorId) => { const [plate, strap] = ARMOR_COLORS[id]; return draw('32 32', 'M9 4l4 3h6l4-3 6 5-3 6v13H6V15L3 9Z', [[plate, 'M9 4l4 3h3v21H6V15L3 9Z'], [strap, 'M23 4l-4 3h-3v21h10V15l3-6Z'], ['rgb(255 255 255 / 0.4)', 'M9 11h6v6H9Z'], ['rgb(255 255 255 / 0.2)', 'M17 11h6v6h-6Z'], [INK, 'M6 21h20v2H6Z']]); };
 export const lock = () => draw('24 24', 'M5 11h2V8l3-4h4l3 4v3h2v10H5Z', [['#ffe08a', 'M5 11h14v5H5Z'], ['#f2b53f', 'M5 16h14v5H5Z'], ['#fff4e2', 'M7 11V8l3-4h4l3 4v3h-3V9l-1-2h-2l-1 2v2Z'], [INK, 'M11 14h2v4h-2Z']]);

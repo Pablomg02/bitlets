@@ -43,7 +43,7 @@ function cast(s: Shot): SceneState {
   for (const b of (s.bugs ?? []) as any[]) out.bugs.push({ id: id++, a: Math.PI / 2, hp: 1, windup: 0, chasing: false, speed: 0, phase: 0, flash: 0, squash: 1, ...b });
   for (const l of (s.loot ?? []) as any[]) out.loot.push({ id: id++, age: 1, ...l });
   for (const b of (s.bullets ?? []) as any[]) out.bullets.push({ mine: true, ...b });
-  out.smokes = (s.smokes ?? []) as SceneState['smokes']; out.fx = (s.fx ?? []) as SceneState['fx'];
+  out.smokes = (s.smokes ?? []) as SceneState['smokes']; out.boxes = (s.boxes ?? []) as SceneState['boxes']; out.fx = (s.fx ?? []) as SceneState['fx'];
   if (!s.cut) { out.machines = getWorld().machines; getWorld().vehicles.forEach((v, i) => out.vehicles.push({ id: 900 + i, kind: v.kind, x: v.x, y: v.y, a: Math.PI / 2, battery: 0.8, driver: -1, passenger: -1 })); }
   return out;
 }

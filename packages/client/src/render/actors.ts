@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
-import { BODY, ammoModel, armorModel, armsModel, bodyModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
+import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
 import type { BitView, BugView, Line, SceneState } from './scene.ts';
 
@@ -75,7 +75,7 @@ export class Actors {
     this.debris.count = this.shots.count = this.tokens.count = 0;
     s.bits.forEach((b, i) => this.bit(this.bits[i] ?? this.newBit(), b, t));
     for (let i = s.bits.length; i < this.bits.length; i++) show(this.bits[i]!.root, false);
-    for (const b of s.bugs) this.bug(b);
+    for (const b of s.bugs) this.bug(b, t);
     this.things(s, t); this.effects(s, t);
     for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) show(p.list[i]!, false);
     for (const i of [this.debris, this.shots, this.tokens]) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
@@ -157,7 +157,7 @@ export class Actors {
   }
 
   /* ---------- Bugs ---------- */
-  private bug(b: BugView) {
+  private bug(b: BugView, t: number) {
     const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, b.speed / 90), pace = Math.min(1, b.speed / 90), winding = b.windup > 0, size = BUGS[b.type].radius;
     const place = (m: Part, g: THREE.BufferGeometry, scale: number, y: number, pitch: number) => { m.geometry = g; m.material = b.flash > 0 ? this.hurt : this.matte; m.position.set(b.x, y, b.y); m.rotation.order = 'YXZ'; m.rotation.set(pitch, Math.PI / 2 - b.a, 0); m.scale.setScalar(scale); return m; };
     const body = this.solid('bug'), g = bugModel(b.type, b.id);
@@ -167,6 +167,22 @@ export class Actors {
     if (b.helper) { this.flat(this.ringShape, b.x, 4, b.y, 26, b.helper === 'ours' ? '#7ef0b0' : '#ff8f7a', 0.9); const s = size * 1.1, hat = place(this.solid('bug'), hatModel('headband'), s, size * 0.92 + hop * 7, 0); hat.scale.set(s * 1.02, s, s * 1.02); }
     if (b.type === 'trojan') { const s = size * 1.1, w = 1 - hop * 0.1; place(body, trojanModel(b.id, !!b.gun?.drawn), s, hop * 5, 0).scale.set(s * w, s * (0.96 + hop * 0.2) * b.squash, s * w); }
     if (b.type === 'sniffer') place(body, g, size * 0.98, hop * 5, b.gun?.drawn ? 0 : 0.12 + Math.sin(b.phase * 1.5) * 0.06);
+    if (b.type === 'shell') { const s = size * 0.98; place(body, shellModel(b.armor?.id ?? 'light', !b.armor?.points), s, hop * 3, winding ? 0.3 : Math.sin(b.phase * 2) * 0.05 * pace).scale.set(s, s * b.squash, s); }
+    if (b.type === 'worm') {
+      const s = size * (b.half ? 0.8 : 1), parts = b.half ? ['head', 'ring', 'cut'] as const : ['head', 'ring', 'band', 'ring', 'band', 'tail'] as const, ca = Math.cos(b.a), sa = Math.sin(b.a), middle = (parts.length - 1) / 2;
+      // They go one after another, from side to side and up and down.
+      parts.forEach((part, i) => {
+        const along = (middle - i) * 0.78 * s + (winding && !i ? s * 0.35 : 0), swing = Math.sin(b.phase * 1.6 - i * 1.1 + (pace ? 0 : t * 1.5)) * s * (0.12 + 0.2 * pace) * (i ? 1 : 0.4), lift = Math.max(0, Math.sin(b.phase * 1.6 - i * 1.1 + 1.2)) * s * 0.22 * pace;
+        const m = place(i ? this.solid('bug') : body, wormModel(part), s, lift, 0); m.position.x += ca * along - sa * swing; m.position.z += sa * along + ca * swing; m.scale.y = s * b.squash;
+      });
+    }
+    if (b.type === 'miner') {
+      place(body, g, size, 0, winding ? 0.25 : 0).scale.y = size * b.squash;
+      // It digs until somebody comes: then the pick stays up.
+      const swing = b.chasing ? (winding ? 1.1 : -0.5) : 0.35 + Math.sin(t * 5 + b.id) * 0.75, ca = Math.cos(b.a), sa = Math.sin(b.a), pick = place(this.solid('bug'), pickModel(), size * 0.92, size * 0.55, swing); pick.position.x += ca * size * 0.5 - sa * size * 1.02; pick.position.z += sa * size * 0.5 + ca * size * 1.02;
+      // Its heap, a coin for every four tokens: the ground first, and then one on top of another.
+      for (let i = 0, n = Math.ceil((b.pile ?? 0) / 4); i < n; i++) { const top = i >= 9 ? (i >= 14 ? 2 : 1) : 0, a = i * 2.4 + b.id, d = (top === 2 ? 3 : top ? 9 : 7 + 6 * Math.sqrt(i)), back = size * 1.75, x = b.x + (ca * 0.35 + sa * 0.94) * back + Math.cos(a) * d, y = b.y + (sa * 0.35 - ca * 0.94) * back + Math.sin(a) * d; this.put(this.tokens, x, 5 + top * 8, y, 7.5, 7.5, 7.5, null, -1.1, a); }
+    }
     if (b.gun) {
       // Drawn, it is on its right side, like ours. Until then it sticks out of the back.
       const { id, skin, drawn, recoil } = b.gun, side = drawn ? size * 1.0 : 0, along = drawn ? size * 0.5 - recoil * 8 : -size * 0.35, ca = Math.cos(b.a), sa = Math.sin(b.a), m = place(this.solid('bug'), weaponModel(id, skin, false), drawn ? 23 : 20, drawn ? 21 : size * 1.25 + hop * 5, drawn ? -recoil * 0.2 : -2.2);
@@ -183,6 +199,11 @@ export class Actors {
       if (v.driver < 0) { const b = this.solid('battery', this.lit, false); b.geometry = unitBox(); b.position.set(v.x, v.kind === 'moto' ? 77 : 56, v.y); b.scale.set(34 * v.battery + 1, 5, 5); }
     }
     for (const m of s.machines) { const a = this.solid('machine'); a.receiveShadow = true; a.geometry = machineModel(m.kind); a.position.set(m.x, 0, m.y); const f = this.solid('front', this.lit, false); f.geometry = machineFront(m.kind); f.position.copy(a.position); }
+    for (const o of s.boxes) {
+      // Somebody is at it: it shakes, and the lid gives a little.
+      const chest = this.solid('box'), lid = this.solid('box'), shake = o.busy ? Math.sin(t * 47) * 0.025 : 0, open = o.k * 1.9 + (o.busy ? 0.07 + Math.abs(Math.sin(t * 6.5)) * 0.1 : 0);
+      chest.geometry = boxModel('chest'); chest.position.set(o.x, 0, o.y); chest.rotation.set(0, shake, 0); lid.geometry = boxModel('lid'); lid.position.set(o.x, 22, o.y - 17); lid.rotation.set(-open, shake, 0);
+    }
     for (const q of s.bullets) this.put(this.shots, q.x, 21, q.y, 5, 5, 26, q.cold ? '#bff0ff' : q.mine ? '#fff6cf' : '#ffe08a', 0, Math.PI / 2 - q.a);
     for (const l of s.loot) {
       const bob = Math.sin(t * 3 + l.x) * 3;
@@ -207,6 +228,10 @@ export class Actors {
           break;
         case 'puff': chunk(e.x, 18 + k * 22, e.y, (16 + (seed % 14)) * o, '#dfe4ff', seed, k * 2); break;
         case 'spark': case 'guard': for (let i = 0; i < 4; i++) { const a = seed + i * 1.6, d = 4 + k * 22; chunk(e.x + Math.cos(a) * d, 21 + i * 3, e.y + Math.sin(a) * d, 4 * o, e.k === 'guard' ? '#9fe8ff' : '#fff0b0'); } break;
+        // The noise can be seen too, by whoever plays without sound.
+        case 'pry': this.flat(this.ringShape, e.x, 4, e.y, 34 + k * 46, '#fff1b8', o * 0.7); for (let i = 0; i < 3; i++) { const a = seed + i * 2.1, d = 14 + k * 26; chunk(e.x + Math.cos(a) * d, 22 + Math.sin(k * Math.PI) * 14, e.y + Math.sin(a) * d, 3.4 * o, '#ffcf4a', a, k * 6); } break;
+        case 'lid': this.flat(this.ringShape, e.x, 4, e.y, 30 + k * 60, '#ffcf4a', o * 0.9); for (let i = 0; i < 8; i++) { const a = seed + i * 0.79, d = 10 + k * 34; chunk(e.x + Math.cos(a) * d, 22 + Math.sin(k * Math.PI) * 38, e.y + Math.sin(a) * d, 5 * o, i % 2 ? '#ffcf4a' : '#fff4e2', a, k * 7); } break;
+        case 'call': for (const late of [0, 0.22, 0.44]) { const q = (k - late) / (1 - late); if (q > 0) this.flat(this.ringShape, e.x, 5, e.y, 26 + q * 130, '#ff6a5a', (1 - q) * 0.9); } break;
         case 'flash': chunk(e.x + Math.cos(e.a) * 6, 20, e.y + Math.sin(e.a) * 6, 9, '#fff2b0', seed); break;
         case 'ring': this.flat(e.wide ? this.wideRing : this.ringShape, e.x, 5, e.y, e.r * (1 - o ** 3) + 1, e.c, o * 0.9); break;
         case 'warn': this.flat(this.disc, e.x, 4, e.y, e.r * (0.25 + 0.75 * k), e.c, 0.42); this.flat(this.ringShape, e.x, 4.5, e.y, e.r, e.c, 0.9); break;
