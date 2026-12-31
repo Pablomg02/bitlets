@@ -51,7 +51,7 @@ export const en = {
   },
 
   mostUsed: 'Most used weapon', none: 'None yet', weaponsFound: 'Weapons found', skinsFound: 'Skins found', kills: 'Deletions', deaths: 'Times deleted', bugsKilled: 'Bugs', played: 'Time played', bestUpload: 'Best upload', uploads: 'Uploads', driven: 'Driven', collectionGuest: 'Create an account and every weapon and skin you hold stays here.',
-  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howRare: 'Never sold: the two big bugs have it now and then, and some challenges give it', howFound: 'You discover a weapon the first time you hold it. Other bits carry the special skins, and some challenges give them.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
+  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howRare: 'Never sold: Sniffers carry it, and some challenges give it', howFound: 'You discover a weapon the first time you hold it. Other bits, and some bugs, carry the special skins, and some challenges give them.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
   rankingEmpty: 'Nobody has saved a token yet. You could be first.', rankingHelp: 'Tokens saved on this server', rankingAway: 'You are not in it. Your place would be #{n}.',
   idle: 'While you were away, existing cost you {n} tokens. The first {safe} are always safe.',
 
@@ -59,7 +59,7 @@ export const en = {
   dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', vest: 'vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
   moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', reloadKey: 'Reload', swapKey: 'Change weapon', reloading: 'Reloading', otherWeapon: 'Change to {weapon}', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mouse: 'Mouse',
 
-  deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',
+  deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you', trojan: 'A Trojan deleted you', sniffer: 'A Sniffer deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',
   lostNothing: 'You carried next to nothing, so not much is lost.', lostSome: 'You carried {n} tokens. Half dropped and the other half is gone.', again: 'Reboot', toMenu: 'Back to menu',
   uploadedTitle: 'Safe in the cloud', uploadedSold: 'Your inventory is full, so your weapon was sold. The {n} for the {weapon} are included.', weaponKept: 'In your inventory', weaponWaits: 'This is waiting too', abilitySold: 'There was no room for {ability}, so it was sold. Its {n} are included.', uploadedSaved: 'You now have {n} saved.', uploadedGuestWeapon: 'Create an account in the next {n} minutes and it is all yours, what you see here included.', uploadedGuest: 'Create an account in the next {n} minutes and they are yours.', uploadedPrivate: 'Private matches are for fun, so they are not saved.', keepThem: 'Keep them',
   cutTitle: 'The match was cut short', cutText: 'The server had to stop it and may take a moment to come back.',
@@ -107,7 +107,7 @@ export const en = {
   trying: 'You are only trying it on', locked: 'locked', unlockedNow: 'Unlocked',
   machine: { patches: 'Patches', hardware: 'Hardware' },
   vehicle: { scooter: 'Scooter', moto: 'Motorbike' },
-  bug: { leak: 'a leak', daemon: 'a daemon', firewall: 'The Firewall', goose: 'The Goose' },
+  bug: { leak: 'a leak', daemon: 'a daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'a Trojan', sniffer: 'a Sniffer' },
   zone: { forest: 'Random Forest', autumn: 'Decision Trees', farm: 'Server Farm', lakes: 'Data Lakes', ruins: 'Legacy Code', firewall: 'The Firewall', node: 'Node', motherboard: 'Motherboard', power: 'Power Supply', sea: 'The Sea' },
   shapes: { ball: 'Ball', cube: 'Cube', toast: 'Toast', ghost: 'Ghost', star: 'Star', mushroom: 'Mushroom', pill: 'Pill', onigiri: 'Onigiri' },
   hats: { none: 'None', headband: 'Headband', cowboy: 'Cowboy', pirate: 'Pirate', astronaut: 'Astronaut', duck: 'Duck', chef: 'Chef' },

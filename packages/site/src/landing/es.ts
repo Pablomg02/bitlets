@@ -18,8 +18,8 @@ export const es = (p: Parts): LandingTexts => ({
   cloud: ['Sube a la nube', `Quédate quieto ${p.n(p.uploadSeconds(0))} segundos, y uno más por cada ${p.uploadStep} tokens que lleves. Un rayo de luz les dice a todos los que estén cerca dónde estás.`],
   lose: 'Si te borran, pierdes lo que llevabas encima. Lo que ya habías subido a tu cuenta sigue a salvo.', controls: 'Controles',
   fair: ['Aquí no se paga por nada', 'No hay tienda con dinero real, ni cajas, ni ruletas. Las skins cambian el aspecto de un arma, nunca su fuerza.', 'Azar sí hay, porque una isla sin sorpresas aburre: un bug suelta una habilidad, alguien lleva un arma con un aspecto que nunca habías visto. Te lo encuentras jugando. Lo que no queremos es convertir esa sorpresa en una tragaperras.'],
-  open: ['Monta tu propia isla', 'Todo el código está abierto. Puedes leerlo, cambiarlo y abrir tu propio servidor con tus normas.', 'Para jugar con amigos no te hace falta: crea una partida privada en el servidor oficial y pásales el enlace.'],
-  code: 'Ver el código en GitHub', docs: 'Guía para desarrolladores',
+  open: ['Monta tu propia isla', 'Todo el código está abierto. Puedes leerlo, cambiarlo y abrir tu propio servidor con tus normas.', `Para jugar con amigos no te hace falta: crea una partida privada ${p.official ? 'en el servidor oficial' : 'aquí'} y pásales el enlace.`],
+  code: p.github ? 'Ver el código en GitHub' : 'Ver el código', docs: 'Guía para desarrolladores',
   licences: [['Código', 'AGPL-3.0. Si abres al público una versión modificada, tienes que compartir su código.'], ['Imágenes y textos', 'CC BY-SA 4.0. Úsalos citando el origen y con la misma licencia.']],
   play: 'Mover el fondo', pause: 'Pausar el fondo',
 });

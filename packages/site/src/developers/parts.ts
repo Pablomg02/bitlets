@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { BALANCE_VERSION, SNAPSHOT_RATE, TICK_RATE, WEAPONS } from '@bitlets/shared';
 import { readConfig } from '../../../server/src/config.ts';
 import type { Parts } from '../parts.ts';
-import { REPOSITORY } from '../site.ts';
+import { ORIGIN, REPOSITORY } from '../site.ts';
 import { SETTINGS, type DeveloperTexts, type SettingId } from './index.ts';
 
 const NODE = (JSON.parse(readFileSync(join(import.meta.dirname, '../../../../package.json'), 'utf8')) as { engines: { node: string } }).engines.node.replace(/^\D+/, '');
@@ -25,6 +25,8 @@ export function developerParts(p: Parts, x: DeveloperTexts) {
     run: (...lines: string[]) => `<pre class="scroll" tabindex="0" role="region" aria-label="${x.words.commands}"><code>${lines.map(escape).join('\n')}</code></pre>`,
     settings: () => p.table([x.words.setting, x.words.normally, x.words.meaning], (Object.keys(SETTINGS) as SettingId[]).map((id) => [`<code>${id}</code>`, `<span class="small">${x.words.normally}: </span>${shown(config[SETTINGS[id]])}`, x.settings[id]]), 'loose'),
     paths: (rows: [path: string, text: string][]) => `<dl class="paths">${rows.map(([path, text]) => `<div><dt>${repo(path)}</dt><dd>${text}</dd></div>`).join('')}</dl>`,
+    /** The official website. */
+    officialSite: ORIGIN,
     clone: `git clone ${REPOSITORY}.git`, node: NODE, host: HOST, players: config.roomSize * config.maxRooms, maxRooms: config.maxRooms, ticks: TICK_RATE, snapshots: SNAPSHOT_RATE, balance: BALANCE_VERSION,
     /** The price of the shotgun as it is written in the code, and with a discount. */
     price: { now: `price: ${WEAPONS.shotgun.price}`, then: `price: ${WEAPONS.shotgun.price - 30}`, version: `BALANCE_VERSION = ${BALANCE_VERSION}`, next: `BALANCE_VERSION = ${BALANCE_VERSION + 1}` },

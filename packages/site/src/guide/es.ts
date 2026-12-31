@@ -2,12 +2,12 @@ import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const es: GuideTexts = {
-  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia CC BY-SA 4.0.', home: 'Ir al inicio', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
+  site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.', basedOn: 'Basado en', home: 'Ir al inicio', code: 'Código', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
   groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
   words: {
-    weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
+    weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', patchesHere: 'Máquina de Parches', hardwareHere: 'Máquina de Hardware', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
-    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso' },
+    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer' },
   },
   chapters: {
     start: {
@@ -109,14 +109,22 @@ ${p.figure('leak', 'Tres fugas de colores junto a la carretera')}
 <h2>Daemon</h2>
 ${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al anochecer')}
 <p>Va en manada y corre tanto como tú con la pistola en la mano. De noche te detecta desde más lejos. Si te persiguen varios, no huyas en línea recta: pon una casa de por medio o métete entre los árboles.</p>
+<h2>Troyano</h2>
+${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, con el cañón asomando, y otro abierto, con un caballo de madera dentro')}
+<p>De lejos parece una fuga, pero tiene ruedas y le asoma un arma por detrás. Si te acercas, se abre y dispara. Tarda casi un segundo en sacarla y para a descansar entre tiros: aprovecha esos momentos.</p>
+<p>Lleva una ${p.t.weapon.smg.toLowerCase()}, una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador.</p>
+<h2>Sniffer</h2>
+${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
+<p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
+<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. De vez en cuando, también un ${p.t.weapon.sniper.toLowerCase()}.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el rayo o el francotirador.</p>
-<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, su propio ${p.t.weapon.raygun.toLowerCase()} y, de vez en cuando, un ${p.t.weapon.sniper.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
@@ -199,7 +207,7 @@ ${p.quickest()}
 </ul>
 <h2>La línea del francotirador</h2>
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
-<p>No lo vende ninguna máquina. ${to('bugs', 'El Cortafuegos y El Ganso')} sueltan uno de vez en cuando, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
+<p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>Balas</h2>
 <p>Las armas de fuego tienen cargador, y te puedes quedar sin balas. Las comparten todas las armas del mismo tipo. Empiezas con el cargador lleno y otros ${p.START_MAGAZINES} de repuesto. La ${p.t.weapon.double.toLowerCase()} trae ${p.supplies('double')} cartuchos de repuesto, como la ${p.t.weapon.shotgun.toLowerCase()}.</p>
 ${p.magazines()}
@@ -212,7 +220,7 @@ ${p.magazines()}
 <h2>Dos armas</h2>
 <p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
 <p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
-<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'El Cortafuegos o El Ganso')}.</p>
+<p>Las armas del suelo duran menos de medio minuto. Las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
@@ -363,7 +371,7 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <p>Descubres un arma o una skin la primera vez que la tienes en la mano. Da igual si la compras, la recoges del suelo o se la quitas a alguien, y se queda en tu colección aunque te borren un segundo después. Hay ${p.weaponCount} armas y ${p.skinCount} combinaciones.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, los troyanos y los sniffers, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
 <li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y las sueltan ${to('bugs', 'los dos bugs grandes')}. A veces también las da un desafío del mes.</li>
 </ul>
 <h2>Armas y habilidades guardadas</h2>

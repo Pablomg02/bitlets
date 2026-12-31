@@ -1,5 +1,5 @@
 import {
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_FLAG, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming, loadedOf, shoots,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -32,7 +32,7 @@ export class Match {
   numbers: FloatingNumber[] = [];
   shake = 0;
   /** Whoever is aiming at us with a weapon that shows a line. */
-  threat: BitView | null = null;
+  threat: BitView | BugView | null = null;
   /** Seconds since its line pointed at us. */
   private threatAge = 0;
   prediction: Prediction | null = null;
@@ -147,7 +147,7 @@ export class Match {
       const v: VehicleView = { id, kind: VEHICLE_IDS[b[7]]!, x: a[1] + (b[1] - a[1]) * q, y: a[2] + (b[2] - a[2]) * q, a: mixAngle(a[3] / 100, b[3] / 100, q), battery: b[4] / 100, driver: b[5], passenger: b[6] };
       s.vehicles.push(v); rides.set(id, v);
     });
-    this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLoot(t, dt);
+    this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLines(dt); this.addLoot(t, dt);
     this.fly(dt);
     for (const f of s.fx) f.age += dt; s.fx = s.fx.filter((f) => f.age < f.life);
     for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.exp(-dt * 3); d.vy *= Math.exp(-dt * 3); } s.debris = s.debris.filter((d) => d.age < d.life);
@@ -178,19 +178,18 @@ export class Match {
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,
       } satisfies BitView);
     });
-    this.addLines(dt);
   }
   private addLines(dt: number) {
-    const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(); let near = Infinity, threat: BitView | null = null;
-    for (const b of this.scene.bits) {
+    const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(), all = [...this.scene.bits, ...this.scene.bugs]; let near = Infinity, threat: BitView | BugView | null = null;
+    for (const b of all) {
       if (!b.line) continue;
-      const { range } = WEAPONS[b.weapon]; b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || b.ally) continue;
+      const { range } = WEAPONS['gun' in b ? b.gun!.id : (b as BitView).weapon]; b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || ('ally' in b && b.ally)) continue;
       const dx = me.x - b.x, dy = me.y - b.y, along = dx * Math.cos(b.a) + dy * Math.sin(b.a), off = Math.abs(dy * Math.cos(b.a) - dx * Math.sin(b.a));
       b.line.hot = along > 0 && along < b.line.length + BIT_RADIUS && off < CLOSE_CALL;
       if (b.line.hot && along < near) { near = along; threat = b; }
     }
     // Between two, the picture stays with the one it already shows.
-    const same = this.scene.bits.find((b) => b.id === this.threat?.id) ?? null; if (same?.line?.hot) threat = same;
+    const same = all.find((b) => b.id === this.threat?.id) ?? null; if (same?.line?.hot) threat = same;
     // A hand that shakes must not make the picture shake too.
     if (threat) this.threatAge = 0; else if ((this.threatAge += dt) < CALM_DOWN) threat = same;
     this.threat = threat;
@@ -199,7 +198,7 @@ export class Match {
     this.scene.bugs = []; const friends = new Set(this.scene.bits.filter((b) => b.ally || b.id === this.id).map((b) => b.id));
     this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
       const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
-      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: b[7] === 1, speed, phase: n.phase, flash: n.flash, squash: n.squash, ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
+      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, skin: WEAPON_SKINS[b[10]]!, drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
     });
     if (this.anims.size > 400) { const alive = new Set([...this.scene.bugs, ...this.scene.bits].map((e) => e.id)); for (const id of this.anims.keys()) if (!alive.has(id)) this.anims.delete(id); }
   }
@@ -228,7 +227,9 @@ export class Match {
   }
   private touches(q: Bullet): boolean {
     for (const b of this.scene.bits) if (b.id !== q.by && !(b.ally && q.by === this.id) && Math.hypot(b.x - q.x, b.y - q.y) < 24) return true;
-    for (const b of this.scene.bugs) { if (b.helper === 'ours' && q.by === this.id) continue; const r = BUGS[b.type].radius + 4; if (Math.abs(b.x - q.x) < r && Math.hypot(b.x - q.x, b.y - q.y) < r) return true; }
+    // Bugs do not hurt each other.
+    const bug = this.scene.bugs.some((b) => b.id === q.by);
+    for (const b of this.scene.bugs) { if (b.id === q.by || (bug && !b.helper) || (b.helper === 'ours' && q.by === this.id)) continue; const r = BUGS[b.type].radius + 4; if (Math.abs(b.x - q.x) < r && Math.hypot(b.x - q.x, b.y - q.y) < r) return true; }
     return false;
   }
 }

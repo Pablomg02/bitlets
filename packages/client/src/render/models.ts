@@ -108,7 +108,29 @@ const goose = () => model('goose', (m) => {
   m.add('ico1', A, { y: 1, z: -0.15, sx: 0.78, sy: 0.7, sz: 1.08 }).add('cone4', A, { y: 1.25, z: -1.25, sx: 0.4, sy: 0.8, sz: 0.25, rx: -1.2 }).add('cylinder', A, { y: 1.85, z: 0.62, sx: 0.22, sy: 1.3, sz: 0.22, rx: 0.12 }).add('ico1', A, { y: 2.55, z: 0.74, s: 0.38 }).add('cone4', O, { y: 2.48, z: 1.28, sx: 0.2, sy: 0.62, sz: 0.14, rx: Math.PI / 2 });
   for (const s of [-1, 1]) m.add('ico0', G, { x: s * 0.68, y: 1.1, z: -0.2, sx: 0.2, sy: 0.46, sz: 0.82 }).add('ico1', INK, { x: s * 0.27, y: 2.62, z: 0.98, s: 0.09, jitter: 0 }).box(s * 0.24, 2.74, 0.98, 0.32, 0.08, 0.12, INK, { rz: s * 0.5, jitter: 0 }).box(s * 0.28, 0, 0.05, 0.13, 0.5, 0.13, O).box(s * 0.28, 0, 0.2, 0.34, 0.07, 0.44, O);
 });
-export const bugModel = (type: BugId, id: number) => (type === 'leak' ? leak(id % 4) : type === 'daemon' ? daemon() : type === 'firewall' ? firewall() : goose());
+/** A leak that is not one: the wheels and the planks give it away. When it draws, the shell opens and there is a wooden horse inside. */
+export const trojanModel = (id: number, open: boolean) => model(`trojan:${id % 4}:${open}`, (m) => {
+  const c = LEAK_COLORS[id % 4]!, W = '#c98c66', D = '#a8776a', L = '#e6b283';
+  for (const x of [-0.82, 0.82]) for (const z of [-0.5, 0.5]) m.add('cylinder', D, { x, y: 0.24, z, rz: Math.PI / 2, sx: 0.26, sy: 0.16, sz: 0.26 });
+  if (!open) {
+    m.add('ico1', c, { y: 0.78, sx: 1.02, sy: 0.78, sz: 1.02, jitter: 0.08 }).add('ico0', mix(c, '#ffffff', 0.35), { x: -0.4, y: 1.34, z: 0.1, s: 0.16 }).box(0, 0.42, 0, 1.75, 0.2, 1.5, W).box(0, 0.78, -1, 0.7, 0.5, 0.1, L);
+    for (const s of [-1, 1]) m.add('ico1', INK, { x: s * 0.26, y: 0.98, z: 0.88, sx: 0.11, sy: 0.2, sz: 0.09, rx: -0.4, jitter: 0 });
+    m.box(0, 0.66, 1, 0.3, 0.07, 0.08, INK, { rx: -0.2, jitter: 0 });
+    return;
+  }
+  m.box(0, 0.72, -0.1, 1.05, 0.72, 1.5, W).box(0, 0.98, -0.1, 1.12, 0.12, 1.3, L).box(0, 0.6, -0.1, 1.12, 0.1, 1.54, D).box(0, 1.4, 0.55, 0.5, 1.05, 0.5, W, { rx: 0.35 }).box(0, 1.9, 0.98, 0.5, 0.46, 0.86, L).box(0, 1.84, 1.44, 0.42, 0.34, 0.16, D).box(0, 1.65, 0.28, 0.16, 0.95, 0.28, D, { rx: 0.35 });
+  for (const s of [-1, 1]) m.add('cone4', W, { x: s * 0.17, y: 2.26, z: 0.72, sx: 0.1, sy: 0.3, sz: 0.1 }).box(s * 0.26, 1.98, 1.06, 0.06, 0.14, 0.18, '#ff5a5a', { jitter: 0 }).add('ico1', c, { x: s * 0.88, y: 0.72, z: -0.25, sx: 0.28, sy: 0.72, sz: 0.9, rz: s * -0.45, jitter: 0.06 });
+});
+/** All nose. */
+const sniffer = () => model('sniffer', (m) => {
+  const A = '#e8b05c', B = '#fff1d8', D = '#b9803f';
+  m.box(0, 1.02, -0.35, 0.82, 0.72, 1.35, A).box(0, 0.8, -0.35, 0.66, 0.4, 1.25, B).box(0, 1.5, 0.42, 0.74, 0.66, 0.72, A).add('cylinder', A, { y: 1.34, z: 1.08, rx: Math.PI / 2 + 0.22, sx: 0.2, sy: 1.0, sz: 0.2 }).add('cylinder', D, { y: 1.27, z: 1.34, rx: Math.PI / 2 + 0.22, sx: 0.23, sy: 0.14, sz: 0.23 }).add('ico1', INK, { y: 1.22, z: 1.62, s: 0.22, jitter: 0.04 });
+  for (const s of [-1, 1]) m.box(s * 0.5, 1.5, 0.3, 0.12, 0.72, 0.46, D, { rz: s * 0.25 }).add('ico1', INK, { x: s * 0.22, y: 1.64, z: 0.8, s: 0.1, jitter: 0 });
+  for (const x of [-0.32, 0.32]) for (const z of [-0.85, 0.15]) m.box(x, 0.36, z, 0.2, 0.74, 0.22, A).box(x, 0.06, z + 0.05, 0.25, 0.14, 0.32, D);
+  // The antenna it listens with.
+  m.box(0, 2.1, 0.3, 0.05, 0.62, 0.05, INK).add('ico1', '#ff5a5a', { y: 2.44, z: 0.3, s: 0.11, jitter: 0 }).add('cone4', D, { y: 1.3, z: -1.2, rx: -1.0, sx: 0.12, sy: 0.6, sz: 0.12 });
+});
+export const bugModel = (type: BugId, id: number) => ({ leak: () => leak(id % 4), daemon, firewall, goose, trojan: () => trojanModel(id, false), sniffer })[type]();
 /** Two diagonal legs, so they can swing in turns. */
 export const legsModel = (pair: 0 | 1) => model(`legs:${pair}`, (m) => { for (const [x, z] of pair ? [[0.34, 0.55], [-0.34, -0.85]] : [[-0.34, 0.55], [0.34, -0.85]]) m.box(x!, -0.62, z!, 0.24, 0.74, 0.26, '#6770a8').box(x!, -0.62, z! + 0.05, 0.28, 0.14, 0.34, '#dcd9f2'); });
 export const armsModel = () => model('arms', (m) => { for (const s of [-1, 1]) m.add('ico0', '#a89dda', { x: s * 0.98, y: 0.1, z: 0.1, s: 0.36 }).add('ico0', '#b7ade0', { x: s * 1.12, y: -0.36, z: 0.24, s: 0.42, jitter: 0.1 }).add('octahedron', '#7df0ff', { x: s * 1.3, y: -0.05, z: 0.2, sx: 0.12, sy: 0.3, sz: 0.12, rz: s * -0.6 }); });

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pages } from '../src/pages.ts';
+import { TAKEN, pages } from '../src/pages.ts';
 import { SAID, type Said } from '../src/privacy/index.ts';
 import { LANGUAGES, PLAY, folder } from '../src/site.ts';
 
@@ -53,6 +53,6 @@ test('what it says is true: nothing is stored in the browser, asked of others or
 
 test('the image takes the same settings as the game', () => {
   const image = read('packages/site/deploy/Containerfile'), game = read('deploy/bitlets.env');
-  for (const name of SAID) { assert.ok(image.includes(`ARG ${name}\n`), name); assert.ok(game.includes(`\n${name}=`), name); }
+  for (const name of TAKEN) assert.ok(image.includes(`ARG ${name}\n`), name); for (const name of [...SAID, 'DOMAIN']) assert.ok(game.includes(`\n${name}=`), name);
   assert.match(game, /^LOG_DAYS=0$/m);
 });

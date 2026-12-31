@@ -1,9 +1,9 @@
 import {
   ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, DEFAULT_LOOK, MACHINES, MAX_HP, MAX_PATCHES, PATCHES, VESTS, WEAPONS, isBase,
-  type AbilityId, type AmmoId, type BotChoice, type BotLevel, type BugId, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
+  type AbilityId, type AmmoId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
-import { isAiming, addBullets, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
+import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
@@ -14,6 +14,8 @@ import { newBug, updateBug } from './bugs.ts';
 import { bulletsOf, change, classFor, hasRoom, reload, sellBullets, shoot, tierOf } from './weapons.ts';
 import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Vehicle } from './types.ts';
 
+/** Nobody lands in sight of a bug with a weapon. */
+const FAR_SIGHT = 700;
 const TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
@@ -132,7 +134,7 @@ export class Sim {
       const side = Math.floor(rng.next() * 4), d = rng.range(120, 1100);
       const x = side === 0 ? d : side === 1 ? WORLD_W - d : rng.range(200, WORLD_W - 200);
       const y = side === 2 ? d : side === 3 ? WORLD_H - d : rng.range(200, WORLD_H - 200);
-      if (world.free(x, y, 30) && !world.inPond(x, y) && !this.bitsNear(x, y, i < 250 ? 620 : 300).length && !this.bugsNear(x, y, 420).length) return [x, y];
+      if (world.free(x, y, 30) && !world.inPond(x, y) && !this.bitsNear(x, y, i < 250 ? 620 : 300).length && !this.bugsNear(x, y, 420).length && !this.bugsNear(x, y, FAR_SIGHT).some((m) => m.gun)) return [x, y];
     }
     return [2700, 5050];
   }
@@ -157,6 +159,16 @@ export class Sim {
       }
     }
     this.bugs.push(newBug(this, 'goose', TILE_W * 3 + 300, TILE_H * 4 + 300));
+    for (const type of Object.keys(BUGS) as BugId[]) for (let i = 0; i < ((BUGS[type] as BugSpec).count ?? 0); i++) this.bugs.push(newBug(this, type, ...this.somewhere()));
+  }
+  /** Any place of the island where nobody is. */
+  somewhere(): [number, number] {
+    let x = 0, y = 0;
+    for (let i = 0; i < 60; i++) {
+      x = this.rng.range(300, WORLD_W - 300); y = this.rng.range(300, WORLD_H - 300);
+      if (this.world.free(x, y, 40) && !this.world.inPond(x, y) && !this.bitsNear(x, y, 900).length && !this.bugsNear(x, y, 1200).some((m) => m.gun)) break;
+    }
+    return [x, y];
   }
 
   /** Adds or removes bots until there are `total` bits. New ones land on the coast unless `scatter` spreads them, for a new room. */
@@ -184,8 +196,8 @@ export class Sim {
     const { rng } = this, id = rng.chance(0.12) ? 'shotgun' : rng.pick(['pistol', 'pistol', 'knife'] as const);
     return { id, skin: this.botSkin() };
   }
-  /** Bots are where the special skins come from: they carry them on whatever weapon they hold. */
-  private botSkin(): WeaponSkin { return this.rng.chance(0.55) ? 'stock' : this.rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]); }
+  /** Bots, and bugs that carry weapons, are where the special skins come from: they have them on whatever weapon they hold. */
+  botSkin(): WeaponSkin { return this.rng.chance(0.55) ? 'stock' : this.rng.pick(['mint', 'sunset', 'glitch'] satisfies WeaponSkin[]); }
 
   /* ---------- Damage ---------- */
   /** `weapon` is what did it: by the time a bullet arrives, whoever shot it may be holding something else. */
@@ -235,14 +247,14 @@ export class Sim {
 
   private deleteBug(bug: Bug, by: Bit | null) {
     if (bug.owner) { bug.gone = true; this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: 18, c: '#9fe6b0' }); return; }
-    const spec = BUGS[bug.type], big = spec.abilityDrop === 1;
-    bug.gone = true; bug.respawn = big ? 90 : 22; bug.target = null;
-    this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff' }[bug.type] });
+    const spec: BugSpec = BUGS[bug.type], big = spec.abilityDrop === 1, { gun } = bug;
+    bug.gone = true; bug.respawn = spec.back ?? (big ? 90 : 22); bug.target = null;
+    this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff', trojan: '#c98c66', sniffer: '#e8b05c' }[bug.type] });
     const bot = by?.bot ?? true; this.events.flow('bug', spec.tokens, bot); this.spill(bug.x, bug.y, spec.tokens, bot);
     if (this.rng.chance(spec.abilityDrop)) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(big ? LEGENDS : ABILITY_BAG) });
-    if (this.rng.chance(spec.bullets)) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...bulletsOf(this.rng, by) });
+    if (this.rng.chance(spec.bullets)) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
     if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
-    if (this.rng.chance(spec.sniper)) this.drop(bug.x + 4, bug.y + 34, { kind: 'weapon', weapon: { id: 'sniper', skin: this.botSkin() } });
+    if (gun) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { ...gun.weapon } });
     if (by) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
   }
 
@@ -508,6 +520,11 @@ export class Sim {
     }
   }
 
+  /** Whether its bullets go past somebody. Bugs do not hurt each other. */
+  private spares(by: Bit | Bug, o: Bit | Bug) {
+    if (by.kind === 'bug') return o.kind === 'bug' && !o.owner;
+    return o.kind === 'bit' ? this.sameTeam(o, by) && !this.turnsOn(by, o) : this.friendly(o, by);
+  }
   private stepBullets(dt: number) {
     this.bullets = this.bullets.filter((q) => {
       if ((q.left -= dt) <= 0) return false;
@@ -518,7 +535,7 @@ export class Sim {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
         if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
         for (const o of close) {
-          if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || (o.kind === 'bit' ? this.sameTeam(o, q.by) && !this.turnsOn(q.by, o) : this.friendly(o, q.by))) continue;
+          if (o.gone || o === q.by || Math.abs(o.x - q.x) > o.r + 4 || Math.hypot(o.x - q.x, o.y - q.y) > o.r + 4 || this.spares(q.by, o)) continue;
           this.hurt(o, q.damage, q.by, q.x, q.y, q.weapon); this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y });
           if (o.r < 40) { o.kx += q.vx * 0.04; o.ky += q.vy * 0.04; }
           return false;

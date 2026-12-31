@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { BOOKS, BRAND, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
 import { FONTS } from '../src/fonts.ts';
-import { LANGUAGES, folder, relative } from '../src/site.ts';
+import { LANGUAGES, ORIGIN, REPOSITORY, folder, placeFrom, relative, type Language } from '../src/site.ts';
 import { guideIn, type ServerInfo } from '../../client/src/net/api.ts';
 
 const FILES = new Set([...STYLES.map((name) => `assets/${name}`), 'assets/landing/page.js', 'assets/menu.js', ...FONTS.map(([, name]) => `assets/fonts/${name}`), ...BRAND.map((name) => `assets/brand/${name}`)]);
@@ -59,4 +59,36 @@ test('relative links between folders', () => {
 test('the image that builds the website is the one of the game', () => {
   const from = (file: string) => /^FROM (\S+@sha256:\w+)/m.exec(readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8'))![1];
   assert.equal(from('packages/site/deploy/Containerfile'), from('Containerfile'));
+});
+
+const THEIRS = { SITE_DOMAIN: 'example.com', DOMAIN: 'play.example.com', SOURCE_URL: 'https://code.example.org/isle?a=1&b="2"', ROOM_SIZE: '24' };
+test('the website of somebody else sends nobody to ours, and says where it comes from', () => {
+  const theirs = pages(false, THEIRS), text = (list: typeof theirs, path: string) => list.find((p) => p.path === path)!.html, original = `<a href="${REPOSITORY}">Bitlets</a>`;
+  for (const { path, html } of theirs) {
+    // The developer guide is about the original project, and every page gives it credit.
+    const ours = [...html.replace(original, '').matchAll(/(?:href|src|content)="(https?:[^"]*)"/g)].map(([, url]) => url!).filter((url) => /bitlets\.io|github\.com\/Pablomg02/i.test(url)); if (!/(^|\/)developers/.test(path)) { assert.deepEqual(ours, [], path); assert.doesNotMatch(html, />GitHub</, path); }
+    assert.ok(!ours.some((url) => url.includes('bitlets.io')), path); assert.match(html, /<link rel="canonical" href="https:\/\/example\.com\//); assert.match(html, /class="play" href="https:\/\/play\.example\.com\/"/); assert.ok(html.includes('href="https://code.example.org/isle?a=1&amp;b=&quot;2&quot;"'), path);
+    const footer = html.slice(html.indexOf('<footer>')); assert.ok(footer.includes(original), path); assert.match(footer, /href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\//, path);
+  }
+  for (const { path, html } of all) { const footer = html.slice(html.indexOf('<footer>')); assert.ok(!footer.includes(original), path); assert.match(footer, /creativecommons\.org/, path); }
+  const says = (list: typeof theirs, l: Language, landing: string[], guide: string, privacy: string) => { for (const words of landing) assert.ok(text(list, folder(l)).includes(words), `${l}: ${words}`); assert.ok(text(list, folder(l, 'guide')).includes(guide), `${l}: ${guide}`); assert.ok(text(list, folder(l, 'privacy')).includes(privacy), `${l}: ${privacy}`); };
+  says(theirs, 'en', ['create a private match here and', '>See the code<'], 'you fight 23 others', 'The code is on code.example.org,'); says(theirs, 'es', ['crea una partida privada aquí y', '>Ver el código<'], 'contra otros 23', 'El código está en code.example.org,');
+  says(all, 'en', ['a private match on the official server', '>See the code on GitHub<'], 'you fight 39 others', 'The code is on GitHub,'); says(all, 'es', ['una partida privada en el servidor oficial', '>Ver el código en GitHub<'], 'contra otros 39', 'El código está en GitHub,');
+});
+
+test('the build takes the settings, and warns when the Play button goes to another server', () => {
+  const out = mkdtempSync(join(tmpdir(), 'bitlets-site-')), run = (env: Record<string, string>) => spawnSync(process.execPath, ['--import', 'tsx', join(import.meta.dirname, '../build.ts'), `--out=${out}`], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
+  try {
+    const good = run(THEIRS); assert.equal(good.status, 0, good.stderr); assert.match(good.stdout, /for https:\/\/example\.com$/m); assert.doesNotMatch(good.stderr, /Play button/); assert.ok(readFileSync(join(out, 'es/index.html'), 'utf8').includes('href="https://play.example.com/"'));
+    assert.match(run({ SITE_DOMAIN: 'example.com' }).stderr, /Play button goes to https:\/\/play\.bitlets\.io\//); const bad = run({ SITE_DOMAIN: 'example.com', DOMAIN: 'example.com' }); assert.notEqual(bad.status, 0); assert.match(bad.stderr, /need different domains/);
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+test('with half of the settings, and with wrong ones', () => {
+  assert.deepEqual(placeFrom({}), placeFrom({ SITE_DOMAIN: '', DOMAIN: ' ', SOURCE_URL: '', ROOM_SIZE: ' ' })); assert.equal(placeFrom({}).origin, ORIGIN); assert.ok(placeFrom({}).original && placeFrom({}).github);
+  assert.ok(placeFrom({ SITE_DOMAIN: 'bitlets.io', DOMAIN: 'play.bitlets.io', SOURCE_URL: REPOSITORY }).original); for (const one of [{ SITE_DOMAIN: 'example.com' }, { DOMAIN: 'example.com' }, { SOURCE_URL: 'https://github.com/someone/isle' }]) assert.ok(!placeFrom(one).original);
+  assert.equal(placeFrom({ DOMAIN: ' Play.Example.com:8443 ' }).play, 'https://play.example.com:8443/'); assert.equal(placeFrom({ SITE_DOMAIN: 'xn--and-6ma2c.example' }).origin, 'https://xn--and-6ma2c.example'); assert.equal(placeFrom({ SOURCE_URL: ' HTTPS://GitHub.com/someone/isle ' }).github, true);
+  for (const bad of ['https://example.com', 'example.com/web', '"><script>', 'a b', '-example.com', 'example..com', 'example.com:99999', 'ñandú.example']) assert.throws(() => placeFrom({ SITE_DOMAIN: bad }), /Expected SITE_DOMAIN to be a domain/, bad);
+  for (const bad of ['github.com/me/isle', 'git@github.com:me/isle.git', 'ftp://example.com', 'javascript:alert(1)', 'https://', 'https://a b.com']) assert.throws(() => placeFrom({ SOURCE_URL: bad }), /Expected SOURCE_URL to be an address/, bad);
+  for (const game of ['example.com', 'www.example.com', 'EXAMPLE.com']) assert.throws(() => placeFrom({ SITE_DOMAIN: 'example.com', DOMAIN: game }), /need different domains/, game);
 });
