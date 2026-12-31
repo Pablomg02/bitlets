@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, CHALLENGES, CHARGE, MACHINES, METRE, PATCHES, WEAPONS, hitsOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, ARMOR, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -75,5 +75,3 @@ export function unlockName(id: Unlock): string {
   const x = t(), [kind, name] = id.split(':') as [string, string];
   return kind === 'shape' ? x.shapes[name as Shape] : kind === 'eyes' ? x.eyeKinds[name as Eyes] : kind === 'hat' ? x.hats[name as Hat] : x.weapon[name as WeaponId];
 }
-
-export const stockOf = (m: keyof typeof MACHINES): readonly ItemId[] => MACHINES[m];

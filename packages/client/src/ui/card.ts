@@ -1,4 +1,4 @@
-import { ABILITIES, PATCHES, WEAPONS, canStartWith, isBase, isFree, isUnlock, rarityOf, type Ability, type AbilityId, type Look, type PatchId, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, PATCHES, WEAPONS, canStartWith, costOf, isBase, isFree, isUnlock, rarityOf, type Ability, type AbilityId, type Look, type PatchId, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
 import { Demo, PLACE, type Shown } from '../demo.ts';
 import { abilityMore, challengeText, metres, patchMore, perSecond, seconds, t, weaponMore } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
@@ -63,7 +63,7 @@ export class Card {
   }
   private patch(id: PatchId): HTMLElement[] {
     const x = t(), p = PATCHES[id];
-    return [h('div', { class: 'title' }, h('h3', null, x.patch[id])), h('p', null, patchMore(id)), this.facts([[x.card.price, String(p.price)], ...('seconds' in p ? [[x.card.lasts, seconds(p.seconds)] as [string, string]] : []), ...('heal' in p ? [[x.card.heals, String(p.heal)] as [string, string]] : []), ...('reach' in p ? [[x.card.reach, metres(p.reach)] as [string, string]] : [])]), h('p', { class: 'note' }, x.card.foundPatch)];
+    return [h('div', { class: 'title' }, h('h3', null, x.patch[id])), h('p', null, patchMore(id)), this.facts([[x.card.price, String(costOf(id, 'machine'))], ...('seconds' in p ? [[x.card.lasts, seconds(p.seconds)] as [string, string]] : []), ...('heal' in p ? [[x.card.heals, String(p.heal)] as [string, string]] : []), ...('reach' in p ? [[x.card.reach, metres(p.reach)] as [string, string]] : [])]), h('p', { class: 'note' }, x.card.foundPatch)];
   }
   private weapon(id: WeaponId): HTMLElement[] {
     const x = t(), w: Weapon = WEAPONS[id], part = `weapon:${id}`, run = Math.round((w.weight - 1) * 100);

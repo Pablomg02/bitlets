@@ -21,7 +21,7 @@ const weapons = (w: Weapons, who: Who) => {
   const share = (a: string, b: string) => { const r = won(a, b); return !r ? '' : known(r) ? String(Math.round((100 * r.value) / (1 + r.value))) : '?'; };
   // Bots are not counted: there are always as many as fit.
   const columns: [string, (r: WeaponRow) => string][] = [
-    ['Weapon', (r) => r.id], ['Price', (r) => (r.price ? String(r.price) : 'free')], ...(who === 'people' ? [['People in a day', (r) => (r.hours ? crowd(r.people) : '0')] satisfies [string, (r: WeaponRow) => string]] : []), ['Hours held', (r) => short(r.hours)],
+    ['Weapon', (r) => r.id], ['Worth', (r) => (r.price ? String(r.price) : 'free')], ...(who === 'people' ? [['People in a day', (r) => (r.hours ? crowd(r.people) : '0')] satisfies [string, (r: WeaponRow) => string]] : []), ['Hours held', (r) => short(r.hours)],
     ['Deletions', (r) => whole(r.kills)], ['Of people', (r) => (r.ofPeople === null ? '?' : percent(r.ofPeople))], ['Deletions per 10 min', (r) => range(r.rate)], ['Deletions per time deleted', (r) => range(r.ratio, exact)],
   ];
   const out = [table(columns.map(([name]) => name), w.rows.map((r) => columns.map(([, cell]) => cell(r))))];
@@ -58,7 +58,7 @@ export function toMarkdown(r: Report): string {
   const out: string[] = ['# Balance report'], count = (who: Who) => `${short(r.hours[who])} hours of ${who}`;
   if (!r.from) return `${out[0]}\n\nThere is no data${r.others.length ? ` of version ${r.version}. There is of ${r.others.join(', ')}` : ' yet'}.\n`;
   out.push(`Version ${r.version} of the balance, ${r.from === r.to ? day(r.to) : `${day(r.from)} to ${day(r.to)}`}: ${count('people')} and ${count('bots')}.${r.others.length ? ` There is also data of version ${r.others.join(', ')}, not included here.` : ''}`);
-  if (r.version !== r.current) out.push(`**The game is on version ${r.current} now.** Prices below are the current ones, which may not be those of version ${r.version}.`);
+  if (r.version !== r.current) out.push(`**The game is on version ${r.current} now.** What weapons are worth below is what they are worth now, which may not be those of version ${r.version}.`);
   if (r.apart.before && r.hours.people) out.push(r.apart.since ? `Until ${day(r.apart.since)} people were not counted, and nothing told their victims and tokens from those of bots. Those columns only have what came after.` : 'Those days did not count people, nor tell their victims and tokens from those of bots.');
   if (!r.hours.people) out.push('**Only bots have played, so nothing here says anything about people.**');
 

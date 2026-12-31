@@ -9,7 +9,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -43,6 +43,8 @@ export type ClientMessage =
   /** Take, ride, leave a vehicle, offer a pact or accept one: the server works out which from what is nearby. */
   | { t: 'use' }
   | { t: 'buy'; item: ItemId }
+  /** From anywhere: it takes a while to arrive, and it is paid then. */
+  | { t: 'order'; item: ItemId }
   /** `x` and `y` are where it points, for what is thrown. */
   | { t: 'patch'; i: number; x?: number; y?: number }
   /** Starts or cancels the upload. */
@@ -93,6 +95,8 @@ export interface Self {
   x: number; y: number; vx: number; vy: number; kx: number; ky: number;
   hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; abilities: [AbilityId, AbilityId];
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
+  /** What it has ordered, and seconds until it arrives. */
+  order: { item: ItemId; left: number } | null;
   overclock: number; encrypt: number; shield: number; cloak: number; frost: number;
   /** Seconds left of the current dash and its direction. */
   dash: [number, number, number] | null;
@@ -119,7 +123,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;

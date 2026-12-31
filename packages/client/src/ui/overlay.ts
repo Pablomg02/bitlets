@@ -44,6 +44,8 @@ export class Overlay {
     const me = scene.bits.find((b) => b.id === id);
     if (o.hint && me) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
+    // The same for what is on its way, smaller.
+    if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
   }
   private target(m: Match, u: UseHint): { x: number; y: number } | undefined {
     const s = m.scene;

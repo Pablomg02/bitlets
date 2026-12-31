@@ -6,7 +6,7 @@ export const en: GuideTexts = {
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
     weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', points: 'Points', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
-    same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', patchesHere: 'Consumables machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
+    same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', machinesHere: 'Machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
     bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer' },
   },
   chapters: {
@@ -17,7 +17,7 @@ export const en: GuideTexts = {
 <h2>Your first match</h2>
 ${p.steps([
   { picture: 'leak', alt: 'Three colourful leaks on the grass', title: 'Hunt leaks', text: `They are the slow, colourful blobs. They do little damage and drop ${p.tokens(p.BUGS.leak.tokens)} each. Walk over the tokens to pick them up. The first bug you delete also drops a ${p.t.patch.patch.toLowerCase()}.` },
-  { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.tokens(p.PATCHES.patch.price)} and gives you back ${p.PATCHES.patch.heal} health. ${p.tokens(p.WEAPONS.shotgun.price)} already buys a shotgun.` },
+  { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.cost('patch')} and gives you back ${p.PATCHES.patch.heal} health. ${p.cost('shotgun')} already buys a shotgun.` },
   { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above a bit you see how many tokens it carries, from ${p.facts.shownFrom} up. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
   { picture: 'cloak', alt: 'A bit half hidden in a cloud of smoke by the forest', title: 'Find a quiet spot', text: 'Once you carry an amount you would hate to lose, get away from the roads and the machines.' },
   { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 385 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. When it finishes, they are yours for good.` },
@@ -47,7 +47,7 @@ ${p.tour('hud-en', 'Game screen during a match', [
   { x: 42, y: 88.5, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
   { x: 52, y: 88.5, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
   { x: 72, y: 88.5, title: 'Consumables', text: `Up to ${p.MAX_PATCHES}. Each one says what it does. Use them with the number keys or by pressing on them.` },
-  { x: 95, y: 86, title: 'Upload and menu', text: 'Uploading saves what you carry. Leaving through the menu loses it.' },
+  { x: 90.6, y: 86, title: 'Shop, upload and menu', text: 'The shop opens anywhere, but it is dearer than the machines. Uploading saves what you carry. Leaving through the menu loses it.' },
 ])}
 <h2>The keys</h2>
 ${p.keys()}
@@ -136,34 +136,39 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 ])}
 <p>Tokens stay on the ground for a while and then disappear. Do not leave them for later.</p>
 <h2>Spend or save?</h2>
-<p>Every purchase makes you stronger and moves you down the ranking. There is no right answer: a ${p.t.weapon.rifle.toLowerCase()} for ${p.tokens(p.WEAPONS.rifle.price)} pays for itself if you know how to use it, and is money down the drain if you get deleted a minute later.</p>
+<p>Every purchase makes you stronger and moves you down the ranking. There is no right answer: a ${p.t.weapon.rifle.toLowerCase()} for ${p.cost('rifle')} pays for itself if you know how to use it, and is money down the drain if you get deleted a minute later.</p>
 <h2>Starting with saved tokens</h2>
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
-<p>If you go in with a stored weapon, its price counts towards the limit: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one.</p>
+<p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one.</p>
 <h2>What existing costs</h2>
 <p>The first ${p.tokens(p.IDLE.safe)} in your account are always safe. Of anything above that, ${p.percent(p.IDLE.daily)} goes for every day you do not play. It starts on the second day and never takes more than ${p.percent(p.IDLE.maxShare)} in one absence. Enjoy your holidays.</p>
 <h2>They are not money</h2>
 <p>Tokens are not a cryptocurrency, and they cannot be bought or sold. They cannot move from one server to another either. All you can do with them is ${to('machines', 'spend them at the machines')} or show off.</p>`,
     },
     machines: {
-      title: 'Machines and consumables', lead: 'The only shops on the island. There are few, and everybody knows where they are.', alt: 'Two bits in front of the Consumables and Hardware machines, at sunset',
+      title: 'Machines and shop', lead: 'Where to spend your tokens. A machine has everything; the portable shop has the basics, for more.', alt: 'Two bits in front of two machines, at sunset',
       body: (p, to) => `
-<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys. You can be attacked while you browse, so make up your mind before you get there.</p>
-${p.figure('shop-en', 'Game screen with the list of the Hardware machine', 'The list opens on one side and the match goes on.')}
+<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same: the red one opens at the consumables and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
+${p.figure('shop-en', 'Game screen with the list of a machine', 'The list opens on one side and the match goes on.')}
+<h2>Weapons</h2>
+${p.shelf('hardware', { shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
+<p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}.</p>
+<h2>Defence</h2>
+${p.shelf('armor', { light: `Absorbs ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Restores ${p.CHARGE.points} points of the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
+<p>How armour works is in ${to('fights', 'Fights and loot')}, and the bomb vest in ${to('pacts', 'Pacts')}.</p>
 <h2>Consumables</h2>
-<p>The red machine. You can carry ${p.MAX_PATCHES}, and use them with <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> whenever you want, even in the middle of a fight. Each one works once.</p>
-${p.patches()}
+<p>You can carry ${p.MAX_PATCHES}, and use them with <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> whenever you want, even in the middle of a fight. Each one works once.</p>
+${p.shelf('patches')}
 ${p.cards([
   { picture: 'frost', alt: 'A frozen bit walks slowly inside a circle of ice, and another one gets away', title: p.t.patch.frost, text: `You throw it where you point, up to ${p.metres(p.PATCHES.frost.reach)} away, and walls stop it. Whoever is within ${p.metres(p.PATCHES.frost.radius)} when it lands loses ${p.percent(1 - p.PATCHES.frost.speed)} of their speed, bugs included. With the mouse or a finger, press the button first and then the place.` },
   { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside except their team, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
 ], 'two')}
 <h3>Without paying</h3>
 <p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. They are not kept for the next match.</p>
-<h2>Hardware</h2>
-<p>The blue machine. It sells weapons, bullets and armour.</p>
-${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', light: `Takes ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Gives back ${p.CHARGE.points} points to the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
-<p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
+<h2>The portable shop</h2>
+<p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
+<p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
     },
     upload: {
@@ -216,7 +221,7 @@ ${p.magazines()}
 <ul class="plain">
 <li><strong>Reload with <kbd>R</kbd>.</strong> If you shoot with an empty magazine, it reloads by itself. You can walk meanwhile, but not shoot.</li>
 <li><strong>It stops</strong> if you change weapon, start to upload or start to drive. While you upload, you only have what is left in the magazine.</li>
-<li><strong>There are more bullets</strong> in bugs, in the bits you delete, who drop half of theirs, and in ${to('machines', 'the Hardware machine')}. Walk over the ones on the ground to take them.</li>
+<li><strong>There are more bullets</strong> in bugs, in the bits you delete, who drop half of theirs, and in ${to('machines', 'the machines')}. Walk over the ones on the ground to take them.</li>
 <li><strong>With none left</strong> you can still hit: it takes ${p.SHOVE.damage} health, and only up close.</li>
 </ul>
 <h2>Two weapons</h2>
@@ -258,7 +263,7 @@ ${p.foundAbilities({
 <li><strong>${p.t.ability.cloak} and ${p.t.ability.dash}:</strong> for those who would rather not fight.</li>
 <li><strong>${p.t.ability.shield} and ${p.t.ability.pulse}:</strong> to hold out while you ${to('upload', 'upload')}.</li>
 </ul>
-${p.tip(`<strong>${p.t.patch.reboot}</strong> is a consumable that costs ${p.tokens(p.PATCHES.reboot.price)} and recharges both abilities at once.`)}`,
+${p.tip(`<strong>${p.t.patch.reboot}</strong> is a consumable that costs ${p.cost('reboot')} and recharges both abilities at once.`)}`,
     },
     fights: {
       title: 'Fights and loot', lead: 'What you get for deleting another bit, what you lose if they delete you, and how to come out alive.', alt: 'Two bits shoot at each other among the ruins',
@@ -272,8 +277,8 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
-${p.armor({ light: `From the machines, for ${p.tokens(p.ARMOR.light.price)}. Daemons and Trojans drop it now and then.`, medium: `From the machines, for ${p.tokens(p.ARMOR.medium.price)}. Trojans and Sniffers drop it.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
-<p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.tokens(p.CHARGE.price)}. You keep wearing it even with nothing left.</p>
+${p.armor({ light: `From the machines, for ${p.cost('light')}. Daemons and Trojans drop it now and then.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+<p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
 <p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. You lose it when you upload.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
 <h2>Fighting better</h2>
@@ -291,7 +296,7 @@ ${p.armor({ light: `From the machines, for ${p.tokens(p.ARMOR.light.price)}. Dae
       body: (p, to) => `
 <h2>Making a pact</h2>
 <ol class="plain">
-<li>Buy a <strong>${p.t.bombVest.toLowerCase()}</strong> from a ${to('machines', 'Hardware machine')}.</li>
+<li>Buy a <strong>${p.t.bombVest.toLowerCase()}</strong> from a ${to('machines', 'machine')}.</li>
 <li>Get close to another bit and press <kbd>F</kbd>.</li>
 <li>A person has ${p.facts.offerSeconds} seconds to accept. A bot says yes unless it is doing much better than you.</li>
 </ol>
@@ -305,7 +310,7 @@ ${p.armor({ light: `From the machines, for ${p.tokens(p.ARMOR.light.price)}. Dae
 </ul>
 <h2>What it costs</h2>
 <p>A team has ${p.MAX_TEAM} bits at most. Each vest costs twice as much as the last:</p>
-${p.table(['Ally', 'Price of the vest'], [0, 1, 2, 3].map((i) => [['1st', '2nd', '3rd', '4th'][i]!, p.tokens(p.bombPrice(i))]))}
+${p.table(['Ally', 'Price of the vest'], [0, 1, 2, 3].map((i) => [['1st', '2nd', '3rd', '4th'][i]!, p.cost('bomb', i)]))}
 <h2>Betrayal</h2>
 ${p.figure('betrayal', 'A bomb vest blows up away from the boss')}
 <p>The vest blows up and deletes the ally in two cases:</p>

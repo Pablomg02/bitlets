@@ -1,7 +1,7 @@
 import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
-import { RESUME_SECONDS, TICK_RATE, clamp, type NoticeCode, type ServerMessage } from '@bitlets/shared';
+import { RESUME_SECONDS, TICK_RATE, clamp, type ItemId, type NoticeCode, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { setLanguage, t } from './i18n/index.ts';
@@ -22,7 +22,7 @@ const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
 
 /** What each notice sounds like. The rest are silent. */
-const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', upload_hit: 'denied', upload_moved: 'denied' };
+const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied' };
 
 /** The 3D picture is most of the page. It comes on its own so that the menu does not wait for it. */
 const world = import('./render/view.ts');
@@ -38,21 +38,26 @@ function start() {
   let nobody: Match | null = null;
   let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, debt = 0, last = performance.now() / 1000;
 
-  const act = (a: Action) => {
-    if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
+  const act = (a: Action): boolean => {
+    if (!match || !connection || (dialog.open && a.k !== 'menu')) return false;
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
-    if (a.k === 'slot') { if (hud.shop === null) usePatch(a.i); else if (hud.stock[a.i]) connection.send({ t: 'buy', item: hud.stock[a.i]! }); }
+    if (a.k === 'slot') { if (hud.shop === null) usePatch(a.i); else if (hud.stock[a.i]) buy(hud.stock[a.i]!); }
+    if (a.k === 'shop') hud.togglePortable(match);
+    if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
     if (a.k === 'menu') { if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    return true;
   };
+  /** An order leaves the hands free: the list closes and the match goes on. */
+  const buy = (item: ItemId) => { if (hud.shop !== 'portable') connection?.send({ t: 'buy', item }); else { connection?.send({ t: 'order', item }); hud.close(); } };
   /** Where the mouse or the finger points, on the ground. */
   const pointed = () => { if (!view || !input.mouse.seen) return {}; const [x, y] = view.ground(input.mouse.x, input.mouse.y); return { x: Math.round(x), y: Math.round(y) }; };
   const usePatch = (i: number) => { hud.throwing = null; connection?.send({ t: 'patch', i, ...(match?.me?.patches[i] === 'frost' ? pointed() : {}) }); };
   const input = new Input(stage, act);
   // With the mouse or a finger, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }) });
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }) });
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;

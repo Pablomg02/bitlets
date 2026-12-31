@@ -13,7 +13,7 @@ managed to keep.
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.
 - Free software. Anyone can [host their own server](docs/self-hosting.md).
 
-![Two bits meet next to a hardware machine](docs/images/match.jpg)
+![Two bits meet next to a machine](docs/images/match.jpg)
 
 > **Status:** early development. You can play online with accounts, bots and private matches. Touch controls are still to come.
 >

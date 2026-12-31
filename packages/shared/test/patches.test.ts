@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, BUGS, FLAG, FROST_SECONDS, Lens, MACHINES, PATCHES, PATCH_IDS, Rng, Sim, WEAPONS, isHidden, walkSpeed, type Bit, type BugId, type Held, type PatchId, type SpawnOptions } from '../src/index.ts';
+import { AMMO, BUGS, FLAG, FROST_SECONDS, Lens, SHELVES, PATCHES, PATCH_IDS, Rng, Sim, WEAPONS, isHidden, walkSpeed, type Bit, type BugId, type Held, type PatchId, type SpawnOptions } from '../src/index.ts';
 import { patchOf } from '../src/sim/patches.ts';
 
 const { frost: FROST, smoke: SMOKE } = PATCHES;
@@ -18,7 +18,7 @@ const sees = (sim: Sim, by: Bit, b: Bit) => view(sim, by).bits.some((r) => r[0] 
 const bugOf = (sim: Sim, type: BugId, x: number, y: number) => { const b = new Sim({ seed: 1 }).bugs.find((m) => m.type === type)!; Object.assign(b, { x: FIELD.x + x, y: FIELD.y + y, homeX: FIELD.x + x, homeY: FIELD.y + y, target: null, wait: 0, rest: 0 }); sim.bugs.push(b); return b; };
 
 test('there are seven kinds, as many as a snapshot has room for, and the machine sells them all', () => {
-  assert.ok(PATCH_IDS.length <= 7); assert.deepEqual([...MACHINES.patches].sort(), [...PATCH_IDS].sort());
+  assert.ok(PATCH_IDS.length <= 7); assert.deepEqual([...SHELVES.patches].sort(), [...PATCH_IDS].sort());
 });
 
 test('the bullet box fills the class of the weapon in the hands, and is kept if it would do nothing', () => {

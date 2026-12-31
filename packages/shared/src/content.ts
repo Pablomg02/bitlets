@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 11;
+export const BALANCE_VERSION = 12;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -26,7 +26,7 @@ export interface Weapon {
   pellets?: number;
   /** A good distance to show it from. Bots work out their own: see sim/tactics.ts. */
   prefer: number;
-  /** What it is worth, and what it costs if a machine sells it. Base weapons have none. */
+  /** What it is worth. A machine that sells it asks for less: see SHOP. Base weapons have none. */
   price?: number;
   /** The class of its bullets. Without one it never runs out. */
   ammo?: AmmoId;
@@ -157,13 +157,22 @@ export const CHARGE = { points: 25, price: 15 } as const;
 
 /** `ammo` is bullets for the weapon of whoever buys, and `charge` points for the armour it wears. */
 export type ItemId = WeaponId | PatchId | ArmorId | 'bomb' | 'ammo' | 'charge';
-export const MACHINES = {
+/** What every machine sells, shelf by shelf. */
+export const SHELVES = {
+  hardware: ['shotgun', 'rifle', 'raygun', 'ammo'],
+  armor: ['light', 'medium', 'charge', 'bomb'],
   patches: ['patch', 'overclock', 'encrypt', 'reboot', 'bullets', 'frost', 'smoke'],
-  hardware: ['shotgun', 'rifle', 'raygun', 'ammo', 'light', 'medium', 'charge', 'bomb'],
 } as const satisfies Record<string, readonly ItemId[]>;
-export type MachineId = keyof typeof MACHINES;
+export type ShelfId = keyof typeof SHELVES;
+export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
+/** All of them sell the same. This is the shelf it shows first, and what it looks like. */
+export type MachineId = 'hardware' | 'patches';
+/** What can be asked for from anywhere. Never weapons: walking to a machine has to be worth it. */
+export const PORTABLE = ['patch', 'ammo', 'light', 'charge'] as const satisfies readonly ItemId[];
+/** `cost` is how much of the worth of a thing each place asks for it, `reach` how close a machine has to be and `seconds` what an order from anywhere takes. */
+export const SHOP = { cost: { machine: 0.75, portable: 1.125 }, reach: 122, seconds: 4 } as const;
 /** Whether a machine has it. The rest is only found on the island or won. */
-export const isSold = (item: ItemId) => Object.values(MACHINES).some((stock) => (stock as readonly ItemId[]).includes(item));
+export const isSold = (item: ItemId) => SHELF_IDS.some((id) => (SHELVES[id] as readonly ItemId[]).includes(item));
 
 export interface BugSpec {
   hp: number; speed: number;

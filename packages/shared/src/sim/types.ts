@@ -1,6 +1,7 @@
 import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
+import type { Order } from './shop.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
 export type { Held };
@@ -80,6 +81,7 @@ export interface Bit extends Gunner {
   pull: { by: Bit; left: number } | null;
   ride: Vehicle | null;
   upload: { done: number; total: number } | null;
+  order: Order | null;
   /** Seconds since it was last hurt. */
   calm: number;
   /** Not on the island: bots come back when `respawn` runs out, players when they ask. */
