@@ -42,7 +42,7 @@ function between(a: Pose, b: Pose, k: number): Pose {
 }
 
 export class Journey {
-  readonly renderer: THREE.WebGLRenderer; readonly island: Island; private actors: Actors; private cam = new THREE.PerspectiveCamera(FOV, 1, 20, 20000);
+  readonly renderer: THREE.WebGLRenderer; readonly island: Island; private actors: Actors; private cam = new THREE.PerspectiveCamera(FOV, 1, 20, 28000);
   private W = 1; private H = 1; night = 0; sky = '';
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -58,7 +58,7 @@ export class Journey {
     const mood = blend(TIMES[q]!, TIMES[q + 1]!, clamp(p.time - q, 0, 1)); isl.light(mood); this.sky = mood.sky; this.night = clamp(1 - Math.abs(p.time - 2) * 2.2, 0, 1);
     isl.follow(p.x, p.y, t, p.dist);
     const fog = isl.scene.fog as THREE.Fog; fog.near = p.near; fog.far = p.far;
-    const k = clamp(p.dist * 1.25, 1150, 7400), sun = isl.sun, c = sun.shadow.camera; Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: 2600 + k * 3 }); c.updateProjectionMatrix();
+    const k = clamp(p.dist * 1.25, 1150, 9900), sun = isl.sun, c = sun.shadow.camera; Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: 2600 + k * 3 }); c.updateProjectionMatrix();
     if (k > 1200) { const d = (1500 + k * 1.3) / Math.hypot(...mood.sunFrom); sun.position.set(sun.target.position.x + mood.sunFrom[0] * d, mood.sunFrom[1] * d, sun.target.position.z + mood.sunFrom[2] * d); }
     const th = (p.tilt * Math.PI) / 180, cam = this.cam; cam.position.set(p.x, p.up + p.dist * Math.sin(th), p.y + p.dist * Math.cos(th)); cam.lookAt(p.x, p.up, p.y); cam.setViewOffset(this.W, this.H, -p.sx * this.W, -p.sy * this.H, this.W, this.H);
     const s = emptyScene(); s.machines = getWorld().machines;

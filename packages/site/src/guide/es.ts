@@ -105,7 +105,7 @@ ${p.bugs()}
 <p>Los tokens caen al suelo al borrar el bug, y se los queda quien primero pase por encima. Aunque lo hayas borrado tú.</p>
 <h2>Fuga</h2>
 ${p.figure('leak', 'Tres fugas de colores junto a la carretera')}
-<p>Lenta y casi inofensiva. Está por toda la isla, sobre todo en la ${p.t.zone.farm}. Es la mejor forma de reunir tus primeros tokens.</p>
+<p>Lenta y casi inofensiva. Vive en la costa, junto a donde apareces. Es la mejor forma de reunir tus primeros tokens.</p>
 <h2>Daemon</h2>
 ${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al anochecer')}
 <p>Va en manada y corre tanto como tú con la pistola en la mano. De noche te detecta desde más lejos. Si te persiguen varios, no huyas en línea recta: pon una casa de por medio o métete entre los árboles.</p>
@@ -116,7 +116,7 @@ ${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, co
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
 <p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
-<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
+<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count.middle)}, todos en el ${to('island', 'centro de la isla')}, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio del centro.</p>
 <h2>Caparazón</h2>
 ${p.figure('shell', 'Dos caparazones: uno verde se esconde tras sus placas y otro azul tiene la espalda rosa al alcance de un bit con katana')}
 <p>Por delante es todo armadura, verde si es ligera y azul si es media. Por detrás solo hay piel: ahí nada para tus golpes, y duelen un ${p.percent(p.BUGS.shell.behind.times - 1)} más. Se gira despacio, así que acércate y rodéalo.</p>
@@ -134,7 +134,7 @@ ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientr
 <p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende, y de vez en cuando un ${p.t.weapon.laser.toLowerCase()}.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
-<p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
+<p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
 <p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada, su propio ${p.t.weapon.raygun.toLowerCase()} y, de vez en cuando, un ${p.t.weapon.freezer.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
@@ -179,9 +179,11 @@ ${p.cards([
 <p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los dos grandes')}, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. Los que te queden al subir a la nube se guardan en ${to('collection', 'tu inventario')}, menos el ${p.t.patch.patch.toLowerCase()} del primer bug.</p>
 <h2>Cajas</h2>
 ${p.figure('boxes', 'Dos cajas moradas con correas doradas junto a una casa: una está cerrada, y al lado de la abierta hay un parche y unas balas')}
-<p>Hay ${p.n(p.BOXES.count)} en la isla, junto a las casas, en las ruinas y en las granjas. Acércate a una, pulsa <kbd>F</kbd> y quédate quieto ${p.BOXES.seconds} segundos. Si andas, disparas o te dan, hay que empezar de nuevo.</p>
-<p>Dentro hay consumibles, balas, a veces una ${p.t.armor.light.toLowerCase()} y, muy de vez en cuando, un arma de las que venden las máquinas. Tokens, nunca. Todo cae al suelo y lo puede coger cualquiera.</p>
-<p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierta, la caja desaparece y sale otra en otro sitio.</p>
+<p>Hay ${p.n(p.BOX_COUNT)} en la isla, junto a las casas, en las ruinas y en las granjas. Acércate a una, pulsa <kbd>F</kbd> y quédate quieto ${p.BOXES.seconds} segundos. Si andas, disparas o te dan, hay que empezar de nuevo.</p>
+<p>Dentro hay consumibles, balas, a veces una armadura y, menos veces, un arma de las que venden las máquinas. Tokens, nunca. Todo cae al suelo y lo puede coger cualquiera.</p>
+${p.table(['Dónde', 'Con armadura', 'Con un arma'], [['Costa', p.percent(p.BOX_KINDS.coast.armor), p.percent(p.BOX_KINDS.coast.weapon)], ['Interior', p.percent(p.BOX_KINDS.inland.armor), p.percent(p.BOX_KINDS.inland.weapon)], ['Centro', p.percent(p.BOX_KINDS.middle.armor), p.percent(p.BOX_KINDS.middle.weapon)]])}
+<p>Las del ${to('island', 'centro de la isla')} son doradas, pueden traer una ${p.t.armor.medium.toLowerCase()} y suelen tener las armas más caras.</p>
+<p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierta, la caja desaparece y sale otra en otro sitio, igual de lejos del mar.</p>
 <h2>La tienda portátil</h2>
 <p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta más o menos la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
 <p>Lo que pides tarda ${p.SHOP.seconds} segundos en llegar y lo pagas entonces. Puedes seguir andando, pero <strong>si te hacen daño o empiezas a subir a la nube, se cancela</strong>. Sirve para prepararte, no para salvarte en mitad de una pelea.</p>
@@ -352,20 +354,28 @@ ${p.figure('betrayal', 'Un chaleco bomba explota lejos del jefe')}
 ${p.tip('<strong>Los bots también traicionan.</strong> Si vas con poca vida y muchos tokens, no te fíes de tu aliado.')}`,
     },
     island: {
-      title: 'Isla Caché', lead: `Mide ${WORLD_W / METRE} por ${WORLD_H / METRE} metros. Cruzarla andando lleva un minuto; en moto, bastante menos.`, alt: '',
+      title: 'Isla Caché', lead: `Mide ${WORLD_W / METRE} por ${WORLD_H / METRE} metros. Cruzarla andando lleva bastante más de un minuto; en moto, mucho menos.`, alt: '',
       body: (p, to) => `
 ${p.map('Mapa de la isla visto desde arriba, con sus zonas y sus máquinas')}
-<h2>Dónde ir</h2>
+<h2>Cuanto más adentro, más peligro</h2>
+<p>Empiezas junto al mar, donde hay poco que temer. Hasta dónde te metes lo decides tú, y el suelo te dice dónde estás: verde en la costa, naranja y con pueblos en el interior, y morado en el centro. Las líneas de puntos del mapa marcan dónde acaba cada parte.</p>
+${p.table(['Dónde', 'Quién vive ahí', 'Qué hay'], [
+  ['Costa', 'Fugas y gusanos. Siempre hay alguno cerca.', 'Cajas sencillas, y patinetes donde acaban las carreteras.'],
+  ['Interior', 'Manadas de daemons, troyanos, caparazones, mineros y El Ganso.', 'Las máquinas y mejores cajas.'],
+  ['Centro', 'Más daemons, sniffers y El Cortafuegos.', 'Las mejores cajas y donde más tokens hay. También un par de máquinas.'],
+])}
+<p>Los bugs no salen de su parte de la isla, aunque algunos te seguirán un rato. El Ganso puede perseguirte hasta la playa.</p>
+<h2>Las zonas</h2>
 ${p.table(['Zona', 'Qué encuentras'], [
-  [p.t.zone.farm, 'Campos abiertos llenos de fugas. El mejor sitio para empezar.'],
-  [p.t.zone.forest, 'Árboles muy juntos y manadas de daemons. Bueno para esconderse.'],
-  [p.t.zone.autumn, 'Fugas y daemons a partes iguales.'],
-  [p.t.zone.lakes, 'Tranquilo, con pocas fugas. El agua te frena.'],
+  [p.t.zone.farm, 'Campos abiertos en la costa. El mejor sitio para empezar.'],
+  [p.t.zone.forest, 'Árboles muy juntos, buenos para esconderse. Tranquilo en la costa; en el interior hay manadas de daemons.'],
+  [p.t.zone.autumn, 'Siempre en el interior. Daemons, y quien venga a buscarlos.'],
+  [p.t.zone.lakes, 'Sitios tranquilos de la costa. El agua te frena.'],
   [`${p.t.zone.motherboard}, ${p.t.zone.power} y ${p.t.zone.node}`, 'Pueblos y cruces con máquinas y vehículos. Hay de todo, también gente.'],
-  [p.t.zone.ruins, 'Ruinas con daemons y pocos sitios donde cubrirse.'],
+  [p.t.zone.ruins, 'El centro de la isla. Muros rotos donde cubrirse, y alguien detrás de ellos.'],
   [p.t.zone.firewall, 'La casa del bug más duro de la isla.'],
 ])}
-<p>Siempre apareces cerca de la costa, lejos de otros bits y de los bugs.</p>
+<p>Siempre apareces en la costa, lejos de otros bits, con algún bug pequeño a la vista y nada peligroso cerca.</p>
 <h2>El día y la noche</h2>
 <div class="trio">${p.figure('day-morning', 'El pueblo por la mañana', 'Mañana')}${p.figure('day-sunset', 'El pueblo al atardecer', 'Atardecer')}${p.figure('day-night', 'El pueblo de noche, con las ventanas encendidas', 'Noche')}</div>
 <p>Un día entero dura ${p.n(p.facts.daySeconds / 60)} minutos. De noche los daemons te detectan desde más lejos, y el rayo de quien sube a la nube destaca todavía más.</p>

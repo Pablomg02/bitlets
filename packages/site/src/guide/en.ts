@@ -105,7 +105,7 @@ ${p.bugs()}
 <p>Tokens drop to the ground when the bug is deleted, and whoever walks over them first keeps them. Even if you did the deleting.</p>
 <h2>Leak</h2>
 ${p.figure('leak', 'Three colourful leaks by the road')}
-<p>Slow and nearly harmless. They are all over the island, especially in the ${p.t.zone.farm}. The best way to get your first tokens.</p>
+<p>Slow and nearly harmless. They live on the coast, next to where you land. The best way to get your first tokens.</p>
 <h2>Daemon</h2>
 ${p.figure('daemon', 'Three dog-like daemons run across a field at dusk')}
 <p>Daemons hunt in packs and run as fast as you do with a pistol in your hand. At night they sense you from further away. If several are after you, do not run in a straight line: put a house in between or slip among the trees.</p>
@@ -116,7 +116,7 @@ ${p.figure('trojan', 'A green leak and two Trojans next to it: a closed one with
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line at a bit that runs away')}
 <p>All nose. It smells you from far away, keeps its distance and aims at you with a ${p.t.weapon.sniper.toLowerCase()}. The red line gives it away, as it does anyone who carries that weapon. It shoots, steps aside and aims again: keep moving, put something in between or go and get it, because up close it defends itself badly.</p>
-<p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. They leave medium armour behind too. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
+<p>There are never more than ${p.n(p.BUGS.sniffer.count.middle)}, all of them in the ${to('island', 'middle of the island')}, and they are the ones that bring sniper rifles, since no machine sells them. They leave medium armour behind too. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else in the middle.</p>
 <h2>Shell</h2>
 ${p.figure('shell', 'Two shells: a green one hides behind its plates, and the pink back of a blue one is in reach of a bit with a katana')}
 <p>In front it is all armour, green if it is light and blue if it is medium. Behind there is only skin: nothing stops your blows there, and they hurt ${p.percent(p.BUGS.shell.behind.times - 1)} more. It turns slowly, so stay close and walk around it.</p>
@@ -134,7 +134,7 @@ ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bi
 <p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too, which nobody sells. Now and then, a ${p.t.weapon.laser.toLowerCase()} too.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
-<p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
+<p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
 <p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour, its own ${p.t.weapon.raygun.toLowerCase()} and, now and then, a ${p.t.weapon.freezer.toLowerCase()}. Nobody knows who wrote it.</p>
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
@@ -179,9 +179,11 @@ ${p.cards([
 <p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
 <h2>Boxes</h2>
 ${p.figure('boxes', 'Two purple boxes with golden straps by a house: one is closed, and there is a patch and some bullets next to the open one')}
-<p>There are ${p.n(p.BOXES.count)} on the island, next to houses, in ruins and in farms. Get close to one, press <kbd>F</kbd> and stand still for ${p.BOXES.seconds} seconds. If you walk, shoot or are hit, you have to start again.</p>
-<p>Inside there are consumables, bullets, now and then ${p.t.armor.light.toLowerCase()} and, seldom, a weapon that machines sell. Never tokens. It all falls to the ground, and anyone can take it.</p>
-<p><strong>It makes a noise that gives you away,</strong> even if nobody can see you. Once open, the box goes, and another one turns up somewhere else.</p>
+<p>There are ${p.n(p.BOX_COUNT)} on the island, next to houses, in ruins and in farms. Get close to one, press <kbd>F</kbd> and stand still for ${p.BOXES.seconds} seconds. If you walk, shoot or are hit, you have to start again.</p>
+<p>Inside there are consumables, bullets, armour now and then and, less often, a weapon that machines sell. Never tokens. It all falls to the ground, and anyone can take it.</p>
+${p.table(['Where', 'With armour', 'With a weapon'], [['Coast', p.percent(p.BOX_KINDS.coast.armor), p.percent(p.BOX_KINDS.coast.weapon)], ['Inland', p.percent(p.BOX_KINDS.inland.armor), p.percent(p.BOX_KINDS.inland.weapon)], ['Middle', p.percent(p.BOX_KINDS.middle.armor), p.percent(p.BOX_KINDS.middle.weapon)]])}
+<p>The ones in the ${to('island', 'middle of the island')} are golden, may have ${p.t.armor.medium.toLowerCase()} and tend to have the dearest weapons.</p>
+<p><strong>It makes a noise that gives you away,</strong> even if nobody can see you. Once open, the box goes, and another one turns up somewhere else, just as far from the sea.</p>
 <h2>The portable shop</h2>
 <p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
 <p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
@@ -352,20 +354,28 @@ ${p.figure('betrayal', 'A bomb vest blows up away from the boss')}
 ${p.tip('<strong>Bots betray too.</strong> If you are low on health and carrying a lot of tokens, do not trust your ally.')}`,
     },
     island: {
-      title: 'Cache Island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes a minute; on a motorbike, a lot less.`, alt: '',
+      title: 'Cache Island', lead: `It measures ${WORLD_W / METRE} by ${WORLD_H / METRE} metres. Crossing it on foot takes well over a minute; on a motorbike, a lot less.`, alt: '',
       body: (p, to) => `
 ${p.map('Map of the island from above, with its areas and machines')}
-<h2>Where to go</h2>
+<h2>The further in, the more dangerous</h2>
+<p>You start by the sea, where there is little to fear. How far in you go is up to you, and the ground tells you where you are: green on the coast, orange and villages inland, and purple in the middle. The dotted lines on the map say where each part ends.</p>
+${p.table(['Where', 'What lives there', 'What there is'], [
+  ['Coast', 'Leaks and worms. There is always one close by.', 'Simple boxes, and scooters where the roads end.'],
+  ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'The machines and better boxes.'],
+  ['Middle', 'More daemons, Sniffers and The Firewall.', 'The best boxes and the most tokens. A pair of machines too.'],
+])}
+<p>Bugs stay in their part of the island, although some will follow you for a while. The Goose can chase you as far as the beach.</p>
+<h2>Areas</h2>
 ${p.table(['Area', 'What you find'], [
-  [p.t.zone.farm, 'Open fields full of leaks. The best place to start.'],
-  [p.t.zone.forest, 'Thick trees and packs of daemons. Good for hiding.'],
-  [p.t.zone.autumn, 'Leaks and daemons in equal parts.'],
-  [p.t.zone.lakes, 'Quiet, with a few leaks. The water slows you down.'],
+  [p.t.zone.farm, 'Open fields on the coast. The best place to start.'],
+  [p.t.zone.forest, 'Thick trees, good for hiding. Quiet on the coast; inland there are packs of daemons.'],
+  [p.t.zone.autumn, 'Always inland. Daemons, and whatever comes looking for them.'],
+  [p.t.zone.lakes, 'Quiet places on the coast. The water slows you down.'],
   [`${p.t.zone.motherboard}, ${p.t.zone.power} and ${p.t.zone.node}`, 'Towns and crossroads with machines and vehicles. There is a bit of everything, people included.'],
-  [p.t.zone.ruins, 'Ruins with daemons and few places to take cover.'],
+  [p.t.zone.ruins, 'The middle of the island. Broken walls to take cover behind, and somebody behind them.'],
   [p.t.zone.firewall, 'Home of the toughest bug on the island.'],
 ])}
-<p>You always land near the coast, away from other bits and from bugs.</p>
+<p>You always land on the coast, away from other bits, with some small bug in sight and nothing dangerous near.</p>
 <h2>Day and night</h2>
 <div class="trio">${p.figure('day-morning', 'The town in the morning', 'Morning')}${p.figure('day-sunset', 'The town at sunset', 'Sunset')}${p.figure('day-night', 'The town at night, with its windows lit', 'Night')}</div>
 <p>A whole day lasts ${p.n(p.facts.daySeconds / 60)} minutes. At night daemons sense you from further away, and the beam of anyone uploading stands out even more.</p>
