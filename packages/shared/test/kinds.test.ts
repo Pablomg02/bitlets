@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ARMOR, BUGS, BUG_FLAG, Lens, MAX_HP, Sim, unpackArmor, type Bug, type BugId, type SimOptions } from '../src/index.ts';
+
+const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
+const Y = 4910;
+/** Bugs of those kinds and nobody else, one `apart` from the other, in an open street, and somebody `away` from the first one. It looks at them. */
+function meet(types: BugId[], away: number, apart = 0, o: Partial<SimOptions> = {}) {
+  const sim = new Sim({ seed: 3, ...o }), all = [...sim.bugs]; sim.boxes = [];
+  sim.bugs = types.map((t, i) => { const m = all.splice(all.findIndex((q) => q.type === t), 1)[0]!, x = 2000 - i * apart; return Object.assign(m, { x, y: Y, homeX: x, homeY: Y, goalX: x, goalY: Y, a: 0 }); });
+  const me = sim.spawn({ name: 'me' }); Object.assign(me, { x: 2000 + away, y: Y, shield: 0, a: Math.PI });
+  return { sim, bug: sim.bugs[0]!, me };
+}
+const rowOf = (sim: Sim, bug: Bug) => { const me = sim.bits[0]!; return new Lens(sim).snapshot(me, me, 1, 0, new Set(), false).bugs.find((r) => r[0] === bug.id)!; };
+const spilled = (sim: Sim) => sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
+const armour = (sim: Sim) => sim.loot.flatMap((l) => (l.kind === 'armor' ? [[l.armor, l.points]] : []));
+
+test('the armour of a shell stops what comes from the front, and nothing from behind', () => {
+  const { sim, bug, me } = meet(['shell'], 100); bug.worn = { id: 'light', points: 25 }; const { hp } = BUGS.shell;
+  sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp, 5]); assert.equal(sim.fx.at(-1)!.e.k === 'hurt' && (sim.fx.at(-1)!.e as { armor?: 1 }).armor, 1, 'everybody sees that the armour took it');
+  sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp - 15, 0]);
+  bug.worn.points = 25; me.x = 1900; sim.hurt(bug, 20, me); assert.deepEqual([bug.hp, bug.worn.points], [hp - 15 - 20 * BUGS.shell.behind, 25]);
+  // A bullet counts from where it hits, wherever whoever shot it is by then.
+  sim.hurt(bug, 10, me, bug.x + 20, bug.y); assert.equal(bug.worn.points, 15);
+});
+
+test('a shell drops the armour in sight, and more of it to whoever gets behind', () => {
+  for (const [side, points] of [[1, ARMOR.medium.points / 2], [-1, ARMOR.medium.points]] as const) {
+    const { sim, bug, me } = meet(['shell'], 100 * side); bug.worn = { id: 'medium', points: ARMOR.medium.points };
+    assert.deepEqual(unpackArmor(rowOf(sim, bug)[11]), bug.worn); sim.hurt(bug, 9999, me); assert.deepEqual(armour(sim), [['medium', points]]);
+  }
+});
+
+test('whoever walks around a shell gets behind it, and it does not bite backwards', () => {
+  const { sim, bug, me } = meet(['shell'], 70); let behind = 0, a = 0; run(sim, 4, () => { a += (200 / 70) * DT; me.hp = MAX_HP; Object.assign(me, { x: bug.x + Math.cos(a) * 70, y: bug.y + Math.sin(a) * 70 }); const { worn } = bug, before = worn!.points; sim.hurt(bug, 0.01, me); if (worn!.points === before) behind++; });
+  assert.ok(behind > 60, `${behind} ticks behind it`); assert.equal(bug.target, me);
+});
+
+test('a worm splits once, and its halves drop between them what one worm drops', () => {
+  const { tokens, hp } = BUGS.worm; let patches = 0, flowed = 0;
+  const { sim, bug, me } = meet(['worm'], 300, 0, { events: { flow: (k, n) => { if (k === 'bug') flowed += n; } } }); me.life.bugs = {};
+  sim.hurt(bug, 9999, me); const halves = sim.bugs.filter((m) => m.whole === bug); assert.equal(halves.length, 2); assert.equal(spilled(sim), 0); assert.equal(sim.loot.length, 0); assert.equal(me.life.bugs.worm, undefined, 'there is worm left');
+  for (const h of halves) { assert.equal(h.hp, hp / 2); assert.ok(h.r < bug.r); const row = rowOf(sim, h); assert.deepEqual([row[5], row[7] & BUG_FLAG.half], [1000, BUG_FLAG.half]); }
+  run(sim, 0.4); assert.ok(Math.hypot(halves[0]!.x - halves[1]!.x, halves[0]!.y - halves[1]!.y) > 40, 'they jump apart');
+  sim.hurt(halves[0]!, 9999, me); assert.equal(spilled(sim), tokens / 2); assert.equal(me.life.bugs.worm, undefined); sim.hurt(halves[1]!, 9999, me);
+  assert.equal(spilled(sim), tokens); assert.equal(flowed, tokens); assert.equal(me.life.bugs.worm, 1, 'one worm, not three'); patches = sim.loot.filter((l) => l.kind === 'patch').length; assert.ok(patches >= 1, 'the first bug of a life has a Patch, also when it is a worm');
+  sim.step(DT); assert.ok(!sim.bugs.some((m) => m.whole), 'they do not stay in the list');
+});
+
+test('there is no other worm while half of one is left, and it comes back somewhere else', () => {
+  const { sim, bug, me } = meet(['worm'], 300), { back } = BUGS.worm; sim.hurt(bug, 9999, me); const [one, two] = bug.halves!; sim.remove(me); sim.hurt(one!, 9999, one!);
+  run(sim, back + 5); assert.ok(bug.gone && !two!.gone); sim.hurt(two!, 9999, two!); run(sim, back - 2); assert.ok(bug.gone); run(sim, 8); assert.ok(!bug.gone && !bug.whole && !bug.halves); assert.ok(Math.hypot(bug.x - 2000, bug.y - Y) > 100); assert.equal(bug.hp, BUGS.worm.hp);
+});
+
+test('a miner finds tokens while nobody is around, up to a limit, and everybody sees how many', () => {
+  const { digs, tokens } = BUGS.miner, flows: number[] = [], { sim, bug, me } = meet(['miner'], 2500, 0, { events: { flow: (k, n) => { if (k === 'bug') flows.push(n); } } }), at = [bug.x, bug.y];
+  run(sim, 20); assert.ok(Math.abs(bug.pile - 20 / digs.seconds) < 1, `${bug.pile}`); run(sim, digs.most * digs.seconds); assert.equal(bug.pile, digs.most); assert.deepEqual([bug.x, bug.y], at, 'it never moves');
+  me.x = bug.x + 100; assert.equal(rowOf(sim, bug)[11], digs.most); sim.hurt(bug, 9999, me); assert.equal(spilled(sim), tokens + digs.most); assert.deepEqual(flows, [tokens + digs.most], 'they all come from the bug');
+});
+
+test('waiting next to a miner is good for nothing, and it does not say that somebody is hidden', () => {
+  const { sim, bug, me } = meet(['miner'], BUGS.miner.digs.alone - 20); run(sim, 30, () => { me.hp = MAX_HP; }); assert.equal(bug.pile, 0);
+  run(sim, 30, () => { me.cloak = 1; }); assert.ok(bug.pile > 10, 'it goes on as if nobody was there');
+});
+
+test('a miner calls the small bugs around when it is attacked, unless it cannot see who did it', () => {
+  const { calls } = BUGS.miner, calling = (sim: Sim) => sim.fx.filter(({ e }) => e.k === 'call').length;
+  { const { sim, bug, me } = meet(['miner', 'daemon', 'leak', 'trojan', 'goose'], 200, 150), [, daemon, leak, trojan, goose] = sim.bugs; Object.assign(daemon!, { x: 1400, homeX: 1400 });
+    sim.hurt(bug, 5, me); assert.equal(calling(sim), 1); assert.deepEqual([daemon, leak, trojan, goose].map((m) => m!.target === me), [true, true, false, false]);
+    sim.hurt(bug, 5, me); assert.equal(calling(sim), 1, 'not at every blow'); let near = Infinity; run(sim, 4, () => { me.hp = MAX_HP; near = Math.min(near, Math.hypot(daemon!.x - me.x, daemon!.y - me.y)); }); assert.ok(near < 60, `the daemon arrives: ${near}`);
+    run(sim, calls.seconds); sim.fx = []; sim.hurt(bug, 5, me); assert.equal(calling(sim), 1, 'and it calls again later'); }
+  { const { sim, bug, me } = meet(['miner', 'daemon'], 200, 300); me.cloak = 2; sim.hurt(bug, 5, me); assert.equal(calling(sim), 1); assert.equal(sim.bugs[1]!.target, null); }
+});
+
+test('the hook and the cold work on them, and a helper leaves the miner alone', () => {
+  for (const type of ['shell', 'worm', 'miner'] as const) { const { sim, bug, me } = meet([type], 250); me.abilities = ['hook', 'dash']; bug.hp = 500; sim.ability(me, 0); const from = bug.x; run(sim, 0.4); assert.ok(bug.x - from > 100, `${type} is dragged`); }
+  { const turned = (frost: number) => { const { sim, bug, me } = meet(['shell'], -150); bug.frost = frost; bug.target = me; bug.chase = 9; bug.a = 0.1; run(sim, 0.5); return Math.abs(bug.a - 0.1); }; assert.ok(turned(5) < turned(0) * 0.7, 'the cold also slows it when it turns'); }
+  const { sim, bug, me } = meet(['miner'], 150); me.abilities = ['dash', 'helper']; sim.ability(me, 1); run(sim, 3); assert.equal(bug.hp, BUGS.miner.hp);
+});
+
+test('those that can be anywhere never come back to the same place or in front of a person', () => {
+  const sim = new Sim({ seed: 11 }), kinds = ['shell', 'worm', 'miner', 'trojan', 'sniffer'] as const, me = sim.spawn({ name: 'me' });
+  for (const type of kinds) assert.equal(sim.bugs.filter((m) => m.type === type).length, BUGS[type].count);
+  const list = sim.bugs.filter((m) => (kinds as readonly string[]).includes(m.type)), before = list.map((m) => [m.x, m.y]); sim.bugs = [...list]; for (const m of list) { sim.hurt(m, 9999, me); for (const h of m.halves ?? []) sim.hurt(h, 9999, me); m.respawn = 0.01; }
+  sim.step(DT); let same = 0; for (const [i, m] of list.entries()) { assert.ok(!m.gone); assert.ok(Math.hypot(m.x - me.x, m.y - me.y) >= 900); same += +(Math.hypot(m.x - before[i]![0]!, m.y - before[i]![1]!) < 100); } assert.ok(same <= 1);
+});

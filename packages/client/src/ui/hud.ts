@@ -79,6 +79,7 @@ export class Hud {
       case 'dismount': return match.me && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'machine': return { text: x.machine, use };
+      case 'open': return { text: x.openBox, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
       case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }

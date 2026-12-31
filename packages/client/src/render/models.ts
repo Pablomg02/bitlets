@@ -138,7 +138,37 @@ const sniffer = () => model('sniffer', (m) => {
   // The antenna it listens with.
   m.box(0, 2.1, 0.3, 0.05, 0.62, 0.05, INK).add('ico1', '#ff5a5a', { y: 2.44, z: 0.3, s: 0.11, jitter: 0 }).add('cone4', D, { y: 1.3, z: -1.2, rx: -1.0, sx: 0.12, sy: 0.6, sz: 0.12 });
 });
-export const bugModel = (type: BugId, id: number) => ({ leak: () => leak(id % 4), daemon, firewall, goose, trojan: () => trojanModel(id, false), sniffer })[type]();
+/** Everything in front is armour, in the colour of the piece it wears. Behind there is only skin. */
+export const shellModel = (id: ArmorId, empty: boolean) => model(`shell:${id}:${empty}`, (m) => {
+  const skin = '#f0a9a0', soft = '#ffd3c4', [plate, strap] = empty ? ['#a9a5bd', '#7d7a96'] as const : ARMOR_COLORS[id], light = mix(plate, '#ffffff', 0.45);
+  m.add('ico1', skin, { y: 0.62, z: -0.42, sx: 0.74, sy: 0.56, sz: 0.98, jitter: 0.06 }).add('ico1', soft, { y: 0.72, z: -1.02, sx: 0.5, sy: 0.4, sz: 0.5, jitter: 0.04 }).add('cone4', skin, { y: 0.5, z: -1.6, rx: -1.7, sx: 0.16, sy: 0.6, sz: 0.16 });
+  for (const s of [-1, 1]) for (const z of [-0.85, -0.2, 0.42]) m.box(s * 0.68, 0, z, 0.22, 0.36, 0.26, strap);
+  // Four rows of plates, each one over the next, and a tall one in front of all.
+  for (const [z, y, wide] of [[-0.1, 1.02, 0.86], [0.22, 1.16, 1], [0.54, 1.12, 1.06]] as const) { m.box(0, y - 0.1, z, wide * 1.1, 0.2, 0.4, plate, { rx: -0.22 }); for (const s of [-1, 1]) m.box(s * wide * 0.72, y - 0.56, z, 0.22, 0.6, 0.4, plate, { rz: s * 0.5 }).box(s * wide * 0.46, y - 0.02, z + 0.16, 0.36, 0.1, 0.1, light, { rz: s * -0.12 }); }
+  for (const i of [-2, -1, 0, 1, 2]) { const a = i * 0.42, tall = 1.34 - Math.abs(i) * 0.16; m.box(Math.sin(a) * 1.12, 0.06, Math.cos(a) * 1.02, 0.52, tall, 0.2, i % 2 ? plate : mix(plate, strap, 0.3), { ry: a }).box(Math.sin(a) * 1.16, tall - 0.12, Math.cos(a) * 1.06, 0.52, 0.16, 0.24, light, { ry: a }); }
+  for (const s of [-1, 1]) m.box(s * 0.3, 1.12, 0.78, 0.13, 0.48, 0.13, skin).add('ico1', '#ffffff', { x: s * 0.3, y: 1.7, z: 0.82, s: 0.19, jitter: 0 }).add('ico1', INK, { x: s * 0.3, y: 1.7, z: 0.97, sx: 0.09, sy: 0.13, sz: 0.07, jitter: 0 }).box(s * 0.3, 1.84, 0.88, 0.34, 0.07, 0.2, strap, { rz: s * 0.4 });
+});
+/** The parts of a worm, that follow each other: the head, two kinds of ring, the tail and where it was cut. */
+export const wormModel = (part: 'head' | 'ring' | 'band' | 'tail' | 'cut') => model(`worm:${part}`, (m) => {
+  const A = '#e58a7a', B = '#f6bba6', D = '#8c3f57';
+  if (part === 'ring' || part === 'band') { m.add('ico1', part === 'ring' ? A : B, { y: 0.52, sx: 0.6, sy: 0.54, sz: 0.52, jitter: 0.06 }).box(0, 0.98, 0, 0.16, 0.16, 0.2, D); return; }
+  if (part === 'tail') { m.add('ico1', A, { y: 0.42, z: 0.1, sx: 0.44, sy: 0.4, sz: 0.44, jitter: 0.06 }).add('cone4', D, { y: 0.44, z: -0.5, rx: -1.7, sx: 0.2, sy: 0.7, sz: 0.2 }); return; }
+  if (part === 'cut') { m.add('ico1', B, { y: 0.5, sx: 0.54, sy: 0.5, sz: 0.4, jitter: 0.06 }).add('cylinder', D, { y: 0.5, z: -0.3, rx: Math.PI / 2, sx: 0.42, sy: 0.12, sz: 0.42 }).add('ico0', '#c9566a', { y: 0.5, z: -0.38, s: 0.2 }); return; }
+  // Hardly any face: a round mouth full of teeth.
+  m.add('ico1', A, { y: 0.66, sx: 0.68, sy: 0.64, sz: 0.62, jitter: 0.06 }).add('cylinder', D, { y: 0.66, z: 0.52, rx: Math.PI / 2, sx: 0.46, sy: 0.16, sz: 0.46 }).add('cylinder', INK, { y: 0.66, z: 0.58, rx: Math.PI / 2, sx: 0.34, sy: 0.12, sz: 0.34 });
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; m.add('cone4', '#fff4e2', { x: Math.cos(a) * 0.36, y: 0.66 + Math.sin(a) * 0.36, z: 0.68, rx: Math.PI / 2, sx: 0.08, sy: 0.24, sz: 0.08 }); }
+  for (const s of [-1, 1]) m.add('ico1', INK, { x: s * 0.4, y: 1.1, z: 0.28, s: 0.1, jitter: 0 });
+});
+/** It sits on the earth that it has taken out. The pick goes apart, and so does what it has found. */
+const miner = () => model('miner', (m) => {
+  const A = '#8f9fc4', B = '#c9d2ea', D = '#626f9c', Y = '#ffcf4a';
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; m.add('ico0', i % 2 ? '#a8776a' : '#8f6358', { x: Math.cos(a) * 1.12, y: 0.06, z: Math.sin(a) * 1.02, sx: 0.4, sy: 0.24 + (i % 3) * 0.06, sz: 0.36, jitter: 0.1 }); }
+  m.add('ico1', A, { y: 0.8, sx: 0.9, sy: 0.84, sz: 0.84, jitter: 0.06 }).add('ico1', B, { y: 0.66, z: 0.34, sx: 0.6, sy: 0.56, sz: 0.56, jitter: 0.04 }).box(0, 0.8, -0.72, 0.8, 0.6, 0.34, D).box(0, 0.72, 0.9, 0.42, 0.09, 0.08, INK);
+  m.add('cylinder', Y, { y: 1.38, z: 0.06, sx: 0.88, sy: 0.12, sz: 0.94 }).add('ico1', Y, { y: 1.44, sx: 0.68, sy: 0.5, sz: 0.66, jitter: 0.04 }).box(0, 1.72, 0.02, 0.16, 0.26, 1.0, '#ffe48a').add('cylinder', D, { y: 1.62, z: 0.66, rx: Math.PI / 2, sx: 0.22, sy: 0.18, sz: 0.22 }).add('ico1', '#fffbe0', { y: 1.62, z: 0.78, s: 0.17, jitter: 0 });
+  for (const s of [-1, 1]) m.add('ico1', INK, { x: s * 0.3, y: 1.12, z: 0.8, sx: 0.11, sy: 0.16, sz: 0.08, jitter: 0 }).box(s * 0.92, 0.5, 0.36, 0.28, 0.3, 0.6, D, { rx: 0.3 });
+});
+export const pickModel = () => model('pick', (m) => { m.box(0, 0, 0, 0.12, 1.7, 0.12, '#a8776a'); for (const s of [-1, 1]) m.box(0, 1.52, s * 0.36, 0.17, 0.2, 0.62, '#dfeaf8', { rx: s * 0.3 }).add('cone4', '#f7fbff', { y: 1.46, z: s * 0.84, rx: s * (Math.PI / 2 + 0.45), sx: 0.1, sy: 0.4, sz: 0.1 }); });
+export const bugModel = (type: BugId, id: number) => ({ leak: () => leak(id % 4), daemon, firewall, goose, trojan: () => trojanModel(id, false), sniffer, shell: () => shellModel('light', false), worm: () => wormModel('head'), miner })[type]();
 /** Two diagonal legs, so they can swing in turns. */
 export const legsModel = (pair: 0 | 1) => model(`legs:${pair}`, (m) => { for (const [x, z] of pair ? [[0.34, 0.55], [-0.34, -0.85]] : [[-0.34, 0.55], [0.34, -0.85]]) m.box(x!, -0.62, z!, 0.24, 0.74, 0.26, '#6770a8').box(x!, -0.62, z! + 0.05, 0.28, 0.14, 0.34, '#dcd9f2'); });
 export const armsModel = () => model('arms', (m) => { for (const s of [-1, 1]) m.add('ico0', '#a89dda', { x: s * 0.98, y: 0.1, z: 0.1, s: 0.36 }).add('ico0', '#b7ade0', { x: s * 1.12, y: -0.36, z: 0.24, s: 0.42, jitter: 0.1 }).add('octahedron', '#7df0ff', { x: s * 1.3, y: -0.05, z: 0.2, sx: 0.12, sy: 0.3, sz: 0.12, rz: s * -0.6 }); });
@@ -171,6 +201,12 @@ export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
 }, true, 1);
 export const tokenModel = () => model('token', (m) => { m.add('cylinder', '#ffcf4a', { rx: Math.PI / 2, sy: 0.34, jitter: 0.1 }).add('cylinder', '#ffe48a', { rx: Math.PI / 2, z: 0.1, sx: 0.66, sy: 0.3, sz: 0.66 }); });
 export const gemModel = () => model('gem', (m) => { m.add('octahedron', '#b99bff', { sy: 1.3, jitter: 0.16 }).add('octahedron', '#fff4e2', { s: 0.5, y: 1.1 }); });
+/** Something to open. Nothing like the wooden crates that are only in the way: dark, with golden straps and a lock that shines. The lid opens from the front and turns around its back edge. */
+export const boxModel = (part: 'chest' | 'lid') => model(`box:${part}`, (m) => {
+  const A = '#6a5aa6', D = '#4d4778', Y = '#ffcf4a', L = '#9384d0';
+  if (part === 'lid') { m.box(0, 0, 17, 52, 6, 36, A).box(0, 6, 17, 46, 5, 28, L); for (const x of [-16, 16]) m.box(x, -0.5, 17, 7, 13, 37.5, Y); m.box(0, -7, 35, 13, 13, 4, Y).box(0, -4, 36.5, 6, 7, 3, '#7df3ff', { jitter: 0 }); return; }
+  m.box(0, 0, 0, 52, 22, 34, D).box(0, 3, 0, 53.5, 15, 35.5, A).box(0, 20, 0, 48, 2.4, 30, '#2b2350'); for (const x of [-16, 16]) m.box(x, 0, 0, 7, 21, 37, Y); for (const s of [-1, 1]) m.box(s * 28, 10, 0, 4, 5, 15, Y);
+});
 /** Little bottles, except what is thrown and the box of bullets, so that they can be told apart without the colour. */
 export const patchModel = (k: PatchId) => model(`patch:${k}`, (m) => {
   const c = PATCH_COLORS[k], cream = '#fff4e2';

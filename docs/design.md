@@ -233,8 +233,8 @@ Points that are spent before health. Everybody can see what somebody wears and h
 
 | Piece | Points | Rarity | Where it comes from |
 |---|---|---|---|
-| Light | 25 | Common | Machines, Trojans and, now and then, daemons |
-| Medium | 50 | Rare | Machines, Trojans and Sniffers |
+| Light | 25 | Common | Machines, shells, boxes, Trojans and, now and then, daemons |
+| Medium | 50 | Rare | Machines, Trojans, Sniffers and one shell out of three |
 | Heavy | 75, and walks 5% slower | Ultra rare | The Firewall and The Goose. Never sold |
 
 - **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
@@ -318,7 +318,7 @@ Patch is one of them. The code calls all of them patches.
 | Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
 
 **People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
-trojan 15 and a sniffer 20. The Firewall and The Goose always do.
+trojan 15, a sniffer 20, a shell 12, a worm 8 and a miner 15. The Firewall and The Goose always do.
 
 **The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
 bugs and vehicles too, and does nothing to the team of whoever threw it.
@@ -436,10 +436,38 @@ Up to 300 × 210 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 | Daemon | Hunts in packs; senses you from further away at night |
 | Trojan | Up to six, anywhere. Looks like a leak from afar, but a shotgun, a rifle or a machine pistol sticks out of its back. Up close, it draws |
 | Sniffer | Up to two, anywhere. Keeps its distance, aims with a sniper rifle and moves aside after each shot |
+| Shell | Up to six, anywhere. Armour in front and skin behind. Turns slowly |
+| Worm | Up to twelve, anywhere. Splits in two when it is deleted, once |
+| Miner | Up to five, anywhere. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
 | The Firewall | One, in the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Nobody knows who wrote it |
 
-Big bugs that carry special weapons are not built yet: see "Where special weapons come from".
+Big bugs that carry special weapons are not built yet: see "Where special weapons come from". Neither is one that is announced on the map.
+
+- **Shell.** Its armour takes what hits it from the front. From behind nothing does, and it hurts half as much again. It drops the piece that everybody sees on it, with what
+  is left, or half charged: whoever gets behind it takes the piece whole.
+- **Worm.** Its halves have half of everything, so between them they drop what one worm should. It counts as one deleted bug, when the last half goes.
+- **Miner.** It finds a token every 2 s, up to 60, and they lie next to it for everybody to see. It stops while somebody is within 13 m, so waiting next to one is good for
+  nothing. At the first blow the small bugs within 20 m come for 8 s, but not the ones with a weapon. It does not see whoever is hidden, so then nobody comes.
+- All of them come back somewhere else, like the ones with weapons, and never close to anybody.
+
+### Boxes
+
+Fourteen at once, in 75 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
+
+| Inside | How often |
+|---|---|
+| Bullets, usually of a class that whoever opens it is short of | 80% |
+| A consumable | 70%, and always when there is nothing else |
+| Light armour | 20% |
+| One of the weapons that machines sell, the cheaper the likelier | 8% |
+
+- **Never tokens or special weapons.** Boxes are for getting ready, not for getting rich.
+- **It all falls to the ground,** where anyone can take it.
+- **Everybody hears it,** also when whoever opens it is cloaked or inside smoke. The noise says where the box is, never who is there.
+- **Walking, shooting, a dash or any hit stop it,** and it has to start again. A shield keeps it going, as with an upload. Nobody does both things at once.
+- **One bit at a time.** Whoever comes later has to stop the first one.
+- **Nobody can wait for one.** It goes 4 s after it is opened. Another one turns up 100 s later in some other place, chosen at random among those with nobody within 22 m.
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.

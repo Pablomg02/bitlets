@@ -55,7 +55,7 @@ many as on its best day.
 
 | `source` | What it is | Whose |
 |---|---|---|
-| `bug` | Dropped by bugs | Whoever deletes it |
+| `bug` | Dropped by bugs. What a miner has found counts when it drops, not before | Whoever deletes it |
 | `entry` | Brought in | People: bots never do |
 | `start` | What bots carry when a match opens | Bots |
 | `sale` | Half the price of the weapon it has found, when a bot uploads | Bots |

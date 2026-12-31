@@ -1,0 +1,66 @@
+/** What makes some bugs different: the armour of the shell, the worm that splits in two and the miner that digs and calls for help. The rest is in bugs.ts. */
+import { ARMOR, BUGS, type BugSpec } from '../content.ts';
+import { angleTo } from '../math.ts';
+import { absorb, fullArmor, isBetter, remains, type Worn } from './armor.ts';
+import { newBug } from './bugs.ts';
+import { isHidden } from './patches.ts';
+import type { Sim } from './sim.ts';
+import type { Bit, Bug } from './types.ts';
+
+const specOf = (m: Bug): BugSpec => BUGS[m.type];
+/** Half a worm has half of everything. */
+export const share = (m: Bug) => (m.whole ? 0.5 : 1);
+export const fullHp = (m: Bug) => specOf(m).hp * share(m);
+/** What it drops, which everybody can see: a miner has its pile next to it. */
+export const tokensOf = (m: Bug) => specOf(m).tokens * share(m) + Math.floor(m.pile);
+/** How often it drops the rest. */
+export const oddsFor = (m: Bug, chance: number) => chance * share(m);
+
+/* ---------- The shell ---------- */
+/** From here on, in radians from where it looks, it is hit from behind. */
+const BEHIND = 1.9;
+export const wearFor = (sim: Sim, spec: BugSpec): Worn | null => (spec.wears ? fullArmor(sim.rng.pick(spec.wears)) : null);
+/** What a blow takes from it, and how much of that gets to its health. `x` and `y` are where it was hit: in its middle, it comes from whoever did it. */
+export function blow(m: Bug, damage: number, by: Bit | Bug, x: number, y: number): { dealt: number; through: number } {
+  const { behind } = specOf(m); if (!behind) return { dealt: damage, through: damage };
+  const from = x === m.x && y === m.y ? by : { x, y };
+  if (Math.abs(angleTo(m.a, Math.atan2(from.y - m.y, from.x - m.x))) > BEHIND) return { dealt: damage * behind, through: damage * behind };
+  return { dealt: damage, through: absorb(m.worn, damage) };
+}
+/** The armour that falls with it. Whoever gets behind it takes a better piece, because nothing has been spent. */
+export const wornBy = (m: Bug): Worn | null => m.worn && remains(m.worn);
+
+/* ---------- The worm ---------- */
+/** Splits it, if it still can. The halves do not count as others: what they drop is what the whole one would have dropped, and another worm only comes once both are gone. */
+export function split(sim: Sim, m: Bug, by: Bit | null): boolean {
+  if (!specOf(m).splits || m.whole) return false;
+  m.halves = [1, -1].map((side) => {
+    const a = m.a + (Math.PI / 2) * side, half = newBug(sim, m.type, m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8);
+    // They jump apart, and take a moment to bite.
+    return Object.assign(half, { whole: m, hp: fullHp(m) / 2, r: m.r * 0.75, a: m.a + side * 0.7, kx: Math.cos(a) * 330, ky: Math.sin(a) * 330, homeX: m.homeX, homeY: m.homeY, target: by, chase: by ? 5 : 0, recover: 0.6 });
+  });
+  sim.bugs.push(...m.halves); return true;
+}
+/** Whether nothing is left of it: the last half, or any other bug. Only then does it count as deleted. */
+export const isLast = (m: Bug) => !m.whole || m.whole.halves!.every((h) => h === m || h.gone);
+
+/* ---------- The miner ---------- */
+/** It stops digging when it sees somebody, so waiting next to it is good for nothing. Whoever is hidden, it does not see. */
+export function dig(sim: Sim, m: Bug, seconds: number) {
+  const { digs } = specOf(m); if (!digs || m.pile >= digs.most) return;
+  if (!m.target && !sim.bitsNear(m.x, m.y, digs.alone).some((b) => !isHidden(b))) m.pile = Math.min(digs.most, m.pile + seconds / digs.seconds);
+}
+/** Everybody hears it. The ones with a weapon and the big ones do not come, and nobody comes for whoever is hidden: it would say where it is. */
+export function cry(sim: Sim, m: Bug, from: Bit) {
+  const { calls } = specOf(m); if (!calls || m.called > 0) return;
+  m.called = calls.seconds; sim.emit(m.x, m.y, { k: 'call', x: m.x, y: m.y }); if (isHidden(from)) return;
+  for (const o of sim.bugsNear(m.x, m.y, calls.reach)) if (!o.owner && !o.gun && o.r < 30 && o !== m && specOf(o).speed && !o.target) { o.target = from; o.chase = o.called = calls.seconds; }
+}
+/** How far somebody who has been called can be from who it is after. */
+export const callReach = (m: Bug) => (m.called > 0 && specOf(m).speed ? BUGS.miner.calls.reach * 1.4 : 0);
+
+/* ---------- For bots ---------- */
+/** What is left to take from it, armour and halves included. */
+export const toughnessOf = (m: Bug) => m.hp + (m.worn?.points ?? 0) + (specOf(m).splits && !m.whole ? fullHp(m) : 0);
+/** What it is worth to somebody, with the armour in sight. */
+export const spoils = (b: Bit, m: Bug) => tokensOf(m) + (m.worn && isBetter(b.armor, remains(m.worn)) ? ARMOR[m.worn.id].price * 0.35 : 0);

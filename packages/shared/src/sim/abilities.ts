@@ -94,13 +94,13 @@ function beside(sim: Sim, b: Bit): [number, number] {
   for (let i = 0; i < 8; i++) { const a = b.a + 2.4 + (i * TAU) / 8, x = b.x + Math.cos(a) * 48, y = b.y + Math.sin(a) * 48; if (sim.world.free(x, y, 18)) return [x, y]; }
   return [b.x, b.y];
 }
-/** It fights whoever its bit is fighting. Otherwise, small bugs that come close. It never starts a fight with another bit, and it keeps still while its bit is hidden. */
+/** It fights whoever its bit is fighting. Otherwise, small bugs that come close, except the miner, which would call the rest. It never starts a fight with another bit, and it keeps still while its bit is hidden. */
 function preyOf(sim: Sim, b: Bit): Bit | Bug | null {
   if (isHidden(b)) return null;
   const q = b.quarrel, near = (o: { x: number; y: number }, r: number) => Math.hypot(o.x - b.x, o.y - b.y) < r;
   if (q && sim.time - q.at < QUARREL_SECONDS && !q.with.gone && near(q.with, HELPER_LEASH) && (q.with.kind === 'bug' ? !sim.friendly(q.with, b) : !isHidden(q.with) && !sim.sameTeam(q.with, b))) return q.with;
   let best: Bug | null = null, d = 240;
-  for (const m of sim.bugsNear(b.x, b.y, d)) if (!m.owner && (m.r < 30 || m.target === b)) { const far = Math.hypot(m.x - b.x, m.y - b.y); if (far < d) { d = far; best = m; } }
+  for (const m of sim.bugsNear(b.x, b.y, d)) if (!m.owner && m.type !== 'miner' && (m.r < 30 || m.target === b)) { const far = Math.hypot(m.x - b.x, m.y - b.y); if (far < d) { d = far; best = m; } }
   return best;
 }
 export function updateHelper(sim: Sim, m: Bug, dt: number) {

@@ -17,7 +17,9 @@ export interface BitView {
 }
 export interface BugView { id: number; type: BugId; x: number; y: number; a: number; hp: number; windup: number; chasing: boolean; speed: number; phase: number; flash: number; squash: number; /** Only for helpers: whether it is with us. */ helper?: 'ours' | 'theirs';
   /** What it fights with, and whether it is in its hands. */
-  gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null }
+  gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null;
+  /** What a shell wears, the tokens that a miner has next to it and whether it is only half a worm. */
+  armor?: Worn | null; pile?: number; half?: boolean }
 export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number } | { kind: 'armor'; armor: ArmorId; points: number });
 export interface BulletView { x: number; y: number; a: number; mine: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
@@ -26,5 +28,8 @@ export interface Bit3 { x: number; y: number; vx: number; vy: number; age: numbe
 /** `k` is how much of it there is, from 0 to 1, and `thin` whether somebody that we can see is in it: then it lets them be seen. */
 export interface SmokeView { id: number; x: number; y: number; k: number; thin: boolean }
 
-export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; smokes: SmokeView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[] }
-export const emptyScene = (): SceneState => ({ bits: [], bugs: [], vehicles: [], loot: [], bullets: [], smokes: [], fx: [], debris: [], machines: [] });
+/** `k` is how open the lid is, from 0 to 1, and `busy` whether somebody is opening it. */
+export interface BoxView { id: number; x: number; y: number; k: number; busy: boolean }
+
+export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; smokes: SmokeView[]; boxes: BoxView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[] }
+export const emptyScene = (): SceneState => ({ bits: [], bugs: [], vehicles: [], loot: [], bullets: [], smokes: [], boxes: [], fx: [], debris: [], machines: [] });

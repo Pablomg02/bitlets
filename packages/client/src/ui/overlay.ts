@@ -15,8 +15,8 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
   normal: ['#ffcf5a', [[[-5, -0.5], [-1, -0.5], [-1, 2], [-5, 2]], [[1, -0.5], [5, -0.5], [5, 2], [1, 2]]]],
   hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
 };
-const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150 };
-const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72 } as const;
+const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
+const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88 } as const;
 
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
 export class Overlay {
@@ -38,18 +38,24 @@ export class Overlay {
         if (b.bot) this.face(x + c.measureText(b.name).width / 2 + 4, top - 19, b.level);
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }
+      for (const b of scene.bugs) if (b.armor || b.pile) {
+        // What they carry is always in sight.
+        const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
+        if (b.armor) { const full = ARMOR[b.armor.id].points; this.bar(x - 17 + full * 0.2, y - 9, full * 0.4, b.armor.points / full, ARMOR_BLUE); } if (b.pile) this.money(x, y - 16, b.pile, 14);
+      }
       for (const b of scene.bugs) if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
     for (const n of match.numbers) this.damage(n, view);
     const me = scene.bits.find((b) => b.id === id);
     if (o.hint && me) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
+    if (match.opening > 0 && me) { const [x, y] = view.project(me.x, me.y, 104); this.bar(x, y, 64, match.opening, '#ffcf4a'); }
     // The same for what is on its way, smaller.
     if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
   }
   private target(m: Match, u: UseHint): { x: number; y: number } | undefined {
     const s = m.scene;
-    return u.k === 'take' ? s.loot.find((l) => l.id === u.loot) : u.k === 'ride' ? s.vehicles.find((v) => v.id === u.vehicle) : u.k === 'pact' || u.k === 'accept' ? s.bits.find((b) => b.id === u.bit) : u.k === 'machine' ? s.machines[u.machine] : undefined;
+    return u.k === 'take' ? s.loot.find((l) => l.id === u.loot) : u.k === 'ride' ? s.vehicles.find((v) => v.id === u.vehicle) : u.k === 'pact' || u.k === 'accept' ? s.bits.find((b) => b.id === u.bit) : u.k === 'machine' ? s.machines[u.machine] : u.k === 'open' ? s.boxes.find((o) => o.id === u.box) : undefined;
   }
 
   private outlined(text: string, x: number, y: number, size: number, fill = '#fff') { const { c } = this; c.font = `${size}px ${TITLE}`; c.lineWidth = size * 0.3; c.strokeStyle = INK; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); }
