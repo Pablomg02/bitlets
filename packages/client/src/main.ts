@@ -72,16 +72,18 @@ function start() {
   /** Says that a button can also be aimed, once. */
   let told = false;
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
-    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => void play(menu.session.room), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(),
+    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => void play(menu.session.room), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
     owner: () => { const { weapon, skin } = menu.basic, stored = menu.session.profile?.stored ?? []; return { look: settings.look, weapon, skin, guns: [...stored.map((s) => ({ id: s.weapon, skin: s.skin })), { id: weapon, skin }] }; },
   });
-  async function home() {
+  const home = () => away(() => door!.enter()), town = () => away(() => door!.toCity());
+  /** To the plot or to the city. */
+  async function away(go: () => ReturnType<Door['enter']>): Promise<void> {
     // Somebody who has already said that they are going to the island, or to another place, is not to be in two.
-    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } menu.working(true); if (!view) { waiting = () => void home(); if (lost) location.reload(); return; }
-    const error = await door!.enter(); menu.working(false); if (error) menu.say(t().error[error]); else if (door!.inside) menu.hide();
+    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } menu.working(true); if (!view) { waiting = () => void away(go); if (lost) location.reload(); return; }
+    const error = await go(); menu.working(false); if (error) menu.say(t().error[error]); else if (door!.inside) menu.hide();
   }
   /** The house behind the menu is a way in too. */
   const homely = (e: MouseEvent) => !match && !menu.busy && !menu.root.hidden && !menu.sheet && !dialog.open && [stage, picture, labels].includes(e.target as HTMLElement) && !!door?.hit(e.clientX - stage.getBoundingClientRect().left, e.clientY - stage.getBoundingClientRect().top);

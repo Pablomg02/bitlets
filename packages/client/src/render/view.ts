@@ -50,6 +50,13 @@ export class GameView {
     this.level = level; this.island.setShadows(LEVELS[level]!.shadows); this.resize(this.width, this.height);
   }
 
+  /** Somewhere else is drawn with the same renderer, and may cost more than the island: it adapts on its own and, with null, everything is as it was. */
+  elsewhere(t: number | null) {
+    if (t === null) { if (this.guest) this.use(this.guest.back); this.guest = null; return; } if (!this.pace) return;
+    this.guest ??= { pace: new Pace(this.level, LEVELS.length - 1), back: this.level, before: t }; const { guest } = this; if (guest.pace.frame(t - guest.before)) this.use(guest.pace.level); guest.before = t;
+  }
+  private guest: { pace: Pace; back: number; before: number } | null = null;
+
   /** Goes on with the island, also while something else is on screen. False when there is nothing left to do. */
   build(): boolean {
     if (!this.island.ready) { const end = performance.now() + BUILDING; do this.island.buildNext(); while (!this.island.ready && performance.now() < end); return true; }

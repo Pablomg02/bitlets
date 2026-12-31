@@ -4,7 +4,7 @@ import type { Audio } from '../audio/index.ts';
 import { fill, list, number, soon, t } from '../i18n/index.ts';
 import type { ApiError } from '../net/api.ts';
 import { coin, faceOf, h, plate, tabs, tokens } from '../ui/dom.ts';
-import { bolt, chipIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon } from '../ui/icons.ts';
+import { bolt, chipIcon, cityIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon } from '../ui/icons.ts';
 import { PITCH, arrival, cornersOf, facing, fit, groundAt, panned, zoomed, type Eye, type Frame } from './camera.ts';
 import type { Moment } from './clock.ts';
 import { goalOf, stationFor, type Goal, type Plan } from './goals.ts';
@@ -27,7 +27,7 @@ interface Held { what: Goes; kind: ThingId; spot: Spot; done: Done | PlotRefusal
 interface Making { kind: ThingId; spot: Spot; things: Thing[] }
 interface Pressed { x: number; y: number; moved: boolean; /** How far it is from the middle of what it moves. */ grab: { x: number; y: number } | null; /** What it would carry. */ thing: Thing | null; painting: boolean; hold: ReturnType<typeof setTimeout> | undefined }
 export interface PageActions {
-  leave(): void; signUp(): void; /** To the island. */ play(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void;
+  leave(): void; signUp(): void; /** To the island. */ play(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void; /** To the city, or why not. */ city(): Promise<ApiError | null>;
   /** Takes pictures of what can be bought. */ photograph(wanted: { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]): void;
 }
 
@@ -298,8 +298,11 @@ export class PlotPage {
         h('i', { class: short > 0 ? 'fuel over' : 'fuel' }, h('s', { style: `width:${wide(b.power, all)}` }), a && a.wanted > b.wanted ? h('u', { style: `width:${wide(a.wanted, all)}` }) : null, h('b', { style: `width:${wide(Math.min(b.wanted, b.power), all)}` }), over ? h('em', { style: `left:${wide(b.power, all)};width:${over * 100}%` }) : null)),
       figure('tokens', coin(), x.tokens, `${x.tokens}: ${number(this.store.tokens)}`, h('b', null, number(this.shown.tokens)), a && this.held && typeof this.held.done !== 'string' && this.held.done.cost ? h('em', { class: this.held.done.cost > this.store.tokens ? 'worse' : this.held.done.cost > 0 ? '' : 'gain' }, `${this.held.done.cost > 0 ? '−' : '+'}${number(Math.abs(this.held.done.cost))}`) : null));
   }
+  private going = false;
+  /** The city takes a moment to come: meanwhile the plot is still here. */
+  private async town() { if (this.going || this.held?.carried) return; this.going = true; this.render(); const error = await this.act.city(); this.going = false; if (!this.root.isConnected) return; if (error) { this.audio.ui('denied'); this.say(t().error[error] ?? t().error.offline, 4); } this.render(); }
   /** What is always there and is not for building: seeing it all again, and the light. */
-  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
+  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), h('button', { type: 'button', class: 'to-town', disabled: this.going, onclick: () => void this.town(), 'aria-label': t().city.enter, title: t().city.enter }, cityIcon(), h('span', null, t().city.title)), h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
   private goalText(g: Goal) {
     const x = t().plot, what = g.what === 'house' ? x.nextHouse : x.what[g.what], one = g.what in x.one ? x.one[g.what as keyof typeof x.one] : what;
     return { plan: fill(x.planned, { name: what }), off: fill(g.n === 1 ? x.offOne : x.offMany, { n: g.n, name: one }), energy: fill(x.nextEnergy, { name: one }), room: x.nextRoom, clear: fill(x.clear, { what: g.why === 'clear' ? this.names(growing(this.plot).rest) : '' }), space: fill(x.space, { name: one }), server: fill(x.nextServer, { name: what }), nice: fill(x.nextNice, { name: what }) }[g.why];

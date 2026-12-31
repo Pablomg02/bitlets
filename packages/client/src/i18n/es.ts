@@ -68,6 +68,16 @@ export const es: Texts = {
     one: { solar: 'una placa solar', windmill: 'un molino de viento', generator: 'un generador', reactor: 'un reactor', mega: 'un megaservidor', pond: 'un estanque', gem: 'un cristal', goose: 'un ganso de oro', parasol: 'una sombrilla' },
   },
 
+  city: {
+    title: 'Ciudad', enter: 'Ver la ciudad', here: 'La ciudad. Ve de casa en casa con las flechas, pulsa Intro para ver una y Escape para volver a verlas todas.', hint: 'Elige una casa para ir a verla', bot: 'bot', you: 'Tú', hidden: 'sin que te vean',
+    capacity: 'Capacidad: {n}', floors: '{n} plantas', floorOne: '1 planta', previous: 'Casa anterior', next: 'Casa siguiente', home: 'A mi parcela', whole: 'Ver toda la ciudad', street: 'Bajar a la calle', leave: 'Volver al menú',
+    moveTitle: '¿Quieres vivir aquí?', moveText: 'Tus vecinos verán tu nombre, tu bit y tu parcela. Nunca verán tus tokens, tus armas ni cuándo has estado aquí. Puedes esconderte cuando quieras.', live: 'Vivir aquí', look: 'Solo mirar', moving: 'De mudanza…',
+    welcome: '¡Te damos la bienvenida a {city}!', nextDoor: 'Esta es tu calle. Al lado: {names}.', meet: 'Dar un paseo',
+    trialTitle: 'Así es una ciudad', trialText: 'Estos vecinos son bots, y la parcela dorada es la que estás probando. Con una cuenta puedes vivir en una con otras personas.',
+    seen: 'Quién ve tu parcela', seenTitle: 'Tus vecinos te ven', seenText: 'Ven tu nombre, tu bit, tu casa y todo lo que hay en tu parcela. Nunca ven tus tokens, tus armas ni cuándo has estado aquí. Si te escondes, ven un bot en tu lugar.', hide: 'Que no me vean',
+    hiddenTitle: 'Nadie te ve', hiddenText: 'Tus vecinos ven un bot en tu lugar, y nada les dice que vives aquí. Tú los sigues viendo, y también tu parcela.', show: 'Que me vean',
+  },
+
   suggest: {
     title: 'Proponer mejoras', why: 'El juego está empezando, así que ahora es cuando más cuentan tus ideas.',
     reward: 'Si inicias sesión irá a tu nombre, y más adelante podrás recibir recompensas como agradecimiento.', named: 'Irá a tu nombre, {name}. Más adelante podrás recibir recompensas como agradecimiento.',

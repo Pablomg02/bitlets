@@ -2,6 +2,7 @@
  * What the rest of the page knows about the plot: when it is behind the menu, when somebody is in it and when it has to go. Nothing of it stays while a match goes on. This part is small and is always
  * here; the picture and what one builds with come later, with `index.ts`.
  */
+import { cityName, type CityState } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
 import { fill, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile } from '../net/api.ts';
@@ -11,6 +12,7 @@ import { LIGHT, MOMENTS, hourOf, lightAt, momentOf, type Moment } from './clock.
 import { goalOf, type Plan } from './goals.ts';
 import { PlotStore } from './store.ts';
 import { trial } from './trial.ts';
+import type { CityPage, CityWorld } from '../city/index.ts';
 import type { PlotPage } from './page.ts';
 import type { Owner, PlotWorld } from './world.ts';
 
@@ -19,24 +21,29 @@ export interface House {
   stage: HTMLElement; audio: Audio; view(): GameView | null; profile(): Profile | null; take(p: Profile): void; owner(): Omit<Owner, 'tokens'>;
   /** The menu has to be written again, because there is something new to say. */
   news(): void; /** Goes back to the menu, with what has gone wrong if anything has. */ menu(error?: string): void; signUp(): void; play(): void; /** What they have marked as their goal. */ plan(): Plan | null; setPlan(p: Plan | null): void; /** Asks the server again how the account is. */ refresh(): void;
+  /** Whether they have been in the city, and that they have. */ strolled(): boolean; stroll(): void;
 }
 /** What comes next in their plot: how much they have of what it takes. `can` when it is enough. */
 export interface Ahead { text: string; have: number; total: number; can: boolean }
 /** Milliseconds of each frame that go into building it, behind the menu and when somebody is waiting for it. */
 const BUILDING = 4, HURRY = 12;
+/** Milliseconds that what the server has said of a city is good for. */
+const NEWS = 60_000;
 /** Seconds that the island takes to leave its place to the plot. */
 const FADE = 0.3;
 
 export class Door {
   private house: House; private mine: PlotStore; private pretend: PlotStore | null = null; private last: Profile | null = null; private lib: Lib | null = null; private fetching: Promise<Lib> | null = null;
   private world: PlotWorld | null = null; private of: PlotStore | null = null; private page: PlotPage | null = null; private behind = false; private fading = 0; private worn = ''; private opening = 0; /** The light that they have chosen, until the page is closed. */ private light: Moment | null = null;
+  /** The city, while somebody is in it, and what is known of it. */
+  private town: { page: CityPage; world: CityWorld } | null = null; private around: { state: CityState; at: number } | null = null;
   constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, collect: api.collect }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => { const other = p.created !== this.last?.created; if (!other) this.last = p; house.take(p); if (other) this.account(p); } }); this.mine.onChange = (e) => this.changed(this.mine, e); }
   /** Whether somebody is in it. */
-  get inside() { return !!this.page; }
+  get inside() { return !!this.page || !!this.town; }
 
   /** The account may be another one, or have something new. */
   account(p: Profile | null) {
-    if (p?.created !== this.last?.created) { this.mine.forget(); if (this.of === this.mine) { const was = this.inside; this.close(); if (was) this.house.menu(p ? t().plot.otherAccount : t().error.signed_out); } }
+    if (p?.created !== this.last?.created) { this.mine.forget(); this.around = null; if (this.of === this.mine || this.town) { const was = this.inside; this.close(); if (was) this.house.menu(p ? t().plot.otherAccount : t().error.signed_out); } }
     if (p && p !== this.last) { this.last = p; void this.mine.load(); } else this.last = p; this.dress();
   }
   private get owner(): Owner { return { ...this.house.owner(), tokens: this.of?.tokens ?? 0 }; }
@@ -52,26 +59,52 @@ export class Door {
   /** What the button of the menu says: what comes next, unless there is another goal, and the tokens that wait there. */
   line(other: boolean): { text: string; ready: number; ahead: Ahead | null } { const x = t().plot, { ready } = this.mine, ahead = other ? null : this.ahead(); return { text: !this.house.profile() ? x.lookIn : ahead ? ahead.text : ready ? fill(x.waits, { n: number(ready) }) : x.enter, ready: this.house.profile() ? ready : 0, ahead }; }
   /** Whether a dot of the window is on something of the plot that is behind the menu. */
-  hit(x: number, y: number) { return this.behind && !this.page && !!this.world?.under(x, y); }
+  hit(x: number, y: number) { return this.behind && !this.inside && !!this.world?.under(x, y); }
   private get moment(): Moment { return this.light ?? momentOf(lightAt(hourOf(new Date()))); }
 
   private fetch() { return (this.fetching ??= import('./index.ts').then((l) => (this.lib = l)).catch((e: unknown) => { this.fetching = null; throw e; })); }
-  /** Goes in. Without an account there is one to try. */
-  async enter(): Promise<ApiError | null> {
-    const turn = ++this.opening, guest = !this.house.profile(); if (guest && !this.pretend) { const { keeper, purse } = trial(), s = (this.pretend = new PlotStore(keeper, purse)); s.onChange = (e) => this.changed(s, e); } const store = guest ? this.pretend! : this.mine;
-    try { await this.fetch(); } catch (e) { console.error(e); return 'offline'; } if (!store.plot) { const e = await store.load(); if (e) return e; } if (turn !== this.opening || this.inside || !store.plot || !this.house.view()) return null;
-    this.show(store); while (this.world && !this.world.prepare(HURRY)) await new Promise(requestAnimationFrame); if (turn !== this.opening || !this.world) return null; const { world } = this, view = this.house.view()!; this.house.stage.classList.add('at-home'); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing');
-    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), moment: () => this.moment, turnSky: () => { this.light = MOMENTS[(MOMENTS.indexOf(this.moment) + 1) % MOMENTS.length]!; world.sky = LIGHT[this.light]; }, photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
+  /** The plot of whoever is here, once it is known. Without an account there is one to try. */
+  private async whose(): Promise<PlotStore | ApiError> {
+    const guest = !this.house.profile(); if (guest && !this.pretend) { const { keeper, purse } = trial(), s = (this.pretend = new PlotStore(keeper, purse)); s.onChange = (e) => this.changed(s, e); } const store = guest ? this.pretend! : this.mine;
+    try { await this.fetch(); } catch (e) { console.error(e); return 'offline'; } if (!store.plot) { const e = await store.load(); if (e) return e; } return store;
   }
+  /** Goes in. */
+  async enter(): Promise<ApiError | null> {
+    const turn = ++this.opening, store = await this.whose(); if (typeof store === 'string') return store; if (turn !== this.opening || this.page || !store.plot || !this.house.view()) return null; const guest = store !== this.mine;
+    this.show(store); while (this.world && !this.world.prepare(HURRY)) await new Promise(requestAnimationFrame); if (turn !== this.opening || !this.world) return null; const { world } = this, view = this.house.view()!; this.endCity(); this.house.stage.classList.add('at-home'); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing');
+    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, city: () => this.toCity(), photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
+  }
+  private turnSky() { this.light = MOMENTS[(MOMENTS.indexOf(this.moment) + 1) % MOMENTS.length]!; return LIGHT[this.light]; }
+
+  /* ---------- The city ---------- */
+  /** Goes to the city. Whoever does not live in one sees a city with bots around their plot, and nobody sees them. */
+  async toCity(): Promise<ApiError | null> {
+    const turn = ++this.opening, store = await this.whose(); if (typeof store === 'string') return store; if (turn !== this.opening) return null; const guest = store !== this.mine;
+    if (!guest && !(this.around && Date.now() - this.around.at < NEWS)) { const r = await api.city(); if (turn !== this.opening) return null; if (!r.ok) return r.error; this.around = { state: r.value, at: Date.now() }; }
+    return this.arrive(turn, store, guest ? null : this.around!.state, false);
+  }
+  /** Builds a city and goes in once its street can be seen. Until then, one stays where one was. */
+  private async arrive(turn: number, store: PlotStore, state: CityState | null, arrived: boolean): Promise<ApiError | null> {
+    let lib: typeof import('../city/index.ts'); try { lib = await import('../city/index.ts'); } catch (e) { console.error(e); return 'offline'; } const view = this.house.view(); if (turn !== this.opening || !store.plot || !view) return null;
+    const lives = state?.city != null && state.seat !== null, city = lives ? state : lib.pretend(state?.now), { look } = this.house.owner(), { clientWidth: width, clientHeight: height } = this.house.stage, seat = city.seat!, world = new lib.CityWorld(lib.homesOf(city, { name: this.house.profile()?.name ?? '', look, plot: store.plot }), seat, { width, height, x: 0, y: 50, w: width, h: Math.max(90, height - 160) }, view.shadows);
+    world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; world.sky = this.light && LIGHT[this.light]; while (!world.prepare(HURRY)) { await new Promise(requestAnimationFrame); if (turn !== this.opening) { world.dispose(); return null; } }
+    this.page?.end(); this.page = null; this.endCity(); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing'); this.house.stage.classList.add('at-home');
+    const page = new lib.CityPage({ world, name: cityName(city.city!), audio: this.house.audio, seat, who: lives ? 'neighbour' : state ? 'visitor' : 'guest', shown: city.shown, first: !this.house.strolled(), arrived, act: { home: () => void this.enter(), leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, settle: () => this.moveIn(store), show: (on) => this.appear(on) } });
+    this.town = { page, world }; this.house.stroll(); this.house.stage.append(page.root); page.begin(); return null;
+  }
+  private async moveIn(store: PlotStore): Promise<ApiError | null> { const turn = ++this.opening, r = await api.moveIn(); if (turn !== this.opening) return null; if (!r.ok) return r.error; this.around = { state: r.value, at: Date.now() }; return this.arrive(turn, store, r.value, true); }
+  private async appear(on: boolean): Promise<ApiError | null> { const r = await api.showInCity(on); if (!r.ok) return r.error; if (this.around) this.around = { ...this.around, state: { ...this.around.state, shown: r.value.shown } }; return null; }
+  private endCity() { if (!this.town) return; this.town.page.end(); this.town.world.dispose(); this.town = null; this.house.view()?.elsewhere(null); }
+
   private show(store: PlotStore) { if (this.world && this.of === store) return; this.drop(); this.of = store; const o = this.owner; this.worn = JSON.stringify(o); this.world = new this.lib!.PlotWorld(store.plot!, o, this.frame(), this.house.view()!.shadows); this.world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.world.sky = this.light && LIGHT[this.light]; }
   private leave() {
-    this.page?.end(); this.page = null; if (this.of !== this.mine) this.drop(); else this.behind = !!this.world; this.house.menu();
+    this.opening++; this.endCity(); this.page?.end(); this.page = null; if (this.of !== this.mine) this.drop(); else this.behind = !!this.world; this.house.menu();
     // The menu has to be there to know what it leaves free.
     if (this.behind && this.world) { this.world.room = this.frame(); this.world.look(this.lib!.arrival(this.of!.plot!.house, this.world.room)); }
   }
   private drop() { this.world?.dispose(); this.world = null; this.of = null; this.behind = false; this.house.stage.classList.remove('at-home'); }
   /** A match starts: everything goes. */
-  close() { this.opening++; this.page?.end(); this.page = null; this.drop(); this.fading = 0; this.house.stage.classList.remove('changing'); }
+  close() { this.opening++; this.endCity(); this.page?.end(); this.page = null; this.drop(); this.fading = 0; this.house.stage.classList.remove('changing'); }
 
   /** What the menu leaves free: next to it or, on a phone that stands, above it. */
   private frame(): Frame {
@@ -80,7 +113,7 @@ export class Door {
   }
   /** Draws a frame of it. False when it is the turn of the island. */
   draw(now: number, dt: number): boolean {
-    const view = this.house.view(); if (!view) return false; if (this.page) { view.build(); this.page.animate(dt); this.world!.draw(view.renderer, now, dt); return true; }
+    const view = this.house.view(); if (!view) return false; if (this.town) { const { page, world } = this.town; view.build(); page.animate(dt); if (world.busy) world.prepare(BUILDING); else view.elsewhere(now); world.draw(view.renderer, now, dt); return true; } if (this.page) { view.build(); this.page.animate(dt); this.world!.draw(view.renderer, now, dt); return true; }
     if (!this.behind) {
       // The island goes first: it has to be ready for the match, and the page is quicker that way.
       if (!this.mine.plot || !this.house.profile() || !view.ready || !view.map) return false; if (!this.lib) { void this.fetch().catch(() => {}); return false; }
