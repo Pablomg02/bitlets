@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, AMMO_IDS, BUGS, Lens, MAX_HP, MEGA, SnapshotReader, SnapshotWriter, Sim, noSupplies, ringAt, sharesOf, zoneAt, type Bit, type BotLevel, type FxEvent, type Mega, type NoticeCode, type SimEvents, type SpawnOptions, type WeaponId } from '../src/index.ts';
+import { ABILITIES, AMMO_IDS, BUGS, FIRST_WEAPON, Lens, MAX_HP, MEGA, SnapshotReader, SnapshotWriter, Sim, noSupplies, ringAt, sharesOf, zoneAt, type Bit, type BotLevel, type FxEvent, type Mega, type NoticeCode, type SimEvents, type SpawnOptions, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60, HP = BUGS.monolith.hp, gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
@@ -120,8 +120,13 @@ test('it is too much for one, however well armed, and falls to several', () => {
 });
 
 test('next to it bots leave each other alone, except the worst ones, and somebody who attacks them', () => {
-  const meet = (temper: number, state: 'here' | 'away') => { const { sim, m } = landed(16), [a, b] = [0, 1].map((i) => sim.spawn({ name: `${i}`, bot: 'hard', weapon: { id: 'rifle', skin: 'stock' } })) as [Bit, Bit]; if (state === 'away') { sim.mega = null; sim.bugs = []; } for (const [i, o] of [a, b].entries()) { Object.assign(o, { x: m.x + 420 + i * 90, y: m.y, shield: 0 }); o.brain!.temper = temper; o.brain!.raid = false; } b.tokens = 900; b.hp = 45; let fought = 0; run(sim, 1.5, () => { m.rest = 9; if (a.brain!.target === b) fought++; }); return fought > 0; };
+  const meet = (temper: number, state: 'here' | 'away') => { const { sim, m } = landed(16), [a, b] = [0, 1].map((i) => sim.spawn({ name: `${i}`, bot: 'hard', weapon: { id: 'rifle', skin: 'stock' } })) as [Bit, Bit]; if (state === 'away') { sim.mega = null; sim.bugs = []; } for (const [i, o] of [a, b].entries()) { Object.assign(o, { x: m.x + 420 + i * 90, y: m.y, shield: 0, truce: 0 }); o.brain!.temper = temper; o.brain!.raid = false; } b.tokens = 900; b.hp = 45; let fought = 0; run(sim, 1.5, () => { m.rest = 9; if (a.brain!.target === b) fought++; }); return fought > 0; };
   assert.deepEqual([meet(0.5, 'here'), meet(0.5, 'away'), meet(1, 'here')], [false, true, true]);
+});
+
+test("it counts towards the weapon that bugs lend, and taking one's own share does not end the truce of who has just landed", () => {
+  const { sim, join } = landed(30), b = join('b'), c = join('c', 400, 2); b.life.bugs.leak = FIRST_WEAPON.bugs - 1; hit(sim, b, 0.5); hit(sim, c, 1); const given = (o: Bit) => theirs(sim, o).filter((l) => l.kind === 'weapon' && l.weapon.given).length; assert.deepEqual([given(b), given(c)], [1, 0]);
+  b.truce = 5; const l = theirs(sim, b).find((o) => o.kind === 'token')!; Object.assign(l, { age: 1, toX: l.x, toY: l.y }); Object.assign(b, { x: l.x, y: l.y }); sim.step(DT); assert.ok(b.tokens > 0 && b.truce > 4);
 });
 
 test('bullets hit it at its edge, from any side', () => {

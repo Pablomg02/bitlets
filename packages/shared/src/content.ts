@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 19;
+export const BALANCE_VERSION = 20;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -377,10 +377,10 @@ export const BOT_LEVELS: Record<BotLevel, BotSkill> = {
  */
 export const BOT_CALM = { sure: 1.25, temper: 0.6, rich: 0.25 } as const;
 /**
- * How bots take The Monolith. `keen` is how many of the ones with a weapon of their own go to it, `poor` of the rest, and `far` from how far away. Closer to it than `truce` they leave the others alone, except
+ * How bots take The Monolith. `keen` is how many of the ones with a weapon of their own go to it, `poor` of the rest, and `far` from how far away. Closer to it than `peace` they leave the others alone, except
  * those with more temper than `loyal`, from 0 to 1. With more health than `over`, they let a hit pass that often: there it may be a stray bullet.
  */
-export const BOT_RAID = { keen: 0.75, poor: 0.12, far: 5500, loyal: 0.9, truce: 1100, forgives: { over: 30, odds: 0.96 } } as const;
+export const BOT_RAID = { keen: 0.5, poor: 0.1, far: 5500, loyal: 0.9, peace: 1100, forgives: { over: 30, odds: 0.96 } } as const;
 /** Bots of each level in a match that mixes them, out of ten. */
 export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
 /** What whoever creates a match can choose. */

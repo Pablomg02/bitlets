@@ -2,15 +2,17 @@
  * The Monolith: the big bug that takes several bits. It is announced, falls from the sky, stays for a while and leaves. It mends all the time, so alone nobody gets anywhere, and everybody who helps to
  * bring it down has loot of their own: around it, meeting others is a reason to get on. What bots make of it is at the end.
  */
-import { ABILITIES, ABILITY_IDS, BOT_RAID, BUGS, MAX_HP, MEGA, type AbilityId } from '../content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO, BOT_RAID, BUGS, MAX_HP, MEGA, type AbilityId } from '../content.ts';
+import { ammoOf } from '../gun.ts';
 import { TAU, angleTo, clamp } from '../math.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
 import { RING_TILES, TILE_H, TILE_W, ringAt, zoneAt } from '../world.ts';
 import { fullArmor } from './armor.ts';
 import { newBug } from './bugs.ts';
+import { lent } from './given.ts';
 import { isFirstBug, isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
-import type { Attack, Bit, Blow, Brain, Bug, Mega } from './types.ts';
+import type { Attack, Bit, Blow, Brain, Bug, Loot, Mega } from './types.ts';
 import { bulletsOf, tierOf } from './weapons.ts';
 
 type Point = { x: number; y: number };
@@ -136,7 +138,7 @@ export function helped(sim: Sim, by: Bit | null, damage: number) {
   // Pieces of it jump towards those who are at it, with bullets inside. Otherwise people would run out before it does.
   while (m.crumbs < MEGA.loot.crumbs - 1 && worn(bug) + damage / SPEC.hp >= (m.crumbs + 1) / MEGA.loot.crumbs) {
     m.crumbs++; sim.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: 60, c: '#d8c9a8' });
-    for (const [b, h] of m.help) if (!b.gone && sim.time - h.at < GRUDGE) { const a = Math.atan2(b.y - bug.y, b.x - bug.x), d = Math.max(bug.r + 20, gap(b, bug) - 50); sim.drop(bug.x, bug.y, { kind: 'ammo', ...bulletsOf(sim.rng, b) }, 0, bug.x + Math.cos(a) * d, bug.y + Math.sin(a) * d).only = b; }
+    for (const [b, h] of m.help) if (!b.gone && sim.time - h.at < GRUDGE) { const a = Math.atan2(b.y - bug.y, b.x - bug.x), d = Math.max(bug.r + 20, gap(b, bug) - 50); keep(sim.drop(bug.x, bug.y, { kind: 'ammo', ...bulletsOf(sim.rng, b) }, 0, bug.x + Math.cos(a) * d, bug.y + Math.sin(a) * d), b); }
   }
 }
 /** Tokens for each of those who have done their part, if it fell now. Whoever is deleted keeps what they did, so nobody gains by deleting somebody else. */
@@ -144,6 +146,8 @@ export function sharesOf({ help }: Mega): Map<Bit, number> {
   const { least, even } = MEGA.loot, fair = [...help].filter(([, h]) => h.damage >= least * SPEC.hp), all = fair.reduce((n, [, h]) => n + h.damage, 0);
   return new Map(fair.map(([b, h]) => [b, Math.floor(SPEC.tokens * (even / fair.length + ((1 - even) * h.damage) / all))]));
 }
+/** For a single bit, who has earned it. */
+const keep = (l: Loot, b: Bit) => { l.only = b; l.whose = b.id; };
 /** It has fallen: a pile for each one, and three prizes among all of them. */
 export function payOut(sim: Sim, m: Mega, bug: Bug) {
   const { rng } = sim, shares = sharesOf(m), lucky = [...shares.keys()], n = shares.size, at = { x: bug.x, y: bug.y }; m.x = at.x; m.y = at.y;
@@ -151,10 +155,14 @@ export function payOut(sim: Sim, m: Mega, bug: Bug) {
   const spot = (far = rng.range(40, 170)): [number, number] => { const a = rng.range(0, TAU), x = at.x + Math.cos(a) * far, y = at.y + Math.sin(a) * far; return sim.world.free(x, y, 16) ? [x, y] : [at.x, at.y]; };
   for (const [b, tokens] of shares) {
     const piles = 10; sim.events.flow('bug', tokens, b.bot);
-    for (let i = 0; i < piles; i++) sim.drop(at.x, at.y, { kind: 'token', value: Math.floor(tokens / piles) + (i < tokens % piles ? 1 : 0), bot: b.bot }, 0, ...spot()).only = b;
+    for (let i = 0; i < piles; i++) keep(sim.drop(at.x, at.y, { kind: 'token', value: Math.floor(tokens / piles) + (i < tokens % piles ? 1 : 0), bot: b.bot }, 0, ...spot()), b);
     // Everybody finds out what a Patch is with their first bug, also when it is this one.
-    if (!b.gone && isFirstBug(b)) sim.drop(at.x, at.y, { kind: 'patch', patch: 'patch', given: !b.bot }, 0, ...spot()).only = b;
-    if (!b.gone) b.life.bugs.monolith = (b.life.bugs.monolith ?? 0) + 1;
+    if (!b.gone && isFirstBug(b)) keep(sim.drop(at.x, at.y, { kind: 'patch', patch: 'patch', given: !b.bot }, 0, ...spot()), b);
+    if (!b.gone) {
+      b.life.bugs.monolith = (b.life.bugs.monolith ?? 0) + 1;
+      // It counts towards the weapon that bugs lend, like any other.
+      const id = lent(rng, b), ammo = id && ammoOf(id), value = ammo ? AMMO[ammo].pack : 0; if (id) keep(sim.drop(at.x, at.y, { kind: 'weapon', weapon: { id, skin: 'stock', given: true } }, 0, ...spot(110)), b); if (ammo) keep(sim.drop(at.x, at.y, { kind: 'ammo', ammo, value, given: value }, 0, ...spot()), b);
+    }
     sim.events.notice(b, 'mega_share', { n, tokens });
   }
   for (const [b] of m.help) if (!shares.has(b)) sim.events.notice(b, 'mega_little');
@@ -162,7 +170,7 @@ export function payOut(sim: Sim, m: Mega, bug: Bug) {
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [lucky[i], lucky[j]] = [lucky[j]!, lucky[i]!]; }
   // They do not grow with how many helped. With three or more, nobody gets two.
   const worn = fullArmor('heavy'), prizes = [{ kind: 'weapon' as const, weapon: { id: rng.pick(MEGA.loot.weapons), skin: sim.botSkin() } }, { kind: 'armor' as const, armor: worn.id, points: worn.points }, { kind: 'ability' as const, ability: rng.pick(LEGENDS) }];
-  prizes.forEach((what, i) => { const [x, y] = spot(90); sim.drop(x, y, what).only = lucky[i % n]!; });
+  prizes.forEach((what, i) => { const [x, y] = spot(90); keep(sim.drop(x, y, what), lucky[i % n]!); });
 }
 /** Whoever leaves the match takes nothing: the rest share it among them. */
 export function leaveShare(sim: Sim, b: Bit) {
@@ -176,11 +184,11 @@ function goes({ rng }: Sim, b: Bit, brain: Brain, m: Mega): boolean {
   const likes = rng.next(), strong = tierOf(b) > 0; return !b.gone && !b.boss && gap(b, m) < BOT_RAID.far && likes < (strong ? BOT_RAID.keen : BOT_RAID.poor) * (0.6 + 0.8 * brain.temper);
 }
 /** Next to it, bots leave the others alone, unless they are of the kind that never does. */
-export function truce({ mega: m }: Sim, b: Bit, o: Bit): boolean {
-  return !!m && (m.state === 'here' || m.state === 'coming') && b.brain!.temper < BOT_RAID.loyal && gap(b, m) < BOT_RAID.truce && gap(o, m) < BOT_RAID.truce;
+export function atPeace({ mega: m }: Sim, b: Bit, o: Bit): boolean {
+  return !!m && (m.state === 'here' || m.state === 'coming') && b.brain!.temper < BOT_RAID.loyal && gap(b, m) < BOT_RAID.peace && gap(o, m) < BOT_RAID.peace;
 }
 /** Among so many bullets some go astray: a bot next to it takes one for that, up to a point. */
-export const forgives = (sim: Sim, b: Bit, by: Bit | Bug) => by.kind === 'bit' && !!b.brain && b.hp > BOT_RAID.forgives.over && b.brain.foe !== by && truce(sim, b, by) && sim.rng.chance(BOT_RAID.forgives.odds);
+export const forgives = (sim: Sim, b: Bit, by: Bit | Bug) => by.kind === 'bit' && !!b.brain && b.hp > BOT_RAID.forgives.over && b.brain.foe !== by && atPeace(sim, b, by) && sim.rng.chance(BOT_RAID.forgives.odds);
 /** Whoever is on it does not look for anything else to fight, unless it is attacked. */
 export const isRaiding = ({ mega: m }: Sim, { raid, temper }: Brain) => raid && temper < BOT_RAID.loyal && (m?.state === 'coming' || m?.state === 'here');
 /** It, for whoever has gone there and has the health for it. */

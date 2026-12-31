@@ -653,14 +653,14 @@ Bots of the usual mix, alone with it on an open island, with whatever weapon the
 
 One hard bot with a laser, heavy armour and consumables never takes more than a fifth of its health. Two like that do beat it, 37 times out of 40.
 
-In 16 simulated matches of 26 minutes with 40 bots, and as many without it:
+In 16 simulated matches of 25 minutes with 40 bots, and as many without it:
 
-- **It fell 38 times out of 48.** With up to six around it, 8 times out of 15, and with seven or more, 30 out of 33. The usual is seven or eight at once and 39 s, from the first hit to the end.
-- **Eight have a share,** those who were deleted meanwhile included. The one who did the most gets about 335 tokens, and the one who did the least 170.
+- **It fell 33 times out of 48.** Never with up to four around it, 11 times out of 18 with five or six, and 22 out of 25 with more. The usual is six or seven at once and 50 s, from the first hit to the end.
+- **Seven have a share,** those who were deleted meanwhile included. The one who did the most gets about 400 tokens, and the one who did the least 190.
 - **Half of the tokens stay on the ground,** nearly all from bots who were deleted and do not make it back in time. People should do better: watch it with them.
-- **Each time, about four bits are deleted around it** while it lives, one of them by it, and three or four in the minute after it falls.
-- A bit is deleted 2.6 times every 10 minutes, against 2.5 without it. Bugs drop 3% more tokens.
-- A step takes as long while it is there as when it is not.
+- **Each time, three or four bits are deleted around it** while it lives, seldom by it, and three more in the minute after it falls.
+- A bit is deleted 2.4 times every 10 minutes, against 2.3 without it. Bugs drop 3% more tokens.
+- A step takes about 5% longer, measured side by side on a busy computer.
 
 ### Boxes
 
