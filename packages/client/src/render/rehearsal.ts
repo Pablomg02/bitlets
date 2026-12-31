@@ -6,8 +6,8 @@ export type Act = 'trail' | 'wipe' | 'lift';
 export const isAct = (kind: string): kind is Act => kind === 'trail' || kind === 'wipe' || kind === 'lift';
 /** Where the mirror looks, how high and from how far, and the same for the small pictures, which only have to show what it is. */
 export interface Shot { x: number; y: number; up: number; far: number }
-export const STAGE: Record<Act, Shot> = { trail: { x: 0, y: 0, up: 14, far: 0.62 }, wipe: { x: 0, y: 0, up: 18, far: 0.66 }, lift: { x: 0, y: 0, up: 52, far: 0.8 } };
-export const CLOSE: Record<Act, Shot> = { trail: { x: 17, y: -24, up: 8, far: 0.42 }, wipe: { x: 50, y: 14, up: 22, far: 0.34 }, lift: { x: 0, y: 0, up: 72, far: 0.64 } };
+export const STAGE: Record<Act, Shot> = { trail: { x: 0, y: 0, up: 14, far: 0.62 }, wipe: { x: 0, y: 0, up: 18, far: 0.66 }, lift: { x: 0, y: 0, up: 60, far: 0.68 } };
+export const CLOSE: Record<Act, Shot> = { trail: { x: 17, y: -24, up: 8, far: 0.42 }, wipe: { x: 50, y: 14, up: 22, far: 0.34 }, lift: { x: 0, y: 0, up: 74, far: 0.5 } };
 
 /** Seconds that each one takes until it starts again: the shot, and all that it takes to upload. */
 const SHOT = 0.8, WIPE = 2.7, LIFT = 4.2;
