@@ -21,6 +21,8 @@ export function usePatch(sim: Sim, b: Bit, i: number, at?: Point) {
     addBullets(b, kind, room);
   }
   b.patches.splice(i, 1);
+  // The one that was given goes first.
+  if (p === 'patch' && b.given.patches > 0) b.given.patches--;
   if (p === 'patch') b.hp = Math.min(MAX_HP, b.hp + PATCHES.patch.heal);
   if (p === 'overclock') b.overclock = PATCHES.overclock.seconds;
   if (p === 'encrypt') b.encrypt = PATCHES.encrypt.seconds;
@@ -62,8 +64,10 @@ export function stepPatches(sim: Sim, dt: number) {
 }
 
 /* ---------- From bugs ---------- */
+/** Whether it has not deleted any in this life. */
+export const isFirstBug = (by: Bit) => !(Object.keys(BUGS) as BugId[]).some((k) => by.life.bugs[k]);
 /** What a bug drops, if anything. The first one that somebody deletes each time they start always has a Patch, so that everybody finds out that they exist. */
 export function patchOf(rng: Rng, spec: { patch: number }, by: Bit | null): PatchId | null {
-  if (by && !(Object.keys(BUGS) as BugId[]).some((k) => by.life.bugs[k])) return 'patch';
+  if (by && isFirstBug(by)) return 'patch';
   return rng.chance(spec.patch) ? rng.pick(PATCH_IDS) : null;
 }

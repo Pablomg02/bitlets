@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
-  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, clamp, foundOf, isStorable, saleValue,
-  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock,
+  Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, abilityOut, abilitySale, armorSale, clamp, foundOf, isStorable, saleValue, suppliesOut, suppliesValue,
+  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending, Won } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -33,8 +33,10 @@ export interface Player {
 
 /** The weapon that goes with a bit when it uploads, in its hands or on its back. A protected one is already in the account, and so are the basic ones. */
 export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin } : null; };
-/** What that weapon and that ability would sell for, which counts as taken home. Bots have already sold their weapon. */
-const gearWorth = (b: Bit) => { const w = b.bot ? null : weaponOut(b), a = b.bot ? null : abilityOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0); };
+/** The armour that goes with it, in whole points. */
+export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id, points: Math.floor(armor.points) };
+/** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */
+const gearWorth = (b: Bit) => { if (b.bot) return 0; const w = weaponOut(b), a = abilityOut(b), worn = armorOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0) + (worn ? armorSale(worn.id, worn.points) : 0) + suppliesValue(suppliesOut(b)); };
 /** What the player reads about a life that has ended. */
 export function summaryOf(life: Life, tokens: number, lost = 0, discovered: MatchSummary['discovered'] = []): MatchSummary {
   const best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
@@ -47,7 +49,7 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 /** What a room needs from the rest of the server. */
 export interface RoomHost {
   /** Saves a finished life, and what goes to the inventory when it was uploaded, and returns what to tell the player. */
-  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string; unlocked?: Unlock[]; weapon?: { id: WeaponId; skin: WeaponSkin; sold: number }; ability?: { id: AbilityId; sold: number }; won?: Won[] };
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean): { saved: boolean; balance: number | null; claim?: string; unlocked?: Unlock[]; weapon?: { id: WeaponId; skin: WeaponSkin; sold: number }; ability?: { id: AbilityId; sold: number }; armor?: Worn & { sold: number }; supplies?: Supplies & { full?: 1 }; won?: Won[] };
 }
 
 export class Room {
@@ -150,7 +152,7 @@ export class Room {
   again(p: Player, spawn: SpawnOptions) {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
-    this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base);
+    this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
     p.endedAt = null; p.unseen = null; p.discovered = []; p.queue = []; this.discover(p);
     // The one of the life before may have a haul waiting under it.
     p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume });
@@ -169,7 +171,7 @@ export class Room {
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: Extract<ServerMessage, { t: 'end' }>['by'], cut = false) {
     p.endedAt = Date.now();
-    const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0), lost, p.discovered);
+    const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     const end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), summary, ...saved };
     if (p.ws) this.send(p, end); else p.unseen = end;
   }

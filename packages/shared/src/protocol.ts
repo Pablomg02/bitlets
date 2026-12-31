@@ -5,11 +5,12 @@
  */
 import type { AbilityId, AmmoId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Reward, TimedId } from './challenges.ts';
+import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -33,6 +34,10 @@ export type ClientMessage =
       stored?: number;
       /** The id of a stored ability, to start with it instead of the second one of `abilities`. */
       storedAbility?: number;
+      /** The id of a stored piece of armour, to start with it on. */
+      storedArmor?: number;
+      /** Bullets and consumables from the inventory. As many go as there are and fit. */
+      supplies?: Supplies;
       /** The skin of a basic `weapon`, when a challenge has given it. */
       skin?: WeaponSkin }
   /**
@@ -50,7 +55,7 @@ export type ClientMessage =
   /** Starts or cancels the upload. */
   | { t: 'upload' }
   /** After being deleted. */
-  | { t: 'again'; entry: number }
+  | { t: 'again'; entry: number; supplies?: Supplies }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
   | { t: 'leave' }
   | { t: 'ping'; n: number };
@@ -154,6 +159,10 @@ export type ServerMessage =
       weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
       /** The same for the ability, when it is one that has to be found. */
       ability?: { id: AbilityId; sold: number };
+      /** The same for the armour. */
+      armor?: Worn & { sold: number };
+      /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
+      supplies?: Supplies & { full?: 1 };
       /** Challenges with a deadline completed with this match, and what each one gave. */
       won?: { id: TimedId; reward: Reward }[];
       /** Permanent challenges completed with this match. */

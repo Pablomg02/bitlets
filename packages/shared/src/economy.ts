@@ -16,8 +16,8 @@ export const MAX_STORED = 10;
 /** Basic weapons are always there, so there is nothing to keep. */
 export const isStorable = (w: WeaponId) => !isBase(w);
 export const abilityPrice = (id: AbilityId): number => { const a: Ability = ABILITIES[id]; return a.price ?? 0; };
-/** The most tokens that can come along with what is taken from the inventory. Below zero, both things do not fit together. */
-export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = null) => MAX_ENTRY - (weapon ? priceOf(weapon) ?? 0 : 0) - (ability ? abilityPrice(ability) : 0);
+/** The most tokens that can come along with what is taken from the inventory. Below zero, it does not fit together. `rest` is the price of the armour, the bullets and the consumables: see supplies.ts. */
+export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = null, rest = 0) => MAX_ENTRY - (weapon ? priceOf(weapon) ?? 0 : 0) - (ability ? abilityPrice(ability) : 0) - rest;
 export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
 export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
 /** Seconds standing still to upload. */
