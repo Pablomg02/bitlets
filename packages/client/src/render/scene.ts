@@ -23,8 +23,8 @@ export interface BulletView { x: number; y: number; a: number; mine: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }
 export interface Bit3 { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }
 
-/** `k` is how much of it there is, from 0 to 1, and `inside` whether whoever we are looking at is in it. */
-export interface SmokeView { id: number; x: number; y: number; k: number; inside: boolean }
+/** `k` is how much of it there is, from 0 to 1, and `thin` whether somebody that we can see is in it: then it lets them be seen. */
+export interface SmokeView { id: number; x: number; y: number; k: number; thin: boolean }
 
 export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; smokes: SmokeView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[] }
 export const emptyScene = (): SceneState => ({ bits: [], bugs: [], vehicles: [], loot: [], bullets: [], smokes: [], fx: [], debris: [], machines: [] });

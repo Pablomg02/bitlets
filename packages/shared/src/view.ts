@@ -31,9 +31,12 @@ const lootRow = (l: Loot): LootRow => {
 };
 
 /** Effects that would tell where somebody is without being an attack that others have to see. */
-const isQuiet = (e: FxEvent) => e.k === 'ghost' || e.k === 'hurt' || e.k === 'guard' || e.k === 'spark' || e.k === 'reload' || (e.k === 'ring' && !e.wide);
-/** Whether it is about this bit, or so close that it can only be. */
-const concerns = ({ x, y, e }: PlacedFx, me: Bit) => ('o' in e && e.o === me.id) || ('v' in e && e.v === me.id) || Math.hypot(x - me.x, y - me.y) < 60;
+const isQuiet = ({ e, of }: PlacedFx) => (e.k === 'puff' && of !== null) || e.k === 'ghost' || e.k === 'hurt' || e.k === 'guard' || e.k === 'spark' || e.k === 'reload' || (e.k === 'ring' && !e.wide);
+/** Whether it is about this bit or its team. Being close is not enough: two enemies may be in the same cloud. */
+const concerns = (sim: Sim, { e, of }: PlacedFx, me: Bit) => ('o' in e && e.o === me.id) || ('v' in e && e.v === me.id) || of === me || (of !== null && sim.sameTeam(of, me));
+
+/** The same vehicle for somebody who cannot see its passenger. */
+const alone = (row: VehicleRow): VehicleRow => { const r: VehicleRow = [...row]; r[6] = -1; return r; };
 
 export function selfOf(sim: Sim, b: Bit): Self {
   const back = backOf(b);
@@ -51,12 +54,12 @@ export function selfOf(sim: Sim, b: Bit): Self {
 export class Lens {
   private sim: Sim;
   private bits: { b: Bit; row: BitRow }[];
-  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow; driver: Bit | null }[]; private loot: { x: number; y: number; row: LootRow }[]; private smokes: { x: number; y: number; row: SmokeRow }[];
-  /** What happens inside smoke and only those who are in it can tell. */
+  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow; driver: Bit | null; passenger: Bit | null }[]; private loot: { x: number; y: number; row: LootRow }[]; private smokes: { x: number; y: number; row: SmokeRow }[];
+  /** What happens inside smoke, and only those it is about can tell. */
   private quiet: Set<FxEvent>;
   private top: [number, string, number, number, number][];
   private order: Bit[];
-  readonly fx: { x: number; y: number; e: FxEvent }[];
+  readonly fx: PlacedFx[];
 
   constructor(sim: Sim) {
     this.sim = sim; this.fx = sim.fx; sim.fx = [];
@@ -65,8 +68,8 @@ export class Lens {
     const sorted = <T extends { id: number }>(list: T[]) => [...list].sort((a, b) => a.id - b.id);
     const rows = <T extends { id: number; x: number; y: number }, R>(list: T[], row: (e: T) => R) => sorted(list).map((e) => ({ x: e.x, y: e.y, row: row(e) }));
     this.bits = sorted(on).map((b) => ({ b, row: bitRow(b) }));
-    this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: bugRow(m), owner: m.owner })); this.vehicles = sorted(sim.vehicles).map((v) => ({ x: v.x, y: v.y, row: vehicleRow(v), driver: v.driver })); this.loot = rows(sim.loot, lootRow); this.smokes = rows(sim.smokes, (s): SmokeRow => [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
-    this.quiet = new Set(sim.smokes.length ? this.fx.filter((f) => isQuiet(f.e) && inSmoke(sim, f)).map((f) => f.e) : []);
+    this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: bugRow(m), owner: m.owner })); this.vehicles = sorted(sim.vehicles).map((v) => ({ x: v.x, y: v.y, row: vehicleRow(v), driver: v.driver, passenger: v.passenger })); this.loot = rows(sim.loot, lootRow); this.smokes = rows(sim.smokes, (s): SmokeRow => [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
+    this.quiet = new Set(sim.smokes.length ? this.fx.filter((f) => isQuiet(f) && inSmoke(sim, f)).map((f) => f.e) : []);
     this.order = on.sort((a, b) => b.tokens - a.tokens);
     this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), ...(isHidden(b) ? [-1, -1] as const : [Math.round(b.x), Math.round(b.y)] as const)]);
   }
@@ -82,7 +85,7 @@ export class Lens {
     const visible = <R>(list: { x: number; y: number; row: R }[]) => list.filter(inView).map((e) => e.row);
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
-      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: visible(this.vehicles.filter((v) => !v.driver || shows(v.driver))), loot: visible(this.loot), smokes: visible(this.smokes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(f, me))).map((f) => f.e),
+      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot), smokes: visible(this.smokes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
       ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1 } : {}),
     };
   }

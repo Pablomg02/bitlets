@@ -111,7 +111,7 @@ export interface Vehicle {
 /** One that is about to fall. `wait` is what is left until it is announced. */
 export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
 /** A frost grenade in the air, and where it will land. */
-export interface Frost { x: number; y: number; left: number; by: Bit }
+export interface Frost { x: number; y: number; left: number; by: Bit; /** Who was in the team when it was thrown, as with meteors. */ friends: Bit[] }
 export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
@@ -146,4 +146,5 @@ export interface SimEvents {
   /** Once a second, for every bit on the island. */
   sample(bit: Bit, zone: ZoneId): void;
 }
-export interface PlacedFx { x: number; y: number; e: FxEvent }
+/** `of` is whose it is, for the ones that say where that bit is. It is never sent. */
+export interface PlacedFx { x: number; y: number; e: FxEvent; of: Bit | null }

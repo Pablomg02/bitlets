@@ -150,8 +150,8 @@ export class Match {
       s.vehicles.push(v); rides.set(id, v);
     });
     this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLines(dt); this.addLoot(t, dt);
-    const eye = s.bits.find((b) => b.id === this.id);
-    s.smokes = [...this.smokes].map(([id, { x, y, born, until }]) => ({ id, x, y, k: clamp(Math.min((now - born) / 0.35, (until - now) / 0.5), 0, 1), inside: !!eye && Math.hypot(eye.x - x, eye.y - y) < PATCHES.smoke.radius }));
+    // Whoever is hidden is not sent: if there is a bit in it, it is us, an ally or somebody who has given themselves away, and has to be seen.
+    s.smokes = [...this.smokes].map(([id, { x, y, born, until }]) => ({ id, x, y, k: clamp(Math.min((now - born) / 0.35, (until - now) / 0.5), 0, 1), thin: s.bits.some((b) => Math.hypot(b.x - x, b.y - y) < PATCHES.smoke.radius) }));
     this.fly(dt);
     for (const f of s.fx) f.age += dt; s.fx = s.fx.filter((f) => f.age < f.life);
     for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.exp(-dt * 3); d.vy *= Math.exp(-dt * 3); } s.debris = s.debris.filter((d) => d.age < d.life);

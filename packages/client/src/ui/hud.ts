@@ -51,10 +51,10 @@ export class Hud {
       h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store, this.bigMap.root);
   }
 
-  start() { this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = this.throwing = null; this.close(); this.keys.clear(); }
+  start() { this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
-  /** Closes the shop and the map. */
-  close() { this.shop = null; this.store.hidden = true; this.bigMap.hide(); this.side.hidden = false; this.keys.delete(this.store); }
+  /** Closes the shop and the map, and puts away what was going to be thrown. */
+  close() { this.shop = this.throwing = null; this.store.hidden = true; this.bigMap.hide(); this.side.hidden = false; this.keys.delete(this.store); }
 
   say(text: string, seconds = 2.8) { this.toast.textContent = text; this.toastFor = seconds; }
   notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
@@ -111,7 +111,8 @@ export class Hud {
   private consumables(me: Self, dt: number) {
     const x = t(), touch = () => matchMedia('(pointer: coarse)').matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
     const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
-    if (fresh >= 0) { const p = patches[fresh]!; this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
+    // In the shop it has just been read, and there it would cover the list.
+    if (fresh >= 0) { const p = patches[fresh]!; if (this.shop === null) this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
     if (used) { this.nudge = null; this.knows = true; }
     if (!this.knows && hurt && me.hp <= 60) {
       const p = HELPS.find((q) => patches.includes(q));

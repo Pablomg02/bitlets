@@ -58,7 +58,7 @@ export const SHOTS: Record<string, Shot> = {
   helper: { ...card, ...FARM, y: 6640, dist: 420, clear: 300, bits: [{ x: 9620, y: 6640, a: 0.1, look: BLUE }, { x: 9810, y: 6640, a: 3, look: COWBOY, vx: 160, phase: 0.8, mood: 'scared', flash: 0.1 }], bugs: [{ type: 'leak', id: 5, x: 9735, y: 6650, a: 0.1, speed: 90, phase: 0.6, helper: 'ours' }] },
 
   frost: { ...card, ...LAKE, y: 6740, dist: 460, clear: 300, bits: [{ x: 5190, y: 6745, a: 2.9, look: COWBOY, frost: true, weapon: 'knife', vx: -60, phase: 0.6 }, { x: 5000, y: 6760, a: 3, look: PINK, vx: -200, phase: 0.8 }], fx: [{ e: { k: 'frost', x: 5000, y: 6760, x2: 5190, y2: 6745, r: 110, o: 9 }, age: 0.62, life: 1.15, seed: 1 }] },
-  smoke: { ...card, ...FARM, y: 6640, dist: 600, up: 40, clear: 330, bits: [{ x: 9900, y: 6690, a: 3, look: CHEF, weapon: 'shotgun' }], smokes: [{ id: 2, x: 9670, y: 6640, k: 1, inside: false }] },
+  smoke: { ...card, ...FARM, y: 6640, dist: 600, up: 40, clear: 330, bits: [{ x: 9900, y: 6690, a: 3, look: CHEF, weapon: 'shotgun' }], smokes: [{ id: 2, x: 9670, y: 6640, k: 1, thin: false }] },
 
   ...Object.fromEntries((['morning', 'sunset', 'night'] as const).map((time) => [`day-${time}`, { w: 800, h: 560, x: 3290, y: 4990, dist: 820, tilt: 24, fov: 30, up: 30, clear: 300, time, bits: [{ x: 3290, y: 5110, look: RED }] }])),
   map: { w: 1800, h: 1260, x: 6000, y: 4200, dist: 0, map: true },

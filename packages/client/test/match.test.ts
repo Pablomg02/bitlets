@@ -134,7 +134,15 @@ test('the cold slows our own bit down without jerks, on foot and driving', () =>
 
 test('smoke is drawn for whoever arrives later too, and whoever is inside stops being drawn', () => {
   const { frame, bit, other, sim, match } = connect(3); other.patches = ['smoke']; for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 2);
-  sim.usePatch(other, 0); for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 1); assert.equal(match.scene.smokes.length, 1); assert.equal(match.scene.smokes[0]!.inside, false);
+  sim.usePatch(other, 0); for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.bits.length, 1); assert.equal(match.scene.smokes.length, 1); assert.equal(match.scene.smokes[0]!.thin, false);
   const x = bit.x; bit.x = 9000; for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.smokes.length, 0); bit.x = x; for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.smokes[0]!.k, 1, 'already grown');
   for (let i = 0; i < 400; i++) frame(still); assert.equal(match.scene.smokes.length, 0); assert.equal(match.scene.bits.length, 2);
+});
+
+test('smoke lets us see whoever shoots from inside, and their ally when only the vehicle is hidden', () => {
+  const { frame, other, sim, match } = connect(3); other.patches = ['smoke']; for (let i = 0; i < 30; i++) frame(still); sim.usePatch(other, 0); for (let i = 0; i < 30; i++) frame(still); assert.equal(match.scene.smokes[0]!.thin, false);
+  other.firing = true; other.a = 1; for (let i = 0; i < 20; i++) frame(still); other.firing = false; assert.ok(match.scene.bits.some((b) => b.id === other.id)); assert.equal(match.scene.smokes[0]!.thin, true); for (let i = 0; i < 90; i++) frame(still); assert.equal(match.scene.smokes[0]!.thin, false);
+  // Somebody who shoots from the back while whoever drives is still hidden: they are drawn where they are, without a vehicle that is not sent.
+  const driver = sim.spawn({ name: 'driver' }), v = sim.vehicles.find((q) => q.kind === 'moto')!; Object.assign(driver, { x: 3000, y: 5060, cloak: 9 }); Object.assign(v, { x: 3000, y: 5060, a: 0 }); other.boss = driver; other.patches = []; sim.mount(driver, v); sim.mount(other, v); sim.smokes = [];
+  for (let i = 0; i < 40; i++) frame(still); const drawn = match.scene.bits.find((b) => b.id === other.id)!; assert.ok(drawn && drawn.ride === null && Math.hypot(drawn.x - other.x, drawn.y - other.y) < 5); assert.ok(!match.scene.vehicles.some((q) => q.id === v.id)); assert.ok(!match.scene.bits.some((b) => b.id === driver.id));
 });

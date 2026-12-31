@@ -17,7 +17,7 @@ export class Actors {
   private root = new THREE.Group();
   private matte = matte();
   private hurt = matte({ emissive: '#ffffff', emissiveIntensity: 0.65 });
-  /** Smoke seen from outside, where nothing shows through, and from inside. */
+  /** Smoke in which nothing can be seen, and the one with somebody in sight. */
   private thick = matte({ transparent: true, opacity: 0.97 }); private thin = matte({ transparent: true, opacity: 0.3, depthWrite: false });
   private lit = new THREE.MeshBasicMaterial({ vertexColors: true });
   private bits: BitParts[] = [];
@@ -184,7 +184,7 @@ export class Actors {
 
   /* ---------- Effects ---------- */
   private effects(s: SceneState, t: number) {
-    for (const c of s.smokes) { const m = this.solid('cloud'), r = PATCHES.smoke.radius * (0.4 + 0.6 * c.k), up = r * (0.72 + Math.sin(t * 1.3 + c.id) * 0.03) * c.k; m.geometry = cloudModel(); m.material = c.inside ? this.thin : this.thick; m.castShadow = !c.inside; m.renderOrder = 4; m.position.set(c.x, 0, c.y); m.rotation.y = c.id + t * 0.12; m.scale.set(r, Math.max(0.01, up), r); }
+    for (const c of s.smokes) { const m = this.solid('cloud'), r = PATCHES.smoke.radius * (0.4 + 0.6 * c.k), up = r * (0.72 + Math.sin(t * 1.3 + c.id) * 0.03) * c.k; m.geometry = cloudModel(); m.material = c.thin ? this.thin : this.thick; m.castShadow = !c.thin; m.renderOrder = 4; m.position.set(c.x, 0, c.y); m.rotation.y = c.id + t * 0.12; m.scale.set(r, Math.max(0.01, up), r); }
     const chunk = (x: number, y: number, z: number, r: number, color: string, a = 0, b = 0) => { if (r > 0.05) this.put(this.debris, x, y, z, r, r, r, color, a, b); };
     for (const d of s.debris) { const k = d.age / d.life, r = d.size * (1 - k); chunk(d.x, 14 + Math.sin(k * Math.PI) * 34, d.y, r, d.color, k * 9, k * 7); }
     for (const { e, age, life, seed } of s.fx) {

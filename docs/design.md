@@ -240,7 +240,8 @@ bugs and vehicles too, and does nothing to the team of whoever threw it.
 
 - Shooting or throwing something from inside gives you away for a second. So a sniper rifle always shows its line before it shoots from there.
 - What somebody hidden drives cannot be seen either, nor their helper.
-- Nobody hides behind spinning katanas.
+- The hook, the pulse and the meteors do not end the smoke, as they do not end the cloak. Nobody hides behind spinning katanas.
+- What is on the ground does not fly towards somebody hidden, who only picks up what they touch.
 - Everybody can see the cloud, so it says that somebody may be there.
 
 Before, only 19 out of 100 lives of a bot used one, and those of the easy ones never did. Simulated over 30 rooms of 15 minutes, before and after:

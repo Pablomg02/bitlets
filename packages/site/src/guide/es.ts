@@ -156,10 +156,10 @@ ${p.figure('shop-es', 'Pantalla del juego con el catálogo de la máquina de Har
 ${p.patches()}
 ${p.cards([
   { picture: 'frost', alt: 'Un bit congelado anda despacio dentro de un círculo de hielo y otro se escapa', title: p.t.patch.frost, text: `La lanzas adonde apuntas, hasta a ${p.metres(p.PATCHES.frost.reach)}, y las paredes la paran. Quien esté a menos de ${p.metres(p.PATCHES.frost.radius)} cuando cae pierde un ${p.percent(1 - p.PATCHES.frost.speed)} de velocidad, bugs incluidos. Con el ratón o con el dedo, pulsa primero el botón y luego el sitio.` },
-  { picture: 'smoke', alt: 'Una nube de humo espesa esconde a quien está dentro, y un bit lo busca', title: p.t.patch.smoke, text: `Una nube de ${p.metres(p.PATCHES.smoke.radius * 2)} de ancho a tu alrededor. Nadie ve a quien está dentro, tampoco los bots ni los bugs. Si disparas o lanzas algo desde ahí, todos te ven un momento.` },
+  { picture: 'smoke', alt: 'Una nube de humo espesa esconde a quien está dentro, y un bit lo busca', title: p.t.patch.smoke, text: `Una nube de ${p.metres(p.PATCHES.smoke.radius * 2)} de ancho a tu alrededor. Nadie ve a quien está dentro salvo su equipo, tampoco los bots ni los bugs. Si disparas o lanzas algo desde ahí, todos te ven un momento.` },
 ], 'two')}
 <h3>Sin pagar</h3>
-<p>El primer bug que borras en cada partida suelta siempre un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los dos grandes')}, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. No se guardan para la próxima partida.</p>
+<p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los dos grandes')}, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. No se guardan para la próxima partida.</p>
 <h2>Hardware</h2>
 <p>La máquina azul. Vende armas, balas y chalecos.</p>
 ${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', vest: `Recibes un ${p.percent(1 - p.VESTS.vest.damageTaken)} menos de daño hasta que te borren o aceptes un pacto, que lo cambia por el chaleco bomba.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.', ammo: `Dos cargadores para el arma que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}

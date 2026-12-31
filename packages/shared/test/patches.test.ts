@@ -105,3 +105,55 @@ test('bots use what they carry when it makes sense', () => {
   const uses = (o: Partial<Bit>, what: PatchId, seconds = 3) => { const { sim, them: [bot, foe] } = field([0, 0, { name: 'Bot', bot: 'hard' }], [180, 0, { name: 'Foe', weapon: { id: 'knife', skin: 'stock' } }]); sim.bits = sim.bits.slice(1); Object.assign(bot!, o, { patches: [what] }); run(sim, seconds, () => { if (bot!.brain) { bot!.brain.foe = foe!; bot!.brain.foeFor = 5; } if (foe!.gone) foe!.gone = false; foe!.hp = 100; }); return bot!.patches.length === 0; };
   assert.ok(uses({ hp: 40 }, 'patch')); assert.ok(uses({}, 'frost'), 'against a knife that comes close'); const { ammo } = field().me; assert.ok(uses({ ammo: { ...ammo, pistol: 0 } }, 'bullets')); assert.ok(uses({ hp: 12, calm: 0 }, 'smoke'), 'to get away');
 });
+
+/** The effects that somebody is told about, of those near a place. */
+const told = (sim: Sim, by: Bit) => view(sim, by).fx;
+
+test('the cloak used inside smoke does not send its puffs to outsiders, and outside it does', () => {
+  for (const cloudy of [true, false]) {
+    const { sim, me, them: [foe, ally] } = field([300, 0], [320, 60]); ally!.boss = me; me.abilities = ['cloak', 'dash']; if (cloudy) { give(me, 'smoke'); sim.usePatch(me, 0); } run(sim, 0.1);
+    const puffs = (by: Bit) => { sim.fx = []; me.cooldowns = [0, 0]; sim.ability(me, 0); return told(sim, by).filter((e) => e.k === 'puff').length; };
+    assert.equal(puffs(foe!), cloudy ? 0 : 7); assert.equal(puffs(ally!), 7); assert.equal(puffs(me), 7);
+  }
+  const { sim, me, them: [foe] } = field([300, 0]); give(me, 'smoke'); sim.usePatch(me, 0); assert.equal(told(sim, foe!).filter((e) => e.k === 'puff').length, 1, 'the one of the smoke itself is there for everybody');
+});
+
+test('two enemies in the same cloud are not told where the other one is', () => {
+  const { sim, me, them: [foe, third] } = field([40, 0], [400, 0]); me.abilities = ['dash', 'repair']; me.found = { id: 'rifle', skin: 'stock' }; give(me, 'smoke', 'patch', 'overclock'); sim.usePatch(me, 0); run(sim, 0.1); sim.fx = [];
+  const each: [string, () => void][] = [['ring', () => sim.usePatch(me, 0)], ['ring', () => sim.ability(me, 1)], ['ghost', () => { me.a = 2; sim.ability(me, 0); run(sim, 0.05); }], ['guard', () => { me.shield = 1; sim.hurt(me, 5, third!); me.shield = 0; }], ['hurt', () => sim.hurt(me, 5, third!)]];
+  for (const [k, act] of each) { sim.fx = []; act(); const fx = sim.fx, by = (b: Bit) => { sim.fx = [...fx]; return told(sim, b).filter((e) => e.k === k).length; }; assert.equal(by(foe!), 0, `${k} is not for an enemy next to it`); assert.ok(by(me) > 0, `${k} is for its own`); if (k === 'hurt') assert.equal(by(third!), 1, 'and for whoever hit it'); }
+});
+
+test('a grenade in the air spares the team it was thrown from, whatever happens to whoever threw it', () => {
+  for (const end of ['deleted', 'uploaded'] as const) {
+    const { sim, me, them: [ally, foe] } = field([200, 0], [200, 50]); ally!.boss = me; ally!.abilities = ['helper', 'dash']; sim.ability(ally!, 0); const helper = sim.bugs[0]!; Object.assign(helper, { x: FIELD.x + 190, y: FIELD.y - 30 }); give(me, 'frost');
+    sim.usePatch(me, 0, { x: FIELD.x + 200, y: FIELD.y }); if (end === 'deleted') sim.forfeit(me); else { me.upload = { done: 99, total: 8 }; run(sim, 0.02); } assert.ok(me.gone); assert.equal(ally!.boss, null);
+    let thaws = 0; run(sim, FROST_SECONDS + 0.05, () => { thaws = Math.max(thaws, ally!.frost, helper.frost); }); assert.ok(foe!.frost > 0, end); assert.ok(thaws <= 0 && ally!.frost <= 0 && helper.frost <= 0, `${end}: its own team`);
+  }
+});
+
+test('a bot does not step aside from the grenade of its own team', () => {
+  const steps = (mine: boolean) => { const { sim, me, them: [bot, foe] } = field([200, 0, { name: 'Bot', bot: 'hard', abilities: ['hook', 'pulse'] }], [420, 0]); if (mine) bot!.boss = me; bot!.brain!.foe = foe!; bot!.brain!.foeFor = 9; run(sim, 0.4); Object.assign(bot!, { x: FIELD.x + 200, y: FIELD.y }); give(me, 'frost'); sim.usePatch(me, 0, { x: FIELD.x + 180, y: FIELD.y }); if (mine) { sim.forfeit(me); assert.equal(bot!.boss, null); } bot!.brain!.alert = true; bot!.brain!.wait = 9; let away = 0; run(sim, 0.4, () => { bot!.brain!.alert = true; if (sim.frosts[0] && sim.frosts[0].left < 0.3 && Math.abs(Math.atan2(bot!.my, bot!.mx) - Math.atan2(bot!.y - sim.frosts[0].y, bot!.x - sim.frosts[0].x)) < 0.05 && Math.hypot(bot!.mx, bot!.my) > 0.99) away++; }); return away; };
+  assert.ok(steps(false) > 5); assert.equal(steps(true), 0);
+});
+
+test('a bot that flees into smoke holds its fire, and does not waste another one', () => {
+  const { sim, them: [bot, foe] } = field([0, 0, { name: 'Bot', bot: 'hard' }], [220, 0]); sim.bits = [bot!, foe!]; give(bot!, 'smoke', 'smoke', 'smoke'); foe!.weapon = foe!.base = { id: 'rifle', skin: 'stock' }; let shots = 0, hid = 0; sim.events.shot = (b) => { if (b === bot) shots++; };
+  // It stays where it is and nobody lets it recover, so it never stops wanting to run.
+  run(sim, 4, () => { Object.assign(bot!, { hp: 12, calm: 0, x: FIELD.x, y: FIELD.y }); bot!.brain!.foe = foe!; bot!.brain!.foeFor = 5; bot!.brain!.fleeing = true; foe!.hp = 100; hid += +bot!.fogged; });
+  assert.equal(bot!.patches.length, 2, 'one is enough'); assert.ok(hid > 180, `${hid} ticks hidden`); assert.equal(shots, 0);
+  for (const held of [{ blades: 3 }, { exposed: 0.9 }]) { const { sim: s, them: [b, f] } = field([0, 0, { name: 'Bot', bot: 'hard' }], [220, 0]); s.bits = [b!, f!]; give(b!, 'smoke'); f!.weapon = f!.base = { id: 'rifle', skin: 'stock' }; run(s, 1.5, () => { Object.assign(b!, { hp: 12, calm: 0, x: FIELD.x, y: FIELD.y }, held); b!.brain!.foe = f!; b!.brain!.foeFor = 5; f!.hp = 100; }); assert.equal(b!.patches.length, 1, JSON.stringify(held)); }
+});
+
+test('a visible driver does not tell who rides hidden behind', () => {
+  const { sim, me: driver, them: [rider, foe] } = field([0, 0], [400, 0]), v = { id: sim.id(), kind: 'moto' as const, x: driver.x, y: driver.y, a: 0, battery: 1, speed: 0, driver: null, passenger: null }; sim.vehicles = [v]; rider!.boss = driver; sim.mount(driver, v); sim.mount(rider!, v);
+  const row = (by: Bit) => view(sim, by).vehicles[0]!; assert.equal(row(foe!)[6], rider!.id); rider!.cloak = 2; assert.equal(row(foe!)[5], driver.id); assert.equal(row(foe!)[6], -1); assert.equal(row(driver)[6], rider!.id); rider!.cloak = 0; assert.equal(row(foe!)[6], rider!.id);
+});
+
+test('what is on the ground does not fly towards somebody hidden, who picks up only what they touch', () => {
+  for (const hide of ['smoke', 'cloak'] as const) {
+    const { sim, me } = field(); if (hide === 'smoke') { give(me, 'smoke'); sim.usePatch(me, 0); } else me.cloak = 9; run(sim, 0.1);
+    const put = (x: number, y = 0) => { const l = { id: sim.id(), kind: 'token' as const, value: 9, x: me.x + x, y: me.y + y, toX: me.x + x, toY: me.y + y, age: 1, group: 0 }; sim.loot.push(l); return l; }, far = put(60), at = far.x; run(sim, 0.5); assert.equal(far.x, at, hide); assert.equal(me.tokens, 0);
+    put(15); run(sim, 0.05); assert.equal(me.tokens, 9, 'it touches this one'); me.cloak = 0; sim.smokes = []; run(sim, 0.6); assert.equal(me.tokens, 18, 'and now the other one comes');
+  }
+});

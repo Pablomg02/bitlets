@@ -156,10 +156,10 @@ ${p.figure('shop-en', 'Game screen with the list of the Hardware machine', 'The 
 ${p.patches()}
 ${p.cards([
   { picture: 'frost', alt: 'A frozen bit walks slowly inside a circle of ice, and another one gets away', title: p.t.patch.frost, text: `You throw it where you point, up to ${p.metres(p.PATCHES.frost.reach)} away, and walls stop it. Whoever is within ${p.metres(p.PATCHES.frost.radius)} when it lands loses ${p.percent(1 - p.PATCHES.frost.speed)} of their speed, bugs included. With the mouse or a finger, press the button first and then the place.` },
-  { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
+  { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside except their team, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
 ], 'two')}
 <h3>Without paying</h3>
-<p>The first bug you delete in each match always drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. They are not kept for the next match.</p>
+<p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the two big ones')} always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. They are not kept for the next match.</p>
 <h2>Hardware</h2>
 <p>The blue machine. It sells weapons, bullets and vests.</p>
 ${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}

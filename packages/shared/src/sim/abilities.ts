@@ -19,12 +19,12 @@ export function useAbility(sim: Sim, b: Bit, id: AbilityId) {
   switch (id) {
     case 'dash': b.dash = DASH.seconds; [b.dashX, b.dashY] = dashDirection(b.a); break;
     case 'blink':
-      sim.ring(b.x, b.y, 46, color); sim.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id });
+      sim.halo(b, 46, color); sim.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id }, b);
       blink(sim.world, b, b.a);
-      sim.ring(b.x, b.y, 60, '#ffffff'); break;
+      sim.halo(b, 60, '#ffffff'); break;
     case 'shield': b.shield = ABILITIES.shield.seconds; break;
     // Nobody can be hidden behind spinning katanas.
-    case 'cloak': b.cloak = ABILITIES.cloak.seconds; b.blades = 0; for (let j = 0; j < 7; j++) sim.emit(b.x, b.y, { k: 'puff', x: b.x + sim.rng.range(-22, 22), y: b.y + sim.rng.range(-22, 22) }); break;
+    case 'cloak': b.cloak = ABILITIES.cloak.seconds; b.blades = 0; for (let j = 0; j < 7; j++) sim.emit(b.x, b.y, { k: 'puff', x: b.x + sim.rng.range(-22, 22), y: b.y + sim.rng.range(-22, 22) }, b); break;
     case 'pulse': {
       const { reach, damage } = ABILITIES.pulse; sim.ring(b.x, b.y, reach, '#ffffff', true);
       for (const o of sim.targets(b, reach)) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1, push = o.r > 40 ? 120 : 620; sim.hurt(o, damage, b); o.kx += (dx / d) * push; o.ky += (dy / d) * push; }
@@ -37,8 +37,8 @@ export function useAbility(sim: Sim, b: Bit, id: AbilityId) {
       if (caught) { sim.hurt(caught, damage, b); if (caught.r < 40) caught.pull = { by: b, left: 0.28 }; }
       break;
     }
-    case 'repair': b.repair = ABILITIES.repair.seconds; sim.ring(b.x, b.y, 52, '#7ef0b0'); break;
-    case 'blades': b.blades = ABILITIES.blades.seconds; b.cloak = 0; b.cuts.clear(); sim.ring(b.x, b.y, ABILITIES.blades.reach, '#ffffff'); break;
+    case 'repair': b.repair = ABILITIES.repair.seconds; sim.halo(b, 52, '#7ef0b0'); break;
+    case 'blades': b.blades = ABILITIES.blades.seconds; b.cloak = 0; b.cuts.clear(); sim.halo(b, ABILITIES.blades.reach, '#ffffff'); break;
     case 'meteors': {
       const { reach, count, radius, spread } = ABILITIES.meteors, x = b.x + ca * reach, y = b.y + sa * reach, friends = sim.bits.filter((o) => sim.sameTeam(o, b));
       // The first one falls where it aims, and the others around it.
@@ -48,7 +48,7 @@ export function useAbility(sim: Sim, b: Bit, id: AbilityId) {
     case 'helper': {
       const { hp, seconds } = ABILITIES.helper;
       for (const m of sim.bugs) if (m.owner === b) m.gone = true;
-      const [x, y] = beside(sim, b); sim.bugs.push(Object.assign(newBug(sim, 'leak', x, y), { owner: b, hp, left: seconds, a: b.a })); sim.ring(x, y, 44, '#7ef0b0');
+      const [x, y] = beside(sim, b); sim.bugs.push(Object.assign(newBug(sim, 'leak', x, y), { owner: b, hp, left: seconds, a: b.a })); sim.ring(x, y, 44, '#7ef0b0', false, b);
     }
   }
 }
@@ -102,9 +102,9 @@ function preyOf(sim: Sim, b: Bit): Bit | Bug | null {
 }
 export function updateHelper(sim: Sim, m: Bug, dt: number) {
   const b = m.owner!, spec = ABILITIES.helper;
-  if ((m.left -= dt) <= 0 || b.gone) { m.gone = true; if (!isHidden(b)) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); return; }
+  if ((m.left -= dt) <= 0 || b.gone) { m.gone = true; if (!isHidden(b)) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }, b); return; }
   m.recover -= dt; if ((m.wait -= dt) <= 0) { m.wait = 0.2; m.prey = preyOf(sim, b); }
-  if (Math.hypot(b.x - m.x, b.y - m.y) > HELPER_LOST) { [m.x, m.y] = beside(sim, b); m.vx = m.vy = 0; if (!isHidden(b)) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); }
+  if (Math.hypot(b.x - m.x, b.y - m.y) > HELPER_LOST) { [m.x, m.y] = beside(sim, b); m.vx = m.vy = 0; if (!isHidden(b)) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }, b); }
   if (m.pull && (m.pull.left -= dt) > 0 && Math.hypot(m.pull.by.x - m.x, m.pull.by.y - m.y) > 60) { sim.reel(m, dt); return; }
   m.pull = null;
   const t = m.prey && !m.prey.gone && !isHidden(b) && !(m.prey.kind === 'bit' && sim.sameTeam(m.prey, b)) ? m.prey : null, to = t ?? b, dir = Math.atan2(to.y - m.y, to.x - m.x), d = Math.hypot(to.x - m.x, to.y - m.y), touching = d < m.r + to.r + 10;

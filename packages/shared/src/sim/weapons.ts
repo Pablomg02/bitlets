@@ -51,7 +51,7 @@ function swing(sim: Sim, b: Bit, damage: number, range: number) {
 }
 
 /** Others hear it, but not from somebody they cannot see: the sound says where it is. Its own browser does not wait to be told. */
-export function heard(sim: Sim, b: Bit | Bug) { if (b.kind === 'bug' || !isHidden(b)) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); }
+export function heard(sim: Sim, b: Bit | Bug) { if (b.kind === 'bug' || !isHidden(b)) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }, b.kind === 'bit' ? b : null); }
 export function reload(sim: Sim, b: Bit) { if (free(b) && !b.upload && startReload(b)) heard(sim, b); }
 export function change(_sim: Sim, b: Bit) { if (free(b)) swap(b); }
 

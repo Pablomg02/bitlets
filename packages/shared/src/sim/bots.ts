@@ -5,7 +5,7 @@ import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
-import { isHidden } from './patches.ts';
+import { inSmoke } from './patches.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
@@ -120,6 +120,8 @@ function losing(sim: Sim, b: Bit, brain: Brain, t: Foe): boolean {
 const slotOf = (b: Bit, id: AbilityId): 0 | 1 | null => (b.abilities[0] === id && b.cooldowns[0] <= 0 ? 0 : b.abilities[1] === id && b.cooldowns[1] <= 0 ? 1 : null);
 const ready = (b: Bit, ...ids: AbilityId[]) => ids.some((id) => slotOf(b, id) !== null);
 
+/** Whether smoke would hide it: not right after giving itself away, nor with blades, nor twice in the same place. */
+const smokes = (sim: Sim, b: Bit) => b.exposed <= 0 && b.blades <= 0 && !inSmoke(sim, b);
 function patchUp(sim: Sim, b: Bit, brain: Brain) {
   const { craft } = brain.skill, t = brain.target, use = (p: PatchId, at?: { x: number; y: number }) => { const i = b.patches.indexOf(p), now = i >= 0 && sim.rng.chance(craft); if (now) sim.usePatch(b, i, at); return now; };
   if (b.hp <= MAX_HP - PATCHES.patch.heal + (b.patches.length === MAX_PATCHES ? 10 : 0)) use('patch');
@@ -129,11 +131,11 @@ function patchUp(sim: Sim, b: Bit, brain: Brain) {
   if (!t) return;
   const d = gap(b, t), { reach, radius } = PATCHES.frost;
   // To get away from whoever is close, or to catch up with whoever keeps away from its blade. It aims where the other one will be.
-  if (t.frost <= 0 && d < reach + radius * 0.5 && (t.kind === 'bug' ? t.r > 30 && brain.fleeing : t.shield <= 0 && (brain.fleeing ? d < 260 : inHands(b).kind === 'melee' ? d > 130 : d < 200 && WEAPONS[t.weapon.id].kind === 'melee')) && sim.world.sees(b, t)) {
+  if (t.frost <= 0 && !(b.fogged && brain.fleeing) && d < reach + radius * 0.5 && (t.kind === 'bug' ? t.r > 30 && brain.fleeing : t.shield <= 0 && (brain.fleeing ? d < 260 : inHands(b).kind === 'melee' ? d > 130 : d < 200 && WEAPONS[t.weapon.id].kind === 'melee')) && sim.world.sees(b, t)) {
     const lead = FROST_SECONDS * brain.skill.lead; if (use('frost', { x: t.x + brain.seenX * lead, y: t.y + brain.seenY * lead })) return;
   }
   if (t.kind === 'bug') return;
-  if (brain.fleeing && !isHidden(b) && d > 90 && b.calm < 3) use('smoke');
+  if (brain.fleeing && b.cloak <= 0 && smokes(sim, b) && d > 90 && b.calm < 3) use('smoke');
   if (b.encrypt <= 0 && b.calm < 1.5) use('encrypt');
   if (b.overclock <= 0 && (brain.fleeing || (d > 120 && d < 500))) use('overclock');
   if (Math.min(...b.cooldowns) > 3) use('reboot');
@@ -198,7 +200,7 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
   if (brain.skill.judgement < 0.5) return true;
   const left = b.upload!.total - b.upload!.done, near = sim.bitsNear(b.x, b.y, 380).some((o) => o !== b && !hidden(o) && !sim.sameTeam(o, b) && sim.world.sees(b, o));
   if (!near || b.fogged) return true;
-  const smoke = b.patches.indexOf('smoke'); if (smoke >= 0 && left < PATCHES.smoke.seconds + 1 && sim.rng.chance(brain.skill.craft)) { sim.usePatch(b, smoke); return true; }
+  const smoke = b.patches.indexOf('smoke'); if (smoke >= 0 && smokes(sim, b) && left < PATCHES.smoke.seconds + 1 && sim.rng.chance(brain.skill.craft)) { sim.usePatch(b, smoke); return true; }
   if (left < ABILITIES.shield.seconds) { const i = slotOf(b, 'shield'); if (i !== null) sim.ability(b, i); return true; }
   if (left < 3) return true;
   b.upload = null; return false;
@@ -264,7 +266,8 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     const flight = w.speed ? (d / w.speed) * skill.lead : 0, aim = Math.atan2(t.y + brain.seenY * flight - b.y, t.x + brain.seenX * flight - b.x) + brain.slip;
     if (!trick) {
       const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d < w.range * 0.95;
-      const keep = b.cloak > 0 ? melee && within : b.shield <= 0 || !brain.fleeing;
+      // Whoever runs into smoke does not give itself away.
+      const keep = b.cloak > 0 ? melee && within : !brain.fleeing || (b.shield <= 0 && !b.fogged);
       b.firing = keep && within && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
     }
     if (brain.fleeing) { dir = brain.exit; speed = 1; }
@@ -307,7 +310,7 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   // Everybody understands a red circle on the ground.
   for (const m of sim.meteors) if (m.wait <= 0 && !m.off && m.by !== b && !m.friends.includes(b) && METEOR_SECONDS - m.left > react * 0.6 && gap(m, b) < m.r + 14) return facing(m, b);
   if (!brain.alert) return null;
-  for (const f of sim.frosts) if (f.by !== b && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
+  for (const f of sim.frosts) if (f.by !== b && !f.friends.includes(b) && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
   if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.bugs) {
     if (m.gone || m.windup <= 0 || sim.friendly(m, b) || Math.abs(m.x - b.x) > 200) continue;
     const slam = m.type === 'firewall', reach = slam ? SLAM_RADIUS + 25 : m.r + b.r + BITE_REACH + 8;

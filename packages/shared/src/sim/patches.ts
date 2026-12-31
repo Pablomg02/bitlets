@@ -4,7 +4,7 @@ import type { Rng } from '../math.ts';
 import { FROST_SECONDS } from '../protocol.ts';
 import { alarm } from './bots.ts';
 import type { Sim } from './sim.ts';
-import type { Bit, Bug } from './types.ts';
+import type { Bit, Frost } from './types.ts';
 import { classFor } from './weapons.ts';
 
 type Point = { x: number; y: number };
@@ -27,7 +27,7 @@ export function usePatch(sim: Sim, b: Bit, i: number, at?: Point) {
   if (p === 'reboot') b.cooldowns = [0, 0];
   if (p === 'frost') { throwFrost(sim, b, at); return; }
   if (p === 'smoke') { sim.smokes.push({ id: sim.id(), x: b.x, y: b.y, left: PATCHES.smoke.seconds }); sim.emit(b.x, b.y, { k: 'puff', x: b.x, y: b.y }); return; }
-  sim.ring(b.x, b.y, 40, COLOR[p]);
+  sim.halo(b, 40, COLOR[p]);
 }
 
 /* ---------- The frost grenade ---------- */
@@ -36,14 +36,14 @@ function throwFrost(sim: Sim, b: Bit, at?: Point) {
   // Like a bullet, it does not go through walls.
   const len = sim.world.cast(b.x, b.y, a, d), x = b.x + Math.cos(a) * len, y = b.y + Math.sin(a) * len;
   // Everybody sees where it comes from.
-  giveAway(b); sim.frosts.push({ x, y, left: FROST_SECONDS, by: b });
+  giveAway(b); sim.frosts.push({ x, y, left: FROST_SECONDS, by: b, friends: sim.bits.filter((o) => sim.sameTeam(o, b)) });
   sim.emit(x, y, { k: 'frost', x: b.x, y: b.y, x2: x, y2: y, r: radius, o: b.id });
 }
 /** It slows down everybody around, bugs included, except the team of whoever threw it. A shield stops it, as it stops everything else. */
-function freeze(sim: Sim, { x, y, by }: { x: number; y: number; by: Bit }) {
+function freeze(sim: Sim, { x, y, by, friends }: Frost) {
   const { radius, seconds } = PATCHES.frost;
-  for (const o of sim.bitsNear(x, y, radius)) if (o !== by && !sim.sameTeam(o, by) && o.shield <= 0) { o.frost = seconds; alarm(sim, o, by); }
-  for (const m of sim.bugsNear(x, y, radius)) if (!sim.friendly(m, by)) m.frost = seconds;
+  for (const o of sim.bitsNear(x, y, radius)) if (o !== by && !friends.includes(o) && !sim.sameTeam(o, by) && o.shield <= 0) { o.frost = seconds; alarm(sim, o, by); }
+  for (const m of sim.bugsNear(x, y, radius)) if (!sim.friendly(m, by) && !friends.includes(m.owner!)) m.frost = seconds;
 }
 
 /* ---------- Smoke ---------- */
@@ -62,7 +62,7 @@ export function stepPatches(sim: Sim, dt: number) {
 }
 
 /* ---------- From bugs ---------- */
-/** What a bug drops, if anything. The first one that somebody deletes in a match always has a Patch, so that everybody finds out that they exist. */
+/** What a bug drops, if anything. The first one that somebody deletes each time they start always has a Patch, so that everybody finds out that they exist. */
 export function patchOf(rng: Rng, spec: { patch: number }, by: Bit | null): PatchId | null {
   if (by && !(Object.keys(BUGS) as BugId[]).some((k) => by.life.bugs[k])) return 'patch';
   return rng.chance(spec.patch) ? rng.pick(PATCH_IDS) : null;
