@@ -99,13 +99,13 @@ export class Hud {
   }
   /** Says what each one is for when it is new, and that this is the moment to use one the first time that it is. */
   private consumables(me: Self, dt: number) {
-    const x = t(), touch = matchMedia('(pointer: coarse)').matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
+    const x = t(), touch = () => matchMedia('(pointer: coarse)').matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
     const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
-    if (fresh >= 0) { const p = patches[fresh]!; this.say(fill(touch ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
+    if (fresh >= 0) { const p = patches[fresh]!; this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
     if (used) { this.nudge = null; if (!this.knows) { this.knows = true; this.act.learnt(); } }
     if (!this.knows && hurt && me.hp <= 60) {
       const p = HELPS.find((q) => patches.includes(q));
-      if (p) { this.nudge = patches.indexOf(p); this.nudgeFor = 6; this.knows = true; this.act.learnt(); this.say(fill(touch ? x.tryPatchTouch : x.tryPatch, { name: x.patch[p], key: this.nudge + 1 }), 6); }
+      if (p) { this.nudge = patches.indexOf(p); this.nudgeFor = 6; this.knows = true; this.act.learnt(); this.say(fill(touch() ? x.tryPatchTouch : x.tryPatch, { name: x.patch[p], key: this.nudge + 1 }), 6); }
     }
     if ((this.nudgeFor -= dt) <= 0) this.nudge = null;
     if (this.throwing !== null) { if (patches[this.throwing] !== 'frost') this.throwing = null; else this.say(x.throwWhere, 0.2); }

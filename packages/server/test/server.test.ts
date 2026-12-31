@@ -194,6 +194,13 @@ test('after skipping snapshots on a slow connection, the next one is right', asy
   const o = s.bits.find((b) => b[0] === other.id)!; assert.equal(o[1], Math.round(other.x)); assert.equal(o[8], 77); assert.equal(s.me!.x, Math.round(bit.x * 100) / 100); c.ws.close();
 });
 
+test('consumables are thrown where the message says, as far as they go, and anything else is ignored', async () => {
+  const c = new Client(), w = await c.join(), { bit, sim } = { ...calm(w), sim: playerOf(w).room.sim }, lands = async (message: object) => { bit.patches = ['frost']; sim.frosts = []; c.send({ t: 'patch', i: 0, ...message } as never); for (let i = 0; i < 50 && bit.patches.length; i++) await new Promise((ok) => setTimeout(ok, 10)); const e = await c.wait('s', (m) => m.fx.some((f) => f.k === 'frost')); c.log.length = 0; const f = e.fx.find((q) => q.k === 'frost')!; return f.k === 'frost' ? [f.x2 - f.x, f.y2 - f.y] : []; };
+  assert.deepEqual((await lands({ x: bit.x + 40, y: bit.y })).map((v) => Math.round(v / 10)), [4, 0]);
+  for (const bad of [{ x: 1e308, y: -1e308 }, { x: 'a', y: null }, {}]) { const at = await lands(bad); assert.ok(at.every(Number.isFinite) && Math.hypot(at[0]!, at[1]!) <= 330, JSON.stringify(at)); }
+  c.ws.close();
+});
+
 test('no message can bring the server down', async () => {
   const c = new Client(); await c.join(); c.ws.send('{"t":"ping","n":{"toString":1,"valueOf":1}}');
   const a = await signUp(), d = new Client(a.cookie); await new Promise((ok) => d.ws.once('open', ok));

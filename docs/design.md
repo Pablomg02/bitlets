@@ -214,6 +214,45 @@ None may be a must. With 8 of the 40 bots carrying each one on both keys, over 6
 In this test they were used at random moments, except repair, which was saved for when nobody was hitting them. People will get more out of the ones that need timing, so
 watch meteors and blades with real players.
 
+### Consumables
+
+What works once: up to three, in any mix, on the keys 1, 2 and 3 or with their buttons. The red machine sells them, and what you carry drops if you are deleted.
+Patch is one of them. The code calls all of them patches.
+
+| Consumable | Price | What it does |
+|---|---|---|
+| Patch | 25 | Heals 50 at once |
+| Overclock | 30 | 40% faster for 10 s |
+| Encryption | 45 | 40% less damage for 12 s |
+| Reboot | 35 | Recharges both abilities |
+| Bullet box | 30 | Fills the reserve of the weapon in the hands or, if it uses no bullets, of the other one |
+| Frost grenade | 50 | Thrown up to 8 m away. Whoever is within 2.8 m when it lands goes at half speed for 3 s |
+| Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
+
+**People find them.** The first bug that somebody deletes in each life always drops a Patch. After that, a leak drops something 4 times out of 100, a daemon 10, a
+trojan 15 and a sniffer 20. The Firewall and The Goose always do.
+
+**The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows bugs and vehicles too, and does nothing
+to the team of whoever threw it.
+
+**Smoke** hides like the cloak, and from everybody outside the team: people, bots and bugs, also from those who are inside too.
+
+- Shooting or throwing something from inside gives you away for a second. So a sniper rifle always shows its line before it shoots from there.
+- What somebody hidden drives cannot be seen either, nor their helper.
+- Nobody hides behind spinning katanas.
+- Everybody can see the cloud, so it says that somebody may be there.
+
+Before, only 19 out of 100 lives of a bot used one, and those of the easy ones never did. Simulated over 30 rooms of 15 minutes, before and after:
+
+| | Before | After |
+|---|---|---|
+| Lives that use at least one | 19% | 72% |
+| The same, of those that last over a minute | 29% | 85% |
+| Times deleted per 10 min | 4.2 | 4.4 |
+| Times deleted per 10 min: easy, normal and hard | 4.5, 4.6 and 2.4 | 4.9, 4.8 and 2.6 |
+
+@@EACH@@
+
 ## Challenges
 
 | Challenge | What it gives | How long |
