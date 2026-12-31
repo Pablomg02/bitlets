@@ -78,7 +78,8 @@ export function stepMeteors(sim: Sim, dt: number) {
     if ((m.left -= dt) > 0) return true;
     for (const o of [...sim.bitsNear(m.x, m.y, m.r + 20), ...sim.bugsNear(m.x, m.y, m.r + 60)]) {
       const dx = o.x - m.x, dy = o.y - m.y, d = Math.hypot(dx, dy) || 1; if (d > m.r + (o.r > 40 ? o.r : 0) || (o.kind === 'bug' ? sim.friendly(o, m.by) || m.friends.includes(o.owner!) : o === m.by || m.friends.includes(o) || sim.sameTeam(o, m.by))) continue;
-      const before = o.hp; sim.hurt(o, ABILITIES.meteors.damage, m.by); if (o.r < 40 && o.hp < before) { o.kx += (dx / d) * 260; o.ky += (dy / d) * 260; }
+      // Armour may take it all, and it still pushes. A shield does not let it.
+      const left = () => o.hp + (o.kind === 'bit' ? o.armor?.points ?? 0 : 0), before = left(); sim.hurt(o, ABILITIES.meteors.damage, m.by); if (o.r < 40 && left() < before) { o.kx += (dx / d) * 260; o.ky += (dy / d) * 260; }
     }
     return false;
   });

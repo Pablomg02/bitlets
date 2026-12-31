@@ -48,6 +48,16 @@ test('stepping on a better piece changes it, and leaves the old one there', () =
   sim.hurt(foe, 999, me); run(1.5, () => { me.x = foe.x; me.y = foe.y; }); assert.deepEqual(me.armor, { id: 'medium', points: 25 }); assert.deepEqual(pieces(sim).map((l) => [l.armor, l.points]), [['light', 10]]); assert.ok(notices.includes('took_armor'));
 });
 
+test('what is left behind lasts as long as anything that has just fallen, but nothing is left of an empty one', () => {
+  const { sim, put, run } = island(), me = put(0), swap = (points: number) => { sim.loot = []; me.armor = { id: 'light', points }; sim.leave(me.x, me.y, fullArmor('medium')); sim.loot[0]!.age = 39; run(0.3); assert.equal(me.armor.id, 'medium'); };
+  swap(25); run(5); assert.deepEqual(pieces(sim).map((l) => l.armor), ['light']); swap(0); assert.equal(pieces(sim).length, 0);
+});
+
+test('a meteor pushes whoever it hits, also when armour takes it all, but nobody behind a shield', () => {
+  const pushed = (armor: boolean, shield: number) => { const { sim, put, run } = island(), by = put(-900), b = put(20); if (armor) b.armor = fullArmor('medium'); b.shield = shield; sim.meteors.push({ ...SPOT, wait: 0, left: 0.01, r: 62, by, friends: [], off: false }); run(0.2); return b.x - SPOT.x - 20; };
+  assert.ok(pushed(false, 0) > 10); assert.ok(pushed(true, 0) > 10); assert.equal(pushed(true, 5), 0);
+});
+
 test('machines sell the light and the medium one, and charge the one that is worn', () => {
   const { sim, put, notices } = island(), me = put(0); atMachine(sim, me); me.tokens = 1000;
   assert.equal(sim.buy(me, 'charge'), false); assert.equal(notices.at(-1), 'armor_none'); assert.equal(isSold('heavy'), false); assert.equal(sim.buy(me, 'heavy'), false);

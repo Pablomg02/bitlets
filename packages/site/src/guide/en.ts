@@ -40,9 +40,9 @@ ${p.keys()}
 ${p.tour('hud-en', 'Game screen during a match', [
   { x: 15.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted.' },
   { x: 83.5, y: 16, title: 'Map and ranking', text: `The red dot is you, the green ones are the allies nearby and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below are the bits carrying the most tokens right now.` },
-  { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. The bar above is its health, and the crown goes to whoever is in the lead.' },
-  { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
-  { x: 28.5, y: 91, title: 'Weapon and health', text: `You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
+  { x: 46, y: 33.5, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
+  { x: 18.5, y: 32, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The icon next to the name marks a bot.' },
+  { x: 28.5, y: 91, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
   { x: 42, y: 88, title: 'Bullets', text: 'The ones in the magazine and the ones you have left. They turn red when they are about to run out.' },
   { x: 50.5, y: 88, title: 'The other weapon', text: 'The one on your back. X changes between them.' },
   { x: 60, y: 88, title: 'Abilities', text: 'The two you chose. They go dark while they recharge.' },
@@ -112,19 +112,19 @@ ${p.figure('daemon', 'Three dog-like daemons run across a field at dusk')}
 <h2>Trojan</h2>
 ${p.figure('trojan', 'A green leak and two Trojans next to it: a closed one with the barrel sticking out, and an open one with a wooden horse inside')}
 <p>From afar it looks like a leak, but it has wheels and a weapon sticks out of its back. If you come close, it opens and shoots. It takes nearly a second to draw and rests between shots: those are your moments.</p>
-<p>It carries a ${p.t.weapon.shotgun.toLowerCase()} or a ${p.t.weapon.rifle.toLowerCase()}, and drops the very one it has, with whatever is left in the magazine.</p>
+<p>It carries a ${p.t.weapon.shotgun.toLowerCase()} or a ${p.t.weapon.rifle.toLowerCase()}, and drops the very one it has, with whatever is left in the magazine. It also drops light or medium armour.</p>
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line at a bit that runs away')}
 <p>All nose. It smells you from far away, keeps its distance and aims at you with a ${p.t.weapon.sniper.toLowerCase()}. The red line gives it away, as it does anyone who carries that weapon. It shoots, steps aside and aims again: keep moving, put something in between or go and get it, because up close it defends itself badly.</p>
-<p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
+<p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. They leave medium armour behind too. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
-<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has.</p>
+<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too, which nobody sells.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry the rifle, the raygun or the sniper rifle.</p>
-<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
+<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
     tokens: {
@@ -269,7 +269,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Armour</h2>
 ${p.armor({ light: `From the machines, for ${p.tokens(p.ARMOR.light.price)}. Daemons and Trojans drop it now and then.`, medium: `From the machines, for ${p.tokens(p.ARMOR.medium.price)}. Trojans and Sniffers drop it.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.tokens(p.CHARGE.price)}. You keep wearing it even with nothing left.</p>
-<p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there. You lose it when you upload.</p>
+<p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. You lose it when you upload.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
 <h2>Fighting better</h2>
 <ul class="plain">

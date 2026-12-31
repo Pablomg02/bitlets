@@ -97,7 +97,7 @@ export class Hud {
   }
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
-    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[match.prediction?.gun.weapon.id ?? me.weapon], me.armor ? fill(x.wearing, { points: me.armor.points }) : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[match.prediction?.gun.weapon.id ?? me.weapon], me.armor ? fill(x.wearing, { points: me.armor.points }) : '', me.vest ? x.wearsVest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
     // A point is as wide as one of health, so the piece itself is longer the better it is.
     this.armour.hidden = !me.armor; if (me.armor) { const { points } = ARMOR[me.armor.id]; this.armour.style.width = `${points}%`; this.plates.style.width = `${(me.armor.points / points) * 100}%`; }
     this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;

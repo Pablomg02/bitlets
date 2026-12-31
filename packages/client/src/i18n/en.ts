@@ -64,7 +64,7 @@ export const en = {
   idle: 'While you were away, existing cost you {n} tokens. The first {safe} are always safe.',
 
   cancelUpload: 'Cancel (T)', upload: 'Upload (T)', menuKey: 'Menu (Esc)', leaveTitle: 'Leave the match?', leaveText: 'You lose what you carry: {n} tokens. To keep them, upload first.', leaveDo: 'Leave', stay: 'Stay',
-  dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', wearing: 'armour {points}', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
+  dismount: 'Get off', pactWith: 'Pact with {name}', acceptPact: 'Join {name}', closeShop: 'Close', battery: '{vehicle}, battery', wearing: 'armour {points}', wearsVest: 'bomb vest', pacts: 'pact ×{n}', emptySlot: 'Empty slot', usePatch: 'Use {name}', passenger: '{vehicle}, passenger',
   moveKeys: 'Move', aimKeys: 'Aim and shoot', abilityKeys: 'Abilities', useKey: 'Take, ride, buy, pact', reloadKey: 'Reload', swapKey: 'Change weapon', reloading: 'Reloading', otherWeapon: 'Change to {weapon}', patchKeys: 'Use patches', uploadKey: 'Upload what you carry', mapKey: 'See the map', mouse: 'Mouse',
 
   deletedBy: '{name} deleted you', deletedByBug: { leak: 'A leak deleted you', daemon: 'A daemon deleted you', firewall: 'The Firewall deleted you', goose: 'The Goose deleted you', trojan: 'A Trojan deleted you', sniffer: 'A Sniffer deleted you' }, deletedPlain: 'You were deleted', deletedByVest: 'Your vest blew up', lostVest: 'You turned on your boss. The blast destroyed everything you carried.',

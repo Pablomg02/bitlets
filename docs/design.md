@@ -183,7 +183,7 @@ Points that are spent before health. Everybody can see what somebody wears and h
 
 - **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
 - **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
-- **It is put on by walking over it,** if it is better than what one wears: a better piece, or the same one with more left. No points are lost when changing, and the old piece stays there for somebody else.
+- **It is put on by walking over it,** if it is better than what one wears: a better piece, or the same one with more left. No points are lost when changing, and the old piece stays there for somebody else, unless it is empty.
 - **It comes on top** of the weapon or the ability taken from whoever is deleted.
 - It is lost when uploading. Keeping it between matches will come together with bullets and consumables.
 - The bomb vest of the pacts is something else: it goes over the armour, does not wear out and nobody can take it.

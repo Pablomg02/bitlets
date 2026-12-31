@@ -40,9 +40,9 @@ ${p.keys()}
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 15.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran.' },
   { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo salen los bits que más tokens llevan ahora mismo.` },
-  { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
-  { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
-  { x: 28.5, y: 91, title: 'Vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
+  { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. Encima ves su vida y, si llevas armadura, otra barra azul. La corona la lleva quien va primero.' },
+  { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida, su armadura en azul y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
+  { x: 28.5, y: 91, title: 'Vida y armadura', text: `La barra azul es la armadura y se gasta antes. Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
   { x: 42, y: 88, title: 'Balas', text: 'Las del cargador y las que te quedan. Se ponen en rojo cuando van a acabarse.' },
   { x: 50.5, y: 88, title: 'La otra arma', text: 'La que llevas a la espalda. Cambias de una a otra con la X.' },
   { x: 60, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
@@ -112,19 +112,19 @@ ${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al a
 <h2>Troyano</h2>
 ${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, con el cañón asomando, y otro abierto, con un caballo de madera dentro')}
 <p>De lejos parece una fuga, pero tiene ruedas y le asoma un arma por detrás. Si te acercas, se abre y dispara. Tarda casi un segundo en sacarla y para a descansar entre tiros: aprovecha esos momentos.</p>
-<p>Lleva una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador.</p>
+<p>Lleva una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador. También suelta una armadura ligera o media.</p>
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
 <p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
-<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
+<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas el fusil, el rayo o el francotirador.</p>
-<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
@@ -269,7 +269,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>La armadura</h2>
 ${p.armor({ light: `En las máquinas, por ${p.tokens(p.ARMOR.light.price)}. A veces la sueltan los daemons y los troyanos.`, medium: `En las máquinas, por ${p.tokens(p.ARMOR.medium.price)}. La sueltan los troyanos y los sniffers.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.tokens(p.CHARGE.price)}. Aunque se quede a cero la sigues llevando puesta.</p>
-<p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí. Al subir a la nube se pierde.</p>
+<p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Al subir a la nube se pierde.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>
 <h2>Pelear mejor</h2>
 <ul class="plain">

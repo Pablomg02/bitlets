@@ -65,7 +65,7 @@ export const es: Texts = {
   idle: 'Mientras no estabas, existir te ha costado {n} tokens. Los primeros {safe} están siempre a salvo.',
 
   cancelUpload: 'Cancelar (T)', upload: 'Subir a la nube (T)', menuKey: 'Menú (Esc)', leaveTitle: '¿Salir de la partida?', leaveText: 'Pierdes lo que llevas encima: {n} tokens. Para conservarlos, súbelos antes a la nube.', leaveDo: 'Salir', stay: 'Seguir jugando',
-  dismount: 'Bajarte', pactWith: 'Pactar con {name}', acceptPact: 'Unirte a {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', wearing: 'armadura {points}', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
+  dismount: 'Bajarte', pactWith: 'Pactar con {name}', acceptPact: 'Unirte a {name}', closeShop: 'Cerrar', battery: '{vehicle}, batería', wearing: 'armadura {points}', wearsVest: 'chaleco bomba', pacts: 'pacto ×{n}', emptySlot: 'Hueco vacío', usePatch: 'Usar {name}', passenger: '{vehicle}, de pasajero',
   moveKeys: 'Moverte', aimKeys: 'Apuntar y disparar', abilityKeys: 'Habilidades', useKey: 'Coger, montar, comprar, pactar', reloadKey: 'Recargar', swapKey: 'Cambiar de arma', reloading: 'Recargando', otherWeapon: 'Cambiar a {weapon}', patchKeys: 'Usar parches', uploadKey: 'Subir a la nube lo que llevas', mapKey: 'Ver el mapa', mouse: 'Ratón',
 
   deletedBy: 'Te ha borrado {name}', deletedByBug: { leak: 'Te ha borrado una fuga', daemon: 'Te ha borrado un daemon', firewall: 'Te ha borrado El Cortafuegos', goose: 'Te ha borrado El Ganso', trojan: 'Te ha borrado un troyano', sniffer: 'Te ha borrado un sniffer' }, deletedPlain: 'Te han borrado', deletedByVest: 'Tu chaleco ha explotado', lostVest: 'Has traicionado a tu jefe. La explosión ha destruido todo lo que llevabas.',
