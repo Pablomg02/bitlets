@@ -1,17 +1,17 @@
-import { MAX_PATCHES, PATCH_IDS, PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
-import { challengeText, duration, fill, number, rewardName, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
-import type { Pending, Profile, Stored, StoredAbility } from '../net/api.ts';
+import { AMMO_IDS, ARMOR, MAX_PATCHES, MAX_STORED_PATCHES, PATCH_IDS, armorSale, type AmmoId, type PatchId, type Supplies, PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { challengeText, duration, fill, itemName, number, rewardName, t, timedCount, timedText, unlockName, weaponName } from '../i18n/index.ts';
+import type { Pending, Profile, Stored, StoredAbility, StoredArmor } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import type { Shown } from '../demo.ts';
 import { rarityTag, type Card } from './card.ts';
 import { bottle, h, tabs } from './dom.ts';
-import { abilityIcon, lock } from './icons.ts';
+import { abilityIcon, ammoIcon, armorIcon, lock } from './icons.ts';
 import { picture, prize, reward } from './reward.ts';
 import { bar, meter, type Player } from './wardrobe.ts';
 
 const DAY = 86_400_000;
 export const isProtected = (s: { until: number } | null) => !!s && s.until > Date.now();
-export interface InventoryActions { redraw(): void; weapon(w: WeaponId, skin?: WeaponSkin): void; /** Chooses a stored weapon for the next match. */ take(id: number | null): void; takeAbility(id: number | null): void; sell(id: number): void; ability(a: AbilityId): void; signUp(): void }
+export interface InventoryActions { redraw(): void; weapon(w: WeaponId, skin?: WeaponSkin): void; /** Chooses a stored weapon for the next match. */ take(id: number | null): void; takeAbility(id: number | null): void; takeArmor(id: number | null): void; /** One more or one less. */ takePatch(id: PatchId, n: 1 | -1): void; takeBullets(id: AmmoId): void; sell(id: number): void; ability(a: AbilityId): void; signUp(): void }
 type Tab = 'ready' | 'collection' | 'challenges';
 
 /** What you have and can use, everything you have ever held, and what is left to win. */
@@ -25,10 +25,10 @@ export class Inventory {
   /** Goes back to what can be used now. */
   home() { this.tab = 'ready'; }
 
-  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null): HTMLElement[] {
+  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies): HTMLElement[] {
     const x = t(), y = x.inventory;
     return [h('h2', null, x.tabInventory), tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.card.hide(); this.act.redraw(); }),
-      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen, found) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me, profile))];
+      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen, found, armor, supplies) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me, profile))];
   }
 
   private gun(id: WeaponId, skin: WeaponSkin, known: boolean, className = 'gun') { return picture(className, (c) => this.studio.gun(c, id, skin, known)); }
@@ -36,12 +36,12 @@ export class Inventory {
 
   /* ---------- What you can use now ---------- */
   /** The places of one kind of thing: what fills them, how to sell it and the empty ones. */
-  private places<T extends { id: number }>(o: { title: string; help: string; guest: string; list: T[] | null; chosen: T | null; take(id: number | null): void; name(s: T): string; worth(s: T): number; draw(s: T): (Node | null)[]; card(s: T): Shown }): HTMLElement {
+  private places<T extends { id: number }>(o: { title: string; help: string; guest: string; list: T[] | null; chosen: T | null; take(id: number | null): void; name(s: T): string; worth(s: T): number; draw(s: T): (Node | null)[]; card?(s: T): Shown }): HTMLElement {
     const y = t().inventory, { list } = o;
     if (!list) return h('section', { class: 'shelf' }, h('h3', null, o.title), h('p', { class: 'note' }, o.guest));
     const filled = list.map((s) => {
       const on = o.chosen?.id === s.id, sure = this.selling === s.id, name = o.name(s), price = fill(y.sell, { n: number(o.worth(s)) });
-      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: () => { this.reset(); o.take(on ? null : s.id); } }, ...o.draw(s)), o.card(s)),
+      return h('div', { class: 'place' }, ((b) => (o.card ? this.card.on(b, o.card(s)) : b))(h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: () => { this.reset(); o.take(on ? null : s.id); } }, ...o.draw(s))),
         h('button', { type: 'button', class: sure ? 'sell sure' : 'sell', 'aria-label': `${sure ? `${y.sellSure} ` : ''}${price}: ${name}`, disabled: this.going === s.id, onclick: (e) => {
           if (!sure) { this.selling = s.id; this.asked = performance.now(); this.act.redraw(); return; }
           // The second click of a double click is not an answer.
@@ -53,7 +53,7 @@ export class Inventory {
       h('div', { class: 'things' }, filled, Array.from({ length: Math.max(0, MAX_STORED - list.length) }, () => h('div', { class: 'thing vacant', 'aria-hidden': true }, y.emptyPlace))));
   }
 
-  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null): HTMLElement[] {
+  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies): HTMLElement[] {
     const x = t(), y = x.inventory, left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
     const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
     const basic = BASE_WEAPONS.flatMap((w) => {
@@ -74,8 +74,26 @@ export class Inventory {
         title: y.found, help: y.foundHelp, guest: y.foundGuest, list: profile?.storedAbilities.filter((s) => !isProtected(s)) ?? null, chosen: found, take: (id) => this.act.takeAbility(id), name: (s) => x.ability[s.ability], worth: (s) => abilitySale(s.ability), card: (s) => ({ ability: s.ability }),
         draw: (s) => [abilityIcon(s.ability), h('b', null, x.ability[s.ability]), rarityTag(ABILITIES[s.ability].rarity)],
       }),
-      this.section(y.patches, fill(y.patchesHelp, { n: MAX_PATCHES }), ...PATCH_IDS.map((p) => this.card.on(h('button', { type: 'button', class: 'thing flask' }, bottle(p), h('b', null, x.patch[p])), { patch: p }))),
+      ...this.supplies(profile, supplies),
+      ...(profile ? [this.places<StoredArmor>({
+        title: y.armor, help: y.armorHelp, guest: '', list: profile.storedArmor, chosen: armor, take: (id) => this.act.takeArmor(id), name: (s) => itemName(s.armor), worth: (s) => armorSale(s.armor, s.points),
+        draw: (s) => [armorIcon(s.armor), h('b', null, itemName(s.armor)), h('small', null, fill(y.points, { n: s.points, total: ARMOR[s.armor].points })), rarityTag(ARMOR[s.armor].rarity)],
+      })] : []),
     ];
+  }
+  /** What there is some of, and how much goes to the next match. */
+  private supplies(profile: Profile | null, going: Supplies): HTMLElement[] {
+    const x = t(), y = x.inventory, shelf = (title: string, count: string, help: string, things: HTMLElement[]) => h('section', { class: 'shelf extras' }, h('div', { class: 'title' }, h('h3', null, title), count ? h('small', null, count) : null), h('p', { class: 'note' }, help), h('div', { class: 'things' }, things));
+    const says = (n: number, total: number) => h('small', null, n ? fill(y.taking, { n: number(n), total: number(total) }) : fill(y.have, { n: number(total) }));
+    const patches = PATCH_IDS.map((p) => {
+      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, pick = total ? { 'aria-pressed': n > 0, onclick: () => { this.reset(); this.act.takePatch(p, 1); } } : {};
+      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: total || !profile ? 'thing flask' : 'thing flask none', ...pick }, bottle(p), h('b', null, x.patch[p]), profile ? says(n, total) : null), { patch: p }),
+        n ? h('button', { type: 'button', class: 'sell', 'aria-label': `${y.takeOut}: ${x.patch[p]}`, onclick: () => { this.reset(); this.act.takePatch(p, -1); } }, y.takeOut) : null);
+    });
+    if (!profile) return [shelf(y.patches, '', fill(y.patchesGuest, { n: MAX_PATCHES }), patches)];
+    const stock = profile.supplies, all = PATCH_IDS.reduce((n, p) => n + stock.patches[p], 0);
+    return [shelf(y.patches, fill(y.storedCount, { n: all, total: MAX_STORED_PATCHES }), fill(y.patchesHelp, { n: MAX_PATCHES }), patches),
+      shelf(x.bullets, '', y.ammoHelp, AMMO_IDS.map((k) => h('button', { type: 'button', class: stock.ammo[k] ? 'thing' : 'thing none', disabled: !stock.ammo[k], 'aria-pressed': going.ammo[k] > 0, onclick: () => { this.reset(); this.act.takeBullets(k); } }, ammoIcon(k), h('b', null, fill(x.forKind, { kind: x.ammo[k] })), says(going.ammo[k], stock.ammo[k]))))];
   }
 
   /* ---------- Everything you have ever held ---------- */

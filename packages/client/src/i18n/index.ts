@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, AMMO_IDS, ARMOR, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Eyes, type Hat, type ItemId, type PatchId, type Shape, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -61,6 +61,12 @@ export const metres = (units: number) => fill(t().card.metres, { n: decimal(unit
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0, heal: a.heal ?? 0, count: a.count ?? 0 }); }
 export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], weaponFacts(id));
+
+/** How many of each thing there are, in words. */
+export const suppliesNames = ({ patches, ammo }: Supplies) => [
+  ...PATCH_IDS.map((p) => { const n = patches.filter((q) => q === p).length; return n > 1 ? `${t().patch[p]} ×${n}` : n ? t().patch[p] : ''; }),
+  ...AMMO_IDS.map((k) => (ammo[k] ? fill(t().bulletsFor, { n: number(ammo[k]), kind: t().ammo[k] }) : '')),
+].filter(Boolean);
 
 /** With its skin, when it has a special one. */
 export const weaponName = (id: WeaponId, skin: WeaponSkin) => `${t().weapon[id]}${skin === 'stock' ? '' : `, ${t().skin[skin]}`}`;
