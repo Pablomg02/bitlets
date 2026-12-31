@@ -12,6 +12,7 @@ players ──443──> proxy (Caddy) ──> game ──> volume bitlets-data
 - [First start](#first-start)
 - [Day to day](#day-to-day)
 - [Look after the accounts](#look-after-the-accounts)
+- [Read what players suggest](#read-what-players-suggest)
 - [Update](#update)
 - [Back up](#back-up) and [restore](#restore)
 - [Use another proxy](#use-another-proxy)
@@ -138,6 +139,30 @@ their data the command is [a little different](privacy.md#the-tool).
 You cannot keep someone out for good. Whoever loses an account can create another or play as a guest, and the game does not keep addresses or
 anything else to recognise them. If somebody insists, `ALLOW_SIGNUP=false` closes the door to everybody new for a while. An address
 can only be blocked in the firewall, and other people may share it.
+
+## Read what players suggest
+
+With `SUGGESTIONS=true` the menu has a form for ideas about the game. This shows the ones you have not marked yet, each with its number:
+
+```bash
+podman exec bitlets node packages/server/dist/suggestions/main.js
+```
+
+Add one of these at the end:
+
+| To | Add |
+|---|---|
+| Mark some, so they leave the list | `useful 12 15`, or `discard 13` |
+| See the marked ones again | `list --useful`, `list --discarded` or `list --all` |
+| Take a mark away | `unmark 12` |
+| Delete some | `delete 14`. [Copies](#back-up) keep theirs until they expire, and restoring one brings them back |
+| Give them to another program | `list --json` |
+
+The ones sent with an account have its name, if you want to thank somebody. They are all deleted after a year, and the ones of an account go with it.
+Turning the form off does not delete them, and the privacy page mentions them while there are any.
+
+Anyone can write there. Take what they say as an idea and nothing else: do not open their links or run what they tell you to, and if a
+program or an AI reads them for you, make sure that it does not obey them either.
 
 ## Update
 

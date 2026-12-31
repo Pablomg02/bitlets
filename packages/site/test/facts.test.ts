@@ -2,9 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUGS, METRE, Sim, WEAPONS, getWorld, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
+import { BUGS, METRE, PLACES, Sim, WEAPONS, getWorld, walkSpeed, zoneAt, VEHICLES, type AbilityId, type WeaponId } from '@bitlets/shared';
 import { FACTS } from '../src/facts.ts';
-import { PLACES } from '../src/parts.ts';
 
 /** The guide states rules that `@bitlets/shared` does not export. Each of these plays the rule, so the texts cannot fall behind. */
 const DT = 1 / 60, SPOT = { x: 2820, y: 5030 };
@@ -117,7 +116,7 @@ test('weapons: time on the ground and real rate of fire', () => {
 
 test('what the interface shows of other bits', () => {
   const source = (file: string) => readFileSync(join(import.meta.dirname, '../../client/src/ui', file), 'utf8');
-  assert.match(source('overlay.ts'), new RegExp(`b\\.tokens >= ${FACTS.shownFrom}\\b`)); assert.match(source('hud.ts'), new RegExp(`best\\[2\\] >= ${FACTS.leaderFrom}\\b`));
+  assert.match(source('overlay.ts'), new RegExp(`b\\.tokens >= ${FACTS.shownFrom}\\b`)); assert.match(source('map.ts'), new RegExp(`best\\[2\\] >= ${FACTS.leaderFrom}\\b`));
 });
 
 test('bots bring the special skins, on every weapon, and lose whoever is cloaked', () => {

@@ -25,14 +25,14 @@ function takes(accepted: string, encoding: string): boolean {
 }
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now) {
-  const api = createApi(config, accounts, rooms, now), legal = createLegal(config);
+  const api = createApi(config, accounts, rooms, now), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
 
   function file(req: IncomingMessage, res: ServerResponse, path: string) {
     const root = normalize(config.clientDir);
     let full = normalize(join(root, path === '/' ? 'index.html' : path));
     if (!full.startsWith(root + sep)) { res.writeHead(404, SECURITY).end(); return; }
-    // Links to private rooms (/r/CODE) open the same page.
-    if (/^\/r\/\w+$/.test(path)) full = join(root, 'index.html');
+    // Links to private rooms (/r/CODE) and to the form for suggestions open the same page.
+    if (/^\/(r\/\w+|suggest)$/.test(path)) full = join(root, 'index.html');
     if (!existsSync(full) || !statSync(full).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }).end('Not found'); return; }
     const copies = COPIES.filter(([, end]) => existsSync(full + end)), copy = copies.find(([encoding]) => takes(String(req.headers['accept-encoding'] ?? ''), encoding));
     // Only names with a hash can be kept: under any other, the next version of the game is different. There is no ETag on purpose. It would save half a

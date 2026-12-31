@@ -1,12 +1,12 @@
 import { ABILITIES, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type PatchId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
-import { PALETTE } from '../render/palette.ts';
 import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
+import { BigMap, drawMap } from './map.ts';
 
-const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W), INK = PALETTE.ink;
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
+const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void; map(): void }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -23,14 +23,19 @@ export class Hud {
   throwing: number | null = null;
   private act: HudActions;
   private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
-  private map = h('canvas', { width: MAP_W, height: MAP_H, class: 'minimap' }); private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.map, this.ranking);
+  private map = h('canvas', { width: MAP_W, height: MAP_H });
+  /** It neither shoots nor takes the keyboard, or the space bar would press it again. A double click counts as one. */
+  private mapButton = h('button', { type: 'button', class: 'minimap', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: (e) => { if (e.detail < 2) this.act.map(); } }, this.map);
+  private bigMap = new BigMap(() => this.act.map());
+  private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.mapButton, this.ranking);
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('span', null); private health = h('b', null); private charge = h('b', null); private battery = h('div', { class: 'meter battery', hidden: true }, this.charge);
   private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: 'slot', type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
   private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null);
   private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
-  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onclick: () => this.act.patch(i) }));
+  /** Like the map, they do not take the keyboard: the space bar would use the next one. */
+  private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: 'slot small', type: 'button', onmousedown: (e) => e.preventDefault(), onclick: () => this.act.patch(i) }));
   private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
   private store = plate({ class: 'shop', hidden: true });
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
@@ -43,12 +48,13 @@ export class Hud {
     this.act = act;
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
-      h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store);
+      h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store, this.bigMap.root);
   }
 
-  start() { this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = this.throwing = null; this.close(); this.keys.clear(); }
+  start() { this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = this.throwing = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
-  close() { this.shop = null; this.store.hidden = true; this.side.hidden = false; this.keys.delete(this.store); }
+  /** Closes the shop and the map. */
+  close() { this.shop = null; this.store.hidden = true; this.bigMap.hide(); this.side.hidden = false; this.keys.delete(this.store); }
 
   say(text: string, seconds = 2.8) { this.toast.textContent = text; this.toastFor = seconds; }
   notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
@@ -76,11 +82,13 @@ export class Hud {
     }
   }
 
+  get busy() { return this.shop !== null || this.bigMap.open; }
+  toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(); }
   /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
   toggleShop(match: Match): boolean {
     if (this.shop !== null) { this.close(); return true; }
     const use = match.me?.use; if (use?.k !== 'machine') return false;
-    this.shop = use.machine; return true;
+    this.close(); this.shop = use.machine; return true;
   }
   get stock(): readonly ItemId[] { return this.shop === null ? [] : MACHINES[getWorld().machines[this.shop]!.kind]; }
 
@@ -91,7 +99,7 @@ export class Hud {
     if (this.shop !== null) { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
     this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
     this.when(this.ranking, JSON.stringify([match.top, match.rank, me.tokens]), () => this.ranking.replaceChildren(...this.rows(match, me)));
-    this.minimap(match, map);
+    drawMap(this.map, match, map); this.bigMap.draw(match, map);
   }
 
   private score(me: Self, dt: number) {
@@ -158,14 +166,5 @@ export class Hud {
         return h('button', { class: 'item', type: 'button', disabled: price === null || me.tokens < price, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, price === null ? t().notice.bullets_none : itemInfo(id, bullets))), ...(price === null ? [] : [tokens(price)]));
       }));
     });
-  }
-
-  private minimap(match: Match, map: HTMLCanvasElement | null) {
-    const c = this.map.getContext('2d')!, k = MAP_W / WORLD_W; c.fillStyle = '#83c9e8'; c.fillRect(0, 0, MAP_W, MAP_H); if (map) c.drawImage(map, 0, 0, MAP_W, MAP_H);
-    const dot = (x: number, y: number, r: number, color: string) => { c.beginPath(); c.arc(x * k, y * k, r + 2, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fillStyle = color; c.fill(); };
-    for (const m of getWorld().machines) { c.fillStyle = INK; c.fillRect(m.x * k - 5, m.y * k - 6, 10, 12); c.fillStyle = m.kind === 'patches' ? '#ff8f7a' : '#7fa8f0'; c.fillRect(m.x * k - 3, m.y * k - 4, 6, 8); }
-    for (const b of match.scene.bits) if (b.ally) dot(b.x, b.y, 4, '#7ef0b0');
-    const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, '#ffcf4a');
-    const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, '#ff4b3e');
   }
 }

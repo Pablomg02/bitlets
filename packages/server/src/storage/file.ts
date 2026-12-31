@@ -5,6 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 /**
  * Opens one of the databases of the server, or creates it. Only whoever runs the server can read it: it says who plays here. A folder that was there already keeps its
  * permissions, because it may have other things in it, but the files are closed again every time: one restored by hand often comes back readable by everyone.
+ *
+ * Once it is open, nothing else in the same process may open these files by hand, not even to read them: closing one drops all the locks the process has on it, and
+ * then another program, such as src/admin, takes -wal away from under the server.
  */
 export function openFile(dir: string, name: string): DatabaseSync {
   mkdirSync(dir, { recursive: true, mode: 0o700 }); const file = join(dir, name);

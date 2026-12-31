@@ -8,6 +8,7 @@ import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwo
 import { MAX_PREVIOUS, PreviousRecovery } from './previous-recovery.ts';
 import { SecondStep, isBlank, type Paused } from './second-step.ts';
 import { Sessions, type Browser, type Entry, type Session, type SessionInfo } from './sessions.ts';
+import { Suggestions } from './suggestions.ts';
 import { Tickets } from './tickets.ts';
 import type { Vault } from './vault.ts';
 
@@ -74,14 +75,14 @@ export class Accounts {
   private now: () => number;
   private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords;
   /** What guests uploaded, until they create an account. */
-  readonly claims: Claims;
+  readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on idle compute. */
   onIdle: (tokens: number) => void = () => {};
   /** Its owner has deleted it. What the host deletes from another program does not come through here: see `refresh` in rooms.ts. */
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -303,7 +304,7 @@ export class Accounts {
     const counts = [
       closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
       some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
-      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'),
+      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most),
     ];
     return { closed, more: counts.includes(most) };
   }
@@ -320,6 +321,7 @@ export class Accounts {
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
       collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until FROM stored WHERE account = ?'),
+      suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
 
