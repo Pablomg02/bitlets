@@ -170,5 +170,12 @@ canvas.gun { display: block; width: 100%; height: 88px; }
 .saving { display: grid; gap: 4px; min-height: 0; margin-top: 4px; padding: 8px 11px 9px; text-align: left; line-height: 1.25; }
 @media (max-width: 1100px) { .editor { gap: 14px; } .mirror { z-index: 2; top: -24px; margin: -24px -18px 0; padding: 24px 18px 10px; background: linear-gradient(var(--cream) 92%, transparent); } .editor .portrait { aspect-ratio: auto; height: min(24dvh, 210px); } }
 @media (max-width: 480px) { .window { grid-template-columns: minmax(0, 1fr); } .mirror:has(.trying) { grid-template-columns: 124px minmax(0, 1fr); align-items: start; } .mirror:has(.trying) .portrait { height: 150px; } .mirror .trying { font-size: 14px; gap: 5px; } .mirror .main { min-height: 44px; font-size: 17px; } }
+/* With little room, what to do about it goes right under the name, and what does not change goes with the list. */
+.parts .how { display: none; }
+@media (max-width: 480px), (max-height: 480px) {
+  .mirror .how { display: none; } .parts .how { display: block; } .trying .title { order: -2; } .trying :is(.main, .main + .note, .progress) { order: -1; } .menu nav:has(:nth-child(6)) { gap: 2px; } .menu nav:has(:nth-child(6)) :is(button, a) { min-height: 36px; }
+}
+@media (max-width: 360px) { .mirror:has(.trying) { grid-template-columns: 92px minmax(0, 1fr); gap: 10px; } .mirror:has(.trying) .portrait { height: 116px; } .trying .title small { display: none; } .menu nav:has(:nth-child(6)) :is(button, a) { font-size: 15px; padding: 3px 4px; } }
 /* On its side there is room for both. */
-@media (max-height: 480px) and (min-width: 600px) { .editor { grid-template-columns: 250px minmax(0, 1fr); } .mirror { top: 0; margin: 0; padding: 0; background: none; } .editor .portrait { height: 84px; } .trying .title small { display: none; } .tabs:has(:nth-child(6)) button { min-height: 34px; } .mirror .trying { font-size: 14px; gap: 4px; } .mirror .main { min-height: 42px; font-size: 17px; } }
+@media (max-height: 480px) and (min-width: 500px) { .editor { grid-template-columns: minmax(190px, 0.5fr) minmax(0, 1fr); } .mirror { top: 0; margin: 0; padding: 0; gap: 8px; background: none; } .mirror:has(.trying) { grid-template-columns: minmax(0, 1fr); } .editor .portrait { height: 84px; } .trying .title small { display: none; } .tabs:has(:nth-child(6)) button { min-height: 34px; } .mirror .trying { font-size: 14px; gap: 4px; } .mirror .main { min-height: 42px; font-size: 17px; } }
+@media (max-height: 360px) and (min-width: 500px) { .editor .portrait { height: 60px; } .mirror .main { min-height: 38px; padding: 4px 6px; font-size: 15px; } .menu nav:has(:nth-child(6)) :is(button, a) { font-size: 15px; padding: 3px 5px; } }

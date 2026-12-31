@@ -24,6 +24,8 @@ type Slot = 'chosen' | 'chosenAbility' | 'chosenArmor';
 export type Offer = { on: boolean; pick(on: boolean): string } & ({ weapon: WeaponId; skin: WeaponSkin } | { ability: AbilityId } | { armor: Worn })
 
 const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, a[href]')];
+/** What a button is, for when everything is painted again: there may be more of them before it, or fewer. */
+const nameOf = (e: HTMLElement) => { const group = e.closest('[role="group"]'); return e.dataset.item ?? (group ? `${group.getAttribute('aria-label')} ${stops(group as HTMLElement).indexOf(e)}` : null); };
 
 /** The main menu: what you need to start on the left, everything else in a sheet on the right. */
 export class Menu {
@@ -68,7 +70,7 @@ export class Menu {
   show(error = '') { this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.returning = false; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; }
+  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.returning = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul. */
@@ -110,7 +112,7 @@ export class Menu {
     if (supplies) { for (const q of supplies.patches) p.supplies.patches[q]++; for (const k of AMMO_IDS) p.supplies.ammo[k] += supplies.ammo[k]; }
   }
   /** What has come within reach with the last matches, until they look at it in the shop. */
-  private fresh = new Set<Good>();
+  private fresh = new Set<Good>(); /** Where the focus was, if it could not go back there yet. */ private held: string | null = null;
   private async buy(g: Good) {
     const before = this.session.profile, r = await api.buy(g, GOODS[g]); this.wardrobe.sold(r.ok); this.error = '';
     if (this.session.profile !== before) { void this.load(); return; }
@@ -192,7 +194,7 @@ export class Menu {
   setEntry(n: number) { this.settings.entry = n; saveSettings(this.settings); }
 
   /** What had been unlocked stays with the account. */
-  signedOut() { this.session.profile = null; this.settings.look = wearable(this.settings.look); }
+  signedOut() { this.session.profile = null; this.fresh.clear(); this.settings.look = wearable(this.settings.look); }
   private get owned(): ReadonlySet<string> { const p = this.session.profile; return new Set(p ? [...p.collection, ...p.bought] : []); }
   /** The basic weapon to start with when nothing is taken from the inventory: the pistol if the chosen one is no longer available. */
   get basic(): { weapon: WeaponId; skin: WeaponSkin } { const { weapon, skin } = this.settings, w: WeaponId = canStartWith(weapon, this.owned) ? weapon : BASE_WEAPONS[0]; return { weapon: w, skin: w === weapon && hasSkin(w, skin, this.owned) ? skin : 'stock' }; }
@@ -212,9 +214,12 @@ export class Menu {
 
   render() {
     // Everything is painted again, so whoever uses the keyboard has to find themselves where they were.
-    const at = document.activeElement, place = [this.start, this.nav, this.panel].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1;
+    const at = document.activeElement, place = [this.start, this.nav, this.panel].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, name = i >= 0 ? nameOf(at as HTMLElement) : at === document.body ? this.held : null;
     this.paint(); this.card.follow();
-    if (place && i >= 0 && !at?.isConnected) stops(place)[i]?.focus({ preventScroll: true });
+    // While something is being bought its button cannot have the focus: it gets it back afterwards.
+    this.held = null; if (at?.isConnected && at !== document.body) return;
+    if (name) { const same = stops(place ?? this.panel).find((e) => nameOf(e) === name); if (same) { same.focus({ preventScroll: true }); return; } if (name === 'act') { this.held = name; return; } }
+    if (place && i >= 0) stops(place)[i]?.focus({ preventScroll: true });
   }
   private paint() {
     this.renderStart(); const x = t(), guide = guideIn(this.session.info, language());

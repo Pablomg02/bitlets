@@ -15,7 +15,7 @@ export type Expression = 'calm' | 'angry' | 'scared';
 export const BODY: Record<Shape, { face: Point; lean: number; top: number; vest: [number, number] }> = {
   ball: { face: [0.84, 0.4, 0.42], lean: 0.34, top: 0.95, vest: [1, 1] }, cube: { face: [0.88, 0.2, 0.1], lean: 0.5, top: 0.86, vest: [1, 1] }, toast: { face: [0.68, 0.4, 0.1], lean: 0.68, top: 0.92, vest: [0.84, 0.66] }, ghost: { face: [0.86, 0.42, 0.3], lean: 0.4, top: 1.02, vest: [1, 1] },
   star: { face: [0.66, 0.14, 0.1], lean: 0.72, top: 0.98, vest: [0.9, 0.6] }, mushroom: { face: [1, 0.42, 0.55], lean: 0.3, top: 1.04, vest: [0.66, 0.66] }, pill: { face: [0.84, 0.2, 0.2], lean: 0.5, top: 0.76, vest: [1.12, 0.86] }, onigiri: { face: [0.7, -0.08, 0.1], lean: 0.7, top: 0.86, vest: [1.02, 0.62] },
-  cloud: { face: [0.88, 0.1, 0.16], lean: 0.44, top: 0.94, vest: [1.12, 0.9] }, floppy: { face: [0.36, -0.12, 0], lean: 0.72, top: 0.94, vest: [0.98, 0.5] }, monitor: { face: [0.58, 0.16, 0], lean: 0.62, top: 0.92, vest: [1.02, 0.86] }, chip: { face: [0.34, 0, 0], lean: 0.72, top: 1.0, vest: [0.94, 0.5] }, pointer: { face: [0.46, -0.04, 0], lean: 0.72, top: 0.62, vest: [0.76, 0.56] },
+  cloud: { face: [0.88, 0.1, 0.16], lean: 0.44, top: 0.94, vest: [1.12, 0.9] }, floppy: { face: [0.56, -0.12, 0], lean: 0.72, top: 0.94, vest: [0.98, 0.64] }, monitor: { face: [0.58, 0.16, 0], lean: 0.62, top: 0.92, vest: [1.02, 0.86] }, chip: { face: [0.6, 0, 0], lean: 0.72, top: 1.0, vest: [0.94, 0.66] }, pointer: { face: [0.58, -0.04, 0], lean: 0.72, top: 0.62, vest: [0.76, 0.62] },
 };
 
 export const bodyModel = (s: Shape, finish?: ExtraId<'finish'>) => model(`body:${s}:${finish ?? ''}`, (m) => {

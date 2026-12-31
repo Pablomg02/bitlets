@@ -64,7 +64,7 @@ export class Wardrobe {
   }
   private pieces(p: Player, kind: Exclude<Kind, 'color'>) {
     const x = t(), extra = kind in EXTRAS, worn = p.look[kind as Extra];
-    const none = h('button', { type: 'button', class: 'piece', 'aria-pressed': !worn && !(this.trying && kindOf(this.trying) === kind), onclick: () => { this.reset(); const { [kind as Extra]: _, ...rest } = p.look; this.act.wear(rest); } }, this.none(p, kind as Extra), h('span', null, kind === 'finish' || kind === 'tag' ? x.shop.plain : x.shop.nothing));
+    const none = h('button', { type: 'button', class: 'piece', 'data-item': `none:${kind}`, 'aria-pressed': !worn && !(this.trying && kindOf(this.trying) === kind), onclick: () => { this.reset(); const { [kind as Extra]: _, ...rest } = p.look; this.act.wear(rest); } }, this.none(p, kind as Extra), h('span', null, kind === 'finish' || kind === 'tag' ? x.shop.plain : x.shop.nothing));
     return h('div', { class: 'pieces', role: 'group', 'aria-label': x[kind] }, extra ? none : null, (PARTS[kind] as readonly string[]).map((v) => this.piece(p, `${kind}:${v}` as Part)));
   }
   private none(p: Player, kind: Extra) { const { [kind]: _, ...look } = p.look; return this.picture(`none:${kind}${kind === 'tag' ? p.name : ''}`, look, (c) => { if (kind === 'paint') this.studio.gun(c, 'raygun', 'stock', true); else if (kind === 'tag') this.sign(c, p.name, undefined); else if (kind === 'finish') this.studio.still(c, { ...look, hat: 'none' }, 'pistol'); else this.studio.still(c, look, 'pistol'); }); }
@@ -72,7 +72,7 @@ export class Wardrobe {
   /** One thing, with what it takes to have it if it is not theirs yet. */
   private piece(p: Player, id: Part) {
     const x = t(), open = isOpen(id, p.owned), name = partName(id), [kind, value] = id.split(':') as [Kind, string], on = this.trying ? this.trying === id : String(p.look[kind]) === value, good = isGood(id) && !open ? id : null, reach = !!good && !p.guest && GOODS[good] <= p.tokens;
-    return h('button', { type: 'button', class: `piece${open ? '' : good ? ` ware${reach ? ' reach' : ''}` : ' closed'}`, 'aria-pressed': on, 'aria-label': open ? name : good ? `${name}, ${number(GOODS[good])} tokens` : `${name}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: () => this.pick(p, id) }, this.thumb(p, id), h('span', null, name), good ? tokens(GOODS[good]) : open ? null : lock());
+    return h('button', { type: 'button', 'data-item': id, class: `piece${open ? '' : good ? ` ware${reach ? ' reach' : ''}` : ' closed'}`, 'aria-pressed': on, 'aria-label': open ? name : good ? `${name}, ${number(GOODS[good])} tokens` : `${name}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: () => this.pick(p, id) }, this.thumb(p, id), h('span', null, name), good ? tokens(GOODS[good]) : open ? null : lock());
   }
 
   /* ---------- The shop ---------- */
@@ -81,17 +81,17 @@ export class Wardrobe {
     const x = t(), y = x.shop, { now, next } = within(p.guest ? 0 : p.tokens, p.owned), left = GOOD_IDS.filter((g) => !p.owned.has(g)), close = now ?? next, wish = p.wish && left.includes(p.wish) ? p.wish : null, far = wish ?? left.filter((g) => g !== close).at(-1) ?? null;
     if (!this.trying) this.trying = wish ?? close;
     const steps = STEPS.map((top, i) => ({ title: y.steps[i]!, goods: GOOD_IDS.filter((g) => GOODS[g] < top && GOODS[g] >= (STEPS[i - 1] ?? 0)) }));
-    return this.page(p, x.tabShop, h('p', { class: 'note' }, y.help), ...(p.guest ? [h('div', { class: 'pitch' }, h('p', null, y.guest), h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, x.signUp))] : []),
+    return this.page(p, x.tabShop, h('p', { class: 'note' }, y.help), ...(this.trying && kindOf(this.trying) === 'paint' ? [h('p', { class: 'note how' }, y.paintHelp)] : []), ...(p.guest ? [h('div', { class: 'pitch' }, h('p', null, y.guest), h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, x.signUp))] : []),
       left.length ? h('div', { class: 'window' }, close ? this.dream(p, y.close, close) : null, far && far !== close ? this.dream(p, wish ? y.wish : y.far, far) : null) : h('p', { class: 'said' }, y.none),
       ...steps.map(({ title, goods }) => h('section', { class: 'shelf' }, h('h3', null, title), h('div', { class: 'pieces' }, goods.map((g) => this.ware(p, g))))));
   }
   private show(g: Good) { this.reset(); this.trying = g; this.act.redraw(); }
   private dream(p: Player, title: string, g: Good) {
-    return h('button', { type: 'button', class: 'dream', onclick: () => this.show(g) }, this.thumb(p, g, 'window '), h('span', null, h('small', null, title), h('b', null, partName(g)), GOODS[g] <= p.tokens && !p.guest ? h('small', { class: 'won' }, t().shop.reach) : savings(g, p.guest ? 0 : p.tokens)));
+    return h('button', { type: 'button', 'data-item': `window ${g}`, class: 'dream', onclick: () => this.show(g) }, this.thumb(p, g, 'window '), h('span', null, h('small', null, title), h('b', null, partName(g)), GOODS[g] <= p.tokens && !p.guest ? h('small', { class: 'won' }, t().shop.reach) : savings(g, p.guest ? 0 : p.tokens)));
   }
   private ware(p: Player, g: Good) {
     const x = t(), mine = p.owned.has(g), name = partName(g), reach = !mine && !p.guest && GOODS[g] <= p.tokens;
-    return h('button', { type: 'button', class: `piece ware${mine ? ' mine' : reach ? ' reach' : ''}`, 'aria-pressed': this.trying === g, 'aria-label': `${name}, ${mine ? x.shop.yours : `${number(GOODS[g])} tokens`}`, onclick: () => this.show(g) },
+    return h('button', { type: 'button', 'data-item': g, class: `piece ware${mine ? ' mine' : reach ? ' reach' : ''}`, 'aria-pressed': this.trying === g, 'aria-label': `${name}, ${mine ? x.shop.yours : `${number(GOODS[g])} tokens`}`, onclick: () => this.show(g) },
       this.thumb(p, g), h('span', null, name), mine ? h('small', { class: 'won' }, x.shop.yours) : tokens(GOODS[g]), p.fresh.has(g) && !mine ? h('em', null, x.shop.reach) : null);
   }
 
@@ -101,16 +101,16 @@ export class Wardrobe {
     if (isUnlock(id)) return h('div', { class: 'trying', role: 'status' }, h('b', null, x.trying), h('p', null, challengeText(id)), p.guest ? h('p', { class: 'note' }, x.inventory.guest) : meter(id, p.stats));
     if (!isGood(id)) return null;
     const y = x.shop, kind = kindOf(id), price = GOODS[id], mine = p.owned.has(id), on = mine && String(p.look[kind]) === id.slice(kind.length + 1), what = x[kind];
-    return h('div', { class: 'trying' }, h('div', { class: 'title' }, h('h3', null, partName(id)), h('small', null, what)), h('p', null, wareText(id)), kind === 'paint' ? h('p', { class: 'note' }, y.paintHelp) : null, ...(mine ? this.owned(p, id, on) : p.guest ? [tokens(price)] : price <= p.tokens ? this.sale(p, id) : this.short(p, id)));
+    return h('div', { class: 'trying' }, h('div', { class: 'title' }, h('h3', null, partName(id)), h('small', null, what)), h('p', null, wareText(id)), kind === 'paint' ? h('p', { class: 'note how' }, y.paintHelp) : null, ...(mine ? this.owned(p, id, on) : p.guest ? [tokens(price)] : price <= p.tokens ? this.sale(p, id) : this.short(p, id)));
   }
   private owned(p: Player, id: Good, on: boolean) {
     const y = t().shop, kind = kindOf(id), off = () => { const { [kind as Extra]: _, ...rest } = p.look; return kind in EXTRAS ? rest : { ...p.look, hat: 'none' as const }; };
     const said = this.said || (on ? y.worn : y.yours); this.said = '';
-    return [h('p', { class: 'said', role: 'status' }, said), on ? (kind in EXTRAS || kind === 'hat' ? h('button', { type: 'button', onclick: () => this.act.wear(off()) }, y.takeOff) : null) : h('button', { type: 'button', onclick: () => this.act.wear(withPart(p.look, id)) }, y.wear)].filter((e) => e !== null);
+    return [h('p', { class: 'said', role: 'status' }, said), on ? (kind in EXTRAS || kind === 'hat' ? h('button', { type: 'button', 'data-item': 'act', onclick: () => this.act.wear(off()) }, y.takeOff) : null) : h('button', { type: 'button', 'data-item': 'act', onclick: () => this.act.wear(withPart(p.look, id)) }, y.wear)].filter((e) => e !== null);
   }
   private sale(p: Player, id: Good) {
     const y = t().shop, price = number(GOODS[id]), sure = this.buying === id;
-    return [h('button', { type: 'button', class: `main buy${sure ? ' sure' : ''}`, disabled: this.going !== null, onclick: (e) => {
+    return [h('button', { type: 'button', 'data-item': 'act', class: `main buy${sure ? ' sure' : ''}`, disabled: this.going !== null, onclick: (e) => {
       if (GOODS[id] >= DEAR && !sure) { this.buying = id; this.asked = performance.now(); this.act.redraw(); return; }
       // The second click of a double click is not an answer.
       if (sure && (e.detail > 1 || performance.now() - this.asked < 400)) return;
@@ -119,7 +119,7 @@ export class Wardrobe {
   }
   private short(p: Player, id: Good) {
     const y = t().shop, wanted = p.wish === id;
-    return [savings(id, p.tokens), h('button', { type: 'button', 'aria-pressed': wanted, onclick: () => this.act.wish(wanted ? null : id) }, wanted ? y.wanted : y.want)];
+    return [savings(id, p.tokens), h('button', { type: 'button', 'data-item': 'act', 'aria-pressed': wanted, onclick: () => this.act.wish(wanted ? null : id) }, wanted ? y.wanted : y.want)];
   }
 
   /* ---------- Pictures ---------- */

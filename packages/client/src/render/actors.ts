@@ -131,7 +131,7 @@ export class Actors {
     p.eyes.position.set(0, spec.face[1] + 0.06, spec.face[0]); p.eyes.rotation.x = -spec.face[2]; p.eyes.scale.set(1, (t + b.id * 1.37) % 3.6 < 0.1 ? 0.12 : 1, 1);
     p.hat.visible = visible && hat !== 'none'; if (p.hat.visible) { p.hat.geometry = hatModel(hat); p.hat.position.y = spec.top; p.hat.rotation.y = turnOf(hat, t + b.id); }
     p.dome.visible = visible && hat === 'astronaut'; p.dome.scale.set(b.look.shape === 'pill' ? 1.5 : 1.34, 1.34, 1.34); p.dome.position.y = 0.08;
-    p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : 0.62); }
+    p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : hat === 'tophat' ? 1.02 : 0.62); }
     p.armor.visible = visible && !!b.armor; if (b.armor && visible) { p.armor.geometry = armorModel(b.armor.id, b.armor.points <= 0); p.armor.scale.set(spec.vest[0], 1, spec.vest[1]); }
     // Over the armour, if there is any.
     const over = b.armor ? 1.1 : 1; p.vest.visible = visible && b.vest; if (p.vest.visible) { p.vest.geometry = vestModel(); p.vest.scale.set(spec.vest[0] * over, 1, spec.vest[1] * over); }
@@ -165,8 +165,8 @@ export class Actors {
   /** On top of the beam that everybody has: it can always be seen just as well, or better. */
   private lift(b: BitView, kind: ExtraId<'lift'>, t: number) {
     const k = Math.min(1, b.upload * 6), high = 130 + Math.sin(t * 1.7) * 3;
-    if (kind === 'cloud') { const m = this.solid('prop'); m.geometry = puffModel(); m.position.set(b.x, high + (1 - k) * 60, b.y); m.rotation.set(0, Math.sin(t * 0.6) * 0.3, 0); m.scale.setScalar(k * 1.25); }
-    if (kind === 'saucer') { const m = this.solid('prop'); m.geometry = saucerModel(); m.position.set(b.x + Math.sin(t * 1.1) * 4 + (1 - k) * 260, high + 8 + (1 - k) * 160, b.y); m.rotation.set(Math.sin(t * 1.3) * 0.08, t * 2.2, Math.cos(t * 1.6) * 0.08); m.scale.setScalar(1.05); }
+    if (kind === 'cloud') { const m = this.solid('prop'); m.geometry = puffModel(); m.position.set(b.x, high + (1 - k) * 60, b.y); m.rotation.set(0, Math.sin(t * 0.6) * 0.3, 0); m.scale.setScalar(k * 0.62); }
+    if (kind === 'saucer') { const m = this.solid('prop'); m.geometry = saucerModel(); m.position.set(b.x + Math.sin(t * 1.1) * 4 + (1 - k) * 260, high + 8 + (1 - k) * 160, b.y); m.rotation.set(Math.sin(t * 1.3) * 0.08, t * 2.2, Math.cos(t * 1.6) * 0.08); m.scale.setScalar(0.5); }
     // As many as what is done, one after another.
     if (kind === 'blocks') for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU - Math.PI / 2, on = b.upload * 12 - i, up = Math.max(0, Math.min(1, on * 3)), s = on > 0 ? 11 : 5; this.put(this.shots, b.x + Math.cos(a) * 46, 4 + Math.sin(up * Math.PI) * 16 + (on > 0 ? 5 : 0), b.y + Math.sin(a) * 46, s, on > 0 ? 18 : 5, s, on > 0 ? '#ffcf4a' : '#fff6e0', 0, -a); }
   }
@@ -338,14 +338,14 @@ export class Actors {
   private wipe(e: { x: number; y: number; c?: string }, kind: ExtraId<'wipe'>, k: number, seed: number, chunk: (x: number, y: number, z: number, r: number, color: string, a?: number, b?: number) => void) {
     const c = e.c ?? '#c9c4ea', out = Math.max(0, (k - 0.8) / 0.2), prop = (g: THREE.BufferGeometry, y: number, s: number) => { const m = this.solid('prop'); m.geometry = g; m.position.set(e.x, y, e.y); m.rotation.set(0, 0, 0); m.scale.setScalar(Math.max(0.01, s)); return m; };
     if (kind === 'bin') {
-      const rise = Math.min(1, k * 7), s = 1.35 * rise * (1 - out), fall = clamp((k - 0.12) / 0.38, 0, 1), shut = clamp((k - 0.5) / 0.1, 0, 1), shake = k > 0.5 && k < 0.75 ? Math.sin(k * 90) * 0.12 : 0;
+      const rise = Math.min(1, k * 7), s = 1.05 * rise * (1 - out), fall = clamp((k - 0.12) / 0.38, 0, 1), shut = clamp((k - 0.5) / 0.1, 0, 1), shake = k > 0.5 && k < 0.75 ? Math.sin(k * 90) * 0.12 : 0;
       prop(binModel('bin'), 0, s).rotation.z = shake; const lid = prop(binModel('lid'), 31 * s, s); lid.position.x -= (1 - shut) * 13 * s; lid.rotation.z = (1 - shut) * 1.1 + shake;
       if (fall < 1) chunk(e.x, 92 * (1 - fall ** 2) + 26, e.y, 13 * (1 - fall * 0.45), c, k * 9, k * 14);
     }
     if (kind === 'error') {
       // It comes up at once, insists for a moment and falls on its back. Another one stays behind.
       const up = Math.min(1, k * 9), tip = out * 1.5, jump = k < 0.35 ? Math.sin(k * 80) * 1.6 : 0;
-      for (const [d, late] of [[-9, 0.16], [0, 0]] as const) { const s = clamp((k - late) * 9, 0, 1) * (1 - out * 0.4); if (s > 0) { const m = prop(windowModel(), 8 * up + d * -0.7, s); m.position.x += d + jump; m.position.z += d; m.rotation.x = -0.5 - tip; } }
+      for (const [d, late] of [[-9, 0.16], [0, 0]] as const) { const s = 0.72 * clamp((k - late) * 9, 0, 1) * (1 - out * 0.4); if (s > 0) { const m = prop(windowModel(), 8 * up + d * -0.7, s); m.position.x += d + jump; m.position.z += d; m.rotation.x = -0.5 - tip; } }
     }
     if (kind === 'pixels') for (let i = 0; i < 27; i++) {
       // The body in a grid that comes apart column by column.

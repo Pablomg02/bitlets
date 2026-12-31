@@ -146,15 +146,15 @@ What saved tokens are for, besides the next match: looks, for ever. The list wit
 
 | Family | What there is | What it may never do |
 |---|---|---|
-| Bodies | Cloud, floppy disk, old monitor, microchip and pointer | Be smaller or bigger than the free ones |
+| Bodies | Cloud, floppy disk, old monitor, microchip and pointer | Be smaller or bigger than the ones that are free or come with a challenge, from any side |
 | Eyes | Prompt, not responding and webcam | |
-| On the head | Traffic cone, coffee, office plant, tinfoil hat, fan, anvil, loading and enterprise edition | Be wider or taller than the hats of challenges |
+| On the head | Traffic cone, coffee, office plant, tinfoil hat, fan, anvil, loading and enterprise edition | Be wider or taller than the hats of challenges, or hide the crown more than the one of the chef does |
 | Colours | Blue screen and magenta | Be harder to see on the ground, by day or at night, than half of the free ones |
 | Patterns | Scan lines, progress bar, missing texture and corrupted | Hide the outline of the body |
 | Weapon paints | Beige box, prototype, do not touch, blueprint, RGB and gold plated | Change the shape of the weapon, or what shines in it |
 | What one leaves behind | Cookies, packet loss, mouse trail and unplugged | Last over a second, be bigger than a bullet box, or be there when whoever leaves it is hidden or rides |
-| When deleting somebody | Recycle bin, unexpected error, segmentation fault and /dev/null | Say who did it, or that somebody hidden did |
-| When uploading | The cloud, progress bar and abduction | Hide the beam. It goes on top of the one that everybody has |
+| When deleting somebody | Recycle bin, unexpected error, segmentation fault and /dev/null | Say who did it, or that somebody hidden did. Hide who is behind more than the explosion that everybody has |
+| When uploading | The cloud, progress bar and abduction | Hide the beam, or who is behind: at least 70% of what is seen through the beam alone stays in sight |
 | Names | .exe, <name/>, typo and verified | Look like part of the name, or use the colours of friends and rivals |
 
 **Weapon paints belong to the bit, not to the weapon.** Bought once, a paint goes on whatever weapon its owner holds: basic, bought, found or lent. It cannot be lost, dropped or taken, and the weapon that
