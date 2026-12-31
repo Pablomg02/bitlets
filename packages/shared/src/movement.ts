@@ -1,5 +1,5 @@
 /** Movement shared by the server and by the client's prediction of its own bit. Keep it free of anything the client cannot know. */
-import { ABILITIES, VEHICLES, PATCHES, type VehicleId, type WeaponId } from './content.ts';
+import { ABILITIES, ARMOR, VEHICLES, PATCHES, type ArmorId, type VehicleId, type WeaponId } from './content.ts';
 import { weightOf } from './gun.ts';
 import { angleTo, clamp, lerp } from './math.ts';
 import { METRE, onRoad, type World } from './world.ts';
@@ -11,7 +11,8 @@ export const DASH = { seconds: 0.17, speed: 1150 } as const;
 export interface Mover { x: number; y: number; vx: number; vy: number; kx: number; ky: number }
 export interface Drivable { kind: VehicleId; x: number; y: number; a: number; battery: number; speed: number }
 
-export const walkSpeed = (weapon: WeaponId, overclocked: boolean, back: WeaponId | null = null) => WALK * weightOf(weapon, back) * (overclocked ? PATCHES.overclock.speed : 1);
+export const walkSpeed = (weapon: WeaponId, overclocked: boolean, back: WeaponId | null = null, armor: ArmorId | null = null) =>
+  WALK * weightOf(weapon, back) * (armor ? 1 - ARMOR[armor].slower : 1) * (overclocked ? PATCHES.overclock.speed : 1);
 
 /** Moves in small sub-steps so fast bodies never cross a wall. */
 export function slide(world: World, m: { x: number; y: number }, vx: number, vy: number, r: number, dt: number) {

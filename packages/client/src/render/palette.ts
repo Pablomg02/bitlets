@@ -26,6 +26,10 @@ export const SKIN_TONES: Record<Exclude<WeaponSkin, 'stock'>, readonly [string, 
 };
 /** Bullets of each class: the box on the ground and the icon of the match. */
 export const AMMO_COLORS = { pistol: '#ffcf5a', shotgun: '#ff7f6a', rifle: '#8fc46a', energy: '#8df2ff', sniper: '#ff9ad0' } as const;
+/** Plates, and a darker tone for the straps. */
+export const ARMOR_COLORS = { light: ['#8fd6b8', '#4f9c86'], medium: ['#8fb8f5', '#5277bd'], heavy: ['#c49bf2', '#7a55b8'] } as const;
+/** What armour takes, in the numbers and in the bars. */
+export const ARMOR_BLUE = '#8fc7ff';
 /** The same as in the cards of the menu. */
 export const RARITY_COLORS = { basic: '#ded8ee', common: '#bfe6c4', rare: '#a9d3ff', ultra: '#d3b5ff', legendary: '#ffcf4a' } as const;
 export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2' } as const;

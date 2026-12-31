@@ -20,7 +20,7 @@ as many places in the matches. Without any, they are shared out as in the public
   --size <n>       bits in each one (40)
   --seed <n>       to repeat it with other numbers (1)
   --workers <n>    processors it uses (half of them)
-  --details        weapons and abilities, too`;
+  --details        weapons, armour and abilities, too`;
 
 /** tsx does not reach worker threads by itself. */
 const START = `import('tsx/esm/api').then(({ register }) => { register(); return import(${JSON.stringify(new URL('./worker.ts', import.meta.url).href)}); });`;
@@ -67,8 +67,9 @@ function rooms(all: RoomResult[], names: string[], details: boolean) {
   console.log(`\nMatches, for each bit every 10 minutes\n\n${table(['', 'Deletes', 'Is deleted', 'Ratio', 'Tokens uploaded', 'Uploads', 'Spends', 'Deleted by bugs', 'Big bugs', 'Stuck'], rows)}\n\n${(all.reduce((n, r) => n + r.load, 0) / all.length).toFixed(3)} ms per step`);
   if (!details) return;
   const add = <T extends Record<string, number>>(pick: (r: RoomResult) => Record<string, T>) => { const out: Record<string, T> = {}; for (const r of all) for (const [k, v] of Object.entries(pick(r))) { const o = (out[k] ??= Object.fromEntries(Object.keys(v).map((x) => [x, 0])) as T); for (const x in v) (o as Record<string, number>)[x]! += v[x]!; } return out; };
-  const w = add((r) => r.weapons), a = add((r) => r.abilities), total = Object.values(w).reduce((n, x) => n + x.seconds, 0);
+  const w = add((r) => r.weapons), a = add((r) => r.abilities), p = add((r) => r.armor), total = Object.values(w).reduce((n, x) => n + x.seconds, 0);
   console.log(`\n${table(['Weapon', 'Time held', 'Deletes per 10 min', 'Ratio'], Object.entries(w).map(([k, x]) => [k, percent(x.seconds / total), ((x.kills / x.seconds) * 600).toFixed(1), (x.kills / x.deaths).toFixed(2)]))}`);
+  console.log(`\n${table(['Armour', 'Time worn', 'Deletes per 10 min', 'Is deleted'], Object.entries(p).map(([k, x]) => [k, percent(x.seconds / total), ((x.kills / x.seconds) * 600).toFixed(1), ((x.deaths / x.seconds) * 600).toFixed(1)]))}`);
   console.log(`\n${table(['Ability', 'Uses', 'Ends in a deletion'], Object.entries(a).map(([k, x]) => [k, String(x.uses), percent(x.kills / x.uses)]))}`);
 }
 

@@ -23,7 +23,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Patches / Hardware | The two vending machines: consumables, and weapons, bullets and vests |
+| Patches / Hardware | The two vending machines: consumables, and weapons, bullets and armour |
 | Upload to the cloud | Leaving the match with what you carry |
 
 ## A match
@@ -48,7 +48,7 @@ If you are deleted you lose everything you carry and come back with your basic w
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
-You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities.
+You also take the victim's patches and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
 
 ### Bringing tokens in
 
@@ -171,11 +171,42 @@ Machines sell the ordinary weapons. The sniper rifle, and the special ones that 
 - They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
+### Armour
+
+Points that are spent before health. Everybody can see what somebody wears and how much is left.
+
+| Piece | Points | Rarity | Where it comes from |
+|---|---|---|---|
+| Light | 25 | Common | Machines, Trojans and, now and then, daemons |
+| Medium | 50 | Rare | Machines, Trojans and Sniffers |
+| Heavy | 75, and walks 5% slower | Ultra rare | The Firewall and The Goose. Never sold |
+
+- **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
+- **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
+- **It is put on by walking over it,** if it is better than what one wears: a better piece, or the same one with more left. No points are lost when changing, and the old piece stays there for somebody else, unless it is empty.
+- **It comes on top** of the weapon or the ability taken from whoever is deleted.
+- It is lost when uploading. Keeping it between matches will come together with bullets and consumables.
+- The bomb vest of the pacts is something else: it goes over the armour, does not wear out and nobody can take it.
+
+It replaced a vest that took away 40% of the damage until its owner was deleted. Every 10 minutes, in 8 simulated matches of 14 minutes with 40 bots:
+
+| Wearing | Share of the time | Deletes | Is deleted |
+|---|---|---|---|
+| Nothing | 51% | 3.2 | 4.2 |
+| Light | 27% | 3.7 | 4.1 |
+| Medium | 18% | 5.2 | 3.4 |
+| Heavy | 3% | 7.5 | 4.8 |
+
+- The vest was worn 11% of the time, by bits that deleted 8.9 times and were deleted 1.5. Now armour is noticed but nobody is nearly impossible to delete.
+- On average a bit is deleted 3.9 times, against 4.2 with the vest.
+- Good bots wear more of it, so part of the difference between rows is theirs. The heavy one is seen too seldom to trust its row.
+
 ### Rarity
 
 Basic, common, rare, ultra rare and legendary. It says how hard something is to come by, not how strong it is.
 
 - **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry on the island is legendary.
+- **Armour:** the better the piece, the harder it is to find.
 - **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. On the island, the legendary ones only come
   from The Firewall and The Goose, which always drop one.
 

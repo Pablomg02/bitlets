@@ -5,7 +5,7 @@ export const es: GuideTexts = {
   site: { guide: 'Guía de juego', developers: 'Desarrolladores', play: 'Jugar', suggest: 'Proponer mejoras', otherLanguage: 'English', menu: 'Capítulos', chapters: 'Capítulos de la guía', onThisPage: 'En esta página', previous: 'Anterior', next: 'Siguiente', skip: 'Saltar al texto', title: 'Guía de Bitlets', licence: 'Textos e imágenes con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.', basedOn: 'Basado en', home: 'Ir al inicio', code: 'Código', lost: ['Aquí no hay nada', 'Esta página no existe, o alguien la ha borrado.'] },
   groups: { begin: 'Empezar', survive: 'Sobrevivir', fight: 'Luchar', explore: 'Explorar' },
   words: {
-    weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
+    weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', points: 'Puntos', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', patchesHere: 'Máquina de Parches', hardwareHere: 'Máquina de Hardware', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
     bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer' },
   },
@@ -40,9 +40,9 @@ ${p.keys()}
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 15.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran.' },
   { x: 83.5, y: 16, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son los aliados que tengas cerca y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo salen los bits que más tokens llevan ahora mismo.` },
-  { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. La barra de encima es su vida, y la corona la lleva quien va primero.' },
-  { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
-  { x: 28.5, y: 91, title: 'Vida', text: `Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
+  { x: 46, y: 33.5, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. Encima ves su vida y, si llevas armadura, otra barra azul. La corona la lleva quien va primero.' },
+  { x: 22, y: 30.5, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida, su armadura en azul y los tokens que lleva, si ya tiene unos cuantos. El icono junto al nombre indica que es un bot.' },
+  { x: 28.5, y: 91, title: 'Vida y armadura', text: `La barra azul es la armadura y se gasta antes. Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
   { x: 42, y: 88, title: 'Balas', text: 'Las del cargador y las que te quedan. Se ponen en rojo cuando van a acabarse.' },
   { x: 50.5, y: 88, title: 'La otra arma', text: 'La que llevas a la espalda. Cambias de una a otra con la X.' },
   { x: 60, y: 88, title: 'Habilidades', text: 'Las dos que has elegido. Se oscurecen mientras se recargan.' },
@@ -112,19 +112,19 @@ ${p.figure('daemon', 'Tres daemons, parecidos a perros, corren por un campo al a
 <h2>Troyano</h2>
 ${p.figure('trojan', 'Una fuga verde y, a su lado, dos troyanos: uno cerrado, con el cañón asomando, y otro abierto, con un caballo de madera dentro')}
 <p>De lejos parece una fuga, pero tiene ruedas y le asoma un arma por detrás. Si te acercas, se abre y dispara. Tarda casi un segundo en sacarla y para a descansar entre tiros: aprovecha esos momentos.</p>
-<p>Lleva una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador.</p>
+<p>Lleva una ${p.t.weapon.shotgun.toLowerCase()} o un ${p.t.weapon.rifle.toLowerCase()}, y suelta justo la que lleva, con lo que le quede en el cargador. También suelta una armadura ligera o media.</p>
 <h2>Sniffer</h2>
 ${p.figure('sniffer', 'Un sniffer, parecido a un perro de hocico largo, apunta con una línea roja a un bit que huye')}
 <p>Todo nariz. Te huele desde lejos, guarda las distancias y te apunta con un ${p.t.weapon.sniper.toLowerCase()}. Su línea roja lo delata, como la de cualquiera que lleve esa arma. Dispara, se aparta y vuelve a apuntar: muévete, pon algo en medio o ve a por él, que de cerca se defiende mal.</p>
-<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
+<p>Nunca hay más de ${p.n(p.BUGS.sniffer.count)} en toda la isla, y son los que traen los francotiradores, porque ninguna máquina los vende. Al caer dejan también una armadura media. Cuando borran a uno, el siguiente tarda ${p.n(p.BUGS.sniffer.back / 60)} minutos y aparece en otro sitio.</p>
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Hay uno y se pasea por toda la isla. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas el fusil, el rayo o el francotirador.</p>
-<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 ${p.tip(`<strong>A los dos grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
     tokens: {
@@ -156,8 +156,8 @@ ${p.figure('shop-es', 'Pantalla del juego con el catálogo de la máquina de Har
 ${p.patches()}
 <p>Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos.</p>
 <h2>Hardware</h2>
-<p>La máquina azul. Vende armas, balas y chalecos.</p>
-${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', vest: `Recibes un ${p.percent(1 - p.VESTS.vest.damageTaken)} menos de daño hasta que te borren o aceptes un pacto, que lo cambia por el chaleco bomba.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.', ammo: `Dos cargadores para el arma que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
+<p>La máquina azul. Vende armas, balas y armaduras.</p>
+${p.hardware({ shotgun: 'Para pelear de cerca.', rifle: 'Mucho daño seguido, pero pesa.', raygun: 'Atraviesa a todos los que pille en línea.', light: `Aguanta ${p.ARMOR.light.points} de daño antes que tu vida.`, medium: `Lo mismo, con ${p.ARMOR.medium.points}.`, charge: `Devuelve ${p.CHARGE.points} puntos a la armadura que llevas.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.', ammo: `Dos cargadores para el arma que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
 <p>Al comprar un arma sueltas la que hubieras encontrado antes. La básica se queda contigo. Tienes todos los números en ${to('weapons', 'Armas')} y los del chaleco bomba en ${to('pacts', 'Pactos')}.</p>
 ${p.tip('<strong>Los patinetes y las motos se recargan junto a las máquinas.</strong> Llega, compra y sal sobre ruedas.')}`,
     },
@@ -259,15 +259,18 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> es un parche de ${p.tokens(p.PATCH
       title: 'Peleas y botín', lead: 'Qué ganas al borrar a otro bit, qué pierdes si te borran y cómo salir vivo.', alt: 'Dos bits se disparan entre las ruinas',
       body: (p, to) => `
 <h2>Si borras a alguien</h2>
-<p>En el suelo quedan sus parches, el ${p.percent(p.DROP_SHARE)} de sus tokens, su arma y una de sus dos habilidades. Los tokens y los parches los recoges al pasar.</p>
+<p>En el suelo quedan su armadura, sus parches, el ${p.percent(p.DROP_SHARE)} de sus tokens, su arma y una de sus dos habilidades. Los tokens, los parches y la armadura los recoges al pasar.</p>
 <p>Del arma y la habilidad <strong>solo puedes quedarte una</strong>. Al coger una con <kbd>F</kbd>, la otra desaparece. Si llevaba una pistola o un cuchillo de serie, solo queda la habilidad.</p>
 ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen a gente, y quien llega el último a una pelea suele ser quien se lleva el botín.')}
 <h2>Si te borran</h2>
-<p>Pierdes los tokens que llevabas, el arma que hubieras encontrado, las balas, los parches y el chaleco. Vuelves a la costa con tu arma básica y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
+<p>Pierdes los tokens que llevabas, el arma que hubieras encontrado, las balas, los parches y la armadura. Vuelves a la costa con tu arma básica y las dos habilidades que elegiste. Al aparecer tienes un escudo de ${p.s(p.facts.spawnShield)}, que se va en cuanto disparas.</p>
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
-<h2>Protegerte</h2>
-<p>El ${p.t.vestName.vest.toLowerCase()} quita un ${p.percent(1 - p.VESTS.vest.damageTaken)} del daño y el ${p.t.patch.encrypt.toLowerCase()} otro ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} durante ${p.PATCHES.encrypt.seconds} segundos. Se suman: con los dos recibes poco más de un tercio.</p>
+<h2>La armadura</h2>
+${p.armor({ light: `En las máquinas, por ${p.tokens(p.ARMOR.light.price)}. A veces la sueltan los daemons y los troyanos.`, medium: `En las máquinas, por ${p.tokens(p.ARMOR.medium.price)}. La sueltan los troyanos y los sniffers.`, heavy: `No se vende. La sueltan El Cortafuegos y El Ganso. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+<p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.tokens(p.CHARGE.price)}. Aunque se quede a cero la sigues llevando puesta.</p>
+<p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Al subir a la nube se pierde.</p>
+<p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>
 <h2>Pelear mejor</h2>
 <ul class="plain">
 <li><strong>Usa las paredes.</strong> Las balas y el rayo no atraviesan casas, coches ni cajas. Los árboles sí.</li>
@@ -283,7 +286,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
       body: (p, to) => `
 <h2>Hacer un pacto</h2>
 <ol class="plain">
-<li>Compra un <strong>${p.t.vestName.bomb.toLowerCase()}</strong> en una ${to('machines', 'máquina de Hardware')}.</li>
+<li>Compra un <strong>${p.t.bombVest.toLowerCase()}</strong> en una ${to('machines', 'máquina de Hardware')}.</li>
 <li>Acércate a otro bit y pulsa <kbd>F</kbd>.</li>
 <li>Si es una persona, tiene ${p.facts.offerSeconds} segundos para aceptar. Si es un bot, dice que sí salvo que vaya bastante mejor que tú.</li>
 </ol>
@@ -292,7 +295,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <ul class="plain">
 <li><strong>Los tokens que recoja uno se reparten</strong> a partes iguales entre los que estéis cerca.</li>
 <li><strong>No os podéis hacer daño,</strong> ni con las balas ni con las habilidades.</li>
-<li><strong>El aliado recibe un ${p.percent(1 - p.VESTS.bomb.damageTaken)} menos de daño</strong> gracias al chaleco bomba. Si ya llevaba uno normal, sale perdiendo: el nuevo lo sustituye.</li>
+<li><strong>El aliado recibe un ${p.percent(1 - p.BOMB_VEST.damageTaken)} menos de daño</strong> gracias al chaleco bomba, que se pone encima de la armadura.</li>
 <li><strong>Podéis ir dos en una moto,</strong> y el de atrás dispara.</li>
 </ul>
 <h2>Lo que cuesta</h2>

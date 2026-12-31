@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import {
-  ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, PLACES, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, VESTS, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId,
+  ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, SHOVE, START_MAGAZINES, magazineOf, FOUND_ABILITIES, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, IDLE, MACHINES, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
+  bombPrice, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, saleValue, skinsOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -11,7 +11,7 @@ import type { Language, Place } from './site.ts';
 
 /** Words of the tables. Names of weapons, bugs and so on come from the game itself. */
 export interface Words {
-  weapon: string; price: string; free: string; notSold: string; byWeapon: string; damage: string; rate: string; reach: string; walking: string; hits: string; health: string; drops: string; speed: string; recharge: string; seconds: string; metres: string; perSecond: string; perShot: string;
+  weapon: string; price: string; free: string; notSold: string; points: string; byWeapon: string; damage: string; rate: string; reach: string; walking: string; hits: string; health: string; drops: string; speed: string; recharge: string; seconds: string; metres: string; perSecond: string; perShot: string;
   same: string; faster: string; slower: string; carried: string; time: string; battery: string; ability: string; effect: string; keyMouse: string; most: string; patchesHere: string; hardwareHere: string; pellets: string; sold: string; zoom: string; bugNames: Record<BugId, string>;
 }
 const GAME = { en, es };
@@ -34,7 +34,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
 
   return {
     t, words, n, percent, metres, s, tokens, img, table, cards, facts: FACTS,
-    roomSize: place.roomSize, official: place.official, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, VESTS, uploadSeconds, saleValue, bombPrice, priceOf,
+    roomSize: place.roomSize, official: place.official, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, uploadSeconds, saleValue, bombPrice, priceOf,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,
@@ -60,7 +60,8 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     abilities: (more: Record<Exclude<AbilityId, FoundAbility>, { alt: string; text: string }>) => cards(ABILITY_IDS.filter(isFree).map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
     foundAbilities: (more: Record<FoundAbility, { alt: string; text: string }>) => cards(FOUND_ABILITIES.map((id) => ({ picture: id, alt: more[id].alt, title: t.ability[id], text: more[id].text, note: `${t.rarity[ABILITIES[id].rarity]}. ${words.recharge}: ${s(ABILITIES[id].cooldown)}` })), 'two'),
     patches: () => `<ul class="items">${PATCH_IDS.map((id) => `<li>${img(`patch-${id}`, '')}<div><h3>${t.patch[id]}</h3><p>${patchText(id)}</p></div>${tokens(PATCHES[id].price)}</li>`).join('')}</ul>`,
-    hardware: (text: Partial<Record<ItemId, string>>) => `<ul class="items">${MACHINES.hardware.map((id) => { const vest = id === 'vest' || id === 'bomb', price = priceOf(id); return `<li>${img(vest || id === 'ammo' ? id : `gun-${id}-stock`, '')}<div><h3>${vest ? t.vestName[id] : id === 'ammo' ? t.bullets : t.weapon[id as WeaponId]}</h3><p>${text[id] ?? ''}</p></div>${price ? tokens(price) : ''}</li>`; }).join('')}</ul>`,
+    hardware: (text: Partial<Record<ItemId, string>>) => `<ul class="items">${MACHINES.hardware.map((id) => { const price = priceOf(id), [picture, name] = id in ARMOR ? [`armor-${id}`, t.armor[id as ArmorId]] : id === 'charge' ? ['armor-charge', t.charge] : id === 'bomb' ? [id, t.bombVest] : id === 'ammo' ? [id, t.bullets] : [`gun-${id}-stock`, t.weapon[id as WeaponId]]; return `<li>${img(picture, '')}<div><h3>${name}</h3><p>${text[id] ?? ''}</p></div>${price ? tokens(price) : ''}</li>`; }).join('')}</ul>`,
+    armor: (from: Record<ArmorId, string>) => cards(ARMOR_IDS.map((id) => ({ picture: `armor-${id}`, alt: '', title: t.armor[id], text: from[id], note: `${t.rarity[ARMOR[id].rarity]}. ${words.points}: ${ARMOR[id].points}` }))),
     uploads: () => `<ul class="bars">${[0, 100, 300, 500, 1000].map((v) => `<li><span>${tokens(v)}</span><i style="width:${((uploadSeconds(v) / uploadSeconds(1000)) * 100).toFixed(1)}%"></i><span>${s(uploadSeconds(v))}</span></li>`).join('')}</ul>`,
     speeds: (you: string) => { const list: [string, number][] = [[you, walkSpeed('pistol', false)], [t.vehicle.scooter, VEHICLES.scooter.speed], [t.vehicle.moto, VEHICLES.moto.speed]]; return `<ul class="bars">${list.map(([k, v]) => `<li><span>${k}</span><i style="width:${((v / VEHICLES.moto.speed) * 100).toFixed(1)}%"></i><span>${n(v / METRE, 1)} m/s</span></li>`).join('')}</ul>`; },
     vehicles: (rows: Record<keyof typeof VEHICLES, string>) => table([t.vehicle.scooter + ' / ' + t.vehicle.moto.toLowerCase(), words.speed, words.battery, words.carried], (Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]).map((id) => [t.vehicle[id], `${n(VEHICLES[id].speed / METRE, 1)} m/s`, s(VEHICLES[id].battery), rows[id]])),

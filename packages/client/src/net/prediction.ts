@@ -48,7 +48,7 @@ export class Prediction {
     for (const i of [0, 1] as const) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);
     b.overclock -= DT;
     if (b.still) return;
-    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT); else walk(world, b, mx, my, walkSpeed(b.gun.weapon.id, b.overclock > 0, backOf(b.gun)?.id), DT);
+    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT); else walk(world, b, mx, my, walkSpeed(b.gun.weapon.id, b.overclock > 0, backOf(b.gun)?.id, this.self.armor?.id), DT);
   }
 
   correct(self: Self, ack: number, vehicle: Drivable | null, passenger: boolean) {

@@ -22,7 +22,7 @@ export class Portraits {
   bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number) {
     const a = Math.PI / 2 + Math.sin(t * 0.7) * 0.5;
     this.actors.visible = true; this.weapon.visible = false;
-    this.actors.draw({ ...emptyScene(), bits: [{ id: 1, name: '', bot: false, look, x: 0, y: 0, a, vx: 0, vy: 0, hp: 100, tokens: 0, weapon, skin: 'stock', phase: 0, recoil: 0, squash: 1 + Math.sin(t * 2.4) * 0.015, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' }] }, t);
+    this.actors.draw({ ...emptyScene(), bits: [{ id: 1, name: '', bot: false, look, x: 0, y: 0, a, vx: 0, vy: 0, hp: 100, tokens: 0, weapon, skin: 'stock', phase: 0, recoil: 0, squash: 1 + Math.sin(t * 2.4) * 0.015, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' }] }, t);
     this.camera.position.set(0, 112, 158); this.camera.lookAt(0, 27, 0); this.shoot(canvas);
   }
 
