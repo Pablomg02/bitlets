@@ -35,7 +35,8 @@ function throwFrost(sim: Sim, b: Bit, at?: Point) {
   const { reach, radius } = PATCHES.frost, a = at && (at.x !== b.x || at.y !== b.y) ? Math.atan2(at.y - b.y, at.x - b.x) : b.a, d = at ? Math.min(reach, Math.hypot(at.x - b.x, at.y - b.y)) : reach;
   // Like a bullet, it does not go through walls.
   const len = sim.world.cast(b.x, b.y, a, d), x = b.x + Math.cos(a) * len, y = b.y + Math.sin(a) * len;
-  sim.frosts.push({ x, y, left: FROST_SECONDS, by: b });
+  // Everybody sees where it comes from.
+  giveAway(b); sim.frosts.push({ x, y, left: FROST_SECONDS, by: b });
   sim.emit(x, y, { k: 'frost', x: b.x, y: b.y, x2: x, y2: y, r: radius, o: b.id });
 }
 /** It slows down everybody around, bugs included, except the team of whoever threw it. A shield stops it, as it stops everything else. */
@@ -49,7 +50,7 @@ function freeze(sim: Sim, { x, y, by }: { x: number; y: number; by: Bit }) {
 export const inSmoke = (sim: Sim, p: Point) => sim.smokes.some((s) => Math.hypot(p.x - s.x, p.y - s.y) < PATCHES.smoke.radius);
 /** Nobody outside its team can see it: not people, nor bots, nor bugs. */
 export const isHidden = (b: Bit) => b.cloak > 0 || b.fogged;
-/** Shooting tells everybody where it is, whatever was hiding it. */
+/** Shooting or throwing something tells everybody where it is, whatever was hiding it. */
 export function giveAway(b: Bit) { b.cloak = 0; if (b.fogged || b.exposed > 0) { b.fogged = false; b.exposed = EXPOSED_SECONDS; } }
 
 /** After everybody has moved. */

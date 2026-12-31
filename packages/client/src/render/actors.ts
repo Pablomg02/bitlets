@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { ABILITIES, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
-import { BODY, ammoModel, armsModel, bodyModel, bugModel, cloudModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
+import { BODY, ammoModel, armsModel, bodyModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
-import type { BitView, BugView, SceneState } from './scene.ts';
+import type { BitView, BugView, Line, SceneState } from './scene.ts';
 
 const TAU = Math.PI * 2;
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -124,10 +124,7 @@ export class Actors {
     p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;
     p.bubble.visible = b.shield; if (b.shield) { p.bubble.scale.setScalar(1.66 + Math.sin(t * 9) * 0.03); p.bubble.position.y = 1; p.bubble.rotation.y = t * 0.8; }
-    if (b.line && visible) {
-      const from = 40, len = Math.max(1, b.line.length - from), at = from + len / 2, w = b.line.hot ? 3.4 : 1.8, m = this.flat(primitive('box'), b.x + Math.cos(b.a) * at, 21, b.y + Math.sin(b.a) * at, 1, b.line.hot ? '#ff2f3f' : '#ff6a5a', b.line.hot ? 0.95 : b.me ? 0.4 : 0.6);
-      m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - b.a;
-    }
+    if (b.line && visible) this.line(b, b.line, b.me);
     if (b.frost) { this.flat(this.disc, b.x, 3, b.y, 30, '#dff6ff', 0.6); for (let i = 0; i < 6; i++) { const a = i * 1.05 + b.id; this.put(this.debris, b.x + Math.cos(a) * 24, 6, b.y + Math.sin(a) * 24, 5, 12 + (i % 3) * 5, 5, '#c9efff', Math.sin(a) * 0.35, a); } }
     if (b.overclock) { const k = (t * 40) % 14; this.flat(this.ringShape, b.x, 4, b.y, 26 + k, '#ffcf5a', 0.7 - k / 22); }
     if (b.blades) for (let i = 0; i < 3; i++) {
@@ -143,6 +140,11 @@ export class Actors {
     }
   }
 
+  private line(b: { x: number; y: number; a: number }, { length, hot }: Line, mine = false) {
+    const from = 40, len = Math.max(1, length - from), at = from + len / 2, w = hot ? 3.4 : 1.8, m = this.flat(primitive('box'), b.x + Math.cos(b.a) * at, 21, b.y + Math.sin(b.a) * at, 1, hot ? '#ff2f3f' : '#ff6a5a', hot ? 0.95 : mine ? 0.4 : 0.6);
+    m.scale.set(w, w, len); m.rotation.y = Math.PI / 2 - b.a;
+  }
+
   /* ---------- Bugs ---------- */
   private bug(b: BugView) {
     const hop = Math.abs(Math.sin(b.phase)) * Math.min(1, b.speed / 90), pace = Math.min(1, b.speed / 90), winding = b.windup > 0, size = BUGS[b.type].radius;
@@ -152,6 +154,14 @@ export class Actors {
     if (b.type === 'daemon') { const s = size * 0.92, y = 9 + hop * 5; place(body, g, s, y, winding ? 0.22 : Math.sin(b.phase * 2) * 0.07 * pace); for (const i of [0, 1] as const) place(this.solid('bug'), legsModel(i), s, y + 0.19 * size, Math.sin(b.phase * 2 + i * Math.PI) * 0.42 * pace); }
     if (b.type === 'firewall') { const s = size * 1.12; place(body, g, s, hop * 4, 0); place(this.solid('bug'), armsModel(), s, size * 1.35 + hop * 4, winding ? -2.1 * Math.min(1, (0.9 - b.windup) * 2.2) : Math.sin(b.phase) * 0.25); }
     if (b.helper) { this.flat(this.ringShape, b.x, 4, b.y, 26, b.helper === 'ours' ? '#7ef0b0' : '#ff8f7a', 0.9); const s = size * 1.1, hat = place(this.solid('bug'), hatModel('headband'), s, size * 0.92 + hop * 7, 0); hat.scale.set(s * 1.02, s, s * 1.02); }
+    if (b.type === 'trojan') { const s = size * 1.1, w = 1 - hop * 0.1; place(body, trojanModel(b.id, !!b.gun?.drawn), s, hop * 5, 0).scale.set(s * w, s * (0.96 + hop * 0.2) * b.squash, s * w); }
+    if (b.type === 'sniffer') place(body, g, size * 0.98, hop * 5, b.gun?.drawn ? 0 : 0.12 + Math.sin(b.phase * 1.5) * 0.06);
+    if (b.gun) {
+      // Drawn, it is on its right side, like ours. Until then it sticks out of the back.
+      const { id, skin, drawn, recoil } = b.gun, side = drawn ? size * 1.0 : 0, along = drawn ? size * 0.5 - recoil * 8 : -size * 0.35, ca = Math.cos(b.a), sa = Math.sin(b.a), m = place(this.solid('bug'), weaponModel(id, skin, false), drawn ? 23 : 20, drawn ? 21 : size * 1.25 + hop * 5, drawn ? -recoil * 0.2 : -2.2);
+      m.position.x += ca * along - sa * side; m.position.z += sa * along + ca * side;
+      if (b.line) this.line(b, b.line);
+    }
     if (b.type === 'goose') place(body, g, size * 1.05, hop * 8, winding ? 0.4 : b.chasing ? 0.12 : 0).rotation.z = Math.sin(b.phase) * 0.12 * pace;
   }
 

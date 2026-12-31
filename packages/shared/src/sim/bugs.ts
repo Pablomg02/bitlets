@@ -1,10 +1,11 @@
-import { BUGS, type BugId } from '../content.ts';
+import { BUGS, type BugId, type BugSpec } from '../content.ts';
 import { TAU, angleTo, clamp, lerp } from '../math.ts';
 import { decayPush, slide, thaw } from '../movement.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
 import type { Sim } from './sim.ts';
 import type { Bug } from './types.ts';
 import { updateHelper } from './abilities.ts';
+import { armFor, updateArmed } from './armed.ts';
 import { steer } from './bots.ts';
 import { isHidden } from './patches.ts';
 
@@ -13,6 +14,7 @@ export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_RE
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
   hp: BUGS[type].hp, gone: false, respawn: 0, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0, frost: 0,
+  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null,
 });
 
 export function updateBug(sim: Sim, bug: Bug, dt: number) {
@@ -20,6 +22,8 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
   const spec = BUGS[bug.type], { rng } = sim, pace = thaw(bug.frost); bug.frost -= dt;
   if (bug.gone) {
     if ((bug.respawn -= dt) > 0) return;
+    // The ones that bring weapons never come back to the same place: nobody can wait for them.
+    if (bug.gun) [bug.homeX, bug.homeY] = sim.somewhere();
     // Never appear in front of a person.
     if (sim.bitsNear(bug.homeX, bug.homeY, 900).some((b) => !b.bot)) { bug.respawn = 5; return; }
     Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
@@ -28,9 +32,10 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
   bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt;
   if (bug.wait <= 0) { bug.wait = rng.range(0.25, 0.45); decide(sim, bug); }
 
-  const t = bug.target;
+  const t = bug.target, fight = bug.gun && updateArmed(sim, bug, dt);
   let speed = 0, dir = bug.a;
-  if (bug.windup > 0) {
+  if (fight) ({ dir, speed } = fight);
+  else if (bug.windup > 0) {
     if ((bug.windup -= dt) <= 0) strike(sim, bug);
   } else if (t) {
     const d = Math.hypot(t.x - bug.x, t.y - bug.y);
@@ -43,8 +48,9 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
   } else if (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) > 40) {
     dir = Math.atan2(bug.goalY - bug.y, bug.goalX - bug.x); speed = spec.speed * 0.37;
   }
-  bug.a += angleTo(bug.a, dir) * Math.min(1, dt * 7);
-  if (speed) { const s = steer(sim, bug, bug.a, 1); bug.vx = lerp(bug.vx, Math.cos(s) * speed, dt * 7); bug.vy = lerp(bug.vy, Math.sin(s) * speed, dt * 7); }
+  // Whoever aims looks at its target, wherever it goes.
+  if (!fight) bug.a += angleTo(bug.a, dir) * Math.min(1, dt * 7);
+  if (speed) { const s = steer(sim, bug, fight ? dir : bug.a, fight ? bug.side : 1); bug.vx = lerp(bug.vx, Math.cos(s) * speed, dt * 7); bug.vy = lerp(bug.vy, Math.sin(s) * speed, dt * 7); }
   else { const k = 1 - Math.min(1, dt * 9); bug.vx *= k; bug.vy *= k; }
   if (bug.pull && (bug.pull.left -= dt) > 0 && Math.hypot(bug.pull.by.x - bug.x, bug.pull.by.y - bug.y) > 60) { sim.reel(bug, dt); return; }
   bug.pull = null;
@@ -54,10 +60,10 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
 function decide(sim: Sim, bug: Bug) {
   const spec = BUGS[bug.type], { rng } = sim, goose = bug.type === 'goose';
   const strayed = Math.hypot(bug.x - bug.homeX, bug.y - bug.homeY) > spec.leash, t = bug.target;
-  if (t && (t.gone || isHidden(t) || Math.hypot(t.x - bug.x, t.y - bug.y) > spec.sight * 2.2 || (strayed && bug.chase <= 0))) bug.target = null;
+  if (t && (t.gone || isHidden(t) || Math.hypot(t.x - bug.x, t.y - bug.y) > spec.sight * (bug.gun ? 1.4 : 2.2) || (strayed && bug.chase <= 0))) bug.target = null;
   if (!bug.target && !strayed && bug.rest <= 0) {
     let d = spec.sight * (sim.night && bug.type === 'daemon' ? 1.5 : 1);
-    for (const b of sim.bitsNear(bug.x, bug.y, d)) if (!isHidden(b) && b.shield <= 0) { const q = Math.hypot(b.x - bug.x, b.y - bug.y); if (q < d) { d = q; bug.target = b; } }
+    for (const b of sim.bitsNear(bug.x, bug.y, d)) if (!isHidden(b) && b.shield <= 0 && (!bug.gun || sim.world.sees(bug, b))) { const q = Math.hypot(b.x - bug.x, b.y - bug.y); if (q < d) { d = q; bug.target = b; } }
     if (bug.target) bug.chase = goose ? 9 : 5;
   }
   // The Goose gives up now and then, so there is always a way out.

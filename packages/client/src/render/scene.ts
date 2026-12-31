@@ -3,18 +3,21 @@ import type { AbilityId, AmmoId, BotLevel, BugId, FxEvent, Look, Machine, PatchI
 import type { Expression } from './models.ts';
 
 export interface VehicleView { id: number; kind: VehicleId; x: number; y: number; a: number; battery: number; driver: number; passenger: number }
+/** The line that shows where somebody aims, and whether it points at us. */
+export interface Line { length: number; hot: boolean }
 export interface BitView {
   id: number; name: string; bot: boolean; level?: BotLevel | undefined; look: Look; x: number; y: number; a: number; vx: number; vy: number; hp: number; tokens: number;
   weapon: WeaponId; skin: WeaponSkin;
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;
   shield: boolean; cloak: boolean; vest: 0 | 1 | 2; overclock: boolean; encrypt: boolean; repair?: boolean; blades?: boolean; frost?: boolean; firing: boolean; traitor: boolean;
-  /** The line that shows where it aims, and whether it points at us. */
-  line?: { length: number; hot: boolean } | null;
+  line?: Line | null;
   ride: VehicleView | null; upload: number;
   me: boolean; ally: boolean; crown: boolean; mood?: Expression; scale?: number;
 }
-export interface BugView { id: number; type: BugId; x: number; y: number; a: number; hp: number; windup: number; chasing: boolean; speed: number; phase: number; flash: number; squash: number; /** Only for helpers: whether it is with us. */ helper?: 'ours' | 'theirs' }
+export interface BugView { id: number; type: BugId; x: number; y: number; a: number; hp: number; windup: number; chasing: boolean; speed: number; phase: number; flash: number; squash: number; /** Only for helpers: whether it is with us. */ helper?: 'ours' | 'theirs';
+  /** What it fights with, and whether it is in its hands. */
+  gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null }
 export type LootView = { id: number; x: number; y: number; age: number } & ({ kind: 'token'; value: number } | { kind: 'weapon'; weapon: WeaponId; skin: WeaponSkin } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number });
 export interface BulletView { x: number; y: number; a: number; mine: boolean }
 export interface FxView { e: FxEvent; age: number; life: number; seed: number }

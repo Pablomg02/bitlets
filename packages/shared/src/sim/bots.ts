@@ -7,7 +7,7 @@ import { WORLD_H, WORLD_W } from '../world.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
-import { bestDistance, bugCost, edge, escape, facing, gap, hidden, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
+import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
@@ -90,11 +90,13 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
   for (const m of near) {
     // The helpers of other bits are worth nothing.
     if (m.owner || (!armed && m.type !== 'leak')) continue;
+    // From afar a Trojan looks like a leak to them too.
+    const fooled = m.type === 'trojan' && !m.drawn && gap(b, m) > 260;
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
     if (pain > b.hp * 0.8 || (big && b.hp < 60)) continue;
-    consider(m, (BUGS[m.type].tokens + (big ? 90 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
+    consider(m, (BUGS[fooled ? 'leak' : m.type].tokens + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
   return best;
 }
@@ -103,7 +105,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
 function losing(sim: Sim, b: Bit, brain: Brain, t: Foe): boolean {
   const { judgement } = brain.skill;
   if (!isArmed(b, b.weapon) && (t.kind === 'bit' || t.type !== 'leak')) return true;
-  if (t.kind === 'bug') return b.hp < (t.r > 30 ? 45 : 22);
+  if (t.kind === 'bug') return b.hp < (t.r > 30 ? 45 : t.gun ? 35 : 22);
   const blade = WEAPONS[t.weapon.id].kind === 'melee';
   // Against a blade, shooting while stepping back is already the best way out.
   if (blade && WEAPONS[b.weapon.id].kind !== 'melee' && b.hp > 20) return false;
@@ -294,6 +296,7 @@ function distanceTo(b: Bit, t: Foe): number {
   if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
   if (w.sight && t.kind === 'bit') return w.range * 0.75;
   if (t.kind === 'bit') return Math.min(bestDistance(b.weapon.id, t.weapon.id) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
+  if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.min(bestDistance(b.weapon.id, t.gun.weapon.id), w.range * 0.6);
   return w.kind === 'melee' ? w.range * 0.6 + t.r * 0.8 : t.r > 40 ? 215 : 160;
 }
 
@@ -309,10 +312,10 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
     const slam = m.type === 'firewall', reach = slam ? SLAM_RADIUS + 25 : m.r + b.r + BITE_REACH + 8;
     if ((slam ? SLAM_WARNING : BITE_WARNING) - m.windup > react * 0.6 && gap(m, b) < reach) return facing(m, b);
   }
-  if (brain.target?.kind !== 'bit') return null;
+  if (!brain.target || (brain.target.kind === 'bug' && !brain.target.gun)) return null;
   let soon = 0.45, way: number | null = null;
   for (const q of sim.bullets) {
-    const dx = b.x - q.x, dy = b.y - q.y; if (q.by === b || dx > 400 || dx < -400 || dy > 400 || dy < -400 || sim.sameTeam(q.by, b)) continue;
+    const dx = b.x - q.x, dy = b.y - q.y; if (q.by === b || dx > 400 || dx < -400 || dy > 400 || dy < -400 || (q.by.kind === 'bit' && sim.sameTeam(q.by, b))) continue;
     const v = Math.hypot(q.vx, q.vy), w: Weapon = WEAPONS[q.weapon], ux = q.vx / v, uy = q.vy / v, along = dx * ux + dy * uy, off = dy * ux - dx * uy;
     if (along < 0 || Math.abs(off) > b.r + 10 || along / v > soon || w.range / v - q.left < react * 0.6) continue;
     soon = along / v; way = Math.atan2(uy, ux) + (off >= 0 ? Math.PI / 2 : -Math.PI / 2);

@@ -132,7 +132,7 @@ export class Hud {
       const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
       this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
-    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i || this.throwing === i); });
+    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i); b.classList.toggle('ready', this.throwing === i); });
   }
   private buttons(match: Match, me: Self) {
     const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);

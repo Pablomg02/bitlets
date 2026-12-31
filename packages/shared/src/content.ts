@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 8;
+export const BALANCE_VERSION = 10;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -153,13 +153,46 @@ export type MachineId = keyof typeof MACHINES;
 /** Whether a machine has it. The rest is only found on the island or won. */
 export const isSold = (item: ItemId) => Object.values(MACHINES).some((stock) => (stock as readonly ItemId[]).includes(item));
 
+export interface BugSpec {
+  hp: number; speed: number;
+  /** Of its bite or its blow. The ones that carry a weapon have none: it does what the weapon does. */
+  damage: number;
+  radius: number; tokens: number;
+  /** How far it notices somebody, and how far from home it goes after them. */
+  sight: number; leash: number;
+  /** How often it drops an ability, a magazine and a consumable, from 0 to 1. */
+  abilityDrop: number; bullets: number; patch: number;
+  /** The weapons it may carry. It always drops the one it has. */
+  arms?: readonly WeaponId[];
+  /** How many there are on the island, for those that can be anywhere, and seconds until another one comes. */
+  count?: number; back?: number;
+}
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04, sniper: 0 },
-  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1, sniper: 0 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1, sniper: 0.4 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, sniper: 0.4 },
-} as const;
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1 },
+  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle'], count: 6, back: 150 },
+  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: 2, back: 300 },
+} as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
+
+/** How a bug uses each weapon: far worse than somebody who knows how to play, so that carrying a good one does not make it unbeatable. */
+export interface Wield {
+  /** Seconds to take it out, in sight and making noise, before the first shot. */
+  draw: number;
+  /** The distance it likes, and from which it shoots. */
+  keep: number; reach: number;
+  /** Shots in a row, and the seconds it stops after them. */
+  burst: number; rest: number;
+  /** How fast it follows its target, and how much of the way it aims ahead: 1 would never miss somebody who walks straight. */
+  turn: number; lead: number;
+}
+export const WIELD: Partial<Record<WeaponId, Wield>> = {
+  shotgun: { draw: 0.9, keep: 130, reach: 210, burst: 1, rest: 1.3, turn: 4, lead: 0.5 },
+  rifle: { draw: 0.9, keep: 230, reach: 340, burst: 6, rest: 1.1, turn: 4, lead: 0.5 },
+  sniper: { draw: 1, keep: 470, reach: 680, burst: 1, rest: 2.2, turn: 4, lead: 0.4 },
+};
 
 /** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
 export interface BotSkill {

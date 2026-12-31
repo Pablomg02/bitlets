@@ -1,10 +1,10 @@
-import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon } from '../content.ts';
+import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
 import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedOf, magazineOf, pull, startReload, swap, takeAim } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
 import { giveAway, isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
-import type { Bit, Held } from './types.ts';
+import type { Bit, Bug, Held } from './types.ts';
 
 /** Whoever drives has both hands busy. */
 const free = (b: Bit) => !b.gone && (!b.ride || b.ride.passenger === b);
@@ -15,24 +15,29 @@ export function shoot(sim: Sim, b: Bit) {
   if (isHidden(b) && isAiming(b)) { giveAway(b); takeAim(b); return; }
   const done = pull(b, !b.upload); if (!done) return;
   if (done === 'reload') { heard(sim, b); return; }
-  const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * MUZZLE, y = b.y + sa * MUZZLE;
+  const w: Weapon = WEAPONS[b.weapon.id];
   giveAway(b); b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
   sim.events.shot(b, b.weapon.id);
   if (w.kind === 'melee') swing(sim, b, w.damage, w.range);
   else if (w.kind === 'beam') {
+    const ca = Math.cos(b.a), sa = Math.sin(b.a), x = b.x + ca * MUZZLE, y = b.y + sa * MUZZLE;
     const len = sim.world.cast(b.x, b.y, b.a, w.range);
     for (const o of sim.targets(b, w.range + 60, true)) if (onRay(b, o, ca, sa, len, 7) !== null) sim.hurt(o, w.damage, b);
     sim.emit(b.x, b.y, { k: 'beam', x, y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
     b.kx -= ca * 90; b.ky -= sa * 90;
-  } else {
-    for (let i = 0; i < (w.pellets ?? 1); i++) {
-      const a = b.a + sim.rng.range(-w.spread!, w.spread!);
-      sim.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, damage: w.damage, by: b, weapon: b.weapon.id });
-      sim.emit(b.x, b.y, { k: 'shot', x, y, a, w: b.weapon.id, o: b.id });
-    }
-  }
+  } else fire(sim, b, b.weapon.id);
   if (!isArmed(b, b.weapon)) { const other = backOf(b); sim.events.notice(b, other && isArmed(b, other) ? 'no_bullets_swap' : 'no_bullets'); }
+}
+
+/** The bullets of one shot, whoever makes it. */
+export function fire(sim: Sim, by: Bit | Bug, id: WeaponId) {
+  const w: Weapon = WEAPONS[id], x = by.x + Math.cos(by.a) * MUZZLE, y = by.y + Math.sin(by.a) * MUZZLE;
+  for (let i = 0; i < (w.pellets ?? 1); i++) {
+    const a = by.a + sim.rng.range(-w.spread!, w.spread!);
+    sim.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, damage: w.damage, by, weapon: id });
+    sim.emit(by.x, by.y, { k: 'shot', x, y, a, w: id, o: by.id });
+  }
 }
 
 function swing(sim: Sim, b: Bit, damage: number, range: number) {
@@ -46,7 +51,7 @@ function swing(sim: Sim, b: Bit, damage: number, range: number) {
 }
 
 /** Others hear it, but not from somebody they cannot see: the sound says where it is. Its own browser does not wait to be told. */
-function heard(sim: Sim, b: Bit) { if (!isHidden(b)) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); }
+export function heard(sim: Sim, b: Bit | Bug) { if (b.kind === 'bug' || !isHidden(b)) sim.emit(b.x, b.y, { k: 'reload', x: b.x, y: b.y, o: b.id }); }
 export function reload(sim: Sim, b: Bit) { if (free(b) && !b.upload && startReload(b)) heard(sim, b); }
 export function change(_sim: Sim, b: Bit) { if (free(b)) swap(b); }
 

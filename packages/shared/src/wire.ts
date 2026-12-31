@@ -16,7 +16,7 @@ type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4 } as const;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 26, gear: 11 + AMMO_IDS.length, bits: 12, bugs: 9, vehicles: 8, loot: 6, smokes: 4, top: 4 } as const;
+const COLUMNS = { me: 26, gear: 11 + AMMO_IDS.length, bits: 12, bugs: 11, vehicles: 8, loot: 6, smokes: 4, top: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const USES = ['take', 'ride', 'dismount', 'pact', 'accept', 'machine'] as const satisfies UseHint['k'][];
