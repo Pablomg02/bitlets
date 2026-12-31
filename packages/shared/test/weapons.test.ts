@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId } from '../src/index.ts';
+import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId, fullArmor } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
@@ -112,14 +112,14 @@ test('the machine does not charge for bullets that do not fit', () => {
 
 test('a bot without bullets for its best weapon buys them and goes back to it', () => {
   const { sim, put } = alone(), b = put(2900, { ...gun('rifle'), bot: 'hard', tokens: 60 }), m = sim.world.machines.find((q) => q.kind === 'hardware')!;
-  Object.assign(b, { x: m.x, y: m.y + 60, vest: 1, patches: ['patch', 'patch', 'patch'] }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 4);
+  Object.assign(b, { x: m.x, y: m.y + 60, armor: fullArmor('medium'), patches: ['patch', 'patch', 'patch'] }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 4);
   assert.equal(b.weapon.id, 'rifle'); assert.ok(loadedOf(b.weapon) + b.ammo.rifle > 0);
 });
 
 test('without bullets, a bot buys them before anything else', () => {
   const { sim, put } = alone(), far = (m: { x: number; y: number }) => Math.min(...sim.world.machines.filter((q) => q.kind === 'patches').map((q) => Math.hypot(q.x - m.x, q.y - m.y)));
   const m = sim.world.machines.filter((q) => q.kind === 'hardware').sort((a, b) => far(b) - far(a))[0]!, b = put(2900, { ...gun('rifle'), base: { id: 'knife', skin: 'stock' }, bot: 'hard', tokens: 100 });
-  Object.assign(b, { x: m.x, y: m.y + 60, vest: 1 }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 3); assert.ok(loadedOf(foundOf(b)!) + b.ammo.rifle > 0);
+  Object.assign(b, { x: m.x, y: m.y + 60, armor: fullArmor('medium') }); b.weapon.loaded = 0; b.ammo.rifle = 0; run(sim, 3); assert.ok(loadedOf(foundOf(b)!) + b.ammo.rifle > 0);
 });
 
 test('between two machines, the closest one serves', () => {

@@ -1,6 +1,6 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, DEFAULT_LOOK, MACHINES, MAX_HP, MAX_PATCHES, PATCHES, VESTS, WEAPONS, isBase,
-  type AbilityId, type AmmoId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, DEFAULT_LOOK, MACHINES, MAX_HP, MAX_PATCHES, PATCHES, ARMOR, BOMB_VEST, CHARGE, WEAPONS, isBase,
+  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, MAX_TEAM, dropOnDeletion, priceOf, saleValue, uploadSeconds } from '../economy.ts';
 import { isAiming, addBullets, ammoOf, backOf, foundOf, noBullets, stepGun, supply, takeAim } from '../gun.ts';
@@ -10,6 +10,7 @@ import { type FxEvent, type UseHint } from '../protocol.ts';
 import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
+import { absorb, armorFrom, exchange, fullArmor, isBetter, outranks, remains, type Worn } from './armor.ts';
 import { newBug, updateBug } from './bugs.ts';
 import { bulletsOf, change, classFor, hasRoom, reload, sellBullets, shoot, tierOf } from './weapons.ts';
 import type { Bit, Bug, Bullet, DeletedBy, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Vehicle } from './types.ts';
@@ -86,7 +87,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0,
-      patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -101,7 +102,7 @@ export class Sim {
     // Nothing from the life before counts for this one.
     callOff(this, b);
     Object.assign(b, {
-      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: 0, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
+      hp: MAX_HP, tokens, patches: [], bombs: 0, vest: false, armor: null, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, dash: 0, pull: null, ride: null, upload: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear), lastAbility: null,
     });
     // It comes back with the same character and no memory of whoever deleted it.
@@ -219,13 +220,15 @@ export class Sim {
     if (from && this.sameTeam(target, from)) return;
     if (target.shield > 0) { this.emit(x, y, { k: 'guard', x, y }); return; }
     if (from?.traitor && from.boss === target) { this.explode(from); return; }
-    if (target.vest) damage *= target.vest === 2 ? VESTS.bomb.damageTaken : VESTS.vest.damageTaken;
+    if (target.vest) damage *= BOMB_VEST.damageTaken;
     if (target.encrypt > 0) damage *= PATCHES.encrypt.damageTaken;
-    target.hp -= damage; target.calm = 0; target.repair = 0; target.quarrel = { with: by, at: this.time }; if (from) from.quarrel = { with: target, at: this.time };
+    const had = target.armor?.points ?? 0, through = absorb(target.armor, damage);
+    target.hp -= through; target.calm = 0; target.repair = 0; target.quarrel = { with: by, at: this.time }; if (from) from.quarrel = { with: target, at: this.time };
     if (target.upload) { target.upload = null; this.events.notice(target, 'upload_hit'); }
     alarm(this, target, by);
     if (from) this.events.hit(from, weapon!, damage);
-    this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), o: from?.id ?? -1, v: target.id });
+    this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(damage), o: from?.id ?? -1, v: target.id, ...(through > 0 ? {} : { armor: 1 as const }) });
+    if (had > 0 && target.armor!.points <= 0) this.ring(target.x, target.y, 48, '#a9d3ff');
     if (target.ride && damage > 9) { const { vx, vy } = target; this.dismount(target); target.kx = vx * 1.2; target.ky = vy * 1.2; }
     if (target.hp <= 0) this.deleteBit(target, from ? { kind: 'bit', bit: from, weapon: weapon! } : { kind: 'bug', bug: (by as Bug).type });
   }
@@ -255,6 +258,7 @@ export class Sim {
     if (this.rng.chance(spec.bullets)) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
     if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
     if (gun) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { ...gun.weapon } });
+    const piece = armorFrom(this.rng, bug.type); if (piece) this.leave(bug.x + 30, bug.y - 12, piece);
     if (by) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
   }
 
@@ -269,6 +273,7 @@ export class Sim {
       const gun = leaves(b); if (gun) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: gun }, group);
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch }));
+      if (b.armor) this.leave(b.x + 4, b.y - 38, remains(b.armor));
       AMMO_IDS.forEach((ammo, i) => { const value = Math.floor(b.ammo[ammo] / 2); if (value) this.drop(b.x - 24 + i * 16, b.y - 30, { kind: 'ammo', ammo, value }); });
     }
     this.weaponLife(b).deaths++;
@@ -280,8 +285,8 @@ export class Sim {
 
   private leaveTeam(b: Bit) {
     b.offer = null;
-    for (const o of this.bits) if (o.boss === b) { o.boss = null; o.vest = 0; o.traitor = false; o.strayed = 0; }
-    b.boss = null; b.traitor = false; b.vest = 0;
+    for (const o of this.bits) if (o.boss === b) { o.boss = null; o.vest = false; o.traitor = false; o.strayed = 0; }
+    b.boss = null; b.traitor = false; b.vest = false;
   }
 
   weaponLife(b: Bit, id = b.weapon.id) { return (b.life.weapons[id] ??= { seconds: 0, kills: 0, deaths: 0 }); }
@@ -292,9 +297,10 @@ export class Sim {
   }
 
   /* ---------- Loot ---------- */
-  private drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number }, group = 0, toX = x, toY = y) {
+  private drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId } | { kind: 'ammo'; ammo: AmmoId; value: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y) {
     this.loot.push({ id: this.id(), x, y, toX, toY, age: 0, group, ...what });
   }
+  private leave(x: number, y: number, { id, points }: Worn) { if (points >= 1) this.drop(x, y, { kind: 'armor', armor: id, points }); }
   private spill(x: number, y: number, tokens: number, bot: boolean) {
     const n = clamp(Math.ceil(tokens / 12), 1, 16);
     for (let i = 0, left = tokens; i < n; i++) {
@@ -362,7 +368,7 @@ export class Sim {
   private join(b: Bit, boss: Bit) {
     b.offer = null;
     if (!boss.bombs || boss.gone || boss.boss || b.boss || this.allies(b).length || this.allies(boss).length >= MAX_TEAM - 1) return;
-    boss.bombs--; b.boss = boss; b.vest = 2; b.traitor = false; b.strayed = 0; b.warned = -1; boss.life.pacts++; b.life.pacts++;
+    boss.bombs--; b.boss = boss; b.vest = true; b.traitor = false; b.strayed = 0; b.warned = -1; boss.life.pacts++; b.life.pacts++;
     if (b.brain) b.brain.foe = null;
     this.ring(b.x, b.y, 80, '#ff9a5a');
     this.events.notice(boss, 'pact_yes', { name: b.name }); this.events.notice(b, 'pact_yes', { name: boss.name });
@@ -386,10 +392,17 @@ export class Sim {
     const m = this.machineNear(b, MACHINE_REACH + 30), price = this.price(b, item);
     if (item === 'ammo' && price === null && m?.kind === 'hardware' && !b.gone) this.events.notice(b, 'bullets_none');
     if (b.gone || !m || price === null || !(MACHINES[m.kind] as readonly ItemId[]).includes(item)) return false;
-    const refuse = (code: 'not_enough' | 'patches_full' | 'vest_worn' | 'already_yours' | 'team_full' | 'bullets_full') => { this.events.notice(b, code); return false; };
+    const refuse = (code: 'not_enough' | 'patches_full' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full' | 'bullets_full') => { this.events.notice(b, code); return false; };
     if (b.tokens < price) return refuse('not_enough');
     if (item in PATCHES) { if (b.patches.length >= MAX_PATCHES) return refuse('patches_full'); b.patches.push(item as PatchId); }
-    else if (item === 'vest') { if (b.vest) return refuse('vest_worn'); b.vest = 1; }
+    else if (item in ARMOR) {
+      if (outranks(b.armor, item as ArmorId)) return refuse('armor_worn');
+      if (b.armor) this.leave(b.x, b.y + 32, b.armor); b.armor = fullArmor(item as ArmorId);
+    }
+    else if (item === 'charge') {
+      if (!b.armor) return refuse('armor_none'); const most = ARMOR[b.armor.id].points; if (b.armor.points >= most) return refuse('armor_full');
+      b.armor.points = Math.min(most, b.armor.points + CHARGE.points);
+    }
     else if (item === 'bomb') { if (b.boss || this.allies(b).length + b.bombs >= MAX_TEAM - 1) return refuse('team_full'); b.bombs++; }
     else if (item === 'ammo') { const kind = classFor(b)!; if (!hasRoom(b, kind)) return refuse('bullets_full'); sellBullets(b, kind); }
     else { if (foundOf(b)?.id === item) return refuse('already_yours'); this.hold(b, { id: item as Held['id'], skin: b.brain ? this.botSkin() : 'stock' }); supply(b, b.weapon.id); }
@@ -488,7 +501,7 @@ export class Sim {
     if (b.pull && (b.pull.left -= dt) > 0 && Math.hypot(b.pull.by.x - b.x, b.pull.by.y - b.y) > 54) this.reel(b, dt);
     else if (b.dash > 0) { b.pull = null; b.dash -= dt; slide(this.world, b, b.dashX * DASH.speed, b.dashY * DASH.speed, b.r, dt); if (Math.floor((b.dash + dt) / 0.03) !== Math.floor(b.dash / 0.03)) this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id }); }
     else if (b.ride) { b.pull = null; this.stepRide(b, b.ride, dt); if (b.gone) return; }
-    else { b.pull = null; walk(this.world, b, b.mx, b.my, walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id), dt); }
+    else { b.pull = null; walk(this.world, b, b.mx, b.my, walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.armor?.id), dt); }
     b.life.metres += b.ride ? Math.hypot(b.x - x, b.y - y) / METRE : 0;
     if (b.firing) this.shoot(b);
   }
@@ -551,10 +564,15 @@ export class Sim {
       l.age += dt;
       if (l.kind === 'weapon' || l.kind === 'ability') return l.age < 26;
       if (l.age < 0.4) { l.x += (l.toX - l.x) * dt * 9; l.y += (l.toY - l.y) * dt * 9; return true; }
-      const b = closest(l.kind === 'patch' ? on.filter((o) => o.patches.length < MAX_PATCHES) : l.kind === 'ammo' ? on.filter((o) => o.ammo[l.ammo] < AMMO[l.ammo].max) : on, l, 95);
+      const b = closest(l.kind === 'patch' ? on.filter((o) => o.patches.length < MAX_PATCHES) : l.kind === 'ammo' ? on.filter((o) => o.ammo[l.ammo] < AMMO[l.ammo].max) : l.kind === 'armor' ? on.filter((o) => isBetter(o.armor, { id: l.armor, points: l.points })) : on, l, 95);
       if (b) {
         const k = 1 - Math.exp(-dt * 9); l.x += (b.x - l.x) * k; l.y += (b.y - l.y) * k;
-        if (Math.hypot(b.x - l.x, b.y - l.y) < 28) { if (l.kind === 'token') this.earn(b, l.value); else if (l.kind === 'ammo') return (l.value = addBullets(b, l.ammo, l.value)) > 0; else b.patches.push(l.patch); return false; }
+        if (Math.hypot(b.x - l.x, b.y - l.y) < 28) { if (l.kind === 'token') this.earn(b, l.value); else if (l.kind === 'armor') {
+          const { worn, left } = exchange(b.armor, { id: l.armor, points: l.points }), same = b.armor?.id === worn.id; b.armor = worn;
+          if (!same) this.events.notice(b, 'took_armor', { armor: worn.id });
+          // The one it wore stays there, for somebody else.
+          if (left && left.points >= 1) { l.armor = left.id; l.points = left.points; return true; }
+        } else if (l.kind === 'ammo') return (l.value = addBullets(b, l.ammo, l.value)) > 0; else b.patches.push(l.patch); return false; }
       }
       if (l.age < 40) return true;
       if (l.kind === 'token') this.events.flow('vanished', l.value, l.bot ?? true);

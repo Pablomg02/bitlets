@@ -53,7 +53,7 @@ export const STOPS: Stop[] = [
   { id: 'machines', x: 6995, y: 6225, up: 50, tilt: 15, dist: 620, text: 'left', time: 1.7, cast: (t) => ({
     bits: [{ x: 6940, y: 6290, a: -P / 2 + 0.2 + Math.sin(t * 0.9) * 0.15, look: HERO }, { x: 7110, y: 6310, a: P / 2 + 0.3 + Math.sin(t * 0.6) * 0.3, look: L('toast', 2, 'chef'), weapon: 'rifle' }], loot: pile(7025, 6340, 30, 4) }) },
   { id: 'pacts', x: 5200, y: 7700, up: 32, tilt: 14, dist: 480, text: 'right', time: 1.9, cast: (t) => ({
-    bits: [{ x: 5150, y: 7710, a: 0.35, look: HERO, weapon: 'raygun', skin: 'mint' }, { x: 5250, y: 7710, a: 2.75, look: L('mushroom', 5), vest: 2, ally: true }, { x: 5320, y: 7610, a: 2.3 + Math.sin(t) * 0.2, look: L('star', 4, 'cowboy'), weapon: 'rifle' }] }) },
+    bits: [{ x: 5150, y: 7710, a: 0.35, look: HERO, weapon: 'raygun', skin: 'mint' }, { x: 5250, y: 7710, a: 2.75, look: L('mushroom', 5), vest: true, ally: true }, { x: 5320, y: 7610, a: 2.3 + Math.sin(t) * 0.2, look: L('star', 4, 'cowboy'), weapon: 'rifle' }] }) },
   { id: 'cloud', x: 3390, y: 5400, up: 74, tilt: 15, dist: 800, text: 'left', time: 2, cast: (t) => ({
     bits: [{ x: 3390, y: 5470, a: P / 2, look: HERO, upload: 0.25 + saw(t, 8) * 0.72, tokens: 400 }, { x: 3540, y: 5510, a: P + 0.1, look: L('ghost', 3, 'pirate'), weapon: 'rifle', firing: true, recoil: Math.max(0, 1 - saw(t, 0.9) * 4) }], bullets: [{ x: 3500 - saw(t, 0.9) * 85, y: 5505 - saw(t, 0.9) * 22, a: P + 0.25 }] }) },
   { id: 'fair', x: 5120, y: 6560, up: 40, tilt: 14, dist: 760, text: 'wide', time: 2.25, down: 0.17, cast: (t) => ({

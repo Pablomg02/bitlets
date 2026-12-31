@@ -5,7 +5,7 @@ export const en: GuideTexts = {
   site: { guide: 'Player guide', developers: 'Developers', play: 'Play', suggest: 'Suggest improvements', otherLanguage: 'Español', menu: 'Chapters', chapters: 'Chapters of the guide', onThisPage: 'On this page', previous: 'Previous', next: 'Next', skip: 'Skip to the text', title: 'Bitlets guide', licence: 'Texts and pictures under the <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> licence.', basedOn: 'Based on', home: 'Go to the start', code: 'Code', lost: ['There is nothing here', 'This page does not exist, or somebody has deleted it.'] },
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
-    weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
+    weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', points: 'Points', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', patchesHere: 'Patches machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
     bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer' },
   },
@@ -156,8 +156,8 @@ ${p.figure('shop-en', 'Game screen with the list of the Hardware machine', 'The 
 ${p.patches()}
 <p>If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs.</p>
 <h2>Hardware</h2>
-<p>The blue machine. It sells weapons, bullets and vests.</p>
-${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', vest: `You take ${p.percent(1 - p.VESTS.vest.damageTaken)} less damage until you get deleted or accept a pact, which swaps it for the bomb vest.`, bomb: 'To offer a pact. Each one costs twice as much as the last.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
+<p>The blue machine. It sells weapons, bullets and armour.</p>
+${p.hardware({ shotgun: 'For fighting up close.', rifle: 'A lot of steady damage, but heavy.', raygun: 'Goes through everyone in its way.', light: `Takes ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Gives back ${p.CHARGE.points} points to the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.', ammo: `Two magazines for the weapon you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
 <p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}, and the ones for the bomb vest in ${to('pacts', 'Pacts')}.</p>
 ${p.tip('<strong>Scooters and motorbikes recharge next to the machines.</strong> Arrive, buy and ride away.')}`,
     },
@@ -259,15 +259,18 @@ ${p.tip(`<strong>${p.t.patch.reboot}</strong> is a patch that costs ${p.tokens(p
       title: 'Fights and loot', lead: 'What you get for deleting another bit, what you lose if they delete you, and how to come out alive.', alt: 'Two bits shoot at each other among the ruins',
       body: (p, to) => `
 <h2>If you delete someone</h2>
-<p>They leave behind their patches, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets and patches by walking over them.</p>
+<p>They leave behind their armour, their patches, half of their bullets, ${p.percent(p.DROP_SHARE)} of their tokens, their weapon and one of their two abilities. You pick up tokens, bullets, patches and armour by walking over them.</p>
 <p>Of the weapon and the ability <strong>you can only keep one</strong>. When you take one with <kbd>F</kbd>, the other disappears. If they carried a stock pistol or knife, only the ability is left.</p>
 ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attract people, and whoever gets to a fight last is often the one who takes it all.')}
 <h2>If you get deleted</h2>
-<p>You lose the tokens you carried, the weapon you had found, the bullets, the patches and the vest. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
+<p>You lose the tokens you carried, the weapon you had found, the bullets, the patches and the armour. You go back to the coast with your basic weapon and the two abilities you chose. You land with a shield that lasts ${p.s(p.facts.spawnShield)} and goes away as soon as you shoot.</p>
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
-<h2>Protection</h2>
-<p>The ${p.t.vestName.vest.toLowerCase()} takes away ${p.percent(1 - p.VESTS.vest.damageTaken)} of the damage, and ${p.t.patch.encrypt.toLowerCase()} another ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} for ${p.PATCHES.encrypt.seconds} seconds. They add up: with both you take little more than a third.</p>
+<h2>Armour</h2>
+${p.armor({ light: `From the machines, for ${p.tokens(p.ARMOR.light.price)}. Daemons and Trojans drop it now and then.`, medium: `From the machines, for ${p.tokens(p.ARMOR.medium.price)}. Trojans and Sniffers drop it.`, heavy: `Never sold. The Firewall and The Goose drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+<p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.tokens(p.CHARGE.price)}. You keep wearing it even with nothing left.</p>
+<p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there. You lose it when you upload.</p>
+<p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
 <h2>Fighting better</h2>
 <ul class="plain">
 <li><strong>Use the walls.</strong> Bullets and rays do not go through houses, cars or crates. They do go through trees.</li>
@@ -283,7 +286,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
       body: (p, to) => `
 <h2>Making a pact</h2>
 <ol class="plain">
-<li>Buy a <strong>${p.t.vestName.bomb.toLowerCase()}</strong> from a ${to('machines', 'Hardware machine')}.</li>
+<li>Buy a <strong>${p.t.bombVest.toLowerCase()}</strong> from a ${to('machines', 'Hardware machine')}.</li>
 <li>Get close to another bit and press <kbd>F</kbd>.</li>
 <li>A person has ${p.facts.offerSeconds} seconds to accept. A bot says yes unless it is doing much better than you.</li>
 </ol>
@@ -292,7 +295,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <ul class="plain">
 <li><strong>The tokens one of you picks up are split</strong> evenly between the ones nearby.</li>
 <li><strong>You cannot hurt each other,</strong> neither with bullets nor with abilities.</li>
-<li><strong>The ally takes ${p.percent(1 - p.VESTS.bomb.damageTaken)} less damage</strong> thanks to the bomb vest. It replaces a normal vest, so anyone already wearing one is worse off.</li>
+<li><strong>The ally takes ${p.percent(1 - p.BOMB_VEST.damageTaken)} less damage</strong> thanks to the bomb vest, which goes over the armour.</li>
 <li><strong>Two of you fit on a motorbike,</strong> and the one at the back shoots.</li>
 </ul>
 <h2>What it costs</h2>

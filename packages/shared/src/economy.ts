@@ -1,5 +1,5 @@
 /** Token rules. Pure functions, so the server, the client and the tests agree on every number. */
-import { ABILITIES, AMMO, VESTS, WEAPONS, PATCHES, isBase, type Ability, type AbilityId, type AmmoId, type ItemId, type WeaponId } from './content.ts';
+import { ABILITIES, AMMO, ARMOR, BOMB_VEST, CHARGE, WEAPONS, PATCHES, isBase, type Ability, type AbilityId, type AmmoId, type ArmorId, type ItemId, type WeaponId } from './content.ts';
 
 /** Saved tokens a player may bring into a match. See "Bringing tokens in" in docs/design.md for why it stops at 500. */
 export const ENTRY_OPTIONS = [0, 100, 250, 500] as const;
@@ -23,7 +23,7 @@ export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(
 /** Seconds standing still to upload. */
 export const uploadSeconds = (tokens: number) => 8 + Math.floor(Math.max(0, tokens) / 100);
 /** Each bomb vest costs twice the previous one. `held` counts allies plus unused vests. */
-export const bombPrice = (held: number) => VESTS.bomb.price * 2 ** held;
+export const bombPrice = (held: number) => BOMB_VEST.price * 2 ** held;
 
 /**
  * What a stored weapon sells for, and also one that is uploaded when there is no room left. Protected weapons are never sold.
@@ -36,7 +36,8 @@ export const abilitySale = (id: AbilityId) => Math.floor(abilityPrice(id) / 2);
 export function priceOf(item: ItemId, bombsHeld = 0, bullets: AmmoId | null = null): number | null {
   if (item === 'ammo') return bullets && AMMO[bullets].price;
   if (item === 'bomb') return bombPrice(bombsHeld);
-  if (item === 'vest') return VESTS.vest.price;
+  if (item === 'charge') return CHARGE.price;
+  if (item in ARMOR) return ARMOR[item as ArmorId].price;
   if (item in PATCHES) return PATCHES[item as keyof typeof PATCHES].price;
   const w = WEAPONS[item as keyof typeof WEAPONS];
   return w && 'price' in w ? w.price : null;

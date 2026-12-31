@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 9;
+export const BALANCE_VERSION = 10;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -134,14 +134,26 @@ export type PatchId = keyof typeof PATCHES;
 export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
 export const MAX_PATCHES = 3;
 
-export const VESTS = { vest: { price: 120, damageTaken: 0.6 }, bomb: { price: 100, damageTaken: 0.75 } } as const;
-export type VestId = keyof typeof VESTS;
+/** What an ally wears while a pact lasts. It is not armour: it does not wear out, and nobody can take it. */
+export const BOMB_VEST = { price: 100, damageTaken: 0.75 } as const;
 
-/** `ammo` is bullets for the weapon of whoever buys. */
-export type ItemId = WeaponId | PatchId | VestId | 'ammo';
+/** Pieces from worst to best. `points` are spent before health, `slower` is the share of its speed that it takes from whoever wears it and `price` what it is worth. */
+export interface Armor { points: number; slower: number; rarity: Rarity; price: number }
+export const ARMOR = {
+  light: { points: 25, slower: 0, rarity: 'common', price: 45 },
+  medium: { points: 50, slower: 0, rarity: 'rare', price: 90 },
+  heavy: { points: 75, slower: 0.05, rarity: 'ultra', price: 200 },
+} as const satisfies Record<string, Armor>;
+export type ArmorId = keyof typeof ARMOR;
+export const ARMOR_IDS = Object.keys(ARMOR) as ArmorId[];
+/** What a machine gives back to a piece each time. */
+export const CHARGE = { points: 25, price: 15 } as const;
+
+/** `ammo` is bullets for the weapon of whoever buys, and `charge` points for the armour it wears. */
+export type ItemId = WeaponId | PatchId | ArmorId | 'bomb' | 'ammo' | 'charge';
 export const MACHINES = {
   patches: ['patch', 'overclock', 'encrypt', 'reboot'],
-  hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb', 'ammo'],
+  hardware: ['shotgun', 'rifle', 'raygun', 'ammo', 'light', 'medium', 'charge', 'bomb'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type MachineId = keyof typeof MACHINES;
 /** Whether a machine has it. The rest is only found on the island or won. */
@@ -169,6 +181,11 @@ export const BUGS = {
   sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, arms: ['sniper'], count: 2, back: 300 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
+
+/** How often each bug drops a piece of armour, from 0 to 1. Only the two big ones have the heavy one, which no machine sells. */
+export const ARMOR_DROPS: Partial<Record<BugId, Partial<Record<ArmorId, number>>>> = {
+  daemon: { light: 0.05 }, trojan: { light: 0.4, medium: 0.6 }, sniffer: { medium: 1 }, firewall: { heavy: 1 }, goose: { heavy: 1 },
+};
 
 /** How a bug uses each weapon: far worse than somebody who knows how to play, so that carrying a good one does not make it unbeatable. */
 export interface Wield {

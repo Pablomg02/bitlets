@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, ABILITY_IDS, FREE_ABILITIES, Lens, MAX_ENTRY, METEOR_SECONDS, Sim, SnapshotReader, SnapshotWriter, abilityOut, abilityPrice, entryWith, isFree, type AbilityId, type Bit } from '../src/index.ts';
+import { ABILITIES, ABILITY_IDS, FREE_ABILITIES, Lens, MAX_ENTRY, METEOR_SECONDS, Sim, SnapshotReader, SnapshotWriter, abilityOut, abilityPrice, entryWith, isFree, type AbilityId, type Bit, fullArmor } from '../src/index.ts';
 
 const DT = 1 / 60, SPOT = { x: 1040, y: 3200 };
 /** An empty piece of the island with two bits facing each other. */
@@ -51,7 +51,7 @@ test('a helper follows, fights whoever its bit fights and goes away', () => {
 
 test('a helper is nobody’s prey in its team, can be deleted, and is worth nothing', () => {
   const { sim, me, foe, run, cast } = duel('helper', 100); cast(); const m = sim.bugs[0]!; me.weapon = { id: 'katana', skin: 'stock' }; Object.assign(m, { x: me.x + 40, y: me.y }); sim.shoot(me); assert.equal(m.hp, ABILITIES.helper.hp);
-  foe.bombs = 0; me.bombs = 1; sim.offerPact(me, foe); sim.use(foe); assert.equal(foe.boss, me); sim.targets(foe, 300).forEach((o) => assert.notEqual(o, m)); foe.boss = null; foe.vest = 0;
+  foe.bombs = 0; me.bombs = 1; sim.offerPact(me, foe); sim.use(foe); assert.equal(foe.boss, me); sim.targets(foe, 300).forEach((o) => assert.notEqual(o, m)); foe.boss = null; foe.vest = false;
   const loot = sim.loot.length; sim.hurt(m, 999, foe); assert.ok(m.gone); run(0.1); assert.equal(sim.bugs.length, 0); assert.equal(sim.loot.length, loot); assert.deepEqual(foe.life.bugs, {}, 'it does not count for challenges');
 });
 
@@ -74,7 +74,7 @@ test('they travel in the snapshots', () => {
 });
 
 test('healing behind a shield and a vest makes nobody impossible to delete', () => {
-  const { sim, me, foe, run } = duel('repair', 150); foe.abilities = ['shield', 'repair']; foe.vest = 2; me.firing = true; let seconds = 0;
+  const { sim, me, foe, run } = duel('repair', 150); foe.abilities = ['shield', 'repair']; foe.vest = true; foe.armor = fullArmor('heavy'); me.firing = true; let seconds = 0;
   while (!foe.gone && seconds < 60) { run(0.1, () => { foe.x = SPOT.x + 150; foe.y = SPOT.y; me.x = SPOT.x; me.y = SPOT.y; me.a = 0; }); seconds += 0.1; if (sim.ability(foe, 0)) sim.ability(foe, 1); }
   assert.ok(foe.gone && seconds < 20, `${seconds.toFixed(1)} s with a pistol`);
 });

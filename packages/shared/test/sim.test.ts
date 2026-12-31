@@ -121,7 +121,7 @@ test('nobody joins a team without accepting', () => {
 test('allies cannot hurt each other, share what they earn, and explode if they betray', () => {
   const { sim, a, b, notices } = duel();
   ally(sim, a, b);
-  assert.equal(b.boss, a); assert.equal(b.vest, 2);
+  assert.equal(b.boss, a); assert.equal(b.vest, true);
   sim.hurt(b, 50, a); assert.equal(b.hp, 100);
   sim.loot.push({ id: 999, kind: 'token', value: 30, x: a.x, y: a.y, toX: a.x, toY: a.y, age: 1, group: 0 });
   sim.step(DT);
@@ -194,7 +194,7 @@ test('machines only sell what they stock, to whoever is next to them and can pay
   assert.equal(sim.buy(a, 'patch'), false, 'wrong machine');
   assert.equal(sim.buy(a, 'raygun'), true); assert.equal(a.tokens, 680); assert.equal(a.weapon.id, 'raygun');
   assert.equal(sim.buy(a, 'bomb'), true); assert.equal(sim.price(a, 'bomb'), 200);
-  a.tokens = 10; assert.equal(sim.buy(a, 'vest'), false);
+  a.tokens = 10; assert.equal(sim.buy(a, 'light'), false);
 });
 
 test('the driver cannot shoot but the passenger of a motorbike can', () => {
