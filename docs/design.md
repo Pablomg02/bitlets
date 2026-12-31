@@ -154,13 +154,20 @@ The dearer one is better and weighs more. Each asks for another way to play:
   it short. So do the shield and the cloak, which would end with the next bullet. After that comes the same wait as after a whole one, so cutting it is never a way to shoot sooner.
 - **Bots** buy the best kind they can pay for. Between two of the same rarity, some of them like one and some the other.
 
-With 8 of the 40 bots starting with each weapon and nothing else, over @ROOMS@:
+With 8 of the 40 bots starting with each weapon and nothing else, over 24 rooms of 10 minutes for each one:
 
 | Class | Weapon | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|---|
-@TABLE@
+| Pistol | Pistol | 2.9 | 4.1 |
+| | Machine pistol | 3.5 | 3.7 |
+| Shotgun | Shotgun | 3.1 | 4.2 |
+| | Double barrel | 3.6 | 4.2 |
+| Rifle | Rifle | 3.5 | 4.1 |
+| | Burst rifle | 3.5 | 2.9 |
+| Energy | Raygun | 3.3 | 3.2 |
 
-They are good to within a tenth.
+They are good to within a tenth. Face to face in the open, a bot with a pistol still keeps one with a machine pistol or a shotgun at a distance and wins more often than not: those two pay off
+up close. People aim better than bots, so watch the burst rifle from afar and the double barrel around corners.
 
 ### The sniper rifle
 
