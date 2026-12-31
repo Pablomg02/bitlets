@@ -101,6 +101,25 @@ only compare figures of the same table, which are good to within a tenth:
 - None of them makes anyone harder to delete than entering with nothing.
 - Watch it with people. If it turns out to be too much, the first thing to try is a lower cap when bringing a weapon.
 
+Again, now that bullets, consumables and armour can come from the inventory, over 12 rooms of 14 minutes, to within four tenths. In each life they start with the same, however often they are deleted:
+
+| Brought in | Worth | Deletions per 10 min | Times deleted per 10 min |
+|---|---|---|---|
+| Nothing | 0 | 4.3 | 4.2 |
+| 500 tokens | 500 | 4.0 | 6.3 |
+| Rifle and 250 tokens | 430 | 4.7 | 5.3 |
+| Encryption, two Patches and 36 pistol bullets | 107 | 5.1 | 3.9 |
+| Medium armour | 90 | 4.5 | 3.7 |
+| Heavy armour | 200 | 4.5 | 3.3 |
+| Medium armour, Encryption, two Patches and 250 tokens | 435 | 6.3 | 4.3 |
+| Rifle, heavy armour, two Encryptions and 60 rifle bullets | 495 | 4.6 | 2.5 |
+
+- Bullets and consumables help to fight and change little of how often one is deleted.
+- **Armour does make whoever brings it harder to delete,** which no weapon or token did. The most is with a rifle and the heavy one, 2.5 times against 4.2. The heavy one is never sold, so each of
+  those lives costs a piece that only The Firewall and The Goose drop.
+- Whoever carries tokens is deleted more, because they are worth chasing. That is why 500 tokens come out worse than the same in things.
+- If it is too much with people, the first thing to try is that armour counts for more than what it is worth.
+
 ### Idle compute
 
 Existing costs compute. While you are away, saved tokens above 1,000 shrink by 1% a day, starting one day after your last match and
