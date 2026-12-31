@@ -10,7 +10,7 @@ import { classFor } from './weapons.ts';
 type Point = { x: number; y: number };
 /** Once it has given itself away, how long it takes for the smoke to hide it again. */
 const EXPOSED_SECONDS = 1;
-const COLOR: Record<PatchId, string> = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a', frost: '#9fdcff', smoke: '#c9cde6' };
+const COLOR: Record<Exclude<PatchId, 'frost' | 'smoke'>, string> = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a' };
 
 /** Uses the consumable in one of its places. `at` is where to throw it, for the ones that are thrown: without it, as far as it goes in front. One that would do nothing is kept. */
 export function usePatch(sim: Sim, b: Bit, i: number, at?: Point) {

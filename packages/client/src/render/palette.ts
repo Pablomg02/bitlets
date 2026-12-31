@@ -28,4 +28,4 @@ export const SKIN_TONES: Record<Exclude<WeaponSkin, 'stock'>, readonly [string, 
 export const AMMO_COLORS = { pistol: '#ffcf5a', shotgun: '#ff7f6a', rifle: '#8fc46a', energy: '#8df2ff', sniper: '#ff9ad0' } as const;
 /** The same as in the cards of the menu. */
 export const RARITY_COLORS = { basic: '#ded8ee', common: '#bfe6c4', rare: '#a9d3ff', ultra: '#d3b5ff', legendary: '#ffcf4a' } as const;
-export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2' } as const;
+export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a', frost: '#6fb4ff', smoke: '#b4b9d6' } as const;

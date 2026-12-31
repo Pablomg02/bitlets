@@ -138,7 +138,7 @@ export class Room {
       }
       case 'use': sim.use(b); return;
       case 'buy': if (typeof m.item === 'string') sim.buy(b, m.item); return;
-      case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i); return;
+      case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'leave': this.drop(p); return;
       case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;

@@ -1,18 +1,26 @@
-import { ABILITIES, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
-import { fill, itemInfo, itemName, number, t, weaponName } from '../i18n/index.ts';
+import { ABILITIES, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type PatchId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { fill, itemInfo, itemName, number, patchDoes, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon } from './icons.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W), INK = PALETTE.ink;
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** The player has used a consumable, or has been told how to. */ learnt(): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; menu(): void }
+
+/** The ones that help somebody who is being attacked, the most obvious first. */
+const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
+
+/** To go on after a colon. */
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Everything on screen during a match except the labels that follow characters. */
 export class Hud {
   readonly root: HTMLElement;
   /** The machine whose shop is open. */
   shop: number | null = null;
+  /** The place of the consumable that is waiting to know where to land. */
+  throwing: number | null = null;
   private act: HudActions;
   private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain);
   private map = h('canvas', { width: MAP_W, height: MAP_H, class: 'minimap' }); private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.map, this.ranking);
@@ -26,21 +34,23 @@ export class Hud {
   private uploadButton = h('button', { type: 'button', onclick: () => this.act.upload() }); private menuButton = h('button', { type: 'button', onclick: () => this.act.menu() }); private useButton = h('button', { type: 'button', class: 'touch', onclick: () => this.act.use() });
   private store = plate({ class: 'shop', hidden: true });
   private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private zoneFor = 0; private toastFor = 0; private keys = new Map<HTMLElement, string>();
+  /** What it carried a moment ago, and its health. */
+  private carried: readonly PatchId[] = []; private lastHp = 0; private boughtFor = 0; private nudge: number | null = null; private nudgeFor = 0; private knows: boolean;
 
-  constructor(act: HudActions) {
-    this.act = act;
+  constructor(act: HudActions, knows: boolean) {
+    this.act = act; this.knows = knows;
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store);
   }
 
-  start() { this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.close(); this.keys.clear(); }
+  start() { this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = this.throwing = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
   close() { this.shop = null; this.store.hidden = true; this.side.hidden = false; this.keys.delete(this.store); }
 
   say(text: string, seconds = 2.8) { this.toast.textContent = text; this.toastFor = seconds; }
   notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
-    const words: Record<string, string | number> = { ...p }, x = t();
+    const words: Record<string, string | number> = { ...p }, x = t(); if (code === 'bought') this.boughtFor = 0.5;
     if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '');
     if (typeof p.ability === 'string') words.ability = x.ability[p.ability as keyof typeof x.ability];
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
@@ -77,7 +87,7 @@ export class Hud {
     const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
     const zone = zoneAt(bit.x, bit.y); if (zone !== this.lastZone) { this.lastZone = zone; if (zone !== 'sea') { this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; } }
     if (this.shop !== null) { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.score(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me);
     this.when(this.ranking, JSON.stringify([match.top, match.rank, me.tokens]), () => this.ranking.replaceChildren(...this.rows(match, me)));
     this.minimap(match, map);
   }
@@ -86,6 +96,20 @@ export class Hud {
     const gained = me.tokens - this.lastTokens; this.lastTokens = me.tokens; if (gained > 0) { this.popped = (this.popFor > 0 ? this.popped : 0) + gained; this.popFor = 1.2; } this.popFor -= dt;
     this.shown += Math.sign(me.tokens - this.shown) * Math.ceil(Math.abs(me.tokens - this.shown) * Math.min(1, dt * 18));
     this.count.textContent = number(this.shown); this.gain.textContent = this.popFor > 0 ? `+${number(this.popped)}` : ''; this.coins.classList.toggle('pop', this.popFor > 1.05);
+  }
+  /** Says what each one is for when it is new, and that this is the moment to use one the first time that it is. */
+  private consumables(me: Self, dt: number) {
+    const x = t(), touch = matchMedia('(pointer: coarse)').matches, { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
+    const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
+    if (fresh >= 0) { const p = patches[fresh]!; this.say(fill(touch ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4); if (this.boughtFor <= 0) this.act.found(); }
+    if (used) { this.nudge = null; if (!this.knows) { this.knows = true; this.act.learnt(); } }
+    if (!this.knows && hurt && me.hp <= 60) {
+      const p = HELPS.find((q) => patches.includes(q));
+      if (p) { this.nudge = patches.indexOf(p); this.nudgeFor = 6; this.knows = true; this.act.learnt(); this.say(fill(touch ? x.tryPatchTouch : x.tryPatch, { name: x.patch[p], key: this.nudge + 1 }), 6); }
+    }
+    if ((this.nudgeFor -= dt) <= 0) this.nudge = null;
+    if (this.throwing !== null) { if (patches[this.throwing] !== 'frost') this.throwing = null; else this.say(x.throwWhere, 0.2); }
+    this.carried = patches; this.lastHp = me.hp;
   }
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
@@ -108,7 +132,7 @@ export class Hud {
       const id = me.abilities[i as 0 | 1]; shade.style.height = `${(cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
       this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
-    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(...(p ? [bottle(p)] : []), String(i + 1)); b.classList.toggle('empty', !p); b.setAttribute('aria-label', p ? fill(x.usePatch, { name: x.patch[p] }) : x.emptySlot); }); });
+    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i || this.throwing === i); });
   }
   private buttons(match: Match, me: Self) {
     const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);

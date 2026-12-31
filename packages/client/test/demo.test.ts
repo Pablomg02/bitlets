@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITY_IDS, DEFAULT_LOOK, WEAPON_IDS, getWorld, type FxEvent } from '@bitlets/shared';
+import { ABILITY_IDS, DEFAULT_LOOK, PATCH_IDS, WEAPON_IDS, getWorld, type FxEvent } from '@bitlets/shared';
 import { Demo, PLACE, type Shown } from '../src/demo.ts';
 
 /** Watches a demonstration for a few seconds. */
 function watch(shown: Shown, seconds = 6) {
-  const demo = new Demo(shown, DEFAULT_LOOK), seen = new Set<FxEvent['k']>(); let flags = { shield: false, cloak: false, repair: false, blades: false, helper: false }, hurt = false, inside = true, me = 0, far = 0;
+  const demo = new Demo(shown, DEFAULT_LOOK), seen = new Set<FxEvent['k']>(); let flags = { shield: false, cloak: false, repair: false, blades: false, helper: false, overclock: false, encrypt: false }, hurt = false, inside = true, me = 0, far = 0, frozen = false, healed = false, low = 100, cloud = false;
   for (let i = 0; i < seconds * 60; i++) {
-    demo.update(1 / 60); const { scene } = demo.match; for (const f of scene.fx) seen.add(f.e.k); if (scene.bullets.length) seen.add('shot');
-    for (const b of scene.bits) { if (b.id === demo.match.id) { flags = { shield: flags.shield || b.shield, cloak: flags.cloak || b.cloak, repair: flags.repair || !!b.repair, blades: flags.blades || !!b.blades, helper: flags.helper || scene.bugs.some((m) => m.helper === 'ours') }; if (me) far = Math.max(far, Math.abs(b.x - me)); me = b.x; } else hurt ||= b.flash > 0; inside &&= Math.abs(b.x - PLACE.x) <= PLACE.wide && Math.abs(b.y - PLACE.y) <= PLACE.deep; }
+    demo.update(1 / 60); const { scene } = demo.match; for (const f of scene.fx) seen.add(f.e.k); if (scene.bullets.length) seen.add('shot'); cloud ||= scene.smokes.length > 0;
+    for (const b of scene.bits) { if (b.id === demo.match.id) { flags = { shield: flags.shield || b.shield, cloak: flags.cloak || b.cloak, repair: flags.repair || !!b.repair, blades: flags.blades || !!b.blades, helper: flags.helper || scene.bugs.some((m) => m.helper === 'ours'), overclock: flags.overclock || b.overclock, encrypt: flags.encrypt || b.encrypt }; if (me) far = Math.max(far, Math.abs(b.x - me)); me = b.x; } else { hurt ||= b.flash > 0; frozen ||= !!b.frost; } healed ||= b.id === demo.match.id && b.hp > low + 30; low = b.id === demo.match.id ? b.hp : low; inside &&= Math.abs(b.x - PLACE.x) <= PLACE.wide && Math.abs(b.y - PLACE.y) <= PLACE.deep; }
   }
-  return { seen, hurt, inside, ...flags, far };
+  return { seen, hurt, inside, ...flags, far, frozen, healed, cloud };
 }
 
 test('nothing gets in the way where the demonstrations happen', () => {
@@ -21,6 +21,13 @@ test('every ability shows what it does, inside the picture', () => {
   for (const ability of ABILITY_IDS) {
     const d = watch({ ability }); assert.ok(d.inside, `${ability} leaves the picture`);
     assert.ok({ dash: d.seen.has('ghost'), blink: d.far > 60, shield: d.shield && d.seen.has('guard'), pulse: d.seen.has('ring') && d.hurt, hook: d.seen.has('hook') && d.hurt, cloak: d.cloak, repair: d.repair, blades: d.blades && d.hurt, meteors: d.seen.has('meteor') && d.hurt, helper: d.helper && d.hurt }[ability], ability);
+  }
+});
+
+test('every consumable shows what it does, inside the picture', () => {
+  for (const patch of PATCH_IDS) {
+    const d = watch({ patch }); assert.ok(d.inside, `${patch} leaves the picture`);
+    assert.ok({ patch: d.healed, overclock: d.overclock, encrypt: d.encrypt, reboot: d.seen.has('ghost'), bullets: d.hurt && d.seen.has('slash'), frost: d.seen.has('frost') && d.frozen, smoke: d.cloud && d.cloak }[patch], patch);
   }
 });
 

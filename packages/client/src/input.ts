@@ -12,6 +12,8 @@ export class Input {
   private button = false;
   private pressed = 0;
   private act: (a: Action) => void;
+  /** Asked before shooting with the mouse or a finger. True when that place was for something else. */
+  onPoint: () => boolean = () => false;
 
   constructor(surface: HTMLElement, act: (a: Action) => void) {
     this.act = act;
@@ -19,7 +21,7 @@ export class Input {
       if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, textarea')) return;
       const move = MOVES[e.code]; if (move) { this.held.add(move); e.preventDefault(); }
       if (e.repeat) return;
-      const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
       if (e.code === 'KeyQ') this.press(0); else if (e.code === 'KeyE') this.press(1); else if (e.code === 'KeyR') this.reload(); else if (e.code === 'KeyX') this.swap(); else if (e.code === 'KeyF') act({ k: 'use' }); else if (e.code === 'KeyT') act({ k: 'upload' }); else if (e.code === 'Escape') act({ k: 'menu' }); else if (digit) act({ k: 'slot', i: Number(digit[1]) - 1 });
     });
     addEventListener('keyup', (e) => { const move = MOVES[e.code]; if (move) this.held.delete(move); });
@@ -27,7 +29,11 @@ export class Input {
     addEventListener('pointerup', () => { this.button = false; });
     const at = (e: PointerEvent) => { const r = surface.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, seen: true }; };
     surface.addEventListener('pointermove', at);
-    surface.addEventListener('pointerdown', (e) => { at(e); if (this.enabled && e.button === 0) this.button = true; });
+    surface.addEventListener('pointerdown', (e) => {
+      // Pressing a button of the screen is neither aiming at it nor shooting.
+      if ((e.target as Element).closest?.('button')) return;
+      at(e); if (this.enabled && e.button === 0 && !this.onPoint()) this.button = true;
+    });
     surface.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
   }
   press(i: 0 | 1) { this.pressed |= i ? PRESS.second : PRESS.first; }

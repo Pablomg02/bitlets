@@ -30,6 +30,7 @@ const EVENTS = {
   pulse: (at) => send({ k: 'ring', r: 170, wide: 1 }, at),
   guard: (at) => send({ k: 'guard' }, at),
   meteor: (at) => send({ k: 'meteor', r: 62 }, at),
+  frost: (at) => send({ k: 'frost', r: 110, o: 1 }, at),
   impact: (at) => send({ k: 'spark' }, at),
   hurt: (at) => send({ k: 'hurt', n: 15 }, at),
   gone: (at) => send({ k: 'boom', r: 34 }, at),
@@ -47,11 +48,11 @@ const GROUPS: [string, [SoundName, string, string][]][] = [
   ]],
   ['Abilities', [
     ['dash', 'Dash', 'A burst of speed'], ['cloak', 'Cloak', 'Fading from view'], ['hook', 'Hook', 'Thrown'],
-    ['pulse', 'Pulse', 'A shockwave that pushes'], ['guard', 'Shield hit', 'A shot that does nothing'], ['meteor', 'Meteor', 'Falling, then the blow'],
+    ['pulse', 'Pulse', 'A shockwave that pushes'], ['guard', 'Shield hit', 'A shot that does nothing'], ['meteor', 'Meteor', 'Falling, then the blow'], ['frost', 'Frost grenade', 'Thrown, then the ice'],
   ]],
   ['Hits', [
     ['impact', 'Bullet impact', 'On a wall or a body'], ['hurt', 'Damage', 'Someone is hurt'], ['gone', 'Deleted', 'A bit or a bug'],
-    ['blast', 'Bomb vest', 'The biggest explosion'], ['blip', 'Small ring', 'Patches, blinks and arrivals'],
+    ['blast', 'Bomb vest', 'The biggest explosion'], ['blip', 'Small ring', 'Consumables, blinks and arrivals'],
   ]],
   ['Big bugs', [['firewall', 'The Firewall', 'Warning, then the blow'], ['goose', 'The Goose', 'It is about to bite']]],
   ['Tokens and menus', [

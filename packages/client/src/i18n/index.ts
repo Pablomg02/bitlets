@@ -40,10 +40,13 @@ export function itemName(id: ItemId): string {
   if (id === 'ammo') return t().bullets;
   return t().weapon[id as WeaponId];
 }
+/** The numbers that the texts about a consumable may ask for. */
+const patchWords = (id: PatchId) => { const p = PATCHES[id], { frost } = PATCHES; return { heal: PATCHES.patch.heal, speed: percent(PATCHES.overclock.speed - 1), less: percent(1 - PATCHES.encrypt.damageTaken), slow: percent(1 - frost.speed), reach: decimal(frost.reach / METRE), radius: decimal(frost.radius / METRE), width: decimal((PATCHES.smoke.radius * 2) / METRE), seconds: 'seconds' in p ? p.seconds : 0 }; };
+export const patchDoes = (id: PatchId) => fill(t().patchDoes[id], patchWords(id)), patchMore = (id: PatchId) => fill(t().patchMore[id], patchWords(id));
 /** Descriptions take their numbers from the balance data, so they never go stale. */
 export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
   if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
-  if (id in PATCHES) return fill(t().patchInfo[id as PatchId], { heal: PATCHES.patch.heal, speed: percent(PATCHES.overclock.speed - 1), less: percent(1 - PATCHES.encrypt.damageTaken), seconds: id === 'encrypt' ? PATCHES.encrypt.seconds : PATCHES.overclock.seconds });
+  if (id in PATCHES) return fill(t().patchInfo[id as PatchId], patchWords(id as PatchId));
   if (id in VESTS) return fill(t().vestInfo[id as keyof typeof VESTS], { less: percent(1 - VESTS.vest.damageTaken) });
   return fill(t().weaponInfo[id as WeaponId], { pellets: WEAPONS.shotgun.pellets, rate: Math.round(1 / WEAPONS.rifle.cooldown) });
 }

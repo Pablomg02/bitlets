@@ -1,13 +1,13 @@
-import { ABILITIES, WEAPONS, canStartWith, isBase, isFree, isUnlock, rarityOf, type Ability, type AbilityId, type Look, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, PATCHES, WEAPONS, canStartWith, isBase, isFree, isUnlock, rarityOf, type Ability, type AbilityId, type Look, type PatchId, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
 import { Demo, PLACE, type Shown } from '../demo.ts';
-import { abilityMore, challengeText, metres, perSecond, seconds, t, weaponMore } from '../i18n/index.ts';
+import { abilityMore, challengeText, metres, patchMore, perSecond, seconds, t, weaponMore } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { faceOf, h, plate } from './dom.ts';
 
 export const rarityTag = (r: Rarity) => h('span', { class: `rarity ${r}` }, t().rarity[r]);
-const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : `weapon:${s.weapon}`);
+const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : 'patch' in s ? `patch:${s.patch}` : `weapon:${s.weapon}`);
 
-/** The card of an ability or a weapon: a demonstration, what it does and how rare it is. It comes out next to whatever is pointed at or focused, and one is enough. */
+/** The card of an ability, a weapon or a consumable: a demonstration, what it does and how to get it. It comes out next to whatever is pointed at or focused, and one is enough. */
 export class Card {
   readonly root = plate({ class: 'card', role: 'tooltip', id: 'card', hidden: true });
   private studio: Studio; private look: () => Look; private owned: () => ReadonlySet<string>;
@@ -43,7 +43,7 @@ export class Card {
 
   private show(what: Shown, anchor: HTMLElement) {
     this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate'); const key = keyOf(what);
-    if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : this.weapon(what.weapon)))); }
+    if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon)))); }
     this.root.hidden = false; this.place(anchor);
   }
   /** Next to the panel of what it explains, on the side with room, and at the same height. */
@@ -60,6 +60,10 @@ export class Card {
   private ability(id: AbilityId): HTMLElement[] {
     const x = t(), a: Ability = ABILITIES[id], y = x.card;
     return [this.head(x.ability[id], a.rarity), h('p', null, abilityMore(id)), this.facts([[y.recharge, seconds(a.cooldown)], ...(a.seconds ? [[y.lasts, seconds(a.seconds)] as [string, string]] : []), ...(a.damage ? [[y.perHit, String(a.damage)] as [string, string]] : []), ...(a.heal ? [[y.heals, String(a.heal)] as [string, string]] : [])]), ...(isFree(id) ? [] : [h('p', { class: 'note' }, a.rarity === 'legendary' ? y.foundBig : y.found)])];
+  }
+  private patch(id: PatchId): HTMLElement[] {
+    const x = t(), p = PATCHES[id];
+    return [h('div', { class: 'title' }, h('h3', null, x.patch[id])), h('p', null, patchMore(id)), this.facts([[x.card.price, String(p.price)], ...('seconds' in p ? [[x.card.lasts, seconds(p.seconds)] as [string, string]] : []), ...('heal' in p ? [[x.card.heals, String(p.heal)] as [string, string]] : []), ...('reach' in p ? [[x.card.reach, metres(p.reach)] as [string, string]] : [])]), h('p', { class: 'note' }, x.card.foundPatch)];
   }
   private weapon(id: WeaponId): HTMLElement[] {
     const x = t(), w: Weapon = WEAPONS[id], part = `weapon:${id}`, run = Math.round((w.weight - 1) * 100);

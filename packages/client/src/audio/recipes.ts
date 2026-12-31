@@ -1,5 +1,5 @@
 /** What the game sounds like: corks, wood, rubber and a kalimba. Soft and round, like the pastel world. */
-import { METEOR_SECONDS } from '@bitlets/shared';
+import { FROST_SECONDS, METEOR_SECONDS } from '@bitlets/shared';
 import { GLASS, KALIMBA, MARIMBA, WOOD, type Partial, type Synth, TAU, decay, env, gate, glide, note, pentatonic, ramp } from './synth.ts';
 import type { Recipe, SoundName } from './sounds.ts';
 
@@ -111,6 +111,11 @@ export const RECIPES: Record<SoundName, Recipe> = {
     // A big cork, and the hill that answers.
     const p = pop(s, 150, 900, 0.045), body = thump(s, 230, 58, 0.05, 0.16), a = air(s), crack = s.struck(1900, WOOD);
     return s.room(s.make(0.7, (t) => p(t) + 1.4 * body(t) + 0.5 * crack(t) + 1.2 * a(1300, 0.6) * decay(t, 0.02) + 0.3 * a(500, 0.8) * env(t - 0.16, 0.03, 0.12)), 4, 0.5, 0.4);
+  },
+  frost(s) {
+    // Something light through the air, and a glass that breaks where it lands.
+    const a = air(s), L = FROST_SECONDS, bits = [27, 34, 31, 39, 36, 43].map((n, i) => [L + i * 0.035 + s.range(0, 0.015), s.struck(note(n), GLASS)] as const), tock = s.struck(900, WOOD), hiss = s.high(), n = s.noise();
+    return s.room(s.make(L + 0.7, (t) => 0.9 * a(700 + 900 * ramp(t, 0, L), 1.6) * Math.sin(Math.PI * ramp(t, 0, L)) + 0.8 * tock(t - L) + 0.35 * hiss(n(), 4200) * env(t - L, 0.004, 0.09) + bits.reduce((x, [at, b], i) => x + b(t - at) * 0.4 * 0.85 ** i, 0)), 2, 0.35, 0.3);
   },
   reload(s) {
     // The old magazine out and the new one in: two pieces of wood that fit.

@@ -1,5 +1,5 @@
 import {
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_IDS, FLAG, METEOR_SECONDS, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -16,7 +16,7 @@ const DT = 1 / TICK_RATE;
 const CLOSE_CALL = 50;
 /** Seconds that somebody who stops aiming at us stays in the picture. */
 const CALM_DOWN = 0.8;
-const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, meteor: METEOR_SECONDS + 0.5 };
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.07, spark: 0.2, guard: 0.25, puff: 0.7, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7 };
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
 
@@ -44,6 +44,7 @@ export class Match {
   private bits = new Timeline<BitRow>(1, 2); private bugs = new Timeline<BugRow>(2, 3); private vehicles = new Timeline<VehicleRow>(1, 2); private loot = new Timeline<LootRow>(2, 3);
   private anims = new Map<number, Anim>();
   private lootBorn = new Map<number, number>();
+  private smokes = new Map<number, { x: number; y: number; born: number; until: number }>();
   private flying: Bullet[] = [];
   private waiting: { t: number; e: FxEvent }[] = [];
   private seq = 0; private batch: InputTick[] = []; private sinceShot = 9; private lastShot = ''; private sinceReload = 9; private aim = 0; private firing = false;
@@ -59,6 +60,8 @@ export class Match {
     this.jitter = Math.max(this.jitter * 0.985, this.clock - sample);
     for (const i of m.info ?? []) this.people.set(i.id, i);
     this.bits.push(t, m.bits); this.bugs.push(t, m.bugs); this.vehicles.push(t, m.vehicles); this.loot.push(t, m.loot);
+    // One that was already there does not grow again in front of us.
+    this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; }
     this.day = m.day;
     this.me = m.me;
@@ -73,7 +76,7 @@ export class Match {
       if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'slash' || (e.k === 'reload' && this.sinceReload < 0.9))) continue;
       // It started for something that only the server knew, such as an upload that has just been cancelled.
       if (own && e.k === 'reload') this.sinceReload = 0;
-      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn')) this.show(e); else this.waiting.push({ t, e });
+      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn' || e.k === 'frost')) this.show(e); else this.waiting.push({ t, e });
     }
   }
   private drivable(me: Self): Drivable | null {
@@ -147,6 +150,8 @@ export class Match {
       s.vehicles.push(v); rides.set(id, v);
     });
     this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLoot(t, dt);
+    const eye = s.bits.find((b) => b.id === this.id);
+    s.smokes = [...this.smokes].map(([id, { x, y, born, until }]) => ({ id, x, y, k: clamp(Math.min((now - born) / 0.35, (until - now) / 0.5), 0, 1), inside: !!eye && Math.hypot(eye.x - x, eye.y - y) < PATCHES.smoke.radius }));
     this.fly(dt);
     for (const f of s.fx) f.age += dt; s.fx = s.fx.filter((f) => f.age < f.life);
     for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.exp(-dt * 3); d.vy *= Math.exp(-dt * 3); } s.debris = s.debris.filter((d) => d.age < d.life);
@@ -171,7 +176,7 @@ export class Match {
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
-        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: flags & FLAG.bomb ? 2 : flags & FLAG.vest ? 1 : 0, overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades),
+        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: flags & FLAG.bomb ? 2 : flags & FLAG.vest ? 1 : 0, overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost),
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,

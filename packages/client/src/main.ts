@@ -42,11 +42,16 @@ function start() {
     if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
-    if (a.k === 'slot') { if (hud.shop === null) connection.send({ t: 'patch', i: a.i }); else if (hud.stock[a.i]) connection.send({ t: 'buy', item: hud.stock[a.i]! }); }
-    if (a.k === 'menu') { if (hud.shop !== null) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
+    if (a.k === 'slot') { if (hud.shop === null) usePatch(a.i); else if (hud.stock[a.i]) connection.send({ t: 'buy', item: hud.stock[a.i]! }); }
+    if (a.k === 'menu') { if (hud.throwing !== null) hud.throwing = null; else if (hud.shop !== null) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
   };
+  /** Where the mouse or the finger points, on the ground. */
+  const pointed = () => { if (!view || !input.mouse.seen) return {}; const [x, y] = view.ground(input.mouse.x, input.mouse.y); return { x: Math.round(x), y: Math.round(y) }; };
+  const usePatch = (i: number) => { hud.throwing = null; connection?.send({ t: 'patch', i, ...(match?.me?.patches[i] === 'frost' ? pointed() : {}) }); };
   const input = new Input(stage, act);
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) });
+  // With the mouse or a finger, throwing takes two steps: the button and then the place.
+  input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, learnt: () => { settings.usesPatches = true; saveSettings(settings); }, found: () => audio.ui('take'), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }) }, settings.usesPatches);
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
