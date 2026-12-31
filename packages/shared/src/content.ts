@@ -123,12 +123,18 @@ export const isFree = (id: AbilityId): id is Exclude<AbilityId, FoundAbility> =>
 export const FREE_ABILITIES: readonly AbilityId[] = ABILITY_IDS.filter(isFree);
 export const FOUND_ABILITIES = ABILITY_IDS.filter((id): id is FoundAbility => !isFree(id));
 
-/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. */
+/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. Snapshots have room for seven kinds: see wire.ts. */
 export const PATCHES = {
   patch: { price: 25, heal: 50 },
   overclock: { price: 30, seconds: 10, speed: 1.4 },
   encrypt: { price: 45, seconds: 12, damageTaken: 0.6 },
   reboot: { price: 35 },
+  /** Fills the reserve of the weapon in the hands. */
+  bullets: { price: 30 },
+  /** Thrown where it aims, up to `reach` away. Whoever is within `radius` when it lands walks at `speed` for a while. */
+  frost: { price: 50, seconds: 3, speed: 0.5, reach: 320, radius: 110 },
+  /** Falls where it is used. Nobody can see who is within `radius`. */
+  smoke: { price: 40, seconds: 6, radius: 150 },
 } as const;
 export type PatchId = keyof typeof PATCHES;
 export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
@@ -140,7 +146,7 @@ export type VestId = keyof typeof VESTS;
 /** `ammo` is bullets for the weapon of whoever buys. */
 export type ItemId = WeaponId | PatchId | VestId | 'ammo';
 export const MACHINES = {
-  patches: ['patch', 'overclock', 'encrypt', 'reboot'],
+  patches: ['patch', 'overclock', 'encrypt', 'reboot', 'bullets', 'frost', 'smoke'],
   hardware: ['shotgun', 'rifle', 'raygun', 'vest', 'bomb', 'ammo'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type MachineId = keyof typeof MACHINES;
@@ -148,10 +154,10 @@ export type MachineId = keyof typeof MACHINES;
 export const isSold = (item: ItemId) => Object.values(MACHINES).some((stock) => (stock as readonly ItemId[]).includes(item));
 
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, sniper: 0 },
-  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, sniper: 0 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, sniper: 0.4 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, sniper: 0.4 },
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04, sniper: 0 },
+  daemon: { hp: 55, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1, sniper: 0 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1, sniper: 0.4 },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, sniper: 0.4 },
 } as const;
 export type BugId = keyof typeof BUGS;
 

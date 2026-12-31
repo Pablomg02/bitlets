@@ -8,7 +8,7 @@ import type { Reward, TimedId } from './challenges.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -16,6 +16,8 @@ export const VIEW_RADIUS = 1500;
 export const RESUME_SECONDS = 20;
 /** From the warning on the ground to the blow. */
 export const METEOR_SECONDS = 0.9;
+/** What a frost grenade takes to land. */
+export const FROST_SECONDS = 0.45;
 export const CLAIM_MINUTES = 15;
 
 /** Bits of the last number of an InputTick. Abilities and what is done with weapons travel inside the tick so the client can predict them exactly. */
@@ -40,7 +42,8 @@ export type ClientMessage =
   /** Take, ride, leave a vehicle, offer a pact or accept one: the server works out which from what is nearby. */
   | { t: 'use' }
   | { t: 'buy'; item: ItemId }
-  | { t: 'patch'; i: number }
+  /** `x` and `y` are where it points, for what is thrown. */
+  | { t: 'patch'; i: number; x?: number; y?: number }
   /** Starts or cancels the upload. */
   | { t: 'upload' }
   /** After being deleted. */
@@ -55,7 +58,7 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0 */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number];
-export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048 } as const;
+export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096 } as const;
 
 /** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, chasing, id of the bit it helps or -1 */
 export type BugRow = [number, number, number, number, number, number, number, 0 | 1, number];
@@ -63,6 +66,9 @@ export type BugRow = [number, number, number, number, number, number, number, 0 
 export type VehicleRow = [number, number, number, number, number, number, number, number];
 /** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets), x, y, value (tokens, or index in the matching id list), weapon skin index or number of bullets */
 export type LootRow = [number, 0 | 1 | 2 | 3 | 4, number, number, number, number];
+
+/** id, x, y, tenths of a second left */
+export type SmokeRow = [number, number, number, number];
 
 /** Things that happen once: the client draws them and forgets them. */
 export type FxEvent =
@@ -74,6 +80,8 @@ export type FxEvent =
   | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
   /** It lands METEOR_SECONDS later, and hits that far. */
   | { k: 'meteor'; x: number; y: number; r: number }
+  /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
+  | { k: 'frost'; x: number; y: number; x2: number; y2: number; r: number; o: number }
   | { k: 'ghost' | 'reload'; x: number; y: number; o: number }
   /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. */
   | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number };
@@ -83,7 +91,7 @@ export interface Self {
   x: number; y: number; vx: number; vy: number; kx: number; ky: number;
   hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; abilities: [AbilityId, AbilityId];
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; vest: 0 | 1 | 2; vehicle: number; upload: [number, number] | null;
-  overclock: number; encrypt: number; shield: number; cloak: number;
+  overclock: number; encrypt: number; shield: number; cloak: number; frost: number;
   /** Seconds left of the current dash and its direction. */
   dash: [number, number, number] | null;
   /** Allies in the team, needed to work out the price of the next bomb vest. */
@@ -128,8 +136,8 @@ export type ServerMessage =
   | { t: 'resume'; resume: string }
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
-      info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; fx: FxEvent[];
-      /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while cloaked), and the player's own rank. Sent twice a second. */
+      info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; fx: FxEvent[];
+      /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while hidden), and the player's own rank. Sent twice a second. */
       top?: [number, string, number, number, number][]; rank?: number;
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }

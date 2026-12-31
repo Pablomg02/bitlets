@@ -1,9 +1,10 @@
 import { ABILITIES, COLORS, isFree, type AbilityId } from '../content.ts';
 import { TAU, angleTo, lerp } from '../math.ts';
-import { DASH, blink, dashDirection, decayPush, slide } from '../movement.ts';
+import { DASH, blink, dashDirection, decayPush, slide, thaw } from '../movement.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
 import { steer } from './bots.ts';
 import { newBug } from './bugs.ts';
+import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Bug } from './types.ts';
 
@@ -92,27 +93,27 @@ function beside(sim: Sim, b: Bit): [number, number] {
 }
 /** It fights whoever its bit is fighting. Otherwise, small bugs that come close. It never starts a fight with another bit, and it keeps still while its bit is hidden. */
 function preyOf(sim: Sim, b: Bit): Bit | Bug | null {
-  if (b.cloak > 0) return null;
+  if (isHidden(b)) return null;
   const q = b.quarrel, near = (o: { x: number; y: number }, r: number) => Math.hypot(o.x - b.x, o.y - b.y) < r;
-  if (q && sim.time - q.at < QUARREL_SECONDS && !q.with.gone && near(q.with, HELPER_LEASH) && (q.with.kind === 'bug' ? !sim.friendly(q.with, b) : q.with.cloak <= 0 && !sim.sameTeam(q.with, b))) return q.with;
+  if (q && sim.time - q.at < QUARREL_SECONDS && !q.with.gone && near(q.with, HELPER_LEASH) && (q.with.kind === 'bug' ? !sim.friendly(q.with, b) : !isHidden(q.with) && !sim.sameTeam(q.with, b))) return q.with;
   let best: Bug | null = null, d = 240;
   for (const m of sim.bugsNear(b.x, b.y, d)) if (!m.owner && (m.r < 30 || m.target === b)) { const far = Math.hypot(m.x - b.x, m.y - b.y); if (far < d) { d = far; best = m; } }
   return best;
 }
 export function updateHelper(sim: Sim, m: Bug, dt: number) {
   const b = m.owner!, spec = ABILITIES.helper;
-  if ((m.left -= dt) <= 0 || b.gone) { m.gone = true; if (b.cloak <= 0) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); return; }
+  if ((m.left -= dt) <= 0 || b.gone) { m.gone = true; if (!isHidden(b)) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); return; }
   m.recover -= dt; if ((m.wait -= dt) <= 0) { m.wait = 0.2; m.prey = preyOf(sim, b); }
-  if (Math.hypot(b.x - m.x, b.y - m.y) > HELPER_LOST) { [m.x, m.y] = beside(sim, b); m.vx = m.vy = 0; if (b.cloak <= 0) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); }
+  if (Math.hypot(b.x - m.x, b.y - m.y) > HELPER_LOST) { [m.x, m.y] = beside(sim, b); m.vx = m.vy = 0; if (!isHidden(b)) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); }
   if (m.pull && (m.pull.left -= dt) > 0 && Math.hypot(m.pull.by.x - m.x, m.pull.by.y - m.y) > 60) { sim.reel(m, dt); return; }
   m.pull = null;
-  const t = m.prey && !m.prey.gone && b.cloak <= 0 && !(m.prey.kind === 'bit' && sim.sameTeam(m.prey, b)) ? m.prey : null, to = t ?? b, dir = Math.atan2(to.y - m.y, to.x - m.x), d = Math.hypot(to.x - m.x, to.y - m.y), touching = d < m.r + to.r + 10;
+  const t = m.prey && !m.prey.gone && !isHidden(b) && !(m.prey.kind === 'bit' && sim.sameTeam(m.prey, b)) ? m.prey : null, to = t ?? b, dir = Math.atan2(to.y - m.y, to.x - m.x), d = Math.hypot(to.x - m.x, to.y - m.y), touching = d < m.r + to.r + 10;
   let speed = 0;
   if (m.windup > 0) { if ((m.windup -= dt) <= 0 && t) { m.recover = 0.55; if (d < m.r + t.r + 28) { sim.hurt(t, spec.damage, b); if (t.r < 40) { t.kx += Math.cos(dir) * 120; t.ky += Math.sin(dir) * 120; } } } }
   else if (t && touching) { if (m.recover <= 0) m.windup = 0.22; } else if (t || d > 70) speed = spec.speed;
   m.a += angleTo(m.a, dir) * Math.min(1, dt * 9);
   if (speed) { const s = steer(sim, m, m.a, 1); m.vx = lerp(m.vx, Math.cos(s) * speed, dt * 9); m.vy = lerp(m.vy, Math.sin(s) * speed, dt * 9); } else { const k = 1 - Math.min(1, dt * 9); m.vx *= k; m.vy *= k; }
-  slide(sim.world, m, m.vx + m.kx, m.vy + m.ky, m.r, dt); decayPush(m, dt);
+  const pace = thaw(m.frost); m.frost -= dt; slide(sim.world, m, m.vx * pace + m.kx, m.vy * pace + m.ky, m.r, dt); decayPush(m, dt);
 }
 
 /** The ability that goes with a bit when it uploads. The free ones are always there, and a protected one is already in the account. */

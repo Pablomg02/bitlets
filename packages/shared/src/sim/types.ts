@@ -69,7 +69,9 @@ export interface Bit extends Gunner {
   repair: number; blades: number; cuts: Map<number, number>;
   /** The last one it hurt or was hurt by. */
   quarrel: { with: Bit | Bug; at: number } | null;
-  shield: number; cloak: number; overclock: number; encrypt: number;
+  shield: number; cloak: number; overclock: number; encrypt: number; /** Seconds of cold left: see `thaw`. */ frost: number;
+  /** Inside smoke, where nobody can see it, and the seconds left until the smoke can hide it after giving itself away. */
+  fogged: boolean; exposed: number;
   dash: number; dashX: number; dashY: number;
   pull: { by: Bit; left: number } | null;
   ride: Vehicle | null;
@@ -92,7 +94,7 @@ export interface Bug {
   target: Bit | null; wait: number; windup: number; recover: number; chase: number; rest: number;
   /** Only for helpers: who they help, what they are after and the seconds they have left. */
   owner: Bit | null; prey: Bit | Bug | null; left: number;
-  pull: { by: Bit; left: number } | null;
+  pull: { by: Bit; left: number } | null; frost: number;
 }
 
 export interface Vehicle {
@@ -104,6 +106,9 @@ export interface Vehicle {
 
 /** One that is about to fall. `wait` is what is left until it is announced. */
 export interface Meteor { x: number; y: number; wait: number; left: number; r: number; by: Bit; /** Who was in the team when it was called: it never hurts them, whatever happens before it lands. */ friends: Bit[]; /** Nothing will fall. */ off: boolean }
+/** A frost grenade in the air, and where it will land. */
+export interface Frost { x: number; y: number; left: number; by: Bit }
+export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number } & (
