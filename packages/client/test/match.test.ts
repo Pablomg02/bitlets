@@ -232,3 +232,10 @@ test('the bullets of our team are known from those of anybody else', () => {
   const seen = new Set<string>(); for (let i = 0; i < 40; i++) { other.firing = third.firing = true; other.a = third.a = 0; frame({ ...still, fire: true }); for (const b of match.scene.bullets) seen.add(`${Math.round((b.y - bit.y) / 200)} ${b.mine} ${b.ours}`); }
   assert.deepEqual([...seen].sort(), ['-1 false true', '0 true true', '1 false false']);
 });
+
+test('friends are ours wherever they are, and so are their allies', () => {
+  const { sim, bit, other, match, frame } = connect(1), pal = sim.spawn({ name: 'pal' }); bit.crew = other.crew = 7; Object.assign(pal, { x: 2900, y: 5160 }); pal.boss = other;
+  for (let i = 0; i < 60; i++) frame(still); const ours = () => match.scene.bits.filter((b) => b.ally).map((b) => b.name).sort(); assert.deepEqual(ours(), ['other', 'pal']);
+  Object.assign(other, { x: 9000, y: 5060 }); for (let i = 0; i < 60; i++) frame(still); assert.deepEqual(ours(), ['pal'], 'also when the friend is out of sight'); assert.deepEqual(match.friends, [[other.id, 'other', 9000, 5060, 100]]);
+  other.crew = 0; for (let i = 0; i < 60; i++) frame(still); assert.deepEqual([match.friends, ours()], [[], []]);
+});
