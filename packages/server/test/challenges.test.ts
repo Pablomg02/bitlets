@@ -93,6 +93,12 @@ test('taking your own tokens in and out is not a challenge', async () => {
   }
 });
 
+test('the best upload is the most that has been won, not what was brought in', async () => {
+  const a = await someone(), end = (tokens: number, brought: number, gear = 0) => server.accounts.record(a.id, { life: newLife(brought, gear), ending: 'uploaded', tokens }), best = () => a.profile().totals.best_upload;
+  end(60, 0); assert.equal(best(), 60); assert.equal(end(510, 500).best, false, 'ten of its own are not a record'); assert.equal(best(), 60); end(900, 500, 380); assert.equal(best(), 60);
+  assert.equal(end(570, 500).best, true); assert.equal(best(), 70); assert.equal(a.profile().collection.includes('shape:star'), false); end(1250, 500); assert.equal(a.profile().collection.includes('shape:star'), true);
+});
+
 test('what stops being protected during a match is not risked in the next life without asking', async () => {
   const c = weekly('weapon'), a = await someone(); a.does(c, c.goal); const { id, weapon } = a.profile().stored[0]!, q = await play(a.cookie, { stored: id }); assert.deepEqual([q.bit.weapon.id, q.bit.life.gear], [weapon, 0], 'it does not count as leaving the account');
   time += PROTECTED_DAYS * DAY; q.bit.shield = 0; q.sim.hurt(q.bit, 999, q.sim.spawn({ name: 'Foe' })); await q.wait('end'); q.send({ t: 'again', entry: 0 }); await q.wait('resume'); assert.equal(q.bit.weapon.id, 'knife'); await q.leave(); assert.equal(a.profile().stored.length, 1);
