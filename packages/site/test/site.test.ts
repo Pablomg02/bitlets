@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { BOOKS, BRAND, STYLES, lost, pages } from '../src/pages.ts';
 import { pictures } from '../src/landing/index.ts';
+import { STOPS } from '../src/landing/stops.ts';
 import { FONTS } from '../src/fonts.ts';
 import { LANGUAGES, ORIGIN, PLAY, REPOSITORY, folder, placeFrom, relative, type Language } from '../src/site.ts';
 import { PAGES } from '../src/privacy/index.ts';
@@ -42,6 +43,22 @@ test('the build leaves every file the pages ask for', () => {
 test('the stylesheet only asks for files the build copies', () => { for (const name of ['base.css', ...STYLES]) for (const [, url] of readFileSync(join(import.meta.dirname, '../src', name), 'utf8').matchAll(/url\(([^)]+)\)/g)) assert.ok(FILES.has(`assets/${url}`), url); });
 
 test('the landing page has a picture for every stop, on wide and narrow screens', () => { for (const name of pictures) assert.ok(existsSync(join(import.meta.dirname, `../public/landing/${name}.webp`)), name); });
+
+test('on a phone, every plate of the landing page fits between the menu and the pause button', () => {
+  // Lines of text on a screen of 320x568, counting short: 28 letters fit in one, or 14 in a big title. The plate may take 60% of the height.
+  const lines = (html: string, letters: number) => Math.ceil(html.replace(/<[^>]+>/g, '').replace(/&\w+;/g, '.').trim().length / letters), all = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}(?: [^>]*)?>(.*?)</${tag}>`, 'g'))].map(([, q]) => q!);
+  for (const l of LANGUAGES) for (const env of [{}, { COMING_SOON: 'true' }]) {
+    const html = pages(false, env).find((p) => p.path === folder(l))!.html, sections = html.split('<section ').slice(2).map((q) => q.split('</section>')[0]!); assert.equal(sections.length, STOPS.length - 1);
+    for (const section of sections) {
+      const id = /id="(\w+)"/.exec(section)![1], steps = section.split('<div class="step').slice(1); assert.equal(all(section, 'h2').length, 1, id); assert.ok(steps[0]!.includes('<h2'), `${l} ${id}: the title goes in the first plate`);
+      for (const step of steps) {
+        if (step.startsWith(' controls')) continue; // Not shown on touch screens.
+        const buttons = all(step, 'a').length, text = step.replace(/<p class="go">.*?<\/p>/, ''), height = 48 + all(text, 'h2').reduce((n, q) => n + lines(q, 14) * 30 + 10, 0) + all(text, 'h3').length * 30 + all(text, 'p').reduce((n, q) => n + lines(q, 28) * 23 + 6, 0) + buttons * 66;
+        assert.ok(all(text, 'p').length <= 2 && height <= 568 * 0.6, `${l} ${id}: ${height} px, so split this paragraph in two: ${all(text, 'p')[0]}`);
+      }
+    }
+  }
+});
 
 test('both languages tell the same story', () => {
   const shape = (html: string) => ({ headings: html.match(/<h[23]/g)?.length, items: html.match(/<li/g)?.length, pictures: html.match(/<img/g)?.length, rows: html.match(/<tr/g)?.length, paragraphs: html.match(/<p/g)?.length });

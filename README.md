@@ -2,12 +2,16 @@
 
 ![In a town at sunset, a bit makes a giant bug drop its tokens, another uploads theirs to the cloud under fire, and two more ride past on motorbikes. Coming soon to bitlets.io](docs/images/posters/github-en.jpg)
 
-A casual multiplayer extraction game for the browser: fight other bits, collect resources and rule Cache Island.
+A casual multiplayer extraction game for the browser: fight for the resources of Cache Island, get them out in time and build your house.
 
 You play as a **bit**, and everyone on the island is after the same thing: its **tokens**. Hunt **bugs** for them or take them from
 other bits, buy gear from vending machines, team up or betray, and upload yourself to the cloud before someone deletes you, because
 then you lose what you carry. Matches never end: you join a running room, play for as long as you like and leave with whatever you
 managed to keep.
+
+What you keep is above all for your **house**, the data centre of the AI you play for. It starts with an old computer and grows with
+servers and the energy to run them, and what counts is how much they can compute. The tokens also buy looks, which never help in a match.
+The house is about to arrive. Cities with everybody's houses, and weekly leagues where computing capacity scores, come after it.
 
 - Plays in the browser. No install and no sign-up needed.
 - No loot boxes, no roulettes, nothing sold for real money. Tokens are points, not a cryptocurrency.
@@ -38,6 +42,7 @@ npm run dev
 | `npm run typecheck` | Type checks every package |
 | `npm run arena` | Makes bots of each level compete |
 | `npm run image` | Builds the image to [run a server](docs/self-hosting.md) with Podman |
+| `npm run site` | Builds the website |
 | `npm run showcase` | Builds the page that plays without a server |
 | `npm run check` | Type checks, tests and builds, before pushing |
 
@@ -47,8 +52,9 @@ npm run dev
 |---|---|
 | `packages/shared` | Island, simulation, balance data and network protocol. Runs on both sides |
 | `packages/server` | Rooms, bots, accounts, storage and match telemetry |
-| `packages/client` | Rendering, input, menus and translations (English and Spanish) |
-| `docs` | [Design](docs/design.md), [architecture](docs/architecture.md), [telemetry](docs/telemetry.md) and [privacy](docs/privacy.md) for hosts |
+| `packages/client` | Rendering, input, sound, menus and translations (English and Spanish) |
+| `packages/site` | [The website](docs/site.md): landing page, player guide and developer guide |
+| `docs` | [Design](docs/design.md), [architecture](docs/architecture.md), [telemetry](docs/telemetry.md), [hosting](docs/self-hosting.md), [security](docs/security.md) and [privacy](docs/privacy.md) for hosts |
 
 ## Take part
 

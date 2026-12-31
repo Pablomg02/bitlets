@@ -86,8 +86,8 @@ ${p.settings()}
 ${p.run('SERVER_NAME="La isla de Ana" ROOM_SIZE=20 npm start')}
 <p>Donde la tabla dice Sí o No, escribe <code>true</code> o <code>false</code>. Hay algunos más, sobre todo técnicos, en ${p.doc('docs/architecture.md#settings', 'la lista completa')}.</p>
 <h2>En el código</h2>
-<p>Los precios, el daño de las armas, la velocidad de los vehículos, lo que suelta cada bug o los tokens que se pierden al ser borrado no tienen ajuste. Están juntos en dos archivos fáciles de leer:</p>
-${p.paths([['packages/shared/src/content.ts', 'Armas, habilidades, consumibles, vehículos y bugs, con sus números.'], ['packages/shared/src/economy.ts', 'Los tokens: cuántos puedes meter, cuántos caen y cuánto se tarda en subirlos.']])}
+<p>Los precios, el daño de las armas, la velocidad de los vehículos, lo que suelta cada bug o los tokens que se pierden al ser borrado no tienen ajuste. Están juntos en tres archivos fáciles de leer:</p>
+${p.paths([['packages/shared/src/content.ts', 'Armas, habilidades, consumibles, vehículos y bugs, con sus números.'], ['packages/shared/src/economy.ts', 'Los tokens: cuántos puedes meter, cuántos caen, cuánto se tarda en subirlos y cuánto cabe en un inventario.'], ['packages/shared/src/goods.ts', 'Lo que vende la tienda del menú, con sus precios.']])}
 <p>En ${to('change', 'Cambiar el juego')} hay un ejemplo. Recuerda que entonces tienes que ${to('rights', 'ofrecer tu código')} a quien juegue.</p>
 <h2>Cada servidor es un mundo</h2>
 <p>Las cuentas y los tokens son de cada servidor y no pasan de uno a otro. Por eso puedes regalar mil tokens en el tuyo sin estropearle la partida a nadie.</p>`,
@@ -97,7 +97,7 @@ ${p.paths([['packages/shared/src/content.ts', 'Armas, habilidades, consumibles, 
       body: (p, to) => `
 <h2>Qué hay en la carpeta de datos</h2>
 ${p.table(['Archivo', 'Qué contiene'], [
-  ['<code>bitlets.sqlite</code>', 'Las cuentas: nombre, tokens, colección, estadísticas y sesiones abiertas'], ['<code>telemetry.sqlite</code>', 'Contadores para equilibrar las armas, sin nombres ni direcciones'], ['<code>secret.key</code>', 'La clave de la verificación en dos pasos, si no la has puesto tú en <code>SECRET_KEY</code>'],
+  ['<code>bitlets.sqlite</code>', 'Las cuentas: nombre, tokens, inventario, lo que han comprado, colección, estadísticas y sesiones abiertas'], ['<code>telemetry.sqlite</code>', 'Contadores para equilibrar las armas, sin nombres ni direcciones'], ['<code>secret.key</code>', 'La clave de la verificación en dos pasos, si no la has puesto tú en <code>SECRET_KEY</code>'],
 ], 'loose')}
 <p>No se pide el correo a nadie. De las contraseñas solo se guarda un resumen del que no se pueden sacar. Las partidas privadas no guardan nada.</p>
 <h2>Copias de seguridad</h2>
@@ -110,7 +110,7 @@ ${p.run('podman exec bitlets node backup.ts > copia.sqlite')}
 </ul>
 <p>Cómo recuperar una copia o mudarse a otro ordenador está en ${p.doc('docs/self-hosting.md#restore', 'la guía para montar un servidor')}.</p>
 <h2>Cuando se apaga</h2>
-<p>Al parar el servidor, los tokens que llevaba cada jugador van a su cuenta. Los invitados tienen ${p.CLAIM_MINUTES} minutos para crear una cuenta cuando vuelva y quedarse con los suyos. Aun así, las partidas se cortan. Busca un momento tranquilo.</p>
+<p>Al parar el servidor, lo que llevaba cada jugador va a su cuenta. Los invitados tienen ${p.CLAIM_MINUTES} minutos para crear una cuenta cuando vuelva y quedarse con lo suyo. Aun así, las partidas se cortan. Busca un momento tranquilo.</p>
 <p>Lo que hace falta para montarlo está en ${to('host', 'Montar un servidor')}.</p>`,
     },
     code: {
@@ -134,13 +134,13 @@ ${p.paths([['docs/design.md', 'Las reglas del juego y sus motivos.'], ['docs/arc
 <ol class="plain">
 <li><strong>Pulsas una tecla.</strong> El navegador la envía al servidor. Nunca dice dónde estás ni a quién has dado, solo lo que has pulsado.</li>
 <li><strong>El servidor mueve la isla</strong> ${p.ticks} veces por segundo: bits, bugs, balas y tokens.</li>
-<li><strong>Te cuenta lo que tienes cerca</strong> ${p.snapshots} veces por segundo. Lo que está a más de unos ${p.sight} metros no se envía, salvo dónde están los cinco que más tokens llevan.</li>
+<li><strong>Te cuenta lo que tienes cerca</strong> ${p.snapshots} veces por segundo. Lo que está a más de unos ${p.sight} metros no se envía, salvo dónde están los cinco que más tokens llevan, tus amigos y El Monolito.</li>
 <li><strong>El navegador lo dibuja.</strong> A los demás los enseña con un poco de retraso, para que se muevan sin saltos.</li>
 </ol>
 <h2>Por qué no notas la espera</h2>
 <p>El navegador tiene las mismas reglas que el servidor. Cuando pulsas, mueve tu bit al momento y lo corrige si el servidor dice otra cosa. Por eso andar o hacer un dash no espera a la conexión.</p>
 <h2>Y las trampas</h2>
-<p>Como el servidor decide el movimiento, el daño y los tokens, cambiar el juego en tu navegador no te da vida ni dinero. Tampoco te enseña a quien está escondido en la niebla, porque ese dato no llega.</p>
+<p>Como el servidor decide el movimiento, el daño y los tokens, cambiar el juego en tu navegador no te da vida ni dinero. Tampoco te enseña a quien está escondido en la niebla o en el humo, porque ese dato no llega.</p>
 ${p.tip('<strong>Todo se puede repetir.</strong> El azar de una partida sale de una semilla, así que una prueba puede jugar la misma partida dos veces y obtener lo mismo.')}
 <p>Los detalles están en ${p.doc('docs/architecture.md#match-loop', 'el documento de arquitectura')}. Si quieres tocar algo, ve a ${to('change', 'Cambiar el juego')}.</p>`,
     },
@@ -157,7 +157,7 @@ ${p.tip('<strong>Todo se puede repetir.</strong> El azar de una partida sale de 
 </ol>
 <h2>Dónde está lo demás</h2>
 ${p.table(['Quieres cambiar', 'Archivo'], [
-  ['Precios, armas, vehículos y bugs', p.repo('packages/shared/src/content.ts')], ['Cuántos tokens caen, se meten o se suben', p.repo('packages/shared/src/economy.ts')], ['Una regla de la partida', p.repo('packages/shared/src/sim/sim.ts')], ['La velocidad al andar', p.repo('packages/shared/src/movement.ts')], ['La forma de la isla', p.repo('packages/shared/src/world.ts')], ['Los textos', `${p.repo('packages/client/src/i18n/es.ts')} y ${p.repo('packages/client/src/i18n/en.ts')}`], ['El aspecto de los personajes', p.repo('packages/client/src/render/models.ts')], ['Los colores y la luz', p.repo('packages/client/src/render/palette.ts')], ['Los sonidos', p.repo('packages/client/src/audio/recipes.ts')],
+  ['Precios, armas, vehículos y bugs', p.repo('packages/shared/src/content.ts')], ['Cuántos tokens caen, se meten o se suben', p.repo('packages/shared/src/economy.ts')], ['Lo que vende la tienda del menú', p.repo('packages/shared/src/goods.ts')], ['Los desafíos', p.repo('packages/shared/src/challenges.ts')], ['Una regla de la partida', p.repo('packages/shared/src/sim/sim.ts')], ['La velocidad al andar', p.repo('packages/shared/src/movement.ts')], ['La forma de la isla', p.repo('packages/shared/src/world.ts')], ['Los textos', `${p.repo('packages/client/src/i18n/es.ts')} y ${p.repo('packages/client/src/i18n/en.ts')}`], ['El aspecto de los personajes', p.repo('packages/client/src/render/models.ts')], ['Los colores y la luz', p.repo('packages/client/src/render/palette.ts')], ['Los sonidos', p.repo('packages/client/src/audio/recipes.ts')],
 ], 'loose')}
 <h2>Que no se rompa nada</h2>
 <ul class="plain">

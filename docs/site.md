@@ -42,8 +42,8 @@ about the original project and always links to it.
 
 What no setting changes is in `src`, for you to edit:
 
-- **Without sign-ups or private matches,** the landing page and the chapters about accounts, friends, the island and the collection still
-  talk about them.
+- **Without sign-ups or private matches,** the landing page and the chapters about accounts, friends, tokens, the island and the inventory
+  still talk about them.
 - **`SERVER_NAME` does not change the website.** The name is in the texts, and the logo in `packages/client/public/brand`.
 - **The licences.** Every page says that it is based on Bitlets and links to the original and to the licence of its texts and pictures. Keep
   that, and say what you changed.
@@ -151,12 +151,17 @@ and `REVISED` too. Anyone who serves the website in another way has to check wha
 It is a trip over the island that takes a day. `src/landing/stops.ts` says where the camera rests, who is there and what time it is, and
 the section of the page with the same id has the text, from `src/landing/en.ts` and `es.ts`.
 
+- Each paragraph is a step, and the title goes with the first one. With enough room, a section shows all its steps at once. On phones and in
+  low windows each step is a plate of its own, below the scene or next to it, and they take turns while the camera waits. A paragraph that is
+  too long for a small phone makes `test/site.test.ts` fail: split it in two.
+- `landing.css` decides the layout by the size of the screen. `PHONE` in `index.ts`, `page.ts` and `journey.ts` have the same limits, so that
+  the scene is in the part that the text leaves free. `phone` in a stop frames it for upright phones.
 - The first thing people see is a still picture. `page.ts` is tiny and loads the 3D background, `live.ts`, once the page is readable.
 - The background is the game's own renderer. If a device has no 3D, or runs badly even with fewer pixels, the still pictures stay.
 - With reduced motion or data saving on, the background only moves if the reader presses the button.
 - The page works without JavaScript.
 
-After changing a stop or a model, draw the still pictures again:
+After changing a stop, how it is framed or a model, draw the still pictures again:
 
 ```bash
 CHROME=/path/to/chrome npx tsx packages/site/tools/stills.ts
