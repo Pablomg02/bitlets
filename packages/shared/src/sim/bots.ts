@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isSold, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
@@ -6,6 +6,7 @@ import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W, ringAt } from '../world.ts';
 import { isBetter, outranks } from './armor.ts';
 import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
+import { blowReach } from './big.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import { spoils, tokensOf } from './kinds.ts';
 import { forgives, isRaiding, outOfBlow, raidTarget, raidWay, shareRaid } from './mega.ts';
@@ -14,7 +15,7 @@ import { atPeace, holdsBack, inTheWay, isAccident, mind, newManners, wrong } fro
 import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
-import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
+import { classFor, handle, inHands, needs, prefers, tierOf } from './weapons.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
 const NAMES = [
@@ -66,7 +67,8 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   if (!foe && boss) foe = sim.bugsNear(boss.x, boss.y, 420).find((m) => !m.owner && m.target) ?? null;
   if (!foe || (foe.kind === 'bug' && foe.r > 30)) foe = raidTarget(sim, b, brain) ?? foe;
   // Whoever is uploading does not go looking for trouble.
-  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug')) {
+  // Nor does whoever has in sight a weapon that nobody sells, better than its own.
+  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && !isSold(l.weapon.id) && !isBase(l.weapon.id) && fetches(b, brain, l))) {
     const wanted = pickFight(sim, b, brain);
     if (wanted && (!foe || wanted.kind === 'bit')) { foe = wanted; if (foe.kind === 'bit') { brain.foe = foe; brain.foeFor = 6; } }
   }
@@ -106,7 +108,9 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
     const fooled = m.type === 'trojan' && !m.drawn && gap(b, m) > 260;
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < (m.type === 'miner' ? 500 : 220)).length;
     // Dodging works better with the big ones, which warn for longer.
-    const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
+    // Those that carry a weapon are for several: it hurts less, and takes less, with somebody else already at it.
+    const others = big && m.gun ? sim.bitsNear(m.x, m.y, 600).filter((o) => o !== b && o.quarrel?.with === m && sim.time - o.quarrel.at < 4).length : 0;
+    const pain = (damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6))) / (1 + others) ** 2;
     if (pain > lifeOf(b) * 0.8 || (big && b.hp < 60)) continue;
     consider(m, ((fooled ? BUGS.leak.tokens : spoils(b, m)) + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
@@ -201,12 +205,15 @@ const TASTE: Record<'melee' | 'other', AbilityId[]> = {
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
   if (l.kind === 'patch') return b.patches.length < MAX_PATCHES && (l.patch !== 'bullets' || classFor(b) !== null);
-  if (l.kind === 'weapon') return WEAPONS[l.weapon.id].tier > tierOf(b);
+  if (l.kind === 'weapon') return prefers(b, l.weapon.id);
   if (l.kind === 'armor') return isBetter(b.armor, { id: l.armor, points: l.points - 5 });
   if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;
   const taste = TASTE[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other'];
   return brain.skill.judgement > 0.5 && b.abilities[0] !== l.ability && taste.indexOf(l.ability) < taste.indexOf(b.abilities[1]);
 }
+
+/** Whether it would go for it: close enough, for somebody who needs bullets twice as far, and worth it. */
+const fetches = (b: Bit, brain: Brain, l: Loot) => gap(b, l) < (200 + brain.skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2) && (!l.only || l.only === b) && worth(b, brain, l);
 
 /** Still uploading, unless somebody comes too close. */
 function stay(sim: Sim, b: Bit, brain: Brain): boolean {
@@ -221,8 +228,8 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
 
 function errands(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain;
-  let l: Loot | null = null, near = (200 + skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2);
-  for (const o of sim.loot) { const d = gap(b, o); if (d < near && (!o.only || o.only === b) && worth(b, brain, o)) { near = d; l = o; } }
+  let l: Loot | null = null, near = Infinity;
+  for (const o of sim.loot) { const d = gap(b, o); if (d < near && fetches(b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
   const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
   const box = boxFor(sim, b, 200 + skill.sight * 0.6, skill.judgement > 0.5); if (box) { if (box === boxNear(sim, b)) openBox(sim, b, box); else brain.detour = [box.x, box.y]; return; }
@@ -330,7 +337,8 @@ function distanceTo(b: Bit, t: Foe): number {
   if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
   if (w.sight && t.kind === 'bit') return w.range * 0.75;
   if (t.kind === 'bit') return Math.min(bestDistance(b.weapon.id, t.weapon.id) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
-  if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.min(bestDistance(b.weapon.id, t.gun.weapon.id), w.range * 0.6);
+  // From the big ones, out of their blow.
+  if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.max(Math.min(bestDistance(b.weapon.id, t.gun.weapon.id), w.range * 0.6), BUGS[t.type].radius > 30 ? Math.min(blowReach(t) + 45, w.range * 0.7 + t.r) : 0);
   // Out of the blow around it, if the weapon reaches.
   if (t.type === 'monolith' && w.kind !== 'melee') return Math.min(MEGA.slam.radius + 80, w.range * 0.75 + t.r);
   return w.kind === 'melee' ? w.range * 0.6 + t.r * 0.8 : t.r > 40 ? 215 : 160;
@@ -346,9 +354,12 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   for (const f of sim.frosts) if (f.by !== b && !f.friends.includes(b) && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
   if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.striking) {
     if (m.gone || m.windup <= 0 || sim.friendly(m, b) || Math.abs(m.x - b.x) > 200) continue;
-    const slam = m.type === 'firewall', reach = slam ? SLAM_RADIUS + 25 : m.r + b.r + BITE_REACH + 8;
-    if ((slam ? SLAM_WARNING : BITE_WARNING) - m.windup > react * 0.6 && gap(m, b) < reach) return facing(m, b);
+    const slam = m.type === 'firewall', { blow }: BugSpec = BUGS[m.type], reach = slam ? SLAM_RADIUS + 25 : blow ? blowReach(m) + 25 : m.r + b.r + BITE_REACH + 8;
+    if ((slam ? SLAM_WARNING : blow ? blow.warning : BITE_WARNING) - m.windup > react * 0.6 && gap(m, b) < reach) return facing(m, b);
   }
+  // Across the line, and always to the same side: whoever comes back walks into it.
+  const big = brain.target?.kind === 'bug' && brain.target.r > 30 && (brain.target.line > 0 || brain.target.burst > 0) ? brain.target : null, off = big ? angleTo(big.a, facing(big, b)) : 9;
+  if (big && Math.abs(off) < 0.45 && gap(big, b) < 480) return facing(big, b) + (Math.PI / 2) * (Math.abs(off) > 0.06 ? Math.sign(off) : brain.side);
   if (!brain.target || (brain.target.kind === 'bug' && !brain.target.gun)) return null;
   let soon = 0.45, way: number | null = null;
   for (const q of sim.bullets) {

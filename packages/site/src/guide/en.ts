@@ -7,7 +7,7 @@ export const en: GuideTexts = {
   words: {
     weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', points: 'Points', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', machinesHere: 'Machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
-    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer', shell: 'Shell', worm: 'Worm', miner: 'Miner', monolith: 'The Monolith' },
+    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer', shell: 'Shell', worm: 'Worm', miner: 'Miner', monolith: 'The Monolith', ransomware: 'The Ransomware', overflow: 'The Overflow' },
   },
   chapters: {
     start: {
@@ -140,11 +140,21 @@ ${p.figure('miner', 'A round bug with a yellow helmet and a pick, next to a heap
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
-<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too, which nobody sells. Now and then, a ${p.t.weapon.laser.toLowerCase()} too.</p>
+<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too, which nobody sells.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
-<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour, its own ${p.t.weapon.raygun.toLowerCase()} and, now and then, a ${p.t.weapon.freezer.toLowerCase()}. Nobody knows who wrote it.</p>
+<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
+<h2>The Ransomware</h2>
+${p.figure('ransomware', 'The Ransomware, a red padlock with legs, shoots a freezer at a bit that walks away, covered in ice')}
+<p>A padlock with legs and a ${p.t.weapon.freezer.toLowerCase()}, in the ${to('island', 'middle of the island')}. It is slow and very tough. A red line says where it is about to shoot. If it freezes you, it slides over, opens and keeps ${p.percent(p.BUGS.ransomware.blow.takes.part)} of your tokens. If it does not, its blows only hurt.</p>
+<p>What it has taken is written over it, and all of it falls when somebody deletes it, for whoever gets there first. So the more it has robbed, the more it is worth.</p>
+<ul><li><strong>Keep changing direction</strong> while it shoots, or get behind something.</li><li><strong>Stay far away:</strong> if it has a long way to slide, you have time to get out of the red circle.</li><li><strong>Attack while it reloads.</strong></li></ul>
+<h2>The Overflow</h2>
+${p.figure('overflow', 'The Overflow, orange and bulging out of its tank, sweeps the ground with a laser while a bit walks away from it')}
+<p>A leak that no longer fits in its tank, with a ${p.t.weapon.laser.toLowerCase()}. The less health it has left the bigger it gets, and it goes from green to yellow and then to red. Its ray comes out hotter and lasts longer, and it rests less.</p>
+<ul><li><strong>Look at the line before the ray.</strong> Sometimes it is on you and sometimes ahead of you, waiting for you to walk into it. Go away from it.</li><li><strong>It turns slowly:</strong> close to it you walk around it faster than it can follow. Not too close, though: when the ground goes red, step back.</li><li><strong>Leave the end for when you are well.</strong> That is when it is most dangerous.</li></ul>
+<p>There is one of each. They leave the weapon they use, an ability that is at least rare, medium armour, a consumable and bullets. Anybody can take them. Two bits can do it, or one who is well prepared and quick. The next one takes ${p.n(p.BUGS.overflow.back / 60)} minutes and turns up somewhere else.</p>
 <h2>The Monolith</h2>
 ${p.figure('monolith', 'The Monolith, a giant made of old computers with a screen for a face, about to strike three bits')}
 <p>Every ${p.n(p.megaMinutes)} minutes or so, the map marks a place inland and counts down a minute. That is where The Monolith falls. If nobody deletes it, it leaves after ${p.n(p.MEGA.stays / 60)} minutes.</p>
@@ -258,7 +268,7 @@ ${p.quickest()}
 <p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
 <p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>The freezer and the laser</h2>
-<p>These are not sold either. ${to('bugs', 'The Goose')} drops a ${p.t.weapon.freezer.toLowerCase()} now and then and ${to('bugs', 'The Firewall')}, a ${p.t.weapon.laser.toLowerCase()}. Some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
+<p>These are not sold either. ${to('bugs', 'The Ransomware')} carries a ${p.t.weapon.freezer.toLowerCase()} and ${to('bugs', 'The Overflow')}, a ${p.t.weapon.laser.toLowerCase()}. Some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
 <ul class="plain">
 <li><strong>If they freeze you,</strong> you cannot walk, nor use ${p.t.ability.dash} or ${p.t.ability.blink}, for ${p.n(p.FROZEN.seconds)} second. You can still shoot and use the shield. After that nobody can freeze you again for ${p.n(p.FROZEN.immune)} seconds, however many they are.</li>
 <li><strong>To avoid it,</strong> do not stay in range: the shield stops the cold, and behind something no shots reach you. If a little over a second goes by without a hit, the count starts again.</li>
@@ -277,7 +287,7 @@ ${p.magazines()}
 <p>The basic weapon you start with always stays with you. You can carry one more: bought, picked up or stored from another match. <kbd>X</kbd> changes between them. If you take a new one, you drop the one you had found before.</p>
 <p>What you carry on your back weighs too, though half as much as in your hands. With the knife and a rifle on your back you run slower than with the knife alone.</p>
 <p><strong>The first one comes by itself.</strong> While you only have a basic weapon, every ${p.n(p.FIRST_WEAPON.bugs)} bugs you delete drop a ${p.t.weapon.smg.toLowerCase()} or a ${p.t.weapon.shotgun.toLowerCase()}. It is lent, so it does not go to your inventory.</p>
-<p>Weapons stay on the ground for less than half a minute. You also get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers, The Firewall and The Goose. Now and then there is one in ${to('machines', 'a box')}.</p>
+<p>Weapons stay on the ground for less than half a minute. You also get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers and all the big ones. Now and then there is one in ${to('machines', 'a box')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
@@ -294,7 +304,7 @@ ${p.abilities({
   blink: { alt: 'A green bit vanishes from one spot and appears in another', text: `Teleports you ${p.facts.blinkMetres} metres the way you aim. It goes through walls if there is room on the other side.` },
   shield: { alt: 'A bubble stops the bullets going towards a bit', text: `A bubble that stops all damage for ${p.s(p.facts.shield)}. It breaks if you shoot.` },
   pulse: { alt: 'A wave pushes a bit and two bugs away', text: `Pushes everyone around you away and takes ${p.facts.pulseDamage} health from them. Perfect when a pack surrounds you.` },
-  hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The Firewall and The Monolith are too heavy to pull: they only lose the health.` },
+  hook: { alt: 'A bit catches another one with a hook', text: `Pulls the first one it touches towards you and takes ${p.facts.hookDamage} health. The big ones are too heavy to pull, except The Goose: they only lose the health.` },
   cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs and bots stop chasing you. Shooting gives you away.` },
 })}
 <h2>The ones you have to find</h2>
@@ -327,7 +337,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
-${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans and Sniffers drop it, and so do the blue shells.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans, Sniffers, The Ransomware and The Overflow drop it, and so do the blue shells.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
 <p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. If you upload with it on, it goes to ${to('collection', 'your inventory')} with the points it has left.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
@@ -384,7 +394,7 @@ ${p.map('Map of the island from above, with its areas and machines')}
 ${p.table(['Where', 'What lives there', 'What there is'], [
   ['Coast', 'Leaks and worms. There is always one close by.', 'Simple boxes, and scooters where the roads end.'],
   ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'The machines and better boxes.'],
-  ['Middle', 'More daemons, Sniffers and The Firewall.', 'The best boxes and the most tokens. A pair of machines too.'],
+  ['Middle', 'More daemons, Sniffers, The Firewall, The Ransomware and The Overflow.', 'The best boxes and the most tokens. A pair of machines too.'],
 ])}
 <p>Bugs stay in their part of the island, although some will follow you for a while. The Goose can chase you as far as the beach.</p>
 <h2>Areas</h2>
@@ -395,7 +405,7 @@ ${p.table(['Area', 'What you find'], [
   [p.t.zone.lakes, 'Quiet places on the coast. The water slows you down.'],
   [`${p.t.zone.motherboard}, ${p.t.zone.power} and ${p.t.zone.node}`, 'Towns and crossroads with machines and vehicles. There is a bit of everything, people included.'],
   [p.t.zone.ruins, 'The middle of the island. Broken walls to take cover behind, and somebody behind them.'],
-  [p.t.zone.firewall, 'Home of the toughest bug on the island.'],
+  [p.t.zone.firewall, 'Home of the bug that gives it its name.'],
 ])}
 <p>You always land on the coast, away from other bits, with some small bug in sight and nothing dangerous near.</p>
 <h2>Day and night</h2>
@@ -425,7 +435,7 @@ ${p.speeds('On foot')}
 <p>Off the road they go ${p.percent(1 - p.facts.offRoad)} slower, and in the water they hardly move.</p>
 <h2>Driving</h2>
 <p>Get close and press <kbd>F</kbd> to get on and off. Drive with the same keys you walk with. The driver can neither shoot nor use abilities.</p>
-<p>If you go fast and run into someone, you take ${p.facts.runOver} health from them with every hit and push them away. Do not try it on The Firewall: you are the one who gets thrown off. A hard hit also knocks you off the vehicle.</p>
+<p>If you go fast and run into someone, you take ${p.facts.runOver} health from them with every hit and push them away. Do not try it on the big bugs: you are the one who gets thrown off. A hard hit also knocks you off the vehicle.</p>
 <h2>Two on a motorbike</h2>
 ${p.figure('passenger', 'A bit drives the motorbike and its ally shoots from the back')}
 <p>The motorbike carries one passenger, as long as they are on your ${to('pacts', 'team')}. The passenger can shoot.</p>
@@ -442,8 +452,8 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots, Trojans and Sniffers bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
-<li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the two big bugs')} drop them. Sometimes a monthly challenge gives one too.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots and the bugs that shoot bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
+<li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the bugs of the same name')} drop them. Sometimes a monthly challenge gives one too.</li>
 </ul>
 <h2>What you keep between matches</h2>
 <p>With an account, your inventory keeps up to ${p.MAX_STORED} weapons and ${p.MAX_STORED} abilities: the weapon you had found when you uploaded, in your hands or on your back, and ${to('abilities', 'the ability you had found')}.</p>

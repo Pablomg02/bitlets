@@ -22,16 +22,16 @@ export function chill(sim: Sim, o: Bit | Bug, id: WeaponId) {
 }
 
 /* ---------- The laser ---------- */
-/** A moment of the beam. It stops at the first one it touches, and hurts more the longer it stays on the same one. */
-export function burn(sim: Sim, b: Bit) {
-  const w: Weapon = WEAPONS[b.weapon.id], ca = Math.cos(b.a), sa = Math.sin(b.a), wall = sim.world.cast(b.x, b.y, b.a, w.range + MUZZLE);
+/** A moment of the beam. It stops at the first one it touches, and hurts more the longer it stays on the same one. `hot` is how hot it comes out, from 0 to 1. */
+export function burn(sim: Sim, b: Bit | Bug, hot = 0) {
+  const { id } = b.kind === 'bit' ? b.weapon : b.gun!.weapon, w: Weapon = WEAPONS[id], edge = b.kind === 'bit' ? MUZZLE : Math.max(MUZZLE, b.r), ca = Math.cos(b.a), sa = Math.sin(b.a), wall = sim.world.cast(b.x, b.y, b.a, w.range + MUZZLE);
   let hit: Bit | Bug | null = null, near = wall;
-  for (const o of sim.targets(b, w.range + MUZZLE + 60, true)) { const d = onRay(b, o, ca, sa, near + o.r, 4); if (d !== null && d - o.r * 0.5 < near) { near = d - o.r * 0.5; hit = o; } }
-  const same = !!hit && b.heat?.on === hit && sim.time - b.heat.at < w.heat!.grace, seconds = same ? b.heat!.seconds + w.cooldown : 0;
+  for (const o of b.kind === 'bit' ? sim.targets(b, w.range + MUZZLE + 60, true) : sim.preyNear(b.x, b.y, w.range + MUZZLE + 60)) { const d = onRay(b, o, ca, sa, near + o.r, 4); if (d !== null && d - o.r * 0.5 < near) { near = d - o.r * 0.5; hit = o; } }
+  const same = !!hit && b.heat?.on === hit && sim.time - b.heat.at < w.heat!.grace, seconds = same ? b.heat!.seconds + w.cooldown : hot * w.heat!.seconds;
   // It goes on as if there was nobody when they are hidden: where it ends would tell everybody else.
-  const len = hit?.kind === 'bit' && isHidden(hit) ? wall : Math.max(MUZZLE, near);
-  sim.emit(b.x, b.y, { k: 'ray', x: b.x + ca * MUZZLE, y: b.y + sa * MUZZLE, x2: b.x + ca * len, y2: b.y + sa * len, r: Math.round(Math.min(1, seconds / w.heat!.seconds) * 10), o: b.id });
+  const len = hit?.kind === 'bit' && isHidden(hit) ? wall : Math.max(MUZZLE, near), from = Math.min(edge, len);
+  sim.emit(b.x, b.y, { k: 'ray', x: b.x + ca * from, y: b.y + sa * from, x2: b.x + ca * len, y2: b.y + sa * len, r: Math.round(Math.min(1, seconds / w.heat!.seconds) * 10), o: b.id });
   if (!hit) return;
   // What stops it also cools it down.
-  b.heat = sim.hurt(hit, damageAt(b.weapon.id, seconds), b) ? { on: hit, seconds, at: sim.time } : null;
+  b.heat = sim.hurt(hit, damageAt(id, seconds), b) ? { on: hit, seconds, at: sim.time } : null;
 }

@@ -9,7 +9,7 @@ import type { Bug } from './types.ts';
 /**
  * Bugs that fight with a weapon. They are where the weapons that no machine sells come from, so what they carry is in sight and is exactly what they drop. A weapon in
  * their hands does the same as in ours: same damage, magazine and line. What makes them easier than a bit is how they use it: they take a while to draw, stop
- * between shots and stand still to aim.
+ * between shots and stand still to aim. The two big ones have their own way: see big.ts.
  */
 const armsOf = (type: BugId) => (BUGS[type] as BugSpec).arms;
 
@@ -18,11 +18,11 @@ export function armFor(sim: Sim, type: BugId): Gunner | null {
   const weapon = { id: sim.rng.pick(arms), skin: sim.botSkin() };
   return { weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, fireWait: 0, burst: 0 };
 }
-/** Whether everybody sees the line of its weapon. */
-export const showsLine = (bug: Bug) => !!bug.gun && bug.drawn && isAiming(bug.gun);
+/** Whether everybody sees the line of its weapon, or of what it is about to do with it. */
+export const showsLine = (bug: Bug) => !!bug.gun && bug.drawn && (isAiming(bug.gun) || bug.line > 0);
 
 /** Seconds without anybody to shoot at until it puts the weapon away. */
-const CALM = 4;
+export const CALM = 4;
 /** Seconds before it shoots at somebody else with the weapon already out. */
 const TURNING = 0.7;
 

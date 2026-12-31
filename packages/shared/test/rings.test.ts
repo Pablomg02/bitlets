@@ -16,7 +16,7 @@ test('the rings go from the sea to the middle without skipping any, and the zone
 test('on the coast there are only small bugs, and the worst ones are in the middle', () => {
   for (let seed = 1; seed <= 4; seed++) {
     const { bugs } = new Sim({ seed }), of = (ring: RingId) => bugs.filter((m) => ringAt(m.homeX, m.homeY) === ring);
-    assert.deepEqual([...new Set(of('coast').map((m) => m.type))].sort(), ['leak', 'worm']); assert.ok(of('inland').some((m) => m.type === 'trojan')); for (const type of ['firewall', 'sniffer']) assert.ok(bugs.filter((m) => m.type === type).every((m) => ringAt(m.x, m.y) === 'middle'));
+    assert.deepEqual([...new Set(of('coast').map((m) => m.type))].sort(), ['leak', 'worm']); assert.ok(of('inland').some((m) => m.type === 'trojan')); for (const type of ['firewall', 'sniffer', 'ransomware', 'overflow']) assert.ok(bugs.filter((m) => m.type === type).every((m) => ringAt(m.x, m.y) === 'middle'));
     // What they are worth, for each tile.
     const [coastal, inland, middle] = RINGS.map((r) => of(r).filter((m) => m.type !== 'goose').reduce((n, m) => n + (BUGS[m.type] as BugSpec).tokens, 0) / RING_TILES[r].length); assert.ok(inland! > coastal! * 1.5 && middle! > inland! * 1.2, `${coastal} ${inland} ${middle}`);
   }

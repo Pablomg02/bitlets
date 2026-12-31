@@ -351,19 +351,20 @@ Machines sell the ordinary weapons. The sniper rifle, the freezer and the laser 
 
 | Way | What it does |
 |---|---|
-| Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. Sniffers carry the sniper rifle; the strongest weapons will come with big bugs, which are not built yet |
+| Bugs that carry weapons | Bring them to the island. They attack with the weapon and drop it when deleted. Sniffers carry the sniper rifle, [The Ransomware](#the-ransomware-and-the-overflow) the freezer and The Overflow the laser |
 | Weekly and monthly challenges | Bring them too. Nobody can take them during the 7 days of protection; then they change hands like the rest |
 | Deleting another bit | Makes no new ones: the weapon changes hands |
 
-[The Monolith](#the-monolith) leaves one of the three each time that it is beaten. Until there are big bugs that fight with them, The Goose drops a freezer and The Firewall a laser about one time out of three, besides what they always drop.
+[The Monolith](#the-monolith) leaves one of the three each time that it is beaten.
 
 - What a bug carries is in sight, so everyone can decide whether the fight is worth it.
 - Big bugs also give more of everything else, abilities included.
 - **It works like ours in their hands:** the same damage, magazine and line. They are easier than a bit because of how they use it: they take about a second to draw, in
   sight and with a noise, stop between shots and stand still to aim.
 - They come back somewhere else, so nobody can wait for them.
-- There are few and they change hands: in simulated matches with 40 bots there were never more than 4 sniper rifles on the island at once, and they were taken from the
-  ground 37 times an hour for every 22 that Sniffers brought. Bots delete these bugs soon: on average there is one Trojan alive, and half of the time a Sniffer.
+- There are few and they change hands. In 16 simulated matches of 20 minutes with 40 bots there were never more than 4 of the three kinds at once, and less than one on average. Each hour 9 freezers and lasers
+  appear, those of The Monolith included, and they are taken from the ground a little more often than that. When The Goose and The Firewall gave them there were as many, and they were taken 5 times. For 20 sniper rifles, somebody takes one 16 times: whoever deletes a Sniffer
+  often has a raygun already, which is as good.
 - They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
@@ -374,7 +375,7 @@ Points that are spent before health. Everybody can see what somebody wears and h
 | Piece | Points | Rarity | Where it comes from |
 |---|---|---|---|
 | Light | 25 | Common | Machines, shells, boxes, Trojans and, now and then, daemons |
-| Medium | 50 | Rare | Machines, Trojans, Sniffers and one shell out of three |
+| Medium | 50 | Rare | Machines, Trojans, Sniffers, The Ransomware, The Overflow and one shell out of three |
 | Heavy | 75, and walks 5% slower | Ultra rare | The Firewall, The Goose and The Monolith. Never sold |
 
 - **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
@@ -404,7 +405,7 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 - **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry on the island is legendary.
 - **Armour:** the better the piece, the harder it is to find.
 - **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. On the island, the legendary ones only come
-  from The Firewall and The Goose, which always drop one, and from The Monolith.
+  from The Firewall and The Goose, which always drop one, and from The Monolith. The Ransomware and The Overflow always drop a rare or an ultra rare one.
 
 ### Abilities
 
@@ -458,7 +459,7 @@ Patch is one of them. The code calls all of them patches.
 | Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
 
 **People find them.** The first bug that somebody deletes in each life always drops a Patch, which cannot go to the inventory. After that, a leak drops something 4 times out of 100, a daemon 10, a
-trojan 15, a sniffer 20, a shell 12, a worm 8 and a miner 15. The Firewall and The Goose always do.
+trojan 15, a sniffer 20, a shell 12, a worm 8 and a miner 15. The big ones always do.
 
 **The frost grenade** lands 0.45 s after it is thrown, and a circle on the ground says where. Walls stop it, and so does a shield. It slows
 bugs and vehicles too, and does nothing to the team of whoever threw it.
@@ -651,7 +652,7 @@ Up to 400 × 280 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 |---|---|---|---|
 | Coast | Leaks and worms, always one close by. None with a weapon | Where one lands. Simple boxes, and a scooter at the end of each road | Green: farms, lakes and woods |
 | Inland | Packs of daemons, Trojans, shells, miners and The Goose | The machines, in villages by the roads, and better boxes | Orange, with some darker woods |
-| Middle | More daemons, Sniffers, The Firewall and the rest | The best boxes and most tokens, and one pair of machines | Violet: ruins and crystals, deeper towards the centre |
+| Middle | More daemons, Sniffers, The Firewall, The Ransomware, The Overflow and the rest | The best boxes and most tokens, and one pair of machines | Violet: ruins and crystals, deeper towards the centre |
 
 - **Every bug belongs to a ring** and comes back in it. It may follow somebody out of it, but not for long. The Goose never goes to the coast by itself.
 - **The colour of the ground says where one is,** and the map has a dotted line around the inland and another around the middle.
@@ -688,9 +689,9 @@ A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island
 | Miner | Up to ten, inland and in the middle. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
 | The Firewall | One, at the centre of the ruins. Paints the ground red before it strikes |
 | The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Nobody knows who wrote it |
+| [The Ransomware](#the-ransomware-and-the-overflow) | One, in the middle. Slow and tough. Freezes, and then comes to take tokens |
+| [The Overflow](#the-ransomware-and-the-overflow) | One, in the middle. Sweeps the ground with a laser. The less health it has, the bigger and the more dangerous |
 | [The Monolith](#the-monolith) | Now and then, inland or in the middle. Announced on the map. Takes several bits, and pays all of them |
-
-Big bugs that carry special weapons are not built yet: see "Where special weapons come from".
 
 - **Shell.** Its armour takes what hits it from the front. From behind nothing does, and it hurts half as much again. It drops the piece that everybody sees on it, with what
   is left, or half charged: whoever gets behind it takes the piece whole.
@@ -698,6 +699,54 @@ Big bugs that carry special weapons are not built yet: see "Where special weapon
 - **Miner.** It finds a token every 2 s, up to 60, and they lie next to it for everybody to see. It stops while somebody is within 13 m, so waiting next to one is good for
   nothing. At the first blow the small bugs within 20 m come for 8 s, but not the ones with a weapon. It does not see whoever is hidden, so then nobody comes.
 - All of them come back somewhere else in their ring, like the ones with weapons, and never close to anybody.
+
+### The Ransomware and The Overflow
+
+The two big ones of the middle ring, about as wide as The Firewall. They are for a couple of bits, or for one who is well prepared and quick, and they take long enough for others to hear it and come. What they drop is for anybody, unlike the loot of
+The Monolith: here, whoever helps you may also be who takes it from you.
+
+| | The Ransomware | The Overflow |
+|---|---|---|
+| What it is | A padlock with legs | A leak that does not fit in its tank |
+| Health and tokens | 1,500 and 180, plus what it has taken | 1,300 and 220 |
+| Weapon | Freezer: seven shots in a row | Laser: a ray of 1.3 s, and up to 2 |
+| Warning before it shoots | A line, for 0.7 s | A line, for 0.9 s |
+| Blow all around, 1.9 m from its edge | 20, with 0.8 s of red ground | 26, and up to 39, with 0.9 s of red ground |
+| It leaves | The weapon it uses, a rare or ultra rare ability, medium armour, a consumable and energy | The same |
+
+- **Everything is seen and heard before it hurts.** The line is the one of the sniper rifle, which everybody already knows, with a noise when it appears. The blow has the same red circle as The Firewall, and is there so that nobody can hug them. It hits exactly what is red: they stop when it appears.
+- **They stand still to shoot, and stay with the same one until they have,** whoever hurts them meanwhile. While they reload, between 2 and 3 s, they do not even strike whoever is next to them: that is the moment to go for them.
+- **The Ransomware only robs whoever has been frozen.** It slides up to them in at most 1.2 s, if they carry something, opens for 0.65 s and keeps half of their tokens, as much as they would have dropped. Its other blows only hurt, also those next to the one it has come for, so there is one thing to learn: not to be frozen. From close there is no way out of it. From 8.5 m there is
+  time to walk away, so distance is what protects one's tokens. What it has is written over it, and falls when it is deleted. It is not lost with time: the more it has robbed, the more it is worth to go for it together.
+- **The Overflow** goes from 42 to 62 of radius, and from green to yellow and red. Its ray comes out hotter each time, never hotter than in our hands, lasts longer, turns a bit faster and rests less. Being bigger, it is also easier to hit.
+- **Its line says how to escape.** Half of the times it follows its target, and half of the times it waits ahead of it. Whoever walks away from the line gets away from the ray, and whoever goes on without looking walks into it. It turns so slowly that walking around it from close
+  by is faster, but not with a heavy weapon and from afar.
+- They never start within 20 m of a machine, and come back 5 minutes later somewhere else.
+
+In a model of a person with a pistol at 5.5 m of each one, in the open, damage per minute:
+
+| | The Ransomware | The Overflow, whole | The Overflow, about to fall |
+|---|---|---|---|
+| Stands still | 620 | 1,400 | 2,600 |
+| Walks around it without looking | 340 | 140 | 310 |
+| Reacts to the line in 0.3 s and walks away from it | 220 | 0 | 0 |
+
+Bots with a rifle, light armour and a Patch, alone with it, over 24 tries for each number:
+
+| | One normal | One hard | Two normal | Two hard | Three normal |
+|---|---|---|---|---|---|
+| The Ransomware | 13% | 38%, in 57 s | 96%, in 21 s | 100%, in 17 s | 100%, in 13 s |
+| The Overflow | 38% | 100%, in 29 s | 100%, in 16 s | 100%, in 13 s | 100%, in 11 s |
+
+In 16 simulated matches of 20 minutes with 40 bots, and as many without them:
+
+- **The Overflow falls 2.3 times an hour and The Ransomware 2.0,** so there is one of them every 14 minutes. Two bits do it, or more: up to six. Only 2 times out of 23 did one alone, without counting who took less than a twentieth of its health.
+- The Ransomware robs 6 times an hour, about 75 tokens each time, and had between 0 and 367 when it fell.
+- They delete somebody 13 times an hour between both, when Sniffers do it 32.
+- A bit is deleted 2.2 times every 10 minutes, the same as without them, and bugs drop as many tokens as before.
+- A step takes 2% longer.
+
+Bots go for one if they are good or well armed, or if somebody is already at it. They keep out of its blow, walk away from its line, and leave everything for a weapon on the ground that nobody sells and is better than theirs.
 
 ### The Monolith
 

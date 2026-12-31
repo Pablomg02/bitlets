@@ -4,7 +4,7 @@ export * from './armor.ts';
 export { BITE_WARNING, SLAM_RADIUS } from './bugs.ts';
 export { boxPlaces, gunInside } from './boxes.ts';
 export { suppliesOut } from './given.ts';
-export { fullHp } from './kinds.ts';
+export { fullHp, girthOf } from './kinds.ts';
 export { sharesOf } from './mega.ts';
 export { isHidden } from './patches.ts';
 export { atPeace, goodwill, makePeace } from './peace.ts';

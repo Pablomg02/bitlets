@@ -7,7 +7,7 @@ import { BIT_RADIUS, walkSpeed } from '../movement.ts';
 import { share, toughnessOf } from './kinds.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
-import { inHands, tierOf } from './weapons.ts';
+import { inHands, prefers } from './weapons.ts';
 import type { Bit, Bug } from './types.ts';
 
 export type Foe = Bit | Bug;
@@ -76,15 +76,15 @@ export const oddsOf = (e: number) => (e * e) / (1 + e * e);
 export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
   const w = inHands(b), most = w === WEAPONS[b.weapon.id] ? peak(b.weapon.id) : w.damage / w.cooldown, seconds = toughnessOf(m) / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
   if (m.gun) {
-    const theirs: Weapon = WEAPONS[m.gun.weapon.id], { burst, rest, draw } = WIELD[m.gun.weapon.id]!;
-    return { seconds, damage: Math.max(0, seconds - draw) * ((burst * theirs.damage * (theirs.pellets ?? 1) * 0.6) / (burst * theirs.cooldown + rest)) };
+    const theirs: Weapon = WEAPONS[m.gun.weapon.id], { burst, rest, draw, line = 0 } = WIELD[m.gun.weapon.id]!, each = theirs.heat ? (theirs.damage + theirs.heat.most) / 2 : theirs.damage;
+    return { seconds, damage: Math.max(0, seconds - draw - line) * ((burst * each * (theirs.pellets ?? 1) * 0.6) / (burst * theirs.cooldown + rest + line)) };
   }
   const free = w.kind === 'melee' ? 0 : big ? 6 : 1.6;
   return { seconds, damage: Math.max(0, seconds - free) * ((spec.damage * share(m)) / (big ? 1.9 : 1)) };
 }
 
 /** What a weapon that somebody else carries is worth to it. */
-export const covets = (b: Bit, id: WeaponId) => { const w: Weapon = WEAPONS[id]; return w.tier > tierOf(b) ? (w.price ?? 0) * 0.5 : 0; };
+export const covets = (b: Bit, id: WeaponId) => { const w: Weapon = WEAPONS[id]; return prefers(b, id) ? (w.price ?? 0) * 0.5 : 0; };
 /** What deleting a bit would leave. */
 export function prizeOf(b: Bit, o: Bit): number {
   return 22 + dropOnDeletion(o.tokens) + covets(b, o.weapon.id);

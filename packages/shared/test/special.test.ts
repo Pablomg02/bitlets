@@ -14,10 +14,10 @@ const heal = (...bits: Bit[]) => () => { for (const b of bits) b.hp = MAX_HP; };
 test('nobody sells them, they can be stored, and there is a way to get each one', () => {
   for (const id of ['freezer', 'laser'] as const) {
     assert.ok(!isSold(id) && isStorable(id) && priceOf(id)! <= MAX_ENTRY); assert.equal(rarityOf(id), 'ultra');
-    assert.equal((Object.keys(BUGS) as BugId[]).filter((b) => (BUGS[b] as BugSpec).gift?.weapon === id).length, 1); assert.ok(REWARDS.month.flat().some((r) => r.startsWith(`weapon:${id}:`)));
+    assert.deepEqual((Object.keys(BUGS) as BugId[]).filter((b) => (BUGS[b] as BugSpec).arms?.includes(id)), [id === 'freezer' ? 'ransomware' : 'overflow']); assert.ok(REWARDS.month.flat().some((r) => r.startsWith(`weapon:${id}:`)));
   }
-  const got = new Set<string>(); for (let seed = 0; seed < 25; seed++) { const s = new Sim({ seed }), by = s.spawn({ name: 'b' }); for (const b of s.bugs.filter((q) => q.type === 'firewall' || q.type === 'goose')) s.hurt(b, 9999, by); for (const l of s.loot) if (l.kind === 'weapon') got.add(l.weapon.id); }
-  assert.deepEqual([...got].sort(), ['freezer', 'laser', 'raygun']);
+  const got = new Set<string>(); for (let seed = 0; seed < 25; seed++) { const s = new Sim({ seed }), by = s.spawn({ name: 'b' }); for (const b of s.bugs.filter((q) => q.r > 30)) { got.add(b.type); s.hurt(b, 9999, by); } for (const l of s.loot) if (l.kind === 'weapon') got.add(l.weapon.id); }
+  assert.deepEqual([...got].sort(), ['firewall', 'freezer', 'goose', 'laser', 'overflow', 'ransomware', 'raygun']);
 });
 
 test('they spend the bullets of the raygun little by little', () => {

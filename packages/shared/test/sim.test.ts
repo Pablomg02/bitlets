@@ -45,7 +45,7 @@ test('a busy room keeps going, and tokens are never created or lost without bein
   const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, looks: 0, gear: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
   sim.fillWithBots(40, true);
-  const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0);
+  const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0) + sim.bugs.reduce((n, m) => n + (m.type === 'ransomware' && !m.gone ? m.pile : 0), 0);
   const adds = (when: string) => { const off = total() - (flow.bug + flow.entry + flow.start + flow.sale - flow.machine - flow.vanished - flow.removed - flow.upload); assert.ok(Math.abs(off) < 1e-6, `${when}: off by ${off}`); };
   assert.ok(flow.start > 1000); adds('at the start');
   // Bots seldom upload in two minutes. Selling a weapon and sharing in a team, which leaves fractions, are here on purpose.

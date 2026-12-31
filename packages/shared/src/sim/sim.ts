@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
   type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
@@ -27,7 +27,7 @@ import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, M
 
 const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
 /** Width of the columns of `inColumns`, how many there are, and the biggest radius of anybody but The Monolith, which goes in all the columns that it touches. */
-const COLUMN = 400, COLUMNS = Math.ceil(WORLD_W / COLUMN), columnOf = (x: number) => clamp(Math.floor(x / COLUMN), 0, COLUMNS - 1), WIDEST = Math.max(BIT_RADIUS, ...Object.values(BUGS).map((b) => b.radius).filter((r) => r < WIDEST_BUG));
+const COLUMN = 400, COLUMNS = Math.ceil(WORLD_W / COLUMN), columnOf = (x: number) => clamp(Math.floor(x / COLUMN), 0, COLUMNS - 1), WIDEST = Math.max(BIT_RADIUS, ...Object.values(BUGS).map((b: BugSpec) => b.grows?.radius ?? b.radius).filter((r) => r < WIDEST_BUG));
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
 /** A stray bullet is forgiven: only an ally who keeps hitting its boss, this long after being warned, is a traitor. */
@@ -36,6 +36,8 @@ const WARNED_SECONDS = 0.6, FORGIVEN_SECONDS = 4;
 /** Each ability as many times as its rarity says, to draw from. */
 const ABILITY_BAG = ABILITY_IDS.flatMap((id) => Array<AbilityId>(ABILITY_ODDS[ABILITIES[id].rarity]).fill(id));
 
+/** What the big ones that carry a weapon draw from: they are worth more than a common one. */
+const GOOD_BAG = ABILITY_BAG.filter((id) => ABILITIES[id].rarity !== 'common');
 const LEGENDS = ABILITY_IDS.filter((id) => ABILITIES[id].rarity === 'legendary');
 
 const silent: SimEvents = {
@@ -151,6 +153,7 @@ export class Sim {
   empty() {
     for (const b of this.bits) this.takeAway(b);
     for (const l of this.loot) if (l.kind === 'token') this.events.flow('removed', l.value, l.bot ?? true);
+    for (const m of this.bugs) if (m.type === 'ransomware' && !m.gone && m.pile) { this.events.flow('removed', m.pile, m.robbed); m.pile = 0; }
     this.loot = [];
   }
 
@@ -240,15 +243,16 @@ export class Sim {
     if (bug === this.mega?.bug) { payOut(this, this.mega, bug); return; }
     const spec: BugSpec = BUGS[bug.type], big = spec.abilityDrop === 1, { gun } = bug;
     bug.gone = true; bug.respawn = spec.back ?? (big ? 90 : 22); bug.target = null;
-    this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff', trojan: '#c98c66', sniffer: '#e8b05c', shell: '#d8b48c', worm: '#e58a7a', miner: '#8f9fc4', monolith: '#d8c9a8' }[bug.type] });
+    this.emit(bug.x, bug.y, { k: 'boom', x: bug.x, y: bug.y, r: Math.round(bug.r * 1.1), c: { leak: '#9fe6b0', daemon: '#8c93c4', firewall: '#c3b6f0', goose: '#ffffff', ransomware: '#e0525f', overflow: '#c4e04a', trojan: '#c98c66', sniffer: '#e8b05c', shell: '#d8b48c', worm: '#e58a7a', miner: '#8f9fc4', monolith: '#d8c9a8' }[bug.type] });
     if (split(this, bug, by)) return;
-    const before = this.loot.length, bot = by?.bot ?? true, tokens = tokensOf(bug), last = isLast(bug), whose = last ? by : null; this.events.flow('bug', tokens, bot); this.spill(bug.x, bug.y, tokens, bot);
-    if (this.rng.chance(oddsFor(bug, spec.abilityDrop))) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(big ? LEGENDS : ABILITY_BAG) });
+    const before = this.loot.length, bot = by?.bot ?? true, taken = bug.type === 'ransomware' ? bug.pile : 0, tokens = tokensOf(bug) - taken, last = isLast(bug), whose = last ? by : null; this.events.flow('bug', tokens, bot); this.spill(bug.x, bug.y, tokens, bot);
+    // What it had taken was already on the island.
+    if (taken) this.spill(bug.x, bug.y, taken, bug.robbed);
+    if (this.rng.chance(oddsFor(bug, spec.abilityDrop))) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(isUnique(bug.type) ? LEGENDS : big ? GOOD_BAG : ABILITY_BAG) });
     if (this.rng.chance(oddsFor(bug, spec.bullets))) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
     // Half a worm is not a bug yet: only with the other half does somebody get, and spend, the Patch of the first one.
     const patch = patchOf(this.rng, { patch: oddsFor(bug, spec.patch) }, whose); if (patch) this.drop(bug.x + 30, bug.y - 12, { kind: 'patch', patch, given: !!whose && !whose.bot && isFirstBug(whose) });
-    if (big) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type === 'goose' ? 'goose' : 'firewall' } });
-    if (spec.gift && this.rng.chance(spec.gift.chance)) this.drop(bug.x + 4, bug.y + 34, { kind: 'weapon', weapon: { id: spec.gift.weapon, skin: this.botSkin() } });
+    if (isUnique(bug.type)) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type } });
     if (gun) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { ...gun.weapon } });
     const piece = wornBy(bug) ?? armorFrom(this.rng, bug.type); if (piece) this.leave(bug.x + 30, bug.y - 12, piece);
     if (by && last) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
@@ -420,6 +424,9 @@ export class Sim {
   swap(b: Bit) { change(this, b); }
   /** Everything a bit can hurt around it. */
   targets(b: Bit, r: number, withBoss = false): (Bit | Bug)[] { return [...this.bitsNear(b.x, b.y, r).filter((o) => o !== b && (!this.sameTeam(o, b) || (withBoss && this.turnsOn(b, o)))), ...this.bugsNear(b.x, b.y, r).filter((m) => !this.friendly(m, b))]; }
+
+  /** Everything that a bug can hurt around a place. */
+  preyNear(x: number, y: number, r: number): (Bit | Bug)[] { return [...this.bitsNear(x, y, r), ...this.bugsNear(x, y, r).filter((m) => m.owner)]; }
 
   ability(b: Bit, i: 0 | 1): boolean {
     if (b.cooldowns[i] > 0 || b.gone || b.ride) return false;

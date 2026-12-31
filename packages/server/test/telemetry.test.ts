@@ -8,7 +8,7 @@ import { inspect } from 'node:util';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Worker } from 'node:worker_threads';
-import { ABILITY_IDS, BALANCE_VERSION, Sim, abilityOut, abilitySale, armorSale, isFree, newLife, noSupplies, saleValue, suppliesOut, suppliesValue, type Bit, type Supplies, type WeaponId } from '@bitlets/shared';
+import { ABILITY_IDS, BALANCE_VERSION, PRESS, Sim, abilityOut, abilitySale, armorSale, isFree, newLife, noSupplies, saleValue, suppliesOut, suppliesValue, type Bit, type Supplies, type WeaponId } from '@bitlets/shared';
 import { newBrain } from '../../shared/src/sim/bots.ts';
 import { readConfig } from '../src/config.ts';
 import { Room, armorOut, weaponOut, type Player } from '../src/match/room.ts';
@@ -116,7 +116,8 @@ test('in a long match what enters the island is what leaves it, and people are t
   let turn = 0; const enter = () => { room.join({ readyState: 1, bufferedAmount: 0, send() {}, close() {} } as unknown as NonNullable<Player['ws']>, { account: turn++ % 8 + 1, session: null, address: '', collection: new Set() }, spawn()).bit.brain = newBrain(g, 'normal'); };
   for (let i = 0; i < 12; i++) enter();
   for (let second = 0; second < 600; second++) {
-    for (let i = 0; i < 60; i++) room.tick();
+    // The room does with each of them what they press. Without this they would look east all the time, and in one match out of ten nobody would hit anybody.
+    for (let i = 0; i < 60; i++) { for (const p of room.players) p.queue.push([0, 0, Math.round(p.bit.a * 100), p.bit.firing ? PRESS.fire : 0]); room.tick(); }
     for (const p of [...room.players]) {
       if (p.bit.gone) { room.again(p, { ...spawn(), abilities: ['dash', 'blink'] }); p.bit.brain = newBrain(g, 'normal'); }
       else if (g.chance(0.004)) { room.receive(p, { t: 'leave' }); enter(); }

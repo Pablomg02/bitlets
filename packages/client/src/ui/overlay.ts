@@ -26,7 +26,7 @@ const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136,
 const TALL: ReadonlySet<Hat> = new Set<Hat>(['cone', 'plant', 'tinfoil', 'anvil', 'tophat']);
 /** Health under which the picture warns, and seconds of each beat. */
 const LOW_HEALTH = 30, BEAT = 1.5;
-const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88, monolith: 320 } as const;
+const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88, ransomware: 150, overflow: 140, monolith: 320 } as const;
 
 /** How high what is written over a bit starts. */
 const headOf = (b: BitView) => 74 + (b.ride ? 22 : 0) + (b.look.hat === 'none' ? 0 : TALL.has(b.look.hat) ? 22 : 12) + (b.crown ? 16 : 0);
@@ -59,7 +59,7 @@ export class Overlay {
       for (const b of scene.bugs) if (b.armor || b.pile) {
         // What they carry is always in sight.
         const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); if (x < -60 || y < -40 || x > w + 60 || y > h + 60) continue;
-        if (b.armor) { const full = ARMOR[b.armor.id].points; this.bar(x - 17 + full * 0.2, y - 9, full * 0.4, b.armor.points / full, ARMOR_BLUE); } if (b.pile) this.money(x, y - 16, b.pile, 14);
+        if (b.armor) { const full = ARMOR[b.armor.id].points; this.bar(x - 17 + full * 0.2, y - 9, full * 0.4, b.armor.points / full, ARMOR_BLUE); } if (b.pile) this.money(x, y - 18, b.pile, b.type === 'ransomware' ? 22 : 14);
       }
       for (const b of scene.bugs) if (b.type === 'monolith') { if (match.nearMega) this.mega(b.hp, match.mega![5]); } else if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }

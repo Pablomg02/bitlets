@@ -7,7 +7,7 @@ export const es: GuideTexts = {
   words: {
     weapon: 'Arma', price: 'Precio', free: 'Gratis', notSold: 'No se vende', points: 'Puntos', byWeapon: 'El de su arma', damage: 'Daño', rate: 'Cadencia', reach: 'Alcance', walking: 'Al andar', hits: 'impactos', health: 'Vida', drops: 'Suelta', speed: 'Velocidad', recharge: 'Recarga', seconds: 'segundos', metres: 'metros', perSecond: 'por segundo', perShot: 'por disparo',
     same: 'Igual', faster: 'más rápido', slower: 'más lento', carried: 'Pasajeros', time: 'Tiempo', battery: 'Batería', ability: 'Da habilidad', effect: 'Efecto', keyMouse: 'Ratón', most: 'Balas de repuesto, como mucho', machinesHere: 'Máquina', pellets: 'perdigones', sold: 'Venta', zoom: 'Ampliar',
-    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer', shell: 'Caparazón', worm: 'Gusano', miner: 'Minero', monolith: 'El Monolito' },
+    bugNames: { leak: 'Fuga', daemon: 'Daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'Troyano', sniffer: 'Sniffer', shell: 'Caparazón', worm: 'Gusano', miner: 'Minero', monolith: 'El Monolito', ransomware: 'El Ransomware', overflow: 'El Desbordamiento' },
   },
   chapters: {
     start: {
@@ -140,11 +140,21 @@ ${p.figure('miner', 'Un bug redondo con casco amarillo y pico, junto a un montó
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende, y de vez en cuando un ${p.t.weapon.laser.toLowerCase()}.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
-<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada, su propio ${p.t.weapon.raygun.toLowerCase()} y, de vez en cuando, un ${p.t.weapon.freezer.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
+<h2>El Ransomware</h2>
+${p.figure('ransomware', 'El Ransomware, un candado rojo con patas, dispara con un congelador a un bit que se aleja, cubierto de hielo')}
+<p>Un candado con patas y un ${p.t.weapon.freezer.toLowerCase()}, en el ${to('island', 'centro de la isla')}. Es lento y aguanta muchísimo. Una línea roja dice dónde va a disparar. Si te congela, se desliza hasta ti, se abre y se queda el ${p.percent(p.BUGS.ransomware.blow.takes.part)} de tus tokens. Si no, sus golpes solo hacen daño.</p>
+<p>Lo que ha quitado lo lleva escrito encima, y cae todo cuando alguien lo borra, para quien llegue antes. Así que cuanto más ha robado, más vale.</p>
+<ul><li><strong>Cambia de dirección</strong> mientras dispara, o ponte detrás de algo.</li><li><strong>Quédate lejos:</strong> si tiene mucho que deslizarse, te da tiempo a salir del círculo rojo.</li><li><strong>Ataca mientras recarga.</strong></li></ul>
+<h2>El Desbordamiento</h2>
+${p.figure('overflow', 'El Desbordamiento, naranja y saliéndose de su depósito, barre el suelo con un láser mientras un bit se aleja')}
+<p>Una fuga que ya no cabe en su depósito, con un ${p.t.weapon.laser.toLowerCase()}. Cuanta menos vida le queda más grande se hace, y pasa del verde al amarillo y luego al rojo. Su rayo sale más caliente y dura más, y descansa menos.</p>
+<ul><li><strong>Mira la línea antes del rayo.</strong> A veces te apunta a ti y a veces va por delante, esperando a que te metas en él. Aléjate de ella.</li><li><strong>Gira despacio:</strong> de cerca, das la vuelta a su alrededor más deprisa de lo que puede seguirte. Tampoco te pegues: cuando el suelo se ponga rojo, da un paso atrás.</li><li><strong>Deja el final para cuando estés bien.</strong> Es cuando más peligro tiene.</li></ul>
+<p>Hay uno de cada. Dejan el arma que usan, una habilidad rara o mejor, una armadura media, un consumible y balas. Lo puede coger cualquiera. Lo hacéis entre dos, o uno solo si va bien preparado y es rápido. El siguiente tarda ${p.n(p.BUGS.overflow.back / 60)} minutos y aparece en otro sitio.</p>
 <h2>El Monolito</h2>
 ${p.figure('monolith', 'El Monolito, un gigante hecho de ordenadores viejos con una pantalla por cara, a punto de golpear a tres bits')}
 <p>Cada ${p.n(p.megaMinutes)} minutos, más o menos, el mapa marca un sitio del interior y cuenta un minuto atrás. Ahí cae El Monolito. Si nadie lo borra, se va a los ${p.n(p.MEGA.stays / 60)} minutos.</p>
@@ -258,7 +268,7 @@ ${p.quickest()}
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>El congelador y el láser</h2>
-<p>Tampoco se venden. ${to('bugs', 'El Ganso')} suelta de vez en cuando un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Cortafuegos')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
+<p>Tampoco se venden. ${to('bugs', 'El Ransomware')} lleva un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Desbordamiento')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
 <ul class="plain">
 <li><strong>Si te congelan,</strong> no puedes andar, ni usar ${p.t.ability.dash} o ${p.t.ability.blink}, durante ${p.n(p.FROZEN.seconds)} segundo. Sí puedes disparar y usar el escudo. Después nadie puede volver a congelarte en ${p.n(p.FROZEN.immune)} segundos, aunque sean varios.</li>
 <li><strong>Para que no te congelen,</strong> no te quedes a tiro: el escudo para el frío, y detrás de algo no te llegan los disparos. Si pasa algo más de un segundo sin que te den, la cuenta vuelve a empezar.</li>
@@ -277,7 +287,7 @@ ${p.magazines()}
 <p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
 <p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
 <p><strong>La primera llega sola.</strong> Mientras solo tengas un arma básica, cada ${p.n(p.FIRST_WEAPON.bugs)} bugs que borras cae una ${p.t.weapon.smg.toLowerCase()} o una ${p.t.weapon.shotgun.toLowerCase()}. Es prestada, así que no va a tu inventario.</p>
-<p>Las armas del suelo duran menos de medio minuto. También las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers, El Cortafuegos y El Ganso. Muy de vez en cuando hay una en ${to('machines', 'una caja')}.</p>
+<p>Las armas del suelo duran menos de medio minuto. También las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers y todos los grandes. Muy de vez en cuando hay una en ${to('machines', 'una caja')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en ${to('collection', 'Colección')}.</p>
 <h2>Armas de los desafíos</h2>
@@ -294,7 +304,7 @@ ${p.abilities({
   blink: { alt: 'Un bit verde desaparece de un sitio y aparece en otro', text: `Te teletransportas ${p.facts.blinkMetres} metros hacia donde apuntas. Cruza paredes, si al otro lado hay sitio.` },
   shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
   pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },
-  hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A El Cortafuegos y a El Monolito no los mueve: solo les quita la vida.` },
+  hook: { alt: 'Un bit atrapa a otro con un gancho', text: `Trae hacia ti al primero que toque y le quita ${p.facts.hookDamage} de vida. A los grandes no los mueve, salvo a El Ganso: solo les quita la vida.` },
   cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
 })}
 <h2>Las que hay que encontrar</h2>
@@ -327,7 +337,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
-${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers y los caparazones azules.`, heavy: `No se vende. La sueltan El Cortafuegos, El Ganso y El Monolito. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers, El Ransomware, El Desbordamiento y los caparazones azules.`, heavy: `No se vende. La sueltan El Cortafuegos, El Ganso y El Monolito. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.cost('charge')}. Aunque se quede a cero la sigues llevando puesta.</p>
 <p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Si subes a la nube con ella puesta, se guarda en ${to('collection', 'tu inventario')} con los puntos que le queden.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>
@@ -384,7 +394,7 @@ ${p.map('Mapa de la isla visto desde arriba, con sus zonas y sus máquinas')}
 ${p.table(['Dónde', 'Quién vive ahí', 'Qué hay'], [
   ['Costa', 'Fugas y gusanos. Siempre hay alguno cerca.', 'Cajas sencillas, y patinetes donde acaban las carreteras.'],
   ['Interior', 'Manadas de daemons, troyanos, caparazones, mineros y El Ganso.', 'Las máquinas y mejores cajas.'],
-  ['Centro', 'Más daemons, sniffers y El Cortafuegos.', 'Las mejores cajas y donde más tokens hay. También un par de máquinas.'],
+  ['Centro', 'Más daemons, sniffers, El Cortafuegos, El Ransomware y El Desbordamiento.', 'Las mejores cajas y donde más tokens hay. También un par de máquinas.'],
 ])}
 <p>Los bugs no salen de su parte de la isla, aunque algunos te seguirán un rato. El Ganso puede perseguirte hasta la playa.</p>
 <h2>Las zonas</h2>
@@ -395,7 +405,7 @@ ${p.table(['Zona', 'Qué encuentras'], [
   [p.t.zone.lakes, 'Sitios tranquilos de la costa. El agua te frena.'],
   [`${p.t.zone.motherboard}, ${p.t.zone.power} y ${p.t.zone.node}`, 'Pueblos y cruces con máquinas y vehículos. Hay de todo, también gente.'],
   [p.t.zone.ruins, 'El centro de la isla. Muros rotos donde cubrirse, y alguien detrás de ellos.'],
-  [p.t.zone.firewall, 'La casa del bug más duro de la isla.'],
+  [p.t.zone.firewall, 'La casa del bug que le da nombre.'],
 ])}
 <p>Siempre apareces en la costa, lejos de otros bits, con algún bug pequeño a la vista y nada peligroso cerca.</p>
 <h2>El día y la noche</h2>
@@ -425,7 +435,7 @@ ${p.speeds('A pie')}
 <p>Fuera de la carretera van un ${p.percent(1 - p.facts.offRoad)} más despacio, y en el agua casi no avanzan.</p>
 <h2>Conducir</h2>
 <p>Acércate y pulsa <kbd>F</kbd> para subirte y para bajarte. Conduces con las teclas de moverte. Al volante no puedes disparar ni usar habilidades.</p>
-<p>Si vas deprisa y te llevas a alguien por delante, le quitas ${p.facts.runOver} de vida con cada golpe y lo empujas. Contra El Cortafuegos no lo intentes: el que sale volando eres tú. Un golpe fuerte también te tira del vehículo.</p>
+<p>Si vas deprisa y te llevas a alguien por delante, le quitas ${p.facts.runOver} de vida con cada golpe y lo empujas. Contra los bugs grandes no lo intentes: el que sale volando eres tú. Un golpe fuerte también te tira del vehículo.</p>
 <h2>Dos en una moto</h2>
 ${p.figure('passenger', 'Un bit conduce la moto y su aliada dispara desde atrás')}
 <p>La moto lleva a un pasajero, siempre que sea de tu ${to('pacts', 'equipo')}. El pasajero sí puede disparar.</p>
@@ -442,8 +452,8 @@ ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descub
 <p>Descubres un arma o una skin la primera vez que la tienes en la mano. Da igual si la compras, la recoges del suelo o se la quitas a alguien, y se queda en tu colección aunque te borren un segundo después. Hay ${p.weaponCount} armas y ${p.skinCount} combinaciones.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> la que venden las máquinas.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots, los troyanos y los sniffers, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
-<li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y las sueltan ${to('bugs', 'los dos bugs grandes')}. A veces también las da un desafío del mes.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} y ${p.t.skin.glitch}:</strong> las traen los bots y los bugs que disparan, en cualquier arma menos la katana. Bórralos y quédate con la suya, o quítasela a quien se la haya quitado antes.</li>
+<li><strong>${p.t.skin.firewall} y ${p.t.skin.goose}:</strong> solo existen para el rayo y las sueltan ${to('bugs', 'los bugs que se llaman igual')}. A veces también las da un desafío del mes.</li>
 </ul>
 <h2>Lo que guardas entre partidas</h2>
 <p>Con una cuenta, tu inventario guarda hasta ${p.MAX_STORED} armas y ${p.MAX_STORED} habilidades: el arma que hubieras encontrado al subir a la nube, la lleves en la mano o a la espalda, y ${to('abilities', 'la habilidad que hubieras encontrado')}.</p>

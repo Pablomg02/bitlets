@@ -126,8 +126,14 @@ export interface Bug {
   gun: Gunner | null; drawn: boolean; burst: number; side: 1 | -1; calm: number;
   /** The last one it aimed at: the next one has to be warned too. */
   aimedAt: Bit | null;
-  /** The armour of a shell, and the tokens that a miner has found. */
+  /** For the big ones: seconds left of the line that shows where they are about to shoot, of sliding towards somebody frozen, and until the next blow. */
+  line: number; rush: number; pound: number; /** The blow that is on its way: the circle that everybody sees, which is what it hits, and whose tokens it is for. */ mark: { x: number; y: number; r: number; from: Bit | null } | null; /** Seconds ahead of its target that the line has started, and how much of the way it aims ahead with what flies. */ ahead: number; lead: number;
+  /** Whom its laser is on, as with bits. */
+  heat: Bit['heat'];
+  /** The armour of a shell, and the tokens that a miner has found or that The Ransomware has taken. */
   worn: Worn | null; pile: number;
+  /** Whether the last ones that it took were from a bot. Only the counters of tokens use it. */
+  robbed: boolean;
   /** Seconds that a call for help lasts: for who has called, until it can call again, and for who comes, how long it takes no notice of the distance. */
   called: number;
   /** Seconds until it can be heard calling again when nobody can come. */

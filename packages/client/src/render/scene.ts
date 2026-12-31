@@ -21,8 +21,8 @@ export interface BitView {
 }
 export interface BugView { id: number; type: BugId; x: number; y: number; a: number; hp: number; windup: number; chasing: boolean; speed: number; phase: number; flash: number; squash: number; /** Only for helpers: whether it is with us. */ helper?: 'ours' | 'theirs';
   /** What it fights with, and whether it is in its hands. */
-  gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null;
-  /** What a shell wears, the tokens that a miner has next to it and whether it is only half a worm. */
+  gun?: { id: WeaponId; skin: WeaponSkin; drawn: boolean; recoil: number } | null; line?: Line | null; /** As with bits. */ ray?: { length: number; heat: number } | null;
+  /** What a shell wears, the tokens that a miner has next to it or that The Ransomware has taken, and whether it is only half a worm. */
   armor?: Worn | null; pile?: number; half?: boolean;
   /** What The Monolith is doing. `windup` says for how long. */
   attack?: Attack | null }

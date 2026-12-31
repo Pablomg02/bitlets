@@ -50,8 +50,10 @@ export function landing(sim: Sim, b: Bit): Spot {
 }
 
 /** Any place of a ring where nobody is, far from whatever shoots. */
-export function somewhere(sim: Sim, ring: RingId): Spot {
-  for (;;) { const spot = find(sim, 80, 40, () => within(sim, ring), (x, y) => !sim.bitsNear(x, y, 900).length && !sim.bugsNear(x, y, 1200).some((m) => m.gun)); if (spot) return spot; }
+export function somewhere(sim: Sim, ring: RingId, type?: BugId): Spot {
+  const { village = 0 }: Partial<BugSpec> = type ? BUGS[type] : {}, near = ([x, y]: Spot) => sim.world.machines.some((m) => Math.hypot(m.x - x, m.y - y) < village);
+  const at = () => { let spot = within(sim, ring); while (village && near(spot)) spot = within(sim, ring); return spot; };
+  for (;;) { const spot = find(sim, 80, village ? 90 : 40, at, (x, y) => !sim.bitsNear(x, y, 900).length && !sim.bugsNear(x, y, 1200).some((m) => m.gun)); if (spot) return spot; }
 }
 
 /** The ones of a tile are spread over it, so that there is always one in sight, and those that hunt in packs start together, far from the next tile. */
@@ -70,5 +72,5 @@ function pack(sim: Sim, i: number, j: number) {
 export function placeBugs(sim: Sim) {
   for (const ring of RINGS) for (const [i, j] of RING_TILES[ring]) pack(sim, i, j);
   sim.bugs.push(newBug(sim, 'goose', ...somewhere(sim, 'inland')));
-  for (const type of Object.keys(BUGS) as BugId[]) for (const ring of RINGS) for (let n = 0; n < ((BUGS[type] as BugSpec).count?.[ring] ?? 0); n++) sim.bugs.push(newBug(sim, type, ...somewhere(sim, ring)));
+  for (const type of Object.keys(BUGS) as BugId[]) for (const ring of RINGS) for (let n = 0; n < ((BUGS[type] as BugSpec).count?.[ring] ?? 0); n++) sim.bugs.push(newBug(sim, type, ...somewhere(sim, ring, type)));
 }

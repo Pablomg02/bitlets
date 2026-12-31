@@ -10,7 +10,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 22;
+export const PROTOCOL = 23;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -74,7 +74,7 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192, peace: 16384 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor), the tokens of a miner or the attack of The Monolith (see ATTACKS) */
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor), the tokens of a miner or the ones that The Ransomware has taken, or the attack of The Monolith (see ATTACKS) */
 export type BugRow = [number, number, number, number, number, number, number, number, number, number, number, number];
 export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4, half: 8 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
@@ -104,7 +104,9 @@ export type FxEvent =
   | { k: 'pry' | 'lid' | 'call'; x: number; y: number }
   /** `wipe` when whoever did it has a way of their own to delete. It says neither who, nor that somebody hidden did it. */
   | { k: 'boom'; x: number; y: number; r: number; c?: string; wipe?: ExtraId<'wipe'> }
-  | { k: 'ring' | 'warn'; x: number; y: number; r: number; c: string; wide?: 1 }
+  | { k: 'ring'; x: number; y: number; r: number; c: string; wide?: 1 }
+  /** A blow all around lands there `left` seconds later. */
+  | { k: 'warn'; x: number; y: number; r: number; c: string; left: number }
   /** It lands METEOR_SECONDS later, and hits that far. */
   | { k: 'meteor'; x: number; y: number; r: number }
   /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
@@ -157,7 +159,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;

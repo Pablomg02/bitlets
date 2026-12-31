@@ -53,14 +53,14 @@ function selfOfRow(r: Row, gear: Row): Self {
 /* ---------- Effects ---------- */
 const FX = {
   shot: ['x', 'y', 'a', 'w', 'o'], beam: ['x', 'y', 'x2', 'y2', 'o'], hook: ['x', 'y', 'x2', 'y2', 'o'], slash: ['x', 'y', 'a', 'o'], flash: ['x', 'y', 'a', 'o'], spark: ['x', 'y'], guard: ['x', 'y'], puff: ['x', 'y'], pry: ['x', 'y'], lid: ['x', 'y'], call: ['x', 'y'], fall: ['x', 'y', 'r'], lane: ['x', 'y', 'x2', 'y2', 'r'],
-  boom: ['x', 'y', 'r', 'c', 'wipe'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], freeze: ['x', 'y', 'o'], ray: ['x', 'y', 'x2', 'y2', 'r', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v', 'armor'], meteor: ['x', 'y', 'r'], frost: ['x', 'y', 'x2', 'y2', 'r', 'o'],
+  boom: ['x', 'y', 'r', 'c', 'wipe'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'left'], ghost: ['x', 'y', 'o'], freeze: ['x', 'y', 'o'], ray: ['x', 'y', 'x2', 'y2', 'r', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v', 'armor'], meteor: ['x', 'y', 'r'], frost: ['x', 'y', 'x2', 'y2', 'r', 'o'],
 } as const satisfies Record<FxEvent['k'], readonly string[]>;
 const FX_KINDS = Object.keys(FX) as FxEvent['k'][];
-/** Angles go in milliradians and colours as numbers. An absent colour is -1. */
+/** Angles go in milliradians, seconds in hundredths and colours as numbers. An absent colour is -1. */
 const fxNumber = (column: string, v: unknown): number =>
-  column === 'a' ? to(angleTo(0, v as number), 1000) : column === 'w' ? WEAPON_IDS.indexOf(v as never) : column === 'c' ? (v ? parseInt((v as string).slice(1), 16) : -1) : column === 'wipe' ? EXTRAS.wipe.indexOf(v as never) : Math.round((v as number | undefined) ?? 0);
+  column === 'a' ? to(angleTo(0, v as number), 1000) : column === 'left' ? to(v as number, 100) : column === 'w' ? WEAPON_IDS.indexOf(v as never) : column === 'c' ? (v ? parseInt((v as string).slice(1), 16) : -1) : column === 'wipe' ? EXTRAS.wipe.indexOf(v as never) : Math.round((v as number | undefined) ?? 0);
 const fxValue = (column: string, n: number): unknown =>
-  column === 'a' ? n / 1000 : column === 'w' ? WEAPON_IDS[n] : column === 'c' ? (n < 0 ? undefined : `#${n.toString(16).padStart(6, '0')}`) : column === 'wipe' ? EXTRAS.wipe[n] : column === 'wide' || column === 'armor' ? n || undefined : n;
+  column === 'a' ? n / 1000 : column === 'left' ? n / 100 : column === 'w' ? WEAPON_IDS[n] : column === 'c' ? (n < 0 ? undefined : `#${n.toString(16).padStart(6, '0')}`) : column === 'wipe' ? EXTRAS.wipe[n] : column === 'wide' || column === 'armor' ? n || undefined : n;
 
 /* ---------- Server ---------- */
 /** Everybody's snapshots go one after another in the same block of memory: asking for one each time would cost as much as writing them. */
