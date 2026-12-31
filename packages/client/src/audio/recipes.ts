@@ -107,6 +107,21 @@ export const RECIPES: Record<SoundName, Recipe> = {
     const bells = tune(s, [-2, 3, 7, 10, 15, 19, 22, 27, 34], 0.085, KALIMBA), pads = [3, 10, 15, 19].map((n) => [note(n), s.sine()] as const), a = air(s);
     return s.room(s.make(1.5, (t) => 0.8 * bells(t) + 0.2 * pads.reduce((x, [f, o]) => x + o(f * (1 + 0.003 * Math.sin(TAU * 5 * t))), 0) * ramp(t, 0.1, 0.75) * (1 - ramp(t, 0.9, 1.5)) + 0.5 * a(600 + 3800 * ramp(t, 0, 0.8), 2) * Math.sin(Math.PI * ramp(t, 0, 0.95))), 4, 0.9, 0.45);
   },
+  smg(s, k) {
+    // The small sister of the pistol: a dry, short cork that can be repeated very quickly.
+    const p = pop(s, 420, 1500 + k * 55, 0.014), tock = s.struck([1180, 1260, 1120, 1220][k]!, [[1, 1, 0.014], [2.57, 0.3, 0.008]]), a = air(s);
+    return s.make(0.075, (t) => 0.8 * p(t) + 0.45 * tock(t) + 0.8 * a(2400) * decay(t, 0.006));
+  },
+  double(s, k) {
+    // Fewer and fatter corks than the shotgun, and a deeper thump.
+    const pops = [0, 0.01, 0.022].map((at, i) => [at, pop(s, 140 + i * 24 + k * 6, 480 + i * 110, 0.06)] as const), body = thump(s, 165, 48, 0.06, 0.17), a = air(s);
+    return s.room(s.make(0.42, (t) => pops.reduce((x, [at, p]) => x + p(t - at) * 0.7, 0) + 1.8 * body(t) + 1.4 * a(560, 0.6) * env(t, 0.004, 0.065)), 2.2, 0.3, 0.32);
+  },
+  burst(s, k) {
+    // Three of these make a little gallop: lower and rounder than the rifle.
+    const tock = s.struck([610, 660, 580, 635][k]!, [[1, 1, 0.03], [2.57, 0.4, 0.014]]), p = pop(s, 300, 950 + k * 35, 0.024), body = thump(s, 240, 110, 0.02, 0.03);
+    return s.room(s.make(0.12, (t) => 0.8 * tock(t) + 0.7 * p(t) + 0.5 * body(t)), 1, 0.1, 0.18);
+  },
   sniper(s) {
     // A big cork, and the hill that answers.
     const p = pop(s, 150, 900, 0.045), body = thump(s, 230, 58, 0.05, 0.16), a = air(s), crack = s.struck(1900, WOOD);
