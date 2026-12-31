@@ -120,6 +120,11 @@ test('saved tokens and the price of coming in', (t) => {
   assert.match(r.entry.people.answer, /^Yes: those who bring 500 take home more than they brought, on average\. .*Bringing 100 costs more than it gives back.*Not enough data yet on 250/);
 });
 
+test('what comes from the inventory is worth any amount, and goes with the closest option of the menu', (t) => {
+  const db = memory(t); hold(db, 'pistol', PERSON, 10, 0, 0); for (const [brought, tokens] of [[0, 9], [1, 40], [87, 60], [100, 200], [101, 0], [333, 0]] as const) put(db, 't_life', { brought, ending: 'uploaded', bot: PERSON, count: brought === 87 ? 2 : 1, tokens });
+  const { rows } = buildReport(db, 30).entry.people; assert.deepEqual(rows.map((r) => [r.brought, r.lives, r.average, r.home.value]), [[0, 1, 0, 9], [100, 4, 68.75, 75], [250, 1, 101, 0], [500, 1, 333, 0]]);
+});
+
 /** Equally good weapons, unless `strong`, in the hands of people of very different skill who always use their favourites. */
 function evenings(db: DatabaseSync, g: Rng, { hours, crowd, days, strong }: { hours: number; crowd: number; days: number; strong?: WeaponId }) {
   const normal = () => Math.sqrt(-2 * Math.log(1 - g.next())) * Math.cos(2 * Math.PI * g.next()), lasts = (mean: number) => -mean * Math.log(1 - g.next());
