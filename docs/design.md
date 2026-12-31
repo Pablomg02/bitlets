@@ -293,28 +293,28 @@ bugs and vehicles too, and does nothing to the team of whoever threw it.
 - What is on the ground does not fly towards somebody hidden, who only picks up what they touch.
 - Everybody can see the cloud, so it says that somebody may be there.
 
-Before, only 19 out of 100 lives of a bot used one, and those of the easy ones never did. Simulated over 30 rooms of 15 minutes, before and after:
+Before, only 33 out of 100 lives of a bot used one, and those of the easy ones almost never did. Simulated over 30 rooms of 15 minutes, before and after:
 
 | | Before | After |
 |---|---|---|
-| Lives that use at least one | 19% | 71% |
-| The same, of those that last over a minute | 29% | 86% |
-| Times deleted per 10 min | 3.8 | 4.3 |
-| Times deleted per 10 min: easy, normal and hard | 4.0, 4.1 and 2.9 | 4.6, 4.5 and 3.2 |
+| Lives that use at least one | 33% | 71% |
+| The same, of those that last over a minute | 50% | 86% |
+| Times deleted per 10 min | 4.1 | 4.3 |
+| Times deleted per 10 min: easy, normal and hard | 4.7, 4.2 and 2.6 | 4.8, 4.4 and 3.0 |
 
-Nobody becomes harder to delete: with more to fight with, bits delete each other a little more often. None is a must either. With 8 of 40 normal bots starting every life with one of a kind, over 12
-rooms of 15 minutes, to within half a deletion:
+Nobody becomes harder to delete, and the island is about as violent as before. None is a must either. With 8 of 40 normal bots starting every life with one of a
+kind, over 12 rooms of 15 minutes, to within half a deletion:
 
 | Starts with | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
-| Nothing | 4.2 | 4.7 |
-| Patch | 5.2 | 4.6 |
-| Overclock | 5.1 | 4.3 |
-| Encryption | 4.8 | 3.6 |
-| Reboot | 3.8 | 4.6 |
-| Bullet box | 3.9 | 4.4 |
-| Frost grenade | 4.2 | 4.5 |
-| Smoke | 3.9 | 4.0 |
+| Nothing | 4.1 | 4.3 |
+| Patch | 5.0 | 4.2 |
+| Overclock | 4.8 | 4.4 |
+| Encryption | 4.0 | 3.4 |
+| Reboot | 3.8 | 4.4 |
+| Bullet box | 4.1 | 4.3 |
+| Frost grenade | 4.0 | 4.0 |
+| Smoke | 3.5 | 4.0 |
 
 People will get more out of the grenade and the smoke than bots do, so watch them with real players.
 
