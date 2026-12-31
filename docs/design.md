@@ -453,7 +453,7 @@ Big bugs that carry special weapons are not built yet: see "Where special weapon
 
 ### Boxes
 
-Fourteen at once, in 75 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
+Fourteen at once, in 76 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
 
 | Inside | How often |
 |---|---|

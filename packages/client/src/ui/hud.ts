@@ -163,6 +163,8 @@ export class Hud {
     const x = t(), hint = this.shop !== null ? { text: x.closeShop } : this.hint(match);
     this.when(this.shopButton, `${me.order?.item} ${me.order && Math.ceil(me.order.left)} ${this.shop} ${x.play}`, () => { this.shopButton.textContent = me.order ? fill(x.arriving, { item: itemName(me.order.item), n: Math.max(1, Math.ceil(me.order.left)) }) : x.portable; this.shopButton.classList.toggle('coming', !!me.order); });
     this.uploadButton.textContent = me.upload ? x.cancelUpload : x.upload; this.menuButton.textContent = x.menuKey; this.useButton.hidden = !hint; if (hint) this.useButton.textContent = hint.text;
+    // Standing still leaves the mouse free, so a box can be opened with it too.
+    this.useButton.classList.toggle('touch', !(hint && 'use' in hint && hint.use.k === 'open'));
   }
 
   private rows(match: Match, me: Self): HTMLElement[] {

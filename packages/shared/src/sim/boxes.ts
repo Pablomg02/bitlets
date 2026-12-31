@@ -23,7 +23,9 @@ let places: (readonly [number, number])[] | undefined;
 export function boxPlaces() {
   if (places) return places;
   const w = getWorld(), out: (readonly [number, number])[] = [], D = 32;
-  const fits = ([x, y]: readonly [number, number]) => w.free(x, y, 24) && !w.inPond(x, y, 1.1) && !onRoad(x, y, 24) && w.machines.every((m) => Math.hypot(m.x - x, m.y - y) > 170) && out.every((p) => Math.hypot(p[0] - x, p[1] - y) > 200);
+  // The camera looks from the south: one with a house in front could not be seen.
+  const covered = (x: number, y: number) => w.houses.some((h) => x > h.x - 30 && x < h.x + h.w + 30 && h.y > y && h.y < y + 150);
+  const fits = ([x, y]: readonly [number, number]) => w.free(x, y, 24) && !w.inPond(x, y, 1.1) && !onRoad(x, y, 24) && !covered(x, y) && w.machines.every((m) => Math.hypot(m.x - x, m.y - y) > 170) && out.every((p) => Math.hypot(p[0] - x, p[1] - y) > 200);
   const beside = ([x, y, wide, deep]: readonly [number, number, number, number]) => { const at = ([[x + wide * 0.2, y + deep + D], [x + wide * 0.8, y + deep + D], [x + wide + D, y + deep / 2], [x - D, y + deep / 2]] as const).find(fits); if (at) out.push(at); };
   for (const h of w.houses) beside([h.x, h.y, h.w, h.h]);
   for (const r of w.walls) if (zoneAt(r[0], r[1]) === 'ruins') beside(r);
