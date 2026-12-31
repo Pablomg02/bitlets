@@ -8,7 +8,7 @@ import type { Reward, TimedId } from './challenges.ts';
 import type { Unlock } from './unlocks.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -57,8 +57,9 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number];
 export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, chasing, id of the bit it helps or -1 */
-export type BugRow = [number, number, number, number, number, number, number, 0 | 1, number];
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index */
+export type BugRow = [number, number, number, number, number, number, number, number, number, number, number];
+export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
 /** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets), x, y, value (tokens, or index in the matching id list), weapon skin index or number of bullets */

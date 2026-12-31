@@ -16,7 +16,7 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
   hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
 };
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150 };
-const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125 } as const;
+const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72 } as const;
 
 /** Names, health, damage and hints, drawn over the 3D picture without boxes: an icon and an outlined number. */
 export class Overlay {

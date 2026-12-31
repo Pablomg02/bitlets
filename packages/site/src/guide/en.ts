@@ -5,9 +5,9 @@ export const en: GuideTexts = {
   site: { guide: 'Player guide', developers: 'Developers', play: 'Play', otherLanguage: 'Español', menu: 'Chapters', chapters: 'Chapters of the guide', onThisPage: 'On this page', previous: 'Previous', next: 'Next', skip: 'Skip to the text', title: 'Bitlets guide', licence: 'Texts and pictures under the <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> licence.', basedOn: 'Based on', home: 'Go to the start', code: 'Code', lost: ['There is nothing here', 'This page does not exist, or somebody has deleted it.'] },
   groups: { begin: 'Getting started', survive: 'Surviving', fight: 'Fighting', explore: 'Exploring' },
   words: {
-    weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
+    weapon: 'Weapon', price: 'Price', free: 'Free', notSold: 'Not sold', byWeapon: 'That of its weapon', damage: 'Damage', rate: 'Rate', reach: 'Range', walking: 'Walking', hits: 'hits', health: 'Health', drops: 'Drops', speed: 'Speed', recharge: 'Recharge', seconds: 'seconds', metres: 'metres', perSecond: 'per second', perShot: 'per shot',
     same: 'Same', faster: 'faster', slower: 'slower', carried: 'Passengers', time: 'Time', battery: 'Battery', ability: 'Drops ability', effect: 'Effect', keyMouse: 'Mouse', most: 'Spare bullets, at most', patchesHere: 'Patches machine', hardwareHere: 'Hardware machine', pellets: 'pellets', sold: 'Sale', zoom: 'Zoom',
-    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose' },
+    bugNames: { leak: 'Leak', daemon: 'Daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'Trojan', sniffer: 'Sniffer' },
   },
   chapters: {
     start: {
@@ -109,14 +109,22 @@ ${p.figure('leak', 'Three colourful leaks by the road')}
 <h2>Daemon</h2>
 ${p.figure('daemon', 'Three dog-like daemons run across a field at dusk')}
 <p>Daemons hunt in packs and run as fast as you do with a pistol in your hand. At night they sense you from further away. If several are after you, do not run in a straight line: put a house in between or slip among the trees.</p>
+<h2>Trojan</h2>
+${p.figure('trojan', 'A green leak and two Trojans next to it: a closed one with the barrel sticking out, and an open one with a wooden horse inside')}
+<p>From afar it looks like a leak, but it has wheels and a weapon sticks out of its back. If you come close, it opens and shoots. It takes nearly a second to draw and rests between shots: those are your moments.</p>
+<p>It carries a ${p.t.weapon.shotgun.toLowerCase()} or a ${p.t.weapon.rifle.toLowerCase()}, and drops the very one it has, with whatever is left in the magazine.</p>
+<h2>Sniffer</h2>
+${p.figure('sniffer', 'A Sniffer, like a dog with a long snout, aims a red line at a bit that runs away')}
+<p>All nose. It smells you from far away, keeps its distance and aims at you with a ${p.t.weapon.sniper.toLowerCase()}. The red line gives it away, as it does anyone who carries that weapon. It shoots, steps aside and aims again: keep moving, put something in between or go and get it, because up close it defends itself badly.</p>
+<p>There are never more than ${p.n(p.BUGS.sniffer.count)} on the whole island, and they are the ones that bring sniper rifles, since no machine sells them. When one is deleted, the next takes ${p.n(p.BUGS.sniffer.back / 60)} minutes and turns up somewhere else.</p>
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
-<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Now and then, a ${p.t.weapon.sniper.toLowerCase()} too.</p>
+<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>There is one, wandering all over the island. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry the rifle, the raygun or the sniper rifle.</p>
-<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, its own ${p.t.weapon.raygun.toLowerCase()} and, now and then, a ${p.t.weapon.sniper.toLowerCase()}. Nobody knows who wrote it.</p>
+<p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 ${p.tip(`<strong>Take on the two big ones in a group.</strong> Sharing the haul of a ${to('pacts', 'pact')} is worth it: you last longer and, while one distracts it, the others shoot.`)}`,
     },
     tokens: {
@@ -196,7 +204,7 @@ ${p.quickest()}
 </ul>
 <h2>The line of the sniper rifle</h2>
 <p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
-<p>No machine sells it. ${to('bugs', 'The Firewall and The Goose')} drop one now and then, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
+<p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
 <h2>Bullets</h2>
 <p>Weapons that shoot have a magazine, and you can run out of bullets. Every weapon of the same kind shares them. You start with a full magazine and ${p.START_MAGAZINES} more.</p>
 ${p.magazines()}
@@ -209,7 +217,7 @@ ${p.magazines()}
 <h2>Two weapons</h2>
 <p>The basic weapon you start with always stays with you. You can carry one more: bought, picked up or stored from another match. <kbd>X</kbd> changes between them. If you take a new one, you drop the one you had found before.</p>
 <p>What you carry on your back weighs too, though half as much as in your hands. With the knife and a rifle on your back you run slower than with the knife alone.</p>
-<p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'The Firewall or The Goose')}.</p>
+<p>Weapons stay on the ground for less than half a minute. You get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers, The Firewall and The Goose.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in ${to('collection', 'Collection')}.</p>
 <h2>Challenge weapons</h2>
@@ -360,7 +368,7 @@ ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in t
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
 <ul class="plain">
 <li><strong>${p.t.skin.stock}:</strong> what the machines sell.</li>
-<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
+<li><strong>${p.t.skin.mint}, ${p.t.skin.sunset} and ${p.t.skin.glitch}:</strong> bots, Trojans and Sniffers bring them, on any weapon except the katana. Delete them and take theirs, or take it from whoever took it first.</li>
 <li><strong>${p.t.skin.firewall} and ${p.t.skin.goose}:</strong> they only exist for the raygun, and ${to('bugs', 'the two big bugs')} drop them. Sometimes a monthly challenge gives one too.</li>
 </ul>
 <h2>Stored weapons and abilities</h2>
