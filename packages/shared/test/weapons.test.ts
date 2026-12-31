@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId, fullArmor } from '../src/index.ts';
+import { costOf, AMMO, AMMO_IDS, BASE_WEAPONS, Lens, SHOVE, START_MAGAZINES, SWAP_SECONDS, Sim, WEAPONS, WEAPON_IDS, foundOf, loadedOf, magazineOf, walkSpeed, type Bit, type NoticeCode, type SpawnOptions, type Weapon, type WeaponId, fullArmor } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(DT); } };
@@ -84,8 +84,8 @@ test('whoever is deleted drops half of its bullets, and a vest destroys them', (
 
 test('the machine sells bullets for the weapon that needs them', () => {
   const { sim, me, notices } = alone({ ...gun('raygun'), base: { id: 'knife', skin: 'stock' } }), m = sim.world.machines.find((q) => q.kind === 'hardware')!; Object.assign(me, { x: m.x, y: m.y + 48, tokens: 100 });
-  me.ammo.energy = 0; assert.ok(sim.buy(me, 'ammo')); assert.deepEqual([me.ammo.energy, me.tokens], [AMMO.energy.pack * 2, 100 - AMMO.energy.price]);
-  sim.swap(me); assert.equal(sim.price(me, 'ammo'), AMMO.energy.price, 'with the knife in the hands, they are for the other one');
+  me.ammo.energy = 0; assert.ok(sim.buy(me, 'ammo')); assert.deepEqual([me.ammo.energy, me.tokens], [AMMO.energy.pack * 2, 100 - costOf('ammo', 'machine', 0, 'energy')!]);
+  sim.swap(me); assert.equal(sim.price(me, 'ammo'), costOf('ammo', 'machine', 0, 'energy'), 'with the knife in the hands, they are for the other one');
   me.ammo.energy = AMMO.energy.max; assert.equal(sim.buy(me, 'ammo'), false); assert.equal(notices.at(-1), 'bullets_full');
   const other = alone(gun('knife')); Object.assign(other.me, { x: m.x, y: m.y + 48, tokens: 100 }); assert.equal(other.sim.buy(other.me, 'ammo'), false); assert.equal(other.notices.at(-1), 'bullets_none'); assert.equal(other.me.tokens, 100);
 });

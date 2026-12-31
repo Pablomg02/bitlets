@@ -1,5 +1,5 @@
 import { WebSocket } from 'ws';
-import { ABILITY_IDS, MACHINES, PATCHES, PRESS, PROTOCOL, Rng, SnapshotReader, TICK_RATE, getWorld, priceOf, type ClientMessage, type InputTick, type ServerMessage, type Snapshot } from '@bitlets/shared';
+import { ABILITY_IDS, PATCHES, PRESS, PROTOCOL, Rng, SHELVES, SnapshotReader, TICK_RATE, getWorld, costOf, type ClientMessage, type InputTick, type ServerMessage, type Snapshot } from '@bitlets/shared';
 
 /** What all the players have seen since `recording` was turned on. */
 export interface Tally { recording: boolean; snapshots: number; received: number; sent: number; gaps: number[]; errors: Map<string, number> }
@@ -96,7 +96,7 @@ export class FakePlayer {
   }
   private shop(me: NonNullable<Snapshot['me']>) {
     if (me.use?.k !== 'machine') return;
-    const items = MACHINES[getWorld().machines[me.use.machine]!.kind].filter((i) => (priceOf(i) ?? Infinity) <= me.tokens);
+    const items = Object.values(SHELVES).flat().filter((i) => (costOf(i, 'machine') ?? Infinity) <= me.tokens);
     if (items.length) this.send({ t: 'buy', item: this.rng.pick(items) });
     this.heading = this.rng.range(-Math.PI, Math.PI);
   }

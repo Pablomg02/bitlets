@@ -1,7 +1,7 @@
 import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
-import { RESUME_SECONDS, TICK_RATE, clamp, type NoticeCode, type ServerMessage } from '@bitlets/shared';
+import { RESUME_SECONDS, TICK_RATE, clamp, type ItemId, type NoticeCode, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { setLanguage, t } from './i18n/index.ts';
@@ -22,7 +22,7 @@ const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
 
 /** What each notice sounds like. The rest are silent. */
-const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', upload_hit: 'denied', upload_moved: 'denied' };
+const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { took_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', upload_hit: 'denied', upload_moved: 'denied' };
 
 /** The 3D picture is most of the page. It comes on its own so that the menu does not wait for it. */
 const world = import('./render/view.ts');
@@ -42,12 +42,16 @@ function start() {
     if (!match || !connection || (dialog.open && a.k !== 'menu')) return;
     if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
     if (a.k === 'upload') connection.send({ t: 'upload' });
-    if (a.k === 'slot') { if (hud.shop === null) connection.send({ t: 'patch', i: a.i }); else if (hud.stock[a.i]) connection.send({ t: 'buy', item: hud.stock[a.i]! }); }
+    if (a.k === 'slot') { if (hud.shop === null) connection.send({ t: 'patch', i: a.i }); else if (hud.stock[a.i]) buy(hud.stock[a.i]!); }
+    if (a.k === 'shop') hud.togglePortable(match);
+    if (a.k === 'shelf') hud.nextShelf();
     if (a.k === 'map' && match.me) hud.toggleMap();
     if (a.k === 'menu') { if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); dialog.leave(match.me.tokens, () => toMenu()); } }
   };
+  /** An order leaves the hands free: the list closes and the match goes on. */
+  const buy = (item: ItemId) => { if (hud.shop !== 'portable') connection?.send({ t: 'buy', item }); else { connection?.send({ t: 'order', item }); hud.close(); } };
   const input = new Input(stage, act);
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => connection?.send({ t: 'patch', i }), buy: (item) => connection?.send({ t: 'buy', item }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }), map: () => act({ k: 'map' }) });
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => connection?.send({ t: 'patch', i }), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), menu: () => act({ k: 'menu' }), map: () => act({ k: 'map' }) });
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); } });
   stage.append(hud.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;

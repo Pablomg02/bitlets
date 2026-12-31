@@ -152,7 +152,7 @@ ${p.tip('<strong>Todo se puede repetir.</strong> El azar de una partida sale de 
 <li>Arranca el juego con <code>npm run dev</code>, como en ${to('start', 'la primera página')}.</li>
 <li>Abre ${p.repo('packages/shared/src/content.ts')} y busca <code>shotgun</code>. Cambia <code>${p.price.now}</code> por <code>${p.price.then}</code>.</li>
 <li>Arriba del todo, sube la versión: de <code>${p.price.version}</code> a <code>${p.price.next}</code>. Así no se mezclan las estadísticas de antes y de después.</li>
-<li>Entra en una partida y mira la máquina de Hardware. La guía de juego también cambia sola la próxima vez que se construya.</li>
+<li>Entra en una partida y mira una máquina, que pide tres cuartas partes de lo que vale cada cosa. La guía de juego también cambia sola la próxima vez que se construya.</li>
 <li>Pasa <code>npm run check</code>.</li>
 </ol>
 <h2>Dónde está lo demás</h2>

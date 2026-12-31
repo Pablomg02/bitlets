@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, ARMOR_IDS, BUGS, CHARGE, Lens, MAX_HP, Rng, Sim, SnapshotReader, SnapshotWriter, WEAPONS, absorb, armorFrom, exchange, fullArmor, isBetter, isSold, packArmor, priceOf, remains, unpackArmor, walkSpeed, type Bit, type BugId, type Loot, type NoticeCode } from '../src/index.ts';
+import { ARMOR, ARMOR_IDS, BUGS, CHARGE, Lens, MAX_HP, Rng, Sim, SnapshotReader, SnapshotWriter, WEAPONS, absorb, armorFrom, exchange, fullArmor, isBetter, costOf, isSold, packArmor, remains, unpackArmor, walkSpeed, type Bit, type BugId, type Loot, type NoticeCode } from '../src/index.ts';
 
 const SPOT = { x: 2820, y: 5000 };
 function island() {
@@ -61,10 +61,10 @@ test('a meteor pushes whoever it hits, also when armour takes it all, but nobody
 test('machines sell the light and the medium one, and charge the one that is worn', () => {
   const { sim, put, notices } = island(), me = put(0); atMachine(sim, me); me.tokens = 1000;
   assert.equal(sim.buy(me, 'charge'), false); assert.equal(notices.at(-1), 'armor_none'); assert.equal(isSold('heavy'), false); assert.equal(sim.buy(me, 'heavy'), false);
-  assert.ok(sim.buy(me, 'light')); assert.equal(me.tokens, 1000 - priceOf('light')!); assert.equal(sim.buy(me, 'light'), false); assert.equal(notices.at(-1), 'armor_worn');
+  assert.ok(sim.buy(me, 'light')); assert.equal(me.tokens, 1000 - costOf('light', 'machine')!); assert.equal(sim.buy(me, 'light'), false); assert.equal(notices.at(-1), 'armor_worn');
   me.armor!.points = 9; assert.ok(sim.buy(me, 'medium')); assert.deepEqual(me.armor, fullArmor('medium')); assert.deepEqual(pieces(sim).map((l) => l.points), [9]);
   const before = me.tokens; assert.equal(sim.buy(me, 'charge'), false); assert.equal(notices.at(-1), 'armor_full'); assert.equal(me.tokens, before);
-  me.armor!.points = 10; assert.ok(sim.buy(me, 'charge')); assert.equal(me.armor!.points, 10 + CHARGE.points); assert.ok(sim.buy(me, 'charge')); assert.equal(me.armor!.points, ARMOR.medium.points); assert.equal(me.tokens, before - 2 * CHARGE.price);
+  me.armor!.points = 10; assert.ok(sim.buy(me, 'charge')); assert.equal(me.armor!.points, 10 + CHARGE.points); assert.ok(sim.buy(me, 'charge')); assert.equal(me.armor!.points, ARMOR.medium.points); assert.equal(me.tokens, before - 2 * costOf('charge', 'machine')!);
   assert.ok((ARMOR.light.points / CHARGE.points) * CHARGE.price < ARMOR.light.price, 'charging is cheaper than another one');
 });
 

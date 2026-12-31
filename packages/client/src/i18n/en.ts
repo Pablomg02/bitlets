@@ -59,7 +59,7 @@ export const en = {
   },
 
   mostUsed: 'Most used weapon', none: 'None yet', weaponsFound: 'Weapons found', skinsFound: 'Skins found', kills: 'Deletions', deaths: 'Times deleted', bugsKilled: 'Bugs', played: 'Time played', bestUpload: 'Best upload', uploads: 'Uploads', driven: 'Driven', collectionGuest: 'Create an account and every weapon and skin you hold stays here.',
-  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'At Hardware machines', howRare: 'Never sold: Sniffers carry it, and some challenges give it', howFound: 'You discover a weapon the first time you hold it. Other bits, and some bugs, carry the special skins, and some challenges give them.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
+  weaponStats: '{time} in hand, deletions: {kills}', howStock: 'From the machines', howRare: 'Never sold: Sniffers carry it, and some challenges give it', howFound: 'You discover a weapon the first time you hold it. Other bits, and some bugs, carry the special skins, and some challenges give them.', howFirewall: 'The Firewall has it', howGoose: 'The Goose has it',
   rankingEmpty: 'Nobody has saved a token yet. You could be first.', rankingHelp: 'Tokens saved on this server', rankingAway: 'You are not in it. Your place would be #{n}.',
   idle: 'While you were away, existing cost you {n} tokens. The first {safe} are always safe.',
 
@@ -76,7 +76,7 @@ export const en = {
   notice: {
     welcome: 'Hunt bugs to collect your first tokens', took_weapon: 'Now carrying: {weapon}', took_ability: 'New ability: {ability}', bought: 'Bought: {item}', not_enough: 'Not enough tokens', patches_full: 'You already carry three patches', took_armor: 'Now wearing: {armor}', armor_worn: 'You already wear one as good', armor_none: 'You wear no armour', armor_full: 'Your armour is whole', already_yours: 'You already carry one', team_full: 'Your team is full',
     pact_ready: 'Get close to someone and press F to offer a pact', pact_asked: 'Waiting for {name} to answer', pact_offer: '{name} wants you on their team. You would share tokens, but the vest blows up if you betray them', pact_silence: '{name} did not answer', pact_yes: '{name} is on your team', pact_no: '{name} said no: they are doing better than you', friendly_fire: 'You are hitting your boss. Keep going and your vest blows up', betrayed: '{name} betrayed you and their vest blew up', you_deleted: 'You deleted {name}. Take their weapon or their ability', big_bug: 'You deleted {bug}',
-    upload_hit: 'Upload interrupted', upload_moved: 'You moved: upload cancelled', battery_empty: 'Out of battery. Leave it next to a machine to recharge', discovered: 'Discovered: {weapon}', no_bullets: 'No bullets left. Bugs drop them, and the Hardware machine sells them', no_bullets_swap: 'No bullets left. Change weapon with X', bullets_full: 'You cannot carry more of those bullets', bullets_none: 'Your weapons use no bullets',
+    upload_hit: 'Upload interrupted', upload_moved: 'You moved: upload cancelled', battery_empty: 'Out of battery. Leave it next to a machine to recharge', discovered: 'Discovered: {weapon}', no_bullets: 'No bullets left. Bugs drop them, and machines sell them', no_bullets_swap: 'No bullets left. Change weapon with X', bullets_full: 'You cannot carry more of those bullets', bullets_none: 'Your weapons use no bullets', order_hit: 'You were hit: order cancelled', order_busy: 'Something is already on its way', order_upload: 'You cannot order while you upload',
   },
   error: {
     version: 'There is a new version of the game. Reload the page.', full: 'The server is full. Try again in a moment.', no_room: 'That match no longer exists.', bad_join: 'The server did not understand us. Reload the page.', kicked: 'The server closed the connection.', elsewhere: 'You are playing in another tab.', offline: 'Cannot reach the server.',
@@ -113,7 +113,8 @@ export const en = {
   },
   challenge: { 'shape:toast': 'Get deleted {n} times', 'shape:mushroom': 'Delete {n} leaks', 'shape:star': 'Upload {n} tokens in one go', 'shape:onigiri': 'Play for {n} hours', 'eyes:visor': 'Delete {n} daemons', 'hat:cowboy': 'Ride {n} km', 'hat:pirate': 'Delete {n} bits', 'hat:duck': 'Delete The Goose', 'hat:chef': 'Make {n} pacts', 'weapon:katana': 'Delete {n} bits with the knife in hand' },
   trying: 'You are only trying it on', locked: 'locked', unlockedNow: 'Unlocked',
-  machine: { patches: 'Patches', hardware: 'Hardware' }, machineSells: { patches: 'health and boosts', hardware: 'weapons, bullets and armour' },
+  machine: 'Machine', machineSells: 'weapons, armour and patches', shelf: { hardware: 'Weapons', armor: 'Defence', patches: 'Patches' },
+  portable: 'Shop (B)', portableTitle: 'Portable shop', portableHelp: 'Dearer than a machine. It takes {n} s to arrive, and you pay then. If you are hit, it is cancelled.', arriving: '{item}: {n} s', shopKey: 'Portable shop',
   openMap: 'Open the map (M)', closeMap: 'Close the map', mapMe: 'You', mapAlly: 'Allies nearby', mapFirst: 'In the lead',
   vehicle: { scooter: 'Scooter', moto: 'Motorbike' },
   bug: { leak: 'a leak', daemon: 'a daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'a Trojan', sniffer: 'a Sniffer' },
