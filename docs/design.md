@@ -362,8 +362,8 @@ Machines sell the ordinary weapons. The sniper rifle, the freezer and the laser 
 - **It works like ours in their hands:** the same damage, magazine and line. They are easier than a bit because of how they use it: they take about a second to draw, in
   sight and with a noise, stop between shots and stand still to aim.
 - They come back somewhere else, so nobody can wait for them.
-- There are few and they change hands. In 16 simulated matches of 20 minutes with 40 bots there were never more than 4 of the three kinds at once, and less than one on average. Each hour 8 freezers and lasers
-  appear, those of The Monolith included, and they are taken from the ground 10 times. When The Goose and The Firewall gave them there were as many, and they were taken 5 times. Of 18 sniper rifles, 13 are taken: whoever deletes a Sniffer
+- There are few and they change hands. In 16 simulated matches of 20 minutes with 40 bots there were never more than 4 of the three kinds at once, and less than one on average. Each hour 9 freezers and lasers
+  appear, those of The Monolith included, and they are taken from the ground a little more often than that. When The Goose and The Firewall gave them there were as many, and they were taken 5 times. For 20 sniper rifles, somebody takes one 16 times: whoever deletes a Sniffer
   often has a raygun already, which is as good.
 - They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
@@ -728,22 +728,22 @@ In a model of a person with a pistol at 5.5 m of each one, in the open, damage p
 | | The Ransomware | The Overflow, whole | The Overflow, about to fall |
 |---|---|---|---|
 | Stands still | 620 | 1,400 | 2,600 |
-| Walks around it without looking | 340 | 110 | 310 |
-| Reacts to the line in 0.3 s and walks away from it | 250 | 0 | 0 |
+| Walks around it without looking | 340 | 140 | 310 |
+| Reacts to the line in 0.3 s and walks away from it | 220 | 0 | 0 |
 
 Bots with a rifle, light armour and a Patch, alone with it, over 24 tries for each number:
 
 | | One normal | One hard | Two normal | Two hard | Three normal |
 |---|---|---|---|---|---|
-| The Ransomware | 8% | 46%, in 63 s | 88%, in 21 s | 96%, in 17 s | 100%, in 13 s |
-| The Overflow | 25% | 92%, in 29 s | 96%, in 17 s | 100%, in 13 s | 100%, in 11 s |
+| The Ransomware | 13% | 38%, in 57 s | 96%, in 21 s | 100%, in 17 s | 100%, in 13 s |
+| The Overflow | 38% | 100%, in 29 s | 100%, in 16 s | 100%, in 13 s | 100%, in 11 s |
 
 In 16 simulated matches of 20 minutes with 40 bots, and as many without them:
 
-- **The Overflow falls 2.8 times an hour and The Ransomware 1.7,** so there is one of them every 13 minutes. Two bits do it, or more: up to five. Only 2 times out of 24 did one alone, without counting who took less than a twentieth of its health.
-- The Ransomware robs 8 times an hour, about 95 tokens each time, and had between 0 and 431 when it fell.
-- They delete somebody 13 times an hour between both, when Sniffers do it 30.
-- A bit is deleted 2.2 times every 10 minutes, against 2.1 without them, and bugs drop as many tokens as before.
+- **The Overflow falls 2.3 times an hour and The Ransomware 2.0,** so there is one of them every 14 minutes. Two bits do it, or more: up to six. Only 2 times out of 23 did one alone, without counting who took less than a twentieth of its health.
+- The Ransomware robs 6 times an hour, about 75 tokens each time, and had between 0 and 367 when it fell.
+- They delete somebody 13 times an hour between both, when Sniffers do it 32.
+- A bit is deleted 2.2 times every 10 minutes, the same as without them, and bugs drop as many tokens as before.
 - A step takes 2% longer.
 
 Bots go for one if they are good or well armed, or if somebody is already at it. They keep out of its blow, walk away from its line, and leave everything for a weapon on the ground that nobody sells and is better than theirs.
