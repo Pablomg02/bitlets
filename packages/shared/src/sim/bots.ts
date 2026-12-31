@@ -18,12 +18,13 @@ import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeO
 import { classFor, handle, inHands, needs, prefers, tierOf } from './weapons.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
-const NAMES = [
+/** Also for the neighbours of a city. */
+export const BOT_NAMES = [
   'Nibble', 'Kernel', 'Segfault', 'Ping', 'Grep', 'Cookie', 'Lambda', 'Null', 'Foo', 'Bar', 'Baz', 'Cache', 'Daisy', 'Regex', 'Pixel', 'Vim', 'Emacs', 'Sudo', 'Chmod', 'Curl',
   'Byte', 'Hash', 'Stack', 'Queue', 'Heap', 'Mutex', 'Pipe', 'Tab', 'Spacebar', 'Caps', 'Glyph', 'Octet', 'Parity', 'Quine', 'Socket', 'Token Ring', 'Umask', 'Whoami', 'Xor', 'Yaml', 'Zip', 'Diff', 'Patchy', 'Lint',
 ];
 export function botName(sim: Sim) {
-  const used = new Set(sim.bits.map((b) => b.name)), free = NAMES.filter((n) => !used.has(n));
+  const used = new Set(sim.bits.map((b) => b.name)), free = BOT_NAMES.filter((n) => !used.has(n));
   return free.length ? sim.rng.pick(free) : `Bit ${sim.id()}`;
 }
 export const newBrain = (rng: Rng, level: BotLevel): Brain => ({
