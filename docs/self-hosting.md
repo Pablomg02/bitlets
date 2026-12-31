@@ -15,6 +15,7 @@ players ──443──> proxy (Caddy) ──> game ──> volume bitlets-data
 - [Update](#update)
 - [Back up](#back-up) and [restore](#restore)
 - [Use another proxy](#use-another-proxy)
+- [Have your own website and guide](site.md#put-it-online), if you want one
 - [When something goes wrong](#when-something-goes-wrong)
 
 To see the game on your own computer first, without a domain, build it as in step 2 and run this. Then open <http://localhost:8080>.

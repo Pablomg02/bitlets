@@ -5,10 +5,9 @@ import {
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
-import { readConfig } from '../../server/src/config.ts';
 import { FACTS } from './facts.ts';
 import { sizeOf } from './pictures.ts';
-import type { Language } from './site.ts';
+import type { Language, Place } from './site.ts';
 
 /** Words of the tables. Names of weapons, bugs and so on come from the game itself. */
 export interface Words {
@@ -16,14 +15,12 @@ export interface Words {
   same: string; faster: string; slower: string; carried: string; time: string; battery: string; ability: string; effect: string; keyMouse: string; most: string; patchesHere: string; hardwareHere: string; pellets: string; sold: string; zoom: string; bugNames: Record<BugId, string>;
 }
 const GAME = { en, es };
-/** What a server does when nobody changes its settings, like the official one. */
-const SERVER = readConfig({}, '');
 /** Tokens that make an upload one second longer. */
 const UPLOAD_STEP = Array.from({ length: 1000 }, (_, i) => i).find((v) => uploadSeconds(v) > uploadSeconds(0))!;
 /** Where each name goes on the map. */
 export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 1000, 720], ['ruins', 5900, 420], ['autumn', 9900, 620], ['node', 3000, 2480], ['farm', 1500, 3560], ['firewall', 6700, 3480], ['power', 9250, 3920], ['motherboard', 3150, 5400], ['lakes', 5950, 5280]];
 
-export function partsFor(language: Language, words: Words, image: (name: string) => string) {
+export function partsFor(language: Language, words: Words, image: (name: string) => string, place: Place) {
   const t = GAME[language], n = (v: number, digits = 0) => new Intl.NumberFormat(language, { maximumFractionDigits: digits, useGrouping: 'always' } as Intl.NumberFormatOptions).format(v), percent = (k: number) => (language === 'es' ? `${n(Math.round(k * 100))} %` : `${n(Math.round(k * 100))}%`);
   const fill = (text: string, v: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in v ? String(v[k]) : all));
   const metres = (units: number, digits = 1) => `${n(units / METRE, digits)} m`, s = (v: number, digits = 1) => `${n(v, digits)} s`;
@@ -39,7 +36,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
 
   return {
     t, words, n, percent, metres, s, tokens, img, table, cards, facts: FACTS,
-    roomSize: SERVER.roomSize, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, VESTS, uploadSeconds, saleValue, bombPrice, priceOf,
+    roomSize: place.roomSize, official: place.official, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, IDLE, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, VEHICLES, WEAPONS, PATCHES, VESTS, uploadSeconds, saleValue, bombPrice, priceOf,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,
