@@ -3,7 +3,7 @@ import { Match } from './net/match.ts';
 
 export type Shown = { ability: AbilityId } | { weapon: WeaponId } | { patch: PatchId };
 /** An open piece of the island, far from anything that could get in the way. The tests check that it stays so. */
-export const PLACE = { x: 1040, y: 3200, wide: 300, deep: 170 } as const;
+export const PLACE = { x: 1240, y: 3000, wide: 300, deep: 170 } as const;
 const STEP = 1 / TICK_RATE, RIVALS: Look[] = [{ shape: 'cube', color: 1, eyes: 'dots', hat: 'none' }, { shape: 'ball', color: 3, eyes: 'dots', hat: 'headband' }, { shape: 'ghost', color: 5, eyes: 'dots', hat: 'none' }];
 
 interface Scene {

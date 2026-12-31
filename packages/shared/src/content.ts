@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 17;
+export const BALANCE_VERSION = 18;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -200,6 +200,10 @@ export const SHOP = { cost: { machine: 0.75, portable: 1.125 }, reach: 122, seco
 /** Whether a machine has it. The rest is only found on the island or won. */
 export const isSold = (item: ItemId) => SHELF_IDS.some((id) => (SHELVES[id] as readonly ItemId[]).includes(item));
 
+/** From the sea inwards. How far in one goes is how far one has come: outside there is what one can beat with nothing, and inside what is worth the most. */
+export const RINGS = ['coast', 'inland', 'middle'] as const;
+export type RingId = (typeof RINGS)[number];
+
 export interface BugSpec {
   hp: number; speed: number;
   /** Of its bite or its blow. The ones that carry a weapon have none: it does what the weapon does. */
@@ -223,21 +227,30 @@ export interface BugSpec {
   digs?: { seconds: number; most: number; alone: number };
   /** When it is attacked, the small bugs this close come to help, for so many seconds, and until then it does not call again. If nobody can come, it only waits `echo` to make the noise again. */
   calls?: { reach: number; seconds: number; echo: number };
-  /** How many there are on the island, for those that can be anywhere, and seconds until another one comes. */
-  count?: number; back?: number;
+  /** How many there are loose in each ring, for those that never come back to the same place, and seconds until another one comes. The rest are in PACKS. */
+  count?: Partial<Record<RingId, number>>; back?: number;
 }
 export const BUGS = {
-  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04 },
+  leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04, back: 12 },
   daemon: { hp: 54, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
   firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1, gift: { weapon: 'laser', chance: 0.35 } },
   goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, gift: { weapon: 'freezer', chance: 0.35 } },
-  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: 6, back: 150 },
-  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: 2, back: 300 },
-  shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: 6, back: 180 },
-  worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: 0.75, count: 12, back: 60 },
-  miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8, echo: 1.5 }, count: 5, back: 240 },
+  trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: { inland: 6, middle: 4 }, back: 150 },
+  sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: { middle: 3 }, back: 300 },
+  shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: { inland: 9, middle: 4 }, back: 180 },
+  worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: 0.75, count: { coast: 24, inland: 6 }, back: 60 },
+  miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8, echo: 1.5 }, count: { inland: 7, middle: 3 }, back: 240 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
+/** The bugs of each tile, by what it is. They come back to where they were. The Firewall has one of its own, and The Goose goes wherever it wants except to live on the coast. */
+export const PACKS: Record<RingId, { wild: readonly BugId[]; town: readonly BugId[] }> = {
+  coast: { wild: ['leak', 'leak', 'leak', 'leak', 'leak', 'leak'], town: [] },
+  inland: { wild: ['leak', 'leak', 'daemon', 'daemon', 'daemon', 'daemon'], town: ['leak', 'leak', 'daemon', 'daemon'] },
+  middle: { wild: ['daemon', 'daemon', 'daemon', 'daemon'], town: ['daemon', 'daemon'] },
+};
+
+/** All the loose ones of a kind on the island. */
+export const looseOf = (bug: BugId) => Object.values((BUGS[bug] as BugSpec).count ?? {}).reduce((n, c) => n + c, 0);
 
 /** How often each bug drops a piece of armour, from 0 to 1. Only the two big ones have the heavy one, which no machine sells. */
 export const ARMOR_DROPS: Partial<Record<BugId, Partial<Record<ArmorId, number>>>> = {
@@ -263,11 +276,32 @@ export const WIELD: Partial<Record<WeaponId, Wield>> = {
 };
 
 /**
- * Boxes to open, next to houses and in ruins and farms. `count` is how many there are at once and `back` the seconds until there is another one, somewhere else. `seconds` is what one takes to
- * open, making a noise, and `reach` how close one has to be. `holds` is how often each thing is inside, from 0 to 1. The armour is light, and the weapon one of those that machines sell:
- * special ones never come from here. None turns up closer than `unseen` to a bit, nor than `apart` to another one, and `noise` is the least there is between two noises of the same one.
+ * Boxes to open, next to houses and in ruins and farms. `back` is the seconds until there is another one, somewhere else in the same ring. `seconds` is what one takes to open, making a noise, and
+ * `reach` how close one has to be. None turns up closer than `unseen` to a bit, nor than `apart` to another one, and `noise` is the least there is between two noises of the same one.
  */
-export const BOXES = { count: 14, back: 100, seconds: 2, reach: 56, stays: 4, unseen: 900, apart: 450, noise: 0.5, holds: { patch: 0.7, ammo: 0.8, armor: 0.2, weapon: 0.08 } } as const;
+export const BOXES = { back: 100, seconds: 2, reach: 56, stays: 4, unseen: 900, apart: 450, noise: 0.5 } as const;
+export interface BoxSpec {
+  /** How many there are at once. */
+  count: number;
+  /** How often each thing is inside, from 0 to 1. The weapon is one of those that machines sell: special ones never come from here. */
+  patch: number; ammo: number; armor: number; weapon: number;
+  /** The armour there may be, each as likely as the others. */
+  wears: readonly ArmorId[];
+  /** Whether dear weapons are likelier than cheap ones, instead of the other way round. */
+  dear: boolean;
+}
+export const BOX_KINDS: Record<RingId, BoxSpec> = {
+  coast: { count: 9, patch: 0.7, ammo: 0.8, armor: 0.15, weapon: 0.08, wears: ['light'], dear: false },
+  inland: { count: 9, patch: 0.7, ammo: 0.8, armor: 0.25, weapon: 0.16, wears: ['light'], dear: false },
+  middle: { count: 7, patch: 0.8, ammo: 0.9, armor: 0.6, weapon: 0.35, wears: ['light', 'medium', 'medium'], dear: true },
+};
+export const BOX_COUNT = RINGS.reduce((n, ring) => n + BOX_KINDS[ring].count, 0);
+
+/**
+ * Where a life starts: on the coast, between so far and so far from the water. Nobody is closer than `alone` or, when the island is crowded, than the next distances. No bug is closer than `clear`,
+ * and `few` of the small ones are within `sight`, on the screen, so that there is something to do at once. The big ones and those with a weapon are `far`.
+ */
+export const LANDING = { shore: [70, 750], alone: [1000, 620, 300], clear: 240, sight: 520, few: 2, far: 900 } as const;
 
 /** What tells a good bot from another that is not so good. They all think alike and follow the same rules as people. */
 export interface BotSkill {

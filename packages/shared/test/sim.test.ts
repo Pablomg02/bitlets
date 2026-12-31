@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, Rng, Sim, WEAPONS, World, coast, saleValue, uploadSeconds, type Bit, type BotLevel, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+import { Lens, Rng, Sim, WEAPONS, WORLD_H, WORLD_W, World, coast, saleValue, uploadSeconds, type Bit, type BotLevel, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
@@ -16,7 +16,7 @@ function duel(events: Partial<SimEvents> = {}) {
 test('the island is the same every time and nobody can stand in the sea', () => {
   const [one, two] = [new World(), new World()];
   assert.deepEqual(one.trees, two.trees);
-  assert.ok(one.houses.length > 25 && one.trees.length > 900 && one.machines.length === 9);
+  assert.ok(one.houses.length > 40 && one.trees.length > 1400 && one.machines.length === 13);
   for (const m of one.machines) assert.ok(coast(m.x, m.y) > 60 && one.free(m.x, m.y + 48, 20), 'every machine can be reached');
   const swimmer = { x: -500, y: 4000 };
   for (let i = 0; i < 40; i++) one.pushOut(swimmer, 20);
@@ -28,7 +28,7 @@ test('remembering where the ground is open never changes an answer', () => {
   for (let i = 0; i < 150_000; i++) {
     // Most of the points by the shore or right next to something, where a mistake would show.
     const where = i % 3, near = where === 0 ? rng.pick<{ x: number; y: number }>(rng.chance(0.5) ? quick.trees : quick.machines) : null, r = rng.pick([0, 17, 19, 20, 30, 34, 34, 40]);
-    let x = 0, y = 0; do { x = near ? near.x + rng.range(-90, 90) : rng.range(-300, 12_300); y = near ? near.y + rng.range(-90, 90) : rng.range(-300, 8700); } while (where === 1 && Math.abs(coast(x, y) - 20) > 30);
+    let x = 0, y = 0; do { x = near ? near.x + rng.range(-90, 90) : rng.range(-300, WORLD_W + 300); y = near ? near.y + rng.range(-90, 90) : rng.range(-300, WORLD_H + 300); } while (where === 1 && Math.abs(coast(x, y) - 20) > 30);
     const a = { x, y }, b = { x, y };
     quick.pushOut(a, r); slow.pushOut(b, r); const free = slow.free(x, y, r); open += +free;
     if (a.x !== b.x || a.y !== b.y || quick.free(x, y, r) !== free || quick.insideWall(x, y) !== slow.insideWall(x, y)) assert.fail(`differs at ${x}, ${y} with radius ${r}`);

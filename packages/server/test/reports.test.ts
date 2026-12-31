@@ -92,11 +92,11 @@ test('an empty zone is found for its size, and the map shows it', (t) => {
   const { rows } = buildReport(db, 30).places.people;
   for (const { zone, land } of rows) put(db, 't_zone', { zone, bot: PERSON, seconds: hours * HOUR * land * (zone === 'ruins' ? 0.2 : 1), deaths: 50 });
   put(db, 't_heat', { x: 10, y: 10, bot: PERSON, seconds: 600, deaths: 3 }); assert.match(toMarkdown(buildReport(db, 30)), /The map comes out when/);
-  put(db, 't_heat', { x: 10, y: 10, bot: PERSON, seconds: 9.5 * HOUR });
+  put(db, 't_heat', { x: 10, y: 10, bot: PERSON, seconds: 19 * HOUR });
   const r = buildReport(db, 30), text = toMarkdown(r), map = text.split('```')[1]!.split('\n').slice(1);
   assert.match(r.places.people.answer, /^The ruins gets less than half the time that its size would give\./);
   assert.equal(map[10]!.slice(20, 22), '██'); assert.equal(map[10]!.slice(22, 24), '··'); assert.equal(map[0]!.slice(0, 2), '  ', 'the corners are sea');
-  assert.deepEqual(JSON.parse(JSON.stringify(r)).places.people.heat, [{ x: 10, y: 10, seconds: 600 + 9.5 * HOUR, deaths: 3 }]); assert.equal(r.grid.land.length, r.grid.columns * r.grid.rows);
+  assert.deepEqual(JSON.parse(JSON.stringify(r)).places.people.heat, [{ x: 10, y: 10, seconds: 600 + 19 * HOUR, deaths: 3 }]); assert.equal(r.grid.land.length, r.grid.columns * r.grid.rows);
 });
 
 test('what luck could explain is not called a result', (t) => {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ABILITIES, ABILITY_IDS, FREE_ABILITIES, Lens, MAX_ENTRY, METEOR_SECONDS, Sim, SnapshotReader, SnapshotWriter, abilityOut, abilityPrice, entryWith, isFree, type AbilityId, type Bit, fullArmor } from '../src/index.ts';
 
-const DT = 1 / 60, SPOT = { x: 1040, y: 3200 };
+const DT = 1 / 60, SPOT = { x: 1240, y: 3000 };
 /** An empty piece of the island with two bits facing each other. */
 function duel(ability: AbilityId, away = 100) {
   const sim = new Sim({ seed: 2, bugs: false }); sim.vehicles = [];

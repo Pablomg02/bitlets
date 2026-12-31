@@ -8,23 +8,24 @@ import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
-import { METRE, TILES_X, TILES_Y, TILE_H, TILE_MAP, TILE_W, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
+import { METRE, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
 import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts';
-import { newBug, updateBug } from './bugs.ts';
+import { rests, updateBug } from './bugs.ts';
 import { bulletsLeft, nothingGiven, spendGiven, takeBullets } from './given.ts';
 import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
+import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
 import { buy, cancelOrder, costFor, order, stepOrder } from './shop.ts';
 import { bulletsOf, change, reload, shoot, tierOf } from './weapons.ts';
 import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
 
-/** Nobody lands in sight of a bug with a weapon. */
-const FAR_SIGHT = 700;
 const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
+/** Width of the columns of `inColumns`, how many there are, and the biggest radius of anybody. */
+const COLUMN = 400, COLUMNS = Math.ceil(WORLD_W / COLUMN), columnOf = (x: number) => clamp(Math.floor(x / COLUMN), 0, COLUMNS - 1), WIDEST = Math.max(BIT_RADIUS, ...Object.values(BUGS).map((b) => b.radius));
 /** An ally further than this from a boss under attack is running away. */
 const STRAY_REACH = 1000, STRAY_SECONDS = 3, OFFER_SECONDS = 10;
 /** A stray bullet is forgiven: only an ally who keeps hitting its boss, this long after being warned, is a traitor. */
@@ -51,6 +52,8 @@ export class Sim {
   readonly events: SimEvents;
   bits: Bit[] = [];
   bugs: Bug[] = [];
+  /** Those about to hit somebody, for whoever wants to dodge. */
+  striking: Bug[] = [];
   bullets: Bullet[] = [];
   meteors: Meteor[] = [];
   frosts: Frost[] = [];
@@ -66,12 +69,14 @@ export class Sim {
   private bots: BotChoice;
   private nextId = 1;
   private sampleIn = 1;
+  private ticks = 0;
+  private columns: (Bit | Bug)[][] = Array.from({ length: COLUMNS }, () => []);
 
   constructor(options: SimOptions) {
     this.rng = new Rng(options.seed); this.bots = options.bots ?? 'mixed';
     this.events = { ...silent, ...options.events };
     this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
-    if (options.bugs !== false) { this.placeBugs(); placeBoxes(this); }
+    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); }
   }
 
   id() { return this.nextId++; }
@@ -120,7 +125,7 @@ export class Sim {
     // It comes back with the same character and no memory of whoever deleted it.
     if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
     takeAim(b);
-    [b.x, b.y] = this.landing();
+    [b.x, b.y] = landing(this);
     b.a = this.rng.range(0, TAU);
     for (const w of [b.weapon, b.base]) { b.life.held.add(`${w.id}:${w.skin}`); supply(b, w.id); }
     // Those of bots are like what bugs drop: there is no inventory behind them.
@@ -140,50 +145,6 @@ export class Sim {
     for (const b of this.bits) this.takeAway(b);
     for (const l of this.loot) if (l.kind === 'token') this.events.flow('removed', l.value, l.bot ?? true);
     this.loot = [];
-  }
-
-  /** Everybody arrives by the coast, away from other bits and from bugs. */
-  private landing(): [number, number] {
-    const { rng, world } = this;
-    for (let i = 0; i < 400; i++) {
-      const side = Math.floor(rng.next() * 4), d = rng.range(120, 1100);
-      const x = side === 0 ? d : side === 1 ? WORLD_W - d : rng.range(200, WORLD_W - 200);
-      const y = side === 2 ? d : side === 3 ? WORLD_H - d : rng.range(200, WORLD_H - 200);
-      if (world.free(x, y, 30) && !world.inPond(x, y) && !this.bitsNear(x, y, i < 250 ? 620 : 300).length && !this.bugsNear(x, y, 420).length && !this.bugsNear(x, y, FAR_SIGHT).some((m) => m.gun)) return [x, y];
-    }
-    return [2700, 5050];
-  }
-
-  private placeBugs() {
-    const packs: Record<string, BugId[]> = {
-      C: ['leak', 'leak', 'leak', 'leak'], B: ['daemon', 'daemon', 'daemon', 'leak'], O: ['leak', 'leak', 'daemon', 'daemon'], L: ['leak', 'leak', 'leak'],
-      R: ['daemon', 'daemon', 'leak'], X: ['firewall'], P: ['leak'], A: ['leak', 'leak'], G: ['leak'],
-    };
-    for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) {
-      let pack: [number, number] | null = null;
-      for (const type of packs[TILE_MAP[j]![i]!]!) {
-        let x = 0, y = 0;
-        for (let k = 0; k < 80; k++) {
-          if (type === 'firewall') { x = i * TILE_W + 1000; y = j * TILE_H + 700; }
-          else if (type === 'daemon' && pack) { x = pack[0] + this.rng.range(-90, 90); y = pack[1] + this.rng.range(-90, 90); }
-          else { x = i * TILE_W + this.rng.range(120, TILE_W - 120); y = j * TILE_H + this.rng.range(120, TILE_H - 120); }
-          if (this.world.free(x, y, 30) && !this.world.inPond(x, y)) break;
-        }
-        if (type === 'daemon') pack = [x, y];
-        this.bugs.push(newBug(this, type, x, y));
-      }
-    }
-    this.bugs.push(newBug(this, 'goose', TILE_W * 3 + 300, TILE_H * 4 + 300));
-    for (const type of Object.keys(BUGS) as BugId[]) for (let i = 0; i < ((BUGS[type] as BugSpec).count ?? 0); i++) this.bugs.push(newBug(this, type, ...this.somewhere()));
-  }
-  /** Any place of the island where nobody is. */
-  somewhere(): [number, number] {
-    let x = 0, y = 0;
-    for (let i = 0; i < 60; i++) {
-      x = this.rng.range(300, WORLD_W - 300); y = this.rng.range(300, WORLD_H - 300);
-      if (this.world.free(x, y, 40) && !this.world.inPond(x, y) && !this.bitsNear(x, y, 900).length && !this.bugsNear(x, y, 1200).some((m) => m.gun)) break;
-    }
-    return [x, y];
   }
 
   /** Adds or removes bots until there are `total` bits. New ones land on the coast unless `scatter` spreads them, for a new room. */
@@ -456,9 +417,14 @@ export class Sim {
   step(dt: number) {
     this.time += dt; this.day = (this.day + dt / 480) % 1;
     for (const b of this.bits) this.stepBit(b, dt);
-    for (const bug of this.bugs) updateBug(this, bug, dt);
+    let left = false; this.ticks++; this.striking.length = 0;
+    for (const bug of this.bugs) {
+      if (bug.gone && (bug.owner || bug.whole)) left = true;
+      bug.owed += dt; if (rests(bug, this.ticks)) continue;
+      updateBug(this, bug, bug.owed); bug.owed = 0; if (bug.windup > 0) this.striking.push(bug);
+    }
     // The helpers and the halves that have gone do not come back.
-    if (this.bugs.some((m) => (m.owner || m.whole) && m.gone)) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
+    if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
     if (this.meteors.length) stepMeteors(this, dt);
     this.separate();
     stepPatches(this, dt);
@@ -534,12 +500,20 @@ export class Sim {
     if (by.kind === 'bug') return o.kind === 'bug' && !o.owner;
     return o.kind === 'bit' ? this.sameTeam(o, by) && !this.turnsOn(by, o) : this.friendly(o, by);
   }
+  /** Who is in each column of the island, so that bullets and loot only look at whoever is more or less there. It is only good until the next call. */
+  private inColumns(...lists: (Bit | Bug)[][]) {
+    const { columns } = this; for (const c of columns) c.length = 0;
+    for (const list of lists) for (const o of list) if (!o.gone) columns[columnOf(o.x)]!.push(o);
+    return columns;
+  }
   private stepBullets(dt: number) {
+    if (!this.bullets.length) return;
+    const columns = this.inColumns(this.bits, this.bugs);
     this.bullets = this.bullets.filter((q) => {
       if ((q.left -= dt) <= 0) return false;
       // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
       const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5, close: (Bit | Bug)[] = [];
-      for (const list of [this.bits, this.bugs]) for (const o of list) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
+      for (let c = columnOf(q.x - WIDEST - span), end = columnOf(q.x + WIDEST + span); c <= end; c++) for (const o of columns[c]!) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
       for (let i = 0; i < 2; i++) {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
         if (this.world.insideWall(q.x, q.y)) { this.emit(q.x, q.y, { k: 'spark', x: q.x, y: q.y }); return false; }
@@ -558,13 +532,13 @@ export class Sim {
 
   private stepLoot(dt: number) {
     // It does not fly towards whoever is hidden, or it would show where they are: they only pick up what they touch.
-    const on = this.bits.filter((b) => !b.gone), pulls = on.filter((b) => !isHidden(b)), hides = on.filter(isHidden);
+    const on = this.bits.filter((b) => !b.gone), pulls = on.filter((b) => !isHidden(b)), hides = on.filter(isHidden), columns = this.inColumns(on);
     this.loot = this.loot.filter((l) => {
       l.age += dt;
       if (l.kind === 'weapon' || l.kind === 'ability') return l.age < 26;
       if (l.age < 0.4) { l.x += (l.toX - l.x) * dt * 9; l.y += (l.toY - l.y) * dt * 9; return true; }
       // Most things have nobody around: that is found out first, without making any list.
-      let near = false; for (const o of on) if (Math.abs(o.x - l.x) < LOOT_PULL && Math.abs(o.y - l.y) < LOOT_PULL) { near = true; break; }
+      let near = false; for (let c = columnOf(l.x - LOOT_PULL), end = columnOf(l.x + LOOT_PULL); c <= end && !near; c++) for (const o of columns[c]!) if (Math.abs(o.x - l.x) < LOOT_PULL && Math.abs(o.y - l.y) < LOOT_PULL) { near = true; break; }
       const wants = (list: Bit[]) => (l.kind === 'patch' ? list.filter((o) => o.patches.length < MAX_PATCHES) : l.kind === 'ammo' ? list.filter((o) => o.ammo[l.ammo] < AMMO[l.ammo].max) : l.kind === 'armor' ? list.filter((o) => isBetter(o.armor, { id: l.armor, points: l.points })) : list);
       const touching = near && hides.length ? closest(wants(hides), l, TOUCH) : null, b = touching ?? (near ? closest(wants(pulls), l, LOOT_PULL) : null);
       if (b) {
@@ -590,7 +564,10 @@ const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock';
 const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
-  return list.filter((e) => !e.gone && Math.abs(e.x - x) < r && Math.abs(e.y - y) < r && Math.hypot(e.x - x, e.y - y) < r);
+  // It is asked thousands of times per second, nearly always about somebody who is far.
+  const found: T[] = [];
+  for (const e of list) { const dx = e.x - x; if (dx >= r || dx <= -r || e.gone) continue; const dy = e.y - y; if (dy < r && dy > -r && Math.hypot(dx, dy) < r) found.push(e); }
+  return found;
 }
 function closest<T extends { x: number; y: number }>(list: readonly T[], to: { x: number; y: number }, reach: number): T | null {
   let best: T | null = null, d = reach;

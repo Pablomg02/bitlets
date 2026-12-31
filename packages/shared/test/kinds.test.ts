@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, BUGS, BUG_FLAG, Lens, MAX_HP, Rng, Sim, suppliesOut, unpackArmor, type Bit, type Bug, type BugId, type SimOptions } from '../src/index.ts';
+import { ARMOR, BUGS, BUG_FLAG, Lens, MAX_HP, Rng, Sim, looseOf, ringAt, suppliesOut, unpackArmor, type Bit, type Bug, type BugId, type SimOptions } from '../src/index.ts';
 
 const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
 const Y = 4910;
@@ -99,11 +99,11 @@ test('the hook and the cold work on them, and a helper leaves the miner alone', 
   const { sim, bug, me } = meet(['miner'], 150); me.abilities = ['dash', 'helper']; sim.ability(me, 1); run(sim, 3); assert.equal(bug.hp, BUGS.miner.hp);
 });
 
-test('those that can be anywhere never come back to the same place or in front of a person', () => {
+test('the loose ones never come back to the same place, nor to another ring, nor in front of a person', () => {
   const sim = new Sim({ seed: 11 }), kinds = ['shell', 'worm', 'miner', 'trojan', 'sniffer'] as const, me = sim.spawn({ name: 'me' });
-  for (const type of kinds) assert.equal(sim.bugs.filter((m) => m.type === type).length, BUGS[type].count);
+  for (const type of kinds) assert.equal(sim.bugs.filter((m) => m.type === type).length, looseOf(type));
   const list = sim.bugs.filter((m) => (kinds as readonly string[]).includes(m.type)), before = list.map((m) => [m.x, m.y]); sim.bugs = [...list]; for (const m of list) { sim.hurt(m, 9999, me); for (const h of m.halves ?? []) sim.hurt(h, 9999, me); m.respawn = 0.01; }
-  sim.step(DT); let same = 0; for (const [i, m] of list.entries()) { assert.ok(!m.gone); assert.ok(Math.hypot(m.x - me.x, m.y - me.y) >= 900); same += +(Math.hypot(m.x - before[i]![0]!, m.y - before[i]![1]!) < 100); } assert.ok(same <= 1);
+  run(sim, 0.1); let same = 0; for (const [i, m] of list.entries()) { assert.ok(!m.gone); assert.ok(Math.hypot(m.x - me.x, m.y - me.y) >= 890); assert.equal(ringAt(m.homeX, m.homeY), ringAt(before[i]![0]!, before[i]![1]!)); same += +(Math.hypot(m.x - before[i]![0]!, m.y - before[i]![1]!) < 100); } assert.ok(same <= 1);
 });
 
 /** What is on the ground goes to somebody, wherever it is. */

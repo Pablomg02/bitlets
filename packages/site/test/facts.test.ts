@@ -96,7 +96,7 @@ function hunt(type: 'daemon' | 'goose' | 'firewall', away: number, day = 0.1) {
 }
 
 test('bugs: night sight, the hook and the cloak', () => {
-  const sees = (away: number, day: number) => { const { sim, bug } = hunt('daemon', away, day); sim.step(DT); return bug.target !== null; };
+  const sees = (away: number, day: number) => { const { sim, bug } = hunt('daemon', away, day); run(sim, 0.1); return bug.target !== null; };
   const between = BUGS.daemon.sight * 1.25; assert.equal(sees(between, 0.1), false, 'by day it does not see that far'); assert.equal(sees(between, 0.8), true, 'at night it does');
   const pulled = (type: 'goose' | 'firewall') => { const { sim, me, bug } = hunt(type, 200); const hp = bug.hp; sim.ability(me, 0); assert.equal(hp - bug.hp, FACTS.hookDamage, type); return bug.pull !== null; };
   assert.equal(pulled('goose'), true); assert.equal(pulled('firewall'), false);

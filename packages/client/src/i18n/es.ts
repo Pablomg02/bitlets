@@ -124,7 +124,7 @@ export const es: Texts = {
   trying: 'Solo te lo estás probando', locked: 'bloqueado', unlockedNow: 'Has desbloqueado',
   machine: 'Máquina', machineSells: 'armas, armaduras y consumibles', shelf: { hardware: 'Armas', armor: 'Defensa', patches: 'Consumibles' },
   portable: 'Tienda', portableTitle: 'Tienda portátil', portableHelp: 'Más cara que una máquina. Tarda {n} s en llegar y pagas entonces. Si te dan, se cancela.', arriving: '{item}: {n} s', shopKey: 'Tienda portátil',
-  openMap: 'Abrir el mapa (M)', closeMap: 'Cerrar el mapa', mapMe: 'Tú', mapAlly: 'Aliados cercanos', mapFirst: 'Va en cabeza',
+  openMap: 'Abrir el mapa (M)', closeMap: 'Cerrar el mapa', mapMe: 'Tú', mapAlly: 'Aliados cercanos', mapFirst: 'Va en cabeza', ring: { coast: 'Costa: bugs pequeños', inland: 'Interior: manadas y máquinas', middle: 'Centro: los peores bugs y las mejores cajas' },
   vehicle: { scooter: 'Patinete', moto: 'Moto' },
   bug: { leak: 'una fuga', daemon: 'un daemon', firewall: 'El Cortafuegos', goose: 'El Ganso', trojan: 'un troyano', sniffer: 'un sniffer', shell: 'un caparazón', worm: 'un gusano', miner: 'un minero' },
   zone: { forest: 'Bosque Aleatorio', autumn: 'Árboles de Decisión', farm: 'Granja de Servidores', lakes: 'Lagos de Datos', ruins: 'Código Heredado', firewall: 'El Cortafuegos', node: 'Nodo', motherboard: 'Placa Base', power: 'Fuente de Alimentación', sea: 'El Mar' },

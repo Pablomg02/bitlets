@@ -2,7 +2,7 @@
  * The island. Generated from a fixed seed, so the server and every client build exactly the same one and it never travels over the
  * network. Changing the order of random calls here moves things around: bump PROTOCOL if you do.
  */
-import type { MachineId, VehicleId, ZoneId } from './content.ts';
+import { RINGS, type MachineId, type RingId, type VehicleId, type ZoneId } from './content.ts';
 import { Rng, TAU, clamp } from './math.ts';
 
 /** World units in one metre. */
@@ -10,32 +10,36 @@ export const METRE = 40;
 /** Size of a zone tile; the island is a grid of them. */
 export const TILE_W = 2000;
 export const TILE_H = 1400;
-export const TILES_X = 6;
-export const TILES_Y = 6;
+export const TILES_X = 8;
+export const TILES_Y = 8;
 export const WORLD_W = TILE_W * TILES_X;
 export const WORLD_H = TILE_H * TILES_Y;
 
-/** B forest, O autumn, C farm, L lakes, R ruins, X the Firewall's home, A node, P motherboard, G power supply. */
-export const TILE_MAP = ['BBRROO', 'BABROC', 'CCBXGC', 'CPLLOA', 'BCLGCC', 'BBOOAB'] as const;
+/**
+ * B forest, O autumn, C farm, L lakes, R ruins, X the Firewall's home, A node, P motherboard, G power supply.
+ *
+ * They go in rings: see `ringOf`. The zones say how far in one is: green by the sea, orange with villages further in and violet in the middle. Farms and lakes are only on the coast, and ruins
+ * only in the middle. Villages need a road through their tile, and lakes one without a road from top to bottom.
+ */
+export const TILE_MAP = ['BCLCCLCB', 'CBABGOCC', 'COORRBAB', 'CPRRGROC', 'LBRXRRBL', 'BAORROGC', 'CBAOABCB', 'BCCLCLCB'] as const;
 export type TileCode = 'B' | 'O' | 'C' | 'L' | 'R' | 'X' | 'A' | 'P' | 'G';
 const ZONE_OF: Record<TileCode, ZoneId> = {
   B: 'forest', O: 'autumn', C: 'farm', L: 'lakes', R: 'ruins', X: 'firewall', A: 'node', P: 'motherboard', G: 'power',
 };
 
 /** Where the name of each zone goes on a map. */
-export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 1000, 720], ['ruins', 5900, 420], ['autumn', 9900, 620], ['node', 3000, 2480], ['farm', 1500, 3560], ['firewall', 6700, 3480], ['power', 9250, 3920], ['motherboard', 3150, 5400], ['lakes', 5950, 5280]];
+export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 11000, 3420], ['ruins', 7000, 3450], ['autumn', 4500, 3420], ['node', 5000, 9500], ['farm', 1150, 3650], ['firewall', 6950, 6300], ['power', 9250, 5300], ['motherboard', 3150, 5400], ['lakes', 14950, 6780]];
 
 export const ROAD_X = 620;
 export const ROAD_Y = 640;
 export const ROAD_W = 140;
 export type Rect = readonly [x: number, y: number, w: number, h: number];
 export type Circle = readonly [x: number, y: number, r: number];
+/** Rows and columns of tiles with a road from shore to shore: one goes round the island through the villages, and two cross in the middle. */
+export const ROAD_ROWS = [1, 3, 6] as const, ROAD_COLUMNS = [1, 4, 6] as const;
 export const ROADS: readonly Rect[] = [
-  [0, TILE_H + ROAD_Y, WORLD_W, ROAD_W],
-  [0, 3 * TILE_H + ROAD_Y, WORLD_W, ROAD_W],
-  [TILE_W + ROAD_X, 0, ROAD_W, WORLD_H],
-  [4 * TILE_W + ROAD_X, 0, ROAD_W, WORLD_H],
-  [3 * TILE_W + ROAD_X, 3 * TILE_H + ROAD_Y, ROAD_W, TILE_H + 200],
+  ...ROAD_ROWS.map((j) => [0, j * TILE_H + ROAD_Y, WORLD_W, ROAD_W] as const),
+  ...ROAD_COLUMNS.map((i) => [i * TILE_W + ROAD_X, 0, ROAD_W, WORLD_H] as const),
 ];
 
 export interface House { x: number; y: number; w: number; h: number; height: number; tone: number }
@@ -53,11 +57,19 @@ export function tileAt(x: number, y: number): TileCode {
   const row = TILE_MAP[clamp(Math.floor(y / TILE_H), 0, TILES_Y - 1)]!;
   return row[clamp(Math.floor(x / TILE_W), 0, TILES_X - 1)] as TileCode;
 }
+/** The ring of a tile, by how many tiles away from the middle of the island it is. */
+export function ringOf(i: number, j: number): RingId { const far = Math.hypot(i - (TILES_X - 1) / 2, j - (TILES_Y - 1) / 2); return far < 2 ? 'middle' : far < 3.2 ? 'inland' : 'coast'; }
+/** How far a place is from the middle of the island, measured as `ringOf` does with tiles. */
+export const farIn = (x: number, y: number) => Math.hypot(x / TILE_W - TILES_X / 2, y / TILE_H - TILES_Y / 2);
+/** The ring a place is in: how dangerous it is, and how good what there is. */
+export const ringAt = (x: number, y: number): RingId => ringOf(clamp(Math.floor(x / TILE_W), 0, TILES_X - 1), clamp(Math.floor(y / TILE_H), 0, TILES_Y - 1));
+/** The tiles of each one, as their column and row. */
+export const RING_TILES = Object.fromEntries(RINGS.map((ring) => [ring, TILE_MAP.flatMap((row, j) => [...row].flatMap((_, i) => (ringOf(i, j) === ring ? [[i, j] as const] : [])))])) as unknown as Record<RingId, readonly (readonly [number, number])[]>;
 export const zoneAt = (x: number, y: number): ZoneId => (coast(x, y) < 0 ? 'sea' : ZONE_OF[tileAt(x, y)]);
 
 /** Distance to the shore: positive on land, negative at sea. */
 export function coast(x: number, y: number): number {
-  const corner = 1700;
+  const corner = 2300;
   const qx = Math.abs(x - WORLD_W / 2) - (WORLD_W / 2 - corner);
   const qy = Math.abs(y - WORLD_H / 2) - (WORLD_H / 2 - corner);
   const inside = corner - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
@@ -264,8 +276,10 @@ export class World {
       }
       if (code === 'L') {
         const a = 560 + r() * 160, b = 330 + r() * 90, crossed = onRoad(tx + 1000, ty + 700);
-        this.ponds.push({ x: tx + 1000 + (i === 2 ? 120 : -60), y: ty + (crossed ? 1110 : 700), a: crossed ? 520 : a, b: crossed ? 220 : b });
-        if (crossed) this.ponds.push({ x: tx + 1000, y: ty + 300, a: 560, b: 230 });
+        // Away from the sea, which would show through its bank.
+        const pond = (p: Pond) => { while (Array.from({ length: 16 }, (_, k) => (k / 16) * TAU).some((q) => coast(p.x + Math.cos(q) * p.a, p.y + Math.sin(q) * p.b) < 170)) { p.x += (WORLD_W / 2 - p.x) * 0.01; p.y += (WORLD_H / 2 - p.y) * 0.01; p.a *= 0.98; p.b *= 0.98; } this.ponds.push(p); };
+        pond({ x: tx + 1000 + (i % 2 ? -60 : 120), y: ty + (crossed ? 1110 : 700), a: crossed ? 520 : a, b: crossed ? 220 : b });
+        if (crossed) pond({ x: tx + 1000, y: ty + 300, a: 560, b: 230 });
         many(20, tx, ty, 24, (x, y, k) => tree(x, y, 36 + r() * 16, k % 3 ? 1 : pick([0, 4])));
         many(8, tx, ty, 34, (x, y) => bush(x, y, 38 + r() * 14));
         many(7, tx, ty, 26, (x, y) => rock(x, y, 14 + r() * 16));
@@ -298,9 +312,16 @@ export class World {
           else wall(cx + Math.cos(a) * 480 - 40, cy + Math.sin(a) * 430 - 16, 80 + r() * 40, 32);
         }
         const clear = (x: number, y: number) => code !== 'X' || Math.hypot(x - cx, y - cy) > 560;
+        // What is left of some houses: a corner and a loose piece, open enough to walk through and to be seen inside.
+        many(4, tx, ty, 95, (x, y) => {
+          if (!clear(x, y)) return;
+          const w = 130 + r() * 50, d = 110 + r() * 40, left = r() > 0.5, up = r() > 0.3, x0 = x - w / 2, y0 = y - d / 2;
+          wall(x0, up ? y0 : y0 + d - 26, w, 26); wall(left ? x0 : x0 + w - 26, up ? y0 + 28 : y0, 26, d - 28); if (r() > 0.4) wall(left ? x0 + w - 26 : x0, up ? y0 + d - 40 : y0, 26, 40);
+          crystal(x + (left ? 1 : -1) * (w * 0.1), y + (up ? 1 : -1) * 8, 14 + r() * 10);
+        }, 50);
         many(12, tx, ty, 40, (x, y) => { if (clear(x, y)) rock(x, y, 20 + r() * 26); });
-        many(9, tx, ty, 40, (x, y) => { if (clear(x, y)) crystal(x, y, 22 + r() * 22); });
-        many(7, tx, ty, 60, (x, y) => { if (clear(x, y)) { if (r() > 0.5) wall(x - 50, y - 15, 100, 30); else wall(x - 15, y - 50, 30, 100); } });
+        many(12, tx, ty, 40, (x, y) => { if (clear(x, y)) crystal(x, y, 22 + r() * 26); });
+        many(5, tx, ty, 60, (x, y) => { if (clear(x, y)) { if (r() > 0.5) wall(x - 50, y - 15, 100, 30); else wall(x - 15, y - 50, 30, 100); } });
         many(9, tx, ty, 24, (x, y, k) => { if (clear(x, y)) tree(x, y, 32 + r() * 14, k % 2 ? 1 : 2); });
       }
     }
@@ -313,7 +334,9 @@ export class World {
         if (!onRoad(x, y, 6) && coast(x, y) > 60 && ('PAG'.includes(tileAt(x, y)) || k % 3 === 0)) this.lamps.push({ x, y, vertical: !across, side: far ? 1 : -1 });
       }
     }
-    for (const [x, y] of [[900, 3 * TILE_H + 612], [9000, TILE_H + 800], [5200, TILE_H + 612], [10900, 3 * TILE_H + 800], [TILE_W + 600, 5 * TILE_H + 500], [4 * TILE_W + 780, 5 * TILE_H + 300]] as const) vehicle(x, y, 'scooter');
+    // One where each road gets to the coast, for whoever lands far from everything.
+    for (const j of ROAD_ROWS) for (const x of [900, WORLD_W - 900]) vehicle(x, j * TILE_H + (x < TILE_W ? 612 : 800), 'scooter');
+    for (const i of ROAD_COLUMNS) for (const y of [900, WORLD_H - 900]) vehicle(i * TILE_W + (y < TILE_H ? 780 : 600), y, 'scooter');
   }
 
   /** The hand-made town. */

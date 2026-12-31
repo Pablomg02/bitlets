@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS, clamp, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS, clamp, ringAt, type Weapon, type WeaponId } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
@@ -209,7 +209,7 @@ export class Actors {
     for (const o of s.boxes) {
       // Somebody is at it: it shakes, and the lid gives a little.
       const chest = this.solid('box'), lid = this.solid('box'), shake = o.busy ? Math.sin(t * 47) * 0.025 : 0, open = o.k * 1.9 + (o.busy ? 0.07 + Math.abs(Math.sin(t * 6.5)) * 0.1 : 0);
-      chest.geometry = boxModel('chest'); chest.position.set(o.x, 0, o.y); chest.rotation.set(0, shake, 0); lid.geometry = boxModel('lid'); lid.position.set(o.x, 22, o.y - 17); lid.rotation.set(-open, shake, 0);
+      const rich = ringAt(o.x, o.y) === 'middle'; chest.geometry = boxModel('chest', rich); chest.position.set(o.x, 0, o.y); chest.rotation.set(0, shake, 0); lid.geometry = boxModel('lid', rich); lid.position.set(o.x, 22, o.y - 17); lid.rotation.set(-open, shake, 0);
     }
     for (const q of s.bullets) { const ours = q.mine || q.ours; this.put(ours ? this.bullets : this.darts, q.x, 21, q.y, 1, 1, 1, q.cold ? (ours ? '#bff0ff' : '#7fc4ff') : q.mine ? '#fff6cf' : ours ? '#8df0bd' : '#ff6a4a', 0, Math.PI / 2 - q.a); }
     for (const l of s.loot) {
