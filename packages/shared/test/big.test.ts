@@ -70,6 +70,28 @@ test('The Ransomware freezes, comes and keeps half of the tokens, for whoever de
   const poor = meet('ransomware', 200); let slid = false; run(poor.sim, 10, () => { poor.me.hp = MAX_HP; slid ||= poor.bug.rush > 0; }); assert.ok(poor.notices.includes('frozen') && !slid);
 });
 
+test('its blow hits what was red and nothing else, whatever happens to it meanwhile', () => {
+  for (const type of BIG) for (let seed = 1; seed <= 8; seed++) for (const slides of type === 'ransomware' ? [true, false] : [false]) {
+    const { sim, bug, me, put } = meet(type, slides ? 240 : 95, seed, 300), spot = (a: number, d: number) => { const b = put(0); Object.assign(b, { x: circle!.x + Math.cos(a) * d, y: circle!.y + Math.sin(a) * d }); return b; }; let circle: { x: number; y: number; r: number } | null = null, around: Bit[] = [];
+    if (slides) Object.assign(me, { frozen: FROZEN.seconds, frost: 1.2 }); Object.assign(bug, { target: me, chase: 9, drawn: true, aimedAt: me });
+    for (let i = 0; i < 900 && !(circle && bug.windup <= 0); i++) {
+      me.hp = MAX_HP; sim.fx = []; sim.step(DT); if (circle) { sim.hurt(bug, 6, me); bug.kx = 200; continue; }
+      const e = sim.fx.map((f) => f.e).find((f) => f.k === 'warn'); if (e?.k !== 'warn') continue;
+      circle = e; me.x += 900; around = [0.3, 1.9, 3.4, 5].flatMap((a) => [spot(a, e.r + 3), spot(a, e.r - 3)]);
+    }
+    assert.ok(circle); assert.deepEqual(around.map((b) => b.hp < MAX_HP), around.map((_b, i) => i % 2 === 1), `${type} ${seed} ${slides}`);
+  }
+});
+
+test('it only takes tokens from whoever it has come for, once frozen', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    // Hugging it costs health, but no tokens.
+    const { sim, bug, me, notices } = meet('ransomware', 90, seed, 300); let blows = 0; run(sim, 12, () => { me.hp = MAX_HP; me.frozen = me.chills = 0; for (const { e } of sim.fx) if (e.k === 'ring' && e.wide) blows++; sim.fx = []; Object.assign(me, { x: bug.x + 90, y: bug.y }); }); assert.ok(blows > 0); assert.equal(bug.pile, 0); assert.ok(!notices.includes('ransomed'));
+    // Nor does somebody who only was next to the one that it had come for.
+    const two = meet('ransomware', 200, seed, 300), near = two.put(170, 30, 300); Object.assign(two.bug, { target: two.me, chase: 9, drawn: true, aimedAt: two.me }); two.me.frozen = FROZEN.seconds; run(two.sim, 2.5, () => { two.me.hp = near.hp = MAX_HP; near.chills = 0; }); assert.equal(two.bug.pile, 150); assert.deepEqual([two.me.tokens, near.tokens], [150, 300]);
+  }
+});
+
 test('from far enough there is time to walk away from its slide', () => {
   const caught = (away: number) => { let n = 0; for (let seed = 1; seed <= 6; seed++) { const { sim, bug, me } = meet('ransomware', away, seed, 300); Object.assign(bug, { target: me, chase: 9, drawn: true, aimedAt: me }); me.frozen = FROZEN.seconds; me.frost = 1.2; run(sim, 2, () => { me.hp = MAX_HP; go(me, 0); }); n += +(bug.pile > 0); } return n; };
   assert.equal(caught(180), 6); assert.equal(caught(340), 0);
@@ -101,4 +123,12 @@ test('bots only go for one alone if they are very good, and more easily with som
   const spec: BugSpec = BUGS.ransomware; assert.ok(spec.count?.middle === 1);
   const goes = (level: 'easy' | 'normal' | 'hard', company: number) => { let n = 0; for (let seed = 1; seed <= 6; seed++) { const { sim, bug, put } = meet('ransomware', 2000, seed); const bot = sim.spawn({ name: 'bot', bot: level, weapon: { id: 'rifle', skin: 'stock' }, armor: { id: 'medium', points: 50 } }); Object.assign(bot, { x: AT.x + 380, y: AT.y, shield: 0 }); bug.wait = 99; const others = Array.from({ length: company }, (_, i) => put(-200, i * 60)); run(sim, 1.2, () => { bug.target = null; for (const o of others) o.quarrel = { with: bug, at: sim.time }; }); n += +(bot.brain!.target === bug); } return n; };
   assert.equal(goes('easy', 0) + goes('normal', 0), 0); assert.ok(goes('normal', 2) >= 4, String(goes('normal', 2)));
+});
+
+test('a bot that sees a weapon that nobody sells either goes for it or goes on hunting', () => {
+  let fetched = 0, hunts = 0; for (const level of ['easy', 'normal', 'hard'] as const) for (let away = 100; away <= 600; away += 25) {
+    const sim = new Sim({ seed: 4 }), prey = sim.bugs.find((b) => b.type === 'daemon')!; sim.bugs = [prey]; sim.boxes = []; sim.mega = null; const bot = sim.spawn({ name: 'bot', bot: level, weapon: { id: 'rifle', skin: 'stock' } }); Object.assign(bot, { ...AT, shield: 0 });
+    Object.assign(prey, { x: AT.x, y: AT.y + 250, homeX: AT.x, homeY: AT.y + 250, wait: 99 }); const gun = sim.drop(AT.x + away, AT.y, { kind: 'weapon', weapon: { id: 'laser', skin: 'stock' } }); run(sim, 0.9, () => { Object.assign(bot, AT); prey.target = null; });
+    const goes = bot.brain!.detour?.[0] === gun.x; fetched += +goes; hunts += +(bot.brain!.target === prey); assert.ok(goes || bot.brain!.target === prey, `${level} at ${away}`);
+  } assert.ok(fetched > 20 && hunts > 10, `${fetched} ${hunts}`);
 });

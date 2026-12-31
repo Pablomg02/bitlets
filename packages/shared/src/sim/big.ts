@@ -43,10 +43,10 @@ export function updateBig(sim: Sim, bug: Bug, dt: number): { dir: number; speed:
   if (!bug.drawn) { bug.drawn = true; bug.line = bug.burst = bug.recover = gun.reload = 0; gun.fireWait = style.draw; heard(sim, bug); }
 
   const d = Math.hypot(t.x - bug.x, t.y - bug.y), at = Math.atan2(t.y - bug.y, t.x - bug.x), open = sim.world.sees(bug, t);
-  // Somebody has just been frozen: their tokens are there for the taking.
+  // Somebody has just been frozen: it goes for their tokens.
   if (takes && t.frozen > FROZEN.seconds - 0.1 && t.tokens >= 1 && bug.rush <= 0) { bug.rush = takes.slide; bug.line = bug.burst = 0; }
   if (bug.rush > 0) {
-    bug.a += angleTo(bug.a, at) * Math.min(1, dt * 8); if (d < bug.r + BIT_RADIUS + 15) { bug.rush = 0; warn(sim, bug, takes!.warning); return still; }
+    bug.a += angleTo(bug.a, at) * Math.min(1, dt * 8); if (d < bug.r + BIT_RADIUS + 15) { bug.rush = 0; warn(sim, bug, takes!.warning, t); return still; }
     return { dir: at, speed: takes!.rush };
   }
 
@@ -67,9 +67,8 @@ export function updateBig(sim: Sim, bug: Bug, dt: number): { dir: number; speed:
     // Whoever hugs it has to step back now and then. While it reloads, never.
     if (bug.pound <= 0 && sim.bitsNear(bug.x, bug.y, blowReach(bug) - 15).some((b) => !isHidden(b) && b.shield <= 0)) { warn(sim, bug); return still; }
     if (loadedOf(gun.weapon) <= 0) { if (startReload(gun)) heard(sim, bug); } else if (open && d < style.reach && t.shield <= 0 && Math.abs(angleTo(bug.a, aim)) < 0.25) {
-      bug.line = style.line!; bug.ahead = style.ahead && sim.rng.chance(0.5) ? style.ahead : 0; if (bug.ahead) bug.a = at + ((t.vy * Math.cos(at) - t.vx * Math.sin(at)) / d) * bug.ahead;
-      // Its hand is not always as good.
-      bug.lead = style.lead * sim.rng.range(0.4, 1.6);
+      bug.line = style.line!; bug.ahead = style.ahead && sim.rng.chance(style.ahead.odds) ? style.ahead.seconds : 0; if (bug.ahead) bug.a = at + ((t.vy * Math.cos(at) - t.vx * Math.sin(at)) / d) * bug.ahead;
+      bug.lead = style.lead * (style.hand ? sim.rng.range(...style.hand) : 1);
       heard(sim, bug); return still;
     }
   }
@@ -77,12 +76,16 @@ export function updateBig(sim: Sim, bug: Bug, dt: number): { dir: number; speed:
   return { dir: at + (Math.PI / 2) * bug.side, speed: busy ? spec.speed * 0.5 : 0 };
 }
 
-function warn(sim: Sim, bug: Bug, warning = specOf(bug).blow!.warning) { const { rest } = specOf(bug).blow!; bug.windup = warning; bug.pound = warning + rest; sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: Math.round(blowReach(bug)), c: '#ff6a5a', left: warning }); }
+/** It stops, and what is red is what it will hit, whatever happens to it meanwhile. `from` is whoever it has come to take tokens from. */
+function warn(sim: Sim, bug: Bug, warning = specOf(bug).blow!.warning, from: Bit | null = null) {
+  const { x, y } = bug, r = Math.round(blowReach(bug)); bug.windup = warning; bug.pound = warning + specOf(bug).blow!.rest; bug.mark = { x, y, r, from }; bug.vx = bug.vy = bug.kx = bug.ky = 0;
+  sim.emit(x, y, { k: 'warn', x, y, r, c: '#ff6a5a', left: warning });
+}
 function strike(sim: Sim, bug: Bug) {
-  const { damage, blow } = specOf(bug), { push, takes } = blow!, r = blowReach(bug); sim.ring(bug.x, bug.y, Math.round(r), '#ffffff', true); bug.recover = 1;
-  for (const b of sim.preyNear(bug.x, bug.y, r)) {
-    const dx = b.x - bug.x, dy = b.y - bug.y, d = Math.hypot(dx, dy) || 1; if (!sim.hurt(b, damage * grown(bug, 'blow'), bug)) continue;
-    b.kx += (dx / d) * push; b.ky += (dy / d) * push; if (takes && b.kind === 'bit') rob(sim, bug, b, takes.part);
+  const { damage, blow } = specOf(bug), { push, takes } = blow!, { x, y, r, from } = bug.mark!; sim.ring(x, y, r, '#ffffff', true); bug.recover = 1; bug.mark = null;
+  for (const b of sim.preyNear(x, y, r)) {
+    const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1; if (!sim.hurt(b, damage * grown(bug, 'blow'), bug)) continue;
+    b.kx += (dx / d) * push; b.ky += (dy / d) * push; if (takes && b === from) rob(sim, bug, from, takes.part);
   }
 }
 /** Whoever has just been deleted has already dropped what it had. */

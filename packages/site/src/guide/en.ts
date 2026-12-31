@@ -147,7 +147,7 @@ ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>It drops more than anyone: ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 <h2>The Ransomware</h2>
 ${p.figure('ransomware', 'The Ransomware, a red padlock with legs, shoots a freezer at a bit that walks away, covered in ice')}
-<p>A padlock with legs and a ${p.t.weapon.freezer.toLowerCase()}, in the ${to('island', 'middle of the island')}. It is slow and very tough. A red line says where it is about to shoot. If it freezes you, it slides over, opens and keeps ${p.percent(p.BUGS.ransomware.blow.takes.part)} of your tokens.</p>
+<p>A padlock with legs and a ${p.t.weapon.freezer.toLowerCase()}, in the ${to('island', 'middle of the island')}. It is slow and very tough. A red line says where it is about to shoot. If it freezes you, it slides over, opens and keeps ${p.percent(p.BUGS.ransomware.blow.takes.part)} of your tokens. If it does not, its blows only hurt.</p>
 <p>What it has taken is written over it, and all of it falls when somebody deletes it, for whoever gets there first. So the more it has robbed, the more it is worth.</p>
 <ul><li><strong>Keep changing direction</strong> while it shoots, or get behind something.</li><li><strong>Stay far away:</strong> if it has a long way to slide, you have time to get out of the red circle.</li><li><strong>Attack while it reloads.</strong></li></ul>
 <h2>The Overflow</h2>

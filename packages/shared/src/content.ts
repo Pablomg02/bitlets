@@ -227,9 +227,11 @@ export interface BugSpec {
   calls?: { reach: number; seconds: number; echo: number };
   /**
    * A blow all around for those that carry a weapon and are too big to be hugged: how far it gets from its edge, the seconds that the ground is red before, how hard it pushes and the least there is until
-   * the next. The one that `takes` keeps that part of the tokens of whoever it hits, and slides at `rush` towards whoever it has just frozen, for at most `slide` seconds and with a `warning` of its own. They fall with the rest.
+   * the next. The one that `takes` slides at `rush` towards whoever has just been frozen, for at most `slide` seconds, and that blow, with a `warning` of its own, keeps that part of their tokens. They fall with the rest.
    */
   blow?: { reach: number; warning: number; push: number; rest: number; takes?: { part: number; rush: number; slide: number; warning: number } };
+  /** How far from a machine it starts: whoever goes to buy has to be able to. */
+  village?: number;
   /** What it becomes as it runs out of health, little by little: how wide it is, how hot its ray comes out, from 0 to 1, and how many times longer it shoots, rests, turns and hurts with its blow. */
   grows?: { radius: number; heat: number; burst: number; rest: number; sweep: number; blow: number };
   /** How many there are loose in each ring, for those that never come back to the same place, and seconds until another one comes. The rest are in PACKS. */
@@ -245,8 +247,8 @@ export const BUGS = {
   shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: { inland: 9, middle: 4 }, back: 180 },
   worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: 0.75, count: { coast: 24, inland: 6 }, back: 60 },
   miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8, echo: 1.5 }, count: { inland: 7, middle: 3 }, back: 240 },
-  ransomware: { hp: 1500, speed: 80, damage: 20, radius: 50, tokens: 180, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['freezer'], blow: { reach: 75, warning: 0.8, push: 380, rest: 2.6, takes: { part: 0.5, rush: 300, slide: 1.2, warning: 0.65 } }, count: { middle: 1 }, back: 300 },
-  overflow: { hp: 1300, speed: 90, damage: 26, radius: 42, tokens: 220, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['laser'], blow: { reach: 75, warning: 0.9, push: 460, rest: 3 }, grows: { radius: 62, heat: 0.6, burst: 1.5, rest: 0.55, sweep: 1.25, blow: 1.5 }, count: { middle: 1 }, back: 300 },
+  ransomware: { hp: 1500, speed: 80, damage: 20, radius: 50, tokens: 180, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['freezer'], blow: { reach: 75, warning: 0.8, push: 380, rest: 2.6, takes: { part: 0.5, rush: 300, slide: 1.2, warning: 0.65 } }, village: 800, count: { middle: 1 }, back: 300 },
+  overflow: { hp: 1300, speed: 90, damage: 26, radius: 42, tokens: 220, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['laser'], blow: { reach: 75, warning: 0.9, push: 460, rest: 3 }, grows: { radius: 62, heat: 0.6, burst: 1.5, rest: 0.55, sweep: 1.25, blow: 1.5 }, village: 800, count: { middle: 1 }, back: 300 },
   /** Everything else about it is in MEGA. Its tokens are for all of those who help, between them. */
   monolith: { hp: 6000, speed: 40, damage: 40, radius: 95, tokens: 2000, sight: 620, leash: 120, abilityDrop: 0, bullets: 0, patch: 0 },
 } as const satisfies Record<string, BugSpec>;
@@ -312,16 +314,18 @@ export interface Wield {
   turn: number; lead: number;
   /** For the big ones, which stand still to shoot: the seconds that a line shows where, each time, and the most that it turns meanwhile, in radians per second. */
   line?: number; sweep?: number;
-  /** Half of the times the line stays where its target would be after so many seconds: whoever goes on the same way walks into it. */
-  ahead?: number;
+  /** So often, from 0 to 1, the line stays where its target would be after so many seconds: whoever goes on the same way walks into it. */
+  ahead?: { seconds: number; odds: number };
+  /** Its hand is not always as good: `lead` is so many times what it says, from the least to the most, each time. */
+  hand?: readonly [number, number];
 }
 export const WIELD: Partial<Record<WeaponId, Wield>> = {
   shotgun: { draw: 0.9, keep: 130, reach: 210, burst: 1, rest: 1.3, turn: 4, lead: 0.5 },
   rifle: { draw: 0.9, keep: 230, reach: 340, burst: 6, rest: 1.1, turn: 4, lead: 0.5 },
   smg: { draw: 0.9, keep: 150, reach: 240, burst: 9, rest: 1.2, turn: 4, lead: 0.5 },
   sniper: { draw: 1, keep: 470, reach: 680, burst: 1, rest: 2.2, turn: 4, lead: 0.4 },
-  freezer: { draw: 1, keep: 240, reach: 380, burst: 7, rest: 1.5, turn: 8, lead: 0.55, line: 0.7 },
-  laser: { draw: 1, keep: 230, reach: 390, burst: 13, rest: 1.4, turn: 10, lead: 0, line: 0.9, sweep: 0.42, ahead: 1.1 },
+  freezer: { draw: 1, keep: 240, reach: 380, burst: 7, rest: 1.5, turn: 8, lead: 0.55, hand: [0.4, 1.6], line: 0.7 },
+  laser: { draw: 1, keep: 230, reach: 390, burst: 13, rest: 1.4, turn: 10, lead: 0, line: 0.9, sweep: 0.42, ahead: { seconds: 1.1, odds: 0.5 } },
 };
 
 /**

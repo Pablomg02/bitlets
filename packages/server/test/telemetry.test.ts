@@ -108,7 +108,7 @@ test('the number of a deleted account goes at once, and it still counts', async 
 test('in a long match what enters the island is what leaves it, and people are told from bots', async () => {
   // What goes to the inventories and what comes from them, which is not on the island.
   let kept = 0, gear = 0, abilities = 0, supplies = 0;
-  const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 8, { finish: (p, ending) => { const w = ending === 'uploaded' ? weaponOut(p.bit) : null, a = ending === 'uploaded' ? abilityOut(p.bit) : null; if (w) kept += saleValue(w.id); if (a) { kept += abilitySale(a); abilities++; } if (ending === 'uploaded') { const worn = armorOut(p.bit), rest = suppliesValue(suppliesOut(p.bit)); kept += (worn ? armorSale(worn.id, worn.points) : 0) + rest; supplies += rest; } return { saved: true, balance: 0 }; } }, t), g = room.sim.rng;
+  const dir = folder(), t = start(dir), room = new Room('LONG', false, '', 40, 5, { finish: (p, ending) => { const w = ending === 'uploaded' ? weaponOut(p.bit) : null, a = ending === 'uploaded' ? abilityOut(p.bit) : null; if (w) kept += saleValue(w.id); if (a) { kept += abilitySale(a); abilities++; } if (ending === 'uploaded') { const worn = armorOut(p.bit), rest = suppliesValue(suppliesOut(p.bit)); kept += (worn ? armorSale(worn.id, worn.points) : 0) + rest; supplies += rest; } return { saved: true, balance: 0 }; } }, t), g = room.sim.rng;
   const spawn = () => { const stored = g.chance(0.2), id: WeaponId = stored ? 'shotgun' : g.pick(['pistol', 'knife'] as const); const worth = stored ? saleValue(id) : 0, pack: Supplies = g.chance(0.3) ? { patches: ['frost', 'patch'], ammo: { ...noSupplies().ammo, pistol: 24 } } : noSupplies(); gear += worth + suppliesValue(pack); return { name: 'P', supplies: pack, weapon: { id, skin: 'stock' as const }, gear: worth, tokens: g.pick([0, 100, 250, 500]) }; };
   // Who has really held each weapon, whatever luck has given them.
   const hands: Record<string, Set<number>> = {}, sample = t.sample.bind(t); t.sample = (b, zone, who) => { if (who !== null) (hands[b.weapon.id] ??= new Set()).add(who); sample(b, zone, who); };
@@ -124,6 +124,8 @@ test('in a long match what enters the island is what leaves it, and people are t
       else if (g.chance(0.004)) { if (g.chance(0.5)) p.bit.weapon = { id: 'rifle', skin: 'stock' }; if (g.chance(0.5)) p.bit.abilities = ['dash', RARE]; p.bit.upload = { done: 1e9, total: 0 }; }
     }
     if (second % 100 === 50) { const b = g.pick(room.sim.bits.filter((o) => o.bot && !o.gone)); b.weapon = { id: 'raygun', skin: 'stock' }; b.upload = { done: 1e9, total: 0 }; }
+    // In one room out of ten no person deletes a bot by itself in all this time.
+    if (second % 200 === 120) { const p = [...room.players].find((q) => !q.bit.gone)!.bit, b = g.pick(room.sim.bits.filter((o) => o.bot && !o.gone)); b.shield = 0; room.sim.hurt(b, 9999, p); }
   }
   t.flush(); room.close(); await t.close(); const db = read(dir), flow = (sources: string[], bot?: number) => (all(db, `SELECT coalesce(sum(tokens), 0) AS n FROM t_flow WHERE source IN (${sources.map((s) => `'${s}'`).join()})${bot === undefined ? '' : ` AND bot = ${bot}`}`)[0]!.n as number);
   const enters = flow(['bug', 'entry', 'start', 'sale']), off = enters - flow(['machine', 'vanished', 'removed', 'upload']); assert.ok(enters > 20_000 && Math.abs(off) < 1e-6, `${off} of ${enters}`);

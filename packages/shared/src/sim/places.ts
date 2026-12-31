@@ -49,13 +49,11 @@ export function landing(sim: Sim, b: Bit): Spot {
   for (;;) { const spot = find(sim, TRIES * alone.length, 30, () => within(sim, 'coast'), will); if (spot) return spot; }
 }
 
-/** How far from a machine the big ones that carry a weapon start: whoever goes to buy has to be able to. */
-const VILLAGE = 800;
 /** Any place of a ring where nobody is, far from whatever shoots. */
 export function somewhere(sim: Sim, ring: RingId, type?: BugId): Spot {
-  const big = !!type && !!(BUGS[type] as BugSpec).blow, near = ([x, y]: Spot) => sim.world.machines.some((m) => Math.hypot(m.x - x, m.y - y) < VILLAGE);
-  const at = () => { let spot = within(sim, ring); while (big && near(spot)) spot = within(sim, ring); return spot; };
-  for (;;) { const spot = find(sim, 80, big ? 90 : 40, at, (x, y) => !sim.bitsNear(x, y, 900).length && !sim.bugsNear(x, y, 1200).some((m) => m.gun)); if (spot) return spot; }
+  const { village = 0 }: Partial<BugSpec> = type ? BUGS[type] : {}, near = ([x, y]: Spot) => sim.world.machines.some((m) => Math.hypot(m.x - x, m.y - y) < village);
+  const at = () => { let spot = within(sim, ring); while (village && near(spot)) spot = within(sim, ring); return spot; };
+  for (;;) { const spot = find(sim, 80, village ? 90 : 40, at, (x, y) => !sim.bitsNear(x, y, 900).length && !sim.bugsNear(x, y, 1200).some((m) => m.gun)); if (spot) return spot; }
 }
 
 /** The ones of a tile are spread over it, so that there is always one in sight, and those that hunt in packs start together, far from the next tile. */

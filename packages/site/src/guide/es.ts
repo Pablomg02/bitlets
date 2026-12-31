@@ -147,7 +147,7 @@ ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Es el que más suelta: ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 <h2>El Ransomware</h2>
 ${p.figure('ransomware', 'El Ransomware, un candado rojo con patas, dispara con un congelador a un bit que se aleja, cubierto de hielo')}
-<p>Un candado con patas y un ${p.t.weapon.freezer.toLowerCase()}, en el ${to('island', 'centro de la isla')}. Es lento y aguanta muchísimo. Una línea roja dice dónde va a disparar. Si te congela, se desliza hasta ti, se abre y se queda el ${p.percent(p.BUGS.ransomware.blow.takes.part)} de tus tokens.</p>
+<p>Un candado con patas y un ${p.t.weapon.freezer.toLowerCase()}, en el ${to('island', 'centro de la isla')}. Es lento y aguanta muchísimo. Una línea roja dice dónde va a disparar. Si te congela, se desliza hasta ti, se abre y se queda el ${p.percent(p.BUGS.ransomware.blow.takes.part)} de tus tokens. Si no, sus golpes solo hacen daño.</p>
 <p>Lo que ha quitado lo lleva escrito encima, y cae todo cuando alguien lo borra, para quien llegue antes. Así que cuanto más ha robado, más vale.</p>
 <ul><li><strong>Cambia de dirección</strong> mientras dispara, o ponte detrás de algo.</li><li><strong>Quédate lejos:</strong> si tiene mucho que deslizarse, te da tiempo a salir del círculo rojo.</li><li><strong>Ataca mientras recarga.</strong></li></ul>
 <h2>El Desbordamiento</h2>

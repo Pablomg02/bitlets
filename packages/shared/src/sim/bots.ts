@@ -68,7 +68,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   if (!foe || (foe.kind === 'bug' && foe.r > 30)) foe = raidTarget(sim, b, brain) ?? foe;
   // Whoever is uploading does not go looking for trouble.
   // Nor does whoever has in sight a weapon that nobody sells, better than its own.
-  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && gap(b, l) < 450 && (!l.only || l.only === b) && !isSold(l.weapon.id) && !isBase(l.weapon.id) && prefers(b, l.weapon.id))) {
+  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && !isSold(l.weapon.id) && !isBase(l.weapon.id) && fetches(b, brain, l))) {
     const wanted = pickFight(sim, b, brain);
     if (wanted && (!foe || wanted.kind === 'bit')) { foe = wanted; if (foe.kind === 'bit') { brain.foe = foe; brain.foeFor = 6; } }
   }
@@ -212,6 +212,9 @@ function worth(b: Bit, brain: Brain, l: Loot): boolean {
   return brain.skill.judgement > 0.5 && b.abilities[0] !== l.ability && taste.indexOf(l.ability) < taste.indexOf(b.abilities[1]);
 }
 
+/** Whether it would go for it: close enough, for somebody who needs bullets twice as far, and worth it. */
+const fetches = (b: Bit, brain: Brain, l: Loot) => gap(b, l) < (200 + brain.skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2) && (!l.only || l.only === b) && worth(b, brain, l);
+
 /** Still uploading, unless somebody comes too close. */
 function stay(sim: Sim, b: Bit, brain: Brain): boolean {
   if (brain.skill.judgement < 0.5) return true;
@@ -225,8 +228,8 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
 
 function errands(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain;
-  let l: Loot | null = null, near = (200 + skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2);
-  for (const o of sim.loot) { const d = gap(b, o); if (d < near && (!o.only || o.only === b) && worth(b, brain, o)) { near = d; l = o; } }
+  let l: Loot | null = null, near = Infinity;
+  for (const o of sim.loot) { const d = gap(b, o); if (d < near && fetches(b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
   const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
   const box = boxFor(sim, b, 200 + skill.sight * 0.6, skill.judgement > 0.5); if (box) { if (box === boxNear(sim, b)) openBox(sim, b, box); else brain.detour = [box.x, box.y]; return; }
