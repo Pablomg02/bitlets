@@ -30,11 +30,8 @@ export function walk(world: World, m: Mover, mx: number, my: number, speed: numb
   decayPush(m, dt);
 }
 
-/** Where a dash goes: the way the bit is walking, or where it aims when standing still. */
-export function dashDirection(mx: number, my: number, a: number): [number, number] {
-  const m = Math.hypot(mx, my);
-  return m > 0.1 ? [mx / m, my / m] : [Math.cos(a), Math.sin(a)];
-}
+/** Where a dash goes: where the bit aims, whichever way it is walking. */
+export const dashDirection = (a: number): [number, number] => [Math.cos(a), Math.sin(a)];
 /** Teleports as far as there is room to stand. Returns false when it cannot move at all. */
 export function blink(world: World, m: { x: number; y: number }, a: number): boolean {
   let d: number = ABILITIES.blink.reach;

@@ -42,7 +42,7 @@ export class Prediction {
     for (const i of [0, 1] as const) {
       if (!(press & (i ? PRESS.second : PRESS.first)) || b.cooldowns[i] > 0 || b.vehicle || b.still) continue;
       const id = this.self.abilities[i]; b.cooldowns[i] = ABILITIES[id].cooldown;
-      if (id === 'dash') b.dash = [DASH.seconds, ...dashDirection(mx, my, angle)];
+      if (id === 'dash') b.dash = [DASH.seconds, ...dashDirection(angle)];
       if (id === 'blink') blink(world, b, angle);
     }
     for (const i of [0, 1] as const) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);

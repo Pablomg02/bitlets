@@ -145,9 +145,9 @@ function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
   const theirs: Weapon | null = bit && WEAPONS[bit.weapon.id], blade = theirs?.kind === 'melee', open = sim.world.sees(b, t);
   if (b.ride || brain.trick || b.cloak > 0 || !rng.chance(craft)) return;
   const press = (id: AbilityId) => { const i = slotOf(b, id); return i !== null && sim.ability(b, i); };
-  /** A dash goes the way the bit is walking, so it has to turn first. */
-  const leap = (a: number) => { if (slotOf(b, 'dash') === null) return false; const to = steer(sim, b, a, brain.side); b.mx = Math.cos(to); b.my = Math.sin(to); return press('dash'); };
+  /** They go where the bit aims, so it has to turn first. */
   const aimed = (id: AbilityId, a: number) => { const slot = slotOf(b, id); if (slot === null) return false; brain.trick = { slot, a, left: 0.5 }; return true; };
+  const leap = (a: number) => aimed('dash', steer(sim, b, a, brain.side));
 
   const serious = bit ? bit.shield <= 0 : t.r > 30;
   if (serious && d < 450 && press('helper')) return;
@@ -252,6 +252,9 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   const turn = (to: number, k: number) => { b.a += angleTo(b.a, to) * Math.min(1, k * dt); return Math.abs(angleTo(b.a, to)); };
   const aside = sidestep(sim, b, brain); let dir: number, speed = skill.pace;
   b.firing = false;
+  // It turns to where the ability has to go, and only then uses it.
+  const { trick } = brain;
+  if (trick) { if (turn(trick.a, 22) < 0.12) { sim.ability(b, trick.slot); brain.trick = null; } else if ((trick.left -= dt) <= 0) brain.trick = null; }
   // The hand is never still, and it corrects itself little by little. With a line to look at, it is steadier.
   const hand = skill.aim * ((WEAPONS[b.weapon.id] as Weapon).sight ? 0.4 : 1);
   brain.slip += -brain.slip * dt * 3 + hand * Math.sqrt(6 * dt) * (rng.next() + rng.next() + rng.next() - 1.5) * 2;
@@ -259,9 +262,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     const k = Math.min(1, dt / skill.react), w = inHands(b), melee = w.kind === 'melee', d = gap(b, t), at = facing(b, t), blade = t.kind === 'bit' && WEAPONS[t.weapon.id].kind === 'melee';
     brain.seenX = brain.watched ? lerp(brain.seenX, t.vx, k) : 0; brain.seenY = brain.watched ? lerp(brain.seenY, t.vy, k) : 0; brain.watched += dt;
     const flight = w.speed ? (d / w.speed) * skill.lead : 0, aim = Math.atan2(t.y + brain.seenY * flight - b.y, t.x + brain.seenX * flight - b.x) + brain.slip;
-    if (brain.trick) {
-      const { trick } = brain; if (turn(trick.a, 22) < 0.12) { sim.ability(b, trick.slot); brain.trick = null; } else if ((trick.left -= dt) <= 0) brain.trick = null;
-    } else {
+    if (!trick) {
       const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d < w.range * 0.95;
       const keep = b.cloak > 0 ? melee && within : b.shield <= 0 || !brain.fleeing;
       b.firing = keep && within && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
@@ -278,12 +279,12 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     if (b.boss && !brain.detour) {
       x = b.boss.x + Math.cos(b.id * 1.9) * 95; y = b.boss.y + Math.sin(b.id * 1.9) * 95;
       const d = Math.hypot(x - b.x, y - b.y);
-      if (d < 34 && aside === null) { b.mx = b.my = 0; turn(b.boss.a, 3); return; }
+      if (d < 34 && aside === null) { b.mx = b.my = 0; if (!trick) turn(b.boss.a, 3); return; }
       speed = d > 260 ? 1 : 0.9;
     }
-    dir = Math.atan2(y - b.y, x - b.x); turn(dir, 5);
+    dir = Math.atan2(y - b.y, x - b.x); if (!trick) turn(dir, 5);
   }
-  if (aside !== null) { dir = aside; speed = 1; if (b.dash <= 0 && rng.chance(skill.craft * dt * 20)) { const i = slotOf(b, 'dash'); if (i !== null) { b.mx = Math.cos(dir); b.my = Math.sin(dir); sim.ability(b, i); } } }
+  if (aside !== null) { dir = aside; speed = 1; if (!brain.trick && !b.ride && b.dash <= 0 && rng.chance(skill.craft * dt * 20)) { const slot = slotOf(b, 'dash'); if (slot !== null) brain.trick = { slot, a: dir, left: 0.5 }; } }
   // Stuck against something: go round it by the other side.
   if ((brain.markFor -= dt) <= 0) { if (gap(b, { x: brain.markX, y: brain.markY }) < 30 && (!t || gap(b, t) > 200)) { brain.side = brain.side === 1 ? -1 : 1; if (brain.detour) { brain.detour = null; brain.shy = 10; } roam(sim, b, brain); } brain.markX = b.x; brain.markY = b.y; brain.markFor = 1; }
   dir = steer(sim, b, dir, brain.side);

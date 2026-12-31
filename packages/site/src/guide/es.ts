@@ -235,7 +235,7 @@ ${p.magazines()}
 <p>La etiqueta dice lo que cuesta encontrar cada una en la isla: los bugs sueltan más las de tipo «${p.t.rarity.common.toLowerCase()}» y menos las de tipo «${p.t.rarity.ultra.toLowerCase()}». Hay seis que puedes elegir siempre antes de entrar, y otras cuatro que hay que encontrar.</p>
 <h2>Las que tienes siempre</h2>
 ${p.abilities({
-  dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde andas. Si estás quieto, hacia donde apuntas. Es la que menos tarda en volver.` },
+  dash: { alt: 'Un bit azul acelera y deja su silueta detrás', text: `Un acelerón de unos ${p.facts.dashMetres} metros hacia donde apuntas, andes hacia donde andes. Para huir, apunta antes hacia la salida. Es la que menos tarda en volver.` },
   blink: { alt: 'Un bit verde desaparece de un sitio y aparece en otro', text: `Te teletransportas ${p.facts.blinkMetres} metros hacia donde apuntas. Cruza paredes, si al otro lado hay sitio.` },
   shield: { alt: 'Una burbuja para las balas que van hacia un bit', text: `Una burbuja que para todo el daño durante ${p.s(p.facts.shield)}. Si disparas, se rompe.` },
   pulse: { alt: 'Una onda empuja a un bit y a dos bugs', text: `Empuja a todos los de alrededor y les quita ${p.facts.pulseDamage} de vida. Perfecta cuando te rodea una manada.` },
