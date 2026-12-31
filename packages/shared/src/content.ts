@@ -240,6 +240,8 @@ export const BUGS = {
   shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: { inland: 9, middle: 4 }, back: 180 },
   worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: 0.75, count: { coast: 24, inland: 6 }, back: 60 },
   miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8, echo: 1.5 }, count: { inland: 7, middle: 3 }, back: 240 },
+  /** Everything else about it is in MEGA. Its tokens are for all of those who help, between them. */
+  monolith: { hp: 6000, speed: 40, damage: 40, radius: 95, tokens: 2000, sight: 620, leash: 120, abilityDrop: 0, bullets: 0, patch: 0 },
 } as const satisfies Record<string, BugSpec>;
 export type BugId = keyof typeof BUGS;
 /** The bugs of each tile, by what it is. They come back to where they were. The Firewall has one of its own, and The Goose goes wherever it wants except to live on the coast. */
@@ -249,6 +251,9 @@ export const PACKS: Record<RingId, { wild: readonly BugId[]; town: readonly BugI
   middle: { wild: ['daemon', 'daemon', 'daemon', 'daemon'], town: ['daemon', 'daemon'] },
 };
 
+/** The biggest radius: whoever hits something from its edge has to look this much further for its middle. */
+export const WIDEST_BUG = Math.max(...Object.values(BUGS).map((b) => b.radius));
+
 /** All the loose ones of a kind on the island. */
 export const looseOf = (bug: BugId) => Object.values((BUGS[bug] as BugSpec).count ?? {}).reduce((n, c) => n + c, 0);
 
@@ -256,6 +261,34 @@ export const looseOf = (bug: BugId) => Object.values((BUGS[bug] as BugSpec).coun
 export const ARMOR_DROPS: Partial<Record<BugId, Partial<Record<ArmorId, number>>>> = {
   daemon: { light: 0.05 }, trojan: { light: 0.4, medium: 0.6 }, sniffer: { medium: 1 }, firewall: { heavy: 1 }, goose: { heavy: 1 },
 };
+
+/**
+ * The Monolith, which takes several bits. Now and then it falls from the sky where the map has said, and it leaves by itself. It mends all the time, so a single bit only scratches it, and
+ * everybody who helps to bring it down has loot of their own.
+ */
+export const MEGA = {
+  /** Seconds until the first one is announced, between two of them, from the announcement to the fall, with the ground in red, and until it leaves. */
+  first: 150, every: [420, 540], notice: 60, landing: 3, stays: 180,
+  /** Health that it gets back every second. */
+  mends: 30,
+  /** How far it answers whoever has hurt it: further than any weapon reaches. The rest only have to fear it within its sight. */
+  reach: 1000,
+  /** Seconds between an attack and the next: whole, and about to fall. */
+  rest: [1.6, 0.9],
+  /** A blow all around it. */
+  slam: { radius: 270, warning: 1.2, damage: 40, push: 560 },
+  /** A ray along the ground towards each of those who are the furthest, up to `most` of them. `width` is from the middle to the edge. */
+  lane: { length: 1050, width: 62, warning: 1, damage: 34, push: 320, most: 3 },
+  /** Something falls where each one stands, several times in a row: nobody can stay still. */
+  rain: { waves: 3, gap: 0.6, radius: 72, damage: 20, push: 180, most: 10 },
+  /** Where it falls there is open ground this far around, and neither machines closer than `village` nor, when it is announced, anybody closer than `alone`. `apart` is how far it is from the one before. */
+  place: { room: 200, village: 900, alone: 700, apart: 2600 },
+  /**
+   * `least` is the part of its health that somebody has to take from it to have a share. `even` is the part of the tokens that is the same for all of them: the rest goes by what each one did. `seconds` is
+   * what it waits for its owner. Each time that it loses one part in `crumbs`, whoever is at it gets a magazine.
+   */
+  loot: { least: 0.04, even: 0.5, seconds: 90, crumbs: 12, weapons: ['sniper', 'freezer', 'laser'] satisfies WeaponId[] },
+} as const;
 
 /** How a bug uses each weapon: far worse than somebody who knows how to play, so that carrying a good one does not make it unbeatable. */
 export interface Wield {
@@ -343,6 +376,11 @@ export const BOT_LEVELS: Record<BotLevel, BotSkill> = {
  * turn it into a slaughter.
  */
 export const BOT_CALM = { sure: 1.25, temper: 0.6, rich: 0.25 } as const;
+/**
+ * How bots take The Monolith. `keen` is how many of the ones with a weapon of their own go to it, `poor` of the rest, and `far` from how far away. Closer to it than `truce` they leave the others alone, except
+ * those with more temper than `loyal`, from 0 to 1. With more health than `over`, they let a hit pass that often: there it may be a stray bullet.
+ */
+export const BOT_RAID = { keen: 0.75, poor: 0.12, far: 5500, loyal: 0.9, truce: 1100, forgives: { over: 30, odds: 0.96 } } as const;
 /** Bots of each level in a match that mixes them, out of ten. */
 export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
 /** What whoever creates a match can choose. */

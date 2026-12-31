@@ -1,4 +1,4 @@
-import { AMMO, AMMO_IDS, SHOVE, WEAPONS, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
+import { AMMO, AMMO_IDS, SHOVE, WEAPONS, WIDEST_BUG, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
 import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedOf, magazineOf, pull, startReload, swap, takeAim } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
@@ -53,7 +53,7 @@ export function fire(sim: Sim, by: Bit | Bug, id: WeaponId) {
 function swing(sim: Sim, b: Bit, damage: number, range: number) {
   const ca = Math.cos(b.a), sa = Math.sin(b.a);
   sim.emit(b.x, b.y, { k: 'slash', x: b.x, y: b.y, a: b.a, o: b.id });
-  for (const o of sim.targets(b, range + 60, true)) {
+  for (const o of sim.targets(b, range + WIDEST_BUG, true)) {
     if (Math.hypot(o.x - b.x, o.y - b.y) >= range + o.r || Math.abs(angleTo(b.a, Math.atan2(o.y - b.y, o.x - b.x))) > 0.95) continue;
     const push = o.r < 40 && !(o.kind === 'bit' && sim.turnsOn(b, o));
     sim.hurt(o, damage, b); if (push) { o.kx += ca * 150; o.ky += sa * 150; }

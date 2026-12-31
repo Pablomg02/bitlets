@@ -70,7 +70,7 @@ export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor) or the tokens of a miner */
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor), the tokens of a miner or the attack of The Monolith (see ATTACKS) */
 export type BugRow = [number, number, number, number, number, number, number, number, number, number, number, number];
 export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4, half: 8 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
@@ -82,6 +82,9 @@ export type LootRow = [number, 0 | 1 | 2 | 3 | 4 | 5, number, number, number, nu
 export type SmokeRow = [number, number, number, number];
 /** id, x, y, state (0 closed, 1 somebody is opening it, 2 open) */
 export type BoxRow = [number, number, number, number];
+
+/** The Monolith, wherever it is: state (1 coming, 2 here, 3 fallen, only for whoever has loot there), x, y, seconds left of it, health in thousandths, tokens that this player would get now or has there */
+export type MegaRow = [number, number, number, number, number, number];
 
 /** Things that happen once: the client draws them and forgets them. */
 export type FxEvent =
@@ -99,6 +102,10 @@ export type FxEvent =
   | { k: 'meteor'; x: number; y: number; r: number }
   /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
   | { k: 'frost'; x: number; y: number; x2: number; y2: number; r: number; o: number }
+  /** The Monolith falls there MEGA.landing seconds later, and hits that far. With no `r`, it leaves. */
+  | { k: 'fall'; x: number; y: number; r: number }
+  /** Its ray goes from one place to the other MEGA.lane.warning seconds later, and hits that far from the line. */
+  | { k: 'lane'; x: number; y: number; x2: number; y2: number; r: number }
   | { k: 'ghost' | 'reload' | 'freeze'; x: number; y: number; o: number }
   /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. With `armor`, the armour took it all. */
   | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number; armor?: 1 };
@@ -143,7 +150,7 @@ export type UseHint =
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
-  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved';
+  | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left';
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -165,6 +172,8 @@ export type ServerMessage =
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; boxes: BoxRow[]; fx: FxEvent[];
       /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while hidden), and the player's own rank. Sent twice a second. */
       top?: [number, string, number, number, number][]; rank?: number;
+      /** With `top`, when there is one. */
+      mega?: MegaRow;
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
