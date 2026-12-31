@@ -17,6 +17,11 @@ test('the new ones have to be found, and what they are worth leaves room for tok
   for (const a of FREE_ABILITIES) assert.equal(abilityPrice(a), 0); assert.ok(entryWith(null, 'meteors') >= 100 && entryWith('shotgun', 'repair') > 250 && entryWith('raygun', 'helper') < 0); assert.equal(entryWith(null), MAX_ENTRY);
 });
 
+test('a dash goes where the bit aims, whichever way it walks', () => {
+  const { sim, me, run } = duel('hook', 600); me.a = -Math.PI / 2; me.mx = 1; sim.ability(me, 0); run(0.15);
+  assert.ok(SPOT.y - me.y > 100, `${SPOT.y - me.y} up`); assert.ok(Math.abs(me.x - SPOT.x) < 10, `${me.x - SPOT.x} aside`);
+});
+
 test('repairing gives back what it says, never too much, and any hit stops it', () => {
   const { sim, me, foe, run, cast } = duel('repair', 300), { heal, seconds } = ABILITIES.repair; me.hp = 20; me.calm = 0; cast(); run(seconds + 0.1); assert.ok(Math.abs(me.hp - 20 - heal) < 0.5, String(me.hp));
   me.hp = 90; cast(); run(seconds); assert.equal(me.hp, 100);
