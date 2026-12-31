@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOT_LEVEL_IDS, BOT_MIX, Lens, Sim, type Bit, type BotLevel } from '../src/index.ts';
+import { BOT_LEVEL_IDS, BOT_MIX, Lens, Sim, type Bit, type BotLevel, fullArmor } from '../src/index.ts';
 
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(1 / 60); each?.(); } };
 const at = (b: Bit, x: number, more: Partial<Bit> = {}) => Object.assign(b, { x, y: 5060, shield: 0, a: 0, ...more });
@@ -45,7 +45,7 @@ test('a hard bot heals, and buys what it needs', () => {
 });
 
 test('nobody starts uploading with someone in front, and a bot that is hit defends itself', () => {
-  const sim = new Sim({ seed: 5, bugs: false }), b = at(sim.spawn({ name: 'b', bot: 'hard' }), 2820, { tokens: 2000, vest: 1 }), foe = at(sim.spawn({ name: 'foe' }), 3200);
+  const sim = new Sim({ seed: 5, bugs: false }), b = at(sim.spawn({ name: 'b', bot: 'hard' }), 2820, { tokens: 2000, armor: fullArmor('medium') }), foe = at(sim.spawn({ name: 'foe' }), 3200);
   b.brain!.temper = 0; run(sim, 2, () => { Object.assign(foe, { x: b.x + 300, y: b.y }); }); assert.equal(b.upload, null);
   sim.hurt(b, 5, foe); assert.equal(b.brain!.foe, foe);
 });

@@ -19,6 +19,7 @@ browser ──HTTP──> /            static client
   again on top: that is why walking, dashing and blinking never wait for the network.
 - Magazines, reloading and changing weapon work the same way (`packages/shared/src/gun.ts`): the browser counts its own bullets and shows its
   shots at once, and the server decides how many there really are.
+- Armour is in `packages/shared/src/sim/armor.ts`. The server decides everything about it; the browser only needs to know the piece it wears, because the heavy one slows down.
 - The server sends 20 snapshots per second with only what is within 1,500 units of that player. Cloaked bits, and those inside smoke, are left out entirely, with what they
   drive, their helper and the effects that would say where they are.
 - Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends

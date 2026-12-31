@@ -1,5 +1,6 @@
-import type { AbilityId, AmmoId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { Gunner, Held } from '../gun.ts';
+import type { Worn } from './armor.ts';
 import type { FxEvent, NoticeCode } from '../protocol.ts';
 
 export type { Held };
@@ -59,7 +60,10 @@ export interface Bit extends Gunner {
   /** The same with its second ability. */
   protectedAbility: boolean;
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number];
-  patches: PatchId[]; bombs: number; vest: 0 | 1 | 2;
+  patches: PatchId[]; bombs: number;
+  /** The bomb vest of an ally. */
+  vest: boolean;
+  armor: Worn | null;
   boss: Bit | null; traitor: boolean; strayed: number;
   /** Seconds since this ally was warned for shooting its boss, or -1. */
   warned: number;
@@ -121,6 +125,7 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'ability'; ability: AbilityId }
   | { kind: 'patch'; patch: PatchId }
   | { kind: 'ammo'; ammo: AmmoId; value: number }
+  | { kind: 'armor'; armor: ArmorId; points: number }
 );
 
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;

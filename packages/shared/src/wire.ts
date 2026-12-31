@@ -10,13 +10,14 @@
  */
 import { ABILITY_IDS, AMMO_IDS, PATCH_IDS, WEAPON_IDS, WEAPON_SKINS } from './content.ts';
 import { angleTo } from './math.ts';
+import { packArmor, unpackArmor } from './sim/armor.ts';
 import type { BitInfo, BitRow, BugRow, FxEvent, LootRow, Self, SmokeRow, Snapshot, UseHint, VehicleRow } from './protocol.ts';
 
 type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4 } as const;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 26, gear: 11 + AMMO_IDS.length, bits: 12, bugs: 11, vehicles: 8, loot: 6, smokes: 4, top: 4 } as const;
+const COLUMNS = { me: 27, gear: 11 + AMMO_IDS.length, bits: 13, bugs: 11, vehicles: 8, loot: 6, smokes: 4, top: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const USES = ['take', 'ride', 'dismount', 'pact', 'accept', 'machine'] as const satisfies UseHint['k'][];
@@ -25,7 +26,7 @@ const targetOf = (u: UseHint) => (u.k === 'take' ? u.loot : u.k === 'ride' ? u.v
 
 /** What changes all the time goes first: the list of changed columns is shorter when they are all at the beginning. At most 31. */
 const selfRow = (s: Self): Row => [
-  to(s.x, 100), to(s.y, 100), to(s.vx, 100), to(s.vy, 100), to(s.cooldowns[0], 100), to(s.cooldowns[1], 100), to(s.shield, 100), to(s.kx, 100), to(s.ky, 100), s.hp, s.tokens,
+  to(s.x, 100), to(s.y, 100), to(s.vx, 100), to(s.vy, 100), to(s.cooldowns[0], 100), to(s.cooldowns[1], 100), to(s.shield, 100), to(s.kx, 100), to(s.ky, 100), s.hp, packArmor(s.armor), s.tokens,
   to(s.fireWait, 10000), to(s.reload, 10000), s.loaded, to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), to(s.frost, 100), ...(s.dash ? s.dash.map((n) => to(n, 1000)) : [0, 0, 0]), ...(s.upload ? [to(s.upload[0], 100), s.upload[1]] : [0, 0]),
   s.vehicle, s.use ? USES.indexOf(s.use.k) + 1 : 0, s.use ? targetOf(s.use) : 0,
 ];
@@ -33,15 +34,15 @@ const selfRow = (s: Self): Row => [
 const gearRow = (s: Self): Row => [
   WEAPON_IDS.indexOf(s.weapon), WEAPON_SKINS.indexOf(s.skin), ABILITY_IDS.indexOf(s.abilities[0]), ABILITY_IDS.indexOf(s.abilities[1]),
   // Up to three patches in one number, in base 8: there is room for seven kinds. Zero is an empty place.
-  s.patches.reduce((n, p, i) => n + (PATCH_IDS.indexOf(p) + 1) * 8 ** i, 0), s.bombs, s.vest, s.team,
+  s.patches.reduce((n, p, i) => n + (PATCH_IDS.indexOf(p) + 1) * 8 ** i, 0), s.bombs, s.vest ? 1 : 0, s.team,
   s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? WEAPON_SKINS.indexOf(s.back.skin) : 0, s.back?.loaded ?? 0, ...AMMO_IDS.map((id) => s.ammo[id]),
 ];
 function selfOfRow(r: Row, gear: Row): Self {
-  const [x, y, vx, vy, first, second, shield, kx, ky, hp, tokens, fireWait, reload, loaded, overclock, encrypt, cloak, frost, left, dx, dy, done, total, vehicle, use, n] = r, k = USES[use - 1];
+  const [x, y, vx, vy, first, second, shield, kx, ky, hp, armor, tokens, fireWait, reload, loaded, overclock, encrypt, cloak, frost, left, dx, dy, done, total, vehicle, use, n] = r, k = USES[use - 1];
   const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, ...ammo] = gear;
   return {
-    x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, tokens, weapon: WEAPON_IDS[weapon], skin: WEAPON_SKINS[skin], abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
-    cooldowns: [first / 100, second / 100], patches: [0, 1, 2].map((i) => PATCH_IDS[(Math.floor(patches / 8 ** i) % 8) - 1]).filter(Boolean), bombs, vest: vest as 0 | 1 | 2, vehicle, upload: total ? [done / 100, total] : null,
+    x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, armor: unpackArmor(armor), tokens, weapon: WEAPON_IDS[weapon], skin: WEAPON_SKINS[skin], abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
+    cooldowns: [first / 100, second / 100], patches: [0, 1, 2].map((i) => PATCH_IDS[(Math.floor(patches / 8 ** i) % 8) - 1]).filter(Boolean), bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null,
     overclock: overclock / 100, encrypt: encrypt / 100, shield: shield / 100, cloak: cloak / 100, frost: frost / 100, dash: left ? [left / 1000, dx / 1000, dy / 1000] : null, team,
     fireWait: fireWait / 10000, reload: reload / 10000, loaded, back: back ? { weapon: WEAPON_IDS[back - 1], skin: WEAPON_SKINS[backSkin], loaded: backLoaded } : null, ammo: Object.fromEntries(AMMO_IDS.map((id, i) => [id, ammo[i]])) as Self['ammo'],
     use: !k ? null : k === 'take' ? { k, loot: n } : k === 'ride' ? { k, vehicle: n } : k === 'dismount' ? { k } : k === 'machine' ? { k, machine: n } : { k, bit: n },
@@ -51,14 +52,14 @@ function selfOfRow(r: Row, gear: Row): Self {
 /* ---------- Effects ---------- */
 const FX = {
   shot: ['x', 'y', 'a', 'w', 'o'], beam: ['x', 'y', 'x2', 'y2', 'o'], hook: ['x', 'y', 'x2', 'y2', 'o'], slash: ['x', 'y', 'a', 'o'], flash: ['x', 'y', 'a', 'o'], spark: ['x', 'y'], guard: ['x', 'y'], puff: ['x', 'y'],
-  boom: ['x', 'y', 'r', 'c'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v'], meteor: ['x', 'y', 'r'], frost: ['x', 'y', 'x2', 'y2', 'r', 'o'],
+  boom: ['x', 'y', 'r', 'c'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'wide'], ghost: ['x', 'y', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v', 'armor'], meteor: ['x', 'y', 'r'], frost: ['x', 'y', 'x2', 'y2', 'r', 'o'],
 } as const satisfies Record<FxEvent['k'], readonly string[]>;
 const FX_KINDS = Object.keys(FX) as FxEvent['k'][];
 /** Angles go in milliradians and colours as numbers. An absent colour is -1. */
 const fxNumber = (column: string, v: unknown): number =>
   column === 'a' ? to(angleTo(0, v as number), 1000) : column === 'w' ? WEAPON_IDS.indexOf(v as never) : column === 'c' ? (v ? parseInt((v as string).slice(1), 16) : -1) : Math.round((v as number | undefined) ?? 0);
 const fxValue = (column: string, n: number): unknown =>
-  column === 'a' ? n / 1000 : column === 'w' ? WEAPON_IDS[n] : column === 'c' ? (n < 0 ? undefined : `#${n.toString(16).padStart(6, '0')}`) : column === 'wide' ? n || undefined : n;
+  column === 'a' ? n / 1000 : column === 'w' ? WEAPON_IDS[n] : column === 'c' ? (n < 0 ? undefined : `#${n.toString(16).padStart(6, '0')}`) : column === 'wide' || column === 'armor' ? n || undefined : n;
 
 /* ---------- Server ---------- */
 /** Everybody's snapshots go one after another in the same block of memory: asking for one each time would cost as much as writing them. */

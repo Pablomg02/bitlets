@@ -1,13 +1,14 @@
-import { ABILITIES, AMMO, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, CHARGE, MAX_HP, MAX_PATCHES, PATCHES, WEAPONS, type AbilityId, type BotLevel, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
 import { priceOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W } from '../world.ts';
+import { isBetter, outranks } from './armor.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
 import { inSmoke } from './patches.ts';
 import type { Sim } from './sim.ts';
-import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
+import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, needs, tierOf } from './weapons.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
@@ -95,7 +96,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
     const { seconds, damage } = bugCost(b, m), big = m.r > 30, pack = near.filter((o) => o !== m && gap(o, m) < 220).length;
     // Dodging works better with the big ones, which warn for longer.
     const pain = damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6));
-    if (pain > b.hp * 0.8 || (big && b.hp < 60)) continue;
+    if (pain > lifeOf(b) * 0.8 || (big && b.hp < 60)) continue;
     consider(m, (BUGS[fooled ? 'leak' : m.type].tokens + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
   return best;
@@ -190,6 +191,7 @@ function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
   if (l.kind === 'patch') return b.patches.length < MAX_PATCHES && (l.patch !== 'bullets' || classFor(b) !== null);
   if (l.kind === 'weapon') return WEAPONS[l.weapon.id].tier > tierOf(b);
+  if (l.kind === 'armor') return isBetter(b.armor, { id: l.armor, points: l.points - 5 });
   if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;
   const taste = TASTE[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other'];
   return brain.skill.judgement > 0.5 && b.abilities[0] !== l.ability && taste.indexOf(l.ability) < taste.indexOf(b.abilities[1]);
@@ -227,14 +229,16 @@ const EXTRAS = { melee: ['frost', 'smoke'], other: ['encrypt', 'smoke'] } as con
 function wish(b: Bit, brain: Brain): ItemId | null {
   const { stock } = brain.skill, spare = b.tokens - stock * PATCHES.patch.price * 0.5;
   const kind = needs(b), short = kind !== null && b.ammo[kind] < AMMO[kind].pack && b.tokens >= AMMO[kind].price, best = foundOf(b) ?? b.base;
+  /** A better piece, or points for the one it wears once it has lost half of them. */
+  const armour = (tokens: number): ItemId | null => (['medium', 'light'] as const).find((id) => !outranks(b.armor, id) && tokens >= priceOf(id)!) ?? (b.armor && b.armor.points < ARMOR[b.armor.id].points / 2 && tokens >= CHARGE.price ? 'charge' : null);
   // Nothing is as useful as being able to shoot.
   if (short && !isArmed(b, best)) return 'ammo';
-  if (stock > 1 && !b.vest && b.tokens >= priceOf('vest')!) return 'vest';
+  if (stock > 1 && b.patches.length) { const piece = armour(b.tokens); if (piece) return piece; }
   // One of each: first what heals, and then what its weapon asks for.
   const more = b.patches.length < stock && (['patch', ...EXTRAS[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other']] as const).find((p) => !b.patches.includes(p) && b.tokens >= PATCHES[p].price); if (more) return more;
   const gun = (['raygun', 'rifle', 'shotgun'] as const).find((w) => WEAPONS[w].tier > tierOf(b) && spare >= priceOf(w)! * 1.1); if (gun) return gun;
   if (short) return 'ammo';
-  return !b.vest && spare > priceOf('vest')! * 1.6 ? 'vest' : null;
+  return armour(spare / 1.6);
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {
   const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0) return;

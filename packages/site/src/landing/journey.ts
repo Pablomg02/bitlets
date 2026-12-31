@@ -71,7 +71,7 @@ export class Journey {
 /** Puts the actors of a stop in the scene. `n` keeps the ids of different casts apart. */
 export function enact(s: SceneState, c: Cast, n = 0) {
   (c.bits ?? []).forEach(({ ride, ...b }, i) => {
-    const id = n * 40 + i, bit: BitView = { id, name: '', bot: false, look: { shape: 'pill', color: 0, hat: 'none', eyes: 'dots' }, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ride: null, ...b };
+    const id = n * 40 + i, bit: BitView = { id, name: '', bot: false, look: { shape: 'pill', color: 0, hat: 'none', eyes: 'dots' }, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ride: null, ...b };
     if (ride) { bit.ride = { id: 2000 + id, kind: ride, x: b.x, y: b.y, a: b.a, battery: 1, driver: id, passenger: -1 }; s.vehicles.push(bit.ride); }
     s.bits.push(bit);
   });

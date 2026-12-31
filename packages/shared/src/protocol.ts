@@ -6,9 +6,10 @@
 import type { AbilityId, AmmoId, BotLevel, BugId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Reward, TimedId } from './challenges.ts';
 import type { Unlock } from './unlocks.ts';
+import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -56,17 +57,17 @@ export type ClientMessage =
 /** Sent once per bit, when it first comes into view or among the richest. */
 export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel }
 
-/** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0 */
-export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number];
-export const FLAG = { shield: 1, cloak: 2, vest: 4, bomb: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096 } as const;
+/** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
+export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
+export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096 } as const;
 
 /** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index */
 export type BugRow = [number, number, number, number, number, number, number, number, number, number, number];
 export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
-/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets), x, y, value (tokens, or index in the matching id list), weapon skin index or number of bullets */
-export type LootRow = [number, 0 | 1 | 2 | 3 | 4, number, number, number, number];
+/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets, 5 armour), x, y, value (tokens, or index in the matching id list), weapon skin index, number of bullets or points left */
+export type LootRow = [number, 0 | 1 | 2 | 3 | 4 | 5, number, number, number, number];
 
 /** id, x, y, tenths of a second left */
 export type SmokeRow = [number, number, number, number];
@@ -84,14 +85,14 @@ export type FxEvent =
   /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
   | { k: 'frost'; x: number; y: number; x2: number; y2: number; r: number; o: number }
   | { k: 'ghost' | 'reload'; x: number; y: number; o: number }
-  /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. */
-  | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number };
+  /** `o` hurt `v` by `n`. `o` is -1 when it was a bug. With `armor`, the armour took it all. */
+  | { k: 'hurt'; x: number; y: number; n: number; o: number; v: number; armor?: 1 };
 
 /** The player's own state, exact and complete. */
 export interface Self {
   x: number; y: number; vx: number; vy: number; kx: number; ky: number;
   hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; abilities: [AbilityId, AbilityId];
-  cooldowns: [number, number]; patches: PatchId[]; bombs: number; vest: 0 | 1 | 2; vehicle: number; upload: [number, number] | null;
+  cooldowns: [number, number]; patches: PatchId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
   overclock: number; encrypt: number; shield: number; cloak: number; frost: number;
   /** Seconds left of the current dash and its direction. */
   dash: [number, number, number] | null;
@@ -116,7 +117,7 @@ export type UseHint =
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
-  | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'vest_worn' | 'already_yours' | 'team_full'
+  | 'welcome' | 'took_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none';
 

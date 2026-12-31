@@ -1,9 +1,9 @@
 /** Every character, weapon, bug, vehicle and machine. Bodies have radius 1 and look towards +z. */
 import * as THREE from 'three';
-import type { AmmoId, BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
+import type { AmmoId, ArmorId, BugId, Eyes, Hat, MachineId, PatchId, Shape, VehicleId, WeaponId, WeaponSkin } from '@bitlets/shared';
 import { Mesher, cached, color, hull, mix, model, type Point } from './geometry.ts';
 import { OUTLINES, soften } from './outlines.ts';
-import { AMMO_COLORS, PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
+import { AMMO_COLORS, ARMOR_COLORS, PALETTE, PATCH_COLORS, SKIN_TONES } from './palette.ts';
 
 const INK = PALETTE.ink, TAU = Math.PI * 2;
 export type Expression = 'calm' | 'angry' | 'scared';
@@ -56,10 +56,18 @@ export const hatModel = (k: Hat | 'crown') => model(`hat:${k}`, (m) => {
   if (k === 'crown') { m.add('cylinder', '#ffcf3f', { y: 0.1, sx: 0.58, sy: 0.24, sz: 0.58 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, x = Math.sin(a), z = Math.cos(a); m.add('cone4', '#ffdc5e', { x: x * 0.48, z: z * 0.48, y: 0.36, sx: 0.17, sy: 0.36, sz: 0.17 }).add('ico0', '#ff6f7d', { x: x * 0.58, z: z * 0.58, y: 0.1, s: 0.08 }); } }
 }, false, 5);
 
-export const vestModel = (bomb: boolean) => model(`vest:${bomb}`, (m) => {
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a), -0.5, Math.cos(a), 0.7, 0.42, 0.16, bomb ? '#ff9a5a' : '#8b93c8', { ry: a }); }
-  if (bomb) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; m.add('cylinder', '#e8475a', { x: Math.sin(a) * 1.14, y: -0.3, z: Math.cos(a) * 1.14, sx: 0.13, sy: 0.5, sz: 0.13 }); }
-  else for (const s of [-1, 1]) m.box(s * 0.36, -0.44, 0.98, 0.44, 0.32, 0.18, '#a9b0e0');
+export const vestModel = () => model('vest', (m) => {
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a), -0.5, Math.cos(a), 0.7, 0.42, 0.16, '#ff9a5a', { ry: a }); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; m.add('cylinder', '#e8475a', { x: Math.sin(a) * 1.14, y: -0.3, z: Math.cos(a) * 1.14, sx: 0.13, sy: 0.5, sz: 0.13 }); }
+}, false, 4);
+/** Plates around the body: the better the piece, the more there are. Empty, only the grey straps are left. */
+export const armorModel = (id: ArmorId, empty = false) => model(`armor:${id}:${empty}`, (m) => {
+  const [plate, strap] = empty ? ['#a9a5bd', '#7d7a96'] as const : ARMOR_COLORS[id], light = mix(plate, '#ffffff', 0.4);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; m.box(Math.sin(a) * 0.99, -0.52, Math.cos(a) * 0.99, 0.7, empty ? 0.2 : 0.36, 0.14, strap, { ry: a }); }
+  if (empty) return;
+  for (const s of [-1, 1]) m.box(s * 0.36, -0.5, 1.02, 0.56, 0.44, 0.2, plate).box(s * 0.36, -0.36, 1.1, 0.4, 0.09, 0.12, light).box(s * 0.36, -0.5, -1.02, 0.56, 0.44, 0.2, plate);
+  if (id !== 'light') for (const s of [-1, 1]) m.box(s * 1.04, -0.16, 0, 0.3, 0.5, 0.8, plate, { rz: s * 0.24 }).box(s * 1.13, 0.06, 0, 0.26, 0.12, 0.62, light, { rz: s * 0.24 });
+  if (id === 'heavy') for (const s of [-1, 1]) m.add('cone4', light, { x: s * 1.26, y: 0.32, rz: s * -0.7, sx: 0.16, sy: 0.5, sz: 0.16 }).box(s * 0.98, -0.62, 0.62, 0.3, 0.5, 0.5, plate, { ry: s * 0.8 }).box(s * 0.98, -0.62, -0.62, 0.3, 0.5, 0.5, plate, { ry: s * -0.8 });
 }, false, 4);
 
 /* ---------- Weapons: held at the origin, pointing at +z ---------- */

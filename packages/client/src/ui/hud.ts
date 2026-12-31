@@ -1,4 +1,4 @@
-import { ABILITIES, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type PatchId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, MACHINES, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, priceOf, zoneAt, type ItemId, type MachineId, type PatchId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { bottle, coin, faceOf, h, plate, tokens } from './dom.ts';
@@ -29,7 +29,7 @@ export class Hud {
   private bigMap = new BigMap(() => this.act.map());
   private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.mapButton, this.ranking);
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
-  private status = h('span', null); private health = h('b', null); private charge = h('b', null); private battery = h('div', { class: 'meter battery', hidden: true }, this.charge);
+  private status = h('span', null); private health = h('b', null); private plates = h('b', null); private armour = h('div', { class: 'meter armour', hidden: true }, this.plates); private charge = h('b', null); private battery = h('div', { class: 'meter battery', hidden: true }, this.charge);
   private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: 'slot', type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
   private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null);
   private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
@@ -47,7 +47,7 @@ export class Hud {
   constructor(act: HudActions) {
     this.act = act;
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.zone, this.toast, this.side,
-      h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
+      h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, this.armour, h('div', { class: 'meter' }, this.health), this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       h('div', { class: 'exits' }, this.useButton, this.uploadButton, this.menuButton), this.store, this.bigMap.root);
   }
 
@@ -62,6 +62,7 @@ export class Hud {
     if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '');
     if (typeof p.ability === 'string') words.ability = x.ability[p.ability as keyof typeof x.ability];
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
+    if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
     this.say(fill(x.notice[code], words), code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : 2.8);
   }
@@ -124,7 +125,9 @@ export class Hud {
   }
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
-    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[match.prediction?.gun.weapon.id ?? me.weapon], me.vest ? x.vest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    this.status.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : [x.weapon[match.prediction?.gun.weapon.id ?? me.weapon], me.armor ? fill(x.wearing, { points: me.armor.points }) : '', me.vest ? x.wearsVest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    // A point is as wide as one of health, so the piece itself is longer the better it is.
+    this.armour.hidden = !me.armor; if (me.armor) { const { points } = ARMOR[me.armor.id]; this.armour.style.width = `${points}%`; this.plates.style.width = `${(me.armor.points / points) * 100}%`; }
     this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
     if (match.prediction) {
       const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = twins ? weaponName(id, skin) : x.weapon[id], other = !back ? '' : twins ? weaponName(back.id, back.skin) : x.weapon[back.id];

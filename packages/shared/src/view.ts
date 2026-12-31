@@ -1,7 +1,8 @@
-import { ABILITIES, ABILITY_IDS, AMMO_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
 import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
+import { packArmor } from './sim/armor.ts';
 import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BugRow, type FxEvent, type LootRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
 import { inSmoke, isHidden } from './sim/patches.ts';
 import type { Sim } from './sim/sim.ts';
@@ -11,13 +12,13 @@ export const BUG_IDS = Object.keys(BUGS) as BugId[];
 /** Angles grow for ever as things turn: here they always fit between -PI and PI. */
 const cents = (a: number) => Math.round(angleTo(0, a) * 100), round2 = (n: number) => Math.round(n * 100) / 100;
 const flagsOf = (b: Bit) =>
-  (b.shield > 0 ? FLAG.shield : 0) | (isHidden(b) ? FLAG.cloak : 0) | (b.vest === 1 ? FLAG.vest : 0) | (b.vest === 2 ? FLAG.bomb : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
+  (b.shield > 0 ? FLAG.shield : 0) | (isHidden(b) ? FLAG.cloak : 0) | (b.vest ? FLAG.vest : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
   (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0) | (b.frost > 0 ? FLAG.frost : 0);
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}) });
 const bitRow = (b: Bit): BitRow => [
   b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), WEAPON_SKINS.indexOf(b.weapon.skin), flagsOf(b), Math.floor(b.tokens),
-  b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0,
+  b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0, packArmor(b.armor),
 ];
 const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : BUGS[m.type].hp)) * 1000), Math.round(Math.max(0, m.windup) * 100), (m.target || m.prey ? BUG_FLAG.chasing : 0) | (m.drawn ? BUG_FLAG.drawn : 0) | (showsLine(m) ? BUG_FLAG.aiming : 0), m.owner?.id ?? -1,
   m.gun ? WEAPON_IDS.indexOf(m.gun.weapon.id) : -1, m.gun ? WEAPON_SKINS.indexOf(m.gun.weapon.skin) : 0];
@@ -26,6 +27,7 @@ const lootRow = (l: Loot): LootRow => {
   const x = Math.round(l.x), y = Math.round(l.y);
   if (l.kind === 'token') return [l.id, 0, x, y, l.value, 0];
   if (l.kind === 'weapon') return [l.id, 1, x, y, WEAPON_IDS.indexOf(l.weapon.id), WEAPON_SKINS.indexOf(l.weapon.skin)];
+  if (l.kind === 'armor') return [l.id, 5, x, y, ARMOR_IDS.indexOf(l.armor), Math.ceil(l.points)];
   if (l.kind === 'ammo') return [l.id, 4, x, y, AMMO_IDS.indexOf(l.ammo), l.value];
   return l.kind === 'ability' ? [l.id, 2, x, y, ABILITY_IDS.indexOf(l.ability), 0] : [l.id, 3, x, y, PATCH_IDS.indexOf(l.patch), 0];
 };
@@ -42,7 +44,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
   const back = backOf(b);
   return {
     x: round2(b.x), y: round2(b.y), vx: round2(b.vx), vy: round2(b.vy), kx: round2(b.kx), ky: round2(b.ky), hp: Math.max(0, Math.ceil(b.hp)), tokens: Math.floor(b.tokens + 0.001),
-    weapon: b.weapon.id, skin: b.weapon.skin, abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest,
+    weapon: b.weapon.id, skin: b.weapon.skin, abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null,
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,

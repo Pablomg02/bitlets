@@ -33,11 +33,11 @@ async function shoot(language: 'en' | 'es') {
   const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
   const { room, b } = player(), sim = room.sim, machine = sim.world.machines.find((m) => m.kind === 'hardware' && m.x > 8000)!;
   const stage = () => { sim.bugs = sim.bugs.filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 1200); for (const o of sim.bits) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 1200) { o.x += 3000; if (o.x > 11000) o.x = 1500; } };
-  Object.assign(b, { x: machine.x - 160, y: machine.y + 210, a: 0.3, tokens: 340, hp: 72, shield: 0, patches: ['patch', 'frost', 'smoke'], }); b.weapon = b.found = { id: 'shotgun', skin: 'stock' }; b.ammo.shotgun = 10; stage(); sim.loot = []; sim.day = 0.1;
+  Object.assign(b, { x: machine.x - 160, y: machine.y + 210, a: 0.3, tokens: 340, hp: 72, shield: 0, patches: ['patch', 'frost', 'smoke'], armor: { id: 'medium', points: 32 } }); b.weapon = b.found = { id: 'shotgun', skin: 'stock' }; b.ammo.shotgun = 10; stage(); sim.loot = []; sim.day = 0.1;
   await page.mouse.move(820, 330); await page.waitForTimeout(6200);
   // Something to look at: two leaks, some tokens on the ground and another bit.
   const leaks = sim.bugs.filter((q) => q.type === 'leak').slice(0, 2), other = sim.bits.find((o) => o.bot)!; stage(); sim.bugs = [...sim.bugs.filter((q) => !leaks.includes(q)), ...leaks];
-  leaks.forEach((q, i) => Object.assign(q, { x: b.x + 190 + i * 70, y: b.y + 90 - i * 60, homeX: b.x + 200, homeY: b.y + 50, target: null, rest: 9, a: 2.6 })); Object.assign(other, { x: b.x - 330, y: b.y - 40, tokens: 120, hp: 80, shield: 9 });
+  leaks.forEach((q, i) => Object.assign(q, { x: b.x + 190 + i * 70, y: b.y + 90 - i * 60, homeX: b.x + 200, homeY: b.y + 50, target: null, rest: 9, a: 2.6 })); Object.assign(other, { x: b.x - 330, y: b.y - 40, tokens: 120, hp: 80, shield: 9, armor: { id: 'light', points: 18 } });
   for (let i = 0; i < 6; i++) sim.loot.push({ id: sim.id(), kind: 'token', value: 12, x: b.x + 110 + (i % 3) * 30, y: b.y + 150 + i * 9, toX: b.x + 110 + (i % 3) * 30, toY: b.y + 150 + i * 9, age: 1, group: 0 });
   sim.day = 0.1; b.hp = 72; await page.waitForTimeout(260); await save('hud');
   Object.assign(b, { x: machine.x + 10, y: machine.y + 70 }); await page.waitForTimeout(900); await page.keyboard.press('f'); await page.waitForTimeout(500); await save('shop');

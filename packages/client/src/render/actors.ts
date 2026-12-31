@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { ABILITIES, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, METEOR_SECONDS, PATCHES, WEAPONS } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
-import { BODY, ammoModel, armsModel, bodyModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
+import { BODY, ammoModel, armorModel, armsModel, bodyModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, hatModel, legsModel, machineFront, machineModel, patchModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel } from './models.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
 import type { BitView, BugView, Line, SceneState } from './scene.ts';
 
 const TAU = Math.PI * 2;
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-interface BitParts { root: THREE.Group; tilt: THREE.Group; body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; eyes: Part; hat: Part; weapon: Part; vest: Part; crown: Part; led: Part; dome: Part; bubble: Part; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; outline: Part }
+interface BitParts { root: THREE.Group; tilt: THREE.Group; body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; eyes: Part; hat: Part; weapon: Part; vest: Part; armor: Part; crown: Part; led: Part; dome: Part; bubble: Part; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; outline: Part }
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
 /** Draws bits, bugs, loot and effects. Meshes are kept and reused, so a busy frame creates nothing. */
@@ -86,14 +86,14 @@ export class Actors {
     const part = (m: THREE.Material = this.matte): any => { const x = new THREE.Mesh(new THREE.BufferGeometry(), m); x.castShadow = true; x.renderOrder = 2; return x; };
     const clear = (k: 'ico1' | 'ico3', o: THREE.MeshLambertMaterialParameters): Part => { const x = new THREE.Mesh(primitive(k), new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, ...o })); x.renderOrder = 3; return x; };
     const p: BitParts = {
-      root: new THREE.Group(), tilt: new THREE.Group(), body: part(matte({ transparent: true })), eyes: part(), hat: part(), weapon: part(), vest: part(), crown: part(),
+      root: new THREE.Group(), tilt: new THREE.Group(), body: part(matte({ transparent: true })), eyes: part(), hat: part(), weapon: part(), vest: part(), armor: part(), crown: part(),
       led: new THREE.Mesh(primitive('ico1'), new THREE.MeshBasicMaterial({ color: '#ff3040' })), dome: clear('ico3', { color: '#dff4ff', opacity: 0.3 }), bubble: clear('ico1', { color: '#a9ecff', emissive: '#4ab8ff', emissiveIntensity: 0.35, opacity: 0.42 }),
       ring: new THREE.Mesh(this.ringShape, new THREE.MeshBasicMaterial({ transparent: true })),
       // Drawn only where something else is in front: you never lose your own bit behind a house.
       outline: new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 })),
     };
     p.outline.renderOrder = 1; p.led.renderOrder = 2;
-    p.tilt.add(p.body, p.eyes, p.hat, p.vest, p.crown, p.led, p.dome, p.outline); p.root.add(p.tilt, p.weapon, p.ring, p.bubble);
+    p.tilt.add(p.body, p.eyes, p.hat, p.vest, p.armor, p.crown, p.led, p.dome, p.outline); p.root.add(p.tilt, p.weapon, p.ring, p.bubble);
     this.root.add(p.root); this.bits.push(p);
     return p;
   }
@@ -114,8 +114,10 @@ export class Actors {
     p.hat.visible = visible && hat !== 'none'; if (p.hat.visible) { p.hat.geometry = hatModel(hat); p.hat.position.y = spec.top; }
     p.dome.visible = visible && hat === 'astronaut'; p.dome.scale.set(b.look.shape === 'pill' ? 1.5 : 1.34, 1.34, 1.34); p.dome.position.y = 0.08;
     p.crown.visible = b.crown && visible; if (b.crown) { p.crown.geometry = hatModel('crown'); p.crown.position.y = spec.top + (hat === 'none' || hat === 'headband' ? 0.02 : hat === 'astronaut' ? 0.5 : 0.62); }
-    p.vest.visible = visible && b.vest > 0; if (p.vest.visible) { p.vest.geometry = vestModel(b.vest === 2); p.vest.scale.set(spec.vest[0], 1, spec.vest[1]); }
-    p.led.visible = b.vest === 2 && Math.sin(t * (b.traitor ? 42 : 12)) > 0; p.led.scale.setScalar(0.17); p.led.position.set(0, -0.2, 1.16);
+    p.armor.visible = visible && !!b.armor; if (b.armor && visible) { p.armor.geometry = armorModel(b.armor.id, b.armor.points <= 0); p.armor.scale.set(spec.vest[0], 1, spec.vest[1]); }
+    // Over the armour, if there is any.
+    const over = b.armor ? 1.1 : 1; p.vest.visible = visible && b.vest; if (p.vest.visible) { p.vest.geometry = vestModel(); p.vest.scale.set(spec.vest[0] * over, 1, spec.vest[1] * over); }
+    p.led.visible = b.vest && Math.sin(t * (b.traitor ? 42 : 12)) > 0; p.led.scale.setScalar(0.17); p.led.position.set(0, -0.2, 1.16);
     p.weapon.visible = visible && !(ride && ride.driver === b.id);
     if (p.weapon.visible) {
       const melee = WEAPONS[b.weapon].kind === 'melee', r = b.recoil;
@@ -177,8 +179,8 @@ export class Actors {
       const bob = Math.sin(t * 3 + l.x) * 3;
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
       const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
-      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
-      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
+      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else if (l.kind === 'armor') { m.geometry = armorModel(l.armor); m.position.y += 8; m.scale.setScalar(15); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
+      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : l.kind === 'armor' ? RARITY_COLORS[ARMOR[l.armor].rarity] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
     }
   }
 

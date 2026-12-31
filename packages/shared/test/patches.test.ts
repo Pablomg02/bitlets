@@ -120,7 +120,7 @@ test('the cloak used inside smoke does not send its puffs to outsiders, and outs
 
 test('two enemies in the same cloud are not told where the other one is', () => {
   const { sim, me, them: [foe, third] } = field([40, 0], [400, 0]); me.abilities = ['dash', 'repair']; me.found = { id: 'rifle', skin: 'stock' }; give(me, 'smoke', 'patch', 'overclock'); sim.usePatch(me, 0); run(sim, 0.1); sim.fx = [];
-  const each: [string, () => void][] = [['ring', () => sim.usePatch(me, 0)], ['ring', () => sim.ability(me, 1)], ['ghost', () => { me.a = 2; sim.ability(me, 0); run(sim, 0.05); }], ['guard', () => { me.shield = 1; sim.hurt(me, 5, third!); me.shield = 0; }], ['hurt', () => sim.hurt(me, 5, third!)]];
+  const each: [string, () => void][] = [['ring', () => sim.usePatch(me, 0)], ['ring', () => sim.ability(me, 1)], ['ghost', () => { me.a = 2; sim.ability(me, 0); run(sim, 0.05); }], ['guard', () => { me.shield = 1; sim.hurt(me, 5, third!); me.shield = 0; }], ['ring', () => { me.armor = { id: 'light', points: 1 }; sim.hurt(me, 5, third!); }], ['hurt', () => sim.hurt(me, 5, third!)]];
   for (const [k, act] of each) { sim.fx = []; act(); const fx = sim.fx, by = (b: Bit) => { sim.fx = [...fx]; return told(sim, b).filter((e) => e.k === k).length; }; assert.equal(by(foe!), 0, `${k} is not for an enemy next to it`); assert.ok(by(me) > 0, `${k} is for its own`); if (k === 'hurt') assert.equal(by(third!), 1, 'and for whoever hit it'); }
 });
 

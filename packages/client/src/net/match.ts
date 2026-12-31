@@ -1,4 +1,5 @@
 import {
+  ARMOR_IDS, unpackArmor,
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, isAiming,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FxEvent, type InputTick, type LootRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
@@ -7,7 +8,7 @@ import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
 export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
-export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt'; age: number; dx: number }
+export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt' | 'armor'; age: number; dx: number }
 interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number }
 interface Anim { phase: number; recoil: number; squash: number; flash: number }
 
@@ -122,7 +123,7 @@ export class Match {
       case 'hurt': {
         const a = this.anim(e.v); a.flash = 0.1; a.squash = 0.8;
         if (e.v === this.id) this.shake = Math.min(10, this.shake + e.n * 0.15);
-        if (e.v === this.id || e.o === this.id) this.numbers.push({ x: e.x, y: e.y, n: e.n, kind: e.v === this.id ? 'mine' : 'dealt', age: 0, dx: Math.random() * 24 - 12 });
+        if (e.v === this.id || e.o === this.id) this.numbers.push({ x: e.x, y: e.y, n: e.n, kind: e.armor ? 'armor' : e.v === this.id ? 'mine' : 'dealt', age: 0, dx: Math.random() * 24 - 12 });
         return;
       }
       case 'boom':
@@ -176,7 +177,7 @@ export class Match {
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
-        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: flags & FLAG.bomb ? 2 : flags & FLAG.vest ? 1 : 0, overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost),
+        shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost),
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,
@@ -211,7 +212,7 @@ export class Match {
     const born = this.lootBorn; this.lootBorn = new Map();
     this.loot.at(t, (id, { a, b, k }) => {
       const age = (born.get(id) ?? 0) + dt, at = { id, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, age }; this.lootBorn.set(id, age);
-      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, skin: WEAPON_SKINS[b[5]]! } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
+      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, skin: WEAPON_SKINS[b[5]]! } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 5 ? { ...at, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
     });
   }
 

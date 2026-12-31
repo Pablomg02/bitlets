@@ -34,7 +34,7 @@ for (const a of [outside, inside]) while (a.rehearse());
 function cast(s: Shot): SceneState {
   const out = emptyScene(); let id = 1;
   for (const b of (s.bits ?? []) as any[]) {
-    const bit: any = { id: id++, name: '', bot: false, a: Math.PI / 2, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: 0, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ...b, ride: null };
+    const bit: any = { id: id++, name: '', bot: false, a: Math.PI / 2, vx: 0, vy: 0, hp: 100, tokens: 0, weapon: 'pistol', skin: 'stock', phase: 0, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, upload: 0, me: false, ally: false, crown: false, ...b, ride: null };
     if (b.ride) { bit.ride = { id: 500 + id, kind: b.ride, x: b.x, y: b.y, a: b.a, battery: 1, driver: bit.id, passenger: -1 }; out.vehicles.push(bit.ride); }
     // A passenger sits higher than the ground without driving.
     if (b.lift) bit.ride = { id: 499, kind: 'moto', x: b.x, y: b.y, a: b.a, battery: 1, driver: -5, passenger: bit.id };

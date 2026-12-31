@@ -1,5 +1,5 @@
 /** What a bot works out before it acts. Pure calculations, with nothing a person on the island could not see too. */
-import { BUGS, PATCHES, VESTS, WEAPONS, WEAPON_IDS, WIELD, type Weapon, type WeaponId } from '../content.ts';
+import { BOMB_VEST, BUGS, PATCHES, WEAPONS, WEAPON_IDS, WIELD, type Weapon, type WeaponId } from '../content.ts';
 import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
 import { backOf } from '../gun.ts';
@@ -47,10 +47,12 @@ export function bestDistance(mine: WeaponId, theirs: WeaponId): number {
 const PEAK = Object.fromEntries(WEAPON_IDS.map((w) => [w, Math.max(...[40, 80, 120, 160, 200, 240].map((d) => dpsAt(w, d)))])) as Record<WeaponId, number>;
 export const peak = (w: WeaponId) => PEAK[w];
 
+/** Health and armour, which everybody can see. */
+export const lifeOf = (b: Bit) => Math.max(1, b.hp) + (b.armor?.points ?? 0);
 /** Damage it takes to delete a bit. The patches only count for oneself: nobody else can see them. */
 export function toughness(b: Bit, own: boolean): number {
-  let hp = Math.max(1, b.hp) + (own ? b.patches.filter((p) => p === 'patch').length * PATCHES.patch.heal * 0.8 : 0);
-  if (b.vest) hp /= b.vest === 2 ? VESTS.bomb.damageTaken : VESTS.vest.damageTaken;
+  let hp = lifeOf(b) + (own ? b.patches.filter((p) => p === 'patch').length * PATCHES.patch.heal * 0.8 : 0);
+  if (b.vest) hp /= BOMB_VEST.damageTaken;
   if (b.encrypt > 0) hp /= PATCHES.encrypt.damageTaken;
   return hp;
 }
@@ -97,4 +99,4 @@ export function escape(sim: Sim, b: Bit, from: readonly Point[], last: number): 
   return best;
 }
 
-export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.frost);
+export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.armor?.id, b.frost);
