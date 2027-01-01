@@ -93,9 +93,9 @@ export class BigMap {
     faceOf(this.root).replaceChildren(
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
       h('div', { class: 'island' }, this.island,
-        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
+        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks), this.market,
       h('div', { class: 'legend' }, RINGS.map((ring) => mark(RING_COLORS[ring], x.ring[ring]))),
-      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.mega, x.mapMega), mark(COLORS.market, x.mapMarket)), this.market, this.ranking);
+      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.mega, x.mapMega), mark(COLORS.market, x.mapMarket)), this.ranking);
     this.root.hidden = false;
   }
   hide() { this.root.hidden = true; }
