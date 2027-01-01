@@ -185,7 +185,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>Para qué ahorrar</h2>
 <p>Sobre todo, para ${to('plot', 'tu casa')}. Con una cuenta tienes una parcela con una casita y un ordenador viejo dentro, y los tokens guardados la convierten en un centro de datos: una casa más grande, mejores servidores y algo que les dé energía. Entre todos los servidores te dan capacidad de cómputo, y para eso construyes.</p>
 <p>También hacen unos pocos tokens al día. Un servidor sin energía se apaga, pero no se rompe. Y si pasas un tiempo sin jugar, la casa sigue como la dejaste.</p>
-<p>Tu casa está en ${to('plot', 'una ciudad')}, junto a las de tus vecinos, si tú quieres. Más adelante habrá ligas semanales, donde lo que puntúa es la capacidad.</p>
+<p>Tu casa está en ${to('plot', 'una ciudad')}, junto a las de tus vecinos, si tú quieres. Y cada semana te da puntos en ${to('plot', 'una liga')}.</p>
 <h2>La tienda</h2>
 <p>En el menú, los tokens guardados compran aspectos: ${p.goods.count} cosas, desde ${p.tokens(p.goods.least)} hasta ${p.n(p.goods.most)}. Hay cuerpos, ojos, gorros, acabados, pinturas para las armas, rastros y formas de borrar, de subir y de escribir tu nombre. Ninguna te ayuda en la partida y todas son tuyas para siempre. Puedes probártelo todo antes de comprar, también sin cuenta.</p>
 <p>Una pintura va en cualquier arma que lleves y no se pierde nunca. Si el arma tiene skin propia, se ve esa.</p>
@@ -529,6 +529,10 @@ ${p.figure('city-es', 'Una ladera junto al mar con tres calles de casas, desde p
 <li>Pulsa en una casa para ir a verla, y otra vez para mirar dentro. Con la rueda o con dos dedos haces lo mismo, y vuelves a ver toda la ciudad.</li>
 <li>En una calle, arrastra de lado para pasear por ella, o arriba y abajo para cambiar de calle. Con el teclado, usa las flechas, <kbd>Intro</kbd> para acercarte y <kbd>Esc</kbd> para volver.</li>
 </ul>
+<h2>Ligas semanales</h2>
+<p>Cada lunes empiezas de cero en un grupo de ${p.league.size}, entre personas y bots. Cada hora, tus servidores te dan tantos puntos como capacidad tengan encendida, también mientras no estás. Cada token que ganes en una partida pública y subas te da más: 1 punto en la primera liga y ${p.league.most} en la última.</p>
+<p>Hay ${p.league.count} ligas, de ${p.t.league.names.abacus} a ${p.t.league.names.singularity}. Al acabar la semana, los ${p.league.up} primeros suben y los ${p.league.down} últimos bajan. Si esa semana no has jugado, nunca bajas. Lo que ganas es la insignia, que los demás ven junto a tu nombre en las partidas.</p>
+<p>Todo está en <strong>${p.t.tabRanking}</strong>. Los demás de tu grupo ven tu nombre, tu bit, tus puntos y tu puesto, y lo que ganas en la isla no les aparece hasta el día siguiente. Si sales de la clasificación en <strong>${p.t.tabAccount}</strong>, ven un bot en tu lugar.</p>
 <h2>Sin cuenta</h2>
 <p>Puedes probar la parcela con ${p.plot.trial} de mentira, y verla en una ciudad donde todos los vecinos son bots. No se guarda nada.</p>`,
     },

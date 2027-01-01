@@ -185,7 +185,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>What to save for</h2>
 <p>Above all, ${to('plot', 'your house')}. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
 <p>They also make a few tokens every day. A server without energy goes off, but it does not break. And if you are away for a while, the house stays as you left it.</p>
-<p>Your house stands in ${to('plot', 'a city')}, next to those of your neighbours, if you want it to. Later on there will be weekly leagues, where capacity is what scores.</p>
+<p>Your house stands in ${to('plot', 'a city')}, next to those of your neighbours, if you want it to. And every week it gives you points in ${to('plot', 'a league')}.</p>
 <h2>The shop</h2>
 <p>In the menu, saved tokens buy looks: ${p.goods.count} things, from ${p.tokens(p.goods.least)} to ${p.n(p.goods.most)}. There are bodies, eyes, hats, patterns, paints for your weapons, trails, and ways of deleting, of uploading and of writing your name. None of them helps you in a match, and all of them are yours for ever. You can try everything on before you buy it, also without an account.</p>
 <p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
@@ -529,6 +529,10 @@ ${p.figure('city-en', 'A hillside by the sea with three streets of houses, from 
 <li>Press on a house to go and see it, and once more to look inside. The wheel or two fingers do the same, and take you back to see all of the city.</li>
 <li>In a street, drag sideways to walk along it, or up and down to change street. With the keyboard, use the arrows, <kbd>Enter</kbd> to come closer and <kbd>Esc</kbd> to go back.</li>
 </ul>
+<h2>Weekly leagues</h2>
+<p>Every Monday you start from zero in a group of ${p.league.size}, people and bots. Each hour, your servers give you as many points as the capacity that is on, also while you are away. Each token that you win in a public match and upload gives you more: 1 point in the first league and ${p.league.most} in the last one.</p>
+<p>There are ${p.league.count} leagues, from ${p.t.league.names.abacus} to ${p.t.league.names.singularity}. When the week ends, the first ${p.league.up} go up and the last ${p.league.down} go down. If you have not played that week, you never go down. What you win is the badge, which the others see next to your name in a match.</p>
+<p>It is all under <strong>${p.t.tabRanking}</strong>. The others in your group see your name, your bit, your points and your place, and what you win on the island only shows up the next day. If you leave the ranking in <strong>${p.t.tabAccount}</strong>, they see a bot instead of you.</p>
 <h2>Without an account</h2>
 <p>You can try the plot with ${p.plot.trial} that are not real, and see it in a city where all the neighbours are bots. Nothing of it is kept.</p>`,
     },

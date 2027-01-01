@@ -42,6 +42,7 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | Requests to the API | 600 a minute |
 | Connections to matches | `MAX_PER_ADDRESS`, and five times as many entries a minute |
 | Looking at the city | 60 a minute |
+| Looking at one's league | 60 a minute |
 | Private rooms | 2 open. Also 2 for a /56, and 4 for a /48 |
 
 When too many passwords arrive at once, those who have asked for least go first. **Nobody can lock another player out by failing on purpose**, and so there is no limit for a name from all
@@ -69,6 +70,15 @@ Somebody may want to follow one person. In a [city](design.md#the-city):
 - **Whoever turns into a bot** has hidden, has deleted the account or has been away for about a month. The answers do not say which, but it can be worked out: a new person never gets the seat of whoever hides, so somebody who fills the city with new accounts learns which seats are really free.
 - **Nobody is there without asking for it.** Only a request that another site cannot make gives a seat. Whoever has none is not told about any city.
 
+## What others in a league can find out
+
+A [league](design.md#weekly-leagues) shows a name, a look, points and a place to the other 13 of the group. Nobody chooses the group or can ask for another.
+
+- **Not when somebody plays.** What is won on the island, what is built and the first time in a week only show up at midnight (UTC).
+- **On which days they played can be worked out.** Points go up evenly with the servers, and jump at midnight after a day with uploads. Somebody who looks every hour can also tell the two apart, and so about how big the plot is.
+- **Hiding works at once,** and the answers do not say it: the seat has the same bot that would be there anyway. Somebody who sees a name turn into a bot knows that they have hidden or deleted the account. A new person never gets that seat, so whoever fills the group with new
+  accounts learns that it is taken, as in a city.
+
 ## Against the OWASP standard
 
 Compared in December 2026 with the chapters on authentication (6), sessions (7) and authorization (8) of
@@ -92,5 +102,5 @@ Compared in December 2026 with the chapters on authentication (6), sessions (7) 
 is (6.8, 7.1.3, 7.6.1) and biometrics (6.5.7), because they are not used. Passwords given by somebody else (6.4.1) and default accounts (6.3.2), because there are none. Several customers
 in one server (8.4.1), because each server is one. The web page for administrators (8.4.2), because the [tool for hosts](architecture.md#the-tool-for-hosts) only works from inside the computer.
 
-**Who can do what** (8.1): anybody can read the settings of the server, the ranking and the legal pages, sign up, and play. An open session can read and change its own account and no other, except that it sees what its [neighbours](#what-a-neighbour-can-find-out) show: the account always comes from
+**Who can do what** (8.1): anybody can read the settings of the server, the ranking and the legal pages, sign up, and play. An open session can read and change its own account and no other, except that it sees what its [neighbours](#what-a-neighbour-can-find-out) and the others of its [league](#what-others-in-a-league-can-find-out) show: the account always comes from
 the cookie, never from what is asked. What it asks for by number, such as a session or a stored weapon, is looked for among its own things. Only whoever runs the computer can touch the accounts of others.

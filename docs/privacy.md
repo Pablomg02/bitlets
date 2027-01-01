@@ -67,6 +67,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `bought` | Each look bought with tokens: `item`, `since` when and the `price` paid | With the account. Starting over keeps it |
 | `plots` | The plot of whoever has opened theirs: `house`, `things` (what there is, where and what was paid for it and when it was bought, which goes with the first change after the ten minutes in which all of it comes back), `next` (a number to tell things apart), `waiting` and `at` (the tip of its servers that there was to collect, and when that was worked out), `spent` (the tokens in what is there), `paint` (the colours of the house, and which ones were bought) and `since` when. Their neighbours see [part of it](#what-is-public) | With the account. Starting over keeps it |
 | `seats` | Where the plot of whoever has gone into the city is: `city`, `seat`, and `until` when nobody else can take it, which is 30 days after the last use that the server knew of when it looked. Empty if the seat is free again | Somebody takes the seat after those 30 days (a month more if the server was stopped for over a week), or with the account. Starting over keeps it |
+| `leagues` | The weekly league of whoever has taken part in one: `league`, and how the `last` week ended (which one, in which league, place, points and whether they went up or down). Of the week they are in: `week`, `grp` and `seat` (their place in a group), `since` when they are in it, `computed` (points of their servers) up to the moment `at`, `won` (tokens won on the island), `seen` and `pace` (the points that the others see, from the last midnight, and how fast they go up), and `played` (whether they have finished a match). The others in the group see [part of it](#what-is-public) | How a week ended, when they have been told. The rest, when they or somebody of their group come back in another week. The league, with the account. Starting over keeps it |
 | `challenges` | For each weekly or monthly challenge they have begun: `id`, `ends`, `value` (how far they are) and `won` (what it gave) | The week or the month ends, starting over unless it was won, or with the account |
 | `stored` | What they keep between matches, bullets, consumables and armour included: `id`, `kind`, `item`, `skin`, `amount` (how many, or the points left of a piece of armour), `since` when, and `until` when it is protected | Selling it, taking it into a match, or with the account |
 | `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
@@ -102,9 +103,11 @@ Do not cross them. They are deleted after `TELEMETRY_DAYS`.
 ### What is public
 
 - **The ranking**, `/api/leaderboard`: name and tokens, those spent on looks and on the plot included, of the 20 accounts with most, except those that have left it. No account is needed to see it.
+- **In a weekly league**, for the other people in the group, 13 at most: name, look, league, points and place, as they were at the last midnight and with what the servers have computed since. Never which points come from where, nor when they play. Whoever leaves the ranking is not sent, and the answer does not
+  say that they are there. What can still be [worked out](security.md#what-others-in-a-league-can-find-out).
 - **In a city**, for the other people who have a plot in it, 13 at most: name, look, the house with its colours, and what there is in the plot and where. Never tokens, prices, dates or what they keep. Nobody is in it until they ask to go in. Whoever hides is not sent, and the
   answer does not say that they are there. Neither that nor when somebody comes is impossible to [work out](security.md#what-a-neighbour-can-find-out).
-- **In a match**, for those who play it: name, look, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
+- **In a match**, for those who play it: name, look, the badge of the league unless they have left the ranking, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
   place on the map of the first five. For the [friends](design.md#friends) somebody plays with, where they are, however far. The final screen says who deleted you, what they had in their hands and how much health they had left.
 - **How many people play**, in `/api/config` and `/healthz`.
 
@@ -176,6 +179,7 @@ authority, or a player.
 | Account security | Keep others out and give accounts back | Legitimate interest, 6.1.f | Players: sessions, browser and system, second step, previous name and codes | The same | From 3 to 60 days, or turning it off |
 | Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
 | Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
+| Weekly leagues | Show those of a group to each other | Legitimate interest, 6.1.f | Players: name, look, league, points and place | The up to 13 players of the same group | The week, or until they leave the ranking |
 | City | Show neighbours to each other | Legitimate interest, 6.1.f | Players: name, look and plot | The up to 13 players of the same city | While they have a seat, or until they hide |
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names, and until midnight, in memory, the number of each account that has played | The provider | `TELEMETRY_DAYS` |
 | Suggestions, if you take them | Improve the game | Legitimate interest, 6.1.f | Whoever sends one: text, date and, if signed in, the account | The provider, and those who make the game, without names, if you pass an idea on | A year, or with the account |
@@ -199,7 +203,7 @@ page promises it. The same goes for any other message.
 | See or take their data | Your data, Download | [`export`](#the-tool) |
 | Correct it | Name, Change | `rename` |
 | Delete everything | Delete account | `delete` |
-| Stop appearing in the ranking | Ranking, Hide me | `hide` |
+| Stop appearing in the ranking and in the leagues | Ranking, Hide me | `hide` |
 | Stop being seen by their neighbours | In the city itself | `hide` |
 
 **2. Make sure it is theirs.** With no email, this is hard, and giving an account to a stranger is a leak.
@@ -225,7 +229,7 @@ podman exec -it bitlets node packages/server/dist/admin/main.js find
 |---|---|
 | `find` | Says whether there is an account, when it was created and last used, and how many sessions it has open |
 | `rename` | Gives it another name, one like `Bit-4821` unless you write another. The owner reads it on the next visit and can choose a third one then |
-| `hide` | Takes it out of the ranking, and its plot out of sight in the city. Also for a plot that draws something offensive. The owner can undo it |
+| `hide` | Takes it out of the ranking and the leagues, and its plot out of sight in the city. Also for a plot that draws something offensive. The owner can undo it |
 | `sign-out` | Closes its sessions. The password still works |
 | `delete` | Deletes it for good, after asking for the name again, and says when the last copy with it goes |
 

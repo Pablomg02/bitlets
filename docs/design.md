@@ -184,7 +184,7 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
 instead of the island. Every number is in `packages/shared/src/plot.ts`.
 
-- **Capacity is what one builds for.** It will be what scores in the leagues. Meanwhile it gives a tip in tokens, well below what playing gives, that stops growing after a day.
+- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day.
 - **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
 - **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
 - **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.
@@ -270,7 +270,7 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
   leaves room around them and fills it with flowers and water, and gets them closer when room runs out.
 - **Two more servers were tried,** between the rack and the blade and between the blade and the quantum computer. They made nobody grow faster and took the place of the third house, so there are none.
 - **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but nothing that looks new. Colours take two weeks of what
-  they earn, and then it is for decoration that changes every week and for leagues.
+  they earn, and then it is for decoration that changes every week. [Leagues](#weekly-leagues) start again each Monday for them too.
 - Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
 - It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
 
@@ -284,6 +284,45 @@ One's plot is in a city, with neighbours to visit. It is only for looking: nobod
 - **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).
 - **The seat waits for 30 days without coming,** and a month more if the server has been stopped for over a week. Then it is free, and whoever comes back and goes in again has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
+
+## Weekly leagues
+
+The ranking of all time is one list where nobody new will ever reach the first ones. A league starts from zero every Monday at 00:00 UTC, with the weekly challenges, among 14 who have about as much as oneself. Every number is in `LEAGUE` and
+`LEAGUES`, in `packages/shared/src/league.ts`.
+
+- **Points are what one's servers compute,** capacity that is on multiplied by time, **plus the tokens won on the island** in public matches and uploaded. A capacity of 34 gives 34 points an hour, also while one is away. What can still be given back for all its
+  price does not count yet.
+- **Capacity is counted for as long as it is there, and not how much it grows:** selling on Sunday and buying again on Monday would make it grow for half its price, and whoever has a full plot would grow nothing.
+- **A token is worth more in each league,** from 1 point to 12. Everybody in a group gets the same for it, so it only says how much the island weighs there. Without that it would decide everything at first and nothing later on.
+- **Six leagues:** Abacus, Gear, Tube, Transistor, Supercomputer and Singularity. Everybody starts in the first one. When the week ends the first 4 of each group go up and the last 3 go down, one league at most.
+- **Being away never costs anything.** Only whoever has finished a public match that week can go down. Whoever does not come at all stays in their league, and the next time they have the points of their servers since that Monday.
+- **A bot has every place without a person,** always marked as one, so that it is good for a single player. What it does in a week comes from the league, the week, the group and the seat, and never from how anybody is doing. There is one for each step between
+  the least and the most of its league, so somebody is always close. It builds and plays on some days, and its points never go down.
+- **What others win on the island today shows up tomorrow,** and the same with bots, so that points do not say when somebody is playing. One's own are always up to date.
+- **The prize is the badge of the league,** next to the name in a match from the second league on. Never tokens, and never an advantage.
+- **What does not count:** private matches, tokens that one brought, and tokens that somebody else had brought from their account and dropped. So handing saved tokens to a friend gives no points. Two friends can still let one of them pick up what both win in a
+  match, or get deleted and lose half of it on the way.
+- **Whoever leaves the ranking leaves this one too:** they still see their place, and the others see a bot there.
+
+### How it was weighed
+
+Simulated players, 40 of each kind, who build like the bots of the city with what they earn and start in the first league. Tokens are earned and kept, so people who lose what they bring go slower. League 1 is the Abacus and 6 the Singularity.
+
+| | Comes two days a week: 500 in all | Still learning: 300 a day | Only weekends: 3,000 in all | Plays well: 825 a day | With The Monolith: 1,380 a day |
+|---|---|---|---|---|---|
+| Place in the first week | 12 | 2 | 2 | 1 | 1 |
+| League in week 5, on average | 1.8 | 2.7 | 2.9 | 4.0 | 5.0 |
+| In week 13 | 2.5 | 3.8 | 4.0 | 5.0 | 6.0 |
+| In week 26 | 3.1 | 4.6 | 5.0 | 6.0 | 6.0 |
+| Part of the points from the island, in the first week | 52% | 70% | 85% | 67% | 68% |
+| In week 5 | 14% | 24% | 28% | 44% | 60% |
+| In week 13 | 7% | 18% | 22% | 34% | 46% |
+| In week 26 | 4% | 14% | 18% | 29% | 32% |
+
+- **A good evening of 1,000 tokens is worth about a place,** from half to one and a half, in every league but for whoever is already first.
+- **Whoever plays four hours a day is always the first** once they have a few weeks of plot, until other people are there. The top league has bots with a capacity of up to 2,400, and a full plot has 3,930.
+- The island counts for more than half only in the first weeks, when there is little built.
+- If people find the first week too hard or the top too easy, `compute` and `haul` of that league are what to change. `worth` is for how much the island weighs.
 
 ## Weapons
 

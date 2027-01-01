@@ -215,7 +215,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   - The tip is worked out when somebody asks, with the clock of the server. Each change first settles what there was with the servers from before it. `collect` pays whole tokens and leaves the fraction.
   - Each thing keeps what was paid for it (`paid`) and, while all of it comes back, when (`at`). `now` in `PlotState` is the clock of the server, for the page to work out the same. If one of them is a moment late, the cost is another one and nothing is sold.
     `at` goes away with the next change after those minutes. What was there from the start, and the first computer, have no `paid` and give nothing back.
-  - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. Leagues will have to count in the same way.
+  - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. [Leagues](#weekly-leagues) count in the same way.
   - What goes in is added to `spent` of the account, and to `spent` of the plot. Selling takes what was paid away from both and gives back that or half, so no circle raises a place in the ranking.
   - **When the rules change,** `mend` puts back what still fits, in order. What does not is given back at what was paid for it, also if its kind is not in the game any more. So a price, a kind or a place can change without breaking a plot. What was
     stored before prices were written down counts as if it had cost what it costs today.
@@ -262,6 +262,24 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   without a password (`PUT /api/me/ranking`).
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.
+
+### Weekly leagues
+
+`packages/shared/src/league.ts` has the rules, the bots and the table, and `src/storage/leagues.ts` keeps one row for each account that has taken part. The [rules](design.md#weekly-leagues) are in the design.
+
+- **Nothing runs when a week ends.** Points are brought up to date when somebody asks, and always before a plot changes (`settle`), with the servers from before the change. So the row and the plot together say what there was at any moment since then, however late one looks and
+  also if the server was stopped.
+- **A week is closed for a whole group,** 14 at most, when the first of them does anything in another week. The rest have not touched their plots since, or it would be closed already. Each one gets a place, goes up or down, and keeps how it ended (`last`) until
+  the page says that it has told them.
+- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
+- **Bots are not in the database, nor sent.** `standings` puts one in every seat for which the server names nobody, in the page and in the server. Everybody is in the table that they see: whoever hides is a bot in those of the others, also when the week is closed.
+- **Others see each one as they were at midnight** (UTC): the points of then (`seen`), and what the servers of then have computed since (`pace`). Whoever takes part for the first time in a week is a bot for them until the next midnight.
+- **`POST /api/me/league`** answers with the group. It is not a `GET` because it gives a place, and it carries whose page it is, as in the city. `GET /api/me` only closes a week that has ended: it has the league and `last`.
+- **Tokens that were brought are told apart on the island.** What falls from a bit says which part had come from an account (`brought` in the loot), and whoever picks it up remembers it (`handed` in `Life`).
+- **A clock that is put back** by less than a day changes nothing: no time is counted twice. By more, the week that has not come is forgotten, and they join the one of today in the league they had.
+- **The badge** goes with the name in `info`, once for each bit, and not for whoever hides or is in the first league.
+
+Measured with a group of 14 of the fullest plots: an answer takes 1 to 2 ms, closing the week 14 ms, and the first look of a day 74 ms if all of them had bought everything within the ten minutes before. With 20,000 accounts an answer takes the same.
 
 ### The city
 
