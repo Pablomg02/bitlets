@@ -484,7 +484,7 @@ ${p.figure('scooter', 'Two scooters parked next to the machines')}
 <p>What you keep is in the armoury, in your inventory and on the wall of ${to('plot', 'your house')}. There you put together what you go in with: a weapon, armour, up to ${p.MAX_PATCHES} consumables and more bullets. What you do not have yet can be bought with saved tokens, all at once and with the price on the button. It asks for what each thing is worth, more than a machine, and it has nothing that machines do not sell.</p>
 <p>Everything counts towards the ${p.n(p.ENTRY.at(-1)!)} that you can bring in. Of what you buy, you can have at most ${p.n(p.ARMORY.most)} tokens’ worth. It stops counting when it comes back from the island having won something. If you get deleted you lose it, so bring what you can afford to lose: with bots, no outfit paid for itself.</p>
 <h2>Weekly and monthly challenges</h2>
-<p>There are three new ones every Monday, and two more on the first of each month. They are in your inventory, with how far you are and what each one gives. You need an account.</p>
+<p>There are three new ones every Monday, and two more on the first of each month. The one you are closest to is in the menu, under Play. Press it to see them all, with how far you are and what each one gives. They open with your second upload. You need an account.</p>
 <p><strong>The ones that ask for the most give the most.</strong> The last one of the week and of the month always asks for a risk: bringing down a big bug, uploading a lot from a single life, uploading from the middle of the island or getting out with something from ${to('machines', 'the black market')}.</p>
 <ul class="plain">
 <li><strong>Skins of basic weapons</strong> are yours for ever.</li>

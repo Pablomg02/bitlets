@@ -484,7 +484,7 @@ ${p.figure('scooter', 'Dos patinetes aparcados junto a las máquinas')}
 <p>Lo que guardas está en la armería, en tu inventario y en la pared de ${to('plot', 'tu casa')}. Ahí preparas lo que te vas a llevar: un arma, armadura, hasta ${p.MAX_PATCHES} consumibles y más balas. Lo que no tengas lo puedes comprar con tokens guardados, todo de una vez y con el precio en el botón. Cada cosa cuesta lo que vale, más que en una máquina, y no hay nada que no vendan las máquinas.</p>
 <p>Todo cuenta para los ${p.n(p.ENTRY.at(-1)!)} que puedes meter. De lo que compras, puedes tener como mucho por valor de ${p.n(p.ARMORY.most)} tokens. Deja de contar cuando vuelve de la isla habiendo ganado algo. Si te borran lo pierdes, así que lleva lo que puedas permitirte perder: con bots, ningún equipo se pagó solo.</p>
 <h2>Desafíos de la semana y del mes</h2>
-<p>Cada lunes salen tres nuevos, y el día 1 de cada mes, otros dos. Están en tu inventario, con lo que te falta y lo que da cada uno. Hace falta una cuenta.</p>
+<p>Cada lunes salen tres nuevos, y el día 1 de cada mes, otros dos. El que tienes más cerca está en el menú, debajo de Jugar. Púlsalo y verás todos, con lo que te falta y lo que da cada uno. Se abren con tu segunda subida. Hace falta una cuenta.</p>
 <p><strong>Los que más piden son los que más dan.</strong> El último de la semana y el del mes siempre te piden arriesgar: derribar a un bug grande, subir mucho de una sola vida, subir a la nube desde el centro de la isla o salir con algo del ${to('machines', 'mercado negro')}.</p>
 <ul class="plain">
 <li><strong>Las skins de las armas básicas</strong> son tuyas para siempre.</li>

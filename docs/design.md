@@ -61,22 +61,24 @@ small, next to the logo of the menu. A reset keeps the accounts and is [announce
 
 ## The first day
 
-The island introduces things one by one, and the menu does the same. Whoever has just created an account finds six ways to go: play, the plot, a friend, their bit, the options and the account. Then each upload opens one thing. `packages/shared/src/steps.ts` has
+The island introduces things one by one, and the menu does the same. Whoever has just created an account finds six ways to go: play, the plot, a friend, their bit, the options and the account. Then each upload opens something. `packages/shared/src/steps.ts` has
 which and when.
 
 | With upload | Opens | Why then |
 |---|---|---|
 | 1 | Inventory and armoury | There is something to keep. What one goes in with is one line next to Play, and pressing it brings out the weapons and the abilities |
 | 2 | Weekly league and ranking, creating a match, suggestions and the guide | Points need tokens |
+| 2 | Challenges and collection | They are a reason to play another one, and what each one gives can be seen |
 | 3 | The city | By then the plot has something of one's own |
 | 4 | The shop | Its first thing costs 200 tokens, about twenty minutes of somebody who is learning |
-| 5 | Challenges and collection | They ask for more than playing and uploading. The closest one is on the final screen from the first match |
 
 - **Uploads are what counts,** because they never go down and the account keeps them anyway. Being deleted closes nothing, and private matches do not count.
-- **The inventory opens before if a challenge has put something in it,** since some can be won without uploading. It counts as the first upload, so the next one opens the league. Nothing else that can be won is behind a closed door.
+- **The inventory opens before if a challenge has put something in it,** since some can be won without uploading. It counts as the first upload, so the next one opens the league and the challenges. Nothing else that can be won is behind a closed door.
 - **Each thing says what it is once,** in one sentence next to where it is, which is also the way there. One for each time that somebody comes to the menu, however many have opened meanwhile. It goes when they look at it or go to play with it in front of them. The final screen says in a line what has just opened, so
   whoever plays again and again knows that there is something new.
-- **What has not opened is not there.** No locks: the menu only says what comes with the next upload, and one's bit only has the parts that can be worn. The plot has no button to the city nor to the armoury before the menu does.
+- **The challenges are right under Play,** with the closest one, how much of it is done and what it gives. Pressing it brings out all of them, which are a tab of the inventory. Until they open, their place is there and says that they come with getting further in the game. It is the only one that
+  shows itself before, so that whoever is new knows that there is something to aim for.
+- **The rest of what has not opened is not there.** No locks: the menu only says what comes with the next upload, and one's bit only has the parts that can be worn. The plot has no button to the city nor to the armoury before the menu does.
 - **The tokens to bring in** are in the menu from when there are enough for the first amount.
 - **Guests open the same** with what they upload in that browser, and an account created there starts with it, also with what was lost for waiting too long. That only opens the menu: no tokens come with it.
 - **A session that ends closes nothing:** the browser remembers how far the account had got. Somebody else who creates an account there has their own first day. What needs an account says so, as always.
