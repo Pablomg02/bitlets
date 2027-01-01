@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 24;
+export const BALANCE_VERSION = 25;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -98,8 +98,24 @@ export type TraitId = keyof typeof TRAITS;
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 /** How often a weapon has one, from 0 to 1, by who brings it to the island. Only where there is a risk: what machines and the armoury sell, what bugs lend and what challenges give never has any. */
 export const TRAIT_ODDS = { trojan: 0.3, sniffer: 0.6, ransomware: 1, overflow: 1, firewall: 1, goose: 1, monolith: 1, chest: 0.5, market: 1 } as const;
+/**
+ * What a machine does to the weapon in the hands, step by step and only for that life. They are paid with tokens won on the island in it, as in the black market. `damage` and `rate` are how many times as much as
+ * at the beginning, and reloading goes with the rate. Each step costs about twice as much as the one before for about the same: whoever gets to the end beats nearly anybody with the same weapon, and not two at
+ * once. It has to be mostly the rate: with more damage the double barrel would delete through medium armour, and the sniper rifle with one shot. The last ones are only done in the `middle`.
+ */
+export const UPGRADES = [
+  { mk: 2, price: 100, damage: 1.03, rate: 1.05, middle: false },
+  { mk: 3, price: 250, damage: 1.06, rate: 1.09, middle: false },
+  { mk: 4, price: 600, damage: 1.12, rate: 1.18, middle: true },
+  { mk: 5, price: 1250, damage: 1.13, rate: 1.35, middle: true },
+] as const;
+export type Upgrade = (typeof UPGRADES)[number];
+/** Without one, it is as it came. */
+export type Mk = Upgrade['mk'];
+/** From here on, everybody sees on the map who carries one. */
+export const SEEN_MK = 5;
 /** A weapon as it is, or one in particular. */
-export type Gun = WeaponId | { readonly id: WeaponId; readonly trait?: TraitId };
+export type Gun = WeaponId | { readonly id: WeaponId; readonly trait?: TraitId; readonly mk?: Mk };
 /** The ones that it may have. The basic weapons have none: nobody finds them. */
 export const traitsOf = (id: WeaponId): TraitId[] => (WEAPONS[id].tier > 0 ? TRAIT_IDS.filter((t) => !(TRAITS[t].never as readonly WeaponId[]).includes(id)) : []);
 function altered(w: Weapon, { damage = 1, rate = 1, range = 1, magazine = 1, reload = 1, weight = 0 }: Trait): Weapon {
@@ -111,8 +127,15 @@ function altered(w: Weapon, { damage = 1, rate = 1, range = 1, magazine = 1, rel
   };
 }
 const ALTERED = new Map(WEAPON_IDS.flatMap((id) => traitsOf(id).map((t) => [`${id} ${t}`, altered(WEAPONS[id], TRAITS[t])] as const)));
-/** Everything about a weapon, with what its trait changes. Always the same object for the same one. */
-export const gunStats = (g: Gun): Weapon => (typeof g === 'string' ? WEAPONS[g] : (g.trait && ALTERED.get(`${g.id} ${g.trait}`)) ?? WEAPONS[g.id]);
+function improved(w: Weapon, { damage, rate }: Upgrade): Weapon {
+  return { ...w, damage: w.damage * damage, cooldown: w.cooldown / rate, ...(w.reload ? { reload: w.reload / rate } : {}), ...(w.burst ? { burst: { shots: w.burst.shots, gap: w.burst.gap / rate } } : {}), ...(w.heat ? { heat: { ...w.heat, most: w.heat.most * damage } } : {}) };
+}
+const IMPROVED = new Map<string, Weapon>();
+/** Everything about a weapon, with what its trait and its upgrades change. Always the same object for the same one. */
+export function gunStats(g: Gun): Weapon {
+  if (typeof g === 'string') return WEAPONS[g]; const w = (g.trait && ALTERED.get(`${g.id} ${g.trait}`)) || WEAPONS[g.id]; if (!g.mk) return w;
+  const key = `${g.id} ${g.trait} ${g.mk}`; let out = IMPROVED.get(key); if (!out) IMPROVED.set(key, (out = improved(w, UPGRADES[g.mk - 2]!))); return out;
+}
 /** The weapons you can start with and never lose. Some have to be unlocked first: see unlocks.ts. */
 export const BASE_WEAPONS = ['pistol', 'knife', 'katana'] as const satisfies WeaponId[];
 export type BaseWeapon = (typeof BASE_WEAPONS)[number];

@@ -25,6 +25,7 @@ import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
 import { refuses } from './pact.ts';
 import { breakPeace, isAccident, noSign, stepSign } from './peace.ts';
+import { upgrade, type Asked } from './upgrades.ts';
 import { buy, cancelOrder, costFor, order, stepOrder, teamLeft } from './shop.ts';
 import { bulletsOf, change, reload, shoot } from './weapons.ts';
 import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
@@ -285,7 +286,7 @@ export class Sim {
     this.events.flow('vanished', b.tokens - dropped, b.bot);
     const before = this.loot.length; if (!blast) {
       this.spill(b.x, b.y, dropped, b.bot, broughtPart(b));
-      const gun = leaves(b); if (gun) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: gun }, group);
+      leaves(b).forEach((weapon, i) => this.drop(b.x - 26 - i * 30, b.y + 8 + i * 18, { kind: 'weapon', weapon }, group));
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch, given: patch === 'patch' && b.given.patches-- > 0 }));
       if (b.armor) this.leave(b.x + 4, b.y - 38, remains(b.armor));
@@ -306,9 +307,9 @@ export class Sim {
   }
 
   weaponLife(b: Bit, id = b.weapon.id) { return (b.life.weapons[id] ??= { seconds: 0, kills: 0, deaths: 0 }); }
-  /** Puts a weapon in its hands. The basic one stays; any other is left on the ground, unless it is protected. */
+  /** Puts a weapon in its hands. The basic one stays; any other is left on the ground. Of a protected one, only a copy of what a machine has made of it. */
   hold(b: Bit, w: Held) {
-    const old = foundOf(b); if (old && !b.protected && isWorth(old)) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: old });
+    const old = letsGo(b); if (old) this.drop(b.x, b.y + 32, { kind: 'weapon', weapon: old });
     endBurst(b); b.weapon = b.found = w; b.reload = 0; takeAim(b); b.protected = false; b.life.held.add(`${w.id}:${w.skin}`);
   }
 
@@ -333,7 +334,7 @@ export class Sim {
   take(b: Bit, l: Loot) {
     if (l.kind !== 'weapon' && l.kind !== 'ability') return;
     this.loot = this.loot.filter((o) => o !== l && !(l.group && o.group === l.group)); if (l.whose !== b.id) b.truce = 0;
-    if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, l.weapon.given ? 'lent_weapon' : 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin, ...(l.weapon.trait ? { trait: l.weapon.trait } : {}) }); }
+    if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, l.weapon.given ? 'lent_weapon' : 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin, ...(l.weapon.trait ? { trait: l.weapon.trait } : {}), ...(l.weapon.mk ? { mk: l.weapon.mk } : {}) }); }
     else { b.abilities[1] = l.ability; b.protectedAbility = false; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
     this.halo(b, 44, '#ffcf5a');
   }
@@ -418,6 +419,7 @@ export class Sim {
   price(b: Bit, item: ItemId) { return costFor(this, b, item); }
   buy(b: Bit, item: ItemId) { return buy(this, b, item); }
   deal(b: Bit, ware: Ware) { return deal(this, b, ware); }
+  upgrade(b: Bit, asked?: Asked) { return upgrade(this, b, asked); }
   order(b: Bit, item: ItemId) { return order(this, b, item); }
 
   usePatch(b: Bit, i: number, at?: { x: number; y: number }) { usePatch(this, b, i, at); }
@@ -609,9 +611,11 @@ export class Sim {
 }
 
 /** Stock base weapons are not worth picking up: everybody has them. With a special skin, they are. */
-export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock';
+export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock' || !!w.mk;
 /** The weapon that whoever deletes it can take. The basic one of a player is never lost, whatever its skin. */
-const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
+const leaves = (b: Bit): Held[] => { const w = letsGo(b), basic = b.base.mk || (b.bot && !w && isWorth(b.base)) ? b.base : null; return [w, basic].filter((g) => g !== null); };
+/** What is left on the ground of the one it found. A protected one stays in the inventory, so what falls once it has been improved is lent: a real one would be made out of nothing. */
+function letsGo(b: Bit): Held | null { const w = foundOf(b); return !w || !isWorth(w) ? null : !b.protected ? w : w.mk ? { ...w, given: true } : null; }
 
 /** How far the middle of a bit is from the walls of a machine. */
 const fromMachine = (m: { x: number; y: number }, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));

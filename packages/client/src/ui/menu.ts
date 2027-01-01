@@ -215,9 +215,9 @@ export class Menu {
     this.render();
   }
   /** What would be lost by leaving the match, in words. What is protected stays at home, and everybody starts with the basics. */
-  carried({ tokens: n, weapon, skin, trait, back, armor, abilities, patches, ammo }: Self): string[] {
-    const { stored, found } = this, guns = [{ weapon, skin, trait }, ...(back ? [back] : [])], starts = startBullets(guns.map((g) => g.weapon)), spare = noSupplies().ammo; for (const k of AMMO_IDS) spare[k] = Math.max(0, ammo[k] - starts[k]);
-    return [...guns.filter((g) => !isBase(g.weapon) && !(isProtected(stored) && stored!.weapon === g.weapon && stored!.skin === g.skin && stored!.trait === g.trait)).map((g) => weaponName(g.weapon, g.skin, g.trait)), ...(armor ? [itemName(armor.id)] : []), ...abilities.filter((a) => !isFree(a) && !(isProtected(found) && found!.ability === a)).map((a) => t().ability[a]), ...suppliesNames({ patches, ammo: spare }), ...(n >= 1 ? [fill(t().armory.tokens, { n: number(n) })] : [])];
+  carried({ tokens: n, weapon, skin, trait, mk, back, armor, abilities, patches, ammo }: Self): string[] {
+    const { stored, found } = this, guns = [{ weapon, skin, trait, mk }, ...(back ? [back] : [])], starts = startBullets(guns.map((g) => g.weapon)), spare = noSupplies().ammo; for (const k of AMMO_IDS) spare[k] = Math.max(0, ammo[k] - starts[k]);
+    return [...guns.filter((g) => (!isBase(g.weapon) || g.mk) && !(isProtected(stored) && stored!.weapon === g.weapon && stored!.skin === g.skin && stored!.trait === g.trait)).map((g) => weaponName(g.weapon, g.skin, g.trait, g.mk)), ...(armor ? [itemName(armor.id)] : []), ...abilities.filter((a) => !isFree(a) && !(isProtected(found) && found!.ability === a)).map((a) => t().ability[a]), ...suppliesNames({ patches, ammo: spare }), ...(n >= 1 ? [fill(t().armory.tokens, { n: number(n) })] : [])];
   }
   say(error: string) { this.error = error; this.render(); }
   /** The match has it now. What is protected stays, and stays chosen. A private match only has a copy of the rest, so it can go again. Returns whether any of it can be lost. */

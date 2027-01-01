@@ -4,7 +4,7 @@ import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import { faceOf, h, plate } from './dom.ts';
 
-const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0', mega: '#e0559f', market: '#8b6fe0' } as const;
+const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0', mega: '#e0559f', market: '#8b6fe0', strong: '#ff8a3c' } as const;
 /** More or less the colour of the ground in each one. */
 const RING_COLORS: Record<RingId, string> = { coast: '#cbe49c', inland: '#f3cfa0', middle: '#a99be8' };
 const WIDTH = 1200, HEIGHT = Math.round((WIDTH * WORLD_H) / WORLD_W);
@@ -44,6 +44,7 @@ function drawMarks(canvas: HTMLCanvasElement, match: Match, size = 1, big = fals
     const half = c.measureText(name).width / 2 + 4 * size, at = Math.min(canvas.width - half, Math.max(half, x * k)), up = y * k > 34 * size ? -18 : 18; c.strokeText(name, at, y * k + up * size); c.fillStyle = COLORS.ally; c.fillText(name, at, y * k + up * size);
   }
   const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, COLORS.first);
+  for (const [id, x, y] of match.strong) if (id !== match.id) { dot(x, y, 7, COLORS.strong); c.font = `400 ${11 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText('5', x * k, y * k + 0.5 * size); }
   if (match.market) drawMarket(c, match.market, k, size);
   if (match.mega) drawMega(c, match.mega, k, size);
   const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, COLORS.me);
@@ -95,7 +96,7 @@ export class BigMap {
       h('div', { class: 'island' }, this.island,
         PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks), this.market,
       h('div', { class: 'legend' }, RINGS.map((ring) => mark(RING_COLORS[ring], x.ring[ring]))),
-      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.mega, x.mapMega), mark(COLORS.market, x.mapMarket)), this.ranking);
+      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.strong, x.mapStrong), mark(COLORS.mega, x.mapMega), mark(COLORS.market, x.mapMarket)), this.ranking);
     this.root.hidden = false;
   }
   hide() { this.root.hidden = true; }

@@ -26,8 +26,8 @@ export function stepMarket(m: Market, dt: number) {
 /** Whether somebody there could buy. */
 export function atMarket(m: Market, b: { x: number; y: number }): boolean { const [x, y] = getWorld().stalls[m.at]!; return m.open && Math.hypot(x - b.x, y + 20 - b.y) < MARKET.reach; }
 const isAbility = (w: Ware): w is Ware & AbilityId => w === 'meteors' || w === 'helper';
-/** With another trait it is another weapon. */
-const isSame = (w: Held | null, ware: Ware, trait: TraitId | null) => w?.id === ware && (w.trait ?? null) === trait;
+/** With another trait it is another weapon, and one on loan is not its own. */
+const isSame = (w: Held | null, ware: Ware, trait: TraitId | null) => w?.id === ware && !w.given && (w.trait ?? null) === trait;
 /** Why it cannot have it, if there is a reason. */
 function refusal(m: Market, b: Bit, ware: Ware): NoticeCode | null {
   if (!m.stock.includes(ware)) return 'market_sold';

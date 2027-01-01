@@ -23,7 +23,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Machines | The vending machines. All of them sell weapons, armour and consumables |
+| Machines | The vending machines. All of them sell weapons, armour and consumables, and [improve weapons](#upgrades) |
 | Portable shop | The basics from anywhere, dearer and with a wait |
 | Upload to the cloud | Leaving the match with what you carry |
 
@@ -703,6 +703,45 @@ Each weapon that can have them, over 14 rooms of 12 minutes in which the 40 bots
   People run away, keep their distance and choose when to fight: watch these two with them before giving them anything else.
 - **The first numbers were far from even:** big calibre gave 38% more, and the double magazine 25%. That is where what they take away comes from.
 
+### Upgrades
+
+In the middle of a match there was little left to spend a lot of tokens on, and nothing that made one stay with what one had won. A machine improves the weapon in the hands, step by step. The numbers are in `UPGRADES`, in `content.ts`.
+
+| Step | Price | In all | Shoots and reloads | Damage | Where |
+|---|---|---|---|---|---|
+| MK2 | 100 | 100 | 5% faster | 3% more | Any machine |
+| MK3 | 250 | 350 | 9% | 6% | Any machine |
+| MK4 | 600 | 950 | 18% | 12% | The machines in the middle |
+| MK5 | 1,250 | 2,200 | 35% | 13% | The machines in the middle |
+
+- **Only tokens won on the island in that life pay,** as in the black market. What was brought stays as it was.
+- **It is for that life.** The weapon goes home as it was found, trait included. An MK5 would be over the 500 tokens that can be brought in, so at home nobody could ever use it, and whoever landed with one would have risked nothing for it.
+- **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved. If both that one and the one that was found fall, one of them can be taken, like everything that somebody leaves. That is what makes it worth more. A protected weapon stays in the inventory of its owner, so what falls is a copy on loan, for that match only: a real one would be made out of nothing.
+- **Everybody sees it.** Each one has its step next to its name, and whoever carries an MK5 is on the map of everybody, unless they are hidden.
+- **Any weapon can be improved,** the basic ones and the ones that bugs lend too, so whoever is learning has a first step close by.
+- **The first steps are cheap and the last ones are not,** for about the same. Reaching the end is hard: of the lives of normal bots, 42% would win 400 tokens if they never uploaded, 21% would win 800 and 4% would win 2,200.
+- **It never touches how far it reaches nor how fast one runs,** so there is always a way out. And no shot deletes somebody in full health: that is why it is mostly the rate and not the damage.
+
+Two normal bots with the same weapon, one of them improved. 800 fights for each of the nine weapons that can be found and each step, and 400 against two:
+
+| | Wins | From the worst weapon to the best |
+|---|---|---|
+| MK2 | 60% | 58% to 68% |
+| MK3 | 70% | 59% to 83% |
+| MK4 | 76% | 66% to 88% |
+| MK5 | 82% | 69% to 93% |
+| MK5, between hard bots | 69% | 60% to 81% |
+| MK5 against two at once | 3% | 0% to 7% |
+| MK5 against two that arrive one after the other | 41% | 28% to 54% |
+
+- **Stronger than anybody, not than everybody.** That is what was looked for.
+- **The sniper rifle gains the least and the freezer the most.** Watch that one and the machine pistol.
+- **It counts less than the kind of weapon and than armour.** An MK5 rifle still loses most fights against an ordinary raygun, at least between bots.
+
+- **The machine only does the step that was on the screen,** to the weapon that was on it. Two quick clicks are not two steps.
+
+In six whole matches of 20 minutes, bots buy 39 MK2 and five MK3 in each one, hardly ever an MK4 and never an MK5: what that one does has only been measured in fights set up for it. They upload less, because they spend it: 19 times and 11,200 tokens in each match, against 28 and 17,700 in the same ones without upgrades. They are deleted as often, 170 times against 180, so nobody has become untouchable. People will save more: watch `t_buy` and whether whoever gets to MK5 is ever deleted.
+
 ### Armour
 
 Points that are spent before health. Everybody can see what somebody wears and how much is left.
@@ -878,7 +917,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 - Only the tokens won in the match count, not the ones that were brought in, nor the ones that somebody else had brought and dropped, and an upload has to take home at least 50 more. Otherwise going in and out would do.
 - Whoever already has the skin gets a shotgun with a skin instead.
 - A match counts for the week and the month in which it ends. Private matches do not count.
-- What is protected does not leave the inventory when it is taken into a match, is never dropped, cannot be sold and takes up no room. If that ends during a match, it has to be chosen again for the next one. When the 7 days end it is
+- What is protected does not leave the inventory when it is taken into a match, is never dropped (once [improved](#upgrades) it leaves a copy on loan), cannot be sold and takes up no room. If that ends during a match, it has to be chosen again for the next one. When the 7 days end it is
   like anything else that is stored. If there is no room left it stays, but nothing else comes in.
 - Its price counts towards the 500 tokens that can be brought in. Nobody can take it away for a week, so without that it would be free power in every match.
 - When there are weapons that are never sold, they can be added to the rewards.

@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
+import { type Upgrade, type Mk, ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -78,7 +78,9 @@ export const suppliesNames = ({ patches, ammo }: Supplies) => [
 ].filter(Boolean);
 
 /** With its skin, when it has a special one. */
-export const weaponName = (id: WeaponId, skin: WeaponSkin, trait?: TraitId) => [t().weapon[id], ...(skin === 'stock' ? [] : [t().skin[skin]]), ...(trait ? [t().trait[trait]] : [])].join(', ');
+export const weaponName = (id: WeaponId, skin: WeaponSkin, trait?: TraitId, mk?: Mk) => [t().weapon[id] + (mk ? ` MK${mk}` : ''), ...(skin === 'stock' ? [] : [t().skin[skin]]), ...(trait ? [t().trait[trait]] : [])].join(', ');
+/** What a step of the upgrades makes of a weapon, compared with how it came. */
+export const upgradeDoes = ({ rate, damage }: Upgrade) => fill(t().upgrade.does, { rate: percent(rate - 1), damage: percent(damage - 1) });
 /** What a trait gives and takes away, with its numbers. */
 export const traitDoes = (id: TraitId) => fill(t().traitDoes[id], traitWords(id));
 

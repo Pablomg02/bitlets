@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import { ALL_OPEN, CHOICE, CITY, SEATS, WEEKLY,
   ARMORY, LEAGUE, LEAGUES, MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  BONUS, MARKET, WARES, bonusFor, cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, TRAIT_IDS, traitWords, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Ware, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, TIP, pointsADay, thingOf, tipOf,
+  BONUS, MARKET, WARES, bonusFor, cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, UPGRADES, TRAIT_IDS, traitWords, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Ware, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, TIP, pointsADay, thingOf, tipOf,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -71,6 +71,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     }).join('')}</ul>`,
     armor: (from: Record<ArmorId, string>) => cards(ARMOR_IDS.map((id) => ({ picture: `armor-${id}`, alt: '', title: t.armor[id], text: from[id], note: `${t.rarity[ARMOR[id].rarity]}. ${words.points}: ${ARMOR[id].points}` }))),
     /** What the black market may have, from the dearest to the cheapest. */
+    upgrades: (head: string[], where: [string, string]) => table(head, UPGRADES.map((u) => [`MK${u.mk}`, `+${percent(u.rate - 1)}`, `+${percent(u.damage - 1)}`, where[u.middle ? 1 : 0]!, tokens(u.price)])),
     market: (head: string[]) => table(head, [...WARES].sort((a, b) => MARKET.price[b] - MARKET.price[a]).map((w) => [w in ABILITIES ? t.ability[w as AbilityId] : w in ARMOR ? t.armor[w as ArmorId] : t.weapon[w as WeaponId], tokens(MARKET.price[w])])),
     bonus: () => `<ul class="bars">${BONUS.map((b) => `<li><span>${tokens(b.from)}</span><i style="width:${(b.part / BONUS.at(-1)!.part) * 100}%"></i><span>+${tokens(bonusFor(b.from, b.from))}</span></li>`).join('')}</ul>`,
     uploads: () => `<ul class="bars">${[0, 100, 300, 500, 1000].map((v) => `<li><span>${tokens(v)}</span><i style="width:${((uploadSeconds(v) / uploadSeconds(1000)) * 100).toFixed(1)}%"></i><span>${s(uploadSeconds(v))}</span></li>`).join('')}</ul>`,

@@ -84,4 +84,5 @@ test('leaving says all that would be lost, and nothing of what is safe', () => {
   const self = { tokens: 0, weapon: 'rifle', skin: 'stock', back: { weapon: 'pistol', skin: 'stock', loaded: 1 }, armor: { id: 'medium', points: 9 }, abilities: ['dash', 'hook'], patches: ['patch', 'patch'], ammo: { ...startBullets(['rifle', 'pistol']) } } as unknown as Self, carried = (o: object, me: Partial<Self> = {}) => Menu.prototype.carried.call({ stored: null, found: null, ...o } as unknown as Menu, { ...self, ...me });
   self.ammo.rifle += 20; assert.deepEqual(carried({}).slice(0, 2), [en.weapon.rifle, itemName('medium')]); assert.equal(carried({}).length, 4); assert.ok(carried({}, { tokens: 120 }).at(-1)!.startsWith('120'));
   assert.ok(!carried({ stored: { weapon: 'rifle', skin: 'stock', until: Date.now() + 1e6 } }).includes(en.weapon.rifle)); assert.deepEqual(carried({}, { weapon: 'knife', back: null, armor: null, patches: [], ammo: startBullets(['knife']) }), []);
+  assert.deepEqual(carried({}, { mk: 3, back: { weapon: 'pistol', skin: 'stock', mk: 2, loaded: 1 } }).slice(0, 2), [`${en.weapon.rifle} MK3`, `${en.weapon.pistol} MK2`]);
 });

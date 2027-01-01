@@ -86,7 +86,9 @@ export const inHands = (b: Bit): Weapon => (isArmed(b, b.weapon) ? gunStats(b.we
 /** The best it carries. */
 export const tierOf = (b: Bit) => Math.max(WEAPONS[b.weapon.id].tier, foundOf(b) ? WEAPONS[foundOf(b)!.id].tier : 0);
 /** Whether it would rather have that one than the best it carries: a better one or, among equals, one that costs more. The dearest ones are those that no machine sells. */
-export const prefers = (b: Bit, id: WeaponId) => { const w: Weapon = WEAPONS[id], mine: Weapon = WEAPONS[(foundOf(b) ?? b.base).id], best = tierOf(b); return w.tier > best || (w.tier === best && w.tier > 2 && (w.price ?? 0) > (mine.price ?? 0)); };
+export const prefers = (b: Bit, held: Held) => { const w: Weapon = WEAPONS[held.id], own = foundOf(b) ?? b.base, mine: Weapon = WEAPONS[own.id], best = mightOf(own), other = mightOf(held); return other > best || (other === best && w.tier > 2 && (w.price ?? 0) > (mine.price ?? 0)); };
+/** How good it is for a bot: three steps of upgrades are worth a bit more than one of rarity. */
+export const mightOf = ({ id, mk }: Pick<Held, 'id' | 'mk'>) => WEAPONS[id].tier + (mk ? mk - 1 : 0) * 0.35;
 /** Keeps the best weapon that still works in its hands, and the magazine full while nobody is around. */
 export function handle(sim: Sim, b: Bit, target: { x: number; y: number } | null, fleeing = false) {
   const other = foundOf(b), calm = !target, far = target ? Math.hypot(target.x - b.x, target.y - b.y) : Infinity;

@@ -2,9 +2,9 @@
  * What a bit carries to fight with: magazines, bullets, reloading and changing weapon. Shared by the server and by the client's prediction of its own bit, so that
  * nobody sees a shot that did not happen. Keep it free of anything the client cannot know.
  */
-import { AMMO, AMMO_IDS, BACK_WEIGHT, SHOVE, START_MAGAZINES, SWAP_SECONDS, WEAPONS, gunStats, type AbilityId, type AmmoId, type Gun, type TraitId, type Weapon, type WeaponId, type WeaponSkin } from './content.ts';
+import { AMMO, AMMO_IDS, BACK_WEIGHT, SHOVE, START_MAGAZINES, SWAP_SECONDS, WEAPONS, gunStats, type AbilityId, type AmmoId, type Gun, type Mk, type TraitId, type Weapon, type WeaponId, type WeaponSkin } from './content.ts';
 
-export interface Held { id: WeaponId; skin: WeaponSkin; /** What sets it apart from the rest of its kind, if anything does. */ trait?: TraitId; /** Bullets in the magazine. Missing means full. */ loaded?: number; /** Lent by a bug: it is never kept nor sold. See sim/given.ts. */ given?: true }
+export interface Held { id: WeaponId; skin: WeaponSkin; /** What sets it apart from the rest of its kind, if anything does. */ trait?: TraitId; /** What a machine has made of it in this life. See UPGRADES. */ mk?: Mk; /** Bullets in the magazine. Missing means full. */ loaded?: number; /** Lent by a bug: it is never kept nor sold. See sim/given.ts. */ given?: true }
 export type Bullets = Record<AmmoId, number>;
 export interface Gunner {
   /** The one in the hands: `base`, or the one that was found. */

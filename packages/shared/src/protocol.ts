@@ -4,7 +4,7 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { Step } from './steps.ts';
-import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, TraitId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, Mk, TraitId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
@@ -13,7 +13,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 28;
+export const PROTOCOL = 29;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -63,6 +63,8 @@ export type ClientMessage =
   | { t: 'buy'; item: ItemId }
   /** From the black market. */
   | { t: 'deal'; ware: Ware }
+  /** The next step for the weapon in the hands, next to a machine. It says which weapon and which step, so that nothing else is paid for by mistake. */
+  | { t: 'upgrade'; weapon: WeaponId; mk: Mk }
   /** From anywhere: it takes a while to arrive, and it is paid then. */
   | { t: 'order'; item: ItemId }
   /** `x` and `y` are where it points, for what is thrown. */
@@ -83,7 +85,7 @@ export type ClientMessage =
 /** Sent once per bit, when it first comes into view or among the richest. */
 export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel; /** The badge of its weekly league, if it has one. */ league?: number }
 
-/** id, x, y, angle, hp, weapon index, skin and trait of the weapon (see packFinish), flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
+/** id, x, y, angle, hp, weapon index, skin, trait and upgrades of the weapon (see packFinish), flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192, peace: 16384 } as const;
 
@@ -137,7 +139,7 @@ export type FxEvent =
 /** The player's own state, exact and complete. */
 export interface Self {
   x: number; y: number; vx: number; vy: number; kx: number; ky: number;
-  hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; abilities: [AbilityId, AbilityId];
+  hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; mk?: Mk; abilities: [AbilityId, AbilityId];
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
   /** What it has ordered, and seconds until it arrives. */
   order: { item: ItemId; left: number } | null;
@@ -151,7 +153,7 @@ export interface Self {
   /** Bullets left of the burst that is coming out. */
   burst: number;
   /** The weapon on the back. */
-  back: { weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; loaded: number } | null;
+  back: { weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; mk?: Mk; loaded: number } | null;
   /** Bullets outside the magazines. */
   ammo: Record<AmmoId, number>;
   /** The id of the box it is opening, or 0. Who asked for it counts the seconds: see BOXES. */
@@ -175,7 +177,7 @@ export type UseHint =
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
-  | 'market_sold' | 'market_won' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
+  | 'market_sold' | 'market_won' | 'upgraded' | 'upgrade_most' | 'upgrade_middle' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_rich' | 'pact_armed' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
@@ -202,6 +204,8 @@ export type ServerMessage =
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; boxes: BoxRow[]; fx: FxEvent[];
       /** Richest bits, as [id, name, tokens, x, y] (x and y are -1 while hidden), and the player's own rank. Sent twice a second. */
       top?: [number, string, number, number, number][]; rank?: number;
+      /** With `top`, where those with the strongest weapons are, as [id, x, y]: see SEEN_MK. Not while they are hidden. */
+      strong?: [number, number, number][];
       /** With `top`, when there is one. */
       mega?: MegaRow;
       /** With `top`. */
