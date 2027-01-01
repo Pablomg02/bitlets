@@ -20,11 +20,13 @@ export const SUGGESTIONS_PER_HOUR = 5;
 export const BUILDS_PER_MINUTE = 300;
 /** Times that one address may ask for a city in a minute. It is the biggest answer, and nothing in it changes that often. */
 export const VISITS_PER_MINUTE = 60;
+/** Times that one address may ask for its league in a minute. Each page that shows it asks once. */
+export const LEAGUES_PER_MINUTE = 60;
 const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, biggest: 409, plot_full: 409, no_thing: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
-  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now);
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now), ranked = new Limiter(LEAGUES_PER_MINUTE, MINUTE, now);
 
   const cookie = (req: IncomingMessage, token: string, seconds: number | null) => ({ 'Set-Cookie': sessionCookie(req, config.trustProxy, token, seconds) });
   const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
@@ -148,6 +150,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/me/city/report': {
         if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (!visited.ok(address)) return refused(res, 'slow_down');
         const no = accounts.report(id, body.seat, body.name); return no === 'sent_many' ? json(res, 429, { error: no }) : no ? refused(res, no) : json(res, 200, {});
+      }
+      // Asking gives a place in a group, where others see it: that is why it is not a GET, and `as` is as in the city. `told` is the week whose end the page has just told them.
+      case 'POST /api/me/league': {
+        if (typeof body.as !== 'string') return json(res, 400, { error: 'bad_request' }); if (body.as !== name) return json(res, 409, { error: 'other_account' });
+        if (!ranked.ok(address)) return refused(res, 'slow_down'); const r = accounts.league(session, body.told); return r ? json(res, 200, { name, ...r }) : refused(res, 'signed_out');
       }
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));

@@ -15,8 +15,8 @@ export class Claims {
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; }
 
   /** Keeps only what an account would get. What was brought in is always zero for a guest. */
-  keep(token: string, { tokens, weapon, ability, armor, supplies, life: { seconds, kills, metres, pacts, bugs, weapons, held } }: Haul) {
-    this.db.prepare('INSERT INTO claims (token, expires, haul) VALUES (?, ?, ?)').run(digest(token), this.now() + LIFE_MS, JSON.stringify({ tokens, seconds, kills, metres, pacts, bugs, weapons, held: [...held], ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}) }));
+  keep(token: string, { tokens, weapon, ability, armor, supplies, life: { seconds, kills, handed, metres, pacts, bugs, weapons, held } }: Haul) {
+    this.db.prepare('INSERT INTO claims (token, expires, haul) VALUES (?, ?, ?)').run(digest(token), this.now() + LIFE_MS, JSON.stringify({ tokens, seconds, kills, handed, metres, pacts, bugs, weapons, held: [...held], ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}) }));
   }
   private read(sql: string, token: unknown): Haul | null {
     const row = typeof token === 'string' ? this.db.prepare(sql).get(digest(token), this.now()) as { haul: string } | undefined : undefined; if (!row) return null;

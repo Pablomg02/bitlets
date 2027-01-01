@@ -132,6 +132,12 @@ const MIGRATIONS = [
    CREATE INDEX plot_reports_by_reporter ON plot_reports (reporter, at);
    CREATE INDEX plot_reports_by_age ON plot_reports (at);
    ALTER TABLE accounts ADD COLUMN barred INTEGER;`,
+  // Weekly leagues (see leagues.ts). `league` stays from one week to the next, and `last` is how the last one ended until its owner knows. The rest is of the week that they are in: their place in a group, the
+  // points up to the moment `at`, and what the others see of them, which is from the last midnight.
+  `CREATE TABLE leagues (
+     account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, league INTEGER NOT NULL DEFAULT 0, week INTEGER, grp INTEGER, seat INTEGER, since INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0,
+     computed REAL NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen REAL NOT NULL DEFAULT 0, pace REAL NOT NULL DEFAULT 0, held REAL NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0, last TEXT, UNIQUE (week, league, grp, seat)
+   ) STRICT;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

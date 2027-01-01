@@ -5,6 +5,7 @@ export * from './goods.ts';
 export * from './plot.ts';
 export * from './city.ts';
 export * from './challenges.ts';
+export * from './league.ts';
 export * from './math.ts';
 export * from './gun.ts';
 export * from './supplies.ts';

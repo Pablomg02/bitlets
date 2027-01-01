@@ -32,6 +32,8 @@ export function soon(time: number): string {
   const minutes = Math.max(1, Math.ceil((time - Date.now()) / 60_000)), f = new Intl.RelativeTimeFormat(current);
   return minutes < 60 ? f.format(minutes, 'minute') : f.format(Math.ceil(minutes / 60), 'hour');
 }
+/** The same for something that may be days away: whole days from the second one on. */
+export const soonest = (time: number, now = Date.now()) => { const left = time - now; return left < 2 * 86_400_000 ? soon(Date.now() + left) : new Intl.RelativeTimeFormat(current).format(Math.floor(left / 86_400_000), 'day'); };
 /** A period in whole years when it can be, such as 730 days. */
 export const days = (n: number) => { const years = n % 365 === 0; return new Intl.NumberFormat(current, { style: 'unit', unit: years ? 'year' : 'day', unitDisplay: 'long' }).format(years ? n / 365 : n); };
 

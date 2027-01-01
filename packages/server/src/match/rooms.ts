@@ -125,7 +125,7 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();
-    if (p.account !== null) { const { unlocked, won, sold, abilitySold, armorSold, supplies: kept, best, next, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies }); return { saved: true, balance: this.accounts.profile(p.account)?.tokens ?? null, ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
+    if (p.account !== null) { const { unlocked, won, sold, abilitySold, armorSold, supplies: kept, best, next, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies }); const balance = this.accounts.profile(p.account)?.tokens ?? null; return { saved: true, balance, ...(balance === null ? {} : { league: this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }) }), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
     if (!this.config.allowSignup) return { saved: false, balance: null };
     const next = this.nextFor(p.bit.life, ending, tokens);
@@ -166,7 +166,7 @@ export class Rooms implements RoomHost {
     return {
       name, look: cleanLook(m.look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0) + (armor ? armorSale(armor.id, armor.points) : 0), armor, supplies, weapon: stored ?? { id: base, skin }, base: { id: base, skin },
       protected: !!gun?.safe, protectedAbility: !!taken?.safe,
-      abilities: found ? [free[0], found] : free,
+      abilities: found ? [free[0], found] : free, league: account === null ? null : accounts.badge(account),
     };
   }
 

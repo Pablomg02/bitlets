@@ -8,6 +8,7 @@ import { MUZZLE, ammoOf, loadedOf, pull, startReload, stepGun } from '../gun.ts'
 import { angleTo, clamp, lerp } from '../math.ts';
 import { BIT_RADIUS, thaw } from '../movement.ts';
 import { CALM } from './armed.ts';
+import { takeBrought } from './brought.ts';
 import { fullHp, girthOf } from './kinds.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
@@ -91,5 +92,5 @@ function strike(sim: Sim, bug: Bug) {
 /** Whoever has just been deleted has already dropped what it had. */
 function rob(sim: Sim, bug: Bug, b: Bit, part: number) {
   const tokens = b.gone ? 0 : Math.floor(b.tokens * part); if (!tokens) return;
-  b.tokens -= tokens; bug.pile += tokens; bug.robbed = b.bot; sim.events.notice(b, 'ransomed', { tokens });
+  takeBrought(b, bug, tokens); b.tokens -= tokens; bug.pile += tokens; bug.robbed = b.bot; sim.events.notice(b, 'ransomed', { tokens });
 }

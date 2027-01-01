@@ -3,9 +3,9 @@ import { AMMO_COLORS, ARMOR_COLORS, PALETTE } from '../render/palette.ts';
 
 /** Icons cut in flat faces, like the world. They are constant drawings, so writing them as markup is safe. */
 const INK = PALETTE.ink;
-type Face = readonly [color: string, path: string];
+export type Face = readonly [color: string, path: string];
 /** The first path is the silhouette, drawn with a thick border so it reads on any background. */
-const draw = (size: string, shape: string, faces: readonly Face[]): SVGElement => {
+export const draw = (size: string, shape: string, faces: readonly Face[]): SVGElement => {
   const t = document.createElement('template');
   t.innerHTML = `<svg class="icon" viewBox="0 0 ${size}" aria-hidden="true"><path fill="${INK}" stroke="${INK}" stroke-width="3" stroke-linejoin="round" d="${shape}"/>${faces.map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('')}</svg>`;
   return t.content.firstElementChild as SVGElement;
