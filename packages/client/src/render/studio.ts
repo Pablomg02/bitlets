@@ -4,7 +4,7 @@ import type { SceneState } from './scene.ts';
 
 /** A moment in which a portrait looks a little to the side with its eyes open. */
 const STILL = 0.4;
-/** Small portraits for the menus: your bit, and weapons for the collection. Many visits never see one, so everything they need waits for the first. */
+/** Small portraits for the menus: your bit, and weapons for the collection. Whoever is new sees none for a while, so everything they need waits for the first. */
 export class Studio {
   private portraits: Portraits | null = null; private loading: Promise<void> | null = null;
 

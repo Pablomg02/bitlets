@@ -15,7 +15,8 @@ export const es: Texts = {
   privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
   alpha: 'Alfa {version}', version: 'Versión {version}', changes: 'Qué ha cambiado', wasReset: 'Hemos puesto a cero el progreso de todos. Tu cuenta, tu nombre y tu aspecto siguen aquí.',
   news: {
-    '0.7': ['Los mejores desafíos de la semana y del mes ahora te piden arriesgar.', 'Lo que un amigo trae de su cuenta ya no cuenta para tus desafíos.', 'Los desafíos están ahora en el menú, debajo de Jugar, y se abren con tu segunda subida a la nube.'],
+    '0.8': ['Los desafíos están ahora en el menú, debajo de Jugar, y se abren con tu segunda subida a la nube.'],
+    '0.7': ['Los mejores desafíos de la semana y del mes ahora te piden arriesgar.', 'Lo que un amigo trae de su cuenta ya no cuenta para tus desafíos.'],
     '0.6': ['En el centro de la isla abre un mercado negro, cada vez en un sitio distinto. Vende lo que no hay en las máquinas.', 'Solo valen los tokens que hayas ganado en la isla en esa vida.'],
     '0.5': ['Cuanto más ganas en una misma vida, más añade subirlo a la nube: hasta un 40 %.', 'La línea debajo de tus tokens dice cuántos te faltan para el siguiente tramo.'],
     '0.4': ['Pulsa en la versión del menú para leer qué ha cambiado, como acabas de hacer.', 'El botón para proponer mejoras está ahora al lado de la versión.'],

@@ -17,7 +17,7 @@ import { Inventory, isProtected } from './inventory.ts';
 import { LeagueSheet, resultText } from './league.ts';
 import { withPart } from './reward.ts';
 import { SuggestForm } from './suggest.ts';
-import { challengesPlace } from './challenges.ts';
+import { ChallengesPlace } from './challenges.ts';
 import { Wardrobe, savings, type Player } from './wardrobe.ts';
 
 export type Sheet = 'bit' | 'shop' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
@@ -47,10 +47,10 @@ export class Menu {
   private homeward = false; /** Whether what one starts with is unfolded, for whoever is new. */ private unfolded = false; /** What the last upload has opened, in words. */ opened = '';
   /** What is open, for whoever is new. */ readonly first: FirstDay; /** What was pressed last in the sheet, for what has gone wrong to be said right there. */ private pressed: string | null = null;
   private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' });
-  private studio: Studio; private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
+  private challenges: ChallengesPlace; private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
-    this.settings = settings; this.studio = studio; this.act = act; this.first = new FirstDay(settings, this.session);
+    this.settings = settings; this.challenges = new ChallengesPlace(studio, () => this.introduce('challenges')); this.act = act; this.first = new FirstDay(settings, this.session);
     this.forms = new AccountForms(this.session, settings, () => {
       // With an account, back to what they were at.
       if (this.session.profile && !this.forms.kept && (this.forms.finished || (this.homeward && this.forms.view === 'home'))) { const { homeward, returning } = this; this.error = ''; this.open(null); this.changed(); if (homeward) this.act.plot(); else if (returning) this.open('suggest'); else this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); return; }
@@ -101,7 +101,7 @@ export class Menu {
   show(error = '') { this.first.visit(); this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.pressed = null; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') this.first.meet('armory'); this.returning = this.homeward = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
+  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.pressed = null; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') { this.first.meet('armory'); this.bag.home(); } this.returning = this.homeward = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul or, with `homeward`, to have a plot. */
@@ -334,7 +334,7 @@ export class Menu {
         h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => { if (this.armory.ready()) this.act.play(); } }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : friends ? (mates.length ? fill(x.playWith, { names: list(mates) }) : x.playWithFriends) : x.play, !this.busy && this.entry ? tokens(this.entry) : null),
         this.error && !shown ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
         going, (!going || (this.unfolded && !first.before)) && arm && p && (kept || extras || p.tokens >= CHEAPEST) ? h('button', { type: 'button', class: 'plain', 'data-item': 'armory', onclick: () => this.toArmory() }, x.armory.open) : null,
-        challengesPlace(this.studio, this.player, p, () => this.introduce('challenges')), news === 'challenges' ? first.introduce('challenges', () => this.introduce('challenges')) : null,
+        this.challenges.render(this.player, p), news === 'challenges' ? first.introduce('challenges', () => this.introduce('challenges')) : null,
         h('div', { class: 'lands' }, h('button', { type: 'button', class: line.ready || ahead?.can ? 'to-plot can' : 'to-plot', 'data-item': 'plot', disabled: this.busy, onclick: () => this.act.plot() }, houseIcon(), h('span', null, h('b', null, p ? x.plot.title : x.plot.trial), h('small', null, line.text), ahead && !ahead.can ? h('i', { class: 'meter' }, h('b', { style: `width:${(ahead.have / ahead.total) * 100}%` })) : null), line.ready && ahead ? h('span', { class: 'there' }, tokens(line.ready), h('span', { class: 'unseen' }, fill(x.plot.waits, { n: number(line.ready) }))) : null), first.has('city') ? h('button', { type: 'button', class: 'to-city', 'data-item': 'city', disabled: this.busy, onclick: () => { first.meet('city'); this.act.city(); }, 'aria-label': x.city.enter }, cityIcon(), h('b', null, x.city.title)) : null),
         news === 'city' ? first.introduce('city', () => this.introduce('city')) : null),
       // Here too, and not only in the corner: this is where whoever arrives is looking.

@@ -73,7 +73,7 @@ which and when.
 | 4 | The shop | Its first thing costs 200 tokens, about twenty minutes of somebody who is learning |
 
 - **Uploads are what counts,** because they never go down and the account keeps them anyway. Being deleted closes nothing, and private matches do not count.
-- **The inventory opens before if a challenge has put something in it,** since some can be won without uploading. It counts as the first upload, so the next one opens the league. Nothing else that can be won is behind a closed door.
+- **The inventory opens before if a challenge has put something in it,** since some can be won without uploading. It counts as the first upload, so the next one opens the league and the challenges. Nothing else that can be won is behind a closed door.
 - **Each thing says what it is once,** in one sentence next to where it is, which is also the way there. One for each time that somebody comes to the menu, however many have opened meanwhile. It goes when they look at it or go to play with it in front of them. The final screen says in a line what has just opened, so
   whoever plays again and again knows that there is something new.
 - **The challenges are right under Play,** with the closest one, how much of it is done and what it gives. Pressing it brings out all of them, which are a tab of the inventory. Until they open, their place is there and says that they come with getting further in the game. It is the only one that
