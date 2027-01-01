@@ -4,7 +4,7 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { Step } from './steps.ts';
-import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
@@ -13,7 +13,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 25;
+export const PROTOCOL = 26;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -61,6 +61,8 @@ export type ClientMessage =
   /** Take, ride, leave a vehicle, open a box, offer a pact or accept one: the server works out which from what is nearby. */
   | { t: 'use' }
   | { t: 'buy'; item: ItemId }
+  /** From the black market. */
+  | { t: 'deal'; ware: Ware }
   /** From anywhere: it takes a while to arrive, and it is paid then. */
   | { t: 'order'; item: ItemId }
   /** `x` and `y` are where it points, for what is thrown. */
@@ -99,6 +101,8 @@ export type SmokeRow = [number, number, number, number];
 export type BoxRow = [number, number, number, number];
 
 /** The Monolith, wherever it is: state (1 coming, 2 here, 3 fallen, only for whoever has loot there), x, y, seconds left of it, health in thousandths, tokens that this player would get now or has there */
+/** The black market, as where it is or will be, whether it is open, the seconds until that changes, and one bit for each of WARES that is left. */
+export type MarketRow = [number, 0 | 1, number, number];
 export type MegaRow = [number, number, number, number, number, number];
 /** id, name, x, y and health of a friend, which is 0 while it is not on the island */
 export type FriendRow = [number, string, number, number, number];
@@ -166,11 +170,12 @@ export type UseHint =
   | { k: 'pact'; bit: number }
   | { k: 'accept'; bit: number }
   | { k: 'machine'; machine: number }
-  | { k: 'open'; box: number };
+  | { k: 'open'; box: number }
+  | { k: 'market' };
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
-  | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
+  | 'market_sold' | 'market_won' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_rich' | 'pact_armed' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
@@ -199,6 +204,8 @@ export type ServerMessage =
       top?: [number, string, number, number, number][]; rank?: number;
       /** With `top`, when there is one. */
       mega?: MegaRow;
+      /** With `top`. */
+      market?: MarketRow;
       /** The friends it plays with, wherever they are. */
       friends?: FriendRow[];
     }

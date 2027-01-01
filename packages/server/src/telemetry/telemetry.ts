@@ -1,5 +1,5 @@
 import type { Worker } from 'node:worker_threads';
-import { BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type TokenFlow, type WeaponId, type ZoneId, zoneAt } from '@bitlets/shared';
+import { BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type Ware, type TokenFlow, type WeaponId, type ZoneId, zoneAt } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { ask, startWorker } from '../worker.ts';
 import { People } from './people.ts';
@@ -41,7 +41,7 @@ export class Telemetry {
   shot(b: Bit, w: WeaponId) { this.add('t_weapon', [w, b.bot], { shots: 1 }); }
   hit(b: Bit, w: WeaponId, damage: number) { this.add('t_weapon', [w, b.bot], { hits: 1, damage }); }
   ability(b: Bit, id: AbilityId) { this.add('t_ability', [id, b.bot], { uses: 1 }); }
-  bought(b: Bit, item: ItemId, tokens: number) { this.add('t_buy', [item, b.bot], { count: 1, tokens }); }
+  bought(b: Bit, item: ItemId | Ware, tokens: number) { this.add('t_buy', [item, b.bot], { count: 1, tokens }); }
   flow(source: TokenFlow, tokens: number, bot: boolean) { if (tokens) this.add('t_flow', [source, bot], { tokens }); }
   /** `account` is null for guests and bots. */
   sample(b: Bit, zone: ZoneId, account: number | null) {

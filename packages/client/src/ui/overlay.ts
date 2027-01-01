@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.ts';
-import { ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
+import { getWorld, ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
@@ -23,7 +23,7 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
 };
 /** The colour of our team on the map, too. */
 const TEAM = '#7ef0b0';
-const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, open: 62 };
+const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, market: 150, open: 62 };
 /** Hats that would hide the health if it were not higher. */
 const TALL: ReadonlySet<Hat> = new Set<Hat>(['cone', 'plant', 'tinfoil', 'anvil', 'tophat']);
 /** Health under which the picture warns, and seconds of each beat. */
@@ -131,7 +131,7 @@ export class Overlay {
   }
   private target(m: Match, u: UseHint): { x: number; y: number } | undefined {
     const s = m.scene;
-    return u.k === 'take' ? s.loot.find((l) => l.id === u.loot) : u.k === 'ride' ? s.vehicles.find((v) => v.id === u.vehicle) : u.k === 'pact' || u.k === 'accept' ? s.bits.find((b) => b.id === u.bit) : u.k === 'machine' ? s.machines[u.machine] : u.k === 'open' ? s.boxes.find((o) => o.id === u.box) : undefined;
+    return u.k === 'take' ? s.loot.find((l) => l.id === u.loot) : u.k === 'ride' ? s.vehicles.find((v) => v.id === u.vehicle) : u.k === 'pact' || u.k === 'accept' ? s.bits.find((b) => b.id === u.bit) : u.k === 'machine' ? s.machines[u.machine] : u.k === 'open' ? s.boxes.find((o) => o.id === u.box) : u.k === 'market' && m.market ? { x: getWorld().stalls[m.market[0]]![0], y: getWorld().stalls[m.market[0]]![1] } : undefined;
   }
 
   private outlined(text: string, x: number, y: number, size: number, fill = '#fff') { const { c } = this; c.font = `${size}px ${TITLE}`; c.lineWidth = size * 0.3; c.strokeStyle = INK; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); }

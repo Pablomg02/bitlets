@@ -1,6 +1,6 @@
 import {
   ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
-  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
+  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Ware, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
@@ -18,6 +18,7 @@ import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './give
 import { broughtPart, hand } from './brought.ts';
 import { blow, cry, isLast, noteHurt, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
+import { atMarket, deal, newMarket, stepMarket, type Market } from './market.ts';
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
@@ -73,6 +74,8 @@ export class Sim {
   boxes: Box[] = [];
   /** The big one that takes several bits. There is none without bugs. */
   mega: Mega | null = null;
+  /** There is none without bugs either. */
+  market: Market | null = null;
   loot: Loot[] = [];
   vehicles: Vehicle[] = [];
   /** Effects since the list was last emptied by its reader. */
@@ -90,7 +93,7 @@ export class Sim {
     this.rng = new Rng(options.seed); this.bots = options.bots ?? 'mixed';
     this.events = { ...silent, ...options.events };
     this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
-    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = newMega(); }
+    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = newMega(); this.market = newMarket(options.seed); }
   }
 
   id() { return this.nextId++; }
@@ -362,6 +365,7 @@ export class Sim {
     if (box) return { k: 'open', box: box.id };
     if (wall < AGAINST) return shop;
     if (person < BESIDE) return pact;
+    if (!ride && this.market && atMarket(this.market, b)) return { k: 'market' };
     return ride ?? pact ?? shop;
   }
   use(b: Bit) {
@@ -411,6 +415,7 @@ export class Sim {
 
   price(b: Bit, item: ItemId) { return costFor(this, b, item); }
   buy(b: Bit, item: ItemId) { return buy(this, b, item); }
+  deal(b: Bit, ware: Ware) { return deal(this, b, ware); }
   order(b: Bit, item: ItemId) { return order(this, b, item); }
 
   usePatch(b: Bit, i: number, at?: { x: number; y: number }) { usePatch(this, b, i, at); }
@@ -467,7 +472,7 @@ export class Sim {
     if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
     if (this.meteors.length) stepMeteors(this, dt);
     this.separate(); if (this.mega) stepMega(this, this.mega, dt);
-    stepPatches(this, dt);
+    if (this.market) stepMarket(this.market, dt); stepPatches(this, dt);
     this.stepBullets(dt);
     this.stepLoot(dt); stepBoxes(this, dt);
     for (const v of this.vehicles) if (!v.driver && v.battery < 1 && this.world.machines.some((m) => Math.hypot(m.x - v.x, m.y - v.y) < 190)) v.battery = Math.min(1, v.battery + dt / 25);

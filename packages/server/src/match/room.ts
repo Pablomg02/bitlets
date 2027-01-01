@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
+  WARES,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { noMarks, type Marks } from '../storage/armories.ts';
@@ -191,6 +192,7 @@ export class Room {
         return;
       }
       case 'use': sim.use(b); return;
+      case 'deal': if (WARES.includes(m.ware)) sim.deal(b, m.ware); return;
       case 'buy': if (typeof m.item === 'string') sim.buy(b, m.item); return;
       case 'order': if (typeof m.item === 'string') sim.order(b, m.item); return;
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;

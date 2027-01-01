@@ -1,7 +1,7 @@
 import {
   ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, girthOf, isAiming, loadedOf, shoots,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MegaRow, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, girthOf, isAiming, loadedOf, shoots,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MarketRow, type MegaRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
@@ -42,6 +42,10 @@ export class Match {
   rank = 0;
   /** Where The Monolith is, or is going to be. */
   mega: MegaRow | null = null;
+  /** Where the black market is or will be. */
+  market: MarketRow | null = null;
+  /** What is left to buy there. */
+  get wares(): Ware[] { const m = this.market; return m && m[1] ? WARES.filter((_, i) => m[3] & (1 << i)) : []; }
   /** The friends it plays with, wherever they are. */
   friends: FriendRow[] = [];
   day = 0.05;
@@ -84,7 +88,7 @@ export class Match {
     // One that was already there does not grow again in front of us.
     this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
-    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; }
+    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; this.market = m.market ?? null; this.scene.market = this.market?.[1] ? this.market[0] : null; }
     this.day = m.day; this.friends = m.friends ?? []; this.mates = new Set(this.friends.map(([id]) => id));
     this.me = m.me;
     if (!m.me) this.prediction = null;

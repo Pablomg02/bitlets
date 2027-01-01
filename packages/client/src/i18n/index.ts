@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -40,7 +40,8 @@ export const dayOf = (time: number) => new Intl.DateTimeFormat(current, { day: '
 export const days = (n: number) => { const years = n % 365 === 0; return new Intl.NumberFormat(current, { style: 'unit', unit: years ? 'year' : 'day', unitDisplay: 'long' }).format(years ? n / 365 : n); };
 
 const percent = (k: number) => Math.round(k * 100);
-export function itemName(id: ItemId): string {
+export function itemName(id: ItemId | Ware): string {
+  if (id in ABILITIES) return t().ability[id as AbilityId];
   if (id in PATCHES) return t().patch[id as PatchId];
   if (id in ARMOR) return t().armor[id as ArmorId];
   if (id === 'charge') return t().charge;
@@ -54,7 +55,8 @@ export const patchDoes = (id: PatchId) => fill(t().patchDoes[id], patchWords(id)
 /** Descriptions take their numbers from the balance data, so they never go stale. */
 /** The numbers that the texts about a weapon may need. */
 function weaponFacts(id: WeaponId) { const { pellets = 1, magazine = 0, burst, chill }: Weapon = WEAPONS[id]; return { hits: hitsOf(id), pellets, magazine, burst: burst?.shots ?? 1, chills: chill?.hits ?? 0, rate: Math.round(rateOf(id)) }; }
-export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
+export function itemInfo(id: ItemId | Ware, bullets: AmmoId | null = null): string {
+  if (id in ABILITIES) return t().abilityInfo[id as AbilityId];
   if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
   if (id in PATCHES) return fill(t().patchInfo[id as PatchId], patchWords(id as PatchId));
   if (id in ARMOR) return fill(t().armorInfo, { points: ARMOR[id as ArmorId].points });

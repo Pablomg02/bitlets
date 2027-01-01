@@ -2,7 +2,7 @@ import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
 import './touch/touch.css';
-import { AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage } from '@bitlets/shared';
+import { AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage, type Ware } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { fill, list, setLanguage, t } from './i18n/index.ts';
@@ -31,7 +31,7 @@ const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
 
 /** What each notice sounds like. The rest are silent. */
-const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { friend_in: 'take', took_weapon: 'take', lent_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied', mega_coming: 'call', mega_share: 'take' };
+const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { friend_in: 'take', took_weapon: 'take', lent_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', market_sold: 'denied', market_won: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied', mega_coming: 'call', mega_share: 'take' };
 
 /** What the picture has to itself after being deleted, so that one sees what happened before reading it. */
 const LAST_LOOK_MS = 700;
@@ -70,7 +70,7 @@ function start() {
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
-  const buy = (item: ItemId) => { if (hud.shop !== 'portable') connection?.send({ t: 'buy', item }); else { connection?.send({ t: 'order', item }); hud.close(); } };
+  const buy = (item: ItemId | Ware) => { if (hud.shop === 'market') connection?.send({ t: 'deal', ware: item as Ware }); else if (hud.shop !== 'portable') connection?.send({ t: 'buy', item: item as ItemId }); else { connection?.send({ t: 'order', item: item as ItemId }); hud.close(); } };
   /** Where the mouse or the finger points, on the ground. */
   const pointed = () => { if (!view || !input.mouse.seen) return {}; const [x, y] = view.ground(input.mouse.x, input.mouse.y); return { x: Math.round(x), y: Math.round(y) }; };
   const usePatch = (i: number, at: { x?: number; y?: number } = pointed()) => { hud.throwing = null; connection?.send({ t: 'patch', i, ...(match?.me?.patches[i] === 'frost' ? at : {}) }); };

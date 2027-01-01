@@ -201,6 +201,15 @@ export const machineModel = (k: MachineId) => model(`machine:${k}`, (m) => {
   if (patches) m.box(0, 103, 0, 14, 22, 14, '#ff7f8a').box(0, 125, 0, 8, 9, 8, '#fff1d8').box(0, 134, 0, 10, 4, 10, '#7a6aa8');
   else m.box(0, 106, 0, 50, 10, 8, '#5a5480').box(17, 100, 0, 9, 12, 8, '#5a5480').box(-26, 108, 0, 12, 5, 6, '#7df3ff');
 });
+/** The black market: dark and wide, with an awning. Closed, a shutter covers it. */
+export const stallModel = (open: boolean) => model(`stall:${open}`, (m) => {
+  m.box(0, 0, 0, 68, 8, 44, '#2d2850').box(0, 8, -4, 62, 84, 30, '#4a4275').box(-31, 8, 14, 6, 92, 8, '#2d2850').box(31, 8, 14, 6, 92, 8, '#2d2850').box(0, 92, 0, 72, 7, 46, '#2d2850');
+  for (let i = 0; i < 5; i++) m.box(-28 + i * 14, 84, 24, 14, 6, 18, i % 2 ? '#ffcf5a' : '#8b6fe0', { rx: 0.35 });
+  if (open) m.box(0, 30, 16, 60, 7, 16, '#8b6fe0'); else for (let j = 0; j < 6; j++) m.box(0, 12 + j * 12, 13, 56, 10, 4, j % 2 ? '#6b6596' : '#7d77a8');
+});
+export const stallFront = () => model('stall:front', (m) => {
+  m.box(0, 40, 12, 54, 42, 2, '#d9c6ff').box(-17, 42, 15, 10, 16, 6, '#7df3ff').box(0, 42, 15, 12, 12, 6, '#ffcf5a').box(17, 42, 15, 10, 20, 6, '#ff7f8a').add('octahedron', '#b99bff', { y: 112, s: 9, sy: 1.4, jitter: 0 });
+}, true, 1);
 /** The lit front of a machine: always bright, also at night. */
 export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
   const patches = k === 'patches';

@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 22;
+export const BALANCE_VERSION = 23;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -199,6 +199,18 @@ export type MachineId = 'hardware' | 'patches';
 export const PORTABLE = ['patch', 'ammo', 'light', 'charge'] as const satisfies readonly ItemId[];
 /** `cost` is how much of the worth of a thing each place asks for it, `reach` how close a machine has to be and `seconds` what an order from anywhere takes. */
 export const SHOP = { cost: { machine: 0.75, portable: 1.125 }, reach: 122, seconds: 4 } as const;
+/**
+ * The black market: one stall in the middle of the island, among several, that opens now and then with one of each thing that machines do not have. Only tokens won on the island in that life
+ * pay there, so nobody lands with the money. `first`, `open` and `closed` are seconds, and the next place is known as soon as the last one closes.
+ */
+export const MARKET = {
+  stalls: 5, first: 90, open: 240, closed: 60, reach: 122,
+  /** One thing of each of these every time. */
+  shelves: [['freezer', 'laser'], ['meteors', 'helper'], ['heavy']],
+  price: { freezer: 600, laser: 600, meteors: 500, helper: 500, heavy: 400 },
+} as const satisfies { stalls: number; first: number; open: number; closed: number; reach: number; shelves: readonly (readonly (WeaponId | ArmorId | AbilityId)[])[]; price: Partial<Record<WeaponId | ArmorId | AbilityId, number>> };
+export type Ware = keyof typeof MARKET.price;
+export const WARES = Object.keys(MARKET.price) as Ware[];
 /** Whether a machine has it. The rest is only found on the island or won. */
 export const isSold = (item: ItemId) => SHELF_IDS.some((id) => (SHELVES[id] as readonly ItemId[]).includes(item));
 
