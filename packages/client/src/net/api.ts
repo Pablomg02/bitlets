@@ -88,6 +88,8 @@ export const api = {
   /** They want to live in one: from then on their neighbours see them. */
   moveIn: (as: string) => call<Told>('POST', '/api/me/city/enter', { as }),
   showInCity: (shown: boolean, as: string) => call<{ shown: boolean }>('POST', '/api/me/city', { shown, as }),
+  /** The plot of a neighbour draws something it should not. */
+  reportPlot: (seat: number, name: string, as: string) => call<object>('POST', '/api/me/city/report', { seat, name, as }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

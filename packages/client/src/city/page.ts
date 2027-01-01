@@ -5,7 +5,7 @@ import { fill, list, number, t } from '../i18n/index.ts';
 import type { Moment } from '../plot/clock.ts';
 import { floorsOf } from '../plot/layout.ts';
 import { h, plate } from '../ui/dom.ts';
-import { chipIcon, cityIcon, eyeIcon, houseIcon, keyIcon, skyIcon } from '../ui/icons.ts';
+import { chipIcon, cityIcon, eyeIcon, flagIcon, houseIcon, keyIcon, skyIcon } from '../ui/icons.ts';
 import { CLOSEST } from './camera.ts';
 import './city.css';
 import { GAP, SITES, beside, nearest } from './layout.ts';
@@ -17,6 +17,8 @@ export interface CityActions {
   /** To one's plot. */ home(): void; leave(): void; signUp(): void; moment(): Moment; /** On to the next light. */ turnSky(): void;
   /** They want to live here: from then on their neighbours see them. If it goes well, another page takes the place of this one. */ settle(): Promise<Trouble | null>;
   /** Whether the others see one's plot. Null while it is not known. */ shown(): boolean | null; show(on: boolean): Promise<Trouble | null>; /** Asks the server how it is. */ look(): Promise<Trouble | null>;
+  /** Whether whoever runs the server has taken their plot out of sight. */ barred(): boolean;
+  /** Says that the plot of a neighbour draws something it should not. Returns what has gone wrong. */ report(seat: number, name: string): Promise<Trouble | null>;
   /** Whether a guest would lose something and has not been told. */ loses(): boolean;
 }
 /** Who is looking: somebody who lives here, somebody with an account who only looks around, or somebody without one. */
@@ -30,7 +32,7 @@ const IDLE = 150;
 const LOOK = 1.2, WAIT = 6;
 /** How close a second press on a house goes. */
 const CLOSER = 1.6;
-type Asking = 'move' | 'privacy' | 'trial' | 'welcome' | 'leaving' | null;
+type Asking = 'move' | 'privacy' | 'report' | 'trial' | 'welcome' | 'leaving' | null;
 interface Sign { root: HTMLButtonElement; w: number; h: number; x: number; y: number; at: string; on: boolean }
 interface Pressed { x: number; y: number; moved: '' | 'along' | 'up'; speed: number; last: number; row: number }
 
@@ -54,7 +56,7 @@ export class CityPage {
   private size(home: Home) { const n = floorsOf(home.plot.house); return n === 1 ? t().city.floorOne : fill(t().city.floors, { n }); }
   private described(home: Home) { const x = t().city; return `${this.nameOf(home)}${home.bot ? `, ${x.bot}` : ''}. ${fill(x.capacity, { n: number(home.compute) })}. ${this.size(home)}`; }
   /** Once it is on the page. */
-  begin() { this.world.onChange = (seat) => this.changed(seat); this.watch.observe(this.root); this.measure(); this.sizes(); void document.fonts.ready.then(() => this.sizes()); this.world.visit(this.seat); if (this.o.arrived) { this.world.welcome(this.seat); this.o.audio.ui('upload'); this.spoken.textContent = fill(t().city.welcome, { city: this.o.name }); } this.surface.focus({ preventScroll: true }); }
+  begin() { this.world.onChange = (seat) => this.changed(seat); this.watch.observe(this.root); this.measure(); this.sizes(); void document.fonts.ready.then(() => this.sizes()); this.world.visit(this.seat); if (this.o.arrived) { this.world.welcome(this.seat); this.o.audio.ui('upload'); this.spoken.textContent = fill(t().city.welcome, { city: this.o.name }); } this.surface.focus({ preventScroll: true }); if (this.o.act.barred()) this.ask('privacy'); }
   end() { this.watch.disconnect(); if (this.wheel) clearTimeout(this.wheel.timer); removeEventListener('keydown', this.keys); this.root.remove(); }
 
   /** Something has changed while they are here: another neighbour, or another plot. */
@@ -74,7 +76,7 @@ export class CityPage {
   private stay() { this.rising = false; if (this.wheel) { clearTimeout(this.wheel.timer); this.wheel = null; } }
   private step(dx: number) { const n = this.signs.length; this.visit((this.seat + dx + n) % n); }
   /** The closest house to where one has walked. */
-  private follow() { const { x, row, k } = this.world.goal, street = k >= 0.5, { seat } = nearest(Math.round(row), x), changed = street !== this.street || (street && seat !== this.seat); if (!changed) return; if (street) this.seat = seat; this.enter(street); if (this.asking === 'welcome') this.asking = null; this.render(); }
+  private follow() { const { x, row, k } = this.world.goal, street = k >= 0.5, { seat } = nearest(Math.round(row), x), changed = street !== this.street || (street && seat !== this.seat); if (!changed) return; if (street) this.seat = seat; this.enter(street); if (this.asking === 'welcome' || (this.asking === 'report' && !this.sending)) this.asking = null; this.render(); }
   /** Nothing stays halfway: it goes on to the street or to the hill, and to the front of a house. */
   private settle(way = 0) { const { k, x, row } = this.world.goal, to = k <= 0 ? Math.round(k) : k < 1 ? (way > 0 ? 1 : way < 0 ? 0 : Math.round(k)) : k, line = Math.round(row); this.world.go(to >= 1 ? { k: to, x: nearest(line, x).x, row: line } : { k: to }); this.follow(); if (this.street) this.spoken.textContent = this.described(this.home); }
   /** Comes closer to what is under a dot of the window, or goes away from it. */
@@ -97,14 +99,14 @@ export class CityPage {
   private sizes() { for (const s of this.signs) { s.w = s.root.offsetWidth; s.h = s.root.offsetHeight; } }
   private render() {
     const x = t().city, focus = (document.activeElement as HTMLElement | null)?.dataset.go; this.head.replaceChildren(h('h2', null, this.o.name), ...(this.street || this.asking ? [] : [h('p', null, x.hint)])); this.renderSide();
-    this.foot.replaceChildren(this.asking === 'privacy' ? this.privacy() : this.asking === 'move' ? this.move() : this.asking === 'trial' ? this.trial() : this.asking === 'welcome' ? this.welcome() : this.asking === 'leaving' ? this.leaving() : this.street ? this.card() : this.dock()); this.signs.forEach((s, i) => { if (i === this.seat) s.root.setAttribute('aria-current', 'true'); else s.root.removeAttribute('aria-current'); });
+    this.foot.replaceChildren(this.asking === 'privacy' ? this.privacy() : this.asking === 'move' ? this.move() : this.asking === 'trial' ? this.trial() : this.asking === 'welcome' ? this.welcome() : this.asking === 'report' ? this.report() : this.asking === 'leaving' ? this.leaving() : this.street ? this.card() : this.dock()); this.signs.forEach((s, i) => { if (i === this.seat) s.root.setAttribute('aria-current', 'true'); else s.root.removeAttribute('aria-current'); });
     if (focus) this.root.querySelector<HTMLElement>(`[data-go="${focus}"]`)?.focus({ preventScroll: true }); this.measure();
   }
   /** Opens or closes what one can read and choose. */
   private ask(what: Asking) { this.stay(); this.asking = what; if (!this.sending) this.failed = ''; if (what === 'privacy' && !this.sending) { void this.send(() => this.o.act.look(), () => {}, false); return; } this.render(); (what ? this.foot.querySelector<HTMLElement>('button') : this.surface)?.focus({ preventScroll: true }); }
   private renderSide() {
     const x = t().city, { who } = this.o, now = this.o.act.moment(), sky = fill(t().plot.sky, { now: t().plot.moments[now] }), button = (go: string, label: string, icon: SVGElement, act: () => void, on?: boolean) => h('button', { type: 'button', class: go, 'data-go': go, 'aria-label': label, title: label, ...(on === undefined ? {} : { 'aria-pressed': on }), onclick: act }, icon);
-    this.side.replaceChildren(...[/* A card takes the place of the button to the plot, which is always one press away. */ this.asking ? button('home', x.home, houseIcon(), () => this.o.act.home()) : null, this.street ? button('whole', x.whole, cityIcon(), () => this.rise()) : null, button('sky', sky, skyIcon(now), () => { this.o.act.turnSky(); this.render(); }), who === 'neighbour' ? button('seen', x.seen, eyeIcon(this.o.act.shown() !== false), () => this.ask(this.asking === 'privacy' ? null : 'privacy'), this.asking === 'privacy') : who === 'visitor' && this.asking !== 'move' ? button('stay', x.live, keyIcon(), () => this.ask('move')) : null].filter((e) => e !== null));
+    this.side.replaceChildren(...[/* A card takes the place of the button to the plot, which is always one press away. */ this.asking ? button('home', x.home, houseIcon(), () => this.o.act.home()) : null, this.street ? button('whole', x.whole, cityIcon(), () => this.rise()) : null, button('sky', sky, skyIcon(now), () => { this.o.act.turnSky(); this.render(); }), who === 'neighbour' ? button('seen', x.seen, eyeIcon(this.o.act.shown() !== false), () => this.ask(this.asking === 'privacy' ? null : 'privacy'), this.asking === 'privacy') : who === 'visitor' && this.asking !== 'move' ? button('stay', x.live, keyIcon(), () => this.ask('move')) : null, who === 'neighbour' && this.street && !this.home.bot && !this.home.own ? button('report', fill(x.report, { name: this.home.name }), flagIcon(), () => this.ask(this.asking === 'report' ? null : 'report'), this.asking === 'report') : null].filter((e) => e !== null));
   }
   private toPlot() { return h('button', { type: 'button', class: 'main home', 'data-go': 'home', onclick: () => this.o.act.home() }, t().city.home); }
   /** Who lives in the house in front. */
@@ -122,10 +124,17 @@ export class CityPage {
   private leaving() { const x = t().plot; return this.said(x.leaveTitle, x.leaveText, this.way(t().signUp, 'sign', () => this.o.act.signUp(), true), this.way(x.leaveAnyway, 'leave', () => this.o.act.leave())); }
   /** Who sees them. It never says what is not known. */
   private privacy() {
-    const x = t().city, shown = this.o.act.shown(), close = this.way(t().close, 'close', () => this.ask(null), false, true); if (this.sending) return this.said(x.seen, x.asking, close); if (shown === null) return this.said(x.unknownTitle, x.unknownText, this.way(x.again, 'again', () => this.ask('privacy'), true), close);
+    const x = t().city, shown = this.o.act.shown(), close = this.way(t().close, 'close', () => this.ask(null), false, true); if (this.sending) return this.said(x.seen, x.asking, close); if (this.o.act.barred()) return this.said(x.barredTitle, x.barredText, this.way(t().close, 'close', () => this.ask(null), true, true)); if (shown === null) return this.said(x.unknownTitle, x.unknownText, this.way(x.again, 'again', () => this.ask('privacy'), true), close);
     return this.said(shown ? x.seenTitle : x.hiddenTitle, shown ? x.seenText : x.hiddenText, this.way(shown ? x.hide : x.show, 'show', () => void this.send(() => this.o.act.show(!shown), () => { this.spoken.textContent = shown ? x.hiddenTitle : x.seenTitle; }, true), !shown), close);
   }
-  private why(e: Trouble) { const x = t().city; return e === 'slow_down' ? x.slow : e === 'unknown' ? (this.asking === 'privacy' ? '' : x.moveUnknown) : t().error[e] ?? t().error.offline; }
+  /** The plots that they have reported since they came. */
+  private sent = new Set<string>();
+  /** What reporting a plot does. Nobody is hidden by it, and it says so. */
+  private report() {
+    const x = t().city, { home } = this, who = `${home.seat} ${home.name}`, close = this.way(t().close, 'close', () => this.ask(null), this.sent.has(who), true); if (this.sent.has(who)) return this.said(x.reportedTitle, x.reportedText, close);
+    return this.said(fill(x.reportTitle, { name: home.name }), fill(x.reportText, { name: home.name }), this.way(x.reportSend, 'send', () => void this.send(() => this.o.act.report(home.seat, home.name), () => { this.sent.add(who); this.spoken.textContent = x.reportedTitle; }, true), true), close);
+  }
+  private why(e: Trouble) { const x = t().city; return e === 'slow_down' ? x.slow : e === 'sent_many' ? x.reportedMany : e === 'unknown' ? (this.asking === 'privacy' ? '' : x.moveUnknown) : t().error[e] ?? t().error.offline; }
   /** Asks the server for something, and says what has gone wrong if anything has, also if the card has been closed meanwhile. */
   private async send(ask: () => Promise<Trouble | null>, done: () => void, loud: boolean) {
     const about = this.asking; this.stay(); this.sending = true; this.failed = ''; this.render(); const error = await ask(); this.sending = false; if (!this.root.isConnected) return;

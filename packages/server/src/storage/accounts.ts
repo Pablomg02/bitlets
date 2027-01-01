@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState } from '@bitlets/shared';
+import { act, type Plot, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
+import { Reports, type Reported } from './reports.ts';
 import { Cities } from './cities.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
@@ -11,7 +12,7 @@ import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwo
 import { MAX_PREVIOUS, PreviousRecovery } from './previous-recovery.ts';
 import { SecondStep, isBlank, type Paused } from './second-step.ts';
 import { Sessions, type Browser, type Entry, type Session, type SessionInfo } from './sessions.ts';
-import { Plots, paidFor, readAction, type Kept } from './plots.ts';
+import { Plots, mend, paidFor, readAction, type Kept } from './plots.ts';
 import { Suggestions } from './suggestions.ts';
 import { Tickets } from './tickets.ts';
 import type { Vault } from './vault.ts';
@@ -92,7 +93,7 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities; private cityTurn: Promise<unknown> = Promise.resolve();
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities; private reports: Reports; private cityTurn: Promise<unknown> = Promise.resolve();
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
@@ -103,7 +104,7 @@ export class Accounts {
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.cities = new Cities(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.cities = new Cities(db, now); this.reports = new Reports(db, now);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -325,7 +326,7 @@ export class Accounts {
     const counts = [
       closed.length, this.second.forgetExpired(most), this.previous.forgetExpired(most),
       some('DELETE FROM reserved_names WHERE name IN (SELECT name FROM reserved_names WHERE until <= ? LIMIT ?)'),
-      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most),
+      some('DELETE FROM challenges WHERE (account, id) IN (SELECT account, id FROM challenges WHERE ends <= ? LIMIT ?)'), this.suggestions.forgetExpired(most), this.reports.forgetExpired(most),
     ];
     return { closed, more: counts.includes(most) };
   }
@@ -336,14 +337,14 @@ export class Accounts {
 
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Pick<Session, 'account'>) {
-    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, in_city, name_removed FROM accounts WHERE id = ?') as { look: string }[];
+    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, in_city, barred, name_removed FROM accounts WHERE id = ?') as { look: string }[];
     return {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, kept, browser, system FROM sessions WHERE account = ? ORDER BY created'),
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* The other one is somebody else, and that is theirs to tell. */ plot_reports: all("SELECT at, iif(reporter = ?1, 'you', 'somebody') AS reporter FROM plot_reports WHERE ?1 IN (account, reporter) ORDER BY at"), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -364,6 +365,12 @@ export class Accounts {
     const id = this.ownerOf(name); if (id === null) return null;
     return { ...(this.db.prepare('SELECT id, name, created, used, (SELECT count(*) FROM sessions WHERE account = accounts.id AND expires > ?) AS sessions FROM accounts WHERE id = ?').get(this.now(), id) as { id: number; name: string; created: number; used: number; sessions: number }) };
   }
+  reported(): Reported[] { return this.reports.list(); }
+  /** The plot as the others see it, for the host to look at it. */
+  plotToSee(id: number): Plot | null { const p = this.db.prepare('SELECT house, things, paint FROM plots WHERE account = ?').get(id) as { house: number; things: string; paint: string } | undefined; return p ? mend(p.house, JSON.parse(p.things), 1, JSON.parse(p.paint), this.now()).plot : null; }
+  /** Takes a plot out of sight until the host says otherwise, or lets it be seen again if its owner wants to. Either way, what people said about it is settled. */
+  bar(id: number, out: boolean) { this.db.prepare(`UPDATE accounts SET barred = ${out ? 'coalesce(barred, ?)' : 'NULL'} WHERE id = ?`).run(...(out ? [this.now()] : []), id); this.reports.settle(id); }
+
   /**
    * Gives an account another name, and leaves its owner free to choose a third one. Nobody can take the old one, not even them. It still lets them in, for as long as it takes
    * them to come back and read about it. To give back a name taken by mistake is as if nothing had happened, unless they have already read it.
@@ -476,12 +483,17 @@ export class Accounts {
     const place = enter ? transaction(this.db, () => (typeof this.plot({ session }) === 'string' ? null : this.cities.enter(id))) : this.cities.placeOf(id); if (place) await this.cities.prepare(place.city, id);
     // From here on nothing waits, so whoever has just hidden or left is not in it.
     if (!this.sessions.isOpen(session)) return null;
-    const { shown } = this.db.prepare('SELECT in_city AS shown FROM accounts WHERE id = ?').get(id) as { shown: number }, state: Omit<CityState, 'people'> = { city: place?.city ?? null, seat: place?.seat ?? null, shown: !!shown, now: this.now() };
+    const { shown, barred } = this.db.prepare('SELECT in_city AS shown, barred FROM accounts WHERE id = ?').get(id) as { shown: number; barred: number | null }, state: Omit<CityState, 'people'> = { city: place?.city ?? null, seat: place?.seat ?? null, shown: !!shown && barred === null, ...(barred === null ? {} : { barred: true as const }), now: this.now() };
     const people = (place ? this.cities.people(place.city, id) : []).map((p) => `{"seat":${p.seat},"name":${JSON.stringify(p.name)},"look":${JSON.stringify(cleanLook(JSON.parse(p.look), this.owned(p.account)))},"plot":${p.plot}}`);
     return `${JSON.stringify(state).slice(0, -1)},"people":[${people.join()}]}`;
   }
   /** Whether the others see its plot. It does not move: a bot is seen in its place. */
-  setInCity(id: number, show: boolean) { this.db.prepare('UPDATE accounts SET in_city = ? WHERE id = ?').run(Number(show), id); }
+  /** Returns whether the others see them from now on. What they want is kept also while the host has their plot out of sight. */
+  setInCity(id: number, show: boolean): boolean { const r = this.db.prepare('UPDATE accounts SET in_city = ? WHERE id = ? RETURNING barred').get(Number(show), id) as { barred: number | null } | undefined; return show && r?.barred === null; }
+  /** Somebody says that the plot of a neighbour draws something it should not. With the seat and the name that they see: another person may live there by now. */
+  report(id: number, seat: unknown, name: unknown): 'not_found' | 'sent_many' | null {
+    const place = this.cities.placeOf(id), who = place && this.cities.people(place.city, id).find((p) => p.seat === seat && p.name === name); return who ? this.reports.add(who.account, id) : 'not_found';
+  }
 
   private discoverBasics(id: number) { for (const w of BASE_WEAPONS) if (canStartWith(w)) this.discover(id, `${w}:stock`); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }
