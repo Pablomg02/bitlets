@@ -152,7 +152,9 @@ test('a dropped connection keeps the bit, and leaving loses what it carried', as
 });
 
 test('a silent connection gives its bit up only to whoever has the token, and what it had on the way does not count', async () => {
-  const input = (s: number, x: number): ClientMessage => ({ t: 'in', s, q: [[x, 0, 0, 0], [x, 0, 0, 0]] }), old = new Client(), w = await old.join(), { p, bit } = calm(w);
+  const input = (s: number, x: number): ClientMessage => ({ t: 'in', s, q: [[x, 0, 0, 0], [x, 0, 0, 0]] }), old = new Client(), w = await old.join(), { room, p, bit } = calm(w);
+  // Somebody from a test before this one may be close enough to be pushed apart.
+  room.sim.bits = [bit];
   const other = new Client(), o = await other.join({ resume: `${w.resume.slice(0, -1)}${w.resume.endsWith('A') ? 'B' : 'A'}` }); assert.notEqual(o.id, w.id); assert.equal(old.ws.readyState, WebSocket.OPEN); other.ws.close();
   const back = new Client(), b = await back.join({ resume: w.resume }); assert.equal(b.id, w.id); assert.notEqual(b.resume, w.resume); assert.equal((await old.wait('error')).code, 'elsewhere');
   const x = bit.x; for (let s = 2; s < 40; s += 2) old.ws.send(JSON.stringify(input(s, 100))); old.ws.send('{"t":"leave"}'); await old.closed; assert.deepEqual([bit.x, bit.gone, p.seq], [x, false, 0]);

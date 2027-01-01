@@ -6,7 +6,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Bit } from '@bitlets/shared';
+import { replay, type Bit } from '@bitlets/shared';
+import { DIARIES } from '../../shared/src/diaries.ts';
 import { readConfig } from '../../server/src/config.ts';
 import { startServer } from '../../server/src/server.ts';
 
@@ -14,13 +15,17 @@ const here = import.meta.dirname, out = join(here, '../public/guide');
 const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--headless=new', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const LOOK = { shape: 'pill', color: 0, eyes: 'dots', hat: 'astronaut' };
+const HOUSE = { diary: 6, tokens: 9000 };
 const COLLECTION = ['shotgun:stock', 'shotgun:mint', 'shotgun:glitch', 'rifle:stock', 'raygun:stock', 'raygun:firewall'];
+
+/** Somewhere it is noon now: the sky behind the menu follows the clock. */
+const off = 12 - new Date().getUTCHours(), NOON = `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}`;
 
 /** The window is wide enough for the bar to be in the middle. The pictures are drawn smaller. */
 async function shoot(language: 'en' | 'es') {
   const dir = mkdtempSync(join(tmpdir(), 'bitlets-guide-')), server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir }, join(here, '../../client/dist'))), base = `http://localhost:${server.port}`;
-  const page = await browser.newPage({ viewport: { width: 1440, height: 855 }, locale: language }), errors: string[] = [];
-  page.on('pageerror', (e: Error) => errors.push(e.message));
+  const page = await browser.newPage({ viewport: { width: 1440, height: 855 }, locale: language, timezoneId: NOON }), errors: string[] = [];
+  page.setDefaultTimeout(8000); page.on('pageerror', (e: Error) => errors.push(e.message));
   const save = async (name: string) => { const png = await page.screenshot(); const webp: string = await page.evaluate(async (src: string) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 1280; c.height = 760; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/webp', 0.86); }, `data:image/png;base64,${png.toString('base64')}`); writeFileSync(join(out, `${name}-${language}.webp`), Buffer.from(webp.split(',')[1]!, 'base64')); console.log(`${name}-${language}.webp`); };
   await page.addInitScript((s: string) => localStorage.setItem('bitlets', s), JSON.stringify({ name: 'Nova', look: LOOK, weapon: 'pistol', abilities: ['dash', 'shield'], entry: 0, camera: 'low', names: true, shake: false, language }));
   // A throwaway account in the temporary database, with a password nobody keeps.
@@ -28,7 +33,12 @@ async function shoot(language: 'en' | 'es') {
   if (!account.ok()) throw new Error(await account.text());
   const db = (server.accounts as any).db, { id } = db.prepare('SELECT id FROM accounts WHERE name = ?').get('Nova');
   db.prepare('UPDATE accounts SET tokens = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
-  await page.goto(base); await page.waitForTimeout(1500); await save('menu');
+  // A house that has already grown a little, built by the rules.
+  const plot = replay(DIARIES[HOUSE.diary]!, HOUSE.tokens); db.prepare('INSERT INTO plots (account, house, things, next, waiting, at, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, 0, ?, ?)').run(id, plot.house, JSON.stringify(plot.things), plot.next, Date.now(), Date.now(), JSON.stringify(plot.paint));
+  await page.goto(base); await page.waitForTimeout(3000); await save('menu');
+  await page.locator('.menu .lands button').nth(1).click(); await page.locator('.city button[data-go=live]').click(); await page.waitForTimeout(3000);
+  await page.locator('.city .main').click(); await page.locator('.city button[data-go=whole]').click(); await page.waitForTimeout(2500); await save('city');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(2500); if (!await page.locator('.menu .play').isVisible()) { await page.goto(base); await page.waitForTimeout(2500); }
   await page.locator('.menu nav button').nth(2).click(); await page.locator('.tabs button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
   await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(1200);
   const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
