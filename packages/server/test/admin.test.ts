@@ -30,7 +30,7 @@ const call = async (method: string, path: string, body?: object, cookie = '') =>
   const r = await fetch(`http://localhost:${server.port}${path}`, { method, headers: { cookie, 'x-forwarded-for': `10.2.0.${people % 250}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? cookie };
 };
-const signUp = async (name = `person_${++people}`) => { const r = await call('POST', '/api/signup', { name, password: PASSWORD }); assert.equal(r.status, 200, JSON.stringify(r.body)); return { name, cookie: r.cookie, recovery: r.body.recovery as string, id: server.accounts.session(r.cookie.split('=')[1]!)!.account }; };
+const signUp = async (name = `person_${++people}`) => { const r = await call('POST', '/api/signup', { name, password: PASSWORD }); assert.equal(r.status, 200, JSON.stringify(r.body)); return { name, cookie: r.cookie, id: server.accounts.session(r.cookie.split('=')[1]!)!.account }; };
 const signIn = (name: string, password = PASSWORD) => call('POST', '/api/login', { name, password });
 const me = async (cookie: string) => (await call('GET', '/api/me', undefined, cookie)).body;
 const rename = (cookie: string, name: string) => call('PUT', '/api/me/name', { name, password: PASSWORD }, cookie);
@@ -93,7 +93,7 @@ test('keeping the new name is an answer too', async () => {
 
 test('recovering the account does not bring back a name that the host took away', async () => {
   // A recovery code from before undoes a change of name, but only one made with the password.
-  const a = await signUp('Ofensa'), old = a.recovery; assert.equal((await call('POST', '/api/me/recovery', { password: PASSWORD }, a.cookie)).status, 200); await works('rename', ['Ofensa', 'Chorlito']);
+  const a = await signUp('Ofensa'), old = (await call('POST', '/api/me/recovery', { password: PASSWORD }, a.cookie)).body.recovery as string; assert.equal((await call('POST', '/api/me/recovery', { password: PASSWORD }, a.cookie)).status, 200); await works('rename', ['Ofensa', 'Chorlito']);
   const r = await call('POST', '/api/recover', { name: 'Ofensa', code: old, password: 'mine once again' }); assert.equal(r.status, 200); assert.equal(r.body.profile.name, 'Chorlito'); assert.ok(r.body.profile.nameRemoved);
 });
 

@@ -25,8 +25,8 @@ If you follow [Run your own server](self-hosting.md) or [A server behind a Cloud
 |---|---|
 | Passwords | At least 10 characters, neither common nor the name. Only a scrypt hash is kept |
 | Second step | Optional: codes from an app, each good once, and ten backup codes. The secrets are encrypted with a key that is not in the database |
-| Recovery | A code of 99 random bits, shown once. It does not skip the second step |
-| A stolen password | It is not enough to keep the account: the recovery code from before still works for a week after somebody replaces it |
+| Recovery | A code of 99 random bits, for whoever asks for it, shown once. It does not skip the second step |
+| A stolen password | It is not enough to keep an account that had a recovery code: the one from before still works for a week after somebody replaces it |
 | Sessions | A random cookie that scripts cannot read. It ends a day after its last use, or 60 days after signing in if they asked to stay. The database only has its hash. At most 50 for each account: then the least used is closed |
 | Changes | A new password or a change in the second step closes every session. Anything that could take the account away asks for the password, and for a code if there is a second step |
 | Names | Nobody can take one that looks like another: `EIvio`, with a capital i, is `Elvio`. Guests cannot use them either |

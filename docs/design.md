@@ -81,7 +81,7 @@ which and when.
 - **Guests open the same** with what they upload in that browser, and an account created there starts with it, also with what was lost for waiting too long. That only opens the menu: no tokens come with it.
 - **A session that ends closes nothing:** the browser remembers how far the account had got. Somebody else who creates an account there has their own first day. What needs an account says so, as always.
 - **Whoever had an account before has the menu as it was,** with everything in sight, and starting over closes nothing. The demo has everything too, because it is there to show what there is.
-- **Two-step verification** is offered the first time that somebody opens **Account** after creating theirs in that browser, however long that takes. The recovery code is still shown at once, because losing it is serious.
+- **Creating an account** ends with one short notice: under **Account** there is a recovery code to get, and two-step verification to turn on. Nobody has to write anything down before playing, and it is not said again, but **Account** shows who has no code what that means.
 
 ## Tokens
 

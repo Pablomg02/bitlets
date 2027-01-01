@@ -8,12 +8,6 @@ import { copyButton } from './keep.ts';
 /** What the authenticator app needs, until the player proves it has it. */
 export interface Pending { secret: string; uri: string }
 
-/** Recommended once, the next time that whoever has just created an account opens this. Saying no is as easy as saying yes. */
-export function offer(a: AccountForms): HTMLElement[] {
-  const x = t().account;
-  return [title(x.twoStep), h('p', null, x.offerText), h('div', { class: 'pair' }, h('button', { type: 'button', onclick: () => a.go('twoStart') }, x.turnOn), h('button', { type: 'button', onclick: () => a.go('home') }, x.notNow))];
-}
-
 export function twoStep(a: AccountForms): HTMLElement[] {
   const x = t().account;
   return [

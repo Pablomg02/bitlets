@@ -66,6 +66,8 @@ export interface Profile {
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
   notice: Notice | null;
+  /** Whether it has asked for a recovery code. */
+  recovery: boolean;
   /** Until when some recovery code from before still works, or null. */
   previousRecoveryUntil: number | null;
   /** When the name may change again, or null if it can change now. */
@@ -128,24 +130,24 @@ export class Accounts {
    * whatever was read before a wait is looked at again after it, in the same transaction that writes.
    */
   /** `claim` is for what someone uploaded as a guest, in one match or in several, and `claimed` says whether all of it was still there. `uploads` is how many times they uploaded, as their browser says: it opens the menu and nothing else, so it is believed. */
-  async signUp(name: unknown, password: unknown, look: unknown, browser: Browser, claim?: unknown, uploads?: unknown): Promise<(Entry & { recovery: string; claimed: boolean }) | Refusal> {
+  async signUp(name: unknown, password: unknown, look: unknown, browser: Browser, claim?: unknown, uploads?: unknown): Promise<(Entry & { claimed: boolean }) | Refusal> {
     if (!isNewName(name)) return 'bad_name';
     const problem = passwordProblem(password, name); if (problem) return problem;
     if (this.exists(name)) return 'name_taken';
-    const recovery = newRecoveryCode(), [hash, code] = await this.passwords.hashBoth(password as string, recovery, browser.used);
+    const hash = await this.passwords.hash(password as string, browser.used);
     return transaction(this.db, () => {
       if (this.exists(name)) return 'name_taken';
-      const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, name_key, password, recovery, created, look, used) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, nameKey(name), hash, code, now, JSON.stringify(cleanLook(look)), now);
+      const now = this.now(), { lastInsertRowid } = this.db.prepare("INSERT INTO accounts (name, name_key, password, recovery, created, look, used) VALUES (?, ?, ?, '', ?, ?, ?)").run(name, nameKey(name), hash, now, JSON.stringify(cleanLook(look)), now);
       const id = Number(lastInsertRowid), asked = [...new Set<unknown>(Array.isArray(claim) ? claim : [claim])].slice(0, MOST_CLAIMS), hauls = asked.map((c) => this.claims.take(c)).filter((c) => c !== null); this.discoverBasics(id);
       // The hauls count by themselves, so only the rest is added. Before them, because one may be what opens the league.
       this.open(id, opening(Number.isSafeInteger(uploads) ? (uploads as number) - hauls.length : 0)); for (const haul of hauls) this.write(id, { ...haul, ending: 'uploaded' }); if (hauls.length) this.award(id);
-      return { ...this.sessions.open(id, browser), recovery, claimed: hauls.length === asked.length };
+      return { ...this.sessions.open(id, browser), claimed: hauls.length === asked.length };
     });
   }
 
   /** A name that the host took away is good here too: its owner does not know the new one yet. */
   private credentials(name: string) {
-    return this.db.prepare('SELECT id, password, recovery, password_changes AS changes FROM accounts WHERE id = coalesce((SELECT id FROM accounts WHERE name = ?1), (SELECT account FROM reserved_names WHERE name = ?1 AND by_host = 1 AND until > ?2))').get(name, this.now()) as { id: number; password: string; recovery: string; changes: number } | undefined;
+    return this.db.prepare(`SELECT id, password, nullif(recovery, '') AS recovery, password_changes AS changes FROM accounts WHERE id = coalesce((SELECT id FROM accounts WHERE name = ?1), (SELECT account FROM reserved_names WHERE name = ?1 AND by_host = 1 AND until > ?2))`).get(name, this.now()) as { id: number; password: string; recovery: string | null; changes: number } | undefined;
   }
   private changesOf(id: number) { return (this.db.prepare('SELECT password_changes AS n FROM accounts WHERE id = ?').get(id) as { n: number } | undefined)?.n ?? null; }
 
@@ -207,7 +209,8 @@ export class Accounts {
     const old = this.db.prepare('DELETE FROM reserved_names WHERE name = ? AND account = ? AND until > ? AND by_host = 0 RETURNING name').get(name, id, this.now()) as { name: string } | undefined;
     if (old) { this.db.prepare('UPDATE accounts SET name = ?, name_key = ? WHERE id = ?').run(old.name, nameKey(old.name), id); this.nameSeen({ account: id }); }
   }
-  private recoveryOf(id: number) { return (this.db.prepare('SELECT recovery FROM accounts WHERE id = ?').get(id) as { recovery: string } | undefined)?.recovery ?? null; }
+  /** The hash of its recovery code, or null if it has never asked for one. The column has an empty text then. */
+  private recoveryOf(id: number) { return (this.db.prepare("SELECT nullif(recovery, '') AS recovery FROM accounts WHERE id = ?").get(id) as { recovery: string | null } | undefined)?.recovery ?? null; }
   /** The account with that name, or the one that had it until recently. */
   private ownerOf(name: string) {
     return (this.db.prepare('SELECT id FROM accounts WHERE name = ? UNION ALL SELECT account FROM reserved_names WHERE name = ? AND until > ? LIMIT 1').get(name, name, this.now()) as { id: number } | undefined)?.id ?? null;
@@ -283,11 +286,11 @@ export class Accounts {
     const problem = passwordProblem(next, this.nameOf(who.session.account) ?? ''); if (problem) return problem;
     return this.proven(who, proof, (hash) => this.setPassword(who.session.account, hash, who), { hash: next as string });
   }
-  /** `previousUntil` is until when the code that has just been replaced still works, or null. */
+  /** The first code or another one. `previousUntil` is until when the code that has just been replaced still works, or null. */
   async newRecovery(who: Signed, proof: Proof): Promise<{ recovery: string; previousUntil: number | null } | Refusal> {
     const recovery = newRecoveryCode(), id = who.session.account;
     return this.proven(who, proof, (hash) => {
-      const replaced = this.recoveryOf(id)!; this.setAside(id); this.setRecovery(id, hash); return { recovery, previousUntil: this.previous.untilOf(id, replaced) };
+      const replaced = this.recoveryOf(id); this.setAside(id); this.setRecovery(id, hash); return { recovery, previousUntil: replaced === null ? null : this.previous.untilOf(id, replaced) };
     }, { hash: recovery });
   }
   /**
@@ -701,7 +704,7 @@ export class Accounts {
       collection: [...collection],
       totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
       challenges: this.pending(id, collection),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, progressReset: a.reset, inRanking: !!a.shown, league,
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), recovery: this.recoveryOf(id) !== null, previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, progressReset: a.reset, inRanking: !!a.shown, league,
     };
   }
 

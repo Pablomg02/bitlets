@@ -56,7 +56,7 @@ export function signUp(a: AccountForms): HTMLElement[] {
     title: claims.length ? claimTitle(claims) : x.signUp, text: y.why, ...(isAlpha() ? { before: [h('p', { class: 'alpha' }, y.alpha)] } : {}), fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
     note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
       h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claims.map((c) => c.token), a.settings.uploads), (r) => a.entered(r, 'offer', '', claims.length && !r.claimed ? claimLate(claims) : '')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claims.map((c) => c.token), a.settings.uploads), (r) => a.entered(r, 'created', claims.length && !r.claimed ? claimLate(claims) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }
@@ -66,7 +66,7 @@ const recoveryField = (a: AccountForms) => field(a, 'recovery', t().account.reco
 export function recover(a: AccountForms): HTMLElement[] {
   const x = t(), y = x.account, v = a.typed;
   return form(a, {
-    title: y.recoverTitle, fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : []), stayBox(a)], button: y.changePassword,
+    title: y.recoverTitle, text: fill(y.recoverText, { account: x.tabAccount }), fields: [nameField(a), recoveryField(a), newPasswordField(a, y.newPassword), ...(a.needsCode ? [codeField(a)] : []), stayBox(a)], button: y.changePassword,
     submit: () => void a.run(() => api.recover(v.name, v.recovery, v.next, a.stay, codeOf(a)), (r) => {
       // The name may be another by now, unless an earlier code has brought the old one back. That also turns two-step verification off.
       const { name, twoFactor } = r.profile, renamed = name.toLowerCase() !== v.name.trim().toLowerCase();

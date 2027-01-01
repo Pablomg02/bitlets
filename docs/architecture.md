@@ -189,7 +189,8 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 
 ## Accounts
 
-- A name and a password. There is no email: signing up hands out a recovery code, shown once.
+- A name and a password. There is no email. Whoever wants to be able to get back in without the password asks for a recovery code in **Account** (`POST /api/me/recovery`), shown once. Signing up
+  only says that it is there. Until then `accounts.recovery` is an empty text, and recovering answers the same as with a wrong code.
 - Passwords have at least 10 characters and are neither common nor the name. They are hashed with scrypt at one of the settings OWASP
   recommends (N = 2^15, r = 8, p = 3), and older hashes are redone at the next sign-in. Two are checked at a time (one on
   small machines) and 40 can wait, 4 of them from the same address. Whoever has asked for least lately goes first, and when there is no
@@ -383,6 +384,7 @@ What someone changed with nothing but the password, the owner can undo with a re
 
 What this costs, or does not solve:
 
+- Without a recovery code there is nothing to undo it with: whoever gets the password can ask for the first code, or turn two-step verification on, and keep the account.
 - A recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification during its first
   week. The same goes for one that a thief got by renewing it with the password: an owner who only changes things from inside can still
   lose the account that week. Getting in with the older code is what throws the thief out.
