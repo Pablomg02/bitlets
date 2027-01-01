@@ -61,19 +61,22 @@ which and when.
 
 | With upload | Opens | Why then |
 |---|---|---|
-| 1 | Inventory and armoury | There is something to keep. Until the last step, what one goes in with is one line next to Play, and the weapon and the abilities are chosen in there |
+| 1 | Inventory and armoury | There is something to keep. What one goes in with is one line next to Play, and pressing it brings out the weapons and the abilities |
 | 2 | Weekly league and ranking, creating a match, suggestions and the guide | Points need tokens |
 | 3 | The city | By then the plot has something of one's own |
 | 4 | The shop | Its first thing costs 200 tokens, about twenty minutes of somebody who is learning |
 | 5 | Challenges and collection | They ask for more than playing and uploading. The closest one is on the final screen from the first match |
 
-- **Uploads are what counts,** because they never go down and the account keeps them anyway. Being deleted neither opens nor closes anything, and private matches do not count.
-- **Each thing says what it is once,** in one sentence next to where it is, which is also the way there. One for each time that somebody comes to the menu, however many have opened meanwhile. It goes when they look at it or go to play.
+- **Uploads are what counts,** because they never go down and the account keeps them anyway. Being deleted closes nothing, and private matches do not count.
+- **The inventory opens before if a challenge has put something in it,** since some can be won without uploading. It counts as the first upload, so the next one opens the league. Nothing else that can be won is behind a closed door.
+- **Each thing says what it is once,** in one sentence next to where it is, which is also the way there. One for each time that somebody comes to the menu, however many have opened meanwhile. It goes when they look at it or go to play with it in front of them. The final screen says in a line what has just opened, so
+  whoever plays again and again knows that there is something new.
 - **What has not opened is not there.** No locks: the menu only says what comes with the next upload, and one's bit only has the parts that can be worn. The plot has no button to the city nor to the armoury before the menu does.
 - **The tokens to bring in** are in the menu from when there are enough for the first amount.
-- **Guests open the same** with what they upload in that browser, and an account created there starts with it. What needs an account says so, as always.
-- **Whoever had an account before has everything,** and starting over closes nothing. The demo has everything too, because it is there to show what there is.
-- **Two-step verification** is offered the first time that somebody opens their account after creating it. The recovery code is still shown at once, because losing it is serious.
+- **Guests open the same** with what they upload in that browser, and an account created there starts with it, also with what was lost for waiting too long. That only opens the menu: no tokens come with it.
+- **A session that ends closes nothing:** the browser remembers how far the account had got. Somebody else who creates an account there has their own first day. What needs an account says so, as always.
+- **Whoever had an account before has the menu as it was,** with everything in sight, and starting over closes nothing. The demo has everything too, because it is there to show what there is.
+- **Two-step verification** is offered the first time that somebody opens **Account** after creating theirs in that browser, however long that takes. The recovery code is still shown at once, because losing it is serious.
 
 ## Tokens
 
