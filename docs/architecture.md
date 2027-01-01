@@ -99,11 +99,13 @@ not what is in them.
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
+| Seats in a city | `CITY.away` days without using the account. A month more if the server has been stopped for over a week. The row stays until somebody takes the seat, for whoever comes back |
 | Suggestions | A year, read or not, or with the account that sent them |
 | Match counters | `TELEMETRY_DAYS` |
 | Backups, and what was here before restoring one | `BACKUP_DAYS` |
 | Numbers of deleted accounts, without anything else | No backup has the account |
 | In memory: addresses for the limits, codes and secrets half way | The limit ends, an hour at most |
+| In memory: the plots of a city as the others see them | A minute |
 | In memory: which weapons each account has held today, to [count people](telemetry.md#counting-people) | Midnight (UTC), or the account is deleted |
 
 `src/storage/retention.ts` looks for all this when the server starts and once a day, and for what guests uploaded every minute. Whatever has
@@ -261,6 +263,25 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.
 
+### The city
+
+`packages/shared/src/city.ts` has who lives where and how bots build, and `src/storage/cities.ts` keeps the seats of people. The [rules](design.md#the-city) are in the design.
+
+- **Bots are not in the database, nor sent.** The page works them out from the number of the city and the time, and puts one in every seat for which the server names nobody.
+- **`POST /api/me/city/enter`** gives a seat to whoever has none, opens their plot if it was not, and answers with the city. The choice and the row go in one transaction, and `UNIQUE (city, seat)` has the last word.
+- **`GET /api/me/city`** only looks. The cookie also comes with a link from another site, so looking never makes anybody visible. Whoever has no seat, or lost it, gets `null` for the city and the seat, and nobody. For whoever has one it counts as coming, like any request with a session.
+- **Nobody walks through all the accounts.** `until` says when to look at a seat, and the daily job only takes those that are due, by an index. If the account has been used since, it gets another date. If not, `until` is empty and the seat is free, with its row still
+  there for whoever comes back. So a seat can be free up to a day late. No date is ever further than `CITY.away` from today: one from a clock that was ahead is put right that day too.
+- **`POST /api/me/city`** says whether one is seen. It is in `accounts.in_city` and not with the seat, because whoever hides, goes away and comes back is still hidden.
+- **Both `POST` carry whose page it is,** in `as`, and the answers say whose city it is, in `name`. Another tab may have changed the account, and then nothing is done for somebody who has not asked for it (`other_account`).
+- **What is sent is what `seen` leaves,** of the plot as `mend` puts it today. A test looks at every key of the answer.
+- **It is worked out in pieces.** Making sure that everything fits takes 1.5 ms for the fullest plot, so there is a rest after each one and the result is remembered for a minute. Then the names, and who is still seen, are read again without any rest. Answers are
+  worked out one after another, so many at once wait for each other and not the matches.
+- `CITY.rows` can grow but not shrink: there may be people in the last seats.
+
+Measured with 14 of the fullest plots, 323 things each: 254 KB, that travel as 23. The first answer takes 13 ms, in pieces of 1.7 (2.3 at most), and the next ones 1. With 60 requests at once from another program they are all answered in 0.1 to 0.5 s, and the longest pause is
+from 3 to 23 ms on a busy laptop: as much as 60 requests for `/api/config`, which do nothing. Finding a city takes 2 ms with 20,000 people who live in one, and 8 with 200,000.
+
 ### Two-step verification
 
 - Optional. A code from an authenticator app (TOTP: SHA-1, 6 digits, 30 seconds, one step of tolerance) or one of 10 backup codes.
@@ -336,6 +357,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
+| `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
@@ -370,7 +392,22 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
   material does, in three groups. When a match starts it is all disposed of.
 - `camera.ts`, `clock.ts`, `layout.ts`, `place.ts`, `goals.ts` and `walk.ts` are plain numbers, and are tested without a picture. `page.ts` is the only one that touches the page. Its
   styles stay loaded during a match, so its classes need names that nothing else has.
-- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages.
+- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts`, or it goes to the city as it is.
+
+### The city on the page
+
+`src/city` is a script of its own, asked for when somebody goes there. It uses the camera, the models and the walkers of the plot, and `door.ts` opens and closes it.
+
+- `people.ts` says who is in each seat: the people that the server names, one's own plot as the page has it, and a bot everywhere else. For guests, and for whoever has no seat, `pretend` makes up a city with bots only.
+  Guests never ask the server for one, and nobody gets a seat without pressing on it.
+- `lodging.ts` keeps where they live and whether they are seen, and only what the server has said. When an answer is lost nobody knows whether the thing was done, so it asks again before the page says anything, and until then it is not known.
+- While somebody is there the page asks once a minute, and when it comes back into sight. `renew` in `world.ts` then changes only the houses that are not the same, and the camera stays where it is.
+- `camera.ts` has one number for how close one is: 0 is the hill, 1 a street and more than 1 a house. Everything in between is a straight line towards what one looks at, so going down and coming up is a single movement.
+- **Each house has two versions.** `far.ts` has the simple one, with the same colours and sizes, and `home.ts` joins either of them. Only the house in front and the two next to it have everything. Those are built while one is there, and six are kept at most.
+- **There are no lamps.** `join.ts` works out what the lamps give to each corner, once, and leaves it in the fourth number of the colour. The materials of `skins.ts` add it when it is dark. The map of shadows is only drawn again when something that casts them changes.
+- `world.ts` builds in steps of a few milliseconds, the street of whoever looks first, and writes one shader per frame before showing anything. The rest of the city comes up while one is already there.
+- `land.ts` is the hill, the sea and what is on them, and `folk.ts` the bits, each in a single mesh.
+- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
 
 ## Without a server
 

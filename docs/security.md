@@ -41,6 +41,7 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | New accounts | `SIGNUPS_PER_HOUR` |
 | Requests to the API | 600 a minute |
 | Connections to matches | `MAX_PER_ADDRESS`, and five times as many entries a minute |
+| Looking at the city | 60 a minute |
 | Private rooms | 2 open. Also 2 for a /56, and 4 for a /48 |
 
 When too many passwords arrive at once, those who have asked for least go first. **Nobody can lock another player out by failing on purpose**, and so there is no limit for a name from all
@@ -57,6 +58,16 @@ The server decides everything. A changed browser can only say which keys are pre
 - **What goes into a match leaves the account at that moment,** in one step with everything else, so there are never two of anything.
 - **Messages** are 4 KB at most and 90 a second. Whoever sends many more, or does not read the answers, is cut.
 - **People can agree to help each other** in a public match, or play with several accounts. The game does not try to find out.
+
+## What a neighbour can find out
+
+Somebody may want to follow one person. In a [city](design.md#the-city):
+
+- **They only see their own city,** and cannot choose it or ask for another. With many new accounts they could end up in the right one, sooner on a small server. `SIGNUPS_PER_HOUR` slows that down.
+- **They can notice changes.** If a plot changes while they look, its owner is there at that moment. If they look every day, they know on which days it changes. The number of each thing says in which order they were put.
+- **A new name does not hide anybody:** the same plot is still in the same seat. Hiding does.
+- **Whoever turns into a bot** has hidden, has deleted the account or has been away for about a month. The answers do not say which, but it can be worked out: a new person never gets the seat of whoever hides, so somebody who fills the city with new accounts learns which seats are really free.
+- **Nobody is there without asking for it.** Only a request that another site cannot make gives a seat. Whoever has none is not told about any city.
 
 ## Against the OWASP standard
 
@@ -81,5 +92,5 @@ Compared in December 2026 with the chapters on authentication (6), sessions (7) 
 is (6.8, 7.1.3, 7.6.1) and biometrics (6.5.7), because they are not used. Passwords given by somebody else (6.4.1) and default accounts (6.3.2), because there are none. Several customers
 in one server (8.4.1), because each server is one. The web page for administrators (8.4.2), because the [tool for hosts](architecture.md#the-tool-for-hosts) only works from inside the computer.
 
-**Who can do what** (8.1): anybody can read the settings of the server, the ranking and the legal pages, sign up, and play. An open session can read and change its own account and no other: the account always comes from
+**Who can do what** (8.1): anybody can read the settings of the server, the ranking and the legal pages, sign up, and play. An open session can read and change its own account and no other, except that it sees what its [neighbours](#what-a-neighbour-can-find-out) show: the account always comes from
 the cookie, never from what is asked. What it asks for by number, such as a session or a stored weapon, is looked for among its own things. Only whoever runs the computer can touch the accounts of others.

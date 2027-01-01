@@ -1,3 +1,4 @@
+import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
 import type { AbilityId, ArmorId, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin, PlotAction, PlotRefusal, PlotState } from '@bitlets/shared';
 
@@ -82,6 +83,11 @@ export const api = {
   /** `cost` is what the page has worked out that it takes. If the server gets another number, nothing happens. */
   build: (o: PlotAction, cost: number) => call<PlotState & { profile: Profile }>('POST', '/api/me/plot', { do: o, cost }),
   collect: () => call<PlotState & { profile: Profile; got: number }>('POST', '/api/me/plot/collect', {}),
+  /** The city where they live. Without a seat, whoever draws it makes one up. */
+  city: () => call<Told>('GET', '/api/me/city'),
+  /** They want to live in one: from then on their neighbours see them. */
+  moveIn: (as: string) => call<Told>('POST', '/api/me/city/enter', { as }),
+  showInCity: (shown: boolean, as: string) => call<{ shown: boolean }>('POST', '/api/me/city', { shown, as }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

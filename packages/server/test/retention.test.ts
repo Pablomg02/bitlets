@@ -17,6 +17,7 @@ import { emptyWal } from '../src/storage/file.ts';
 import { Retention, type Surroundings } from '../src/storage/retention.ts';
 import { stepAt, totp } from '../src/storage/totp.ts';
 import { Vault } from '../src/storage/vault.ts';
+import { BEFORE_CITY } from './before-city.ts';
 import { BEFORE_PLOTS } from './before-plots.ts';
 import { BEFORE_SHOP } from './before-shop.ts';
 import { BEFORE_NAMES } from './before-names.ts';
@@ -148,7 +149,7 @@ test('a shorter period is only for the ones that use the account from then on, a
 const ENDS: Record<string, number> = { 'claims.expires': 0, 'sessions.expires': DAY, 'reserved_names.until': 0, 'previous_recovery.until': 0, 'challenges.ends': 0, 'two_factor.ending': 30 * DAY + 1 };
 test('whatever has expired goes, and nothing before its time', async () => {
   const [a, b] = [await signUp(), await signUp()]; await protect(a); await protect(b);
-  const columns = rows("SELECT m.name AS t, c.name AS c FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type = 'table'").filter(({ c }) => /until|expire|ending|ends/.test(c)).map(({ t, c }) => `${t}.${c}`).filter((c) => c !== 'stored.until'); assert.deepEqual(columns.sort(), Object.keys(ENDS).sort(), 'a new one has to be deleted too');
+  const columns = rows("SELECT m.name AS t, c.name AS c FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type = 'table'").filter(({ c }) => /until|expire|ending|ends/.test(c)).map(({ t, c }) => `${t}.${c}`).filter((c) => c !== 'stored.until' && c !== 'seats.until' /* Both stay: see stored.test.ts and city.test.ts. */); assert.deepEqual(columns.sort(), Object.keys(ENDS).sort(), 'a new one has to be deleted too');
   // More than the job deletes at a time.
   outside(dir, (db) => { for (const [id, late] of [[a.id, 0], [b.id, 1]] as const) for (let i = 0; i < 35; i++) {
     const n = `${late}_${i}`; db.prepare('INSERT INTO claims VALUES (?, ?, ?)').run(`claim ${n}`, time + late, String(id)); db.prepare('INSERT INTO sessions VALUES (?, ?, ?, 0, 0, ?, NULL, NULL, 0)').run(`token ${n}`, `id ${n}`, id, time - ENDS['sessions.expires']! + late);
@@ -242,7 +243,7 @@ test('copies that SQLite leaves behind go when the file is written again', async
 
 test('a database from before is cleaned once, when it is opened', () => {
   const at = join(dir, 'from-before'), db = openDatabase(at); marked(db, 'Secret', 0);
-  db.exec(BEFORE_PLOTS); db.exec(BEFORE_NAMES); db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
+  db.exec(BEFORE_CITY); db.exec(BEFORE_PLOTS); db.exec(BEFORE_NAMES); db.exec(BEFORE_SHOP); db.exec("PRAGMA secure_delete = OFF; DELETE FROM accounts WHERE name LIKE 'Secret%'; DROP TABLE suggestions; DROP TABLE inactive_periods; DROP TABLE retention_job; DROP TABLE stored; DROP TABLE challenges; CREATE TABLE protected (account INTEGER NOT NULL, weapon TEXT NOT NULL, skin TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (account, weapon)) STRICT, WITHOUT ROWID; DROP TABLE deleted_accounts; DROP TABLE host_actions; ALTER TABLE accounts DROP COLUMN name_removed; ALTER TABLE reserved_names DROP COLUMN by_host; PRAGMA user_version = 3; DROP INDEX accounts_by_tokens; ALTER TABLE sessions DROP COLUMN kept; ALTER TABLE accounts DROP COLUMN in_ranking; CREATE INDEX accounts_by_tokens ON accounts (tokens DESC)"); for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND (name LIKE '%by_end' OR name LIKE '%by_request')").all()) db.exec(`DROP INDEX ${name}`);
   db.close(); assert.ok(traces(at, 'Secret')[0]! > 100); openDatabase(at).close(); assert.deepEqual(traces(at, 'Secret'), [0, 0]); assert.equal(traces(at, 'stays code')[0], 100);
 });
 

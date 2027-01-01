@@ -24,7 +24,7 @@ const HELP = `Looks after the accounts of the server in DATA_DIR (./data by defa
   find       Says whether there is an account, since when, and when it was last used
   export     Writes all the data of an account, except what protects it
   rename     Gives an account another name, and leaves a note for its owner
-  hide       Takes an account out of the ranking
+  hide       Takes an account out of the ranking, and its plot out of sight
   sign-out   Closes all the sessions of an account
   delete     Deletes an account for good
 
@@ -73,7 +73,7 @@ if (what === 'rename') {
   say(`${name} is now called ${next}. The owner will read it on the next visit, can choose another name then, and can sign in with the one from before until then`);
 }
 
-if (what === 'hide') { act('hidden', () => accounts.setInRanking(id, false)); say(`${name} is not in the ranking any more. The owner can go back to it`); }
+if (what === 'hide') { act('hidden', () => { accounts.setInRanking(id, false); accounts.setInCity(id, false); }); say(`${name} is not in the ranking any more, and nobody else sees its plot. The owner can go back to both`); }
 if (what === 'sign-out') { act('signed out', () => accounts.closeSessions(id)); say(`${name} had ${sessions}, and now there are none. If they were playing, the match has ended for them, and they lose what they carried`); }
 
 if (what === 'delete') {

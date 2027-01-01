@@ -67,6 +67,17 @@ export const en = {
     one: { solar: 'a solar panel', windmill: 'a windmill', generator: 'a generator', reactor: 'a reactor', mega: 'a megaserver', pond: 'a pond', gem: 'a crystal', goose: 'a golden goose', parasol: 'a parasol' },
   },
 
+  city: {
+    title: 'City', enter: 'See the city', here: 'The city. Go from house to house with the arrows, press Enter to see one and Escape to see all of them again.', hint: 'Choose a house to go and see it', bot: 'bot', you: 'You', hidden: 'hidden',
+    capacity: 'Capacity: {n}', floors: '{n} floors', floorOne: '1 floor', previous: 'Previous house', next: 'Next house', home: 'To my plot', whole: 'See the whole city', leave: 'Back to the menu',
+    moveTitle: 'Do you want to live here?', some: 'A city', moveText: 'For now they are all bots. Your neighbours come out when you move in, and they see your name, your bit and your plot. They never see your tokens, your weapons or when you were here. You can hide whenever you want.', moveUnknown: 'The server has not answered, so we do not know whether you live here already. Ask again to find out.', live: 'Live here', look: 'Just look', moving: 'Moving in…',
+    welcome: 'Welcome to {city}!', nextDoor: 'This is your street. Next door: {names}.', meet: 'Take a walk',
+    trialTitle: 'This is what a city looks like', trialText: 'These neighbours are bots, and the golden plot is the one you are trying. With an account you can live in one with other people.',
+    seen: 'Who sees your plot', seenTitle: 'Your neighbours see you', seenText: 'They see your name, your bit, your house and everything on your plot. They never see your tokens, your weapons or when you were here. If you hide, they see a bot in your place.', hide: 'Stop being seen',
+    hiddenTitle: 'Nobody sees you', hiddenText: 'Your neighbours see a bot in your place, and nothing tells them that you live here. You still see them, and your own plot.', show: 'Let them see me',
+    asking: 'Asking the server…', unknownTitle: 'We do not know who sees you', unknownText: 'The server has not answered. Until it does, count on your neighbours seeing you.', again: 'Ask again', slow: 'Too many times in a row. Try again in a minute.', moreLeft: 'More houses on the left', moreRight: 'More houses on the right',
+  },
+
   suggest: {
     title: 'Suggest improvements', why: 'The game is just starting, so this is when your ideas count the most.',
     reward: 'If you sign in, it goes in your name, and later on you may get rewards as a thank you.', named: 'It goes in your name, {name}. Later on you may get rewards as a thank you.',

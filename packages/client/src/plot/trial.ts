@@ -3,6 +3,8 @@ import { PLOT, act, balanceOf, earning, newPlot, tipOf, waiting, type Plot } fro
 import type { ApiError, Result } from '../net/api.ts';
 import type { Keeper, Purse } from './store.ts';
 
+/** Whether somebody has built something here, which goes with the page. */
+export const built = (plot: Plot | null) => !!plot && (plot.house > 0 || plot.things.some((o) => o.paid !== undefined));
 export function trial(clock = () => performance.now() / 1000): { keeper: Keeper; purse: Purse } {
   let plot: Plot = newPlot(), tokens: number = PLOT.trial, there = tipOf(balanceOf(plot).compute), at = clock();
   const settle = () => { there = waiting(there, earning(plot, Date.now()), clock() - at); at = clock(); }, state = () => { settle(); return { plot, waiting: there, now: Date.now() }; }, no = (error: ApiError): Result<never> => ({ ok: false, error }), yes = <T>(value: T): Result<T> => ({ ok: true, value }), /** Never at once, like a server: whoever asks counts on it being still to be done. */ later = Promise.resolve();

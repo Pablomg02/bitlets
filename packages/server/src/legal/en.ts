@@ -20,7 +20,7 @@ ${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decide
     : `<p class="missing">${f.operator ? `<b>${f.operator}</b> runs this server, but has not said how to write to them` : f.contact ? `Whoever runs this server has not said their name. Their contact is ${f.contact}` : 'Whoever runs this server has not said their name or how to write to them'}. The law asks for both. While they are missing, you had better not create an account here.</p>`}
 <h2>What we keep, why, and for how long</h2>
 ${rows([
-    ['Your account', `Name, password, recovery code, look, tokens, what you have bought and built with them, inventory, statistics and collection, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
+    ['Your account', `Name, password, recovery code, look, tokens, what you have bought and built with them, inventory, statistics and collection, your city, and when you created it and last used it. So you can carry on where you left off. Until you delete it or go <b>${f.inactive}</b> without using it, a month more if the server has been stopped.${f.shortened ? ' If we told you longer the last time you used it, that is what counts.' : ''}`],
     ['Your sessions', 'Browser and system, such as Firefox on Linux, and when you signed in and last used it. So you can spot one that is not yours. Until you close it, or <b>3 days</b> without using it. If you asked to stay signed in, <b>60 days</b>.'],
     ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b> from when you know it changed. Security notices, until you close them.'],
     f.suggestions ? ['Your suggestions', 'What you write and when, to improve the game. If you send it signed in, with your account, so that we can thank you. Only whoever runs the server reads it, and may pass the idea on to those who make the game, without your name. <b>1 year</b>, or until you delete your account.'] : null,
@@ -32,9 +32,9 @@ ${rows([
   ])}
 ${f.changed ? '<p>This server uses a changed version of the game. If it keeps anything else, whoever runs it has to tell you.</p>' : ''}
 <h2>Why the law lets us</h2>
-<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, a balanced game${f.suggestions ? ', a better one with your suggestions' : ''}${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
+<p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the ranking, the city, a balanced game${f.suggestions ? ', a better one with your suggestions' : ''}${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
 <h2>Who else sees it</h2>
-<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, unless you hide. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
+<p>In a match, others see your name and your look. The ranking shows anyone the names and tokens of the top 20, and the city shows your neighbours your name, look and plot, unless you hide. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
 <h2>What stays in your browser</h2>
 <p>If you sign in, the cookie <code>bitlets_session</code>, or <code>__Host-bitlets_session</code> with HTTPS, keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. When you play or change something in the menu, <code>bitlets</code> keeps your options, the explanations you have seen, guest name and look until you clear this site’s data. Neither follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
@@ -55,7 +55,7 @@ ${rows([
 <h2>Who can play</h2>
 <p>Without an account, anyone. ${age(f)}</p>
 <h2>Names</h2>
-<p>Choose one you could say in class. Names that insult or attack someone, sexual ones, those that pass for another person and those that give away anyone’s personal details are not allowed. ${f.contact ? `If you see one, write to ${f.contact} and say which.` : ''}</p>
+<p>Choose one you could say in class. Names that insult or attack someone, sexual ones, those that pass for another person and those that give away anyone’s personal details are not allowed. The same goes for what you draw on your plot. ${f.contact ? `If you see one, write to ${f.contact} and say which.` : ''}</p>
 <h2>Fair play</h2>
 ${list([
     'Tricking and betraying other bits is allowed. That is what the game is about.',

@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { createApi } from './api/api.ts';
-import { json, ownAddress, protect } from './api/request.ts';
+import { json, ownAddress, protect, takes } from './api/request.ts';
 import type { Config } from './config.ts';
 import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
@@ -20,11 +20,6 @@ const TYPES: Record<string, string> = {
 const COPIES = [['br', '.br'], ['gzip', '.gz']] as const;
 /** How the page starts the address of the picture that goes with its link. */
 const PICTURE = 'property="og:image" content="/';
-/** Whether a browser takes an encoding, given its `Accept-Encoding`: it says so by name or with a `*`, and a weight of zero means no. */
-function takes(accepted: string, encoding: string): boolean {
-  const said = new Map(accepted.toLowerCase().split(',').map((e) => { const [name = '', weight = ''] = e.split(';').map((s) => s.trim()); return [name, !/^q=0(\.0*)?$/.test(weight)]; }));
-  return said.get(encoding) ?? said.get('*') ?? false;
-}
 
 export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now) {
   const api = createApi(config, accounts, rooms, now), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
