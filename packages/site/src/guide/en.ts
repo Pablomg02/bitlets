@@ -65,7 +65,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
-<p>Along the top are how your bit looks, ${to('tokens', 'the shop')}, ${to('collection', 'your inventory')} and the ranking.</p>
+<p>Along the top are how your bit looks, ${to('tokens', 'the shop')}, ${to('collection', 'your inventory')} and the ranking. At first there is less: each of your first ${p.ALL_OPEN} uploads opens something new, and the menu tells you what comes next.</p>
 <p>In <strong>Options</strong> you can change the volume of the sound and the music, lower the picture quality if the game stutters, tilt the camera further, turn off the shake or hide the names.</p>`,
     },
     account: {
@@ -100,7 +100,7 @@ ${p.table(['', 'Guest', 'Account'], [
 <p>If you are deleted or you upload, you can come back to your friends. The link works while any of you is playing, and for ${p.FRIENDS.minutes} minutes more.</p>
 <h2>A private match</h2>
 <ol class="plain">
-<li>In the menu, press <strong>${p.t.createRoom}</strong> and choose how well the bots play.</li>
+<li>In the menu, press <strong>${p.t.createRoom}</strong>, which is there after your first uploads, and choose how well the bots play.</li>
 <li>Copy the link and send it to your friends.</li>
 <li>Go in yourself: an empty match closes after a minute. Whoever opens the link only has to press <strong>Join</strong>.</li>
 </ol>

@@ -1,5 +1,5 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
-import { CHOICE, CITY, SEATS, WEEKLY,
+import { ALL_OPEN, CHOICE, CITY, SEATS, WEEKLY,
   ARMORY, LEAGUE, LEAGUES, MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
   cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, TIP, thingOf, tipOf,
 } from '@bitlets/shared';
@@ -36,7 +36,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
 
   return {
     t, words, n, percent, metres, s, tokens, cost, ordered, img, table, cards, facts: FACTS,
-    roomSize: place.roomSize, official: place.official, soon: !place.play, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, FRIENDS, league: { ...LEAGUE, count: LEAGUES.length, most: LEAGUES.at(-1)!.worth }, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, goods: { count: GOOD_IDS.length, least: GOODS[GOOD_IDS[0]!], most: GOODS[GOOD_IDS.at(-1)!] }, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, BOX_COUNT, BOX_KINDS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
+    roomSize: place.roomSize, official: place.official, soon: !place.play, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, ALL_OPEN, FRIENDS, league: { ...LEAGUE, count: LEAGUES.length, most: LEAGUES.at(-1)!.worth }, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, goods: { count: GOOD_IDS.length, least: GOODS[GOOD_IDS[0]!], most: GOODS[GOOD_IDS.at(-1)!] }, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, BOX_COUNT, BOX_KINDS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
     tip: (html: string) => `<div class="tip"><p>${html}</p></div>`,

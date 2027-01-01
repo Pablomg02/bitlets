@@ -275,6 +275,14 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.
 
+### What the menu opens
+
+`packages/shared/src/steps.ts` has which upload opens what, for the server and the page. The [reasons](design.md#the-first-day) are in the design.
+
+- **Nothing new is kept for it:** it comes out of `uploads`, in `totals`. The exception is `opened`, also in `totals`, which counts as so many uploads: whoever had an account when this came has 99, and starting over leaves what was open.
+- **The server only uses it for the league.** The page decides the rest, so a changed one can show its owner everything, and there is nothing to win by it.
+- **The browser of a guest counts its own uploads,** and keeps what it has introduced (`uploads` and `met` in its settings). The page takes the higher number of the browser and the account, so that nothing closes when somebody creates one.
+
 ### Weekly leagues
 
 `packages/shared/src/league.ts` has the rules, the bots and the table, and `src/storage/leagues.ts` keeps one row for each account that has taken part. The [rules](design.md#weekly-leagues) are in the design.
@@ -283,7 +291,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   also if the server was stopped.
 - **A week is closed for a whole group,** 14 at most, when the first of them does anything in another week. The rest have not touched their plots since, or it would be closed already. Each one gets a place, goes up or down, and keeps how it ended (`last`) until
   the page says that it has told them.
-- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
+- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. Until [the league has opened](#what-the-menu-opens) for an account only asking does it, and the rest writes the points down without a group. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
 - **Bots are not in the database, nor sent.** `standings` puts one in every seat for which the server names nobody, in the page and in the server. Everybody is in the table that they see: whoever hides is a bot in those of the others, also when the week is closed.
 - **Others see each one as they were at midnight** (UTC): the points of then (`seen`), and what the servers of then have computed since (`pace`), or what was already shown (`held`) while that is more, which is when somebody has sold servers. Whoever takes part for the first time in a week is a bot for them until the next midnight.
 - **`POST /api/me/league`** answers with the group. It is not a `GET` because it gives a place, and it carries whose page it is, as in the city. `GET /api/me` only closes a week that has ended: it has the league and `last`. If the rules have changed, `GET /api/me/plot` changes the plot: then the points so far are written down without a group, and nobody is in one until they do something themselves.
@@ -385,7 +393,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
 | `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
 | `src/audio` | The music and the effects, all made with code |
-| `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet |
+| `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet, `steps.ts` what is open for somebody new, and `closest.ts` picks the goal of the final screen |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |

@@ -65,7 +65,7 @@ ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades 
 <li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
-<p>Arriba tienes el aspecto de tu bit, ${to('tokens', 'la tienda')}, ${to('collection', 'tu inventario')} y la clasificación.</p>
+<p>Arriba tienes el aspecto de tu bit, ${to('tokens', 'la tienda')}, ${to('collection', 'tu inventario')} y la clasificación. Al principio hay menos: cada una de tus primeras ${p.ALL_OPEN} subidas abre algo nuevo, y el menú te dice qué toca después.</p>
 <p>En <strong>Opciones</strong> puedes cambiar el volumen del sonido y de la música, bajar la calidad de imagen si el juego va a tirones, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
     },
     account: {
@@ -100,7 +100,7 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>Si os borran o subís a la nube, podéis volver con vuestros amigos. El enlace vale mientras juegue alguno de vosotros, y ${p.FRIENDS.minutes} minutos más.</p>
 <h2>Una partida privada</h2>
 <ol class="plain">
-<li>En el menú, pulsa <strong>${p.t.createRoom}</strong> y elige cómo de bien juegan los bots.</li>
+<li>En el menú, pulsa <strong>${p.t.createRoom}</strong>, que sale tras tus primeras subidas, y elige cómo de bien juegan los bots.</li>
 <li>Copia el enlace y mándaselo a tus amigos.</li>
 <li>Entra tú también: una partida vacía se cierra al minuto. Quien abra el enlace solo tiene que pulsar <strong>Entrar</strong>.</li>
 </ol>
