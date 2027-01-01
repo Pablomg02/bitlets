@@ -15,6 +15,7 @@ export const es: Texts = {
   privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
   alpha: 'Alfa {version}', version: 'Versión {version}', changes: 'Qué ha cambiado', wasReset: 'Hemos puesto a cero el progreso de todos. Tu cuenta, tu nombre y tu aspecto siguen aquí.',
   news: {
+    '0.6': ['En el centro de la isla abre un mercado negro, cada vez en un sitio distinto. Vende lo que no hay en las máquinas.', 'Solo valen los tokens que hayas ganado en la isla en esa vida.'],
     '0.5': ['Cuanto más ganas en una misma vida, más añade subirlo a la nube: hasta un 40 %.', 'La línea debajo de tus tokens dice cuántos te faltan para el siguiente tramo.'],
     '0.4': ['Pulsa en la versión del menú para leer qué ha cambiado, como acabas de hacer.', 'El botón para proponer mejoras está ahora al lado de la versión.'],
     '0.3': ['Sin una cuenta tienes una parcela de prueba: construyes con tokens prestados y no se guarda nada.', 'Las sugerencias de tu parcela están a la derecha, y se pueden plegar.', 'Con el ratón puedes girar la vista de tu parcela: arrastra con el botón central o el derecho.', 'Con el ratón, la barra de la partida separa sus grupos, para encontrar cada cosa de un vistazo.', 'En «Cuenta» puedes pedir un código de recuperación cuando quieras, por si olvidas la contraseña.'],
