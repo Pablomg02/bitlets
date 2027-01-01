@@ -14,7 +14,7 @@ const BLINKS = ['blinkA', 'blinkB', 'blinkC'] as const;
 
 export class Kit {
   readonly m = new Mesher(false, 5); readonly g = new Mesher(false, 6); readonly c = new Mesher(false, 7); private p = new Mesher(false, 4); private shades: string[] = []; readonly rng: Rng;
-  private b = BLINKS.map((_, i) => new Mesher(false, 8 + i)); private more: Part[] = []; private rich: Part[] = [];
+  private b = BLINKS.map((_, i) => new Mesher(false, 8 + i)); private more: Part[] = []; private rich: Part[] = []; private bright: Part[] = [];
   constructor(seed = 1) { this.rng = new Rng(seed * 7919); }
   /** A light that looks towards the street. Flat, because there are hundreds of them. */
   led(x: number, y: number, z: number, w: number, h: number, tint: string, blinks = true) { (blinks ? this.rng.pick(this.b) : this.g).quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], tint, 0); return this; }
@@ -27,9 +27,12 @@ export class Kit {
   put(g: THREE.BufferGeometry, x: number, y: number, z: number, s = 1, r: readonly [number, number, number] = [0, 0, 0]) { this.more.push({ g, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'YXZ')), new THREE.Vector3(s, s, s)) }); return this; }
   /** The same, for something that shines at night. */
   treasure(g: THREE.BufferGeometry, x: number, y: number, z: number, s: number, r: readonly [number, number, number]) { this.put(g, x, y, z, s, r); this.rich.push(this.more.pop()!); return this; }
+  /** The same, for what always shines by itself. */
+  shine(g: THREE.BufferGeometry, x: number, y: number, z: number, s: number, r: readonly [number, number, number] = [0, 0, 0]) { this.put(g, x, y, z, s, r); this.bright.push(this.more.pop()!); return this; }
   build(): Piece {
     const own = this.m.build(), solid = this.more.length ? merge([{ g: own, m: new THREE.Matrix4() }, ...this.more]) : own, layers: Piece['layers'] = {}; if (solid.attributes.position!.count) { layers.solid = solid; solid.computeBoundingBox(); } if (this.rich.length) { layers.gold = merge(this.rich); layers.gold.computeBoundingBox(); }
     for (const [name, m] of [['glow', this.g], ['clear', this.c], ...this.b.map((m, i) => [BLINKS[i]!, m] as const)] as const) if (m.triangles) layers[name] = m.build();
+    if (this.bright.length) layers.glow = merge([...(layers.glow ? [{ g: layers.glow, m: new THREE.Matrix4() }] : []), ...this.bright]);
     // One colour per corner, so that it is smooth: the only thing here that is.
     if (this.p.triangles) { const g = this.p.build(), a = (g.attributes.color as THREE.BufferAttribute).array as Uint8Array, c = new THREE.Color(); this.shades.forEach((s, i) => { c.set(s); a[i * 4] = c.r * 255; a[i * 4 + 1] = c.g * 255; a[i * 4 + 2] = c.b * 255; }); layers.pool = g; }
     return { layers, height: Math.max(solid.boundingBox?.max.y ?? 0, layers.gold?.boundingBox?.max.y ?? 0) };

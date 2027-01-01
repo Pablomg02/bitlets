@@ -1,4 +1,5 @@
 import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { ToughBug } from '../errands.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
 import type { Given } from './given.ts';
@@ -25,6 +26,10 @@ export interface Life {
   weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
   /** Every weapon and skin held, as "weapon:skin". */
   held: Set<string>;
+  /** Boxes it has opened, if any, and where it uploaded, if it did. */
+  boxes?: number; cloud?: RingId;
+  /** Health that it has taken from the big bugs, if any. */
+  hurt?: Partial<Record<ToughBug, number>>;
 }
 
 /** A bot's plans. */
@@ -186,11 +191,11 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
 /**
  * Where tokens come from (the first line) and where they go. Between them they explain every token on the island. The last line never touches it: what accounts spend on
- * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, and the tip of the servers.
+ * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, the tip of the servers, and what the armoury sells.
  */
 export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
   | 'machine' | 'vanished' | 'removed' | 'upload'
-  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip';
+  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {

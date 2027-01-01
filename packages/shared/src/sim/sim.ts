@@ -8,7 +8,7 @@ import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
-import { METRE, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
+import { METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
@@ -16,7 +16,7 @@ import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts
 import { rests, updateBug } from './bugs.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
 import { broughtPart, hand } from './brought.ts';
-import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
+import { blow, cry, isLast, noteHurt, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
@@ -193,7 +193,7 @@ export class Sim {
     if (target.gone) return false;
     const from = by.kind === 'bit' ? by : null;
     if (target.kind === 'bug') {
-      const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); target.hp -= through;
+      const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); else if (from) noteHurt(target, from, through); target.hp -= through;
       if (from) { from.quarrel = { with: target, at: this.time }; if (target.owner) target.owner.quarrel = { with: from, at: this.time }; else { target.target = from; target.chase = Math.max(target.chase, 3); cry(this, target, from); } this.events.hit(from, weapon!, dealt); }
       this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(dealt), o: from?.id ?? -1, v: target.id, ...(through > 0 ? {} : { armor: 1 as const }) });
       if (target.hp <= 0) this.deleteBug(target, from);
@@ -412,7 +412,7 @@ export class Sim {
   }
   private finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
-    b.upload = null;
+    b.upload = null; b.life.cloud = ringAt(b.x, b.y);
     if (b.bot && !b.protected && !foundOf(b)?.given) { b.life.sold = saleValue((foundOf(b) ?? b.base).id); b.tokens += b.life.sold; this.events.flow('sale', b.life.sold, true); }
     const tokens = Math.floor(b.tokens);
     this.events.flow('upload', tokens, b.bot); this.events.flow('vanished', b.tokens - tokens, b.bot);

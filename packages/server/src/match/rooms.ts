@@ -11,10 +11,11 @@ import type { Config } from '../config.ts';
 import { cleanLook, type Accounts, type Ending } from '../storage/accounts.ts';
 import { isNewName } from '../storage/names.ts';
 import { readable } from '../storage/passwords.ts';
+import { noMarks, type Marks } from '../storage/armories.ts';
 import type { Session } from '../storage/sessions.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 import { Friends, type Team } from './friends.ts';
-import { Room, armorOut, summaryOf, weaponOut, type Player, type RoomHost } from './room.ts';
+import { Room, armorOut, summaryOf, weaponOut, type Player, type RoomHost, type Spawn } from './room.ts';
 
 /** Private rooms one address may have open at once: itself and, over IPv6, the /56 and the /48 it is in. With as much room as in other limits, one person could take them all. */
 const ROOMS_PER_ADDRESS = [2, 2, 4];
@@ -115,6 +116,8 @@ export class Rooms implements RoomHost {
   left(p: Player) { this.friends.left(p.friends); }
   back(p: Player) { return this.friends.back(p); }
   playing(account: number): boolean { return !!this.find((p) => p.account === account); }
+  /** What of what it is playing with was bought in the armoury. */
+  marksOf(account: number): Marks { const p = this.find((q) => q.account === account)?.player; return p && !p.bit.gone ? p.marks : noMarks; }
   private find(test: (p: Player) => boolean): { room: Room; player: Player } | null {
     for (const room of this.rooms.values()) for (const player of room.players) if (test(player)) return { room, player };
     return null;
@@ -125,7 +128,7 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();
-    if (p.account !== null) { const { unlocked, won, sold, abilitySold, armorSold, supplies: kept, best, next, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies }); const balance = this.accounts.profile(p.account)?.tokens ?? null; return { saved: true, balance, ...(balance === null ? {} : { league: this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }) }), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
+    if (p.account !== null) { const { unlocked, won, sold, abilitySold, armorSold, supplies: kept, best, next, errand, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies, marks: p.marks }); const balance = this.accounts.profile(p.account)?.tokens ?? null; return { saved: true, balance, ...(balance === null ? {} : { league: this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }) }), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(errand ? { errand } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
     if (!this.config.allowSignup) return { saved: false, balance: null };
     const next = this.nextFor(p.bit.life, ending, tokens);
@@ -151,7 +154,9 @@ export class Rooms implements RoomHost {
    * call it only when the match is certain. In a private one it is a copy: nothing in it counts. What does not fit in the limit stays where it was: the weapon goes
    * first, then the ability, the armour, the consumables, the bullets and the tokens.
    */
-  private spawnOptions(account: number | null, m: Join, wanted: Wanted, isPrivate: boolean): SpawnOptions { const work = () => this.takeWhat(account, m, wanted, isPrivate); return account === null ? work() : this.accounts.together(work); }
+  private spawnOptions(account: number | null, m: Join, wanted: Wanted, isPrivate: boolean): Spawn {
+    const work = () => this.takeWhat(account, m, wanted, isPrivate); if (account === null) return work(); const { taken, marks } = this.accounts.together(() => this.accounts.taking(account, work)); return { ...taken, marks };
+  }
   private takeWhat(account: number | null, m: Join, { entry: asked, supplies: extra }: Wanted, isPrivate: boolean): SpawnOptions {
     const { accounts } = this, gun = account !== null ? accounts.takeOut(account, m.stored, isPrivate) : null, stored = gun?.weapon ?? null;
     const waiting = account !== null ? accounts.storedAbilities(account).find((s) => s.id === m.storedAbility) : undefined, taken = waiting && entryWith(stored?.id ?? null, waiting.ability) >= 0 ? accounts.takeOutAbility(account!, waiting.id, isPrivate) : null, found = taken?.ability ?? null;

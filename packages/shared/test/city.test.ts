@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITY, HOUSES, SEATS, STEP, THINGS, WRITTEN, act, balanceOf, cityName, neighbourAt, newPlot, placeInCity, plotOf, read, replay, seen, unseen, write, type Plot, type PlotAction } from '../src/index.ts';
+import { CITY, HOUSES, SEATS, STEP, THING_IDS, WRITTEN, act, balanceOf, cityName, isWeekly, neighbourAt, newPlot, placeInCity, plotOf, read, replay, seen, thingOf, unseen, write, type Plot, type PlotAction } from '../src/index.ts';
 import { DIARIES } from '../src/diaries.ts';
 import { BOT_NAMES } from '../src/sim/bots.ts';
 
@@ -16,7 +16,7 @@ test('every step of every bot is one that the rules allow. If not, run `npm run 
 
 test('a step is written and read back', () => {
   const steps: PlotAction[] = [{ a: 'grow' }, { a: 'put', kind: 'goose', floor: null, x: 17, y: 11, turn: 3 }, { a: 'put', kind: 'blade', floor: 5, x: 6, y: 0, turn: 0 }, { a: 'move', id: 1295, floor: null, x: 0, y: 17, turn: 1 }, { a: 'swap', id: 36, kind: 'quantum' }, { a: 'sell', id: 7 }];
-  assert.deepEqual([...read(steps.map(write).join(''))], steps); assert.throws(() => [...read('?')]); assert.throws(() => write({ a: 'paint', part: 'roof', color: 'sky' })); assert.deepEqual(new Set(WRITTEN), new Set(Object.keys(THINGS)), 'nothing without a letter');
+  assert.deepEqual([...read(steps.map(write).join(''))], steps); assert.throws(() => [...read('?')]); assert.throws(() => write({ a: 'paint', part: 'roof', color: 'sky' })); assert.deepEqual(new Set(WRITTEN), new Set(THING_IDS.filter((k) => !isWeekly(k) && !thingOf(k).given)), 'nothing that is always on sale is without a letter'); assert.ok(WRITTEN.length <= 36);
 });
 
 test('a bot never has more than it has earned, and its plot only gets better', () => {

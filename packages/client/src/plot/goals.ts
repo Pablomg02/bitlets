@@ -1,15 +1,15 @@
 /** What to do next: always one thing. What they have marked or, if they have not, the closest that makes the plot better. */
-import { HOUSES, PLOT, THINGS, areaOf, giveBack, isThing, thingOf, type Plot, type Thing, type ThingId } from '@bitlets/shared';
-import { SHELVES, balance, clearing, deal, growing, isLeft, propose, reserved, slots, squeeze } from './place.ts';
+import { HOUSES, PLOT, THINGS, areaOf, backAt, giveBack, isThing, isWeekly, onSale, thingOf, type Plot, type Thing, type ThingId } from '@bitlets/shared';
+import { SHELVES, balance, clearing, deal, growing, isLeft, isOffered, propose, reserved, slots, squeeze } from './place.ts';
 
 /** What somebody can save for. */
 export type Plan = ThingId | 'house';
-export const isPlan = (v: unknown): v is Plan => v === 'house' || isThing(v);
+export const isPlan = (v: unknown): v is Plan => v === 'house' || (isThing(v) && !thingOf(v).given);
 /**
  * `plan`: what they have marked. `off`: there are servers without energy. `energy`: the next server would leave something without it. `room`: there is no place for another server. `clear`: something is in the
- * way of the bigger house. `space`: it fits nowhere until something moves.
+ * way of the bigger house. `space`: it fits nowhere until something moves. `back`: it is not on sale this week.
  */
-export interface Goal { why: 'plan' | 'off' | 'energy' | 'room' | 'clear' | 'space' | 'server' | 'nice'; what: Plan; /** What it takes in the end, once the server that leaves its place has been paid. */ price: number; /** Servers without energy, or things in the way. */ n: number }
+export interface Goal { why: 'plan' | 'off' | 'energy' | 'room' | 'clear' | 'space' | 'server' | 'nice' | 'back'; what: Plan; /** What it takes in the end, once the server that leaves its place has been paid. */ price: number; /** Servers without energy, or things in the way. */ n: number; /** When it is on sale again. */ back?: number }
 const INSIDE = SHELVES.servers.filter((k) => thingOf(k).inside), OUTSIDE = SHELVES.servers.filter((k) => !thingOf(k).inside);
 /** Tokens that a unit of energy costs, more or less, to compare servers with what they need. */
 const ENERGY = 45;
@@ -26,6 +26,7 @@ const last = new WeakMap<Plot, { key: string; goal: Goal | null }>();
 export function goalOf(plot: Plot, tokens: number, plan: Plan | null = null, now = Date.now()): Goal | null { const q = last.get(plot), key = `${tokens} ${plan} ${Math.floor(now / 10_000)}`; if (q?.key === key) return q.goal; const goal = find(plot, tokens, plan, now); last.set(plot, { key, goal }); return goal; }
 function find(plot: Plot, tokens: number, plan: Plan | null, now: number): Goal | null {
   const next = HOUSES[plot.house + 1], bigger = (why: 'plan' | 'room'): Goal => { const n = growing(plot).rest.length; return { why: n ? 'clear' : why, what: 'house', price: next!.price, n }; };
+  if (plan && plan !== 'house' && isWeekly(plan) && !onSale(plan, now)) return { why: 'back', what: plan, price: THINGS[plan].price, n: 0, back: backAt(plan, now) };
   if (plan === 'house' ? next : plan) return plan === 'house' ? bigger('plan') : placed(plot, { why: 'plan', what: plan!, price: deal(plot, plan!, now).cost, n: 0 });
   const b = balance(plot), servers = plot.things.filter((t) => thingOf(t.kind).compute), off = servers.filter((t) => !b.on.has(t.id));
   /** Energy that a station leaves in all, once what is in its way and does not fit anywhere else has gone. */
@@ -51,5 +52,5 @@ function find(plot: Plot, tokens: number, plan: Plan | null, now: number): Goal 
   const good = ways.filter((w) => w.each < Infinity), best = good.filter((w) => w.pay <= most).sort((x, y) => x.each - y.each)[0] ?? good.sort((x, y) => x.pay - y.pay)[0];
   if (best?.kind === 'house') return bigger('room'); if (best) return best.by ? station(best.by, 'energy') : placed(plot, { why: 'server', what: best.kind, price: best.pay, n: 0 });
   // With everything working, the dearest that they do not have and could buy now.
-  const nice = SHELVES.garden.filter((k) => isLeft(plot, k) && !plot.things.some((t) => t.kind === k) && propose(plot, k, reserved(plot))).sort((x, y) => THINGS[y].price - THINGS[x].price), pick = nice.find((k) => THINGS[k].price <= tokens) ?? nice.at(-1); return pick ? { why: 'nice', what: pick, price: THINGS[pick].price, n: 0 } : null;
+  const nice = SHELVES.garden.filter((k) => isOffered(k, now) && isLeft(plot, k) && !plot.things.some((t) => t.kind === k) && propose(plot, k, reserved(plot))).sort((x, y) => THINGS[y].price - THINGS[x].price), pick = nice.find((k) => THINGS[k].price <= tokens) ?? nice.at(-1); return pick ? { why: 'nice', what: pick, price: THINGS[pick].price, n: 0 } : null;
 }

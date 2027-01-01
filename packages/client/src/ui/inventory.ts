@@ -1,8 +1,9 @@
-import { AMMO_IDS, ARMOR, MAX_PATCHES, MAX_STORED_PATCHES, PATCH_IDS, armorSale, type AmmoId, type PatchId, type Supplies, PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO_IDS, ARMOR, MAX_PATCHES, MAX_STORED_PATCHES, PATCHES, PATCH_IDS, priceOf, armorSale, type ArmorId, type Rarity, type AmmoId, type PatchId, type Supplies, PROTECTED_DAYS, isSold, activeChallenges, hasSkin, partsOf, rewardFor, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeText, duration, fill, itemName, number, rewardName, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Pending, Profile, Stored, StoredAbility, StoredArmor } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import type { Shown } from '../demo.ts';
+import type { Armory } from './armory.ts';
 import { rarityTag, type Card } from './card.ts';
 import { bottle, h, tabs } from './dom.ts';
 import { abilityIcon, ammoIcon, armorIcon, lock } from './icons.ts';
@@ -16,8 +17,8 @@ type Tab = 'ready' | 'collection' | 'challenges';
 
 /** What you have and can use, everything you have ever held, and what is left to win. */
 export class Inventory {
-  private tab: Tab = 'ready'; /** What will be sold with one more click. */ private selling: number | null = null; private asked = 0; /** The one being sold right now. */ private going: number | null = null; private studio: Studio; private card: Card; private act: InventoryActions;
-  constructor(studio: Studio, card: Card, act: InventoryActions) { this.studio = studio; this.card = card; this.act = act; }
+  private tab: Tab = 'ready'; /** What will be sold with one more click. */ private selling: number | null = null; private asked = 0; /** The one being sold right now. */ private going: number | null = null; private studio: Studio; private card: Card; private armory: Armory; private act: InventoryActions;
+  constructor(studio: Studio, card: Card, armory: Armory, act: InventoryActions) { this.studio = studio; this.card = card; this.armory = armory; this.act = act; }
 
   reset() { this.selling = null; }
   /** The server has answered. */
@@ -36,13 +37,13 @@ export class Inventory {
 
   /* ---------- What you can use now ---------- */
   /** The places of one kind of thing: what fills them, how to sell it and the empty ones. */
-  private places<T extends { id: number }>(o: { title: string; help: string; guest: string; list: T[] | null; chosen: T | null; take(id: number | null): void; name(s: T): string; worth(s: T): number; draw(s: T): (Node | null)[]; card?(s: T): Shown }): HTMLElement {
+  private places<T extends { id: number }>(o: { title: string; help: string; guest: string; list: T[] | null; chosen: T | null; take(id: number | null): void; name(s: T): string; worth(s: T): number; draw(s: T): (Node | null)[]; card?(s: T): Shown; /** What can be bought, in the places that are free. */ sale?: HTMLElement[] }): HTMLElement {
     const y = t().inventory, { list } = o;
     if (!list) return h('section', { class: 'shelf' }, h('h3', null, o.title), h('p', { class: 'note' }, o.guest));
     const filled = list.map((s) => {
       const on = o.chosen?.id === s.id, sure = this.selling === s.id, name = o.name(s), price = fill(y.sell, { n: number(o.worth(s)) });
-      return h('div', { class: 'place' }, ((b) => (o.card ? this.card.on(b, o.card(s)) : b))(h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: () => { this.reset(); o.take(on ? null : s.id); } }, ...o.draw(s))),
-        h('button', { type: 'button', class: sure ? 'sell sure' : 'sell', 'aria-label': `${sure ? `${y.sellSure} ` : ''}${price}: ${name}`, disabled: this.going === s.id, onclick: (e) => {
+      return h('div', { class: 'place' }, ((b) => (o.card ? this.card.on(b, o.card(s)) : b))(h('button', { type: 'button', class: 'thing', 'data-item': `take ${s.id}`, 'aria-pressed': on, onclick: () => { this.reset(); o.take(on ? null : s.id); } }, ...o.draw(s))),
+        h('button', { type: 'button', class: sure ? 'sell sure' : 'sell', 'data-item': `sell ${s.id}`, 'aria-label': `${sure ? `${y.sellSure} ` : ''}${price}: ${name}`, disabled: this.going === s.id, onclick: (e) => {
           if (!sure) { this.selling = s.id; this.asked = performance.now(); this.act.redraw(); return; }
           // The second click of a double click is not an answer.
           if (e.detail > 1 || performance.now() - this.asked < 400) return;
@@ -50,12 +51,12 @@ export class Inventory {
         } }, sure ? y.sellSure : price));
     });
     return h('section', { class: 'shelf' }, h('div', { class: 'title' }, h('h3', null, o.title), h('small', null, fill(y.storedCount, { n: list.length, total: MAX_STORED }))), h('p', { class: 'note' }, o.help),
-      h('div', { class: 'things' }, filled, Array.from({ length: Math.max(0, MAX_STORED - list.length) }, () => h('div', { class: 'thing vacant', 'aria-hidden': true }, y.emptyPlace))));
+      h('div', { class: 'things' }, filled, o.sale ?? Array.from({ length: Math.max(0, MAX_STORED - list.length) }, () => h('div', { class: 'thing vacant', 'aria-hidden': true }, y.emptyPlace))));
   }
 
   private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies): HTMLElement[] {
     const x = t(), y = x.inventory, left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
-    const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
+    /* The name finds it again when everything is painted anew, because the outfit puts buttons before it. */ const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'data-item': `thing ${name}`, 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
     const basic = BASE_WEAPONS.flatMap((w) => {
       const id = `weapon:${w}`; if (canStartWith(w, me.owned)) return skinsOf(w).filter((s) => hasSkin(w, s, me.owned)).map((s) => { const on = !chosen && me.weapon === w && me.skin === s; return this.card.on(thing(on, () => this.act.weapon(w, s), this.gun(w, s, true), weaponName(w, s), on ? h('small', null, y.equipped) : rarityTag(rarityOf(w))), { weapon: w }); });
       return this.card.on(h('button', { type: 'button', class: 'thing closed', 'aria-label': `${x.weapon[w]}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: (e) => { const sheet = (e.currentTarget as HTMLElement).closest('.plate'); this.tab = 'challenges'; this.card.hide(); this.act.redraw(); sheet?.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
@@ -64,36 +65,36 @@ export class Inventory {
       ...(profile?.stored ?? []).filter(isProtected).map((s) => { const on = chosen?.id === s.id; return this.card.on(thing(on, () => this.act.take(on ? null : s.id), this.gun(s.weapon, s.skin, true), weaponName(s.weapon, s.skin), rarityTag(rarityOf(s.weapon, s.skin)), h('small', null, left(s.until))), { weapon: s.weapon }); }),
       ...(profile?.storedAbilities ?? []).filter(isProtected).map((s) => { const on = found?.id === s.id; return this.card.on(thing(on, () => this.act.takeAbility(on ? null : s.id), abilityIcon(s.ability), x.ability[s.ability], rarityTag(ABILITIES[s.ability].rarity), h('small', null, left(s.until))), { ability: s.ability }); }),
     ];
-    return [
-      this.section(y.basics, y.basicsHelp, ...basic), ...(kept.length ? [this.section(y.kept, y.keptHelp, ...kept)] : []), this.places<Stored>({
+    const { armory } = this, ware = (what: 'weapon' | 'armor', id: WeaponId | ArmorId, worth: number, art: Node, rarity: Rarity) => { const on = armory.wants(id), name = itemName(id); return h('div', { class: 'place' }, ((b) => (what === 'weapon' ? this.card.on(b, { weapon: id as WeaponId }) : b))(h('button', { type: 'button', class: 'thing sale', 'data-item': `sale ${id}`, 'aria-pressed': on, onclick: () => { this.reset(); armory.toggle(what, id); } }, art, h('b', null, name), rarityTag(rarity), armory.price(worth, on)))); };
+    const weapons = [
+      this.section(y.basics, y.basicsHelp, ...basic), ...(kept.length ? [this.section(y.kept, y.keptHelp, ...kept)] : [])], stored = this.places<Stored>({
         title: y.stored, help: y.storedHelp, guest: y.storedGuest, list: profile?.stored.filter((s) => !isProtected(s)) ?? null, chosen, take: (id) => this.act.take(id), name: (s) => weaponName(s.weapon, s.skin), worth: (s) => saleValue(s.weapon), card: (s) => ({ weapon: s.weapon }),
-        draw: (s) => [this.gun(s.weapon, s.skin, true), h('b', null, weaponName(s.weapon, s.skin)), rarityTag(rarityOf(s.weapon, s.skin))],
-      }),
+        draw: (s) => [this.gun(s.weapon, s.skin, true), h('b', null, weaponName(s.weapon, s.skin)), rarityTag(rarityOf(s.weapon, s.skin))], ...(profile ? { sale: armory.weapons(profile).map((w) => ware('weapon', w, priceOf(w)!, this.gun(w, 'stock', true), rarityOf(w))) } : {}),
+      }), worn = profile ? [this.places<StoredArmor>({
+        title: y.armor, help: y.armorHelp, guest: '', list: profile.storedArmor, chosen: armor, take: (id) => this.act.takeArmor(id), name: (s) => itemName(s.armor), worth: (s) => armorSale(s.armor, s.points),
+        draw: (s) => [armorIcon(s.armor), h('b', null, itemName(s.armor)), h('small', null, fill(y.points, { n: s.points, total: ARMOR[s.armor].points })), rarityTag(ARMOR[s.armor].rarity)], sale: armory.armors(profile).map((a) => ware('armor', a, ARMOR[a].price, armorIcon(a), ARMOR[a].rarity)),
+      })] : [], powers = [
       this.section(y.abilities, y.abilitiesHelp, ...FREE_ABILITIES.map((a) => this.card.on(thing(abilities.includes(a), () => this.act.ability(a), abilityIcon(a), x.ability[a], rarityTag(ABILITIES[a].rarity)), { ability: a }))),
       this.places<StoredAbility>({
         title: y.found, help: y.foundHelp, guest: y.foundGuest, list: profile?.storedAbilities.filter((s) => !isProtected(s)) ?? null, chosen: found, take: (id) => this.act.takeAbility(id), name: (s) => x.ability[s.ability], worth: (s) => abilitySale(s.ability), card: (s) => ({ ability: s.ability }),
         draw: (s) => [abilityIcon(s.ability), h('b', null, x.ability[s.ability]), rarityTag(ABILITIES[s.ability].rarity)],
-      }),
-      ...this.supplies(profile, supplies),
-      ...(profile ? [this.places<StoredArmor>({
-        title: y.armor, help: y.armorHelp, guest: '', list: profile.storedArmor, chosen: armor, take: (id) => this.act.takeArmor(id), name: (s) => itemName(s.armor), worth: (s) => armorSale(s.armor, s.points),
-        draw: (s) => [armorIcon(s.armor), h('b', null, itemName(s.armor)), h('small', null, fill(y.points, { n: s.points, total: ARMOR[s.armor].points })), rarityTag(ARMOR[s.armor].rarity)],
-      })] : []),
-    ];
+      })];
+    // What one puts together for a match goes first, and what is always there after it.
+    return profile ? [armory.bar(profile), stored, ...worn, ...this.supplies(profile, supplies), ...weapons, ...powers] : [this.pitch(x.armory.guest), ...weapons, stored, ...powers, ...this.supplies(profile, supplies)];
   }
   /** What there is some of, and how much goes to the next match. */
   private supplies(profile: Profile | null, going: Supplies): HTMLElement[] {
     const x = t(), y = x.inventory, shelf = (title: string, count: string, help: string, things: HTMLElement[]) => h('section', { class: 'shelf extras' }, h('div', { class: 'title' }, h('h3', null, title), count ? h('small', null, count) : null), h('p', { class: 'note' }, help), h('div', { class: 'things' }, things));
     const says = (n: number, total: number) => h('small', null, n ? fill(y.taking, { n: number(n), total: number(total) }) : fill(y.have, { n: number(total) }));
     const patches = PATCH_IDS.map((p) => {
-      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, pick = total ? { onclick: () => { this.reset(); this.act.takePatch(p, 1); } } : {};
-      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', class: `thing flask${n ? ' going' : total || !profile ? '' : ' none'}`, ...pick }, bottle(p), h('b', null, x.patch[p]), profile ? says(n, total) : null), { patch: p }),
-        n ? h('button', { type: 'button', class: 'sell', 'aria-label': `${y.takeOut}: ${x.patch[p]}`, onclick: () => { this.reset(); this.act.takePatch(p, -1); } }, y.takeOut) : null);
+      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, more = this.armory.more(p), pick = profile ? { onclick: () => { this.reset(); if (n < total) this.act.takePatch(p, 1); else this.armory.add(p); } } : {};
+      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', 'data-item': `one ${p}`, class: `thing flask${n || more ? ' going' : ''}`, ...pick }, bottle(p), h('b', null, x.patch[p]), profile && total ? says(n, total) : null, profile && n >= total ? this.armory.price(PATCHES[p].price * Math.max(1, more), more > 0) : null), { patch: p }),
+        n || more ? h('button', { type: 'button', class: 'sell', 'data-item': `less ${p}`, 'aria-label': `${y.takeOut}: ${x.patch[p]}`, onclick: () => { this.reset(); if (!this.armory.less(p)) this.act.takePatch(p, -1); } }, y.takeOut) : null);
     });
     if (!profile) return [shelf(y.patches, '', fill(y.patchesGuest, { n: MAX_PATCHES }), patches)];
     const stock = profile.supplies, all = PATCH_IDS.reduce((n, p) => n + stock.patches[p], 0);
     return [shelf(y.patches, fill(y.storedCount, { n: all, total: MAX_STORED_PATCHES }), fill(y.patchesHelp, { n: MAX_PATCHES }), patches),
-      shelf(x.bullets, '', y.ammoHelp, AMMO_IDS.map((k) => h('button', { type: 'button', class: stock.ammo[k] ? 'thing' : 'thing none', disabled: !stock.ammo[k], 'aria-pressed': going.ammo[k] > 0, onclick: () => { this.reset(); this.act.takeBullets(k); } }, ammoIcon(k), h('b', null, fill(x.forKind, { kind: x.ammo[k] })), says(going.ammo[k], stock.ammo[k]))))];
+      shelf(x.bullets, '', y.ammoHelp, AMMO_IDS.map((k) => { const fills = this.armory.fills(k), cost = this.armory.refill(k); return h('button', { type: 'button', 'data-item': `bullets ${k}`, class: stock.ammo[k] || cost ? 'thing' : 'thing none', disabled: !stock.ammo[k] && !cost, 'aria-pressed': going.ammo[k] > 0 || fills, onclick: () => { this.reset(); this.armory.bullets(k, () => this.act.takeBullets(k)); } }, ammoIcon(k), h('b', null, fill(x.forKind, { kind: x.ammo[k] })), stock.ammo[k] || !cost ? says(going.ammo[k], stock.ammo[k]) : null, cost ? this.armory.bulletsPrice(cost, fills) : null); }))];
   }
 
   /* ---------- Everything you have ever held ---------- */

@@ -52,6 +52,7 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
   all of them are hard.
 - `npm run arena` compares levels, or a level with something changed: `npm run arena -- hard hard:dodge=0`. Each change to how they think went through it,
   and many that sounded good did not pass. Run it again when the balance changes.
+- What comes after a `+` is what one starts each life with in the matches: `npm run arena -- normal+rifle+light+2patch normal+nothing`. It also says what that costs and how often each one deletes the others.
 - The duels say who fights better, and the matches who does better on the island. Look at both, and at how often bits are deleted: bots that are
   too eager win more duels and ruin the match for people.
 
@@ -99,6 +100,7 @@ not what is in them.
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
+| Errands from the house | With the account. Starting over takes what was half done |
 | Seats in a city | `CITY.away` days without using the account. A month more if the server has been stopped for over a week. The row stays until somebody takes the seat, for whoever comes back |
 | Suggestions | A year, read or not, or with the account that sent them |
 | Match counters | `TELEMETRY_DAYS` |
@@ -198,6 +200,12 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   shows its answer and the server asks it again with what there really is, in the transaction that
   takes everything out. `welcome` and `resume` say what has left (`took`), because a page cannot know whether it went back to a life that had already started. A piece of armour is a row like those of weapons, and its `amount` is
   the points it has left.
+- **The armoury** (`packages/shared/src/armory.ts`) sells what is missing of an outfit. `POST /api/me/armory` says the whole outfit, by kinds, the cost that the page has shown and whose page it is, never what to buy. The server works out with
+  `billFor` what is not at home at that moment, in the transaction that takes the tokens and writes the rows (`src/storage/armories.ts`). So of two tabs, or of an answer that got lost and is asked for again, the second finds another price and nothing is sold.
+  - `bought` in `stored` is how many of each row came from there and have not won anything on the island. What they are worth has a limit, which is only looked at when buying. When a life takes them, the count goes with its player (`marks`), and still counts for the limit while it lasts. An upload
+    that has won less than `LEAST_HAUL` writes it back, for no more than what has come home, and so does a server that stops. Any other one leaves it at 0. Of bullets and consumables, the bought ones go first.
+  - It does not count in `spent`. It can be sold for half, so if it did, buying and selling would raise a place in the ranking.
+  - `welcome` and `resume` say what a new life has come in with (`wears`), and the page keeps it as the outfit of the last time, in `settings.outfit`, without looking at what it had asked for. It is only offered. Nothing of the inventory goes to another life unless it is chosen again.
 - What cannot be kept is counted in the bit (`packages/shared/src/sim/given.ts`): the bullets it started with, and the given ones it has picked up from others. The loot
   on the ground says how much of it was given. A weapon that a bug has lent says so itself (`given` in `Held`), wherever it goes: in the hands, on the back and on the ground.
 - Weekly and monthly challenges (`packages/shared/src/challenges.ts`) are drawn from the date alone, so there is nothing to schedule and the browser of a guest
@@ -219,6 +227,10 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   - What goes in is added to `spent` of the account, and to `spent` of the plot. Selling takes what was paid away from both and gives back that or half, so no circle raises a place in the ranking.
   - **When the rules change,** `mend` puts back what still fits, in order. What does not is given back at what was paid for it, also if its kind is not in the game any more. So a price, a kind or a place can change without breaking a plot. What was
     stored before prices were written down counts as if it had cost what it costs today.
+  - What is only on sale [some weeks](design.md#the-shelf-of-the-week) is in `packages/shared/src/shelf.ts`. `act` gets the time and asks `onSale`, so nothing is stored about it and the page, with the clock of the server, says the same.
+  - The [errands](design.md#errands-from-the-house) are in `packages/shared/src/errands.ts` and `src/storage/errands.ts`, one row of `errands` for each one begun. They move inside `record`, in the same transaction as the rest of what a life leaves, and only there.
+    `POST /api/me/plot/errand` chooses one or takes what it gives. What was given is that row and not the thing in the plot, so `act` refuses a second one and putting it away loses nothing. Its price is 0 and its `paid` too.
+  - **A page from before does not know new kinds.** Each one says how many it knows (`?knows=`), and whoever says nothing gets those that there were then. So `THINGS` only grows at the end.
   - The colours are in `paint`, a column of their own. `PAINTS` has their names and prices. What each one looks like is for the page.
   - A plot exists from the first time that its owner opens it. The tip counts from then.
 - A look (`Look`) travels once to each person who meets the bit. Paints, trails and what comes with an upload are part of it, and the browser of whoever is watching draws them. Only a way of deleting goes in the
@@ -373,7 +385,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
 | `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
 | `src/audio` | The music and the effects, all made with code |
-| `src/ui` | Menu, match interface and the labels over characters |
+| `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
@@ -412,7 +424,9 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
   material does, in three groups. When a match starts it is all disposed of.
 - `camera.ts`, `clock.ts`, `layout.ts`, `place.ts`, `goals.ts` and `walk.ts` are plain numbers, and are tested without a picture. `page.ts` is the only one that touches the page. Its
   styles stay loaded during a match, so its classes need names that nothing else has.
-- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts`, or it goes to the city as it is.
+- `house.ts` also shows what its owner has in the inventory, and `rackOf` is where pressing on it opens the armoury of the menu. The houses of the city are drawn without any of it, because the server does not say it.
+- `things.ts`, `garden.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts` or `far-garden.ts`, or it goes to the city as it is.
+  What moves, such as the swing or the ducks, is apart: one mesh for all that are alike, with a place for each one (`GARDEN_MOVING`).
 
 ### The city on the page
 
@@ -427,7 +441,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - **There are no lamps.** `join.ts` works out what the lamps give to each corner, once, and leaves it in the fourth number of the colour. The materials of `skins.ts` add it when it is dark. The map of shadows is only drawn again when something that casts them changes.
 - `world.ts` builds in steps of a few milliseconds, the street of whoever looks first, and writes one shader per frame before showing anything. The rest of the city comes up while one is already there.
 - `land.ts` is the hill, the sea and what is on them, and `folk.ts` the bits, each in a single mesh.
-- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
+- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. With 13 plots full of everything there is in `garden.ts`, 77 and 134,000 for the hill and 49 and 163,000 for a street. With 13 of the fullest plots of the bots, 70 and 169,000, and 54 and 240,000. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
 
 ## Without a server
 

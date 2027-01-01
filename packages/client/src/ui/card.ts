@@ -5,6 +5,8 @@ import type { Studio } from '../render/studio.ts';
 import { faceOf, h, plate } from './dom.ts';
 
 export const rarityTag = (r: Rarity) => h('span', { class: `rarity ${r}` }, t().rarity[r]);
+/** With less height than this, in pixels, the card goes without its picture. The same number is in styles.css. */
+const SHORT = 480;
 const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : 'patch' in s ? `patch:${s.patch}` : `weapon:${s.weapon}`);
 
 /** The card of an ability, a weapon or a consumable: a demonstration, what it does and how to get it. It comes out next to whatever is pointed at or focused, and one is enough. */
@@ -46,10 +48,14 @@ export class Card {
     if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon)))); }
     this.root.hidden = false; this.place(anchor);
   }
-  /** Next to the panel of what it explains, on the side with room, and at the same height. */
+  /** Next to the panel of what it explains, on the side with room, and at the same height. On a screen with little height there is no side to speak of: it takes the half where they are not pressing, over what they go in with. */
   private place(anchor: HTMLElement) {
     const area = this.root.parentElement; if (!area) return;
     const all = area.getBoundingClientRect(), panel = (anchor.closest('.plate') ?? anchor).getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = this.root.offsetWidth, height = this.root.offsetHeight, right = panel.right + 14;
+    if (all.height <= SHORT) {
+      const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? all.top + 44) - all.top + 4, under = (anchor.closest('.plate')?.querySelector('.outfit')?.getBoundingClientRect().top ?? all.bottom) - all.top;
+      this.root.style.left = `${Math.round(a.left + a.width / 2 < all.left + all.width / 2 ? all.width - w - 12 : 12)}px`; this.root.style.top = `${Math.round(Math.max(4, Math.min(top, under - height - 4)))}px`; return;
+    }
     if (all.width <= 860) { this.root.style.left = ''; this.root.style.top = `${Math.round((area.querySelector('nav')?.getBoundingClientRect().bottom ?? 50) + 6)}px`; return; }
     this.root.style.left = `${Math.round(right + w < all.right - 8 ? right - all.left : Math.max(8, panel.left - all.left - w - 14))}px`;
     this.root.style.top = `${Math.round(Math.max(12, Math.min(all.height - height - 14, a.top + a.height / 2 - all.top - height / 2)))}px`;

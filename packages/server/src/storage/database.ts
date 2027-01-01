@@ -138,6 +138,13 @@ const MIGRATIONS = [
      account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, league INTEGER NOT NULL DEFAULT 0, week INTEGER, grp INTEGER, seat INTEGER, since INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0,
      computed REAL NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen REAL NOT NULL DEFAULT 0, pace REAL NOT NULL DEFAULT 0, held REAL NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0, last TEXT, UNIQUE (week, league, grp, seat)
    ) STRICT;`,
+  // What the house asks each account for, and what it has given for it: see errands.ts. Nobody is on two at once.
+  `CREATE TABLE errands (
+     account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, value INTEGER NOT NULL CHECK (value >= 0), doing INTEGER NOT NULL DEFAULT 0, given INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE UNIQUE INDEX errands_going ON errands (account) WHERE doing = 1;`,
+  // How many of them were bought in the armoury and have not been to the island yet (see armories.ts): it has a limit.
+  `ALTER TABLE stored ADD COLUMN bought INTEGER NOT NULL DEFAULT 0 CHECK (bought >= 0);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

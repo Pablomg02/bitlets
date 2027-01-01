@@ -3,7 +3,7 @@
  * looking, and keeps one's own points going meanwhile.
  */
 import { LEAGUE, leagueOf, linesOf, ownRacer, sampleGroup, standings, weekOf, weekStart, type LeagueResult, type LeagueState, type Standing } from '@bitlets/shared';
-import { fill, language, number, soonest, t } from '../i18n/index.ts';
+import { fill, language, number, within, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import { leagueBadge } from './badges.ts';
@@ -64,7 +64,7 @@ export class LeagueSheet {
     ].filter((e) => e !== null));
   }
   private head(league: number, now: number, standing: HTMLElement | null = null) {
-    const ends = weekStart(weekOf(now) + 1); return h('div', { class: 'league-head' }, leagueBadge(league, false), h('div', null, h('h3', null, leagueTitle(league)), h('p', { class: 'note' }, fill(t().league.ends, { when: soonest(ends, now), date: new Intl.DateTimeFormat(language(), { weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(ends) }))), standing);
+    const ends = weekStart(weekOf(now) + 1); return h('div', { class: 'league-head' }, leagueBadge(league, false), h('div', null, h('h3', null, leagueTitle(league)), h('p', { class: 'note' }, fill(t().league.ends, { when: within(ends, now), date: new Intl.DateTimeFormat(language(), { weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(ends) }))), standing);
   }
   /** With a line where the ones that go up end, and another where the ones that go down start. */
   private table(list: readonly Standing[], league: number, seat: number) {

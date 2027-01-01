@@ -1,6 +1,6 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
-import { CITY, SEATS,
-  LEAGUE, LEAGUES, MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
+import { CHOICE, CITY, SEATS, WEEKLY,
+  ARMORY, LEAGUE, LEAGUES, MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
   cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, TIP, thingOf, tipOf,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
@@ -54,7 +54,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** What each kind of bullet costs in the machine. */
     bulletPrices: () => AMMO_IDS.map((id) => `${n(costOf('ammo', 'machine', 0, id)!)} (${t.ammo[id]})`).join(', '),
     magazines: () => table([words.weapon, t.card.magazine, t.card.reload, words.most], WEAPON_IDS.filter((id) => magazineOf(id)).map((id) => { const w: Weapon = WEAPONS[id]; return [t.weapon[id], n(w.magazine!), s(w.reload!), n(AMMO[w.ammo!].max * cellOf(id))]; })),
-    MEGA, megaMinutes: Math.round((MEGA.every[0] + MEGA.every[1]) / 120), START_MAGAZINES, FIRST_WEAPON, TRUCE, PEACE, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, MAX_STORED, MAX_STORED_PATCHES, STORED_RESERVES, entryWith,
+    MEGA, megaMinutes: Math.round((MEGA.every[0] + MEGA.every[1]) / 120), START_MAGAZINES, FIRST_WEAPON, TRUCE, PEACE, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, ARMORY, MAX_STORED, MAX_STORED_PATCHES, STORED_RESERVES, entryWith,
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
@@ -75,7 +75,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     houses: (head: string[]) => table(head, HOUSES.map((h, i) => [n(i + 1), i ? tokens(h.price) : words.free, n(h.slots.length + (h.loft ? 1 : 0)), n(h.slots.reduce((a, b) => a + b, 0))])),
     machines: (head: string[], which: 'compute' | 'give') => table(head, THING_IDS.filter((id) => thingOf(id)[which]).map((id) => { const o = thingOf(id); return [t.plot.what[id], tokens(o.price), n(o[which]!), ...(which === 'compute' ? [n(o.power!)] : [`${n(o.w)} × ${n(o.d)}`])]; })),
     city: { plots: n(SEATS), streets: n(CITY.rows.length), away: n(CITY.away) },
-    plot: { size: PLOT.cells, grid: n(PLOT.grid), trial: tokens(PLOT.trial), hours: n(TIP.hours), tip: (compute: number) => tokens(tipOf(compute)), sale: percent(PLOT.sale), undo: n(PLOT.undo), wind: n(thingOf('windmill').give! + 4), paint: tokens(Math.max(...Object.values(PAINTS.roof))) },
+    plot: { size: PLOT.cells, grid: n(PLOT.grid), trial: tokens(PLOT.trial), hours: n(TIP.hours), tip: (compute: number) => tokens(tipOf(compute)), sale: percent(PLOT.sale), undo: n(PLOT.undo), wind: n(thingOf('windmill').give! + 4), paint: tokens(Math.max(...Object.values(PAINTS.roof))), shelf: n(WEEKLY.length), choice: n(CHOICE) },
     map: (alt: string) => { const at = (x: number, y: number) => `left:${((x / WORLD_W) * 100).toFixed(1)}%;top:${((y / WORLD_H) * 100).toFixed(1)}%`; return `<figure class="map"><div>${img('map', alt)}${PLACES.map(([z, x, y]) => `<span style="${at(x, y)}">${t.zone[z]}</span>`).join('')}${getWorld().machines.map((m) => `<i class="${m.kind}" style="${at(m.x, m.y)}"></i>`).join('')}</div><figcaption><i></i> ${words.machinesHere}</figcaption></figure>`; },
   };
 }

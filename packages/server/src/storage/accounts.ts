@@ -1,10 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { act, type Plot, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, ownPlace, pointsOf, type LeagueResult, type LeagueState } from '@bitlets/shared';
+import { act, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, ownPlace, pointsOf, type LeagueResult, type LeagueState, type ErrandId } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Reports, type Reported } from './reports.ts';
+import { Armories, noMarks, type Marks } from './armories.ts';
 import { Cities } from './cities.ts';
 import { Claims } from './claims.ts';
+import { Errands, readAsk } from './errands.ts';
 import { transaction } from './database.ts';
 import { Leagues } from './leagues.ts';
 import { isName, isNewName, nameKey } from './names.ts';
@@ -30,13 +32,13 @@ const UNREAD_NAME_DAYS = 2 * MOST_DAYS;
 /** What `stored` has one row for each of. */
 type Kind = 'weapon' | 'ability' | 'armor';
 export type Ending = 'deleted' | 'uploaded' | 'left';
-export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null; armor?: Worn | null; supplies?: Supplies }
+export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null; armor?: Worn | null; supplies?: Supplies; /** What of what it came in with had been bought in the armoury. */ marks?: Marks }
 /** What a finished life left. `sold`, `abilitySold` and `armorSold` are what the weapon, the ability and the armour were sold for because there was no room for them. `supplies` is what did fit: the rest is lost. */
 export interface Saved { unlocked: Unlock[]; won: Won[]; sold: number; abilitySold: number; armorSold: number; supplies: Supplies;
   /** The ids of what is in the inventory now. */
   stored?: number; storedAbility?: number; storedArmor?: number;
   /** Whether it beats every upload from before. The first one has nothing to beat. */
-  best: boolean; /** The challenge that is closest to being done. */ next: Nearest | null }
+  best: boolean; /** The challenge that is closest to being done. */ next: Nearest | null; /** The errand of the house that it has moved on. */ errand: { id: ErrandId; value: number } | null }
 export interface Won { id: TimedId; reward: Reward }
 
 /** Until `until` it is protected: it cannot be lost or sold, and it takes up no room. */
@@ -56,6 +58,8 @@ export interface Profile {
   challenges: Pending[];
   /** What is kept between matches. */
   stored: Stored[]; storedAbilities: StoredAbility[]; storedArmor: StoredArmor[]; supplies: Stock;
+  /** What the things bought in the armoury that are still at home are worth. */
+  armory: number;
   twoFactor: boolean; backupLeft: number;
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
@@ -73,7 +77,7 @@ export interface Profile {
 }
 
 export type Refusal =
-  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_request' | PlotRefusal | Paused;
+  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_request' | 'no_space' | 'armory_full' | PlotRefusal | Paused;
 /** Someone signed in, and what they sent to prove that it is them: `code` only counts when two-step verification is on. */
 export interface Signed extends Browser { session: Session }
 export interface Proof { password?: unknown; code?: unknown }
@@ -89,7 +93,7 @@ const wonForLeague = (life: Life, carried: number) => Math.max(0, Math.floor(car
 /** What it adds to the challenges with a deadline. */
 const wonIn = (life: Life, ending: Ending, tokens: number): Stats => {
   const gained = gainedIn(life, tokens);
-  return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
+  return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, boxes: life.boxes ?? 0, ...Object.fromEntries(TOUGH.map((b) => [`hurt_${b}`, life.hurt?.[b] ?? 0])), deep: ending === 'uploaded' && life.cloud === 'middle' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
 };
 
 /** `owned` is what the account has unlocked and bought: whatever else it asks for comes off. */
@@ -98,18 +102,20 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities; private reports: Reports; private leagues: Leagues; private cityTurn: Promise<unknown> = Promise.resolve();
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private errands: Errands; private cities: Cities; private reports: Reports; private leagues: Leagues; private armories: Armories; private cityTurn: Promise<unknown> = Promise.resolve();
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
   onBought: (tokens: number) => void = () => {};
   /** Told about tokens that go into plots, come back from selling there, or are collected from the servers. */
   onPlot: (flow: 'plot' | 'plot_sale' | 'tip', tokens: number) => void = () => {};
+  /** Told about tokens spent in the armoury. */
+  onArmed: (tokens: number) => void = () => {};
   /** Its owner has deleted it. What the host deletes from another program does not come through here: see `refresh` in rooms.ts. */
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.cities = new Cities(db, now); this.reports = new Reports(db, now); this.leagues = new Leagues(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.errands = new Errands(db); this.cities = new Cities(db, now); this.reports = new Reports(db, now); this.leagues = new Leagues(db, now); this.armories = new Armories(db);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -316,7 +322,7 @@ export class Accounts {
       const kept = [...this.collection(id)].filter((i) => isUnlock(i) || i.startsWith('skin:'));
       for (const table of ['weapon_stats', 'totals', 'collection']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
       // What has been won stays won, or it could be won again.
-      this.db.prepare('DELETE FROM challenges WHERE account = ? AND won IS NULL').run(id);
+      this.db.prepare('DELETE FROM challenges WHERE account = ? AND won IS NULL').run(id); this.errands.restart(id);
       this.discoverBasics(id); for (const u of kept) if (isUnlock(u)) this.unlock(id, u); else this.discover(id, u); return {};
     }, { refuse: () => (playing() ? 'playing' : null) });
   }
@@ -349,7 +355,7 @@ export class Accounts {
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* Only the ones that they sent, and not whose plot it was. That somebody has reported theirs, and when, would say who: there may be only one neighbour. */ plot_reports: all("SELECT at, 'you' AS reporter, settled FROM plot_reports WHERE reporter = ? ORDER BY at"), leagues: all('SELECT league, week, grp, seat, since, at, computed, won, seen, pace, held, played, last FROM leagues WHERE account = ?').map((l) => ({ ...l, last: JSON.parse((l as { last: string | null }).last ?? 'null') })), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* Only the ones that they sent, and not whose plot it was. That somebody has reported theirs, and when, would say who: there may be only one neighbour. */ plot_reports: all("SELECT at, 'you' AS reporter, settled FROM plot_reports WHERE reporter = ? ORDER BY at"), leagues: all('SELECT league, week, grp, seat, since, at, computed, won, seen, pace, held, played, last FROM leagues WHERE account = ?').map((l) => ({ ...l, last: JSON.parse((l as { last: string | null }).last ?? 'null') })), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), errands: all('SELECT id, value, doing, given FROM errands WHERE account = ? ORDER BY id'), stored: all('SELECT id, kind, item, skin, since, until, amount, bought FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -437,15 +443,29 @@ export class Accounts {
   /** What it can wear and start with: everything it has unlocked or bought. */
   owned(id: number): Set<string> { return new Set([...this.collection(id), ...this.bought(id)]); }
 
+  /**
+   * Buys what is missing of an outfit, all of it or nothing. It does not count as spent for the ranking: it can be sold again, and then going round would raise it. Like the tokens
+   * that are brought into a match, it is a bet. `away` is what its bit has on the island of what was bought.
+   */
+  equip({ session }: Pick<Signed, 'session'>, outfit: unknown, cost: unknown, away: Marks = noMarks): Refusal | null {
+    const r = transaction(this.db, (): Refusal | number => {
+      if (!this.sessions.isOpen(session)) return 'signed_out'; const id = session.account;
+      const bill = this.armories.bill(id, outfit, cost, { weapons: this.stored(id).map((s) => ({ id: s.weapon, protected: this.isProtected(s) })), armor: this.storedArmor(id).map((s) => ({ id: s.armor, points: s.points })), supplies: this.supplies(id) }, away); if (typeof bill === 'string') return bill;
+      if (!this.pay(id, bill.cost)) return 'not_enough';
+      this.armories.put(id, bill, { weapon: (w) => this.insert(id, 'weapon', w, 'stock'), armor: (a) => this.insert(id, 'armor', a, 'stock', 0, fullArmor(a).points), count: (kind, item, n) => this.count(id, kind, item, n) }); return bill.cost;
+    });
+    if (typeof r !== 'number') return r; this.onArmed(r); return null;
+  }
+
   /* ---------- The plot ---------- */
   /** Opens the plot of whoever is signed in, in one transaction with their tokens. `work` gives how the plot is left, or the same one if it has not changed it. */
   private withPlot(session: Session, work: (kept: Kept, tell: Accounts['onPlot']) => Kept | Refusal): PlotState | Refusal {
     const id = session.account, told: Parameters<Accounts['onPlot']>[] = [], r = transaction(this.db, () => {
       if (!this.sessions.isOpen(session)) return 'signed_out';
-      const { back, ...found } = this.plots.open(id); let kept: Kept = found;
+      const { back, ...found } = this.plots.open(id), { gifts } = this.errands.of(id); if (gifts.length) found.plot = { ...found.plot, gifts }; let kept: Kept = found;
       if (back) { kept = { ...found, spent: this.unspend(id, found.spent, back) }; this.add(id, back); this.leagues.settle(id, false); this.plots.save(id, kept); told.push(['plot_sale', back]); }
       const left = work(kept, (...t) => void told.push(t)); if (typeof left === 'string') return left; if (left !== kept) { this.leagues.settle(id); this.plots.save(id, left); }
-      return { plot: left.plot, waiting: left.waiting, now: this.now() };
+      const now = this.errands.of(id); return { plot: now.gifts.length ? { ...left.plot, gifts: now.gifts } : left.plot, waiting: left.waiting, now: this.now(), errands: now.errands };
     });
     for (const t of told) this.onPlot(...t);
     return r;
@@ -468,6 +488,8 @@ export class Accounts {
       return { ...kept, plot: r.plot, spent: more < 0 ? this.unspend(id, kept.spent, -more) : kept.spent + more };
     });
   }
+  /** Chooses an errand of the house, or takes what it gives for one that is done. */
+  errand({ session }: Pick<Signed, 'session'>, asked: unknown): PlotState | Refusal { const ask = readAsk(asked); return this.withPlot(session, (kept) => (typeof ask === 'string' ? ask : this.errands.ask(session.account, kept.plot, ask) ?? kept)); }
   /** Takes the tip of the servers to the saved tokens. Only whole ones: the rest of the last one stays. */
   collect({ session }: Pick<Signed, 'session'>): (PlotState & { got: number }) | Refusal {
     let got = 0; const r = this.withPlot(session, (kept, tell) => { got = Math.floor(kept.waiting); if (!got) return kept; this.add(session.account, got); tell('tip', got); return { ...kept, waiting: kept.waiting - got }; });
@@ -537,8 +559,8 @@ export class Accounts {
     return nearest(statsOf(sums, Object.entries(life.weapons).map(([id, { kills }]) => ({ id, kills }))), none, activeChallenges(this.now()).map((c) => ({ id: c.id, reward: rewardFor(c, none), value: Math.min(c.goal, advance(c.stat, 0, won)), done: false })));
   }
   /** Returns what did not fit was sold for. */
-  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies }: Outcome): Omit<Saved, 'unlocked' | 'next'> {
-    if (!this.nameOf(id)) return { best: false, won: [], sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
+  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome): Omit<Saved, 'unlocked' | 'next'> {
+    if (!this.nameOf(id)) return { best: false, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
     const stored = gun ? this.store(id, 'weapon', gun.id, gun.skin) : null, storedAbility = ability ? this.store(id, 'ability', ability) : null, storedArmor = armor ? this.store(id, 'armor', armor.id, 'stock', armor.points) : null;
     const sold = gun && !stored ? saleValue(gun.id) : 0, abilitySold = ability && !storedAbility ? abilitySale(ability) : 0, armorSold = armor && !storedArmor ? armorSale(armor.id, armor.points) : 0, tokens = carried + sold + abilitySold + armorSold, kept = supplies ? this.storeSupplies(id, supplies) : noSupplies();
     this.add(id, tokens); this.touch(id); this.leagues.add(id, wonForLeague(life, carried));
@@ -547,9 +569,12 @@ export class Accounts {
     for (const [w, s] of Object.entries(life.weapons)) weapon.run(id, w, s.seconds, s.kills, s.deaths);
     const add = this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = value + excluded.value');
     const before = this.totals(id).best_upload ?? 0, gained = gainedIn(life, tokens);
+    // What has won something has been used. What only went and came back has not. What is in the inventory now counts at what it sells for, because what it came in with is taken off at that.
+    const home = tokens + (gun && stored ? saleValue(gun.id) : 0) + (ability && storedAbility ? abilitySale(ability) : 0) + (armor && storedArmor ? armorSale(armor.id, armor.points) : 0);
+    if (marks && gainedIn(life, home) < LEAST_HAUL) this.armories.back(id, marks, { weapon: gun && stored && gun.skin === 'stock' ? { row: stored, id: gun.id } : null, armor: armor && storedArmor ? { row: storedArmor, id: armor.id } : null, supplies: kept });
     for (const [k, v] of Object.entries(sumsOf(life, ending, tokens))) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', gained);
-    return { won: this.push(id, wonIn(life, ending, tokens)), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
+    const did = wonIn(life, ending, tokens); return { won: this.push(id, did), errand: this.errands.push(id, did), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
   }
 
   /* ---------- Challenges with a deadline ---------- */
@@ -584,6 +609,8 @@ export class Accounts {
   storedAbilities(id: number): StoredAbility[] { return (this.db.prepare("SELECT id, item AS ability, until FROM stored WHERE account = ? AND kind = 'ability' ORDER BY id").all(id) as unknown as StoredAbility[]).filter((s) => Object.hasOwn(ABILITIES, s.ability) && !isFree(s.ability)).map((s) => ({ ...s })); }
   storedArmor(id: number): StoredArmor[] { return (this.db.prepare("SELECT id, item AS armor, amount AS points FROM stored WHERE account = ? AND kind = 'armor' ORDER BY id").all(id) as unknown as StoredArmor[]).filter((s) => Object.hasOwn(ARMOR, s.armor)).map((s) => ({ ...s })); }
   isProtected(s: { until: number }) { return s.until > this.now(); }
+  /** Takes things out for a life. `marks` has to come back with what it uploads. */
+  taking<T>(id: number, take: () => T) { return this.armories.taking(id, take); }
   /** Something to start a match with. It leaves the inventory, and from then on only the match has it. With `copy` it stays, for matches where nothing counts, and so does what is protected, which is `safe` for the whole life. */
   takeOut(id: number, which: unknown, copy = false): { weapon: Held; safe: boolean } | null {
     const found = this.stored(id).find((s) => s.id === which), safe = !!found && this.isProtected(found); return found && (copy || safe || this.remove(id, found.id)) ? { weapon: { id: found.weapon, skin: found.skin }, safe } : null;
@@ -604,7 +631,7 @@ export class Accounts {
   /** Adds or takes away some of a kind. The database refuses to go below zero, and nothing is left of what runs out. */
   private count(id: number, kind: 'ammo' | 'patch', item: string, n: number) {
     if (n > 0) this.db.prepare("INSERT INTO stored (account, kind, item, skin, since, amount) VALUES (?, ?, ?, 'stock', ?, ?) ON CONFLICT (account, kind, item) WHERE kind IN ('ammo', 'patch') DO UPDATE SET amount = amount + excluded.amount").run(id, kind, item, this.now(), n);
-    if (n < 0) { this.db.prepare('UPDATE stored SET amount = amount + ? WHERE account = ? AND kind = ? AND item = ?').run(n, id, kind, item); this.db.prepare('DELETE FROM stored WHERE account = ? AND kind = ? AND item = ? AND amount = 0').run(id, kind, item); }
+    /* What was bought goes first, so that it leaves room to buy more. */ if (n < 0) { this.db.prepare('UPDATE stored SET amount = amount + ?1, bought = max(0, bought + ?1) WHERE account = ?2 AND kind = ?3 AND item = ?4').run(n, id, kind, item); this.db.prepare('DELETE FROM stored WHERE account = ? AND kind = ? AND item = ? AND amount = 0').run(id, kind, item); }
   }
   /** Keeps what fits and returns it. */
   private storeSupplies(id: number, { patches, ammo }: Supplies): Supplies {
@@ -647,7 +674,7 @@ export class Accounts {
       name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), new Set([...collection, ...bought])), rank: n + 1, created: a.created, bought,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
-      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id),
+      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
       challenges: this.pending(id, collection),
       twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, inRanking: !!a.shown, league,
     };

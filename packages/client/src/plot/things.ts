@@ -1,9 +1,10 @@
 /** The shape of everything that one can put on a plot. Each one stands on the ground with its middle at the origin and looks towards the street. A metre is 40. */
 import * as THREE from 'three';
-import type { ThingId } from '@bitlets/shared';
+import type { Look, ThingId } from '@bitlets/shared';
 import { mix } from '../render/geometry.ts';
 import { bugModel, gemModel } from '../render/models.ts';
 import { PALETTE as P } from '../render/palette.ts';
+import { GARDEN, GARDEN_MOVING, GARDEN_SHAPES, gardenPose, isPortrait, type GardenMoving } from './garden.ts';
 import { Kit, LEDS, type Piece } from './kit.ts';
 
 const TAU = Math.PI * 2, DARK = '#4d4778', CASE = '#5d5590', LID = '#8f86c4', SLOT = '#352e60', GOLD = '#ffcf4a', AMBER = '#e2a92e', CREAM = P.trim, PIPE = '#6b6596', STEEL = '#e6dff5', SHADE = '#3a3463';
@@ -71,7 +72,8 @@ function gilded(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return c;
 }
 
-const OUTSIDE: Partial<Record<ThingId, (k: Kit, kind: number) => void>> = {
+const OUTSIDE: Partial<Record<ThingId, (k: Kit, kind: number, who?: Look) => void>> = {
+  ...GARDEN,
   solar(k) {
     const tilt = 0.52, at = (x: number, z: number, up: number) => ({ x, y: 27 - z * Math.sin(tilt) + up * Math.cos(tilt), z: z * Math.cos(tilt) + up * Math.sin(tilt), rx: tilt });
     k.m.box(0, 0, 0, 58, 4, 34, '#d9cdee').box(-18, 4, -8, 5, 26, 5, PIPE).box(18, 4, -8, 5, 26, 5, PIPE).box(-18, 4, 10, 5, 14, 5, PIPE).box(18, 4, 10, 5, 14, 5, PIPE);
@@ -119,19 +121,31 @@ const OUTSIDE: Partial<Record<ThingId, (k: Kit, kind: number) => void>> = {
 };
 
 /** How many different ones there are of each, so that a wood is not the same tree again and again. */
-const KINDS: Partial<Record<ThingId, number>> = { tree: 20, rock: 6, sapling: 5, path: 6 };
+const KINDS: Partial<Record<ThingId, number>> = { tree: 20, rock: 6, sapling: 5, path: 6, sunflowers: 2 };
 export const looks = (kind: ThingId, id: number) => id % (KINDS[kind] ?? 1);
-export function build(kind: ThingId, on: boolean, look: number): Piece {
-  const k = new Kit(look + 1), server = SERVERS[kind]; if (server) { server(k, on); if (!on && kind !== 'mega') sleeping(k, 40, kind === 'old' ? 13 : 20); } else OUTSIDE[kind]?.(k, look); return k.build();
+/** What tells apart two pieces that do not look the same. */
+export const nameOf = (kind: ThingId, on: boolean, look: number, who?: Look) => `${kind} ${on} ${look}${who && isPortrait(kind) ? ` ${who.shape} ${who.finish ?? ''} ${who.eyes} ${who.hat} ${who.color}` : ''}`;
+/** `who` is the owner of the plot, for what looks like them. */
+export function build(kind: ThingId, on: boolean, look: number, who?: Look): Piece {
+  const k = new Kit(look + 1), server = SERVERS[kind]; if (server) { server(k, on); if (!on && kind !== 'mega') sleeping(k, 40, kind === 'old' ? 13 : 20); } else OUTSIDE[kind]?.(k, look, who); return k.build();
 }
 
 /** What moves by itself, in the colours that it has, and where it goes on top of what stays still. */
-export type Moving = 'rotor' | 'gem';
-export const MOVING: Partial<Record<ThingId, { what: Moving; y: number; z: number }>> = { windmill: { what: 'rotor', y: 132, z: 15 }, gem: { what: 'gem', y: 64, z: 0 } };
+export type Moving = 'rotor' | 'gem' | GardenMoving;
+export const MOVING: Partial<Record<ThingId, { what: Moving; y: number; z: number }>> = { windmill: { what: 'rotor', y: 132, z: 15 }, gem: { what: 'gem', y: 64, z: 0 }, ...GARDEN_MOVING };
 const shapes: Record<Moving, () => Piece> = {
+  ...GARDEN_SHAPES,
   rotor: () => { const k = new Kit(); k.m.add('cylinder', '#ef8b70', { rx: Math.PI / 2, sx: 6, sy: 7, sz: 6 }); for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; k.m.add('box', CREAM, { x: -Math.sin(a) * 30, y: Math.cos(a) * 30, z: 1, rz: a, sx: 9, sy: 50, sz: 2 }).add('box', '#ef8b70', { x: -Math.sin(a) * 52, y: Math.cos(a) * 52, z: 1.4, rz: a, sx: 9.2, sy: 7, sz: 2 }); } return k.build(); },
   gem: () => { const k = new Kit(); k.put(gemModel(), 0, 0, 0, 23); return k.build(); },
 };
 const made = new Map<Moving, Piece>(), once = (what: Moving) => () => { let p = made.get(what); if (!p) made.set(what, (p = shapes[what]())); return p; };
 /** Each one is made only once, for all that turn. */
-export const moving: Record<Moving, () => Piece> = { rotor: once('rotor'), gem: once('gem') };
+export const moving = Object.fromEntries((Object.keys(shapes) as Moving[]).map((what) => [what, once(what)])) as Record<Moving, () => Piece>;
+export const MOVERS = Object.keys(shapes) as Moving[];
+/** Something that moves: what, where it is, which way its thing looks, a number to tell it apart and, of a windmill, on how many sides there is wind. */
+export interface Turning { what: Moving; x: number; y: number; z: number; turn: number; seed: number; wind: number }
+/** Puts one of them as it is at a moment. */
+export function pose(d: THREE.Object3D, { what, x, y, z, turn, seed, wind }: Turning, t: number, still: boolean) {
+  d.position.set(x, y, z); d.rotation.set(0, turn, 0, 'YXZ'); d.scale.setScalar(1); if (what === 'rotor') d.rotation.z = (still ? 0.4 : t * (0.7 + wind * 0.42)) + seed; else if (what === 'gem') { if (!still) { d.position.y += Math.sin(t * 1.4 + seed) * 3; d.rotation.y += t * 0.7 + seed; } }
+  else { const p = gardenPose(what, still ? 0 : t, still ? 0 : seed); d.position.y += p.y ?? 0; d.rotation.x = p.rx ?? 0; d.rotation.y += p.ry ?? 0; d.scale.y = p.tall ?? 1; }
+}

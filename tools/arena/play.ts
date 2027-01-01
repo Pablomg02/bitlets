@@ -1,8 +1,25 @@
-import { BASE_WEAPONS, BOT_LEVELS, BOT_LEVEL_IDS, FREE_ABILITIES, Rng, Sim, TICK_RATE, WORLD_H, WORLD_W, type AbilityId, type Bit, type BotLevel, type BotSkill, type WeaponId } from '@bitlets/shared';
+import { ARMOR_IDS, BASE_WEAPONS, BOT_LEVELS, BOT_LEVEL_IDS, FREE_ABILITIES, PATCH_IDS, Rng, Sim, TICK_RATE, WEAPON_IDS, WORLD_H, WORLD_W, ammoOf, armorPrice, foundOf, fullArmor, noBullets, priceOf, suppliesOut, suppliesPrice, type AbilityId, type ArmorId, type Bit, type BotLevel, type BotSkill, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
 
-/** Somebody who takes part: a level, perhaps with something changed, such as `hard` or `hard:dodge=0,react=0.3`. */
+/** What somebody starts each life with in the matches, instead of what bots usually do. */
+export interface Kit { weapon: WeaponId | null; armor: ArmorId | null; supplies: Supplies; tokens: number }
+/** What comes after the level: `+rifle+light+2patch+60ammo+100tokens`, where `ammo` is for its weapon, or `+nothing`, which is a basic weapon and no more. Null if there is nothing. */
+export function kitOf(spec: string): Kit | null {
+  const [, ...parts] = spec.split('+'); if (!parts.length) return null; const kit: Kit = { weapon: null, armor: null, supplies: { patches: [], ammo: noBullets() }, tokens: 0 };
+  for (const p of parts) {
+    const [, many, id] = /^(\d*)([a-z]+)$/.exec(p) ?? [], n = Number(many || 1), kind = kit.weapon && ammoOf(kit.weapon); if (id === 'nothing') continue;
+    if (WEAPON_IDS.includes(id as WeaponId)) kit.weapon = id as WeaponId; else if (ARMOR_IDS.includes(id as ArmorId)) kit.armor = id as ArmorId; else if (PATCH_IDS.includes(id as PatchId)) kit.supplies.patches.push(...Array<PatchId>(n).fill(id as PatchId));
+    else if (id === 'tokens') kit.tokens = n; else if (id === 'ammo' && kind) kit.supplies.ammo[kind] = n; else throw new Error(`"${p}" is not something to start with, such as rifle, light, 2patch, 60ammo after a weapon, 100tokens or nothing`);
+  }
+  return kit;
+}
+/** What it is worth, without the tokens. */
+export const worthOf = ({ weapon, armor, supplies }: Kit) => (weapon ? priceOf(weapon) ?? 0 : 0) + (armor ? priceOf(armor)! : 0) + suppliesPrice(supplies);
+/** What a bit takes home besides tokens, at what it is worth. */
+const carried = (b: Bit) => { const w = foundOf(b); return (w && !w.given ? priceOf(w.id) ?? 0 : 0) + (b.armor ? armorPrice(b.armor.id, b.armor.points) : 0) + suppliesPrice(suppliesOut(b)); };
+
+/** Somebody who takes part: a level, perhaps with something changed, such as `hard` or `hard:dodge=0,react=0.3`. What comes after a `+` is for `kitOf`. */
 export function contestant(spec: string): BotSkill {
-  const [level, changes] = spec.split(':'), skill = { ...BOT_LEVELS[level as BotLevel] };
+  const [level, changes] = spec.split('+')[0]!.split(':'), skill = { ...BOT_LEVELS[level as BotLevel] };
   if (!BOT_LEVEL_IDS.includes(level as BotLevel)) throw new Error(`There is no level called "${level}". There are ${BOT_LEVEL_IDS.join(', ')}`);
   for (const c of changes ? changes.split(',') : []) {
     const [k, v] = c.split('='); if (!Object.hasOwn(skill, k!) || !v || !Number.isFinite(Number(v))) throw new Error(`"${c}" is not a change such as react=0.3. What can be changed is ${Object.keys(skill).join(', ')}`);
@@ -37,18 +54,18 @@ export function duel(job: DuelJob): DuelResult {
 }
 
 export interface RoomJob { kind: 'room'; seed: number; minutes: number; size: number; contestants: string[] }
-export interface Tally { minutes: number; kills: number; deaths: number; byBug: number; uploads: number; uploaded: number; earned: number; bigBugs: number; spent: number; stuck: number }
-export const noTally = (): Tally => ({ minutes: 0, kills: 0, deaths: 0, byBug: 0, uploads: 0, uploaded: 0, earned: 0, bigBugs: 0, spent: 0, stuck: 0 });
-export interface RoomResult { kind: 'room'; tallies: Record<string, Tally>; /** Milliseconds per step. */ load: number; weapons: Record<string, { seconds: number; kills: number; deaths: number }>; abilities: Record<string, { uses: number; kills: number }>; /** By the piece it wears. */ armor: Record<string, { seconds: number; kills: number; deaths: number }> }
+export interface Tally { minutes: number; kills: number; deaths: number; byBug: number; uploads: number; uploaded: number; earned: number; bigBugs: number; spent: number; stuck: number; /** What the things that it takes home are worth, besides the tokens that it got for the weapon. */ things: number; /** Lives that end in the first minute, and all of them. */ early: number; lives: number }
+export const noTally = (): Tally => ({ minutes: 0, kills: 0, deaths: 0, byBug: 0, uploads: 0, uploaded: 0, earned: 0, bigBugs: 0, spent: 0, stuck: 0, things: 0, early: 0, lives: 0 });
+export interface RoomResult { kind: 'room'; tallies: Record<string, Tally>; /** Milliseconds per step. */ load: number; weapons: Record<string, { seconds: number; kills: number; deaths: number }>; abilities: Record<string, { uses: number; kills: number }>; /** By the piece it wears. */ armor: Record<string, { seconds: number; kills: number; deaths: number }>; /** How many times the first one has deleted the second, as "first > second". */ between: Record<string, number> }
 
 /** A whole match, with its bugs and its machines, in which as many bits play like each contestant. */
 export function room(job: RoomJob): RoomResult {
   const tallies: Record<string, Tally> = Object.fromEntries(job.contestants.map((c) => [c, noTally()])), who = new Map<number, Tally>(), last = new Map<number, [number, number, number]>();
-  const weapons: RoomResult['weapons'] = {}, abilities: RoomResult['abilities'] = {}, armor: RoomResult['armor'] = {}, armorOf = (b: Bit) => (armor[b.armor?.id ?? 'none'] ??= { seconds: 0, kills: 0, deaths: 0 }), weaponOf = (b: Bit) => (weapons[b.weapon.id] ??= { seconds: 0, kills: 0, deaths: 0 });
+  const between: RoomResult['between'] = {}, named = new Map<number, string>(), weapons: RoomResult['weapons'] = {}, abilities: RoomResult['abilities'] = {}, armor: RoomResult['armor'] = {}, armorOf = (b: Bit) => (armor[b.armor?.id ?? 'none'] ??= { seconds: 0, kills: 0, deaths: 0 }), weaponOf = (b: Bit) => (weapons[b.weapon.id] ??= { seconds: 0, kills: 0, deaths: 0 });
   const sim = new Sim({
     seed: job.seed, events: {
-      deleted: (b, by) => { const t = who.get(b.id)!; t.deaths++; weaponOf(b).deaths++; armorOf(b).deaths++; if (by?.kind === 'bug') t.byBug++; if (by?.kind === 'bit' && by.bit !== b) { who.get(by.bit.id)!.kills++; armorOf(by.bit).kills++; (weapons[by.weapon] ??= { seconds: 0, kills: 0, deaths: 0 }).kills++; const l = by.bit.lastAbility; if (l && sim.time - l.at < 3) (abilities[l.id] ??= { uses: 0, kills: 0 }).kills++; } },
-      uploaded: (b, n) => { const t = who.get(b.id)!; t.uploads++; t.uploaded += n; },
+      deleted: (b, by) => { const t = who.get(b.id)!; t.deaths++; t.lives++; if (b.life.seconds < 60) t.early++; weaponOf(b).deaths++; armorOf(b).deaths++; if (by?.kind === 'bug') t.byBug++; if (by?.kind === 'bit' && by.bit !== b) { who.get(by.bit.id)!.kills++; const pair = `${named.get(by.bit.id)} > ${named.get(b.id)}`; between[pair] = (between[pair] ?? 0) + 1; armorOf(by.bit).kills++; (weapons[by.weapon] ??= { seconds: 0, kills: 0, deaths: 0 }).kills++; const l = by.bit.lastAbility; if (l && sim.time - l.at < 3) (abilities[l.id] ??= { uses: 0, kills: 0 }).kills++; } },
+      uploaded: (b, n) => { const t = who.get(b.id)!; t.uploads++; t.lives++; t.uploaded += n; t.things += carried(b) - b.life.sold; },
       bought: (b, _i, price) => { who.get(b.id)!.spent += price; },
       ability: (_b, id) => { (abilities[id] ??= { uses: 0, kills: 0 }).uses++; },
       notice: (b, code) => { if (code === 'big_bug') who.get(b.id)!.bigBugs++; },
@@ -61,12 +78,19 @@ export function room(job: RoomJob): RoomResult {
   });
   sim.fillWithBots(job.size, true);
   // Which bit gets which does not depend on how they were made.
-  sim.bits.forEach((b, i) => { const c = job.contestants[(i + job.seed) % job.contestants.length]!; b.brain!.skill = contestant(c); who.set(b.id, tallies[c]!); });
+  sim.bits.forEach((b, i) => { const c = job.contestants[(i + job.seed) % job.contestants.length]!; b.brain!.skill = contestant(c); who.set(b.id, tallies[c]!); named.set(b.id, c); });
+  // Those with something of their own start every life with it, the first one too.
+  const kits = new Map(job.contestants.map((c) => [c, kitOf(c)])), place = sim.place.bind(sim);
+  sim.place = (b, tokens, gear, base, more) => {
+    const kit = kits.get(named.get(b.id)!); if (!kit) { place(b, tokens, gear, base, more); return; } const own = sim.rng.pick(['pistol', 'knife'] as const);
+    b.weapon = { id: kit.weapon ?? own, skin: 'stock' }; place(b, kit.tokens, 0, { id: own, skin: 'stock' }, { armor: kit.armor && fullArmor(kit.armor), supplies: kit.supplies });
+  };
+  for (const b of sim.bits) if (kits.get(named.get(b.id)!)) sim.place(b, 0);
   const started = performance.now(), steps = job.minutes * 60 * TICK_RATE;
   for (let i = 0; i < steps; i++) { sim.step(STEP); sim.fx.length = 0; }
   const load = (performance.now() - started) / steps;
   for (const b of sim.bits) who.get(b.id)!.minutes += job.minutes;
-  return { kind: 'room', tallies, load, weapons, abilities, armor };
+  return { kind: 'room', tallies, load, weapons, abilities, armor, between };
 }
 
 export type Job = DuelJob | RoomJob;

@@ -11,15 +11,15 @@ import { emptyScene, type BitView } from '../render/scene.ts';
 import { moodAt } from '../render/sky.ts';
 import { LENS, arrival, kept, project, ray, standing, toward, type Eye, type Frame, type Point } from './camera.ts';
 import { hourOf, lightAt, onwards } from './clock.ts';
-import { belongings, floor, roof, type Gun } from './house.ts';
+import { belongings, floor, rackOf, roof, type Gear, type Gun } from './house.ts';
 import { LAYERS, release, skins, type Layer, type Piece } from './kit.ts';
 import { FLOOR, HALF, SLAB, edge, floorAt, floorsOf, into, placeOf, rooms, slotAt, topOf, type Box, type Place } from './layout.ts';
 import { merge, type Part } from './merge.ts';
 import { balance, isServer, windsOf } from './place.ts';
-import { MOVING, build, looks, moving, type Moving } from './things.ts';
+import { MOVERS, MOVING, build, looks, moving, nameOf, pose, type Turning } from './things.ts';
 import { Walker } from './walk.ts';
 
-export interface Owner { look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; tokens: number }
+export interface Owner { look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; gear: Gear; tokens: number }
 /** Something that is not there yet, and whether it could be. */
 export interface Ghost { kind: ThingId; spot: Spot; fits: boolean; /** The one that moves, which is not drawn where it was. */ id?: number }
 /** What is pointed out: the places where something fits, what is chosen and what is in the way. */
@@ -47,7 +47,7 @@ export class PlotWorld {
   private still = new Map<Layer, THREE.Mesh>(); private pieces = new Map<string, Piece>(); private shell: { key: string; floors: Piece[]; roof: Piece } | null = null; private goods: { key: string; piece: Piece } | null = null;
   /** Floors that are built before the first picture. */
   private early: Piece[] = [];
-  private movers = new Map<Moving, THREE.InstancedMesh>(); private turning: { what: Moving; x: number; y: number; z: number; turn: number; seed: number; /** Of a windmill, on how many sides. */ wind: number }[] = [];
+  /** One mesh for each kind of what moves, with a second one for what shines. */ private movers = new Map<string, THREE.InstancedMesh>(); private turning: Turning[] = [];
   private actors: Actors; private walker: Walker; private loose: Loose[] = []; private rising: Rising | null = null; private dirty = true;
   private dust: THREE.InstancedMesh; private puffs: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number }[] = []; private rng = new Rng(5);
   private ghost_: Ghost | null = null; private ghostRoot = new THREE.Group(); private ghostKey = ''; private hint: THREE.Mesh; private mark: THREE.Mesh; private arrow: THREE.Mesh; private pointed: Point | null = null; private shine: THREE.Mesh; private marks: Marks = {};
@@ -75,10 +75,10 @@ export class PlotWorld {
   update(plot: Plot, owner: Owner = this.owner) { if (plot !== this.plot) this.walker.update(plot); if (plot === this.plot && owner === this.owner && !this.dirty) return; this.plot = plot; this.owner = owner; this.dirty = true;
     // What was on its way down may have been refused.
     this.loose = this.loose.filter((l) => { const there = plot.things.some((t) => t.id === l.id); if (!there) this.scene.remove(l.root); return there; }); if (this.rising && this.rising.level !== plot.house) this.endRise(); }
-  private piece(kind: ThingId, on: boolean, look: number): Piece { const key = `${kind} ${on} ${look}`; let p = this.pieces.get(key); if (!p) this.pieces.set(key, (p = build(kind, on, look))); return p; }
+  private piece(kind: ThingId, on: boolean, look: number): Piece { const key = nameOf(kind, on, look, this.owner.look); let p = this.pieces.get(key); if (!p) this.pieces.set(key, (p = build(kind, on, look, this.owner.look))); return p; }
   private house() {
     const { house } = this.plot, color = COLORS[this.owner.look.color] ?? COLORS[0]!, paint = this.trying ?? this.plot.paint, key = `${house} ${color} ${paint.roof} ${paint.walls}`; if (this.shell?.key !== key) { if (this.shell) for (const p of [...this.shell.floors, this.shell.roof]) release(p); this.shell = { key, floors: Array.from({ length: floorsOf(house) }, (_, f) => this.early.shift() ?? floor(house, f, paint)), roof: roof(house, color, paint) }; }
-    const has = `${house} ${Math.round(Math.log2(1 + this.owner.tokens) * 6)} ${this.owner.guns.map((g) => g.id + g.skin).join()}`; if (this.goods?.key !== has) { if (this.goods) release(this.goods.piece); this.goods = { key: has, piece: belongings(house, this.owner.tokens, this.owner.guns) }; }
+    const has = `${house} ${Math.round(Math.log2(1 + this.owner.tokens) * 6)} ${this.owner.guns.map((g) => g.id + g.skin).join()} ${Object.values(this.owner.gear).join(' ')}`; if (this.goods?.key !== has) { if (this.goods) release(this.goods.piece); this.goods = { key: has, piece: belongings(house, this.owner.tokens, this.owner.guns, this.owner.gear) }; }
     return { ...this.shell, goods: this.goods.piece };
   }
   /** Shows the house in other colours, or in its own with null. */
@@ -97,9 +97,9 @@ export class PlotWorld {
     this.lit.unshift({ at: [r.x, FLOOR * 0.8, r.z + 40], color: '#ffdca6', day: 0.18, night: 0.5, far: 250 }, { at: [r.x, HOUSES[plot.house]!.slots.length * FLOOR * 0.62, r.z + 60], color: '#8df2ff', day: warm && plot.house > 1 ? 0.35 : 0, night: warm && plot.house > 1 ? 0.95 : 0, far: 380 });
     if (HOUSES[plot.house]!.loft) this.lit.splice(2, 0, { at: [r.x - 20, topOf(plot.house) - 40, r.front - 10], color: '#ffe2ae', day: 0.45, night: 0.8, far: 260 });
     for (const l of LAYERS) { let m = this.still.get(l); if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), this.skins[l]); m.castShadow = m.receiveShadow = l === 'solid' || l === 'gold'; m.frustumCulled = false; if (l === 'clear' || l === 'pool') m.renderOrder = 3; this.still.set(l, m); this.scene.add(m); } m.geometry.dispose(); m.geometry = merge(parts[l]); m.visible = parts[l].length > 0; }
-    for (const what of ['rotor', 'gem'] as const) { const n = this.turning.filter((q) => q.what === what).length; let m = this.movers.get(what); if (!n) { if (m) m.count = 0; continue; } if (!m) { const p = moving[what](); m = new THREE.InstancedMesh(p.layers.solid!, what === 'gem' ? this.jewel : this.skins.solid, PLOT.most); m.castShadow = true; m.frustumCulled = false; this.movers.set(what, m); this.scene.add(m); } m.count = n; }
+    for (const what of MOVERS) { const n = this.turning.filter((q) => q.what === what).length; for (const l of ['solid', 'glow'] as const) { const key = `${what} ${l}`; let m = this.movers.get(key); if (!n) { if (m) m.count = 0; continue; } if (!m) { const g = moving[what]().layers[l]; if (!g) continue; m = new THREE.InstancedMesh(g, what === 'gem' ? this.jewel : this.skins[l], PLOT.most); m.castShadow = l === 'solid'; m.frustumCulled = false; this.movers.set(key, m); this.scene.add(m); } m.count = n; } }
   }
-  private group(p: Piece, look = this.skins, into = new THREE.Group()) { for (const l of LAYERS) { const g = p.layers[l]; if (!g || l === 'pool') continue; const m = new THREE.Mesh(g, look[l]); m.castShadow = l === 'solid' || l === 'gold'; m.receiveShadow = m.castShadow && look === this.skins; if (l === 'clear') m.renderOrder = 3; into.add(m); } return into; }
+  private group(p: Piece, look = this.skins, into = new THREE.Group(), at = { y: 0, z: 0 }) { for (const l of LAYERS) { const g = p.layers[l]; if (!g || l === 'pool') continue; const m = new THREE.Mesh(g, look[l]); m.position.set(0, at.y, at.z); m.castShadow = l === 'solid' || l === 'gold'; m.receiveShadow = m.castShadow && look === this.skins; if (l === 'clear') m.renderOrder = 3; into.add(m); } return into; }
 
   /* ---------- What happens ---------- */
   /** Something new, or in another place: it falls from the hand. */
@@ -146,7 +146,7 @@ export class PlotWorld {
 
   /* ---------- What is pointed out ---------- */
   ghost(g: Ghost | null) {
-    const before = this.ghost_?.id; this.ghost_ = g; if (before !== g?.id) this.dirty = true; const key = g ? `${g.kind} ${g.fits}` : ''; if (key !== this.ghostKey) { this.ghostKey = key; this.ghostRoot.clear(); if (g) { this.group(this.piece(g.kind, true, looks(g.kind, g.id ?? 1)), g.fits ? this.pale : this.faint, this.ghostRoot); const mover = MOVING[g.kind]; if (mover) { const m = new THREE.Mesh(moving[mover.what]().layers.solid, (g.fits ? this.pale : this.faint).solid); m.position.set(0, mover.y, mover.z); this.ghostRoot.add(m); } } }
+    const before = this.ghost_?.id; this.ghost_ = g; if (before !== g?.id) this.dirty = true; const key = g ? `${g.kind} ${g.fits}` : ''; if (key !== this.ghostKey) { this.ghostKey = key; this.ghostRoot.clear(); if (g) { this.group(this.piece(g.kind, true, looks(g.kind, g.id ?? 1)), g.fits ? this.pale : this.faint, this.ghostRoot); const mover = MOVING[g.kind]; if (mover) this.group(moving[mover.what](), g.fits ? this.pale : this.faint, this.ghostRoot, mover); } }
     this.ghostRoot.visible = !!g; if (g) { const at = placeOf(g.kind, g.spot, this.plot.house); this.ghostRoot.userData = at; this.ghostRoot.rotation.y = QUARTER * at.turn; } this.point(this.marks);
   }
   point(marks: Marks) {
@@ -168,14 +168,14 @@ export class PlotWorld {
     const side = now.x > next.x, x = side ? (edge(next.x + next.w) + edge(now.x + now.w)) / 2 : 0, z = side ? edge(next.y + next.d) - 26 : edge(next.y + next.d) - 15; if (!side && next.d === now.d) return; const c = '#fff8ec'; flat(m, x - 8, z - 2, x + 8, z + 11, c, 2.4); m.tri([x - 13, 2.4, z - 2], [x + 13, 2.4, z - 2], [x, 2.4, z - 14], c, 0);
   }
   /** What is under a dot of the window: a thing, the house or nothing. */
-  under(x: number, y: number): Thing | 'jar' | 'house' | null {
-    const line = ray(x, y, this.eye, this.frame), { house } = this.plot, r = rooms(house); let best: Thing | 'jar' | 'house' | null = null, near = into(line, { x: r.x, y: 0, z: r.z, w: r.w, h: topOf(house) + 10, d: r.d }) ?? Infinity; if (near < Infinity) best = 'house';
+  under(x: number, y: number): Thing | 'jar' | 'rack' | 'house' | null {
+    const line = ray(x, y, this.eye, this.frame), { house } = this.plot, r = rooms(house); let best: Thing | 'jar' | 'rack' | 'house' | null = null, near = into(line, { x: r.x, y: 0, z: r.z, w: r.w, h: topOf(house) + 10, d: r.d }) ?? Infinity; if (near < Infinity) best = 'house';
     // What is inside is behind the edge of the house, but one sees it through the front.
-    for (const t of this.plot.things) { const k = into(line, this.boxOf(t)); if (k === null) continue; if (t.floor !== null ? best === 'house' || best === null || k < near : k < near) { best = t; near = k; } } if (best === 'house' && into(line, this.jars()) !== null) best = 'jar'; return best;
+    for (const t of this.plot.things) { const k = into(line, this.boxOf(t)); if (k === null) continue; if (t.floor !== null ? best === 'house' || best === null || k < near : k < near) { best = t; near = k; } } if (best === 'house' && into(line, this.jars()) !== null) best = 'jar'; if (best === 'house' && into(line, rackOf(house)) !== null) best = 'rack'; return best;
   }
   private boxOf(t: Thing): Box { const { x, y, z } = placeOf(t.kind, t, this.plot.house), a = areaOf(t.kind, t), h = Math.max(6, this.piece(t.kind, true, looks(t.kind, t.id)).height); return t.floor === null ? { x, y, z, w: a.w * METRE * 0.92, h, d: a.d * METRE * 0.92 } : { x, y, z, w: 42, h: FLOOR - SLAB, d: 40 }; }
   /** The tanks where the tokens are, seen through the front. */
-  private jars(): Box { const [x, , z] = this.vault(), few = this.plot.house < 3; return { x, y: floorAt(0), z, w: few ? 46 : 124, h: few ? 58 : 76, d: 44 }; }
+  private jars(): Box { const [x, , z] = this.vault(), few = this.plot.house < 3; return { x, y: floorAt(0), z, w: few ? 46 : 124, h: few ? 46 : 76, d: 44 }; }
   /** Where the tokens are, for the button that collects them and for the ones that fly. */
   vault(): Point { const r = rooms(this.plot.house); return [r.right - (this.plot.house < 3 ? 31 : 70), floorAt(0) + (this.plot.house < 3 ? 30 : 48), r.front - 40]; }
 
@@ -192,7 +192,7 @@ export class PlotWorld {
     const k = 1500 / Math.hypot(...mood.sunFrom); this.sun.position.set(mood.sunFrom[0] * k, mood.sunFrom[1] * k, mood.sunFrom[2] * k); this.lamps.forEach((l, i) => { const o = this.lit[i]; l.intensity = o ? lerp(o.day, o.night, night) : 0; if (o) { l.position.set(...o.at); l.color.set(o.color); l.distance = o.far; } });
     // The lights take turns, each at its own pace.
     if (!this.calm) for (const [i, l] of (['blinkA', 'blinkB', 'blinkC'] as const).entries()) (this.skins[l] as THREE.MeshBasicMaterial).color.setScalar(Math.sin(t * (2.1 + i * 1.3) + i * 2) + Math.sin(t * (5.3 - i) + i) * 0.6 > -0.5 ? 1 : 0.34);
-    const seat = new Map<Moving, number>(), d = this.dummy; for (const q of this.turning) { const n = seat.get(q.what) ?? 0; seat.set(q.what, n + 1); d.position.set(q.x, q.y + (q.what === 'gem' && !this.calm ? Math.sin(t * 1.4 + q.seed) * 3 : 0), q.z); d.rotation.set(0, q.turn + (q.what === 'gem' ? (this.calm ? 0 : t * 0.7 + q.seed) : 0), q.what === 'rotor' ? (this.calm ? 0.4 : t * (0.7 + q.wind * 0.42)) + q.seed : 0, 'YXZ'); d.scale.setScalar(1); d.updateMatrix(); this.movers.get(q.what)!.setMatrixAt(n, d.matrix); } for (const m of this.movers.values()) if (m.count) m.instanceMatrix.needsUpdate = true; d.rotation.order = 'XYZ';
+    const seat = new Map<string, number>(), d = this.dummy; for (const q of this.turning) { const n = seat.get(q.what) ?? 0; seat.set(q.what, n + 1); pose(d, q, t, this.calm); d.updateMatrix(); for (const l of ['solid', 'glow']) this.movers.get(`${q.what} ${l}`)?.setMatrixAt(n, d.matrix); } for (const m of this.movers.values()) if (m.count) m.instanceMatrix.needsUpdate = true; d.rotation.order = 'XYZ';
     const at = this.ghostRoot.userData as Partial<Place>; if (this.ghost_) this.ghostRoot.position.set(at.x!, at.y! + (this.calm ? 6 : 8 + Math.sin(t * 4) * 3), at.z!); if (this.pointed) { this.arrow.position.set(this.pointed[0], this.pointed[1] + (this.calm ? 0 : Math.abs(Math.sin(t * 3.4)) * 9), this.pointed[2]); this.arrow.rotation.y = this.calm ? 0 : t * 1.6; }
     (this.shine.material as THREE.MeshBasicMaterial).opacity = this.calm ? 0.28 : 0.2 + Math.sin(t * 4.5) * 0.12; this.walker.step(dt); const w = this.walker, bit: BitView = { id: 1, name: '', bot: false, look: this.owner.look, x: w.x, y: w.z, a: w.a, vx: w.vx, vy: w.vz, hp: 100, tokens: 0, weapon: this.owner.weapon, skin: this.owner.skin, phase: w.phase, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' };
     this.actors.glow = mood.glow; this.actors.draw({ ...emptyScene(), bits: [bit] }, t);
@@ -206,7 +206,7 @@ export class PlotWorld {
     const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 6000), sun = new THREE.DirectionalLight('#ffe6c0', 0.72), W = 192, H = 144; sun.position.set(-260, 620, 420); scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.72)); scene.background = new THREE.Color(); cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.setPixelRatio(1); renderer.setSize(W, H, false);
     for (const { kind, canvas } of wanted) {
       const level = Math.min(HOUSES.length - 1, this.plot.house + 1), own = kind === 'house' ? [...Array.from({ length: floorsOf(level) }, (_, f) => floor(level, f, this.plot.paint)), roof(level, COLORS[this.owner.look.color] ?? COLORS[0]!, this.plot.paint)] : null, root = new THREE.Group(); for (const p of own ?? [this.piece(kind as ThingId, true, looks(kind as ThingId, 1))]) this.group(p, this.skins, root);
-      const mover = kind === 'house' ? null : MOVING[kind]; let extra: Piece | null = null; if (mover) { extra = moving[mover.what](); const m = new THREE.Mesh(extra.layers.solid, this.skins.solid); m.position.set(0, mover.y, mover.z); root.add(m); }
+      const mover = kind === 'house' ? null : MOVING[kind]; let extra: Piece | null = null; if (mover) { extra = moving[mover.what](); this.group(extra, this.skins, root, mover); }
       const box = new THREE.Box3().setFromObject(root), middle = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, far = (r * (kind === 'windmill' || (kind !== 'house' && thingOf(kind).inside) ? 0.9 : 0.72)) / Math.tan((12 * Math.PI) / 180), turn = kind === 'house' ? 0.35 : 0.5; scene.add(root); (scene.background as THREE.Color).set(kind === 'house' ? '#bfe3f0' : isServer(kind) && kind !== 'mega' ? '#c3cdf2' : '#bfe6c0');
       cam.position.set(middle.x + Math.sin(turn) * far, middle.y + far * 0.42, middle.z + Math.cos(turn) * far); cam.lookAt(middle); renderer.render(scene, cam); canvas.width = W; canvas.height = H; canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0, W, H); scene.remove(root); for (const p of own ?? []) release(p); if (extra) release(extra);
     }

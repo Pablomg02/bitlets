@@ -2,7 +2,9 @@
  * The plot of each player: a house, servers, what gives them energy and decoration. Pure functions: the page uses them to show what would happen and the server to decide it. Every number of it is
  * here. How long each step takes is in docs/design.md.
  */
+import type { Errands } from './errands.ts';
 import { clamp } from './math.ts';
+import { onSale } from './shelf.ts';
 
 /** Cells along each side, each a metre wide. It never gets smaller: people would have to move what they have built. The street is in front, after the last row. */
 export const PLOT = { cells: 18, /** Things outside, without what one walks over. Servers have the places of the house. */ most: 160, /** And of those, paths. */ flat: 200, /** What selling gives back of what was paid, and for how many minutes it gives all of it. */ sale: 0.5, undo: 10, /** Energy that comes from the street for nothing: enough for a rack instead of the old computer. */ grid: 5, /** Tokens that are not real, for whoever tries it without an account. */ trial: 3000 } as const;
@@ -21,7 +23,7 @@ export const HOUSES: readonly HouseSpec[] = [
 ];
 
 /** `inside` takes one place on a floor. The rest stands outside, on `w` by `d` cells. Servers have `compute` and use `power`; stations `give` it. */
-export interface ThingSpec { price: number; inside?: true; w: number; d: number; compute?: number; power?: number; give?: number; /** Whether it gives more with room around it: see `airOf`. */ air?: true; /** Something to walk over. */ flat?: true; /** Low enough for the wind to go over it. What is flat is too. */ low?: true }
+export interface ThingSpec { price: number; inside?: true; w: number; d: number; compute?: number; power?: number; give?: number; /** Whether it gives more with room around it: see `airOf`. */ air?: true; /** Something to walk over. */ flat?: true; /** Low enough for the wind to go over it. What is flat is too. */ low?: true; /** The house gives it for an errand: it cannot be bought or sold, and there is only one. */ given?: true }
 export const THINGS = {
   // The better one is, the less room and energy each unit of computing takes.
   old: { price: 120, inside: true, w: 1, d: 1, compute: 2, power: 2 },
@@ -49,10 +51,41 @@ export const THINGS = {
   // The land has some at first. Whoever clears them can have others.
   tree: { price: 30, w: 1, d: 1 },
   rock: { price: 20, w: 1, d: 1, low: true },
+
+  fence: { price: 25, w: 1, d: 1, low: true },
+  vegetables: { price: 90, w: 2, d: 2, low: true },
+  bulbs: { price: 300, w: 4, d: 1, low: true },
+  statue: { price: 12_000, w: 2, d: 2 },
+  // Only on the shelf of the week: see shelf.ts.
+  sunflowers: { price: 70, w: 1, d: 1 },
+  mailbox: { price: 100, w: 1, d: 1, low: true },
+  flamingo: { price: 150, w: 1, d: 1, low: true },
+  hammock: { price: 250, w: 3, d: 1, low: true },
+  swing: { price: 350, w: 3, d: 2 },
+  campfire: { price: 450, w: 2, d: 2, low: true },
+  duckpool: { price: 900, w: 3, d: 3, low: true },
+  arcade: { price: 1200, w: 1, d: 1 },
+  telescope: { price: 1800, w: 2, d: 2 },
+  fountain: { price: 3000, w: 3, d: 3 },
+  stage: { price: 5000, w: 4, d: 3 },
+  dish: { price: 8000, w: 3, d: 3 },
+  // Only from errands: see errands.ts.
+  wormery: { price: 0, w: 2, d: 1, low: true, given: true },
+  planter: { price: 0, w: 2, d: 1, low: true, given: true },
+  scooter: { price: 0, w: 2, d: 1, low: true, given: true },
+  cart: { price: 0, w: 2, d: 1, low: true, given: true },
+  flag: { price: 0, w: 1, d: 1, given: true },
+  cloud: { price: 0, w: 2, d: 2, given: true },
+  goo: { price: 0, w: 2, d: 2, given: true },
+  padlock: { price: 0, w: 2, d: 2, given: true },
+  shard: { price: 0, w: 2, d: 2, given: true },
+  // Add at the end: a page from before says how many of these it knows. See `known`.
 } as const satisfies Record<string, ThingSpec>;
 export type ThingId = keyof typeof THINGS;
 export const THING_IDS = Object.keys(THINGS) as ThingId[];
 export const thingOf = (id: ThingId): ThingSpec => THINGS[id];
+/** What a page from before the shelf of the week knows, which is the first ones. */
+export const FIRST_THINGS = THING_IDS.indexOf('fence');
 export const isThing = (id: unknown): id is ThingId => typeof id === 'string' && Object.hasOwn(THINGS, id);
 
 /** Where something is. On a `floor`, `x` is the place along the wall and `y` is 0. Outside, `floor` is null and `x`, `y` is its corner closest to the back on the left. `turn` is how many quarters it has turned: 0 looks at the street and 1 to the right. */
@@ -63,7 +96,7 @@ export const isTurn = (v: unknown): v is Turn => v === 0 || v === 1 || v === 2 |
  * that it has taken the place of, and what that one gave: during that time it can come back. */
 export interface Thing extends Spot { id: number; kind: ThingId; paid?: number; at?: number; was?: Was }
 export interface Was { kind: ThingId; paid?: number; at?: number; gave: number }
-export interface Plot { /** Which of HOUSES. */ house: number; things: Thing[]; /** The next `id`. */ next: number; paint: Paint }
+export interface Plot { /** Which of HOUSES. */ house: number; things: Thing[]; /** The next `id`. */ next: number; paint: Paint; /** What the house has given, once each. Whatever of it is not in `things` is put away. */ gifts?: readonly ThingId[] }
 
 /** Colours for the house, and what each one costs. Once bought it is there for ever, to change back and forth. How each one looks is for the page. */
 export const PAINTS = {
@@ -82,8 +115,8 @@ export const paintCost = ({ paint }: Pick<Plot, 'paint'>, part: PlotPart, color:
 export const FIRST_PAINT: Paint = { roof: 'coral', walls: 'sky', has: [] };
 
 export type PlotAction = { a: 'grow' } | ({ a: 'put'; kind: ThingId } & Spot) | ({ a: 'move'; id: number } & Spot) | { a: 'swap'; id: number; kind: ThingId } | { a: 'sell'; id: number } | { a: 'paint'; part: PlotPart; color: RoofColor | WallColor };
-/** Why not: it does not go there, there is something there, there is no such thing or colour, there is no bigger house or there are too many things. */
-export type PlotRefusal = 'bad_spot' | 'taken' | 'no_thing' | 'biggest' | 'plot_full';
+/** Why not: it does not go there, there is something there, there is no such thing or colour, there is no bigger house, there are too many things, it is not on sale this week or it has not been given or is already out. */
+export type PlotRefusal = 'bad_spot' | 'taken' | 'no_thing' | 'biggest' | 'plot_full' | 'not_now' | 'not_yours';
 
 const LAND: readonly [ThingId, number, number][] = [
   ['tree', 1, 1], ['tree', 3, 0], ['tree', 14, 0], ['tree', 16, 1], ['tree', 0, 5], ['tree', 17, 6], ['tree', 2, 8], ['tree', 15, 9], ['tree', 1, 12], ['tree', 16, 13], ['tree', 4, 15], ['tree', 13, 16], ['tree', 0, 16],
@@ -121,6 +154,8 @@ export const GIFT = 1;
 export const isLand = ({ id, paid }: Pick<Thing, 'id' | 'paid'>) => paid === undefined && id !== GIFT;
 /** Whether it is so new that all of it comes back. */
 export const isFresh = ({ at }: Pick<Thing, 'at'>, now: number) => at !== undefined && Math.abs(now - at) < PLOT.undo * 60_000;
+/** What the house has given and is not out. */
+export const putAway = ({ gifts = [], things }: Pick<Plot, 'gifts' | 'things'>) => gifts.filter((g) => !things.some((t) => t.kind === g));
 /** What selling this one gives back: all that was paid during the first minutes, and later a part of it, whatever it costs today. */
 export const giveBack = (it: Pick<Thing, 'paid' | 'at'>, now = Date.now()) => (isFresh(it, now) ? it.paid ?? 0 : Math.floor((it.paid ?? 0) * PLOT.sale));
 /** How many more of a kind there can be: what one walks over has a limit of its own, and servers only that of the house. */
@@ -136,7 +171,7 @@ export function act(plot: Plot, o: PlotAction, now = Date.now()): { plot: Plot; 
     return plot.things.some((t) => t.floor === null && overlap(areaOf(t.kind, t), houseArea(house))) ? 'taken' : { plot: { ...plot, house }, cost: next.price };
   }
   if (o.a === 'put') {
-    if (!isThing(o.kind)) return 'no_thing'; if (!thingOf(o.kind).inside && !leftOf(plot, o.kind)) return 'plot_full';
+    if (!isThing(o.kind)) return 'no_thing'; if (thingOf(o.kind).given && !putAway(plot).includes(o.kind)) return 'not_yours'; if (!onSale(o.kind, now)) return 'not_now'; if (!thingOf(o.kind).inside && !leftOf(plot, o.kind)) return 'plot_full';
     const { kind, floor, x, y, turn } = o, paid = thingOf(kind).price, no = fits(plot, kind, o); return no ?? { plot: { ...plot, things: [...plot.things, { id: plot.next, kind, floor, x, y, turn, paid, at: now }], next: plot.next + 1 }, cost: paid };
   }
   if (o.a === 'paint') {
@@ -197,4 +232,6 @@ export const earning = (plot: Plot, now: number) => balanceOf({ ...plot, things:
 export const waiting = (before: number, compute: number, seconds: number) => { const most = tipOf(compute) * (TIP.hours / 24); return Math.max(before, Math.min(most, before + (tipOf(compute) * clamp(seconds, 0, TIP.hours * 3600)) / 86_400)); };
 
 /** What the server says of a plot: `waiting` is what there is to collect right now, and `now` what time it is there. */
-export interface PlotState { plot: Plot; waiting: number; now: number }
+export interface PlotState { plot: Plot; waiting: number; now: number; /** How the errands of the house go. Only for accounts. */ errands?: Errands }
+/** What a page that knows so many kinds can draw. One that was open before an update must not break because somebody has something newer. */
+export const known = <T extends Pick<Thing, 'kind'>>(things: readonly T[], kinds: number): T[] => things.filter((t) => THING_IDS.indexOf(t.kind) < kinds);

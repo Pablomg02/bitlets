@@ -29,7 +29,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 
 ## A match
 
-1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, what to [buy for the match](#the-armoury), and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -59,6 +59,7 @@ Both ways out should leave you wanting another match, so both let you start agai
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
 | You upload | All of them go to your account. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
+| You buy in [the armoury](#the-armoury) | It comes out of the saved ones |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
@@ -83,8 +84,8 @@ deleted as often, 4.1 times. They upload less, 92 tokens against 140, because th
 
 ### Bringing tokens in
 
-Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you, or bring [what you have stored](#inventory). The amount is capped at 500 because it buys power, and what everything from the inventory is worth counts too. Simulated over 8 rooms of one hour with bots:
+There are two ways of coming in with more than a basic weapon: bring tokens and spend them at a machine once inside, where others can
+stop you, or bring what you have [stored](#inventory) or [bought at home](#the-armoury). The amount is capped at 500 because it buys power, and what everything from the inventory is worth counts too. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -138,7 +139,7 @@ Again, now that bullets, consumables and armour can come from the inventory, ove
 What saved tokens are for, besides the next match: looks, for ever. The list with every price is `GOODS` in `packages/shared/src/goods.ts`, and nothing else has to change to retune it.
 
 - **It never helps.** Everything only changes how somebody looks, how others see their name or what comes with something that happens anyway.
-- **Never by chance and never for money.** There are no boxes, no offers with an end and no other way to pay. What a challenge gives is not sold, so it still says what somebody has done.
+- **Never by chance and never for money.** There are no boxes, no discounts with an end and no other way to pay. What is on [the shelf of the week](#the-shelf-of-the-week) goes on Monday, but all of it comes back at the same price. What a challenge gives is not sold, so it still says what somebody has done.
 - **Everything can be tried on,** also by guests, who are told that buying needs an account. From 3,000 tokens on it asks before selling, because nothing is given back.
 - **Something is always close and something is far away.** The menu says what the tokens can already have or what comes next, and one can choose what to save for. The shop goes from the cheapest to the dearest.
 - **Buying never costs a place in the ranking,** which counts what has been saved and what has been spent in the shop and on the plot. Otherwise the richest would be whoever wishes for nothing.
@@ -191,12 +192,12 @@ instead of the island. Every number is in `packages/shared/src/plot.ts`.
 - **A server can take the place of another** for the difference. During the ten minutes, changing one's mind brings the old one back and everything is as it was.
 - **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. The house and its colours cannot be given back.
 - **The land can be cleared and planted again.** The trees and rocks from the start give nothing when they go, and the shop has more for a few tokens. The first computer was a present, so it gives nothing either.
-- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, benches and rocks are low and do not stop it, and neither does the edge
+- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, fences and other low things (`low` in `THINGS`) do not stop it, and neither does the edge
   of the plot.
 - **There can be 160 things outside, and 200 paths apart from them.** Servers have the places of the house.
 - **The house has a colour for the roof and another for the walls.** Three of each are free. The rest are bought once, from 200 to 3,000 tokens, and stay with the plot.
-- **What one owns is there.** Saved tokens fill the tanks, stored weapons hang on the wall and one's own bit walks around. With no loft only the best two weapons fit.
-- **Decoration helps in nothing.**
+- **What one owns is there.** Saved tokens fill the tanks, what one keeps for matches is on the wall and one's own bit walks around. Pressing on the wall opens [the armoury](#the-armoury). With no loft only the best of it fits.
+- **Decoration helps in nothing.** Most of it is always on sale, from 10 tokens to 12,000. Some is only there [some weeks](#the-shelf-of-the-week), and some [only the house gives](#errands-from-the-house).
 
 What the page adds to those rules:
 
@@ -214,6 +215,40 @@ What the page adds to those rules:
 - **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
 - **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
 - **Guests can try it** with tokens that are not real. It is said from the start and once more when they leave, and nothing of it is kept.
+
+### The shelf of the week
+
+Four things for the garden that are on sale until Monday at 00:00 UTC, when the [weekly challenges](#weekly-and-monthly) change too. They are in `WEEKLY`, in `packages/shared/src/shelf.ts`, and so that there is always something new to want, also when the house no longer grows.
+
+- **One for each pocket:** from 70 to 150 tokens, from 250 to 450, from 900 to 1,800 and from 3,000 to 8,000. A shelf costs about 7,000, a little more than what somebody who plays well makes in a week of half an hour a day, so one chooses.
+- **Nobody has to hurry.** It says when they go and that they come back, at the same price, within five weeks and with the exact day. Nothing repeats in two weeks in a row.
+- **It comes from the date alone,** so it is the same for everybody and nobody has to choose it. The server decides with its own clock.
+- **Whoever presses as the week turns gets it:** the server still sells what has just gone for 30 seconds.
+- **What one has bought is like anything else.** It stays, moves and sells by the same rules, whatever is on the shelf.
+- All twelve cost 21,270 tokens: 35 hours of whoever is learning and 13 of whoever plays well.
+
+### Errands from the house
+
+The house asks for something from the island and gives a thing that is not sold anywhere, so that the plot tells what its owner has done. They are in `ERRANDS`, in `packages/shared/src/errands.ts`.
+
+| Errand | It gives | How often a bot does it in 30 minutes |
+|---|---|---|
+| Delete 5 worms | A pet worm | 9 to 20 worms |
+| Open 4 boxes | A box of flowers | 0.4 to 5 boxes |
+| Ride 1.5 km | A retired scooter | They do not ride |
+| Delete 3 miners | A mine cart | 1 to 2 miners |
+| Make a pact | The flag of the pact | They only accept |
+| Help to bring down The Monolith | Its screen | 0.6 |
+| Upload from the middle of the island, with at least 50 won | A cloud of one's own | 0.2 to 0.6 |
+| Take 500 health from The Overflow | It, in a jar | 20 to 110 of health |
+| Take 500 health from The Ransomware | Its padlock | 60 to 110 of health |
+
+- **One at a time, chosen out of three,** with no deadline. Changing it loses nothing of what was done. Each one is done once, and when it gives its thing the next one on the list comes.
+- **Bugs count as in the challenges:** The Monolith for everybody who has taken part in bringing it down, and the others for whoever gives the last hit. Of The Overflow and The Ransomware it does not matter who deletes them: what one takes from them by oneself adds up, over as many lives as it takes, and no more than the health they had.
+- **The last two are for one or two evenings of half an hour,** for whoever goes looking for them. Bots that walk to the one of their errand whenever they are well take 28 minutes for The Overflow and 25 for The Ransomware, half of them between 12 and 47, and they know where it is. Those that only meet them by chance take 6.5 and 4 hours.
+- **Only public matches with an account count,** and only while the errand is the one chosen. Being deleted does not take away what was done in that life. The final screen says it when it has moved.
+- **What the house gives cannot be bought or sold.** There is one of each. It can be put away and out again as often as one likes, for nothing, and starting over keeps it.
+- Guests see the nine things that the house gives, and that it takes an account to get them.
 
 ### What it costs
 
@@ -269,8 +304,8 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 - **No way of putting windmills is the best for everything.** In the open, each unit of energy costs 43 tokens. In rows, 48. Together, 56, but then a garden gives almost half as much again. A solar panel is 50 and takes the most room of all. So at first one
   leaves room around them and fills it with flowers and water, and gets them closer when room runs out.
 - **Two more servers were tried,** between the rack and the blade and between the blade and the quantum computer. They made nobody grow faster and took the place of the third house, so there are none.
-- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but nothing that looks new. Colours take two weeks of what
-  they earn, and then it is for decoration that changes every week. [Leagues](#weekly-leagues) start again each Monday for them too.
+- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but it looks the same. Colours take two weeks of what
+  they earn. What looks new comes from the [shelf of the week](#the-shelf-of-the-week) and the [errands](#errands-from-the-house), and [leagues](#weekly-leagues) start again each Monday for them too.
 - Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
 - It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
 
@@ -279,7 +314,7 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 One's plot is in a city, with neighbours to visit. It is only for looking: nobody can touch, take or leave anything in the plot of somebody else. Every number is in `CITY`, in `packages/shared/src/city.ts`.
 
 - **A city has 14 plots,** in three terraces, one above another. In each one lives a person or a bot, so no street is ever empty and it is good with nobody else around.
-- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. After some weeks or months they move out, and another one starts from nothing.
+- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. When what they build is written again, those that are already there have a slightly different plot from one day to the next. They only use what is always on sale, so what comes from the shelf or from an errand is always of a person. After some weeks or months they move out, and another one starts from nothing.
 - **A person gets a seat when they say that they want to live there,** in the city with the most people that still has room. A bot makes way for them. Having a plot is not enough, nor is following a link, so nobody is seen without having chosen to go in.
 - **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).
@@ -720,8 +755,65 @@ They follow the same rules as weapons, so the inventory is where the next match 
   bug is not kept either, nor [the weapon that bugs lend](#the-first-weapon). Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
   them into something to keep.
 - **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
-- **The menu remembers** which consumables and classes of bullets went the last time, and takes them again while there are any left. After being deleted, the final screen shows them
-  and lets one leave them at home, and so it does after uploading. Weapons, abilities and armour are chosen each time, in the menu or on the final screen.
+- **Nothing goes by itself.** All of it is chosen each time, in the menu or on the final screen, because it can be lost and may have been bought. One button puts together [the same as the last time](#the-armoury).
+
+### The armoury
+
+The first tab of the inventory, and the wall of one's [house](#the-plot). There one puts together an outfit, which is a weapon, armour, consumables and bullets, and goes to the island wearing it. What is not at home can be bought with saved tokens. It is a
+bet, like bringing tokens: what goes can be lost. Every number is in `ARMORY`, in `packages/shared/src/armory.ts`.
+
+- **It sells what machines sell,** and never what is only found. The raygun does not go in, because it alone is over the limit.
+- **It asks for what a thing is worth,** the same number that counts towards the 500. A machine asks for three quarters, so walking to one is still the cheap way. At home one pays for landing with it.
+- **What is bought can be worth 250 at most until it has won something.** That is the limit of an outfit made only with tokens. What was found on the island does not count. What was bought stops counting when it comes back from a life that won at least 50 tokens (`LEAST_HAUL`), in tokens or in
+  things. Otherwise landing and uploading at once, which takes eight seconds, would go round the limit. While it is out it counts too, because it may come back. So an outfit can go up to 500 with what one has won.
+- **No tokens go without being in sight.** The amount to bring in is remembered, so it is next to the button to the island and on it, and can be changed there. From the plot, where it cannot be seen, whoever has chosen something that can be lost goes through the menu first.
+- **Nothing is spent until one presses a button with the whole price on it.** Choosing something that is not at home only adds it to the outfit. Pressing Play with something chosen and not bought says so once.
+- **The same again.** The menu and the final screen offer the outfit of the last time in one press: what is at home goes, and the button says what the rest costs. Then there is still Play to press. Armour with less than half of its points is changed for a new piece. What nobody
+  sells stays out, and it says so.
+- **It never pays to buy and sell.** Weapons and armour give back half, and the rest nothing. It does not count as spent in the ranking either, or going round would raise a place.
+- **A bigger house shows more and gives nothing else.** The small ones have a board with the two best weapons, three consumables and a piece of armour, and the loft has room for nearly everything. What one can keep is the same for everybody: more room would be strength for whoever
+  has a tower. Neighbours never see any of it.
+- **Whoever ignores it plays as before.** The menu has one line for it, and only once there is something at home or tokens for the cheapest thing. Guests read that it needs an account.
+
+With 8 of the 40 bots starting every life with each outfit and 8 more like them with a basic weapon, over 36 rooms of 14 minutes for each row. What is left over is the tokens and the things that they take home, less what coming in like that costs each time:
+
+| Comes in with | Worth | Deletions per 10 min | Times deleted per 10 min | Left over per 10 min |
+|---|---|---|---|---|
+| A basic weapon | 0 | 1.9 | 2.0 | 390 |
+| Machine pistol and Patch | 95 | 2.2 | 1.7 | 248 |
+| Light armour, Patch and Overclock | 100 | 2.6 | 1.8 | 246 |
+| Medium armour and Encryption | 135 | 2.1 | 1.5 | 223 |
+| Machine pistol, light armour and Patch | 140 | 2.0 | 1.6 | 161 |
+| Shotgun, light armour and 10 shells | 150 | 1.9 | 1.9 | 90 |
+| Medium armour and three Encryptions | 225 | 1.9 | 1.5 | 34 |
+| Rifle, light armour and Patch | 250 | 2.3 | 1.5 | -54 |
+| Double barrel and medium armour | 250 | 2.1 | 1.7 | -135 |
+| Rifle, medium armour, three Encryptions and 60 bullets | 430 | 1.7 | 1.4 | -286 |
+| Burst rifle, medium armour and three Encryptions | 445 | 1.9 | 1.0 | 54 |
+| Raygun, medium armour and two Encryptions | 500 | 2.4 | 1.0 | 153 |
+| 250 tokens, to compare | 250 | 2.4 | 2.6 | 60 |
+
+Chance moves the first two figures by two or three tenths, and what is left over by about 50.
+
+- **No outfit pays for itself.** The best way of saving is still going in with nothing, so nobody has to buy. It is for whoever wants to fight better, or to feel like it.
+- **Up to 250 it makes one a bit harder to delete, and with much more it can be twice as hard.** That is where the limit comes from. In two of the three outfits above 400 a good weapon and good armour came together, and those bits uploaded two or three times as many tokens as with nothing.
+- **From 140 to 250 there is hardly any difference,** so a cheap outfit is nearly as good. The dearer one is for trying other weapons.
+
+Whether newcomers suffer, with easy bots that start with a basic weapon among others. First 8 of the 40 came in with each outfit, and nothing could be told apart: newcomers were deleted between 2.6 and 3.0 times whatever the others wore. Then 24 of the 40 did, in every life, over 48 rooms for
+each column:
+
+| Newcomers, when 24 of the 40 come in with | A basic weapon | 140 | 250 | 500 |
+|---|---|---|---|---|
+| Times deleted per 10 min | 3.0 | 3.1 | 3.3 | 3.0 |
+| Deletions per 10 min | 1.4 | 1.2 | 1.2 | 0.8 |
+| Lives that end in the first minute | 24% | 25% | 29% | 23% |
+
+- **Newcomers pay for it.** Measured again in two more groups of rooms, each with its own comparison, 250 gave the same: with 24 of the 40 equipped, newcomers are deleted about 10% more, delete 15 to 20% fewer, and between 25 and 31% of their lives end in the first minute, when without outfits it is
+  between 22 and 24%. It is not chance. The coast, the truce and [the first weapon](#the-first-weapon) keep it from being worse.
+- **A lower limit would not spare them.** With 140 they were deleted about as much and deleted as few as with 250, so the limit stays there. With 500 they delete far fewer. What matters is how many come in equipped: with 8 of the 40, nothing could be told apart.
+- **How big the bet is.** Whoever is learning makes about 300 tokens in half an hour, and whoever plays well 825. Wearing one of 100 in every life costs them about 430 in that time, compared with going in with nothing, and one of 250 about 1,450. So whoever is learning can wear a cheap one in
+  two or three lives of an evening, whoever plays well always, and one of 250 is for a special occasion.
+- Bots do not plan around what they wear. People will get more out of it, and the better ones will wear it more often: watch in the [balance report](telemetry.md) how much goes into the armoury and how newcomers do. If it is too much, `ARMORY.most` is the first number to lower.
 
 ## Pacts
 

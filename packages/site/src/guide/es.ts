@@ -181,6 +181,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>Empezar con tokens guardados</h2>
 <p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
 <p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
+<p>También puedes prepararte en casa, en ${to('collection', 'la armería')}: es más cara que una máquina, pero apareces con ello puesto.</p>
 <p>Si entras con un arma guardada, lo que vale cuenta para ese máximo. Es más de lo que cuesta en una máquina: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. Las habilidades que hay que encontrar cuentan igual: ${p.n(p.ABILITIES.repair.price)} una de tipo «${p.t.rarity.rare.toLowerCase()}», ${p.n(p.ABILITIES.blades.price)} una de tipo «${p.t.rarity.ultra.toLowerCase()}» y ${p.n(p.ABILITIES.meteors.price)} una de tipo «${p.t.rarity.legendary.toLowerCase()}». También cuentan las balas, los consumibles y la armadura que saques del inventario.</p>
 <h2>Para qué ahorrar</h2>
 <p>Sobre todo, para ${to('plot', 'tu casa')}. Con una cuenta tienes una parcela con una casita y un ordenador viejo dentro, y los tokens guardados la convierten en un centro de datos: una casa más grande, mejores servidores y algo que les dé energía. Entre todos los servidores te dan capacidad de cómputo, y para eso construyes.</p>
@@ -464,9 +465,12 @@ ${p.figure('scooter', 'Dos patinetes aparcados junto a las máquinas')}
 <li><strong>La armadura</strong> funciona igual y tiene otros ${p.MAX_STORED} huecos. Conserva los puntos que le quedaran, y sin ellos vale menos.</li>
 <li><strong>Las balas y los consumibles</strong> también se guardan, pero no se venden. Caben hasta ${p.MAX_STORED_PATCHES} consumibles, y de cada tipo de balas, ${p.STORED_RESERVES} veces las que puede llevar un bit. Lo que no cabe se pierde.</li>
 <li><strong>Hay cosas que solo valen para esa partida:</strong> las balas con las que empieza todo el mundo, el ${p.t.patch.patch.toLowerCase()} del primer bug y el arma que te prestan los bugs. Te llevas las balas que pasen de las que tenías al empezar.</li>
-<li><strong>El menú recuerda</strong> las balas y los consumibles que elegiste la última vez, y los vuelve a llevar mientras queden.</li>
+<li><strong>Nada va solo.</strong> Eliges cada vez lo que te llevas, o pulsas un botón para llevar lo mismo que la última vez.</li>
 <li><strong>En las partidas privadas</strong> usas una copia, así que nada entra ni sale.</li>
 </ul>
+<h2>La armería</h2>
+<p>Lo que guardas está en la armería, en tu inventario y en la pared de ${to('plot', 'tu casa')}. Ahí preparas lo que te vas a llevar: un arma, armadura, hasta ${p.MAX_PATCHES} consumibles y más balas. Lo que no tengas lo puedes comprar con tokens guardados, todo de una vez y con el precio en el botón. Cada cosa cuesta lo que vale, más que en una máquina, y no hay nada que no vendan las máquinas.</p>
+<p>Todo cuenta para los ${p.n(p.ENTRY.at(-1)!)} que puedes meter. De lo que compras, puedes tener como mucho por valor de ${p.n(p.ARMORY.most)} tokens. Deja de contar cuando vuelve de la isla habiendo ganado algo. Si te borran lo pierdes, así que lleva lo que puedas permitirte perder: con bots, ningún equipo se pagó solo.</p>
 <h2>Desafíos de la semana y del mes</h2>
 <p>Cada lunes salen tres nuevos, y el día 1 de cada mes, otros dos. Están en tu inventario, con lo que te falta y lo que da cada uno. Hace falta una cuenta.</p>
 <ul class="plain">
@@ -507,16 +511,19 @@ ${p.machines(['Central', 'Precio', 'Energía que da', 'Casillas'], 'give')}
 <h2>Una casa más grande</h2>
 ${p.houses(['Casa', 'Precio', 'Plantas', 'Servidores que caben'])}
 ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armería arriba, con un reactor y un jardín', 'La más grande, con un megaservidor al lado.')}
-<p>El suelo que ocupará la siguiente casa sale marcado mientras construyes. Las cosas pequeñas se apartan solas, y el juego te enseña qué más hay que mover. Tus tokens guardados llenan los tanques de la planta baja, y las armas de tu inventario cuelgan de la pared, o del ático cuando lo tengas.</p>
+<p>El suelo que ocupará la siguiente casa sale marcado mientras construyes. Las cosas pequeñas se apartan solas, y el juego te enseña qué más hay que mover. Tus tokens guardados llenan los tanques de la planta baja, y tus armas, tu armadura y tus consumibles se ven en la pared, y caben más en el ático cuando lo tengas. Pulsa ahí para prepararte para una partida.</p>
 <h2>Colores</h2>
 <p>En <strong>${p.t.plot.paint}</strong> eliges el tejado y las paredes, y los ves en tu casa antes de pagar. Tres de cada son gratis. Los demás cuestan hasta ${p.plot.paint}, una sola vez, y luego los cambias cuando quieras.</p>
+<h2>Un jardín a tu gusto</h2>
+<p>Los árboles, los bancos, una valla, las tiras de luces o un huerto no ayudan en nada, pero hacen que el sitio sea tuyo. En <strong>${p.t.plot.week.week}</strong> hay otras ${p.plot.shelf} cosas que cambian cada lunes. Todas vuelven alguna otra semana al mismo precio, y lo que has comprado es tuyo para siempre.</p>
+<p>La casa también te pide cosas de la isla, como abrir cajas, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
 <h2>Construir</h2>
 <ul>
 <li>Pulsa <strong>${p.t.plot.build}</strong>, elige algo y luego su sitio. El suelo te dice dónde cabe: un borde blanco si cabe y rayas si no. Dentro de casa, los huecos se iluminan.</li>
 <li>Antes de pagar ves qué pasa con tu capacidad y con tu energía.</li>
 <li>Para cambiar un servidor por otro mejor, ponlo encima. El precio ya descuenta lo que te dan por el viejo.</li>
 <li>Si algo no cabe en ningún sitio, el juego te enseña el mejor lugar y qué estorba.</li>
-<li>Arrastra las cosas para moverlas. Con el dedo, mantenlo encima un momento antes. Con un camino en la mano, arrastra para pintarlo.</li>
+<li>Arrastra las cosas para moverlas. Con el dedo, mantenlo encima un momento antes. Con un camino o una valla en la mano, arrastra para dibujarlos.</li>
 <li>¿Algo es aún muy caro? Ponlo como meta y verás cuánto te falta en el menú y al acabar cada partida.</li>
 <li>Pulsa en algo para moverlo, que es gratis, o para venderlo por el ${p.plot.sale} de lo que pagaste. Durante los primeros ${p.plot.undo} minutos te lo devuelven todo, y con <strong>${p.t.plot.undo}</strong> basta un toque. El ordenador del primer día era un regalo, así que por él no te dan nada.</li>
 <li>Con un dedo mueves la imagen y con dos la acercas. Tu bit va a donde pulses en el suelo, o con las flechas o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Con el teclado también tienes <kbd>Intro</kbd> para elegir y para poner, <kbd>R</kbd> para girar, <kbd>+</kbd> y <kbd>-</kbd> para acercar o alejar, y <kbd>Esc</kbd> para volver.</li>
