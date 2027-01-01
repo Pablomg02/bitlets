@@ -83,14 +83,14 @@ export class Leagues {
 
   /** Call it before a plot changes: what its servers have computed so far is counted as they were. Without `join`, for when it is not its owner who changes it, nobody gets into a group. */
   settle(account: number, join = true) { const r = join ? this.enter(account) : this.count(account); this.advance(r, this.timeIn(r.week)); }
-  /** A public match has ended with so many tokens won. */
-  add(account: number, won: number) { this.settle(account); this.db.prepare('UPDATE leagues SET won = won + ?, played = 1 WHERE account = ?').run(won, account); }
+  /** A public match has ended with so many tokens won. Without `join` the points are kept, for when they have a group. */
+  add(account: number, won: number, join = true) { this.settle(account, join); this.db.prepare('UPDATE leagues SET won = won + ?, played = 1 WHERE account = ?').run(won, account); }
 
   /** The group of an account. Whoever has come today is a bot for the others until midnight, and so is whoever hides, always. */
   state(account: number, lookOf: (account: number, look: string) => Look): LeagueState {
     const r = this.enter(account), now = this.timeIn(r.week), night = midnight(now), all = this.group(r), me = this.advance(all.find((o) => o.account === account)!, now), p = this.plot(account);
     const people = all.filter((o) => o !== me && o.shown && o.since < night).map((o) => { this.advance(o, Math.max(night, o.at)); return { seat: o.seat, name: o.name, look: lookOf(o.account, o.look), points: Math.floor(shownAfter(o, now - night)) }; });
-    return { week: me.week, league: me.league, group: me.grp, seat: me.seat, computed: me.computed, won: me.won, compute: p ? p.works.rate(now) : 0, played: !!me.played, shown: !!me.shown, people, last: me.last ? JSON.parse(me.last) as LeagueResult : null, now };
+    return { week: me.week, league: me.league, group: me.grp, seat: me.seat, computed: me.computed, won: me.won, compute: p ? p.works.rate(now) : 0, played: !!me.played, since: me.since, shown: !!me.shown, people, last: me.last ? JSON.parse(me.last) as LeagueResult : null, now };
   }
   /** The league of an account, and how the last week ended if it has not been told. */
   brief(account: number): { league: number; last: LeagueResult | null } | null { const r = this.turn(account); return r && (isIn(r) || r.league || r.last || r.week === null) ? { league: r.league, last: r.last ? JSON.parse(r.last) as LeagueResult : null } : null; }

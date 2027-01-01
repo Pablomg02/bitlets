@@ -1,15 +1,15 @@
-import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AbilityId, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
 import { fill, itemName, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile, type Stored, type StoredArmor } from '../net/api.ts';
 import { bottle, choice, h, tokens } from './dom.ts';
-import { ammoIcon, armorIcon, weaponIcon } from './icons.ts';
+import { abilityIcon, ammoIcon, armorIcon, weaponIcon } from './icons.ts';
 
 /** What goes to the next match with what there is at home. `ability` is what the one from the inventory is worth. */
 export interface Chosen { weapon: Stored | null; armor: StoredArmor | null; supplies: Supplies; ability: number; base: WeaponId }
 export interface ArmoryActions {
   profile(): Profile | null; now(): Chosen; /** What they went in with the last time that they took something. */ last(): Outfit | null;
   /** Chooses exactly this of what is at home. Of the bullets, how many of each class at most. */ wear(weapon: number | null, armor: number | null, patches: PatchId[], ammo: Bullets): void;
-  /** The tokens that go too. They are remembered between visits, so the button never goes without saying them. */ entry(): Entry;
+  /** The tokens that go too. The button never goes without saying them. */ entry(): Entry;
   /** There is a newer profile. */ paid(p: Profile): void; /** The server says that it was not so. Ends when it has been asked how things are. */ refused(e: ApiError): Promise<void>; say(text: string): void; redraw(): void; play(): void;
 }
 /** The tokens for the next life, and what else they could be. */
@@ -21,9 +21,10 @@ export interface Again { outfit: Outfit; cost: number; why: string; /** What nob
 const DEAF_MS = 500;
 const has = (o: Supplies) => o.patches.length > 0 || AMMO_IDS.some((k) => o.ammo[k] > 0);
 /** An outfit in a row of small drawings. Those of `lacks` are not at home yet. */
-export function kit(o: Outfit, lacks: Outfit = noOutfit()) {
+export function kit(o: Outfit, lacks: Outfit = noOutfit(), abilities: readonly AbilityId[] = []) {
   const x = t(), left = [...lacks.patches], parts: [Node, string, boolean, string?][] = [];
   if (o.weapon) parts.push([weaponIcon(o.weapon), x.weapon[o.weapon], lacks.weapon === o.weapon]); if (o.armor) parts.push([armorIcon(o.armor), itemName(o.armor), lacks.armor === o.armor]);
+  for (const a of abilities) parts.push([abilityIcon(a), x.ability[a], false]);
   // The last ones of each kind are the ones to buy.
   const seen: Partial<Record<PatchId, number>> = {}; for (const p of PATCH_IDS) { const n = o.patches.filter((q) => q === p).length, short = left.filter((q) => q === p).length; for (let i = 0; i < n; i++) parts.push([bottle(p), x.patch[p], (seen[p] = (seen[p] ?? 0) + 1) > n - short]); }
   for (const k of AMMO_IDS) if (o.ammo[k]) parts.push([ammoIcon(k), `${fill(x.forKind, { kind: x.ammo[k] })} (${number(o.ammo[k])})`, lacks.ammo[k] > 0, number(o.ammo[k])]);
@@ -61,9 +62,13 @@ export class Armory {
     const no = bill.cost ? whyNotBuy(bill, { weapons: p.stored.filter((s) => s.until <= Date.now()).length, armor: p.storedArmor.length, supplies: p.supplies }, p.armory) : null, value = outfitWorth(bill);
     return no === 'no_space' ? y.noRoom : !no ? '' : fill(value > ARMORY.most ? y.most : y.full, { max: ARMORY.most, n: number(value) });
   }
+  /** Why this cannot be added to what is to be bought, or nothing. */
+  private against(next: Partial<Armory['extra']>): string { const p = this.act.profile(), before = this.extra; if (!p) return ''; this.extra = { ...before, ...next }; const no = this.stops(p, this.bill(p), this.worth(p)); this.extra = before; return no; }
+  /** Whether one more of something on the shelves would go over a limit, to say so before they press it. */
+  over(what: 'weapon' | 'armor' | 'patch', id: WeaponId | ArmorId | PatchId) { return !!this.against(what === 'patch' ? { patches: [...this.extra.patches, id as PatchId] } : { [what]: id }); }
   /** Changes what is to be bought, unless there is a reason not to. */
   private change(next: Partial<Armory['extra']>): boolean {
-    const p = this.act.profile(); if (!p || this.busy) return false; const before = this.extra; this.extra = { ...before, ...next }; this.warned = false; const no = this.stops(p, this.bill(p), this.worth(p)); if (no) { this.extra = before; this.act.say(no); return false; } return true;
+    const p = this.act.profile(); if (!p || this.busy) return false; const no = this.against(next); this.warned = false; if (no) { this.act.say(no); return false; } this.extra = { ...this.extra, ...next }; return true;
   }
   /** Something from home takes the place of what was going to be bought. What no longer fits with it is not bought. */
   instead(what: 'weapon' | 'armor' | null) {
@@ -151,14 +156,19 @@ export class Armory {
   /** The price of something that is not at home, and what pressing on it does. */
   price = (worth: number, on: boolean) => h('span', { class: on ? 'cost on' : 'cost' }, tokens(askedFor(worth)), on ? h('small', null, t().armory.toBuy) : null);
   bulletsPrice = (cost: number, on: boolean) => h('span', { class: on ? 'cost on' : 'cost' }, tokens(cost), h('small', null, on ? t().armory.toBuy : t().armory.fillUp));
-  /** What they go in with, what it is worth and the button that pays for what is missing. Always in sight. */
-  bar(p: Profile): HTMLElement {
-    const y = t().armory, o = this.outfit(), again = this.again(); if (isBare(o) && !has(o)) {
-      if (!again) return h('div', { class: 'outfit unworn' }, h('p', null, y.help));
-      return h('div', { class: 'outfit' }, h('div', { class: 'wearing' }, h('small', null, y.last), kit(again.outfit, billFor(again.outfit, this.home(p)))), again.why ? null : h('button', { type: 'button', class: 'main pay', 'data-item': 'act', disabled: this.busy, onclick: () => void again.press() }, again.cost ? fill(y.againFor, { n: number(again.cost) }) : y.again), again.never || again.why ? h('p', { class: 'note why' }, [again.never, again.why].filter(Boolean).join(' ')) : null);
+  /**
+   * How much there is of the limit that is closer: what can be bought here or, without anything bought or with more room there than in the other, all that can be brought in. Only one is in sight, or
+   * somebody reads that there is room in one and runs into the other.
+   */
+  limit(p: Profile, bets: number): string { const y = t().armory, bought = p.armory + outfitWorth(this.bill(p)), worth = this.worth(p) + bets, [text, n, max] = bought && ARMORY.most - bought < MAX_ENTRY - worth ? [y.bought, bought, ARMORY.most] : [y.worth, worth, MAX_ENTRY]; return fill(text, { n: number(n), max: number(max) }); }
+  /** What they go in with, what it is worth and the button that pays for what is missing. Always in sight. `wrong` is why the last thing that they pressed was not taken. */
+  bar(p: Profile, wrong = ''): HTMLElement {
+    const y = t().armory, o = this.outfit(), again = this.again(), no = wrong ? h('p', { class: 'error', role: 'alert' }, wrong) : null; if (isBare(o) && !has(o)) {
+      if (!again) return h('div', { class: wrong ? 'outfit' : 'outfit unworn' }, no, h('p', null, y.help));
+      return h('div', { class: 'outfit' }, no, h('div', { class: 'wearing' }, h('small', null, y.last), kit(again.outfit, billFor(again.outfit, this.home(p)))), again.why ? null : h('button', { type: 'button', class: 'main pay', 'data-item': 'act', disabled: this.busy, onclick: () => void again.press() }, again.cost ? fill(y.againFor, { n: number(again.cost) }) : y.again), again.never || again.why ? h('p', { class: 'note why' }, [again.never, again.why].filter(Boolean).join(' ')) : null);
     }
     const bill = this.bill(p), short = bill.cost - p.tokens, { entry, bets, shown, says } = this.goes(p), label = t().bring;
-    return h('div', { class: 'outfit' }, h('div', { class: 'wearing' }, h('small', null, fill(y.worth, { n: number(this.worth(p) + bets), max: number(MAX_ENTRY) })), kit(o, bill)),
+    return h('div', { class: 'outfit' }, no, h('div', { class: 'wearing' }, h('small', null, this.limit(p, bets)), kit(o, bill)),
       shown ? h('div', { class: 'bet' }, h('small', null, label), choice(label, entry.options, bets, (n) => { entry.pick(n); this.act.redraw(); })) : null,
       bill.cost ? h('button', { type: 'button', class: 'main pay', 'data-item': 'act', disabled: this.busy || short > 0, onclick: () => void this.complete(bill.cost) }, fill(y.buy, { n: number(bill.cost) })) : h('button', { type: 'button', class: 'main', 'data-item': 'act', onclick: () => { if (!this.deaf) this.act.play(); } }, says),
       h('p', { class: short > 0 ? 'note why' : 'note' }, bill.cost ? (short > 0 ? fill(y.short, { n: number(short) }) : `${y.pay} ${fill(t().savedNow, { n: number(p.tokens) })}`) : y.risk));

@@ -7,6 +7,8 @@ import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type Scene
 import { Prediction } from './prediction.ts';
 import { Timeline } from './timeline.ts';
 
+/** Tokens from which whoever has the most is in the lead. */
+export const LEAD = 100;
 export interface Controls { mx: number; my: number; a: number; fire: boolean; /** Abilities pressed since the last tick. */ press: number }
 export interface FloatingNumber { x: number; y: number; n: number; kind: 'mine' | 'dealt' | 'armor'; age: number; dx: number; /** Who was hurt, and who did it: -1 for any bug. */ of: number; by: number }
 interface Bullet { x: number; y: number; vx: number; vy: number; left: number; by: number; ours: boolean; cold: boolean }
@@ -247,7 +249,7 @@ export class Match {
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
         shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), peace: !!(flags & FLAG.peace), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
-        me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= 100,
+        me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= LEAD,
         line: (mine ? isAiming(this.prediction!.gun) && this.prediction!.vehicleAngle === null : flags & FLAG.aiming) ? { length: 0, hot: false } : null,
       } satisfies BitView);
     });

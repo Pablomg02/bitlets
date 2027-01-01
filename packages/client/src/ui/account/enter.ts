@@ -56,7 +56,7 @@ export function signUp(a: AccountForms): HTMLElement[] {
     title: claims.length ? claimTitle(claims) : x.signUp, text: y.why, fields: [nameField(a), newPasswordField(a, x.password), stayBox(a)], button: x.signUp,
     note: h('div', { class: 'small' }, h('p', { class: 'note' }, before, legal('terms', x.terms.toLowerCase()), after, info ? ` ${fill(y.age, { n: info.minimumAge })} ${fill(y.unused, { time: days(info.inactiveDays) })}` : null),
       h('p', { class: 'note' }, info?.operator ? fill(y.keptBy, { operator: info.operator }) : y.keptHere, ' ', legal('privacy', x.privacy))),
-    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claims.map((c) => c.token)), (r) => a.entered(r, 'offer', '', claims.length && !r.claimed ? claimLate(claims) : '')),
+    submit: () => void a.run(() => api.signUp(v.name, v.next, a.stay, a.settings.look, claims.map((c) => c.token), a.settings.uploads), (r) => a.entered(r, 'offer', '', claims.length && !r.claimed ? claimLate(claims) : '')),
     links: h('div', { class: 'links' }, link(y.haveAccount, () => a.go('signIn'))),
   });
 }

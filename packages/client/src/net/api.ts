@@ -2,7 +2,7 @@ import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
 import { THING_IDS, type AbilityId, type ArmorId, type BotChoice, type Good, type Stock, type Reward, type Span, type TimedId, type TimedStat, type Look, type WeaponId, type WeaponSkin, type PlotAction, type PlotRefusal, type PlotState, type ErrandAsk, type Outfit, type LeagueResult, type LeagueState } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
+export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number; /** Whether the menu has everything from the start: the demo. */ everything?: boolean }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 /** The guide of the game in a language. The website has English at its root and the others in folders. */
@@ -75,7 +75,8 @@ export const api = {
   me: () => call<Profile | null>('GET', '/api/me'),
   leaderboard: () => call<{ name: string; tokens: number }[]>('GET', '/api/leaderboard'),
   // In every way in, `keep` is whether to stay signed in after closing the browser. The second step goes by what was said with the password.
-  signUp: (name: string, password: string, keep: boolean, look: Look, claim: string[]) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim }),
+  /** `uploads` is how many times they have uploaded as a guest, with the ones of `claim`. */
+  signUp: (name: string, password: string, keep: boolean, look: Look, claim: string[], uploads: number) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim, uploads }),
   signIn: (name: string, password: string, keep: boolean) => call<Entered | SecondStep>('POST', '/api/login', { name, password, keep }),
   secondStep: (ticket: string, code: string) => call<Entered>('POST', '/api/login/code', { ticket, code }),
   recover: (name: string, code: string, password: string, keep: boolean, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, keep, second }),

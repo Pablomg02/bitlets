@@ -25,11 +25,15 @@ export class Inventory {
   sold() { this.going = null; }
   /** Goes back to what can be used now. */
   home() { this.tab = 'ready'; }
+  /** Straight to what is left to win. */
+  dare() { this.tab = 'challenges'; }
+  /** Whether what they see is what they go in with, which says by itself what has gone wrong. */
+  get preparing() { return this.tab === 'ready'; }
 
-  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies): HTMLElement[] {
-    const x = t(), y = x.inventory;
-    return [h('h2', null, x.tabInventory), tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.card.hide(); this.act.redraw(); }),
-      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen, found, armor, supplies) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me, profile))];
+  render(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies, wrong = ''): HTMLElement[] {
+    const x = t(), y = x.inventory; if (!me.dares) this.tab = 'ready';
+    return [h('h2', null, x.tabInventory), ...(me.dares ? [tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.card.hide(); this.act.redraw(); })] : []),
+      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen, found, armor, supplies, wrong) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me, profile))];
   }
 
   private gun(id: WeaponId, skin: WeaponSkin, known: boolean, className = 'gun') { return picture(className, (c) => this.studio.gun(c, id, skin, known)); }
@@ -54,18 +58,18 @@ export class Inventory {
       h('div', { class: 'things' }, filled, o.sale ?? Array.from({ length: Math.max(0, MAX_STORED - list.length) }, () => h('div', { class: 'thing vacant', 'aria-hidden': true }, y.emptyPlace))));
   }
 
-  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies): HTMLElement[] {
+  private ready(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies, wrong: string): HTMLElement[] {
     const x = t(), y = x.inventory, left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
     /* The name finds it again when everything is painted anew, because the outfit puts buttons before it. */ const thing = (on: boolean, pick: () => void, art: Node, name: string, ...rest: (Node | null)[]) => h('button', { type: 'button', class: 'thing', 'data-item': `thing ${name}`, 'aria-pressed': on, onclick: pick }, art, h('b', null, name), ...rest);
     const basic = BASE_WEAPONS.flatMap((w) => {
       const id = `weapon:${w}`; if (canStartWith(w, me.owned)) return skinsOf(w).filter((s) => hasSkin(w, s, me.owned)).map((s) => { const on = !chosen && me.weapon === w && me.skin === s; return this.card.on(thing(on, () => this.act.weapon(w, s), this.gun(w, s, true), weaponName(w, s), on ? h('small', null, y.equipped) : rarityTag(rarityOf(w))), { weapon: w }); });
-      return this.card.on(h('button', { type: 'button', class: 'thing closed', 'aria-label': `${x.weapon[w]}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: (e) => { const sheet = (e.currentTarget as HTMLElement).closest('.plate'); this.tab = 'challenges'; this.card.hide(); this.act.redraw(); sheet?.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
+      if (!me.dares) return []; return this.card.on(h('button', { type: 'button', class: 'thing closed', 'aria-label': `${x.weapon[w]}, ${x.locked}. ${isUnlock(id) ? challengeText(id) : ''}`, onclick: (e) => { const sheet = (e.currentTarget as HTMLElement).closest('.plate'); this.tab = 'challenges'; this.card.hide(); this.act.redraw(); sheet?.querySelector<HTMLElement>('.tabs [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, this.gun(w, 'stock', true), h('b', null, x.weapon[w]), lock(), isUnlock(id) ? h('small', null, challengeText(id)) : null), { weapon: w });
     });
     const kept = [
       ...(profile?.stored ?? []).filter(isProtected).map((s) => { const on = chosen?.id === s.id; return this.card.on(thing(on, () => this.act.take(on ? null : s.id), this.gun(s.weapon, s.skin, true), weaponName(s.weapon, s.skin), rarityTag(rarityOf(s.weapon, s.skin)), h('small', null, left(s.until))), { weapon: s.weapon }); }),
       ...(profile?.storedAbilities ?? []).filter(isProtected).map((s) => { const on = found?.id === s.id; return this.card.on(thing(on, () => this.act.takeAbility(on ? null : s.id), abilityIcon(s.ability), x.ability[s.ability], rarityTag(ABILITIES[s.ability].rarity), h('small', null, left(s.until))), { ability: s.ability }); }),
     ];
-    const { armory } = this, ware = (what: 'weapon' | 'armor', id: WeaponId | ArmorId, worth: number, art: Node, rarity: Rarity) => { const on = armory.wants(id), name = itemName(id); return h('div', { class: 'place' }, ((b) => (what === 'weapon' ? this.card.on(b, { weapon: id as WeaponId }) : b))(h('button', { type: 'button', class: 'thing sale', 'data-item': `sale ${id}`, 'aria-pressed': on, onclick: () => { this.reset(); armory.toggle(what, id); } }, art, h('b', null, name), rarityTag(rarity), armory.price(worth, on)))); };
+    const { armory } = this, ware = (what: 'weapon' | 'armor', id: WeaponId | ArmorId, worth: number, art: Node, rarity: Rarity) => { const on = armory.wants(id), name = itemName(id), over = !on && armory.over(what, id); return h('div', { class: 'place' }, ((b) => (what === 'weapon' ? this.card.on(b, { weapon: id as WeaponId }) : b))(h('button', { type: 'button', class: over ? 'thing sale over' : 'thing sale', 'data-item': `sale ${id}`, 'aria-pressed': on, onclick: () => { this.reset(); armory.toggle(what, id); } }, art, h('b', null, name), rarityTag(rarity), armory.price(worth, on), over ? h('small', null, x.armory.over) : null))); };
     const weapons = [
       this.section(y.basics, y.basicsHelp, ...basic), ...(kept.length ? [this.section(y.kept, y.keptHelp, ...kept)] : [])], stored = this.places<Stored>({
         title: y.stored, help: y.storedHelp, guest: y.storedGuest, list: profile?.stored.filter((s) => !isProtected(s)) ?? null, chosen, take: (id) => this.act.take(id), name: (s) => weaponName(s.weapon, s.skin), worth: (s) => saleValue(s.weapon), card: (s) => ({ weapon: s.weapon }),
@@ -80,15 +84,15 @@ export class Inventory {
         draw: (s) => [abilityIcon(s.ability), h('b', null, x.ability[s.ability]), rarityTag(ABILITIES[s.ability].rarity)],
       })];
     // What one puts together for a match goes first, and what is always there after it.
-    return profile ? [armory.bar(profile), stored, ...worn, ...this.supplies(profile, supplies), ...weapons, ...powers] : [this.pitch(x.armory.guest), ...weapons, stored, ...powers, ...this.supplies(profile, supplies)];
+    return profile ? [armory.bar(profile, wrong), h('div', { class: 'shelves' }, stored, ...worn, ...this.supplies(profile, supplies), ...weapons, ...powers)] : [this.pitch(x.armory.guest), ...weapons, stored, ...powers, ...this.supplies(profile, supplies)];
   }
   /** What there is some of, and how much goes to the next match. */
   private supplies(profile: Profile | null, going: Supplies): HTMLElement[] {
     const x = t(), y = x.inventory, shelf = (title: string, count: string, help: string, things: HTMLElement[]) => h('section', { class: 'shelf extras' }, h('div', { class: 'title' }, h('h3', null, title), count ? h('small', null, count) : null), h('p', { class: 'note' }, help), h('div', { class: 'things' }, things));
     const says = (n: number, total: number) => h('small', null, n ? fill(y.taking, { n: number(n), total: number(total) }) : fill(y.have, { n: number(total) }));
     const patches = PATCH_IDS.map((p) => {
-      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, more = this.armory.more(p), pick = profile ? { onclick: () => { this.reset(); if (n < total) this.act.takePatch(p, 1); else this.armory.add(p); } } : {};
-      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', 'data-item': `one ${p}`, class: `thing flask${n || more ? ' going' : ''}`, ...pick }, bottle(p), h('b', null, x.patch[p]), profile && total ? says(n, total) : null, profile && n >= total ? this.armory.price(PATCHES[p].price * Math.max(1, more), more > 0) : null), { patch: p }),
+      const total = profile?.supplies.patches[p] ?? 0, n = going.patches.filter((q) => q === p).length, more = this.armory.more(p), over = !!profile && n >= total && n + more < MAX_PATCHES && this.armory.over('patch', p), pick = profile ? { onclick: () => { this.reset(); if (n < total) this.act.takePatch(p, 1); else this.armory.add(p); } } : {};
+      return h('div', { class: 'place' }, this.card.on(h('button', { type: 'button', 'data-item': `one ${p}`, class: `thing flask${n || more ? ' going' : over ? ' over' : ''}`, ...pick }, bottle(p), h('b', null, x.patch[p]), profile && total ? says(n, total) : null, profile && n >= total ? this.armory.price(PATCHES[p].price * Math.max(1, more), more > 0) : null, over ? h('small', null, x.armory.over) : null), { patch: p }),
         n || more ? h('button', { type: 'button', class: 'sell', 'data-item': `less ${p}`, 'aria-label': `${y.takeOut}: ${x.patch[p]}`, onclick: () => { this.reset(); if (!this.armory.less(p)) this.act.takePatch(p, -1); } }, y.takeOut) : null);
     });
     if (!profile) return [shelf(y.patches, '', fill(y.patchesGuest, { n: MAX_PATCHES }), patches)];

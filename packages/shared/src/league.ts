@@ -74,10 +74,14 @@ export interface LeagueResult { week: number; league: number; place: number; poi
 export interface LeagueState {
   week: number; league: number; group: number; seat: number;
   /** One's own points: what the servers have computed, and the tokens won. */ computed: number; won: number; /** What the servers that count compute right now. */ compute: number; /** Whether they have played this week. */ played: boolean;
-  /** Whether the others see them. */ shown: boolean; people: readonly Racer[]; /** The last week that ended, until it has been told. */ last: LeagueResult | null; /** The time of the server. */ now: number;
+  /** Since when they have a place in this group. */ since: number; /** Whether the others see them. */ shown: boolean; people: readonly Racer[]; /** The last week that ended, until it has been told. */ last: LeagueResult | null; /** The time of the server. */ now: number;
 }
 /** A group with bots only, for whoever has no account. It has no number of a real one. */
 export const sampleGroup = (now: number) => ({ week: weekOf(now), league: 0, group: 0 });
 /** One's own row as it is at `now`, which may be a little later than what the server said. */
 export const ownRacer = (s: LeagueState, name = '', look = {} as Look, now = s.now): Racer => ({ seat: s.seat, name, look, points: Math.floor(pointsOf(s.league, s.computed + (s.compute * (now - s.now)) / HOUR, s.won)) });
-export const ownPlace = (s: LeagueState) => standings(s, [...s.people, ownRacer(s)], s.now).find((r) => r.seat === s.seat)!.place;
+/** Their place, and who is just ahead with the points that it takes to pass them. */
+export function chase(s: LeagueState): { place: number; ahead?: { name: string; points: number } } {
+  const list = standings(s, [...s.people, ownRacer(s)], s.now), i = list.findIndex((r) => r.seat === s.seat), rival = list[i - 1]; return { place: i + 1, ...(rival ? { ahead: { name: rival.name, points: rival.points - list[i]!.points + 1 } } : {}) };
+}
+export const ownPlace = (s: LeagueState) => chase(s).place;
