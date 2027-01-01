@@ -13,12 +13,13 @@ export class Attract {
   }
   /** The bit the camera follows wears what the player chooses. */
   dress(look: Look) { this.star.look = look; this.known.delete(this.star.id); }
-  update(now: number, dt: number) {
+  /** It goes by its own clock, which stops while nobody draws it: with the one on the wall, what is drawn would run ahead of the match after a visit to the plot. */
+  update(dt: number) {
     const step = 1 / TICK_RATE; this.debt = Math.min(this.debt + dt, step * 6);
     for (; this.debt >= step; this.debt -= step) {
       this.sim.step(step);
-      if (++this.ticks % (TICK_RATE / SNAPSHOT_RATE) === 0) this.match.receive(new Lens(this.sim).snapshot(this.star, this.star, this.ticks, 0, this.known, this.ticks % 30 === 0), now);
+      if (++this.ticks % (TICK_RATE / SNAPSHOT_RATE) === 0) this.match.receive(new Lens(this.sim).snapshot(this.star, this.star, this.ticks, 0, this.known, this.ticks % 30 === 0), this.ticks * step);
     }
-    this.match.update(now, dt, 1);
+    this.match.update(this.ticks * step + this.debt, dt, 1);
   }
 }
