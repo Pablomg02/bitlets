@@ -15,6 +15,7 @@ export const es: Texts = {
   privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
   alpha: 'Alfa {version}', version: 'Versión {version}', changes: 'Qué ha cambiado', wasReset: 'Hemos puesto a cero el progreso de todos. Tu cuenta, tu nombre y tu aspecto siguen aquí.',
   news: {
+    '0.7': ['Los mejores desafíos de la semana y del mes ahora te piden arriesgar.', 'Lo que un amigo trae de su cuenta ya no cuenta para tus desafíos.'],
     '0.6': ['En el centro de la isla abre un mercado negro, cada vez en un sitio distinto. Vende lo que no hay en las máquinas.', 'Solo valen los tokens que hayas ganado en la isla en esa vida.'],
     '0.5': ['Cuanto más ganas en una misma vida, más añade subirlo a la nube: hasta un 40 %.', 'La línea debajo de tus tokens dice cuántos te faltan para el siguiente tramo.'],
     '0.4': ['Pulsa en la versión del menú para leer qué ha cambiado, como acabas de hacer.', 'El botón para proponer mejoras está ahora al lado de la versión.'],
@@ -193,7 +194,7 @@ export const es: Texts = {
     kills: ['Borra un bit', 'Borra {n} bits'], kills_pistol: ['Borra un bit con la pistola', 'Borra {n} bits con la pistola'], kills_knife: ['Borra un bit con el cuchillo', 'Borra {n} bits con el cuchillo'], kills_shotgun: ['Borra un bit con la escopeta', 'Borra {n} bits con la escopeta'],
     kills_rifle: ['Borra un bit con el fusil rápido', 'Borra {n} bits con el fusil rápido'], kills_raygun: ['Borra un bit con el rayo', 'Borra {n} bits con el rayo'], bug_leak: ['Borra una fuga', 'Borra {n} fugas'], bug_daemon: ['Borra un daemon', 'Borra {n} daemons'],
     bug_firewall: ['Borra a El Cortafuegos', 'Borra a El Cortafuegos {n} veces'], bug_goose: ['Borra a El Ganso', 'Borra a El Ganso {n} veces'], metres: ['Recorre 1 km sobre ruedas', 'Recorre {n} km sobre ruedas'], pacts: ['Haz un pacto', 'Haz {n} pactos'], seconds: ['Juega una hora', 'Juega {n} horas'],
-    uploads: ['Gana {least} tokens y súbelos', 'Gana {least} tokens y súbelos, {n} veces'], tokens_uploaded: ['Gana un token y súbelo', 'Gana {n} tokens en total y súbelos'], best_upload: ['Gana un token y súbelo', 'Gana {n} tokens en una partida y súbelos'],
+    uploads: ['Gana {least} tokens y súbelos', 'Gana {least} tokens y súbelos, {n} veces'], tokens_uploaded: ['Gana un token y súbelo', 'Gana {n} tokens en total y súbelos'], best_upload: ['Gana un token y súbelo', 'Gana {n} tokens en una sola vida y súbelos'], deep_haul: ['Gana {least} tokens y súbelos desde el centro de la isla', 'Gana {least} tokens y súbelos desde el centro de la isla, {n} veces'], market: ['Compra en el mercado negro y sal subiendo a la nube', 'Compra en el mercado negro y sal subiendo a la nube, {n} veces'],
   },
   challenge: { 'shape:toast': 'Que te borren {n} veces', 'shape:mushroom': 'Borra {n} fugas', 'shape:star': 'Sube {n} tokens de una vez', 'shape:onigiri': 'Juega {n} horas', 'eyes:visor': 'Borra {n} daemons', 'hat:cowboy': 'Recorre {n} km sobre ruedas', 'hat:pirate': 'Borra {n} bits', 'hat:duck': 'Borra a El Ganso', 'hat:chef': 'Haz {n} pactos', 'weapon:katana': 'Borra {n} bits con el cuchillo en la mano' },
   shop: {

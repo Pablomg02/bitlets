@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { MAX_STORED, PROTECTED_DAYS, PROTOCOL, LEAST_HAUL, activeChallenges, newLife, partsOf, rewardFor, type Life, type ServerMessage, type TimedChallenge } from '@bitlets/shared';
+import { MAX_STORED, PROTECTED_DAYS, PROTOCOL, DEEP_HAUL, LEAST_HAUL, activeChallenges, newLife, partsOf, rewardFor, type Life, type ServerMessage, type TimedChallenge } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -24,7 +24,7 @@ async function call(method: string, path: string, body?: object, cookie = '') {
 function doing(c: { stat: string }, amount: number): { life: Life; tokens: number; ending: 'uploaded' | 'left' } {
   const life = newLife(), [kind, of] = c.stat.split(/_(.*)/) as [string, string]; let tokens = 0;
   if (kind === 'bug') life.bugs[of as 'leak'] = amount; else if (kind === 'kills' && of) life.weapons[of as 'knife'] = { seconds: 0, kills: amount, deaths: 0 };
-  else if (c.stat === 'best_upload' || c.stat === 'tokens_uploaded') tokens = amount; else if (c.stat === 'uploads') { assert.equal(amount, 1); tokens = LEAST_HAUL; } else Object.assign(life, { [c.stat]: amount });
+  else if (c.stat === 'best_upload' || c.stat === 'tokens_uploaded') tokens = amount; else if (c.stat === 'uploads') { assert.equal(amount, 1); tokens = LEAST_HAUL; } else if (c.stat === 'deep_haul' || c.stat === 'market') { Object.assign(life, { cloud: 'middle', deals: 1 }); tokens = DEEP_HAUL; } else Object.assign(life, { [c.stat]: amount });
   return { life, tokens, ending: c.stat === 'uploads' || tokens ? 'uploaded' : 'left' };
 }
 async function someone() {
@@ -84,6 +84,19 @@ test('private matches do not count, guests win when they create the account, and
   const hidden = await go(a.cookie, code); assert.equal(hidden.end.won, undefined); await hidden.q.leave(); assert.equal(a.of(c).value, 0);
   const open = await go(a.cookie); assert.ok(open.end.won!.some((w) => w.id === c.id && w.reward === a.of(c).reward)); await open.q.leave();
   const guest = await go(''); assert.equal(guest.end.won, undefined); const { body, cookie } = await call('POST', '/api/signup', { name: `rival_${++n}`, password: 'correct horse', claim: guest.end.claim }); assert.equal(body.claimed, true); assert.ok((await call('GET', '/api/me', undefined, cookie)).body.challenges.find((x: { id: string }) => x.id === c.id).done);
+});
+
+test('what a friend had brought from their account is neither a haul nor a record', async () => {
+  const c = until((l) => l.some((x) => x.stat === 'best_upload')), a = await someone(), end = (tokens: number, handed: number) => server.accounts.record(a.id, { life: { ...newLife(), handed }, ending: 'uploaded', tokens });
+  server.accounts.record(a.id, { life: { ...newLife(), spare: 300 }, ending: 'uploaded', tokens: 200 }); assert.equal(a.of(c).value, 0, 'nor what they paid for');
+  end(450, 400.5); assert.equal(a.of(c).value, 49); assert.equal(a.profile().totals.best_upload, 49); end(450, 0); assert.equal(a.of(c).value, Math.min(c.goal, 450));
+});
+
+test('the ones that ask for a risk need to get out of it', async () => {
+  const deep = until((l) => l.some((x) => x.stat === 'deep_haul')), a = await someone(), up = (tokens: number, more: object, ending: 'uploaded' | 'deleted' = 'uploaded') => server.accounts.record(a.id, { life: { ...newLife(), ...more }, ending, tokens });
+  up(DEEP_HAUL - 1, { cloud: 'middle' }); up(DEEP_HAUL, { cloud: 'inland' }); up(DEEP_HAUL, { cloud: 'middle', handed: 1 }); up(0, { cloud: 'middle' }, 'deleted'); assert.equal(a.of(deep).value, 0); up(DEEP_HAUL, { cloud: 'middle' }); assert.equal(a.of(deep).value, 1);
+  const market = until((l) => l.some((x) => x.stat === 'market')), b = await someone(), out = (deals: number, ending: 'uploaded' | 'deleted') => server.accounts.record(b.id, { life: { ...newLife(), deals }, ending, tokens: 0 });
+  out(2, 'deleted'); out(0, 'uploaded'); assert.equal(b.of(market).value, 0); out(2, 'uploaded'); assert.equal(b.of(market).value, 1, 'once for each life');
 });
 
 test('taking your own tokens in and out is not a challenge', async () => {

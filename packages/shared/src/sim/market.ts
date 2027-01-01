@@ -33,7 +33,7 @@ function refusal(m: Market, b: Bit, ware: Ware): NoticeCode | null {
 /** What it would buy there is for whoever asks first. What it pays with was won, so what it brought stays as it is. */
 export function deal(sim: Sim, b: Bit, ware: Ware): boolean {
   const m = sim.market; if (!m || b.gone || !atMarket(m, b)) return false; const no = refusal(m, b, ware); if (no) { sim.events.notice(b, no); return false; }
-  const cost = MARKET.price[ware]; m.stock = m.stock.filter((w) => w !== ware); b.tokens -= cost;
+  const cost = MARKET.price[ware]; m.stock = m.stock.filter((w) => w !== ware); b.tokens -= cost; b.life.deals = (b.life.deals ?? 0) + 1;
   if (ware in ARMOR) { if (b.armor) sim.leave(b.x, b.y + 32, b.armor); b.armor = fullArmor(ware as ArmorId); }
   else if (isAbility(ware)) { b.abilities = [b.abilities[0], ware]; b.protectedAbility = false; b.cooldowns[1] = 0; }
   else { sim.hold(b, { id: ware as WeaponId, skin: b.brain ? sim.botSkin() : 'stock' }); supply(b, b.weapon.id); }

@@ -481,6 +481,7 @@ ${p.figure('scooter', 'Two scooters parked next to the machines')}
 <p>Everything counts towards the ${p.n(p.ENTRY.at(-1)!)} that you can bring in. Of what you buy, you can have at most ${p.n(p.ARMORY.most)} tokens’ worth. It stops counting when it comes back from the island having won something. If you get deleted you lose it, so bring what you can afford to lose: with bots, no outfit paid for itself.</p>
 <h2>Weekly and monthly challenges</h2>
 <p>There are three new ones every Monday, and two more on the first of each month. They are in your inventory, with how far you are and what each one gives. You need an account.</p>
+<p><strong>The ones that ask for the most give the most.</strong> The last one of the week and of the month always asks for a risk: bringing down a big bug, uploading a lot from a single life, uploading from the middle of the island or getting out with something from ${to('machines', 'the black market')}.</p>
 <ul class="plain">
 <li><strong>Skins of basic weapons</strong> are yours for ever.</li>
 <li><strong>Other weapons and abilities</strong> are protected for ${p.PROTECTED_DAYS} days. You can take them to every match without losing them, and they take up no room. After that they are like any other. Their value counts towards what you can ${to('tokens', 'bring into a match')}.</li>

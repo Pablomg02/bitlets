@@ -215,7 +215,8 @@ export class Rooms implements RoomHost {
     return { saved: false, balance: null, claim: p.resume, ...extra(p.bit.life, tokens), ...next, ...(weapon ? { weapon: { ...weapon, sold: 0 } } : {}), ...(ability ? { ability: { id: ability, sold: 0 } } : {}), ...report(armor, 0, supplies) };
   }
 
-  private nextFor(life: Life, ending: Ending, tokens: number) { const next = this.accounts.nextFor(life, ending, tokens); return next ? { next } : {}; }
+  /** Where a guest uploaded from and what it bought are not kept for the account, so they do not count here either. */
+  private nextFor({ cloud: _c, deals: _d, ...life }: Life, ending: Ending, tokens: number) { const next = this.accounts.nextFor(life, ending, tokens); return next ? { next } : {}; }
 
   /* ---------- Connections ---------- */
   /**

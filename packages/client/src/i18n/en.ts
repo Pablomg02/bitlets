@@ -15,6 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
+    '0.7': ['The best weekly and monthly challenges now ask you to take a risk.', 'What a friend brings from their account no longer counts for your challenges.'],
     '0.6': ['A black market opens in the middle of the island, each time in a different place. It sells what the machines do not.', 'It only takes tokens that you have won on the island in that life.'],
     '0.5': ['The more you win in one life, the more uploading it adds: up to 40%.', 'The line under your tokens says how many are missing for the next step.'],
     '0.4': ['Press the version in the menu to read what has changed, as you have just done.', 'The button to suggest improvements is now next to the version.'],
@@ -194,7 +195,7 @@ export const en = {
     kills: ['Delete a bit', 'Delete {n} bits'], kills_pistol: ['Delete a bit with the pistol', 'Delete {n} bits with the pistol'], kills_knife: ['Delete a bit with the knife', 'Delete {n} bits with the knife'], kills_shotgun: ['Delete a bit with the shotgun', 'Delete {n} bits with the shotgun'],
     kills_rifle: ['Delete a bit with the rifle', 'Delete {n} bits with the rifle'], kills_raygun: ['Delete a bit with the raygun', 'Delete {n} bits with the raygun'], bug_leak: ['Delete a leak', 'Delete {n} leaks'], bug_daemon: ['Delete a daemon', 'Delete {n} daemons'],
     bug_firewall: ['Delete The Firewall', 'Delete The Firewall {n} times'], bug_goose: ['Delete The Goose', 'Delete The Goose {n} times'], metres: ['Ride 1 km', 'Ride {n} km'], pacts: ['Make a pact', 'Make {n} pacts'], seconds: ['Play for an hour', 'Play for {n} hours'],
-    uploads: ['Win {least} tokens and upload them', 'Win {least} tokens and upload them, {n} times'], tokens_uploaded: ['Win a token and upload it', 'Win {n} tokens in all and upload them'], best_upload: ['Win a token and upload it', 'Win {n} tokens in one match and upload them'],
+    uploads: ['Win {least} tokens and upload them', 'Win {least} tokens and upload them, {n} times'], tokens_uploaded: ['Win a token and upload it', 'Win {n} tokens in all and upload them'], best_upload: ['Win a token and upload it', 'Win {n} tokens in one life and upload them'], deep_haul: ['Win {least} tokens and upload them from the middle of the island', 'Win {least} tokens and upload them from the middle of the island, {n} times'], market: ['Buy in the black market and get out with an upload', 'Buy in the black market and get out with an upload, {n} times'],
   },
   challenge: { 'shape:toast': 'Get deleted {n} times', 'shape:mushroom': 'Delete {n} leaks', 'shape:star': 'Upload {n} tokens in one go', 'shape:onigiri': 'Play for {n} hours', 'eyes:visor': 'Delete {n} daemons', 'hat:cowboy': 'Ride {n} km', 'hat:pirate': 'Delete {n} bits', 'hat:duck': 'Delete The Goose', 'hat:chef': 'Make {n} pacts', 'weapon:katana': 'Delete {n} bits with the knife in hand' },
   shop: {

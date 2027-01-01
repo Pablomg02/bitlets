@@ -10,21 +10,27 @@ const DAY = 86_400_000;
 /** A skin of a basic weapon is for ever. The rest is protected for PROTECTED_DAYS, and then can be lost like anything else. */
 export type Reward = `skin:${BaseWeapon}:${WeaponSkin}` | `weapon:${WeaponId}:${WeaponSkin}` | `ability:${AbilityId}`;
 export type Span = 'week' | 'month';
-export type TimedStat = Stat | 'uploads' | 'tokens_uploaded';
+/** `deep_haul` are uploads from the middle with DEEP_HAUL won, and `market` the ones with something bought in the black market in that life. */
+export type TimedStat = Stat | 'uploads' | 'tokens_uploaded' | 'deep_haul' | 'market';
 /** An upload only counts for a challenge when it takes home at least this much more than what was brought in. */
 export const LEAST_HAUL = 50;
 interface Asked { stat: TimedStat; goal: number }
 export interface TimedChallenge extends Asked { id: TimedId; span: Span; /** The first moment in which it no longer counts. */ ends: number; reward: Reward; /** For whoever already has the skin. */ instead: Reward | null }
 
-/** Each group fills one place, so the challenges of a week always ask for different ways to play. None needs playing every day. */
+/** Tokens won that an upload from the middle of the island has to take home to count as a risk. */
+export const DEEP_HAUL = 200;
+/**
+ * Each group fills one place, so the challenges of a week always ask for different ways to play. None needs playing every day. The last one of each span asks for a risk, something that is lost if it
+ * goes wrong, and it is the one with the best reward. What adds up by playing goes before.
+ */
 const WEEKLY = [
   { w_kills: { stat: 'kills', goal: 12 }, w_pistol: { stat: 'kills_pistol', goal: 6 }, w_knife: { stat: 'kills_knife', goal: 8 }, w_shotgun: { stat: 'kills_shotgun', goal: 6 }, w_rifle: { stat: 'kills_rifle', goal: 6 } },
-  { w_leaks: { stat: 'bug_leak', goal: 100 }, w_daemons: { stat: 'bug_daemon', goal: 50 }, w_firewall: { stat: 'bug_firewall', goal: 1 }, w_goose: { stat: 'bug_goose', goal: 1 }, w_haul: { stat: 'best_upload', goal: 300 } },
-  { w_metres: { stat: 'metres', goal: 2000 }, w_pacts: { stat: 'pacts', goal: 2 }, w_seconds: { stat: 'seconds', goal: 3600 }, w_uploads: { stat: 'uploads', goal: 4 }, w_tokens: { stat: 'tokens_uploaded', goal: 800 } },
+  { w_leaks: { stat: 'bug_leak', goal: 100 }, w_daemons: { stat: 'bug_daemon', goal: 50 }, w_metres: { stat: 'metres', goal: 2000 }, w_pacts: { stat: 'pacts', goal: 2 }, w_seconds: { stat: 'seconds', goal: 3600 }, w_uploads: { stat: 'uploads', goal: 4 }, w_tokens: { stat: 'tokens_uploaded', goal: 800 } },
+  { w_firewall: { stat: 'bug_firewall', goal: 1 }, w_goose: { stat: 'bug_goose', goal: 1 }, w_haul: { stat: 'best_upload', goal: 400 }, w_deep: { stat: 'deep_haul', goal: 1 }, w_market: { stat: 'market', goal: 1 } },
 ] as const satisfies Record<string, Asked>[];
 const MONTHLY = [
-  { m_kills: { stat: 'kills', goal: 60 }, m_raygun: { stat: 'kills_raygun', goal: 12 }, m_firewall: { stat: 'bug_firewall', goal: 4 }, m_goose: { stat: 'bug_goose', goal: 4 } },
-  { m_metres: { stat: 'metres', goal: 10_000 }, m_pacts: { stat: 'pacts', goal: 8 }, m_seconds: { stat: 'seconds', goal: 5 * 3600 }, m_haul: { stat: 'best_upload', goal: 1000 }, m_tokens: { stat: 'tokens_uploaded', goal: 5000 } },
+  { m_kills: { stat: 'kills', goal: 60 }, m_raygun: { stat: 'kills_raygun', goal: 12 }, m_metres: { stat: 'metres', goal: 10_000 }, m_pacts: { stat: 'pacts', goal: 8 }, m_seconds: { stat: 'seconds', goal: 5 * 3600 }, m_tokens: { stat: 'tokens_uploaded', goal: 5000 } },
+  { m_firewall: { stat: 'bug_firewall', goal: 4 }, m_goose: { stat: 'bug_goose', goal: 4 }, m_haul: { stat: 'best_upload', goal: 800 }, m_deep: { stat: 'deep_haul', goal: 5 }, m_market: { stat: 'market', goal: 3 } },
 ] as const satisfies Record<string, Asked>[];
 type Keys<T> = T extends unknown ? keyof T : never;
 export type TimedId = Keys<(typeof WEEKLY)[number]> | Keys<(typeof MONTHLY)[number]>;

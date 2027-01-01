@@ -96,6 +96,10 @@ test('a guest who uploads a lot at once is told the bonus, and the account gets 
   const { body } = await signUp(end.claim); assert.deepEqual([body.profile.tokens, body.profile.totals.best_upload, body.profile.totals.tokens_uploaded], [559, 430, 430], 'what was won is what counts');
 });
 
+test('a guest is not told about a challenge that the account would not get', async () => {
+  const p = rich(await play(), 300); p.bit!.life.deals = 1; p.bit!.weapon = p.bit!.base; await upload(p); const { next } = await p.wait('end'); assert.ok(next && !['w_deep', 'w_market', 'm_deep', 'm_market'].includes(next.id));
+});
+
 test('what has expired is said even if the rest is still there', async () => {
   const p = rich(await play(), 40); await upload(p); const first = (await p.wait('end')).claim; time += 10 * MINUTE; p.send({ t: 'again', entry: 0 }); await p.wait('resume'); p.log.length = 0; rich(p, 60); await upload(p); const second = (await p.wait('end')).claim;
   time += 6 * MINUTE; const { body } = await signUp([first, second]); assert.deepEqual([body.claimed, body.profile.tokens], [false, 60]);
