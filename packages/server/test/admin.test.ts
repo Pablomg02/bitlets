@@ -137,6 +137,6 @@ test('the host reads what was reported, looks at the plot, and takes it out of s
   // From above, with the house and the street.
   const { says } = await works('look', [b.name]), rows = says.split('\n').filter((l) => /^(Name of the account: )?\S{36}$/.test(l)); assert.equal(rows.length, PLOT.cells); assert.match(says, /##/); assert.match(says, /T tree/);
   await works('bar', [b.name]); assert.ok(!(await sees()).includes(b.name)); assert.match((await works('reports')).says, /Nobody/); assert.deepEqual((await call('POST', '/api/me/city', { shown: true, as: b.name }, b.cookie)).body, { shown: false }); assert.ok(!(await sees()).includes(b.name)); assert.equal((await report()).status, 404);
-  await works('clear', [b.name]); assert.ok((await sees()).includes(b.name)); assert.equal((await report()).status, 200); await works('clear', [b.name]); assert.match((await works('reports')).says, /Nobody/);
+  await works('clear', [b.name]); assert.ok((await sees()).includes(b.name)); assert.equal((await report()).status, 200); assert.match((await works('reports')).says, /Nobody/, 'the same person does not bring back what has been looked at');
   assert.ok(logged.some((l) => /took a plot out of sight/.test(l))); assert.ok(!logged.some((l) => l.includes(b.name)));
 });

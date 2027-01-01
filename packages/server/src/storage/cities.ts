@@ -49,6 +49,8 @@ export class Cities {
   }
   /** The people of a city that let the others see them. */
   people(city: number, except: number): Inhabitant[] { return this.rows(city, except).map((r) => ({ account: r.account, seat: r.seat, name: r.name, look: r.look, plot: this.seen(r) })); }
+  /** Who the others can see in a seat, without working out any plot. */
+  whoIs(city: number, seat: number): { account: number; name: string } | null { const r = this.db.prepare('SELECT s.account, a.name FROM seats s JOIN accounts a ON a.id = s.account WHERE s.city = ? AND s.seat = ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL').get(city, seat) as { account: number; name: string } | undefined; return r ?? null; }
   /** Works out the plots that `people` will need, one at a time, with room for the matches between them. */
   async prepare(city: number, except: number) { for (const r of this.rows(city, except)) if (this.known.get(r.account)?.from !== this.from(r)) { this.seen(r); await breathe(); } }
 

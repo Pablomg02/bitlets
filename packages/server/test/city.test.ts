@@ -9,7 +9,7 @@ import { VISITS_PER_MINUTE } from '../src/api/api.ts';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
-import { REPORTS_A_DAY, REPORT_DAYS } from '../src/storage/reports.ts';
+import { AGAIN_DAYS, REPORTS_A_DAY, REPORT_DAYS } from '../src/storage/reports.ts';
 import { openDatabase, transaction } from '../src/storage/database.ts';
 import type { Session } from '../src/storage/sessions.ts';
 import { BEFORE_CITY } from './before-city.ts';
@@ -198,12 +198,14 @@ test('reports have a limit, run out, and go with either of the two', async () =>
   const w = world(), all = await w.many(13), [a, b] = all, seat = new Map(w.seats().map((s) => [s.account, s.seat])), tell = (by: typeof a, of: typeof a) => w.accounts.report(by!.id, seat.get(of!.id), of!.name); assert.ok(a && b);
   assert.deepEqual(all.slice(1).map((x) => tell(a, x)), [...Array(REPORTS_A_DAY).fill(null), 'sent_many', 'sent_many']); assert.equal(tell(a, b), null, 'one that was there already'); time += DAY + 1; assert.equal(tell(a, all[12]), null);
   tell(b, a); w.accounts.removeAccount(all[2]!.id); assert.equal(reported(w.accounts).length, REPORTS_A_DAY + 1); w.accounts.removeAccount(a.id); assert.deepEqual(reported(w.accounts), []);
-  tell(b, all[3]); time += REPORT_DAYS * DAY; assert.deepEqual(reported(w.accounts), []); assert.equal(w.accounts.forgetExpired(50).more, false); assert.equal((w.db.prepare('SELECT count(*) AS n FROM plot_reports').get() as { n: number }).n, 0);
+  // What the host has looked at does not come back at once, but it can.
+  tell(b, all[3]); w.accounts.bar(all[3]!.id, false); assert.equal(tell(b, all[3]), null); assert.deepEqual(reported(w.accounts), []); time += AGAIN_DAYS * DAY; assert.equal(tell(b, all[3]), null); assert.deepEqual(reported(w.accounts), [[all[3]!.name, 1]]);
+  time += REPORT_DAYS * DAY; assert.deepEqual(reported(w.accounts), []); assert.equal(w.accounts.forgetExpired(50).more, false); assert.equal((w.db.prepare('SELECT count(*) AS n FROM plot_reports').get() as { n: number }).n, 0);
 });
 
 test('the server takes a report only from the page of whoever is signed in', async () => {
   const a = await visitor(), b = await visitor(); await a.enter(); const { city, seat } = await b.enter(), own = await a.city(), tell = (cookie: string, body: object) => ask('POST', '/api/me/city/report', cookie, body); assert.equal(own.city, city);
   assert.equal((await tell('', { seat, name: b.name, as: a.name })).status, 401); assert.equal((await tell(a.cookie, { seat, name: b.name, as: b.name })).status, 409); assert.equal((await tell(a.cookie, { seat, name: 'somebody', as: a.name })).status, 404); assert.equal((await tell(a.cookie, { as: a.name })).status, 404); assert.deepEqual(reported(server.accounts), []);
   assert.equal((await tell(a.cookie, { seat, name: b.name, as: a.name })).status, 200); assert.deepEqual(reported(server.accounts), [[b.name, 1]]);
-  const mine = async (x: typeof a) => ((await (await ask('GET', '/api/me/export', x.cookie)).json()) as { plot_reports: { at: number; reporter: string }[] }).plot_reports; assert.deepEqual([await mine(a), await mine(b)], [[{ at: time, reporter: 'you' }], [{ at: time, reporter: 'somebody' }]]);
+  const mine = async (x: typeof a) => ((await (await ask('GET', '/api/me/export', x.cookie)).json()) as { plot_reports: { at: number; reporter: string }[] }).plot_reports; assert.deepEqual([await mine(a), await mine(b)], [[{ at: time, reporter: 'you', settled: 0 }], []], 'the download of the one who was reported says nothing');
 });

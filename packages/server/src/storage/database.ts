@@ -128,7 +128,7 @@ const MIGRATIONS = [
    CREATE INDEX seats_by_end ON seats (until) WHERE until IS NOT NULL;
    ALTER TABLE accounts ADD COLUMN in_city INTEGER NOT NULL DEFAULT 1;`,
   // Plots that somebody has reported (see reports.ts). `barred` is since when the host has one out of sight, and only the host can undo it.
-  `CREATE TABLE plot_reports (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, reporter INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (account, reporter)) STRICT, WITHOUT ROWID;
+  `CREATE TABLE plot_reports (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, reporter INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, at INTEGER NOT NULL, settled INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, reporter)) STRICT, WITHOUT ROWID;
    CREATE INDEX plot_reports_by_reporter ON plot_reports (reporter, at);
    CREATE INDEX plot_reports_by_age ON plot_reports (at);
    ALTER TABLE accounts ADD COLUMN barred INTEGER;`,

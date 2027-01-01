@@ -67,7 +67,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `bought` | Each look bought with tokens: `item`, `since` when and the `price` paid | With the account. Starting over keeps it |
 | `plots` | The plot of whoever has opened theirs: `house`, `things` (what there is, where and what was paid for it and when it was bought, which goes with the first change after the ten minutes in which all of it comes back), `next` (a number to tell things apart), `waiting` and `at` (the tip of its servers that there was to collect, and when that was worked out), `spent` (the tokens in what is there), `paint` (the colours of the house, and which ones were bought) and `since` when. Their neighbours see [part of it](#what-is-public) | With the account. Starting over keeps it |
 | `seats` | Where the plot of whoever has gone into the city is: `city`, `seat`, and `until` when nobody else can take it, which is 30 days after the last use that the server knew of when it looked. Empty if the seat is free again | Somebody takes the seat after those 30 days (a month more if the server was stopped for over a week), or with the account. Starting over keeps it |
-| `plot_reports` | Each time that somebody reports the plot of a neighbour: whose it is, who did it (`reporter`) and when (`at`). Nothing written | The host settles it, 90 days, or with either of the two accounts |
+| `plot_reports` | Each time that somebody reports the plot of a neighbour: whose it is, who did it (`reporter`), when (`at`), and whether the host has looked at it (`settled`). Nothing written. The download of whoever sent it says when, and the one of whoever was reported says nothing, because with one neighbour it would say who | 90 days, or with either of the two accounts |
 | `challenges` | For each weekly or monthly challenge they have begun: `id`, `ends`, `value` (how far they are) and `won` (what it gave) | The week or the month ends, starting over unless it was won, or with the account |
 | `stored` | What they keep between matches, bullets, consumables and armour included: `id`, `kind`, `item`, `skin`, `amount` (how many, or the points left of a piece of armour), `since` when, and `until` when it is protected | Selling it, taking it into a match, or with the account |
 | `two_factor` | Only with two-step verification: the `secret` of the app, encrypted, `since` when, `step` (the half minute of the last code used), `ending` (when someone asked to turn it off), and the wrong codes: `entry_failures`, `entry_wait`, `session_failures`, `session_wait` | Turning it off, or with the account |
@@ -178,7 +178,7 @@ authority, or a player.
 | Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
 | Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
 | City | Show neighbours to each other | Legitimate interest, 6.1.f | Players: name, look and plot | The up to 13 players of the same city | While they have a seat, or until they hide |
-| Reported plots | Look at the plots that somebody says are offensive | Legitimate interest, 6.1.f | Players: who reports, whose plot, and when | Nobody | 90 days, or until it is settled |
+| Reported plots | Look at the plots that somebody says are offensive | Legitimate interest, 6.1.f | Players: who reports, whose plot, and when | Nobody | 90 days |
 | Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names, and until midnight, in memory, the number of each account that has played | The provider | `TELEMETRY_DAYS` |
 | Suggestions, if you take them | Improve the game | Legitimate interest, 6.1.f | Whoever sends one: text, date and, if signed in, the account | The provider, and those who make the game, without names, if you pass an idea on | A year, or with the account |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts, and the numbers of the deleted ones | The provider, and where you keep them | `BACKUP_DAYS` |
@@ -229,7 +229,7 @@ podman exec -it bitlets node packages/server/dist/admin/main.js find
 | `rename` | Gives it another name, one like `Bit-4821` unless you write another. The owner reads it on the next visit and can choose a third one then |
 | `hide` | Takes it out of the ranking, and its plot out of sight in the city. The owner can undo it |
 | `reports` | Asks for no name. Lists the plots that people have reported, by how many and when. It does not say who did it |
-| `look` | Draws its plot in the terminal, as its neighbours see it |
+| `look` | Draws its plot in the terminal: what there is outside, from above, without colours |
 | `bar` | Takes its plot out of sight. The owner cannot undo it, and reads it in the city |
 | `clear` | Undoes `bar`, and settles what was reported. What the owner had chosen counts again |
 | `sign-out` | Closes its sessions. The password still works |
