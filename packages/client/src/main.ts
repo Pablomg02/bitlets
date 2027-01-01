@@ -112,7 +112,7 @@ function start() {
   const renewal = new Renewal({
     ask: async () => { const r = await api.info(); if (r.ok) menu.session.info = r.value; return r.ok ? r.value.version : undefined; },
     // What a guest has uploaded and waits for an account is only known here.
-    free: () => !match && !connection && !dialog.open && !menu.busy && !menu.sheet && !menu.root.hidden && !door!.inside && !menu.waiting() && !writing(), reload: () => location.reload(),
+    free: () => !match && !connection && !dialog.open && !menu.busy && !menu.sheet && !menu.keeping && !menu.root.hidden && !door!.inside && !menu.waiting() && !writing(), reload: () => location.reload(),
   });
   // The menu asks for it each time that it opens, and a page may be left open for days.
   setInterval(() => { renewal.heard(menu.session.info?.version); renewal.tick(!!match && !connection?.over); }, RENEW_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden && !match) void renewal.look(); });
@@ -176,6 +176,7 @@ function start() {
     if ((m.t === 'welcome' && m.guest) || (m.t === 'resume' && !menu.session.profile)) keepToken(m.resume);
     if (m.t === 'resume') wore = menu.taken(isPrivate, m.wears ?? null);
     if (m.t === 'welcome') {
+      renewal.forget();
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
       const resumed = (): [string, number] => (!returning ? ['', 0] : m.back ? [t().cut.back, 2] : [t().cut.another, 6]), back = !!match, together = !!match?.friends.length; isPrivate = m.private; const risky = menu.taken(isPrivate, m.wears ?? null); if (!back || risky) wore = risky;

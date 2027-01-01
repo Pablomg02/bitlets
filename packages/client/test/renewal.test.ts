@@ -33,6 +33,14 @@ test('if the version goes back to the same one there is nothing to load, and it 
   r.announce(1); p.says = '1'; await wait(400); assert.deepEqual([r.coming, p.loads], [false, 0]); const { asked } = p; await wait(20); assert.equal(p.asked, asked);
 });
 
+test('a new match forgets what was announced before it, unless the server says it again', async () => {
+  const { r, wait } = page(); r.heard('1'); r.announce(0); await wait(1); r.forget(); await wait(600, true); assert.deepEqual([r.coming, r.left], [false, null]); r.forget(); r.announce(30); assert.equal(r.left, 30);
+});
+
+test('a page that has not been able to load again hears the next countdown whole', async () => {
+  const { p, r, wait } = page(); r.heard('1'); p.free = false; p.says = '2'; await r.look(); r.announce(60); for (let i = 0; i < 5; i++) { r.heard('2'); await wait(1, true); } assert.equal(r.left, 55); r.heard('3'); assert.equal(r.left, null); p.free = true; await wait(1); assert.equal(p.loads, 1);
+});
+
 test('the sign says when, and that nothing is lost where there is something to lose', () => {
   setLanguage('es'); const sign = new UpdateSign(), root = sign.root as unknown as Box; assert.equal(root.hidden, true); sign.update(60); assert.equal(root.hidden, false); assert.ok(root.text.includes('Nueva versión en 1:00')); assert.ok(root.text.includes(es.updating.keeps)); sign.update(51); assert.ok(!root.classList.contains('brief')); sign.update(50); assert.ok(root.classList.contains('brief'), 'by now they have read it'); sign.update(9); assert.ok(root.text.includes('en 0:09'));
   sign.update(9, true); assert.ok(!root.text.includes(es.updating.keeps) && root.text.includes(es.updating.ends)); sign.update(null); assert.equal(root.hidden, true);

@@ -47,7 +47,7 @@ answers() {
 # Tells whoever is playing, and waits until the matches have ended: as long as the game says, and nothing if nobody is there. A version that does not
 # know how says nothing of it, and could take the signal as an order to end at once.
 warn() {
-	local i said
+	local i said failures=0
 	said=$(health) || return 0
 	[[ $said == *'"updatesIn":'* ]] || return 0
 	podman kill --signal USR2 bitlets >/dev/null 2>&1 || return 0
@@ -55,7 +55,12 @@ warn() {
 	# Longer than it ever takes, in case something goes wrong.
 	for ((i = 0; i < 90; i++)); do
 		sleep 1
-		said=$(health) || return 0
+		# One answer that is late does not take the minute away from anybody. After a few, there is no game to wait for.
+		if ! said=$(health); then
+			((++failures < 3)) || return 0
+			continue
+		fi
+		failures=0
 		[[ $said != *'"updatesIn":0'* ]] || return 0
 	done
 }
@@ -144,7 +149,7 @@ go_back() {
 		# Without the empty lines and what Podman notes down.
 		say "$(journalctl --user -u bitlets -n 40 --no-pager -o cat 2>/dev/null | grep -vE '^ *$|^[0-9-]+ [0-9:.]+ \+' | tail -n 15 | sed 's/^/  | /')"
 	else
-		say "" "Version $wanted could not be put in its place."
+		say "" "Version $wanted has not been put in its place."
 	fi
 	say "" "Putting back what there was before..."
 	failed=$(id_of "$image:latest")
@@ -273,7 +278,7 @@ main() {
 	good=$(id_of "$image:latest")
 	[[ -n $good ]] || stop "Podman could not find the image that there is now, so nothing has changed"
 
-	# From here on, whatever ends this halfway starts the game again.
+	# From here on, whatever ends this halfway starts the game again. During the warning too: the game lets nobody in, and starting it is what takes that back.
 	stage=starting
 	warn
 	say "Changing the version. The game is out for a few seconds..."

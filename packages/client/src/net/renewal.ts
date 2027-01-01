@@ -21,12 +21,14 @@ export class Renewal {
   /** When the matches end, and when it asked for the last time. */
   private ends: number | null = null; private asked = -Infinity; private asking = false;
   /** The server has been of this same version since the page opened, and then of another. */
-  private matched = false; private stale = false; private gone = false;
+  private matched = false; private stale = false; private gone = false; /** What the server said the last time. */ private last: string | undefined;
 
   constructor(act: Renewing, mine = VERSION, now: () => number = Date.now) { this.act = act; this.mine = mine; this.now = now; }
 
   /** The server has said that the matches end after so many seconds. */
   announce(seconds: number) { this.ends = this.now() + seconds * 1000; }
+  /** A match has just begun, so nothing was coming in when it did. If something is, the server says it again right after. */
+  forget() { this.ends = null; }
   /** Whether a version is on its way. */
   get coming() { return this.ends !== null; }
   /** Seconds until the matches end, or null if nothing is coming. */
@@ -34,8 +36,9 @@ export class Renewal {
 
   /** Which version the server says that it is. One from before does not say it. */
   heard(version: string | undefined) {
-    if (!version) return; if (version === this.mine) { this.matched = true; this.stale = false; return; }
-    this.ends = null; this.stale = this.matched;
+    if (!version) return; const news = version !== this.last; this.last = version; if (version === this.mine) { this.matched = true; this.stale = false; return; }
+    // A page that could not load again yet hears the same one over and over, and there may be another on its way.
+    if (news) this.ends = null; this.stale = this.matched;
   }
   /** Asks at once, for when something makes it likely that there is another one. */
   async look(): Promise<void> {

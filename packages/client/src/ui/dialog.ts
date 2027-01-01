@@ -95,11 +95,11 @@ export class Dialog {
     return [h('h2', { class: m.best ? 'great' : '' }, m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens, !!m.best), toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
   }
   /** Who did it, what with and how close it was. */
-  private lost(m: Ending, { studio, wore, isPrivate, toppled }: EndingActions, kept: Node): (Node | null)[] {
+  private lost(m: Ending, { studio, wore, isPrivate, toppled, updating }: EndingActions, kept: Node): (Node | null)[] {
     if (m.away) return endedAlone(m, isPrivate, kept); const { by, summary: { lost } } = m;
     const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : x.deletedPlain;
     return [h('h2', null, who), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
-      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), toppled ? this.topple(toppled) : null];
+      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), updating ? h('p', null, x.error.updating) : null, toppled ? this.topple(toppled) : null];
   }
   /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
   private counting(n: number, great = false) {
