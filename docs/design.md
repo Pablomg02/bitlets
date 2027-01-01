@@ -740,8 +740,7 @@ Two normal bots with the same weapon, one of them improved. 800 fights for each 
 
 - **The machine only does the step that was on the screen,** to the weapon that was on it. Two quick clicks are not two steps.
 
-In nine whole matches of 18 minutes, bots buy 37 MK2, five MK3 and hardly any MK4 in each one. They upload less often, because they spend it: 19 times in 20 minutes in five matches, against 27 in the same ones without upgrades. They are deleted as often, 173 times against 179, so nobody has become untouchable. People will save more: watch
-`t_buy` and whether whoever gets to MK5 is ever deleted.
+In six whole matches of 20 minutes, bots buy 39 MK2 and five MK3 in each one, an MK4 in one of every three and never an MK5: what that one does has only been measured in fights set up for it. They upload less, because they spend it: 19 times and 11,200 tokens in each match, against 28 and 17,700 in the same ones without upgrades. They are deleted as often, 170 times against 180, so nobody has become untouchable. People will save more: watch `t_buy` and whether whoever gets to MK5 is ever deleted.
 
 ### Armour
 
