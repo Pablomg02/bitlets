@@ -26,8 +26,8 @@ const NAMES = ['Port 80', 'Loop City', 'Pixel Bay', 'Root Hill', 'Stackville', '
 export const cityName = (city: number) => { const n = city - 1, again = Math.floor(n / NAMES.length); return `${NAMES[n % NAMES.length]}${again ? ` ${again + 1}` : ''}`; };
 
 /* ---------- What a bot builds ---------- */
-/** The order in which `diaries.ts` names things. Only add at the end. */
-export const WRITTEN: readonly ThingId[] = ['old', 'rack', 'blade', 'quantum', 'mega', 'solar', 'windmill', 'generator', 'reactor', 'path', 'flowers', 'hedge', 'sapling', 'lamp', 'bench', 'parasol', 'pond', 'gem', 'goose', 'tree', 'rock'];
+/** The order in which `diaries.ts` names things: what is always on sale. What is not is for people, so that it says something of whoever has it. Only add at the end. */
+export const WRITTEN: readonly ThingId[] = ['old', 'rack', 'blade', 'quantum', 'mega', 'solar', 'windmill', 'generator', 'reactor', 'path', 'flowers', 'hedge', 'sapling', 'lamp', 'bench', 'parasol', 'pond', 'gem', 'goose', 'tree', 'rock', 'fence', 'vegetables', 'bulbs', 'statue'];
 const digit = (n: number) => n.toString(36);
 /** One step, in a few letters. `tools/neighbours` writes them and `replay` reads them. */
 export function write(o: PlotAction): string {

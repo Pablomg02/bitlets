@@ -1,5 +1,5 @@
 /** What would happen if something went somewhere. All of it comes from the rules in `packages/shared`, so the server says the same. */
-import { HOUSES, PLOT, THINGS, act, airOf, areaOf, balanceOf, energyOf, fits, giveBack, houseArea, isLand, isThing, leftOf, overlap, thingOf, type Area, type Balance, type Plot, type PlotAction, type PlotRefusal, type Spot, type Thing, type ThingId, type Turn } from '@bitlets/shared';
+import { HOUSES, PLOT, THINGS, act, airOf, areaOf, balanceOf, energyOf, fits, giveBack, houseArea, isLand, isThing, isWeekly, leftOf, onSale, overlap, thingOf, type Area, type Balance, type Plot, type PlotAction, type PlotRefusal, type Spot, type Thing, type ThingId, type Turn } from '@bitlets/shared';
 
 /** What goes: something new, or something that is already there. */
 export type Goes = { kind: ThingId } | { id: number };
@@ -24,7 +24,7 @@ export function slots(plot: Plot, kind: ThingId, self = 0): Slot[] {
 /** Out of sight, behind the wall. */
 const hidden = (plot: Plot) => { const h = houseArea(plot.house); return { x: h.x, y: 0, w: h.w, d: h.y }; };
 /** What hides whatever is behind it, seen from the street. */
-const TALL: ReadonlySet<ThingId> = new Set<ThingId>(['mega', 'reactor', 'windmill', 'generator', 'parasol', 'tree', 'sapling', 'goose', 'gem']);
+const TALL: ReadonlySet<ThingId> = new Set<ThingId>(['mega', 'reactor', 'windmill', 'generator', 'parasol', 'tree', 'sapling', 'goose', 'gem', 'statue', 'sunflowers', 'swing', 'arcade', 'telescope', 'fountain', 'stage', 'dish', 'flag', 'cloud', 'goo', 'padlock', 'shard']);
 /** What can be moved out of the way without asking: small, and only there to be looked at. */
 export const isSmall = (kind: ThingId) => { const { w, d, inside, give, compute } = thingOf(kind); return !inside && !give && !compute && w * d <= 2; };
 /** A good place to start from, close to a cell: free, in sight, without hiding anything and out of the way of the house when it grows. Never on top of `away`. Null if there is no room. */
@@ -76,9 +76,9 @@ export function deal(plot: Plot, kind: ThingId, now = Date.now()): Deal {
 }
 /** The same for a server in the place of another one. */
 export const instead = (kind: ThingId, swap: Thing, now = Date.now()): Deal => { const a = thingOf(kind), b = thingOf(swap.kind); return { cost: a.price - giveBack(swap, now), compute: (a.compute ?? 0) - (b.compute ?? 0), power: (a.power ?? 0) - (b.power ?? 0), give: 0, swap }; };
-/** The next one of a row, after two in a line. The first time it goes away from the house. */
+/** The next one of a row, after two in a line. The first time it goes away from the house, and a fence goes on the way it stands. */
 export function along(plot: Plot, kind: ThingId, last: Spot, before: Spot | null): Spot | null {
-  const a = areaOf(kind, last), dx = before ? Math.sign(last.x - before.x) : 0, dy = before ? Math.sign(last.y - before.y) : 1, one = !before || (dx === 0) !== (dy === 0);
+  const a = areaOf(kind, last), aside = kind === 'fence' && last.turn % 2 === 0 ? 1 : 0, dx = before ? Math.sign(last.x - before.x) : aside, dy = before ? Math.sign(last.y - before.y) : 1 - aside, one = !before || (dx === 0) !== (dy === 0);
   for (const [x, y] of [...(one ? [[last.x + dx * a.w, last.y + dy * a.d]] : []), [last.x + a.w, last.y], [last.x, last.y + a.d], [last.x - a.w, last.y], [last.x, last.y - a.d]] as const) { const s: Spot = { ...last, x, y }; if (!fits(plot, kind, s)) return s; }
   return suggest(plot, kind, { x: last.x + a.w / 2, y: last.y + a.d / 2 }, last.turn);
 }
@@ -103,4 +103,13 @@ export const isServer = (kind: ThingId) => !!thingOf(kind).compute;
 export type Shelf = 'servers' | 'energy' | 'garden';
 export const SHELVES: Record<Shelf, ThingId[]> = { servers: [], energy: [], garden: [] };
 for (const id of Object.keys(THINGS)) if (isThing(id)) SHELVES[thingOf(id).compute ? 'servers' : thingOf(id).give ? 'energy' : 'garden'].push(id);
+/** The garden in parts, so that one finds things on a phone. What the week brings and what the house gives are apart. */
+export type Part = 'week' | 'plants' | 'things' | 'given';
+export const PARTS: readonly Part[] = ['week', 'plants', 'things', 'given'];
+const PLANTS: ReadonlySet<ThingId> = new Set<ThingId>(['path', 'fence', 'hedge', 'flowers', 'vegetables', 'sapling', 'tree', 'rock']);
+export const partOf = (kind: ThingId): Part => (isWeekly(kind) ? 'week' : thingOf(kind).given ? 'given' : PLANTS.has(kind) ? 'plants' : 'things');
+/** What is in a part, from the cheapest. */
+export const waresOf = (part: Part) => SHELVES.garden.filter((k) => partOf(k) === part).sort((a, b) => THINGS[a].price - THINGS[b].price);
+/** Whether somebody can buy one now. */
+export const isOffered = (kind: ThingId, now: number) => !thingOf(kind).given && onSale(kind, now);
 export const shelfOf = (kind: ThingId): Shelf => (thingOf(kind).compute ? 'servers' : thingOf(kind).give ? 'energy' : 'garden');

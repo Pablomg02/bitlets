@@ -1,20 +1,23 @@
 /** The plot that one sees. What one does shows at once, and goes to whoever keeps it one thing after another. If it is refused, everything goes back to what is true. */
-import { TIP, act, earning, isFresh, tipOf, waiting, type Plot, type PlotAction, type PlotState } from '@bitlets/shared';
+import { TIP, act, earning, heed, isFresh, tipOf, waiting, type ErrandAsk, type Errands, type Plot, type PlotAction, type PlotState } from '@bitlets/shared';
 import type { ApiError, Profile, Result } from '../net/api.ts';
-import { all } from './place.ts';
 
 /** Where a plot is kept: the server or, without an account, the memory of this page. */
-export interface Keeper { load(): Promise<Result<PlotState>>; build(o: PlotAction, cost: number): Promise<Result<PlotState & { profile?: Profile }>>; collect(): Promise<Result<PlotState & { profile?: Profile; got: number }>> }
+export interface Keeper { load(): Promise<Result<PlotState>>; build(o: PlotAction, cost: number): Promise<Result<PlotState & { profile?: Profile }>>; collect(): Promise<Result<PlotState & { profile?: Profile; got: number }>>; /** Not for whoever has no account. */ errand?(ask: ErrandAsk): Promise<Result<PlotState & { profile?: Profile }>> }
 /** The saved tokens that it spends. */
 export interface Purse { tokens(): number; /** The server says how the account is now. */ take(p: Profile): void }
-type Step = { o: PlotAction | null; /** What it takes, or below zero what it gives. */ cost: number };
+/** With neither an action nor an errand, it collects the tip. */
+type Step = { o: PlotAction | null; /** What it takes, or below zero what it gives. */ cost: number; ask?: ErrandAsk };
+const collects = (s: Step) => !s.o && !s.ask;
 
 export class PlotStore {
   /** Null until it is here. */
   plot: Plot | null = null;
+  /** How the errands of the house go, or null without an account. */
+  errands: Errands | null = null;
   /** Called after every change, and with the reason when something has been refused. */
   onChange: (error: ApiError | null) => void = () => {};
-  private keeper: Keeper; private purse: Purse; private known: Plot | null = null; private steps: Step[] = []; private going = false; private turn = 0;
+  private keeper: Keeper; private purse: Purse; private known: Plot | null = null; private asked: Errands | null = null; private steps: Step[] = []; private going = false; private turn = 0;
   private there = 0; /** How far ahead the clock of the server goes. */ private ahead = 0; private counted: { plot: Plot; fresh: number; compute: number } | null = null; private at = 0; private clock: () => number;
   constructor(keeper: Keeper, purse: Purse, clock = () => performance.now() / 1000) { this.keeper = keeper; this.purse = purse; this.clock = clock; }
 
@@ -36,7 +39,7 @@ export class PlotStore {
     this.accept(r.value); this.onChange(null); return null;
   }
   /** Nobody's any more: whoever was here has left. */
-  forget() { this.turn++; this.steps = []; this.going = false; this.plot = this.known = null; this.there = 0; }
+  forget() { this.turn++; this.steps = []; this.going = false; this.plot = this.known = null; this.errands = this.asked = null; this.there = 0; }
 
   /** False if the rules do not let it or there are not enough tokens. `shown` is the price that was on the button: at another one, because the ten minutes have ended meanwhile, nothing happens and it says so. */
   build(actions: readonly PlotAction[], shown?: number): boolean {
@@ -45,16 +48,27 @@ export class PlotStore {
     this.settle(had); this.plot = plot; this.steps.push(...steps); this.onChange(null); void this.send(); return true;
   }
   /** Returns how many there were. */
-  collect(): number { const n = this.ready; if (!n || this.steps.some((s) => !s.o)) return 0; this.settle(this.now() - n); this.steps.push({ o: null, cost: -n }); this.onChange(null); void this.send(); return n; }
+  collect(): number { const n = this.ready; if (!n || this.steps.some(collects)) return 0; this.settle(this.now() - n); this.steps.push({ o: null, cost: -n }); this.onChange(null); void this.send(); return n; }
 
-  private accept(s: PlotState) { this.known = s.plot; this.ahead = s.now - Date.now(); const r = all(s.plot, this.steps.flatMap((q) => (q.o ? [q.o] : [])), s.now); this.plot = typeof r === 'string' ? s.plot : r.plot; if (!this.steps.some((q) => !q.o)) this.settle(s.waiting); }
+  /** Changes the errand, or takes what one that is done gives. False if the rules do not let it. */
+  errand(ask: ErrandAsk): boolean {
+    if (!this.plot || !this.errands || !this.keeper.errand) return false; const r = heed(this.plot, this.errands, ask); if (typeof r === 'string') return false;
+    const had = this.now(); this.settle(had); this.plot = r.plot; this.errands = r.errands; this.steps.push({ o: null, cost: 0, ask }); this.onChange(null); void this.send(); return true;
+  }
+
+  /** What the server says, with what is still to be sent on top of it. If any of that is not possible any more, without it: the server is about to say so. */
+  private accept(s: PlotState) {
+    this.known = s.plot; this.asked = s.errands ?? null; this.ahead = s.now - Date.now(); let is: { plot: Plot; errands: Errands | null } = { plot: s.plot, errands: this.asked };
+    for (const { o, ask } of this.steps) { const r = o ? act(is.plot, o, s.now) : ask && is.errands ? heed(is.plot, is.errands, ask) : is; if (typeof r === 'string') { is = { plot: s.plot, errands: this.asked }; break; } is = { errands: is.errands, ...r }; }
+    this.plot = is.plot; this.errands = is.errands; if (!this.steps.some(collects)) this.settle(s.waiting);
+  }
   private async send() {
     if (this.going) return; this.going = true; const { turn } = this;
     while (this.steps.length) {
-      const { o, cost } = this.steps[0]!, r = o ? await this.keeper.build(o, cost) : await this.keeper.collect(); if (turn !== this.turn) return;
+      const { o, cost, ask } = this.steps[0]!, r = o ? await this.keeper.build(o, cost) : ask ? await this.keeper.errand!(ask) : await this.keeper.collect(); if (turn !== this.turn) return;
       if (r.ok) { this.steps.shift(); if (r.value.profile) this.purse.take(r.value.profile); /* It may be somebody else's by now. */ if (turn !== this.turn) return; this.accept(r.value); this.onChange(null); continue; }
       // Without an answer nobody knows whether it was done, so what is true has to be asked again.
-      this.steps = []; const now = await this.keeper.load(); if (turn !== this.turn) return; if (now.ok) this.accept(now.value); else this.plot = this.known; this.onChange(r.error);
+      this.steps = []; const now = await this.keeper.load(); if (turn !== this.turn) return; if (now.ok) this.accept(now.value); else { this.plot = this.known; this.errands = this.asked; } this.onChange(r.error);
     }
     this.going = false;
   }

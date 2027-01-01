@@ -76,7 +76,7 @@ function unpack(sim: Sim, box: Box, b: Bit) {
   const { rng } = sim, holds = BOX_KINDS[box.ring], { x, y } = box, side = Math.atan2(b.y - y, b.x - x);
   // Everything falls on the side of whoever opens it: behind there may be a house. Where there is no room it stays on top.
   const beside = (turn: number): [number, number] => { const a = side + turn, p = [x + Math.cos(a) * 42, y + Math.sin(a) * 42] as const; return sim.world.free(p[0], p[1], 10) ? [...p] : [x, y]; };
-  const before = sim.loot.length; b.opening = null; box.by = null; box.open = true; box.left = BOXES.stays;
+  const before = sim.loot.length; b.opening = null; box.by = null; box.open = true; box.left = BOXES.stays; b.life.boxes = (b.life.boxes ?? 0) + 1;
   sim.emit(x, y, { k: 'lid', x, y });
   const gun = rng.chance(holds.weapon) ? gunInside(rng, holds.dear) : null, armor = rng.chance(holds.armor), kind = gun && ammoOf(gun);
   if (gun) sim.drop(...beside(0), { kind: 'weapon', weapon: { id: gun, skin: 'stock' } });

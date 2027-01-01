@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { BOT_CHOICES, PROTOCOL } from '@bitlets/shared';
+import { BOT_CHOICES, FIRST_THINGS, PROTOCOL, THING_IDS, known, type CityState, type PlotState } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
@@ -20,7 +20,7 @@ export const SUGGESTIONS_PER_HOUR = 5;
 export const BUILDS_PER_MINUTE = 300;
 /** Times that one address may ask for a city in a minute. It is the biggest answer, and nothing in it changes that often. */
 export const VISITS_PER_MINUTE = 60;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, biggest: 409, plot_full: 409, no_thing: 404, slow_down: 429 };
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, biggest: 409, plot_full: 409, no_thing: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
@@ -38,7 +38,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     try { return await work(); } finally { hashing.leave(address, hashes); }
   };
 
-  const showCity = async (req: IncomingMessage, res: ServerResponse, session: Session, enter: boolean) => { const r = await accounts.city(session, enter); /* With whose it is: another tab may have changed the account, and then the page is not to take it as its own. */ return r ? longJson(req, res, `{"name":${JSON.stringify(accounts.nameOf(session.account))},${r.slice(1)}`) : refused(res, 'signed_out'); };
+  /** How many kinds of things the page knows: see `known`. One from before that was asked says nothing. */
+  const kindsOf = (req: IncomingMessage) => { const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('knows')); return Number.isSafeInteger(n) && n > 0 ? n : FIRST_THINGS; };
+  const plotFor = <T extends PlotState>(req: IncomingMessage, r: T): T => { const n = kindsOf(req); return n >= THING_IDS.length ? r : { ...r, plot: { ...r.plot, things: known(r.plot.things, n) } }; };
+  const cityFor = (req: IncomingMessage, text: string): string => { const n = kindsOf(req); if (n >= THING_IDS.length) return text; const c = JSON.parse(text) as CityState; return JSON.stringify({ ...c, people: c.people.map((p) => ({ ...p, plot: { ...p.plot, things: known(p.plot.things, n) } })) }); };
+  const showCity = async (req: IncomingMessage, res: ServerResponse, session: Session, enter: boolean) => { const text = await accounts.city(session, enter), r = text && cityFor(req, text); /* With whose it is: another tab may have changed the account, and then the page is not to take it as its own. */ return r ? longJson(req, res, `{"name":${JSON.stringify(accounts.nameOf(session.account))},${r.slice(1)}`) : refused(res, 'signed_out'); };
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy); if (!requests.ok(address)) return refused(res, 'slow_down');
@@ -48,7 +52,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
     if (route === 'GET /api/me/export') return session ? json(res, 200, accounts.exportAll(session), { 'Content-Disposition': 'attachment; filename="bitlets-account.json"' }) : refused(res, 'signed_out');
-    if (route === 'GET /api/me/plot') { const r = session ? accounts.plot({ session }) : 'signed_out'; return typeof r === 'string' ? refused(res, r) : json(res, 200, r); }
+    if (route === 'GET /api/me/plot') { const r = session ? accounts.plot({ session }) : 'signed_out'; return typeof r === 'string' ? refused(res, r) : json(res, 200, plotFor(req, r)); }
     if (route === 'GET /api/me/city') {
       if (!session) return refused(res, 'signed_out'); if (!visited.ok(address)) return refused(res, 'slow_down');
       return showCity(req, res, session, false);
@@ -132,10 +136,10 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
       case 'POST /api/me/stored/sell': return accounts.sell(id, body.id) ? json(res, 200, { profile: accounts.profile(id) }) : json(res, 404, { error: 'not_found' });
       case 'POST /api/me/bought': { const no = accounts.buy(who, body.item, body.price); return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) }); }
-      case 'POST /api/me/plot': case 'POST /api/me/plot/collect': {
+      case 'POST /api/me/plot': case 'POST /api/me/plot/collect': case 'POST /api/me/plot/errand': {
         if (!built.ok(address)) return refused(res, 'slow_down');
-        const r = path.endsWith('/collect') ? accounts.collect(who) : accounts.build(who, body.do, body.cost);
-        return typeof r === 'string' ? refused(res, r) : json(res, 200, { ...r, profile: accounts.profile(id) });
+        const r = path.endsWith('/collect') ? accounts.collect(who) : path.endsWith('/errand') ? accounts.errand(who, body.ask) : accounts.build(who, body.do, body.cost);
+        return typeof r === 'string' ? refused(res, r) : json(res, 200, { ...plotFor(req, r), profile: accounts.profile(id) });
       }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       // From then on the neighbours see it. A link in another site can make a browser ask for something, but not like this.

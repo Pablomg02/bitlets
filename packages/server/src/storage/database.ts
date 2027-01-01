@@ -127,6 +127,11 @@ const MIGRATIONS = [
    CREATE INDEX seats_taken ON seats (city) WHERE until IS NOT NULL;
    CREATE INDEX seats_by_end ON seats (until) WHERE until IS NOT NULL;
    ALTER TABLE accounts ADD COLUMN in_city INTEGER NOT NULL DEFAULT 1;`,
+  // What the house asks each account for, and what it has given for it: see errands.ts. Nobody is on two at once.
+  `CREATE TABLE errands (
+     account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, value INTEGER NOT NULL CHECK (value >= 0), doing INTEGER NOT NULL DEFAULT 0, given INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE UNIQUE INDEX errands_going ON errands (account) WHERE doing = 1;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

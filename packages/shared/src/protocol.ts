@@ -5,6 +5,7 @@
  */
 import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
+import type { ErrandId } from './errands.ts';
 import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
@@ -206,6 +207,8 @@ export type ServerMessage =
       supplies?: Supplies & { full?: 1 };
       /** Challenges with a deadline completed with this match, and what each one gave. */
       won?: { id: TimedId; reward: Reward }[];
+      /** The errand that this life has moved on, and how much of it is done now. */
+      errand?: { id: ErrandId; value: number };
       /** Permanent challenges completed with this match. */
       unlocked?: Unlock[];
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */

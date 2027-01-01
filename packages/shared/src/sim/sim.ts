@@ -8,7 +8,7 @@ import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
-import { METRE, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
+import { METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
@@ -410,7 +410,7 @@ export class Sim {
   }
   private finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
-    b.upload = null;
+    b.upload = null; b.life.cloud = ringAt(b.x, b.y);
     if (b.bot && !b.protected && !foundOf(b)?.given) { b.life.sold = saleValue((foundOf(b) ?? b.base).id); b.tokens += b.life.sold; this.events.flow('sale', b.life.sold, true); }
     const tokens = Math.floor(b.tokens);
     this.events.flow('upload', tokens, b.bot); this.events.flow('vanished', b.tokens - tokens, b.bot);

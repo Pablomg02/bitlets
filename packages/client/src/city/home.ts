@@ -5,14 +5,14 @@ import * as full from '../plot/house.ts';
 import { release, type Layer, type Piece } from '../plot/kit.ts';
 import { FLOOR, floorsOf, placeOf, rooms, topOf } from '../plot/layout.ts';
 import { isServer, windsOf } from '../plot/place.ts';
-import { MOVING, build, looks, type Moving } from '../plot/things.ts';
+import { MOVING, build, looks, nameOf, type Turning } from '../plot/things.ts';
 import * as far from './far.ts';
 import { glimmer, join, type Lamp, type Part } from './join.ts';
 import type { Home } from './people.ts';
 
 export interface Built { solid: THREE.BufferGeometry; lights: THREE.BufferGeometry | null; clear: THREE.BufferGeometry | null }
 /** Something that moves by itself, from the middle of its plot. */
-export interface Mover { what: Moving; x: number; y: number; z: number; turn: number; seed: number; wind: number }
+export type Mover = Turning;
 const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), HERE = new THREE.Matrix4(), QUARTER = Math.PI / 2, BLINKS: readonly Layer[] = ['blinkA', 'blinkB', 'blinkC'];
 
 /** The pieces that several plots share. Each one is made once. */
@@ -32,7 +32,7 @@ function roomLamps({ plot }: Home): Lamp[][] {
 /** Those of the garden, and the light that comes out of the house. */
 function gardenLamps({ plot }: Home): Lamp[] {
   const r = rooms(plot.house), l: Lamp[] = [{ x: r.x, y: 70, z: r.front + 30, far: 250, power: 0.95 }]; if (plot.house > 1) l.push({ x: r.x, y: topOf(plot.house) * 0.45, z: r.front + 90, far: 330 + topOf(plot.house) * 0.35, power: 0.3, cold: true });
-  for (const t of plot.things) { if (t.floor !== null) continue; const { x, z } = placeOf(t.kind, t, plot.house), one = { lamp: [74, 165, 1, false], gem: [70, 170, 0.8, true], goose: [70, 160, 0.8, false], mega: [120, 420, 0.8, true], reactor: [70, 300, 0.7, true] }[t.kind as string] as [number, number, number, boolean] | undefined; if (one) l.push({ x, y: one[0], z: z + (t.kind === 'mega' ? 100 : 0), far: one[1], power: one[2], cold: one[3] }); }
+  for (const t of plot.things) { if (t.floor !== null) continue; const { x, z } = placeOf(t.kind, t, plot.house), one = { lamp: [74, 165, 1, false], gem: [70, 170, 0.8, true], goose: [70, 160, 0.8, false], mega: [120, 420, 0.8, true], reactor: [70, 300, 0.7, true], bulbs: [60, 190, 0.7, false], campfire: [34, 210, 0.95, false], statue: [70, 170, 0.8, false], arcade: [46, 110, 0.7, true], fountain: [40, 190, 0.6, true], stage: [60, 200, 0.5, true], cart: [50, 110, 0.5, true], cloud: [40, 150, 0.6, true], goo: [40, 130, 0.45, false], shard: [44, 120, 0.5, true] }[t.kind as string] as [number, number, number, boolean] | undefined; if (one) l.push({ x, y: one[0], z: z + ({ mega: 100, statue: 30, arcade: 34, stage: 40, shard: 30 }[t.kind as string] ?? 0), far: one[1], power: one[2], cold: one[3] }); }
   return l;
 }
 
@@ -45,7 +45,7 @@ export function* assemble(home: Home, near: boolean, pieces: Pieces): Generator<
   add(pieces.get(`roof ${tag} ${house} ${paint.roof} ${color}`, () => kit.roof(house, color, paint)), HERE, []); add(pieces.get(`tanks ${tag} ${house}`, () => (near ? full.belongings(house, 0, []) : far.tanks(house))), HERE, inside[0]!); yield;
   let made = pieces.count; for (const t of plot.things) {
     if (pieces.count > made + 1) { made = pieces.count; yield; }
-    const works = !isServer(t.kind) || on.has(t.id), look = looks(t.kind, t.id), at = placeOf(t.kind, t, house); add(pieces.get(`${t.kind} ${tag} ${works} ${look}`, () => (near ? build : far.simple)(t.kind, works, look)), new THREE.Matrix4().compose(new THREE.Vector3(at.x, at.y, at.z), new THREE.Quaternion().setFromAxisAngle(UP, QUARTER * at.turn), ONE), t.floor === null ? outside : inside[t.floor]!);
+    const works = !isServer(t.kind) || on.has(t.id), look = looks(t.kind, t.id), at = placeOf(t.kind, t, house); add(pieces.get(`${tag} ${nameOf(t.kind, works, look, home.look)}`, () => (near ? build : far.simple)(t.kind, works, look, home.look)), new THREE.Matrix4().compose(new THREE.Vector3(at.x, at.y, at.z), new THREE.Quaternion().setFromAxisAngle(UP, QUARTER * at.turn), ONE), t.floor === null ? outside : inside[t.floor]!);
   }
   yield; const built = yield* join(solid); yield; const lights = glimmer(shining); return { solid: built, lights, clear: glass.length ? yield* join(glass) : null };
 }

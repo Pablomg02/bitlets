@@ -21,6 +21,8 @@ export interface Life {
   weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
   /** Every weapon and skin held, as "weapon:skin". */
   held: Set<string>;
+  /** Boxes it has opened, if any, and where it uploaded, if it did. */
+  boxes?: number; cloud?: RingId;
 }
 
 /** A bot's plans. */

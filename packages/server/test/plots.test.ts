@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { DEFAULT_LOOK, FIRST_PAINT, GIFT, HOUSES, PAINTS, PLOT, PROTOCOL, THINGS, TIP, act, balanceOf, newPlot, saleOf, tipOf, type Plot, type PlotAction, type PlotState, type ServerMessage, type Thing, type Turn } from '@bitlets/shared';
+import { DEFAULT_LOOK, FIRST_PAINT, GIFT, HOUSES, NO_ERRANDS, PAINTS, PLOT, PROTOCOL, THINGS, TIP, act, balanceOf, newPlot, saleOf, tipOf, type Plot, type PlotAction, type PlotState, type ServerMessage, type Thing, type Turn } from '@bitlets/shared';
 import { BUILDS_PER_MINUTE } from '../src/api/api.ts';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
@@ -42,7 +42,7 @@ async function someone(tokens = 0) {
 const last = (s: PlotState) => s.plot.things.at(-1)!;
 
 test('a plot is new the first time it is opened, and the tip counts from then', async () => {
-  const a = await someone(); time += 10 * DAY; assert.deepEqual(await a.plot(), { plot: newPlot(), waiting: 0, now: time }); time += 12 * HOUR; assert.equal((await a.plot()).waiting, tipOf(2) / 2, 'looking takes nothing');
+  const a = await someone(); time += 10 * DAY; assert.deepEqual(await a.plot(), { plot: newPlot(), waiting: 0, now: time, errands: NO_ERRANDS }); time += 12 * HOUR; assert.equal((await a.plot()).waiting, tipOf(2) / 2, 'looking takes nothing');
   assert.equal((await call('GET', '/api/me/plot')).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot', { do: { a: 'grow' }, cost: HOUSES[1]!.price })).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot/collect', {})).body.error, 'signed_out');
 });
 
