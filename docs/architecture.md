@@ -201,8 +201,8 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   the points it has left.
 - **The armoury** (`packages/shared/src/armory.ts`) sells what is missing of an outfit. `POST /api/me/armory` says the whole outfit, by kinds, the cost that the page has shown and whose page it is, never what to buy. The server works out with
   `billFor` what is not at home at that moment, in the transaction that takes the tokens and writes the rows (`src/storage/armories.ts`). So of two tabs, or of an answer that got lost and is asked for again, the second finds another price and nothing is sold.
-  - `bought` in `stored` is how many of each row came from there and have not been to the island. What they are worth has a limit, which is only looked at when buying. It goes with the row when the thing is taken into a match, and comes back as 0 after uploading. Of
-    bullets and consumables, the bought ones go first.
+  - `bought` in `stored` is how many of each row came from there and have not won anything on the island. What they are worth has a limit, which is only looked at when buying. When a life takes them, the count goes with its player (`marks`), and still counts for the limit while it lasts. An upload
+    that has won less than `LEAST_HAUL` writes it back, for no more than what has come home, and so does a server that stops. Any other one leaves it at 0. Of bullets and consumables, the bought ones go first.
   - It does not count in `spent`. It can be sold for half, so if it did, buying and selling would raise a place in the ranking.
   - `welcome` and `resume` say what a new life has come in with (`wears`), and the page keeps it as the outfit of the last time, in `settings.outfit`, without looking at what it had asked for. It is only offered. Nothing of the inventory goes to another life unless it is chosen again.
 - What cannot be kept is counted in the bit (`packages/shared/src/sim/given.ts`): the bullets it started with, and the given ones it has picked up from others. The loot

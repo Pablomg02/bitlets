@@ -134,7 +134,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/me/bought': { const no = accounts.buy(who, body.item, body.price); return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) }); }
       // Only for whose page it is: another tab may have changed the account, and these are its tokens.
       case 'POST /api/me/armory': {
-        if (body.as !== name) return json(res, 409, { error: 'other_account' }); const no = accounts.equip(who, body.outfit, body.cost);
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); const no = accounts.equip(who, body.outfit, body.cost, rooms.marksOf(id));
         return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) });
       }
       case 'POST /api/me/plot': case 'POST /api/me/plot/collect': {

@@ -4,6 +4,7 @@ import {
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
+import { noMarks, type Marks } from '../storage/armories.ts';
 import { newToken } from '../storage/passwords.ts';
 import type { Telemetry } from '../telemetry/telemetry.ts';
 
@@ -45,7 +46,11 @@ export interface Player {
   end: End | null; unseen: boolean;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
+  /** What of what this life came in with had been bought in the armoury. */
+  marks: Marks;
 }
+/** How a life starts. */
+export interface Spawn extends SpawnOptions { marks?: Marks }
 
 /** The weapon that goes with a bit when it uploads, in its hands or on its back. A protected one is already in the account, and so are the basic ones. The one that a bug lent stays on the island. */
 export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !w.given && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin } : null; };
@@ -116,10 +121,10 @@ export class Room {
   send(p: Player, m: ServerMessage) { if (p.ws?.readyState !== 1) return; if (p.ws.bufferedAmount > DEAF_BACKLOG) p.ws.terminate(); else p.ws.send(JSON.stringify(m)); }
 
   /* ---------- Players ---------- */
-  join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: SpawnOptions): Player {
+  join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: Spawn): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, discovered: [] };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, discovered: [], marks: spawn.marks ?? noMarks };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;
@@ -193,11 +198,11 @@ export class Room {
   private isLate(p: Player) { if (p.seq && this.ticks - p.heard > SILENT) p.deaf = this.ticks + LUMP; return this.ticks < p.deaf; }
 
   /** Back on the island after being deleted or uploading. The caller has checked the weapon, the abilities and the tokens. */
-  again(p: Player, spawn: SpawnOptions) {
+  again(p: Player, spawn: Spawn) {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
-    p.endedAt = null; p.end = null; p.unseen = false; p.discovered = []; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
+    p.endedAt = null; p.end = null; p.unseen = false; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
     // The one of the life before may have a haul waiting under it.
     p.before = p.resume; p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) }); this.tell(p, 'friend_in');
   }

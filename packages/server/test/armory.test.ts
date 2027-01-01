@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { AMMO_IDS, ARMORY, MAX_STORED, PATCH_IDS, PROTOCOL, Rng, abilitySale, armorPrice, askedFor, billFor, bulletsPrice, isBare, newLife, noOutfit, outfitWorth, priceOf, type ClientMessage, type Outfit, type ServerMessage } from '@bitlets/shared';
+import { AMMO_IDS, ARMORY, LEAST_HAUL, MAX_STORED, PATCH_IDS, PROTOCOL, Rng, abilitySale, armorPrice, askedFor, billFor, bulletsPrice, isBare, newLife, noOutfit, outfitWorth, priceOf, type ClientMessage, type Outfit, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
@@ -53,8 +53,8 @@ test('two tabs at once, or the same request twice, buy it once', async () => {
   const a = await someone(1000), all = await Promise.all([1, 2, 3, 4].map(() => a.buy(WHOLE, COST))); assert.deepEqual(all.map((r) => r.body.error ?? 'bought').sort(), ['bought', 'new_price', 'new_price', 'new_price']); assert.deepEqual([a.me().tokens, a.worth()], [1000 - COST, outfitWorth(WHOLE)]);
   // Two tabs that go in with it: there is one bit, with one of each thing.
   const o = wearing(a, WHOLE), [p, q] = await Promise.all([play(a.cookie, o), play(a.cookie, o)]); assert.equal(p.bit, q.bit); assert.deepEqual([p.bit.patches.length, a.worth()], [3, 0]); assert.equal([p, q].filter((x) => x.welcome.wears).length, 1, 'only one of them has started a life');
-  // While it is on the island another one can be bought, and it waits at home.
-  assert.equal((await a.buy(WHOLE, COST)).status, 200); await p.die().catch(() => {}); assert.deepEqual([a.me().tokens, a.worth()], [1000 - COST * 2, outfitWorth(WHOLE)]);
+  // While it is on the island it may come back, so it counts. Once it is lost, another one can be bought.
+  assert.equal((await a.buy(WHOLE, COST)).body.error, 'armory_full'); await p.die().catch(() => {}); assert.equal((await a.buy(WHOLE, COST)).status, 200); assert.deepEqual([a.me().tokens, a.worth()], [1000 - COST * 2, outfitWorth(WHOLE)]);
 });
 
 test('nothing is sold at another price, to another account, without tokens or to nobody', async () => {
@@ -62,11 +62,17 @@ test('nothing is sold at another price, to another account, without tokens or to
   assert.deepEqual([a.me().tokens, b.me().tokens, a.worth(), b.worth()], [COST - 1, 1000, 0, 0]); assert.equal((await call('POST', '/api/me/armory', { outfit: WHOLE, cost: COST, as: b.name })).status, 401);
 });
 
-test('what was bought and is still at home has a limit, and what comes back from the island does not count', async () => {
+test('what was bought has a limit until it has won something, however many times it goes out and comes back', async () => {
   const a = await someone(5000), rifle = outfit({ weapon: 'rifle' }), more = outfit({ armor: 'medium' }); assert.ok(priceOf('rifle')! + priceOf('medium')! > ARMORY.most, 'the two are too much'); assert.equal((await a.buy(rifle, 180)).status, 200); assert.equal((await a.buy(more, 90)).body.error, 'armory_full'); assert.equal(a.me().tokens, 4820);
-  const p = await play(a.cookie, wearing(a, rifle)); assert.equal((await a.buy(more, 90)).status, 200); await p.upload(); await p.leave(); assert.deepEqual([a.me().armory, a.me().stored.length], [90, 1]); assert.equal((await a.buy(outfit({ weapon: 'double' }), 160)).status, 200); assert.equal(a.me().armory, 250);
+  // Landing and uploading at once changes nothing, and neither does buying while it is out.
+  const p = await play(a.cookie, wearing(a, rifle)); assert.equal(a.me().armory, 0); assert.equal((await a.buy(more, 90)).body.error, 'armory_full'); await p.upload(); await p.leave(); assert.deepEqual([a.me().armory, a.me().stored.length], [180, 1]); assert.equal((await a.buy(more, 90)).body.error, 'armory_full');
+  // The tokens that it brought are not won there. With enough of those that are, it is used.
+  const again = await play(a.cookie, { ...wearing(a, rifle), entry: 100 }); again.bit.tokens += LEAST_HAUL - 1; await again.upload(); assert.equal(a.me().armory, 180); again.send({ t: 'again', entry: 0, ...wearing(a, rifle) }); await again.wait('resume'); again.bit.tokens += LEAST_HAUL; await again.upload(1); await again.leave();
+  assert.deepEqual([a.me().armory, a.me().stored.length], [0, 1]); assert.equal((await a.buy(more, 90)).status, 200); assert.equal((await a.buy(outfit({ weapon: 'double' }), 160)).status, 200); assert.equal(a.me().armory, 250);
   // Of what there is some of, what was bought goes first.
-  const b = await someone(1000); server.accounts.record(b.id, { life: newLife(), ending: 'uploaded', tokens: 0, supplies: { patches: ['patch'], ammo: noOutfit().ammo } }); await b.buy(outfit({ patches: ['patch', 'patch', 'patch'] }), 50); assert.equal(b.me().armory, 50); const q = await play(b.cookie, { supplies: { patches: ['patch'], ammo: noOutfit().ammo } }); assert.equal(b.me().armory, 25); await q.upload(); await q.leave(); assert.deepEqual([b.me().armory, b.me().supplies.patches.patch], [25, 3]);
+  const b = await someone(1000); server.accounts.record(b.id, { life: newLife(), ending: 'uploaded', tokens: 0, supplies: { patches: ['patch'], ammo: noOutfit().ammo } }); await b.buy(outfit({ patches: ['patch', 'patch', 'patch'] }), 50); assert.equal(b.me().armory, 50); const q = await play(b.cookie, { supplies: { patches: ['patch'], ammo: noOutfit().ammo } }); assert.equal(b.me().armory, 25); await q.upload(); await q.leave(); assert.deepEqual([b.me().armory, b.me().supplies.patches.patch], [50, 3]);
+  // All of it went and less comes back: no more counts than what there is, and what was found there does not.
+  const c = await someone(1000); await c.buy(WHOLE, COST); const r = await play(c.cookie, wearing(c, WHOLE)); r.bit.patches = ['patch', 'frost']; r.bit.armor!.points = 9; await r.upload(); await r.leave(); assert.deepEqual(c.rows().map((s) => [s.item, s.amount, s.bought]), [['shotgun', 1, 1], ['light', 9, 1], ['patch', 1, 1], ['frost', 1, 0], ['shotgun', 10, 10]]);
   for (let i = 0; i < MAX_STORED; i++) server.accounts.record(b.id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon: { id: 'smg', skin: 'mint' } }); assert.equal((await b.buy(outfit({ weapon: 'shotgun' }), 90)).body.error, 'no_space');
 });
 
@@ -84,7 +90,7 @@ test('no way of going round makes tokens or raises a place in the ranking', asyn
 
 test('a server that stops halfway gives the outfit back once, and nothing goes again by itself', async () => {
   const a = await someone(1000); await a.buy(WHOLE, COST); const p = await play(a.cookie, wearing(a, WHOLE)); await server.close(); const end = await p.wait('end'); assert.equal(end.cut, 1); await start();
-  assert.deepEqual([a.me().tokens, a.worth(), a.me().armory, billFor(WHOLE, a.home()).cost], [1000 - COST, outfitWorth(WHOLE), 0, 0]); const q = await play(a.cookie); assert.deepEqual([q.bit.weapon.id, q.bit.armor, q.bit.patches, q.welcome.wears], ['knife', null, [], undefined]); await q.die(); q.send({ t: 'again', entry: 0 }); const back = await q.wait('resume'); assert.deepEqual([q.bit.weapon.id, back.wears, a.worth()], ['knife', undefined, outfitWorth(WHOLE)]);
+  assert.deepEqual([a.me().tokens, a.worth(), a.me().armory, billFor(WHOLE, a.home()).cost], [1000 - COST, outfitWorth(WHOLE), outfitWorth(WHOLE), 0]); const q = await play(a.cookie); assert.deepEqual([q.bit.weapon.id, q.bit.armor, q.bit.patches, q.welcome.wears], ['knife', null, [], undefined]); await q.die(); q.send({ t: 'again', entry: 0 }); const back = await q.wait('resume'); assert.deepEqual([q.bit.weapon.id, back.wears, a.worth()], ['knife', undefined, outfitWorth(WHOLE)]);
   // Each new life with something says so, and one that goes on does not.
   q.bit.shield = 0; await q.die(1); q.send({ t: 'again', entry: 0, ...wearing(a, WHOLE) }); assert.deepEqual((await q.wait('resume', 1)).wears, WHOLE); const r = await play(a.cookie); assert.deepEqual([r.bit, r.welcome.wears], [q.bit, undefined]); await r.leave();
 });
