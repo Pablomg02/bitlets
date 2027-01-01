@@ -42,7 +42,7 @@ export interface Player {
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
   known: Set<number>; writer: SnapshotWriter; resume: string; /** The token it came back with, until it shows that it has the new one: the message with it may get lost in another cut. */ before: string | null; awaySince: number | null; endedAt: number | null;
-  /** The end of its life, until it starts another one, and whether nobody was connected to see it. */
+  /** The end of its life, until it starts another one, and whether the page has still to say that it has arrived: a line that is dead looks open for a while. */
   end: End | null; unseen: boolean; /** What it lost with that life. */ left: Lost | null;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
@@ -157,13 +157,14 @@ export class Room {
     if (p.ws !== ws) return;
     p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = still(p.last);
     if (p.bit.gone && code !== COMING_BACK && code !== 1006) this.drop(p);
-    // A guest who has closed the page cannot return to that bit. If they open the link again, their place in the team has to be free.
+    // A guest who has closed the page may not come back to that bit, and opening the link again brings another one: their place in the team has to be free. Reloading gives it back, if nobody has taken it.
     else if (code === GOING_AWAY && p.account === null) this.part(p);
   }
   private part(p: Player) { if (p.friends) { this.host.left?.(p); p.friends = null; } }
 
-  private drop(p: Player) {
-    this.sim.forfeit(p.bit); this.tell(p, 'friend_left'); const end = p.unseen ? this.ending(p) : null; if (end) this.host.missed?.(p, end, this);
+  /** With `knows` it has left on purpose, and there is nothing to tell it. */
+  private drop(p: Player, knows = false) {
+    this.sim.forfeit(p.bit); if (knows) p.unseen = false; this.tell(p, 'friend_left'); const end = p.unseen ? this.ending(p) : null; if (end) this.host.missed?.(p, end, this);
     this.players.delete(p); this.part(p); this.sim.remove(p.bit); this.sim.fillWithBots(this.size);
     if (!this.players.size) this.emptySince = Date.now();
   }
@@ -178,7 +179,7 @@ export class Room {
 
   receive(p: Player, m: ClientMessage) {
     const { sim } = this, b = p.bit;
-    if (m.t !== 'leave' && m.t !== 'ping' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
+    if (m.t !== 'leave' && m.t !== 'ping' && m.t !== 'seen' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
     switch (m.t) {
       case 'in': {
         if (!Array.isArray(m.q) || m.q.length > MAX_QUEUE || !Number.isSafeInteger(m.s) || m.s <= p.seq) return;
@@ -193,7 +194,8 @@ export class Room {
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'peace': makePeace(sim, b); return;
-      case 'leave': this.drop(p); return;
+      case 'seen': if (b.gone) p.unseen = false; return;
+      case 'leave': this.drop(p, !!p.ws); return;
       case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;
     }
   }
@@ -226,7 +228,7 @@ export class Room {
     p.endedAt = Date.now();
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
-    p.left = how === 'deleted' ? lostWith(p.bit) : null; if (p.ws) this.send(p, p.end); else p.unseen = true;
+    p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
     if (cut) return;
     if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
   }

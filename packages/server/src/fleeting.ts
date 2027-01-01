@@ -9,13 +9,14 @@ const AT_ONCE = 5000, BREATH_MS = 20;
  */
 export class Fleeting<K, T> {
   private entries = new Map<K, { value: T; until: number }>(); private timer: NodeJS.Timeout | null = null;
-  private ms: number; private now: () => number;
-  constructor(ms: number, now: () => number) { this.ms = ms; this.now = now; }
+  private ms: number; private now: () => number; private most: number;
+  /** With more than `most`, the oldest go. */
+  constructor(ms: number, now: () => number, most = Infinity) { this.ms = ms; this.now = now; this.most = most; }
 
   get size() { return this.entries.size; }
   get(key: K): T | undefined { const e = this.entries.get(key); return e && e.until > this.now() ? e.value : undefined; }
   /** Its time starts again, and it goes to the end of the queue. */
-  set(key: K, value: T) { this.entries.delete(key); this.entries.set(key, { value, until: this.now() + this.ms }); this.wait(this.ms); }
+  set(key: K, value: T) { this.entries.delete(key); this.entries.set(key, { value, until: this.now() + this.ms }); if (this.entries.size > this.most) this.entries.delete(this.entries.keys().next().value!); this.wait(this.ms); }
   keys() { return [...this.entries.keys()]; }
   delete(key: K) { this.entries.delete(key); }
   some(test: (value: T) => boolean) { const now = this.now(); for (const e of this.entries.values()) if (e.until > now && test(e.value)) return true; return false; }

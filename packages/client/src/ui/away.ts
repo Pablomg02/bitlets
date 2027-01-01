@@ -6,6 +6,8 @@ import { faceOf, h, plate } from './dom.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
 
+/** Seconds of a cut in which it is only a couple of words: most are over by then. */
+const BRIEF = 3;
 /** While there is no connection: that the bit is still there, and for how long. */
 export class CutSign {
   readonly root = plate({ class: 'cut', role: 'status', hidden: true });
@@ -13,11 +15,16 @@ export class CutSign {
   constructor(act: { retry(): void; menu(): void }) { this.act = act; }
   /** `seconds` is what the bit still waits, or null when there is no cut. */
   update(seconds: number | null) {
-    const x = t().cut, state = seconds === null ? '' : `${seconds > 0} ${x.title}`; this.count.textContent = String(seconds ?? '');
-    if (state === this.shown) return; this.shown = state; this.root.hidden = !state; if (!state) return;
+    const x = t().cut, brief = seconds !== null && seconds > RESUME_SECONDS - BRIEF, state = seconds === null ? '' : `${seconds > 0} ${brief} ${x.title}`; this.count.textContent = String(seconds ?? '');
+    if (state === this.shown) return; this.shown = state; this.root.hidden = !state; if (!state) return; this.root.classList.toggle('brief', brief); if (brief) { faceOf(this.root).replaceChildren(h('h2', null, x.title)); return; }
     const button = (text: string, go: () => void) => h('button', { type: 'button', onmousedown: (e) => e.preventDefault(), onclick: go }, text);
     faceOf(this.root).replaceChildren(h('h2', null, x.title), ...(seconds ? [h('div', null, this.count, h('small', null, x.seconds))] : []), h('p', null, seconds ? x.waits : x.gone), h('div', { class: 'pair' }, button(x.retry, this.act.retry), button(t().toMenu, this.act.menu)));
   }
+}
+
+/** Leaving during a cut: the bit stays, so nothing is lost yet. */
+export function askToLeave(dialog: Dialog, go: () => void) {
+  const x = t(); dialog.show(h('h2', null, x.leaveTitle), h('p', null, x.cut.leave), h('button', { class: 'main', type: 'button', onclick: () => dialog.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.toMenu));
 }
 
 /** The page has just been opened and the bit is still there. `over` is for when its time is up. */

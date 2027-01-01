@@ -33,7 +33,7 @@ const leave = async ({ ws, player }: { ws: WebSocket; player: Player }) => { ws.
 const tooLate = async ({ player, room }: { player: Player; room: Room }) => { player.awaySince! -= RESUME_SECONDS * 1000; await until(() => !room.players.has(player), 'still waiting'); };
 
 for (const guest of [false, true]) test(`${guest ? 'a guest' : 'an account'} hears that the bit is still there, goes back to it or learns how it ended, once`, async () => {
-  const cookie = guest ? '' : await signUp(), a = await busy(cookie), key = guest ? a.token : undefined; assert.deepEqual(await away(cookie, key), { bit: null, end: null, room: null }, 'nothing to say while they play');
+  const cookie = guest ? '' : await signUp(), a = await busy(cookie), key = guest ? a.token : undefined; assert.deepEqual(await away(cookie, key), { bit: null, end: null, room: null, busy: 1 }, 'nothing to say while they play');
   await leave(a); const there = await away(cookie, key); assert.ok(there.bit!.seconds! > RESUME_SECONDS - 5 && there.bit!.seconds! <= RESUME_SECONDS); assert.equal(there.end, null);
   assert.deepEqual(await away(guest ? '' : await signUp(), guest ? 'another' : undefined), { bit: null, end: null, room: null }, 'nobody else is told');
   const b = await play(cookie, { resume: key ?? '' }), again = await b.hear('welcome'); assert.deepEqual([again.id, again.back, a.player.bit.tokens], [a.w.id, 1, 120]); assert.equal(a.w.back, undefined);
@@ -57,6 +57,35 @@ test('a private match says which one it is, and a guest who uploaded alone finds
   const code = (await post('/api/rooms', {})).body.code as string, a = await busy('', `?room=${code}`); await leave(a); assert.equal((await away('', a.token)).room, code); await tooLate(a); const r = await away('', a.token); assert.deepEqual([r.room, r.end!.how], [code, 'deleted']);
   const b = await busy(); b.room.sim.toggleUpload(b.player.bit); await leave(b); b.player.bit.upload!.done = 99; await until(() => b.player.bit.gone, 'did not upload'); await tooLate(b);
   const { end } = await away('', b.token); assert.deepEqual([end!.how, end!.claim, end!.summary.tokens], ['uploaded', b.token, 120]);
+});
+
+for (const guest of [true, false]) test(`a life that ends on a line that is dead but looks open is told later (${guest ? 'a guest' : 'an account'})`, async () => {
+  const cookie = guest ? '' : await signUp(), a = await busy(cookie), key = guest ? a.token : undefined; const line = a.player.ws!; a.player.bit.shield = 0; a.room.sim.hurt(a.player.bit, 9999, a.room.sim.spawn({ name: 'Foe' })); assert.equal(a.player.ws, line, 'the server believes that somebody is there');
+  assert.equal((await away(cookie, key)).end!.by!.bit, 'Foe', 'before it gives the line up'); line.terminate(); await until(() => a.player.awaySince !== null, 'still there'); const b = await play(cookie, { resume: a.token }); assert.equal((await b.hear('end')).by!.bit, 'Foe'); b.ws.terminate(); await until(() => a.player.awaySince !== null && !a.player.ws, 'still there'); await tooLate(a);
+  const c = await play(cookie, { resume: a.player.resume }); assert.equal((await c.hear('end')).by!.bit, 'Foe'); assert.ok(!c.log.some((m) => m.t === 'welcome'));
+});
+test('an end that has arrived is not told twice', async () => {
+  const cookie = await signUp(), a = await busy(cookie); a.room.sim.forfeit(a.player.bit); await a.hear('end'); a.ws.send('{"t":"seen"}'); await until(() => !a.player.unseen, 'not heard'); a.ws.terminate(); await until(() => a.player.awaySince !== null, 'still there'); await tooLate(a); assert.equal((await away(cookie)).end, null);
+});
+
+test('a page left behind in another device does not take the match, and one that was cut does', async () => {
+  const cookie = await signUp(), old = await busy(cookie); old.ws.terminate(); await until(() => old.player.awaySince !== null, 'still there'); await tooLate(old); await seen(cookie);
+  const phone = await busy(cookie), laptop = await play(cookie, { resume: old.token }); assert.equal((await laptop.hear('error')).code, 'elsewhere'); assert.ok(phone.player.ws && !phone.log.some((m) => m.t === 'error'));
+  const same = await play(cookie, { resume: phone.token }); assert.equal((await same.hear('welcome')).back, 1); assert.equal((await phone.hear('error')).code, 'elsewhere'); await leave({ ws: same.ws, player: phone.player });
+  const later = await play(cookie, { resume: old.token }); assert.equal((await later.hear('welcome')).back, 1, 'nobody is with it'); later.ws.close(1000);
+});
+
+test('a guest is not promised what has expired', async () => {
+  const a = await busy(); a.room.sim.toggleUpload(a.player.bit); await leave(a); a.player.bit.upload!.done = 99; await until(() => a.player.bit.gone, 'did not upload'); assert.equal((await away('', a.token)).end!.claim, a.token);
+  server.accounts.claims.take(a.token); const { end } = await away('', a.token); assert.deepEqual([end!.claim, end!.expired, end!.how], [undefined, 1, 'uploaded']); await tooLate(a); const b = await play('', { resume: a.token }); assert.equal((await b.hear('end')).expired, 1);
+});
+
+test('the bits that wait for somebody count for the limit of an address, and coming back never does', async (t) => {
+  const other = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'few'), ROOM_SIZE: '12', MAX_PER_ADDRESS: '3' }, dir), { passwords: new QuickPasswords() }), first = server, at = base; server = other; base = `http://localhost:${other.port}`; t.after(async () => { server = first; base = at; await other.close(); });
+  const all = [await busy(), await busy(), await busy()]; for (const a of all) { a.ws.terminate(); await until(() => a.player.awaySince !== null, 'still there'); } const more = await play(); assert.equal((await more.hear('error')).code, 'full'); await more.closed;
+  // A cut for everybody behind the same address: all of them come back.
+  for (const a of all) assert.equal((await (await play('', { resume: a.token })).hear('welcome')).back, 1); for (const a of all) a.player.ws!.terminate(); await until(() => all.every((a) => a.player.awaySince !== null), 'still there');
+  await tooLate(all[0]!); assert.ok(await (await play()).hear('welcome'), 'one has gone');
 });
 
 test('whoever leaves on purpose knows it already, and nothing is kept about an account that goes', async () => {

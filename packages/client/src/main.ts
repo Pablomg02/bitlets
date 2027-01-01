@@ -2,7 +2,7 @@ import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
 import './touch/touch.css';
-import { AMMO_IDS, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage } from '@bitlets/shared';
+import { AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { fill, list, setLanguage, t } from './i18n/index.ts';
@@ -17,7 +17,7 @@ import type { Focus, GameView } from './render/view.ts';
 import { loadSettings, saveSettings } from './settings.ts';
 import { watchHands } from './touch/hands.ts';
 import { Thumbs } from './touch/thumbs.ts';
-import { CutSign, offerReturn } from './ui/away.ts';
+import { CutSign, askToLeave, offerReturn } from './ui/away.ts';
 import { Dialog } from './ui/dialog.ts';
 import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
@@ -49,7 +49,7 @@ function start() {
   /** An empty island, until the bots of the menu can come out. */
   let nobody: Match | null = null;
   let door: Door | null = null;
-  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000, /** Whether this life came in with something from the inventory. */ wore = false, /** What comes next should be the same life as before: this connection has already been in, or it goes back to what another page left halfway. */ returning = false, search: ReturnType<typeof setTimeout> | undefined;
+  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000, /** Whether this life came in with something from the inventory. */ wore = false, /** What comes next should be the same life as before: this connection has already been in, or it goes back to what another page left halfway. */ returning = false, search: ReturnType<typeof setTimeout> | undefined, /** Whether it is being asked if they leave during a cut. */ asked = false;
 
   const hailed = () => { if (!settings.hailed) { settings.hailed = true; saveSettings(settings); } };
   const act = (a: Action): boolean => {
@@ -61,7 +61,7 @@ function start() {
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
-    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over || connection.cut) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); thumbs.release(); dialog.leave(/* In a private match all of it is a copy. */ isPrivate ? [] : menu.carried(match.me), () => toMenu(), menu.session.friends); } }
+    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else if (connection.cut) { asked = true; askToLeave(dialog, () => toMenu()); } else { input.release(); thumbs.release(); dialog.leave(/* In a private match all of it is a copy. */ isPrivate ? [] : menu.carried(match.me), () => toMenu(), menu.session.friends); } }
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
@@ -133,7 +133,7 @@ function start() {
     clearTimeout(search); returning = resume !== undefined; connection = new Connection(code, options, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
-      status: (s, error) => { if (s === 'reconnecting' && !match) { toMenu(t().error.offline); return; } if (error === 'no_team' || error === 'team_full') befriend(null); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
+      status: (s, error) => { if (s === 'reconnecting' && !match) { toMenu(t().error.offline); return; } if (s === 'playing' && asked) { asked = false; dialog.close(); } if (error === 'no_team' || error === 'team_full') befriend(null); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
     }, resume);
   }
   /** Back to the bit that is still on the island. It goes in with nothing else: all that it has is there. */
@@ -145,8 +145,10 @@ function start() {
   async function seek(opened = false, times = TIMES): Promise<void> {
     clearTimeout(search); const later = (ms: number) => { search = setTimeout(() => void seek(false, times), ms); }; if (match || connection) return; if (dialog.open) { later(LOOK_AGAIN_MS); return; }
     const token = keptToken(), r = await api.away(token); if (match || connection) return; if (!r.ok) { if (r.error === 'offline' && (token || !opened)) later(LOOK_AGAIN_MS); return; }
-    const { bit, end } = r.value; if (!bit && !end) { if (times-- > 0) later(NOTICED_MS); else keepToken(null); return; }
+    const { bit, end, busy } = r.value; if (!bit && !end && times-- > 0) { later(NOTICED_MS); return; } if (!bit && !end && (busy || !token)) { keepToken(null); return; }
     await menu.load(); if (match || connection || dialog.open) { later(LOOK_AGAIN_MS); return; }
+    // A guest left something halfway, and so long ago that the server does not remember it.
+    if (!bit && !end) { keepToken(null); if (!menu.session.profile) dialog.message(t().cut.over, fill(t().cut.expired, { n: CLAIM_MINUTES }), t().close); return; }
     if (bit) offerReturn(dialog, bit.seconds, () => goBack(r.value.room), () => void seek()); else { room = r.value.room; isPrivate = room !== null; ended(end!); }
   }
   function heard(e: Parameters<Match['onFx']>[0]) {
@@ -172,7 +174,9 @@ function start() {
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
-    if (m.away) void api.awaySeen(keptToken()); keepToken(null);
+    // Until the server knows that it has arrived, it would tell it again.
+    const heard = connection?.send({ t: 'seen' }); if (m.away || !heard) void api.awaySeen(keptToken()); keepToken(null);
+    if (m.expired) { dialog.message(t().cut.over, fill(t().cut.expired, { n: CLAIM_MINUTES }), t().close); return; }
     hud.over(); if (m.how === 'uploaded' && !m.cut && !settings.home) { settings.home = true; saveSettings(settings); }
     hud.close(); input.release(); thumbs.release(); const earlier = menu.waiting(), { profile } = menu.session; /* What was read after opening the page already counts. */ if (match || !profile) menu.received(m);
     // What was brought in went with it. Bringing as much again is for them to say, not for the button to do.
@@ -221,7 +225,7 @@ function start() {
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
-    cut.update(match && connection?.cut && !connection.over ? connection.waits : null);
+    cut.update(match && connection?.cut && !connection.over && !dialog.open ? connection.waits : null);
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
   }

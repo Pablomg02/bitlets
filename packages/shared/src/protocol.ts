@@ -68,6 +68,8 @@ export type ClientMessage =
   | { t: 'peace' }
   /** Another life after being deleted or uploading. What is stored is as in `join`: a number asks for it and `null` for nothing. Without either, only what is protected goes again. */
   | { t: 'again'; entry: number; supplies?: Supplies; stored?: number | null; storedAbility?: number | null; storedArmor?: number | null }
+  /** The end of its life has arrived. Without this the server takes it for lost on the way, and tells it again to whoever comes back. */
+  | { t: 'seen' }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
   | { t: 'leave' }
   | { t: 'ping'; n: number };
@@ -223,6 +225,8 @@ export type ServerMessage =
       unlocked?: Unlock[];
       /** It ended while nobody was connected, and what was lost with it. */
       away?: 1; left?: Lost;
+      /** What a guest had uploaded is not waiting any more: CLAIM_MINUTES have gone by. */
+      expired?: 1;
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */
       cut?: 1;
       /** For guests who upload, and the same as the `resume` of that life: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */
@@ -233,6 +237,6 @@ export type ServerMessage =
   | { t: 'pong'; n: number };
 export type Snapshot = Extract<ServerMessage, { t: 's' }>;
 /** For a page that has just been opened: whether their bit is alone on the island, with the seconds that it waits for them or null if nobody counts them yet, or how it ended without them. */
-export interface Away { bit: { seconds: number | null } | null; end: Extract<ServerMessage, { t: 'end' }> | null; /** The code of the match, if it is a private one. */ room: string | null }
+export interface Away { bit: { seconds: number | null } | null; end: Extract<ServerMessage, { t: 'end' }> | null; /** The code of the match, if it is a private one. */ room: string | null; /** Somebody is with the bit, in another page. */ busy?: 1 }
 
 export type { VehicleId };

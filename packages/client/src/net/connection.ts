@@ -95,9 +95,9 @@ export class Connection {
   hurry() { if (!this.ws && !this.finished && this.resume !== undefined) { clearTimeout(this.retry); this.open(); } }
   private finish() { this.finished = true; clearTimeout(this.retry); clearInterval(this.watch); }
 
-  private write(m: ClientMessage) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
-  /** What is pressed during a cut is thrown away. */
-  send(m: ClientMessage) { if (m.t === 'again') this.over = false; if (this.inside && !this.cut) this.write(m); }
+  private write(m: ClientMessage) { if (this.ws?.readyState !== WebSocket.OPEN) return false; this.ws.send(JSON.stringify(m)); return true; }
+  /** What is pressed during a cut is thrown away. Returns whether it has gone out. */
+  send(m: ClientMessage): boolean { if (m.t === 'again') this.over = false; return this.inside && !this.cut && this.write(m); }
   get alive() { return !this.finished; }
   /** Back to the menu. */
   leave() { this.finish(); if (this.cut && !this.over) { /* It would arrive late, when they may want to go back. */ this.ws?.close(COMING_BACK); return; } this.write({ t: 'leave' }); this.ws?.close(); }
