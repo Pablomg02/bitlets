@@ -52,6 +52,8 @@ export const uploadIcon = () => draw('32 32', 'M9 15 3 13 2 9l4-4 5 1 4-4 7 1 3 
 /** The same white flag that goes up over whoever makes the sign of peace. */
 export const peaceIcon = () => draw('32 32', 'M5 3h4l7 2 6-2 8 2-4 7 4 7-8 1-6-2-7 1v10H5Z', [['#c98c66', 'M5 3h4v26H5Z'], ['#ffffff', 'M9 3.500l7 2v12.500l-7 1Z'], ['#dfe3fb', 'M16 5.500l6-2v16l-6-1.500Z'], ['#ffffff', 'M22 3.500l8 2-4 6.500 4 6.500-8 1Z']]);
 export const menuIcon = () => draw('32 32', 'M4 6l24-1v5L4 11ZM4 14l24-1v5L4 19ZM4 22l24-1v5L4 27Z', [['#fff4e2', 'M4 6l24-1v5L4 11Z'], ['#eadff5', 'M4 14l24-1v5L4 19Z'], ['#cdb8f2', 'M4 22l24-1v5L4 27Z']]);
+/** What is won in the challenges. */
+export const trophyIcon = () => draw('32 32', 'M8 3h16v3h6l-1 7-6 4-4 3v4h5v5H8v-5h5v-4l-4-3-6-4-1-7h6Z', [['#e9a52c', 'M2 6h6v3H5l1 3 4 2v3l-7-4ZM30 6h-6v3h3l-1 3-4 2v3l7-4Z'], ['#ffcf4a', 'M8 3h16v9l-4 6-4 2-4-2-4-6Z'], ['#ffe48a', 'M8 3h6l-1 15-5-6Z'], ['#e9a52c', 'M13 19h6v5h-6Z'], ['#7a6aa8', 'M8 24h16v5H8Z']]);
 export const lock = () => draw('24 24', 'M5 11h2V8l3-4h4l3 4v3h2v10H5Z', [['#ffe08a', 'M5 11h14v5H5Z'], ['#f2b53f', 'M5 16h14v5H5Z'], ['#fff4e2', 'M7 11V8l3-4h4l3 4v3h-3V9l-1-2h-2l-1 2v2Z'], [INK, 'M11 14h2v4h-2Z']]);
 /** Your plot: capacity, the house and what can be done with something. */
 export const chipIcon = () => draw('32 32', 'M10 3h3v3h6V3h3v3h4v4h3v3h-3v6h3v3h-3v4h-4v3h-3v-3h-6v3h-3v-3H6v-4H3v-3h3v-6H3v-3h3V6h4Z', [['#8f86c4', 'M6 6h20v20H6Z'], ['#5d5590', 'M26 6v20H6Z'], ['#7df3ff', 'M11 11h10v10H11Z'], ['#d8fbff', 'M11 11h10L11 21Z'], ['#cdb8f2', 'M10 3h3v3h-3ZM19 3h3v3h-3ZM10 26h3v3h-3ZM19 26h3v3h-3ZM3 10h3v3H3ZM3 19h3v3H3ZM26 10h3v3h-3ZM26 19h3v3h-3Z']]);

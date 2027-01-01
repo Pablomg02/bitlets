@@ -62,7 +62,7 @@ test('everything that somebody has done goes, and the account stays as it was', 
   const last = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'stored'").get() as { seq: number }).seq; assert.ok(last >= 4); db.close();
 });
 
-test('five uploads are as many as open anything', async (t) => { const db = openDatabase(fresh(t)), id = await somebody(db, 'Ada', 40); transaction(db, () => startEverybodyOver(db, 1)); assert.deepEqual(new Accounts(db).exportAll({ account: id }).totals, [{ stat: 'opened', value: ALL_OPEN }]); db.close(); });
+test('no more uploads are kept than what opens everything', async (t) => { const db = openDatabase(fresh(t)), id = await somebody(db, 'Ada', 40); transaction(db, () => startEverybodyOver(db, 1)); assert.deepEqual(new Accounts(db).exportAll({ account: id }).totals, [{ stat: 'opened', value: ALL_OPEN }]); db.close(); });
 
 test('twice is as good as once, and each one tells people again', async (t) => {
   const db = openDatabase(fresh(t)), id = await somebody(db, 'Ada'), accounts = new Accounts(db); transaction(db, () => startEverybodyOver(db, 100)); const first = all(db); transaction(db, () => startEverybodyOver(db, 100)); assert.deepEqual({ ...all(db), resets: 0 }, { ...first, resets: 0 }); assert.equal(accounts.resets(), 2);

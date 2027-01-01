@@ -1,0 +1,25 @@
+/** The challenges of now, and the place that they have in the menu. */
+import { CHALLENGES, TIMED, activeChallenges, nearest, rewardFor } from '@bitlets/shared';
+import { challengeCount, challengeText, t, timedCount, timedText } from '../i18n/index.ts';
+import type { Pending, Profile } from '../net/api.ts';
+import type { Studio } from '../render/studio.ts';
+import { h } from './dom.ts';
+import { lock, trophyIcon } from './icons.ts';
+import { prize, reward } from './reward.ts';
+import type { Player } from './wardrobe.ts';
+
+/** The ones of this week and this month. Everybody has the same ones, so there is no need to ask the server: neither for a guest, nor when the week changes with the page open. */
+export function pending(profile: Profile | null, owned: ReadonlySet<string>): Pending[] {
+  const known = new Map(profile?.challenges.map((c) => [`${c.id} ${c.ends}`, c]));
+  return activeChallenges(Date.now()).map((c) => known.get(`${c.id} ${c.ends}`) ?? { ...c, reward: rewardFor(c, owned), value: 0, done: false });
+}
+
+/** Next to the ways to play: the closest one, and the way to the rest. Until they open it only says how to get there. */
+export function challengesPlace(studio: Studio, me: Player, profile: Profile | null, go: () => void): HTMLElement {
+  const x = t(), y = x.inventory, said = (text: string, ...more: (Node | null)[]) => h('span', null, h('b', null, y.tabs.challenges), h('small', null, text), ...more);
+  if (!me.dares) return h('div', { class: 'to-dares closed' }, lock(), said(x.steps.closed));
+  const c = nearest(me.stats, me.owned, pending(profile, me.owned)), button = (...inside: (Node | null)[]) => h('button', { type: 'button', class: 'to-dares', 'data-item': 'challenges', onclick: go }, trophyIcon(), ...inside);
+  if (!c) return button(said(y.allDone));
+  const timed = 'reward' in c, goal = timed ? TIMED[c.id].goal : CHALLENGES[c.id].goal, count = timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value);
+  return button(said(timed ? timedText(TIMED[c.id]) : challengeText(c.id), /* Nothing is kept for a guest. */ me.guest ? null : h('i', { class: 'meter', role: 'img', 'aria-label': count }, h('b', { style: `width:${(c.value / goal) * 100}%` }))), timed ? prize(studio, c.reward) : reward(studio, c.id, me.look));
+}

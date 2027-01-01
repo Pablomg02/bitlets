@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { key, memory, type Box } from './page.ts';
-import { ALL_OPEN, ARMORY, BEFORE, DEFAULT_LOOK, MAX_ENTRY, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
+import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
 import type { Studio } from '../src/render/studio.ts';
@@ -19,12 +19,12 @@ async function open(who: Profile | null, info: Partial<ServerInfo> = {}, said: u
 }
 const TABS = { armory: 'inventory', league: 'ranking', shop: 'shop' } as const;
 
-test('the menu of a new account has five ways to go, and each upload adds one thing that says what it is, once', async () => {
+test('the menu of a new account has five ways to go, and each upload adds something that says what it is, once', async () => {
   memory.clear(); const p = person(), page = await open(p); assert.deepEqual(page.tabs(), ['bit', 'options', 'account']); assert.equal(page.count(), 6, 'with playing, the plot and a friend'); assert.equal(page.intro(), null); assert.ok(page.left().includes(fill(en.steps.first, { what: en.steps.names.armory }))); assert.ok(!page.left().includes('#3'));
-  for (const [i, step] of STEPS.entries()) {
-    p.totals = { uploads: i + 1, matches: 9 }; if (i) p.league = { league: 0, last: null }; await page.back(); assert.equal(page.intro(), step); const tab = TABS[step as keyof typeof TABS]; if (tab) assert.ok(page.tabs().includes(tab), step); assert.equal(!!page.get('city'), i >= 2, 'the city'); assert.equal(page.left().includes('#3'), i >= 1, 'their place');
+  for (const step of STEPS) {
+    const i = OPENS[step] - 1; p.totals = { uploads: i + 1, matches: 9 }; if (i) p.league = { league: 0, last: null }; await page.back(); assert.equal(page.intro(), step); const tab = TABS[step as keyof typeof TABS]; if (tab) assert.ok(page.tabs().includes(tab), step); assert.equal(!!page.get('city'), i >= 2, 'the city'); assert.equal(!!page.get('challenges'), i >= 1, 'the challenges'); assert.equal(page.left().includes('#3'), i >= 1, 'their place');
     assert.equal(page.left().includes(en.steps.next.split('{')[0]!), i + 1 < ALL_OPEN);
-    page.get(`intro ${step}`)!.press(); if (step === 'city') assert.deepEqual(page.went, ['city']); else assert.equal(page.menu.sheet, tab ?? 'inventory'); if (page.menu.sheet) page.menu.open(null); else page.menu.render(); assert.equal(page.intro(), null, 'said once'); await page.back(); assert.equal(page.intro(), null);
+    page.get(`intro ${step}`)!.press(); if (step === 'city') assert.deepEqual(page.went, ['city']); else assert.equal(page.menu.sheet, tab ?? 'inventory'); if (page.menu.sheet) page.menu.open(null); else page.menu.render(); assert.equal(page.intro(), null, 'said once'); await page.back(); if (OPENS[STEPS[STEPS.indexOf(step) + 1]!] !== OPENS[step]) assert.equal(page.intro(), null);
   }
   assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); const again = await open(p); assert.equal(again.intro(), null, 'nor after loading the page');
 });
@@ -32,7 +32,7 @@ test('the menu of a new account has five ways to go, and each upload adds one th
 test('several uploads in a row open everything that they have to, and it is introduced one at a time', async () => {
   memory.clear(); const p = person({ totals: { uploads: 3 }, league: { league: 0, last: null } }), page = await open(p); assert.equal(page.intro(), 'armory'); assert.ok(page.get('city')); page.menu.open('inventory'); page.menu.open(null); assert.equal(page.intro(), null, 'the next one waits for the next time'); await page.back(); assert.equal(page.intro(), 'league');
   // Whoever goes to play has read it.
-  page.menu.taken(false, null); await page.back(); assert.equal(page.intro(), 'city'); page.get('city')!.press(); await page.back(); assert.equal(page.intro(), null);
+  page.menu.taken(false, null); await page.back(); assert.equal(page.intro(), 'challenges'); page.menu.taken(false, null); await page.back(); assert.equal(page.intro(), 'city'); page.get('city')!.press(); await page.back(); assert.equal(page.intro(), null);
 });
 
 test('whoever had an account before sees all of it, as it was, and nothing is introduced', async () => {
@@ -49,7 +49,7 @@ test('a guest opens the same with their uploads, and takes it along to an accoun
 
 test('the introductions are for whoever is new, and not for whoever signs in', async () => {
   memory.clear(); const page = await open(null), { forms } = page.menu as unknown as { forms: { entered(e: object, next: string): void } }, enter = (totals: Profile['totals'], next: string) => { page.menu.session.profile = null; forms.entered({ profile: person({ totals }) }, next); return page.settings.met; };
-  assert.deepEqual(enter({ uploads: 3 }, 'home'), ['armory', 'league', 'city'], 'they know them from another browser'); page.settings.uploads = 1; assert.deepEqual(enter({ uploads: 1 }, 'created'), ['armory'], 'somebody else, who had uploaded once as a guest');
+  assert.deepEqual(enter({ uploads: 3 }, 'home'), ['armory', 'league', 'challenges', 'city'], 'they know them from another browser'); page.settings.uploads = 1; assert.deepEqual(enter({ uploads: 1 }, 'created'), ['armory'], 'somebody else, who had uploaded once as a guest');
 });
 
 test('the demo has everything from the start', async () => { memory.clear(); const page = await open(null, { everything: true, signup: false }); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!)); });
@@ -58,8 +58,8 @@ type End = Extract<ServerMessage, { t: 'end' }>;
 const ending = (o: object = {}) => ({ t: 'end', how: 'uploaded', saved: true, balance: 9, summary: { tokens: 9 }, ...o }) as unknown as End;
 test('whoever plays one match after another still meets what has opened, and the end of each says it', async () => {
   memory.clear(); const p = person(), page = await open(p); page.menu.taken(false, null); page.menu.hide();
-  for (const [i, step] of STEPS.slice(0, 3).entries()) { p.totals = { uploads: i + 1 }; page.menu.received(ending({ opens: step })); assert.equal(page.menu.opened, fill(en.steps.opened, { what: en.steps.names[step] })); page.menu.refresh(structuredClone(p)); page.menu.render(); page.menu.taken(false, null); }
-  assert.deepEqual(page.settings.met, []); page.menu.received(ending({ how: 'deleted' })); assert.equal(page.menu.opened, ''); for (const step of STEPS.slice(0, 3)) { await page.back(); assert.equal(page.intro(), step); page.menu.taken(false, null); page.menu.hide(); } assert.equal(page.settings.met.length, 3);
+  for (const [i, step] of (['armory', 'league', 'city'] as const).entries()) { p.totals = { uploads: i + 1 }; page.menu.received(ending({ opens: step })); assert.equal(page.menu.opened, fill(en.steps.opened, { what: step === 'league' ? `${en.steps.names.league} and ${en.steps.names.challenges}` : en.steps.names[step] })); page.menu.refresh(structuredClone(p)); page.menu.render(); page.menu.taken(false, null); }
+  assert.deepEqual(page.settings.met, []); page.menu.received(ending({ how: 'deleted' })); assert.equal(page.menu.opened, ''); for (const step of STEPS.slice(0, 4)) { await page.back(); assert.equal(page.intro(), step); page.menu.taken(false, null); page.menu.hide(); } assert.equal(page.settings.met.length, 4);
   // What is under a sheet has not been read.
   p.totals = { uploads: 4 }; await page.back(); page.menu.open('bit'); page.menu.taken(false, null); await page.back(); if (page.menu.sheet) page.menu.open(null); assert.equal(page.intro(), 'shop');
   memory.clear(); const guest = await open(null); guest.menu.taken(false, null); guest.menu.received(ending({ saved: false, claim: 'k' })); assert.ok(guest.menu.opened.includes(en.steps.names.armory)); guest.menu.received(ending({ saved: false, claim: 'k' })); assert.deepEqual([guest.menu.opened, guest.settings.uploads], ['', 1], 'the same end twice');
@@ -72,8 +72,17 @@ test('a session that ends does not close the menu, and another account in the sa
   memory.clear(); await open(person({ totals: { uploads: 2 } })); const on = await open(null); assert.ok(on.left().includes(en.steps.names.city)); on.menu.taken(false, null); on.menu.received(ending({ saved: false, claim: 'q' })); await on.back(); assert.ok(on.get('city')); assert.deepEqual([on.settings.far, on.settings.uploads], [2, 1]);
 });
 
-test('the last step does not bring a long menu, and what one starts with is one press away', async () => {
-  memory.clear(); const four = await open(person({ totals: { uploads: 4 }, tokens: 300 })), before = four.count(); const page = await open(person({ totals: { uploads: 5 }, tokens: 300 })); assert.ok(page.count() <= before, `${page.count()}`); assert.ok(!page.left().includes(en.twoAbilities)); page.get('goes')!.press(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.twoAbilities) && page.left().includes(en.baseWeapon) && page.left().includes(en.armory.open)); assert.equal(page.get('goes')!.attributes['aria-expanded'], 'true'); page.get('goes')!.press(); assert.ok(!page.left().includes(en.twoAbilities));
+test('what one starts with is one press away, and not in a long menu', async () => {
+  memory.clear(); const page = await open(person({ totals: { uploads: ALL_OPEN }, tokens: 300 })); assert.ok(!page.left().includes(en.twoAbilities)); page.get('goes')!.press(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.twoAbilities) && page.left().includes(en.baseWeapon) && page.left().includes(en.armory.open)); assert.equal(page.get('goes')!.attributes['aria-expanded'], 'true'); page.get('goes')!.press(); assert.ok(!page.left().includes(en.twoAbilities));
+});
+
+test('the challenges have their place from the start, closed until they open, and then it has the closest one', async () => {
+  memory.clear(); const place = (p: { all: (q: string) => Box[] }) => p.all('.to-dares')[0]!, page = await open(person({ totals: { uploads: 1 } })); assert.ok(place(page).text.includes(en.steps.closed)); assert.equal(page.get('challenges'), null, 'there is nothing to press'); assert.ok(page.left().includes(fill(en.steps.next, { what: `${en.steps.names.league} and ${en.steps.names.challenges}` })));
+  // One leak short is closer than anything that has not been begun.
+  const goal = CHALLENGES['shape:mushroom'].goal, mine = await open(person({ totals: { uploads: 2, bug_leak: goal - 1 } })); assert.ok(place(mine).text.includes(fill(en.challenge['shape:mushroom'], { n: goal }))); assert.ok(!place(mine).text.includes(en.steps.closed)); assert.equal(place(mine).querySelectorAll('.meter').length, 1);
+  mine.get('challenges')!.press(); assert.equal(mine.menu.sheet, 'inventory'); assert.ok(mine.all('.sheet')[0]!.text.includes(en.inventory.week)); mine.get('challenges')!.press(); assert.equal(mine.menu.sheet, 'inventory', 'pressing it again does not close it');
+  // A guest sees them, without a count that nobody keeps.
+  memory.clear(); const guest = await open(null, { everything: true }); assert.ok(guest.get('challenges')); assert.equal(place(guest).querySelectorAll('.meter').length, 0);
 });
 
 test('whoever creates an account is told once what can be turned on, and goes back to what they were at', async () => {
