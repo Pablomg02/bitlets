@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, Lens, MAX_HP, Rng, Sim, boxPlaces, getWorld, gunInside, isSold, suppliesOut, zoneAt, type Bit, type NoticeCode } from '../src/index.ts';
+import { ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, Lens, MAX_HP, Rng, Sim, boxPlaces, getWorld, gunInside, isSold, suppliesOut, zoneAt, type Bit, type Box, type NoticeCode } from '../src/index.ts';
 
 const DT = 1 / 60, run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds / DT); i++) { each?.(); sim.step(DT); } };
 /** Somebody next to a box and somebody else a few metres away, with no bugs. */
@@ -39,9 +39,28 @@ test('starting over and over again does not make more noise', () => {
   assert.ok(noises >= 3 && noises <= 3 / BOXES.noise + 1, `${noises} noises in 3 s`);
 });
 
-test('the key does what is closest: a box, a vehicle or a pact', () => {
+test('the key does what one has walked up to before a vehicle, and a vehicle before what is only around', () => {
   const { sim, box, me, other } = meet(), v = sim.vehicles[0]!, at = (o: { x: number; y: number }, d: number) => Object.assign(o, { x: me.x + d, y: me.y }), hint = () => sim.hint(me)?.k; Object.assign(v, { battery: 1, driver: null }); me.bombs = 1;
-  at(box, 20); at(v, 40); at(other, 60); assert.equal(hint(), 'open'); at(v, -10); assert.equal(hint(), 'ride'); at(other, 5); assert.equal(hint(), 'pact'); at(v, 900); at(box, 900); at(other, 150); assert.equal(hint(), 'pact'); at(other, 900); assert.equal(hint(), undefined);
+  at(box, 28); at(v, -20); at(other, 60); assert.equal(hint(), 'open'); at(v, -31); at(box, 900); assert.equal(hint(), 'pact'); at(other, 150); assert.equal(hint(), 'ride'); at(v, 900); assert.equal(hint(), 'pact'); at(other, 900); assert.equal(hint(), undefined);
+  // With both feet on it, it is what one has run to, also before anybody has hit.
+  at(box, 50); at(v, -12); at(other, 300); assert.equal(hint(), 'ride'); at(box, 900); at(other, 85); assert.equal(hint(), 'ride');
+  // Running away, the vehicle is the way out.
+  at(box, 40); at(v, -50); at(other, 60); sim.hurt(me, 1, other); assert.equal(hint(), 'ride'); me.calm = 3; assert.equal(hint(), 'open');
+});
+
+test('with a vehicle next to a machine, the machine opens up against it and the vehicle goes a step away', () => {
+  const sim = new Sim({ seed: 4, bugs: false }), me = sim.spawn({ name: 'me' }), v = sim.vehicles[0]!, hint = (dy: number) => { me.y = m.y + dy; return sim.hint(me)?.k; }, m = sim.world.machines.find((q) => sim.world.free(q.x, q.y + 42, 20) && sim.world.free(q.x, q.y + 75, 20))!; for (const o of sim.vehicles) o.x = -900;
+  me.x = m.x; Object.assign(v, { x: m.x + 20, y: m.y + 60 }); assert.deepEqual([42, 55, 65, 110].map(hint), ['machine', 'machine', 'ride', 'ride']); me.calm = 0; assert.equal(hint(42), 'ride', 'just hurt'); v.x = -900; assert.deepEqual([42, 65].map(hint), ['machine', 'machine']);
+});
+
+test('one can be opened walking up to it from any side, and never through a house', () => {
+  const sim = new Sim({ seed: 6, bugs: false }), w = sim.world, me = sim.spawn({ name: 'me' }), box: Box = { id: 9, ring: 'middle', x: 0, y: 0, by: null, done: 0, quiet: 0, open: false, gone: false, left: 0 }; sim.boxes = [box]; sim.vehicles = []; let walks = 0;
+  for (const [x, y] of boxPlaces()) for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) * Math.PI) / 4, from = { x: x + Math.cos(a) * 130, y: y + Math.sin(a) * 130 }; if (!w.free(from.x, from.y, 20)) continue; walks++; Object.assign(box, { x, y }); Object.assign(me, { ...from, vx: 0, vy: 0 });
+    for (let i = 0; i < 70 && Math.hypot(x - me.x, y - me.y) > 30; i++) { const d = Math.hypot(x - me.x, y - me.y); me.mx = (x - me.x) / d; me.my = (y - me.y) / d; sim.step(DT); } assert.equal(sim.hint(me)?.k, 'open', `from side ${k} of ${Math.round(x)}, ${Math.round(y)}`);
+    for (const d of [30, 45, BOXES.reach - 1]) { const p = { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d }; if (w.free(p.x, p.y, 20)) assert.ok(w.sees(p, { x, y }), `a wall in between at ${Math.round(x)}, ${Math.round(y)}`); }
+  }
+  assert.ok(walks > 1000, `${walks} walks`);
 });
 
 test('what is inside never falls into a wall, wherever the box is', () => {

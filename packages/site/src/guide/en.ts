@@ -56,7 +56,7 @@ ${p.keys()}
 <h3>On a phone or a tablet</h3>
 <p>The left thumb walks and the right one aims, wherever you put them. Push the right one further to shoot, or tap to shoot once. A yellow button says what F would do. Tap an ability or a consumable to use it, or drag from the ones that go somewhere to aim them; go back to the button to change your mind.</p>
 <h3>F does what makes sense</h3>
-<p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, use whatever is closest among a box, a vehicle and somebody to offer a pact to, and open a machine.</p>
+<p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, what you have walked up to (a chest, a machine or somebody to offer a pact to), a vehicle, and last what is only around. Just after being hurt, the vehicle goes before the chest, the machine and the pact, so that you can get away.</p>
 <h2>Before you go in</h2>
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
 <p>In the menu you choose what you take to the island:</p>
@@ -83,7 +83,7 @@ ${p.table(['', 'Guest', 'Account'], [
 <h2>Every server is its own world</h2>
 <p>Your account and your tokens belong to the server you play on. If you join somebody else's tomorrow, you start from zero there.</p>
 <h2>If the connection drops</h2>
-<p>Your bit stays on the island for ${p.RESUME_SECONDS} seconds, still and defenceless. Come back in time and you carry on where you were. Otherwise you lose everything, so disconnecting is no way out of a fight.</p>
+<p>Your bit stays on the island for ${p.RESUME_SECONDS} seconds, still and defenceless. The game says how many are left and goes back by itself as soon as there is a connection. If you close or reload the page, it offers to go back when you open it again. Come back in time and you carry on where you were. Otherwise you lose everything, and the game tells you what, so disconnecting is no way out of a fight.</p>
 <p>If it is the server that stops, the tokens you were carrying go straight to your account, and the rest to your inventory. As a guest, keep the page open: you have ${p.CLAIM_MINUTES} minutes from when it comes back to create one and keep them.</p>
 <p>Next you will want to know ${to('tokens', 'what to do with saved tokens')}.</p>`,
     },
@@ -214,13 +214,13 @@ ${p.cards([
 ], 'two')}
 <h3>Without paying</h3>
 <p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the big ones')}, except The Monolith, always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
-<h2>Boxes</h2>
-${p.figure('boxes', 'Two purple boxes with golden straps by a house: one is closed, and there is a patch and some bullets next to the open one')}
-<p>There are ${p.n(p.BOX_COUNT)} on the island, next to houses, in ruins and in farms. Get close to one, press <kbd>F</kbd> and stand still for ${p.BOXES.seconds} seconds. If you walk, shoot or are hit, you have to start again.</p>
+<h2>Chests</h2>
+${p.figure('boxes', 'Two purple chests with golden straps by a house: one is closed, and there is a patch and some bullets next to the open one')}
+<p>There are ${p.n(p.BOX_COUNT)} on the island, next to houses, in ruins and in farms. They are purple or golden: the wooden crates are only in the way. Get close to one, press <kbd>F</kbd> and stand still for ${p.BOXES.seconds} seconds. If you walk, shoot or are hit, you have to start again.</p>
 <p>Inside there are consumables, bullets, armour now and then and, less often, a weapon that machines sell. Never tokens. It all falls to the ground, and anyone can take it.</p>
 ${p.table(['Where', 'With armour', 'With a weapon'], [['Coast', p.percent(p.BOX_KINDS.coast.armor), p.percent(p.BOX_KINDS.coast.weapon)], ['Inland', p.percent(p.BOX_KINDS.inland.armor), p.percent(p.BOX_KINDS.inland.weapon)], ['Middle', p.percent(p.BOX_KINDS.middle.armor), p.percent(p.BOX_KINDS.middle.weapon)]])}
 <p>The ones in the ${to('island', 'middle of the island')} are golden, may have ${p.t.armor.medium.toLowerCase()} and tend to have the dearest weapons.</p>
-<p><strong>It makes a noise that gives you away,</strong> even if nobody can see you. Once open, the box goes, and another one turns up somewhere else, just as far from the sea.</p>
+<p><strong>It makes a noise that gives you away,</strong> even if nobody can see you. Once open, the chest goes, and another one turns up somewhere else, just as far from the sea.</p>
 <h2>The portable shop</h2>
 <p>Press <kbd>B</kbd> anywhere. It costs about half as much again as a machine and only has the basics: ${p.t.patch.patch.toLowerCase()} for ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} for ${p.ordered('light')}, ${p.t.charge.toLowerCase()} for ${p.ordered('charge')}, and bullets. No weapons.</p>
 <p>What you order takes ${p.SHOP.seconds} seconds to arrive, and you pay then. You can keep walking, but <strong>if you are hurt or start uploading, it is cancelled</strong>. It is for getting ready, not for saving you in the middle of a fight.</p>
@@ -297,7 +297,7 @@ ${p.magazines()}
 <p>The basic weapon you start with always stays with you. You can carry one more: bought, picked up or stored from another match. <kbd>X</kbd> changes between them. If you take a new one, you drop the one you had found before.</p>
 <p>What you carry on your back weighs too, though half as much as in your hands. With the knife and a rifle on your back you run slower than with the knife alone.</p>
 <p><strong>The first one comes by itself.</strong> While you only have a basic weapon, every ${p.n(p.FIRST_WEAPON.bugs)} bugs you delete drop a ${p.t.weapon.smg.toLowerCase()} or a ${p.t.weapon.shotgun.toLowerCase()}. It is lent, so it does not go to your inventory.</p>
-<p>Weapons stay on the ground for less than half a minute. You also get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers and all the big ones. Now and then there is one in ${to('machines', 'a box')}.</p>
+<p>Weapons stay on the ground for less than half a minute. You also get them from ${to('machines', 'the machines')}, by taking them from another bit or by deleting ${to('bugs', 'the bugs that carry one')}: Trojans, Sniffers and all the big ones. Now and then there is one in ${to('machines', 'a chest')}.</p>
 <h2>Skins</h2>
 <p>The same weapon can come in different colours. It is only looks: a skin never changes the damage, the speed or anything else. They are all in the ${to('collection', 'collection')}.</p>
 <h2>Challenge weapons</h2>
@@ -347,7 +347,7 @@ ${p.tip('<strong>Look around before you reach for the loot.</strong> Shots attra
 <h2>Healing</h2>
 <p>After ${p.facts.healAfter} seconds without being touched, you recover ${p.facts.healRate} health per second. For something quicker, a ${p.t.patch.patch.toLowerCase()} gives back ${p.PATCHES.patch.heal} at once.</p>
 <h2>Armour</h2>
-${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the boxes too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans, Sniffers, The Ransomware and The Overflow drop it, and so do the blue shells. There is some in the golden boxes.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
+${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, and Daemons and Trojans drop it now and then. There is some in the chests too.`, medium: `From the machines, for ${p.cost('medium')}. Trojans, Sniffers, The Ransomware and The Overflow drop it, and so do the blue shells. There is some in the golden chests.`, heavy: `Never sold. The Firewall, The Goose and The Monolith drop it. It is heavy: you walk ${p.percent(p.ARMOR.heavy.slower)} slower.` })}
 <p>It is the blue bar. It is spent before your health and never comes back by itself: <strong>charge it at a machine</strong>, ${p.CHARGE.points} points for ${p.cost('charge')}. You keep wearing it even with nothing left.</p>
 <p>Everybody can see the one you wear and how much it has left. If you get deleted it drops at least half charged, and whoever walks over it puts it on if it is better than theirs. The old one stays there, unless it is empty. If you upload with it on, it goes to ${to('collection', 'your inventory')} with the points it has left.</p>
 <p>${p.t.patch.encrypt} also takes away ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} of the damage for ${p.PATCHES.encrypt.seconds} seconds, so your armour lasts longer.</p>
@@ -371,7 +371,7 @@ ${p.armor({ light: `From the machines, for ${p.cost('light')}. Shells wear it, a
 <ol class="plain">
 <li>Buy a <strong>${p.t.bombVest.toLowerCase()}</strong> from a ${to('machines', 'machine')}.</li>
 <li>Get close to another bit and press <kbd>F</kbd>.</li>
-<li>A person has ${p.facts.offerSeconds} seconds to accept. A bot says yes unless it is doing much better than you.</li>
+<li>A person has ${p.facts.offerSeconds} seconds to accept. A bot says yes unless it carries many more tokens than you or a much better weapon. The machine tells you who is around and what they would say before you pay.</li>
 </ol>
 <p>Whoever offers the pact is the boss. Whoever accepts puts on the vest.</p>
 <h2>What you get</h2>
@@ -402,9 +402,9 @@ ${p.map('Map of the island from above, with its areas and machines')}
 <h2>The further in, the more dangerous</h2>
 <p>You start by the sea, where there is little to fear. How far in you go is up to you, and the ground tells you where you are: green on the coast, orange and villages inland, and purple in the middle. The dotted lines on the map say where each part ends.</p>
 ${p.table(['Where', 'What lives there', 'What there is'], [
-  ['Coast', 'Leaks and worms. There is always one close by.', 'Simple boxes, and scooters where the roads end.'],
-  ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'The machines and better boxes.'],
-  ['Middle', 'More daemons, Sniffers, The Firewall, The Ransomware and The Overflow.', 'The best boxes and the most tokens. A pair of machines too.'],
+  ['Coast', 'Leaks and worms. There is always one close by.', 'Simple chests, and scooters where the roads end.'],
+  ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'The machines and better chests.'],
+  ['Middle', 'More daemons, Sniffers, The Firewall, The Ransomware and The Overflow.', 'The best chests and the most tokens. A pair of machines too.'],
 ])}
 <p>Bugs stay in their part of the island, although some will follow you for a while. The Goose can chase you as far as the beach. And now and then ${to('bugs', 'The Monolith')} falls somewhere away from the coast, and it takes several of you.</p>
 <h2>Areas</h2>
@@ -516,7 +516,7 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <p>In <strong>${p.t.plot.paint}</strong> you choose the roof and the walls, and you see them on your house before you pay. Three of each are free. The rest cost up to ${p.plot.paint}, once, and then you can change back and forth.</p>
 <h2>A garden of your own</h2>
 <p>Trees, benches, a fence, string lights or a vegetable patch help in nothing, and make the place yours. In <strong>${p.t.plot.week.week}</strong> there are ${p.plot.shelf} more that change every Monday. They all come back in later weeks at the same price, and what you have bought is yours for good.</p>
-<p>The house also asks you for things from the island, such as opening boxes, making a pact or helping to bring down ${p.t.bug.monolith}. You choose one errand out of ${p.plot.choice}, without hurry, and you can change it without losing anything. In return it gives you something that is not sold anywhere. Only public matches count.</p>
+<p>The house also asks you for things from the island, such as opening chests, making a pact or helping to bring down ${p.t.bug.monolith}. You choose one errand out of ${p.plot.choice}, without hurry, and you can change it without losing anything. In return it gives you something that is not sold anywhere. Only public matches count.</p>
 <h2>Building</h2>
 <ul>
 <li>Press <strong>${p.t.plot.build}</strong>, choose something and then its place. The ground shows where it fits: a white edge if it does, stripes if it does not. Places inside light up.</li>

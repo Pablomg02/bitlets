@@ -23,7 +23,7 @@ browser ──HTTP──> /            static client
 - The island is in `packages/shared/src/world.ts`, made of tiles that go in rings: `ringAt` says how far in a place is. What lives in each ring and what its boxes hold is in `content.ts`, and
   where everything starts and comes back in `sim/places.ts`.
 - A bug that is only strolling moves at every third tick, as often as positions are sent, and half as often if nobody has it on the screen (`rests` in `sim/bugs.ts`). What it owes is added up, so it goes as far.
-- Boxes are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
+- Boxes, which players know as chests, are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
 - The Ransomware and The Overflow are in `sim/big.ts`. The rest of the bugs that carry a weapon are in `sim/armed.ts`, and how each weapon is used by them in `WIELD`. How wide The Overflow is comes from its health (`girthOf`), so it is not sent.
 - The Monolith is in `sim/mega.ts`: when and where it falls, its attacks, who has helped, and what bots make of it. Loot with `only` is for a single bit: `Lens` sends it to nobody else. Where The Monolith is goes to everybody twice a
   second, with the richest, because it is usually further than what a snapshot reaches.
@@ -34,14 +34,20 @@ browser ──HTTP──> /            static client
   and so is all that players send.
 - Other entities are drawn slightly in the past (70 to 250 ms, depending on how steady the connection is) and interpolated. Bullets
   are announced once and flown locally, only for show: the server decides who is hit.
-- If the connection drops, the bit stays on the island for 20 seconds, vulnerable, and the client returns to it with a one-use token.
+- If the connection drops, the bit stays on the island for `RESUME_SECONDS`, a minute, vulnerable, and the client returns to it with a one-use token. `net/connection.ts` tries without a pause while the bit is there for sure, every 5 seconds afterwards, and gives up after
+  five minutes. What it counts starts at the last message that it got, which is never later than what the server counts.
 - A network that fails often closes nothing: the connection just goes silent. After 1.5 seconds without snapshots the client says so and sends nothing else, and after 3 it opens another
   connection and returns with its token, even if the server still thinks that the old one is alive. From then on the old one has no say. The token from before works until the first input shows
   that the client has the new one, because the answer may get lost too.
 - The server notices too, in case nobody comes back. It looks every 5 seconds, pings whoever has said nothing since the last look, and cuts a connection after 15 to 20 seconds without a word. For
-  whoever was playing that is how long ago the network died. A hidden tab only speaks when asked, every 10 seconds, so for it that can be from 10 seconds on. Then the bit waits its 20 seconds like
-  any other: at most 40 seconds after the network dies it is gone and its place is free. Browsers answer pings by themselves, so a hidden tab with a good connection keeps its place.
+  whoever was playing that is how long ago the network died. A hidden tab only speaks when asked, every 10 seconds, so for it that can be from 10 seconds on. Then the bit waits its minute like
+  any other: at most 80 seconds after the network dies it is gone and its place is free. Browsers answer pings by themselves, so a hidden tab with a good connection keeps its place.
 - After a second without inputs the server leaves the bit still. What arrives right after such a gap was pressed before it, so it is thrown away. The end of a life is told again to whoever returns.
+- **The page confirms each `end`** (`seen`), because a line that is dead looks open to the server for a while. Without that, the life counts as ended with nobody there.
+- **How a life ended with nobody there** is kept in memory until they have read it, by account for a day or, for a guest, by the token to return for as long as what they upload waits (`lost` in `match/rooms.ts`), and 5,000 of each at most. Whoever comes back late gets that `end`, with `away` and what was `left`, instead of another life. A page
+  that has just been opened, or that was left in the menu by a cut, asks for it with `POST /api/away`, which also says whether the bit still waits. 
+- A page whose token is from another life has been left behind, in another device for example. It is refused with `elsewhere` while somebody is with the bit.
+- The token of a guest is in the session storage of that tab (`net/away.ts`).
 
 ## Bots
 
@@ -77,7 +83,7 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
   address, so nobody can close a server like that. Afterwards, whoever does not fit is told so and the link is still good.
 - **In the simulation a team is a number,** `crew`, that its bits share from one life to the next (`Sim.side`). There is no boss, so nothing about vests applies.
 - **An account that already has a bit goes back to it,** whatever link it opens, and the page says so. If that life is over, it goes to its friends.
-- **A guest who closes the page cannot return to their bit,** so it gives up its place in the team at once. It stays on the island for 20 seconds, like any other, and it is still nobody's rival among them.
+- **A guest who closes the page gives up their place in the team at once,** because opening the link again brings another bit. If they reload it and go back to the same bit, they have it again unless somebody has taken it. It stays on the island for a minute, like any other, and it is still nobody's rival among them.
 - Each snapshot has a row for each friend, from anywhere. One who does not move costs about two bytes.
 
 ## Storage

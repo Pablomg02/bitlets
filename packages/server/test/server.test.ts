@@ -196,7 +196,7 @@ test('a connection that goes silent is given up, and one that only answers keeps
 test('playing from a second tab takes over the same bit', async () => {
   const a = await signUp(), one = new Client(a.cookie), w = await one.join(), two = new Client(a.cookie);
   assert.equal((await two.join()).id, w.id); assert.equal((await one.wait('error')).code, 'elsewhere');
-  const { room, p } = calm(w); room.sim.forfeit(p.bit); await two.wait('end');
+  const { room, p } = calm(w); room.sim.forfeit(p.bit); await two.wait('end'); two.send({ t: 'seen' }); await new Promise((ok) => setTimeout(ok, 50));
   const three = new Client(a.cookie); await three.join(); await three.wait('s', (m) => !!m.me); assert.equal(p.bit.gone, false, 'opening the game during the final screen starts again'); three.ws.close();
 });
 

@@ -70,7 +70,7 @@ test('it is lost by leaving or being deleted, and whoever deletes takes it', asy
 
 test('two tabs at once never bring it twice', async () => {
   const a = await someone(PACK), [p, q] = await Promise.all([play(a.cookie, { supplies: PACK }), play(a.cookie, { supplies: PACK })]); assert.equal(p.bit, q.bit, 'the same bit'); assert.deepEqual([carries(p.bit!), a.has()], [PACK, noStock()]);
-  const last = p.player!.ws && [p, q].find((x) => x.ws.readyState === 1)!; await upload(last as Playing); assert.deepEqual(a.has(), PACKED);
+  const last = p.player!.ws && [p, q].find((x) => x.ws.readyState === 1)!; await upload(last as Playing); last!.send({ t: 'seen' }); await sleep(60); assert.deepEqual(a.has(), PACKED);
   // The end was for that tab. Another one starts a new life with what there is, and the first has no say any more.
   const r = await play(a.cookie, { supplies: PACK }); assert.deepEqual([carries(r.bit!), a.has()], [PACK, noStock()]); for (const x of [p, q]) if (x.ws.readyState === 1) x.send({ t: 'again', entry: 0, supplies: PACK }); await sleep(60); assert.deepEqual([carries(r.bit!), a.has()], [PACK, noStock()]); await upload(r); await r.leave(); assert.deepEqual(a.has(), PACKED);
 });

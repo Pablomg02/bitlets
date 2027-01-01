@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
-  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
+  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { noMarks, type Marks } from '../storage/armories.ts';
@@ -42,8 +42,8 @@ export interface Player {
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
   known: Set<number>; writer: SnapshotWriter; resume: string; /** The token it came back with, until it shows that it has the new one: the message with it may get lost in another cut. */ before: string | null; awaySince: number | null; endedAt: number | null;
-  /** The end of its life, until it starts another one, and whether nobody was connected to see it. */
-  end: End | null; unseen: boolean;
+  /** The end of its life, until it starts another one, and whether the page has still to say that it has arrived: a line that is dead looks open for a while. */
+  end: End | null; unseen: boolean; /** What it lost with that life. */ left: Lost | null;
   /** Everything the account had held before, to announce discoveries. */
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
   /** What of what this life came in with had been bought in the armoury. */
@@ -58,6 +58,8 @@ export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return
 export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id, points: Math.floor(armor.points) };
 /** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */
 const gearWorth = (b: Bit) => { if (b.bot) return 0; const w = weaponOut(b), a = abilityOut(b), worn = armorOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0) + (worn ? armorSale(worn.id, worn.points) : 0) + suppliesValue(suppliesOut(b)); };
+/** What goes with a bit that is deleted, besides its tokens. What a bug had lent was never theirs. */
+const lostWith = (b: Bit): Lost => { const weapon = weaponOut(b), ability = abilityOut(b), armor = armorOut(b), supplies = suppliesOut(b); return { ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor && armor.points > 0 ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}) }; };
 /** How much health whoever deleted it has left, in percent. It is always the last one that hurt it. */
 const leftTo = ({ quarrel }: Bit) => { const o = quarrel?.with; return o && !o.gone && o.hp > 0 ? { hp: Math.min(100, Math.ceil((o.hp / (o.kind === 'bit' ? MAX_HP : fullHp(o))) * 100)) } : {}; };
 /** What the player reads about a life that has ended. */
@@ -75,6 +77,8 @@ export interface RoomHost {
   finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary' | 'lent'>;
   /** Somebody who came with an invitation is no longer in the match. */
   left?(player: Player): void;
+  /** Somebody who has not come back in time does not know yet how it ended. */
+  missed?(player: Player, end: End, room: Room): void;
   /** The invitation of somebody who comes back to their bit after giving up their place, if there is still one. */
   back?(player: Player): string | null;
 }
@@ -124,7 +128,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: Spawn): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, discovered: [], marks: spawn.marks ?? noMarks };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], marks: spawn.marks ?? noMarks };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;
@@ -139,27 +143,28 @@ export class Room {
     Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, last: still(p.last), heard: this.ticks, deaf: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: token });
     // It left the page and its place went to whoever came next: there is one for it or it is not in the team any more.
     if (!p.friends && p.bit.crew) { p.friends = this.host.back?.(p) ?? null; if (!p.friends) { this.tell(p, 'friend_left'); p.bit.crew = 0; } }
-    this.welcome(p);
+    this.welcome(p, { back: 1 });
   }
   /** What its account has less of now. In a private match it is a copy. */
   private took(p: Player, { supplies = noSupplies(), weapon, armor }: SpawnOptions) {
     const wears: Outfit = { weapon: weapon && isStorable(weapon.id) ? weapon.id : null, armor: armor?.id ?? null, ...supplies }; if (p.account === null || this.isPrivate || isBare(wears)) return {};
     return { wears, ...(hasSupplies(supplies) ? { took: supplies } : {}) };
   }
-  private welcome(p: Player, took: { took?: Supplies; wears?: Outfit } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
+  private welcome(p: Player, took: { took?: Supplies; wears?: Outfit; back?: 1 } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
 
   /** A dropped connection leaves the bit standing, and vulnerable, for a while. If its life has ended, it only waits for whoever may not know. */
   detach(p: Player, ws: WebSocket, code: number) {
     if (p.ws !== ws) return;
     p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = still(p.last);
     if (p.bit.gone && code !== COMING_BACK && code !== 1006) this.drop(p);
-    // A guest who has closed the page cannot return to that bit. If they open the link again, their place in the team has to be free.
+    // A guest who has closed the page may not come back to that bit, and opening the link again brings another one: their place in the team has to be free. Reloading gives it back, if nobody has taken it.
     else if (code === GOING_AWAY && p.account === null) this.part(p);
   }
   private part(p: Player) { if (p.friends) { this.host.left?.(p); p.friends = null; } }
 
-  private drop(p: Player) {
-    this.sim.forfeit(p.bit); this.tell(p, 'friend_left');
+  /** With `knows` it has left on purpose, and there is nothing to tell it. */
+  private drop(p: Player, knows = false) {
+    this.sim.forfeit(p.bit); if (knows) p.unseen = false; this.tell(p, 'friend_left'); const end = p.unseen ? this.ending(p) : null; if (end) this.host.missed?.(p, end, this);
     this.players.delete(p); this.part(p); this.sim.remove(p.bit); this.sim.fillWithBots(this.size);
     if (!this.players.size) this.emptySince = Date.now();
   }
@@ -174,7 +179,7 @@ export class Room {
 
   receive(p: Player, m: ClientMessage) {
     const { sim } = this, b = p.bit;
-    if (m.t !== 'leave' && m.t !== 'ping' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
+    if (m.t !== 'leave' && m.t !== 'ping' && m.t !== 'seen' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
     switch (m.t) {
       case 'in': {
         if (!Array.isArray(m.q) || m.q.length > MAX_QUEUE || !Number.isSafeInteger(m.s) || m.s <= p.seq) return;
@@ -189,7 +194,8 @@ export class Room {
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'peace': makePeace(sim, b); return;
-      case 'leave': this.drop(p); return;
+      case 'seen': if (b.gone) p.unseen = false; return;
+      case 'leave': this.drop(p, !!p.ws); return;
       case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;
     }
   }
@@ -202,7 +208,7 @@ export class Room {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
-    p.endedAt = null; p.end = null; p.unseen = false; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
+    p.endedAt = null; p.end = null; p.unseen = false; p.left = null; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
     // The one of the life before may have a haul waiting under it.
     p.before = p.resume; p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) }); this.tell(p, 'friend_in');
   }
@@ -222,10 +228,15 @@ export class Room {
     p.endedAt = Date.now();
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
-    if (p.ws) this.send(p, p.end); else p.unseen = true;
+    p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
     if (cut) return;
     if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
   }
+
+  /** How its last life ended, for whoever was not there to see it. */
+  ending(p: Player): End | null { return p.end && { ...p.end, away: 1, ...(p.left ? { left: p.left } : {}) }; }
+  /** The seconds that a bit without anybody is still going to wait. Null when its connection has gone quiet but nobody has given it up yet, and undefined when somebody is there. */
+  waits(p: Player): number | null | undefined { return p.awaySince !== null ? Math.max(0, Math.floor(RESUME_SECONDS - (Date.now() - p.awaySince) / 1000)) : this.ticks - p.heard > SILENT ? null : undefined; }
 
   /* ---------- Time ---------- */
   tick() {

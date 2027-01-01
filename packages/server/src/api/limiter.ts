@@ -5,7 +5,7 @@ import { networksOf } from './request.ts';
  * How much each network around an address may do: so much the address itself and, over IPv6, four times more the /56 it is in and sixteen the /48. One person can have
  * either whole, and would count as 256 or 65,536 people. But they may also belong to a phone company, with thousands of customers in each, so they cannot count as one.
  */
-const shares = (address: string, limit: number, room: number) => networksOf(address).map((net, i) => ({ net, most: limit * room ** i }));
+export const shares = (address: string, limit: number, room = 4) => networksOf(address).map((net, i) => ({ net, most: limit * room ** i }));
 
 /** Allows `limit` tries per window for each address and each `what`. An address is forgotten as soon as its window ends. */
 export class Limiter {

@@ -2,12 +2,13 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, AMMO_IDS, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
-  type AbilityId, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
+  ABILITIES, AMMO_IDS, CLAIM_MINUTES, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
+  type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
 } from '@bitlets/shared';
-import { Limiter, Places } from '../api/limiter.ts';
+import { Limiter, Places, shares } from '../api/limiter.ts';
 import { networksOf } from '../api/request.ts';
 import type { Config } from '../config.ts';
+import { Fleeting } from '../fleeting.ts';
 import { cleanLook, type Accounts, type Ending } from '../storage/accounts.ts';
 import { isNewName } from '../storage/names.ts';
 import { readable } from '../storage/passwords.ts';
@@ -22,6 +23,17 @@ const ROOMS_PER_ADDRESS = [2, 2, 4];
 /** Times a minute that an address may ask to enter a match, for each connection it may have. Each one is work for the matches, and also a way to look for private rooms by trying codes. */
 const JOINS_PER_CONNECTION = 5;
 const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
+/**
+ * How long it remembers how the life of somebody who did not come back ended, if nobody asks, and how many of them. For an account a day, because whoever finds their inventory empty finds it the next
+ * time that they play. For a guest as long as what they upload waits for an account: there is nothing else to look at afterwards.
+ */
+const MISSED_MS = 86_400_000, MISSED_GUEST_MS = CLAIM_MINUTES * 60_000, MOST_MISSED = 5000;
+type Missed = { end: End; room: string | null; keys: Who[] };
+type End = Extract<ServerMessage, { t: 'end' }>;
+/** By account or, for a guest, by the tokens with which they could have come back. */
+type Who = number | string;
+/** Only that of a private match leads anywhere. */
+const codeOf = (room: Room) => (room.isPrivate ? room.code : null);
 /**
  * How often it looks at which connections have gone quiet, and how many looks in a row it takes to give one up: between 15 and 20 seconds without a word. There is no hurry, because a
  * page that notices a cut comes back through another connection long before.
@@ -46,6 +58,7 @@ export class Rooms implements RoomHost {
   private cuts = new Map<string, Set<() => void>>();
   /** Every open connection, and how many looks there have been since it last said anything. */
   private lines = new Set<{ ws: WebSocket; quiet: number }>();
+  private lost = { accounts: new Fleeting<Who, Missed>(MISSED_MS, Date.now, MOST_MISSED), guests: new Fleeting<Who, Missed>(MISSED_GUEST_MS, Date.now, MOST_MISSED) };
   private watch: NodeJS.Timeout;
   private timer: NodeJS.Timeout;
   private last = performance.now();
@@ -123,6 +136,34 @@ export class Rooms implements RoomHost {
     return null;
   }
 
+  /* ---------- Whoever is not there ---------- */
+  missed(p: Player, end: End, room: Room) { const keys: Who[] = p.account !== null ? [p.account] : [p.resume, ...(p.before ? [p.before] : [])]; for (const k of keys) this.lostOf(k).set(k, { end, room: codeOf(room), keys }); }
+  private lostOf(who: Who) { return typeof who === 'number' ? this.lost.accounts : this.lost.guests; }
+  forget(who: Who) { for (const k of this.lostOf(who).get(who)?.keys ?? []) this.lostOf(k).delete(k); }
+  /** It may have been waiting for longer than what it says. */
+  private stillGood(end: End | null): End | null { if (!end?.claim || this.accounts.claims.find(end.claim)) return end; const { claim: _, ...rest } = end; return { ...rest, expired: 1 }; }
+  /** Whether an address may have one more bit. The ones that wait for somebody count as much as the rest, and coming back to one is never refused. */
+  private hasRoom(address: string) { const held = [...this.rooms.values()].flatMap((r) => [...r.players].map((p) => networksOf(p.address))); return shares(address, this.config.maxPerAddress).every(({ net, most }) => held.filter((nets) => nets.includes(net)).length < most); }
+  /** The one with that account or, for a guest, with that token. */
+  private absent(account: number | null, token: unknown) { return account !== null ? this.find((p) => p.account === account) : typeof token === 'string' ? this.find((p) => p.account === null && (p.resume === token || p.before === token)) : null; }
+  /** What a page that has just been opened should know of a life that it left halfway. */
+  away(account: number | null, token: unknown): Away {
+    const there = this.absent(account, token), none: Away = { bit: null, end: null, room: null };
+    if (there) {
+      const { room, player } = there, seconds = room.waits(player); if (!player.bit.gone) return seconds === undefined ? { ...none, busy: 1 } : { bit: { seconds }, end: null, room: codeOf(room) };
+      return player.unseen ? { bit: null, end: this.stillGood(room.ending(player)), room: codeOf(room) } : { ...none, busy: 1 };
+    }
+    const who = account ?? (typeof token === 'string' ? token : ''), lost = this.lostOf(who).get(who); if (lost) return { bit: null, end: this.stillGood(lost.end), room: lost.room };
+    const haul = account === null ? this.haul(token) : null; return haul ? { bit: null, end: { ...haul, away: 1 }, room: null } : none;
+  }
+  /** They know it now. */
+  told(account: number | null, token: unknown) { const there = this.absent(account, token); if (there?.player.bit.gone) there.player.unseen = false; this.forget(account ?? (typeof token === 'string' ? token : '')); }
+  /** What a guest uploaded and is waiting under their token. */
+  private haul(token: unknown): End | null {
+    const kept = this.accounts.claims.find(token);
+    return kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: token as string, summary: summaryOf(kept.life, kept.tokens), ...this.nextFor(kept.life, 'uploaded', kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}), ...(kept.ability ? { ability: { id: kept.ability, sold: 0 } } : {}), ...report(kept.armor, 0, kept.supplies) };
+  }
+
   /* ---------- RoomHost ---------- */
   finish(p: Player, ending: Ending, tokens: number, counts: boolean) {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
@@ -187,6 +228,7 @@ export class Rooms implements RoomHost {
     const players = [...this.rooms.values()].flatMap((room) => [...room.players].map((p) => ({ room, p }))), open = new Set([...this.cuts.keys(), ...players.flatMap(({ p }) => p.session ?? [])]);
     this.disconnect([...open].filter((s) => !this.accounts.hasSession(s)));
     for (const { room, p } of players) { const name = p.account === null ? null : this.accounts.nameOf(p.account); if (name !== null && name !== p.bit.name) room.rename(p, name); }
+    for (const k of this.lost.accounts.keys()) if (this.accounts.nameOf(k as number) === null) this.forget(k);
     this.telemetry?.forgetMissing((id) => this.accounts.nameOf(id) !== null);
   }
 
@@ -217,7 +259,9 @@ export class Rooms implements RoomHost {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
       // The account may have been deleted since the connection was opened.
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
-      let back = account !== null ? this.find((p) => p.account === account) : typeof m.resume === 'string' ? this.find((p) => p.account === null && (p.resume === m.resume || p.before === m.resume)) : null;
+      let back = this.absent(account, m.resume);
+      // A page with a token from another life has been left behind: what there is now belongs to another page, which is there with it.
+      if (back && m.resume && back.player.ws && m.resume !== back.player.resume && m.resume !== back.player.before) { refuse('elsewhere'); return; }
       // Whoever has nothing left to play in another match can go straight to their friends. Whoever has, goes back to it: the page says that it is not the one they asked for.
       const team = m.friends === undefined ? null : this.friends.find(m.friends);
       if (back && team && back.player.bit.gone && back.player.friends !== team.code && typeof m.resume !== 'string') {
@@ -225,22 +269,23 @@ export class Rooms implements RoomHost {
         if (player.ws) { room.send(player, { t: 'error', code: 'elsewhere' }); player.ws.close(4001); } room.receive(player, { t: 'leave' });
       }
       // What a guest carried may be waiting under the token to return. If it asks for it, it has not seen the end of that life.
-      const kept = account === null ? this.accounts.claims.find(m.resume) : null;
-      const haul: ServerMessage | null = kept && { t: 'end', how: 'uploaded', saved: false, balance: null, claim: m.resume!, summary: summaryOf(kept.life, kept.tokens), ...this.nextFor(kept.life, 'uploaded', kept.tokens), ...(kept.weapon ? { weapon: { ...kept.weapon, sold: 0 } } : {}), ...(kept.ability ? { ability: { id: kept.ability, sold: 0 } } : {}), ...report(kept.armor, 0, kept.supplies) };
+      const haul = account === null ? this.haul(m.resume) : null;
       if (back) {
         // Until a new life starts, what it has chosen is still to be used.
         chosen = m; waits = true; seat = back; back.player.session = session?.id ?? null; const returns = typeof m.resume === 'string'; back.room.attach(back.player, ws, account === null ? m.resume! : null);
         const { bit } = back.player; if (!bit.gone) { waits = false; return; }
         // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
         // last case start a new one here: a page that returns has not seen the end, because after seeing it there is nothing to return to.
-        const end = back.player.unseen || returns ? back.player.end : null;
-        if (end) { back.room.send(back.player, end); back.player.unseen = false; } else restart(back, m, m);
+        const end = back.player.unseen || returns ? this.stillGood(back.room.ending(back.player)) : null;
+        if (end) back.room.send(back.player, end); else restart(back, m, m);
         return;
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
+      // It comes back too late: before anything else it has to know what happened.
+      const who = account ?? m.resume, late = typeof m.resume === 'string' ? this.lostOf(who!).get(who!) : undefined; if (late) { ws.send(JSON.stringify(this.stillGood(late.end))); ws.close(1000); return; }
       if (m.friends !== undefined && !team) { refuse('no_team'); return; }
-      const room = !this.joins.ok(address) ? 'full' : team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
+      const room = !this.joins.ok(address) || !this.hasRoom(address) ? 'full' : team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
       const crew = team ? this.friends.enter(team, room) : 0;
       chosen = m;

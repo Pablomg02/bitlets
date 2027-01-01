@@ -1,16 +1,17 @@
-import { ABILITIES, ARMOR, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type WeaponId, type WeaponSkin, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import { ARMOR_BLUE, HEALTH } from '../render/palette.ts';
 import type { Skill } from '../touch/thumbs.ts';
+import { needsVest, prospect, unwilling } from './pacts.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, bolt, heart, menuIcon, peaceIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -31,6 +32,9 @@ const TAG = 80;
 
 /** To go on after a colon. */
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** What the `use` key would do and, underneath, what one should know before pressing it. */
+export interface Hint { text: string; more?: string; use: UseHint }
 
 /** Everything on screen during a match except the labels that follow characters. */
 export class Hud {
@@ -99,14 +103,14 @@ export class Hud {
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
-    this.say(fill(x.notice[code], words), code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') ? 6 : 2.8);
+    this.say(fill(code === 'pact_ready' && this.act.fingers() ? x.pact.readyTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') ? 6 : 2.8);
   }
 
   /** Repaints an element only when what it shows has changed. */
   private when(e: HTMLElement, key: string, paint: () => void) { if (this.keys.get(e) !== key) { this.keys.set(e, key); paint(); } }
 
   /** What the `use` key would do. */
-  hint(match: Match): { text: string; use: UseHint } | null {
+  hint(match: Match): Hint | null {
     const use = match.me?.use; if (!use || this.shop !== null) return null; const x = t();
     switch (use.k) {
       // Only once it has stopped: while riding it would cover the road. A finger has no key to press, and its button is always in the same place.
@@ -114,11 +118,16 @@ export class Hud {
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'machine': return { text: x.machine, use };
       case 'open': return { text: x.openBox, use };
-      case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), use };
+      case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), more: unwilling(match, use.bit), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
-      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
+      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], more: this.swapping(match.me!), use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
     }
   }
+
+  /** What happens with the weapon that it carries when it gets another one. */
+  private swapping(me: Self, buying = false): string { const o = this.act.outgoing(me), x = t(), what = o && fill(o.kept ? x.keeps : x.drops, { weapon: weaponName(o.weapon, o.skin) }); return !what ? '' : buying ? fill(x.ifBought, { what: lower(what) }) : what; }
+  /** The key does nothing here: says why, if it looks as if it was for a pact. */
+  tried(match: Match) { const why = needsVest(match); if (why) this.say(why, 4); }
 
   get busy() { return this.shop !== null || this.bigMap.open; }
   toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(); }
@@ -145,7 +154,7 @@ export class Hud {
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
     this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me); this.explain(me, dt); this.peace(match, bit, dt); this.next(me);
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt); this.peace(match, bit, dt); this.next(me);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     drawMap(this.map, match, view.map); this.bigMap.draw(match, view.map);
   }
@@ -259,7 +268,7 @@ export class Hud {
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
     // Next to the thumb and not in the corner.
     if (this.useButton.parentElement !== home) home.prepend(this.useButton);
-    this.useButton.hidden = !hint; if (hint) this.when(this.useButton, `${hint.text} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text)));
+    this.useButton.hidden = !hint; if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, hint.more ? h('small', null, hint.more) : null)));
     // Standing still leaves the mouse free, so a box can be opened with it too.
     this.useButton.classList.toggle('touch', hint?.use.k !== 'open');
   }
@@ -279,16 +288,19 @@ export class Hud {
     return list;
   }
 
-  private shelves(me: Self) {
+  private shelves(me: Self, match: Match) {
     this.side.hidden = this.shop !== null; if (this.shop === null) return;
-    const portable = this.shop === 'portable', bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t();
-    this.when(this.store, [portable, this.shelf, me.tokens, me.team + me.bombs, bullets, x.play].join(), () => {
+    const portable = this.shop === 'portable', bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t(), swapping = this.stock.some((id) => id in WEAPONS) ? this.swapping(me, true) : '';
+    // What those around would say to a pact, before paying for it.
+    const around = this.stock.includes('bomb') ? prospect(match, costOf('bomb', 'machine', me.team + me.bombs)!) : '';
+    this.when(this.store, [portable, this.shelf, me.tokens, me.team + me.bombs, bullets, swapping, around, x.play].join(), () => {
       this.store.hidden = false;
       faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : x.machine),
         portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : tabs(x.machine, SHELF_IDS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }),
+        ...(swapping ? [h('p', { class: 'heed' }, swapping)] : []),
         ...this.stock.map((id, i) => {
           const cost = costOf(id, portable ? 'portable' : 'machine', me.team + me.bombs, bullets);
-          return h('button', { class: 'item', type: 'button', disabled: cost === null || me.tokens < cost, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, cost === null ? x.notice.bullets_none : itemInfo(id, bullets))), ...(cost === null ? [] : [tokens(cost)]));
+          return h('button', { class: 'item', type: 'button', disabled: cost === null || me.tokens < cost, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, cost === null ? x.notice.bullets_none : itemInfo(id, bullets)), id === 'bomb' ? h('small', { class: 'heed' }, around) : null), ...(cost === null ? [] : [tokens(cost)]));
         }));
     });
   }

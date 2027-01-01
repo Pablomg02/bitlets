@@ -37,7 +37,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.onBought = (n) => telemetry.flow('looks', n, false);
   accounts.onPlot = (flow, n) => telemetry.flow(flow, n, false);
   accounts.onArmed = (n) => telemetry.flow('armory', n, false);
-  accounts.onDeleted = (id) => telemetry.forgetWho(id);
+  accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); };
   accounts.claims.startOver();
   const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now));
   const retention = new Retention(db, accounts, {

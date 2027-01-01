@@ -168,6 +168,8 @@ export const MAX_PATCHES = 3;
 
 /** What an ally wears while a pact lasts. It is not armour: it does not wear out, and nobody can take it. */
 export const BOMB_VEST = { price: 100, damageTaken: 0.75 } as const;
+/** How close somebody has to be to offer them a pact. Bots turn down whoever has that many tokens less than them, or a weapon more than so many tiers worse. */
+export const PACT = { reach: 190, richer: 60, tiers: 1 } as const;
 
 /** Pieces from worst to best. `points` are spent before health, `slower` is the share of its speed that it takes from whoever wears it and `price` what it is worth. */
 export interface Armor { points: number; slower: number; rarity: Rarity; price: number }

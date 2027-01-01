@@ -13,12 +13,16 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 23;
+export const PROTOCOL = 24;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
 export const VIEW_RADIUS = 1500;
-export const RESUME_SECONDS = 20;
+/**
+ * How long a bit whose player has lost the connection waits for them, still and defenceless. It is the only place that says it. Most tunnels and lifts are over in a minute. It is no way
+ * out of a fight: among 40 bots, 83% of those left alone are still standing after 20 seconds and 78% after 60. With more, those who never come back would take up places for too long.
+ */
+export const RESUME_SECONDS = 60;
 /** The client closes with this a connection that has gone silent: it is coming back through another one. */
 export const COMING_BACK = 4003;
 /** From the warning on the ground to the blow. */
@@ -65,6 +69,8 @@ export type ClientMessage =
   | { t: 'peace' }
   /** Another life after being deleted or uploading. What is stored is as in `join`: a number asks for it and `null` for nothing. Without either, only what is protected goes again. */
   | { t: 'again'; entry: number; supplies?: Supplies; stored?: number | null; storedAbility?: number | null; storedArmor?: number | null }
+  /** The end of its life has arrived. Without this the server takes it for lost on the way, and tells it again to whoever comes back. */
+  | { t: 'seen' }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
   | { t: 'leave' }
   | { t: 'ping'; n: number };
@@ -161,8 +167,11 @@ export type UseHint =
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
   | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
-  | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_no' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
+  | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_rich' | 'pact_armed' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
+
+/** What was lost with a bit, besides its tokens: only what could be lost. */
+export interface Lost { weapon?: { id: WeaponId; skin: WeaponSkin }; ability?: AbilityId; armor?: Worn; supplies?: Supplies }
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -176,7 +185,7 @@ export type ServerMessage =
    * `resume` lets the same player come back within RESUME_SECONDS if the connection drops. When the match of a guest ended meanwhile with something to keep, the answer to
    * it is an `end` and not a `welcome`.
    */
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies; /** All that this life has come in with from the inventory, to put it together again. At the same times as `took`. */ wears?: Outfit }
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** It is the same life as before. */ back?: 1; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies; /** All that this life has come in with from the inventory, to put it together again. At the same times as `took`. */ wears?: Outfit }
   /** Another life has started. The token to return with from now on, because each one has its own, and the rest as in `welcome`. */
   | { t: 'resume'; resume: string; took?: Supplies; wears?: Outfit }
   | {
@@ -217,6 +226,10 @@ export type ServerMessage =
       errand?: { id: ErrandId; value: number };
       /** Permanent challenges completed with this match. */
       unlocked?: Unlock[];
+      /** It ended while nobody was connected, and what was lost with it. */
+      away?: 1; left?: Lost;
+      /** What a guest had uploaded is not waiting any more: CLAIM_MINUTES have gone by. */
+      expired?: 1;
       /** The player did not end it: the server had to stop. What the bit carried is treated as uploaded. */
       cut?: 1;
       /** For guests who upload, and the same as the `resume` of that life: signing up with it within CLAIM_MINUTES keeps the haul. If the server restarts, they count from then. */
@@ -226,5 +239,7 @@ export type ServerMessage =
       | 'no_team' | 'team_full' | 'match_full' }
   | { t: 'pong'; n: number };
 export type Snapshot = Extract<ServerMessage, { t: 's' }>;
+/** For a page that has just been opened: whether their bit is alone on the island, with the seconds that it waits for them or null if nobody counts them yet, or how it ended without them. */
+export interface Away { bit: { seconds: number | null } | null; end: Extract<ServerMessage, { t: 'end' }> | null; /** The code of the match, if it is a private one. */ room: string | null; /** Somebody is with the bit, in another page. */ busy?: 1 }
 
 export type { VehicleId };

@@ -147,6 +147,8 @@ export class Match {
   }
   /** Whose team it is in: that of its boss, or its own. Our friends are in ours, and so are their allies. Nobody says who the friends of others are. */
   private side(row: BitRow): number { const boss = row[10] >= 0 ? row[10] : row[0]; return this.mates.has(boss) ? this.id : boss; }
+  /** Whether somebody could still join a team: neither an ally nor the boss of anybody in sight. */
+  isFree(id: number): boolean { const row = this.bits.latest(id); return !!row && id !== this.id && row[10] < 0 && !this.mates.has(id) && !this.scene.bits.some((b) => this.bits.latest(b.id)?.[10] === id); }
   /** Where a ray ends, and who it is on. */
   private reach(b: { id: number; x: number; y: number; a: number }, range: number, bug = false): { length: number; on: number | null } {
     let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);

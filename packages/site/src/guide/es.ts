@@ -56,7 +56,7 @@ ${p.keys()}
 <h3>En el móvil o la tableta</h3>
 <p>El pulgar izquierdo anda y el derecho apunta, los pongas donde los pongas. Empuja más el derecho para disparar, o da un toque para disparar una vez. Un botón amarillo dice lo que haría la F. Toca una habilidad o un consumible para usarlo, o arrastra desde los que van a algún sitio para apuntar; vuelve al botón si te arrepientes.</p>
 <h3>La tecla F hace lo que toca</h3>
-<p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, usar lo que tengas más cerca entre una caja, un vehículo y alguien a quien proponerle un pacto, y abrir una máquina.</p>
+<p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, aquello a lo que te has acercado (un cofre, una máquina o alguien a quien proponerle un pacto), un vehículo y, por último, lo que solo está cerca. Si te acaban de hacer daño, el vehículo va antes que el cofre, la máquina y el pacto, para que puedas escapar.</p>
 <h2>Antes de entrar</h2>
 ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades y tokens que metes en la partida.')}
 <p>En el menú eliges con qué sales a la isla:</p>
@@ -83,7 +83,7 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <h2>Cada servidor es un mundo</h2>
 <p>Tu cuenta y tus tokens son del servidor en el que juegas. Si mañana entras en el de otra persona, allí empiezas de cero.</p>
 <h2>Si se corta la conexión</h2>
-<p>Tu bit se queda en la isla ${p.RESUME_SECONDS} segundos, quieto y sin defenderse. Si vuelves antes, sigues donde estabas. Si no, lo pierdes todo, así que desconectarse no sirve para escapar de una pelea.</p>
+<p>Tu bit se queda en la isla ${p.RESUME_SECONDS} segundos, quieto y sin defenderse. El juego te dice cuántos quedan y vuelve solo en cuanto hay conexión. Si cierras o recargas la página, te ofrece volver al abrirla otra vez. Si vuelves a tiempo, sigues donde estabas. Si no, lo pierdes todo, y el juego te cuenta qué, así que desconectarse no sirve para escapar de una pelea.</p>
 <p>Si quien para es el servidor, los tokens que llevabas van directos a tu cuenta, y lo demás, a tu inventario. Si juegas como invitado, no cierres la página: tienes ${p.CLAIM_MINUTES} minutos desde que vuelva para crear una y quedártelos.</p>
 <p>Lo siguiente que querrás saber es ${to('tokens', 'qué hacer con los tokens guardados')}.</p>`,
     },
@@ -214,13 +214,13 @@ ${p.cards([
 ], 'two')}
 <h3>Sin pagar</h3>
 <p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los grandes')}, menos El Monolito, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. Los que te queden al subir a la nube se guardan en ${to('collection', 'tu inventario')}, menos el ${p.t.patch.patch.toLowerCase()} del primer bug.</p>
-<h2>Cajas</h2>
-${p.figure('boxes', 'Dos cajas moradas con correas doradas junto a una casa: una está cerrada, y al lado de la abierta hay un parche y unas balas')}
-<p>Hay ${p.n(p.BOX_COUNT)} en la isla, junto a las casas, en las ruinas y en las granjas. Acércate a una, pulsa <kbd>F</kbd> y quédate quieto ${p.BOXES.seconds} segundos. Si andas, disparas o te dan, hay que empezar de nuevo.</p>
+<h2>Cofres</h2>
+${p.figure('boxes', 'Dos cofres morados con correas doradas junto a una casa: uno está cerrado, y al lado del abierto hay un parche y unas balas')}
+<p>Hay ${p.n(p.BOX_COUNT)} en la isla, junto a las casas, en las ruinas y en las granjas. Son morados o dorados: las cajas de madera solo estorban. Acércate a uno, pulsa <kbd>F</kbd> y quédate quieto ${p.BOXES.seconds} segundos. Si andas, disparas o te dan, hay que empezar de nuevo.</p>
 <p>Dentro hay consumibles, balas, a veces una armadura y, menos veces, un arma de las que venden las máquinas. Tokens, nunca. Todo cae al suelo y lo puede coger cualquiera.</p>
 ${p.table(['Dónde', 'Con armadura', 'Con un arma'], [['Costa', p.percent(p.BOX_KINDS.coast.armor), p.percent(p.BOX_KINDS.coast.weapon)], ['Interior', p.percent(p.BOX_KINDS.inland.armor), p.percent(p.BOX_KINDS.inland.weapon)], ['Centro', p.percent(p.BOX_KINDS.middle.armor), p.percent(p.BOX_KINDS.middle.weapon)]])}
-<p>Las del ${to('island', 'centro de la isla')} son doradas, pueden traer una ${p.t.armor.medium.toLowerCase()} y suelen tener las armas más caras.</p>
-<p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierta, la caja desaparece y sale otra en otro sitio, igual de lejos del mar.</p>
+<p>Los del ${to('island', 'centro de la isla')} son dorados, pueden traer una ${p.t.armor.medium.toLowerCase()} y suelen tener las armas más caras.</p>
+<p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierto, el cofre desaparece y sale otro en otro sitio, igual de lejos del mar.</p>
 <h2>La tienda portátil</h2>
 <p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta más o menos la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
 <p>Lo que pides tarda ${p.SHOP.seconds} segundos en llegar y lo pagas entonces. Puedes seguir andando, pero <strong>si te hacen daño o empiezas a subir a la nube, se cancela</strong>. Sirve para prepararte, no para salvarte en mitad de una pelea.</p>
@@ -297,7 +297,7 @@ ${p.magazines()}
 <p>El arma básica con la que empiezas va siempre contigo. Además puedes llevar otra: comprada, cogida del suelo o guardada de otra partida. Cambias de una a otra con <kbd>X</kbd>. Si coges una nueva, sueltas la que habías encontrado antes.</p>
 <p>Lo que llevas a la espalda también pesa, aunque la mitad que en la mano. Con el cuchillo y un fusil a la espalda corres menos que solo con el cuchillo.</p>
 <p><strong>La primera llega sola.</strong> Mientras solo tengas un arma básica, cada ${p.n(p.FIRST_WEAPON.bugs)} bugs que borras cae una ${p.t.weapon.smg.toLowerCase()} o una ${p.t.weapon.shotgun.toLowerCase()}. Es prestada, así que no va a tu inventario.</p>
-<p>Las armas del suelo duran menos de medio minuto. También las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers y todos los grandes. De vez en cuando hay una en ${to('machines', 'una caja')}.</p>
+<p>Las armas del suelo duran menos de medio minuto. También las consigues en ${to('machines', 'las máquinas')}, quitándoselas a otro bit o borrando a ${to('bugs', 'los bugs que llevan una')}: troyanos, sniffers y todos los grandes. De vez en cuando hay una en ${to('machines', 'un cofre')}.</p>
 <h2>Skins</h2>
 <p>Una misma arma puede tener colores distintos. Es solo el aspecto: una skin nunca cambia el daño, ni la velocidad, ni nada. Están todas en la ${to('collection', 'colección')}.</p>
 <h2>Armas de los desafíos</h2>
@@ -347,7 +347,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
-${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en las cajas.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers, El Ransomware, El Desbordamiento y los caparazones azules. También hay en las cajas doradas.`, heavy: `No se vende. La sueltan El Cortafuegos, El Ganso y El Monolito. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en los cofres.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers, El Ransomware, El Desbordamiento y los caparazones azules. También hay en los cofres dorados.`, heavy: `No se vende. La sueltan El Cortafuegos, El Ganso y El Monolito. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.cost('charge')}. Aunque se quede a cero la sigues llevando puesta.</p>
 <p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Si subes a la nube con ella puesta, se guarda en ${to('collection', 'tu inventario')} con los puntos que le queden.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>
@@ -371,7 +371,7 @@ ${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los capa
 <ol class="plain">
 <li>Compra un <strong>${p.t.bombVest.toLowerCase()}</strong> en una ${to('machines', 'máquina')}.</li>
 <li>Acércate a otro bit y pulsa <kbd>F</kbd>.</li>
-<li>Si es una persona, tiene ${p.facts.offerSeconds} segundos para aceptar. Si es un bot, dice que sí salvo que vaya bastante mejor que tú.</li>
+<li>Si es una persona, tiene ${p.facts.offerSeconds} segundos para aceptar. Si es un bot, dice que sí salvo que lleve muchos más tokens que tú o un arma mucho mejor. La máquina te dice quién hay cerca y qué contestaría antes de que pagues.</li>
 </ol>
 <p>Quien propone el pacto es el jefe. Quien acepta se pone el chaleco.</p>
 <h2>Qué ganáis</h2>
@@ -402,9 +402,9 @@ ${p.map('Mapa de la isla visto desde arriba, con sus zonas y sus máquinas')}
 <h2>Cuanto más adentro, más peligro</h2>
 <p>Empiezas junto al mar, donde hay poco que temer. Hasta dónde te metes lo decides tú, y el suelo te dice dónde estás: verde en la costa, naranja y con pueblos en el interior, y morado en el centro. Las líneas de puntos del mapa marcan dónde acaba cada parte.</p>
 ${p.table(['Dónde', 'Quién vive ahí', 'Qué hay'], [
-  ['Costa', 'Fugas y gusanos. Siempre hay alguno cerca.', 'Cajas sencillas, y patinetes donde acaban las carreteras.'],
-  ['Interior', 'Manadas de daemons, troyanos, caparazones, mineros y El Ganso.', 'Las máquinas y mejores cajas.'],
-  ['Centro', 'Más daemons, sniffers, El Cortafuegos, El Ransomware y El Desbordamiento.', 'Las mejores cajas y donde más tokens hay. También un par de máquinas.'],
+  ['Costa', 'Fugas y gusanos. Siempre hay alguno cerca.', 'Cofres sencillos, y patinetes donde acaban las carreteras.'],
+  ['Interior', 'Manadas de daemons, troyanos, caparazones, mineros y El Ganso.', 'Las máquinas y mejores cofres.'],
+  ['Centro', 'Más daemons, sniffers, El Cortafuegos, El Ransomware y El Desbordamiento.', 'Los mejores cofres y donde más tokens hay. También un par de máquinas.'],
 ])}
 <p>Los bugs no salen de su parte de la isla, aunque algunos te seguirán un rato. El Ganso puede perseguirte hasta la playa. Y de vez en cuando cae ${to('bugs', 'El Monolito')}, siempre lejos de la costa, y hacéis falta varios.</p>
 <h2>Las zonas</h2>
@@ -516,7 +516,7 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <p>En <strong>${p.t.plot.paint}</strong> eliges el tejado y las paredes, y los ves en tu casa antes de pagar. Tres de cada son gratis. Los demás cuestan hasta ${p.plot.paint}, una sola vez, y luego los cambias cuando quieras.</p>
 <h2>Un jardín a tu gusto</h2>
 <p>Los árboles, los bancos, una valla, las tiras de luces o un huerto no ayudan en nada, pero hacen que el sitio sea tuyo. En <strong>${p.t.plot.week.week}</strong> hay otras ${p.plot.shelf} cosas que cambian cada lunes. Todas vuelven alguna otra semana al mismo precio, y lo que has comprado es tuyo para siempre.</p>
-<p>La casa también te pide cosas de la isla, como abrir cajas, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
+<p>La casa también te pide cosas de la isla, como abrir cofres, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
 <h2>Construir</h2>
 <ul>
 <li>Pulsa <strong>${p.t.plot.build}</strong>, elige algo y luego su sitio. El suelo te dice dónde cabe: un borde blanco si cabe y rayas si no. Dentro de casa, los huecos se iluminan.</li>
