@@ -666,6 +666,26 @@ Machines sell the ordinary weapons. The sniper rifle is never sold, and the free
 - They lose whoever hides at once, and somebody new has 0.7 s before the first shot even if the weapon is already out.
 - Bots never start with a weapon that is not sold. They have to get it like everybody else.
 
+### Traits
+
+Two weapons of a kind used to differ only in their skin, so whoever had a good one had nothing else to look for. One that is won with a risk may have a trait:
+
+| Trait | Gives | Takes away | Never on |
+|---|---|---|---|
+| Long barrel | Reaches 18% further | Weighs more: 6 points of speed | Sniper rifle: nobody would see who shoots |
+| Double magazine | Twice the bullets | Twice as long to reload | Double barrel: its two shells are what it is |
+| Featherweight | 14 points of speed | 10% of the damage | Raygun: it would need three hits instead of two |
+| Quick trigger | Shoots 18% faster | A quarter of the magazine | Double barrel |
+| Big calibre | 25% more damage | Shoots 20% slower | Sniper rifle, which would nearly delete with one shot, and double barrel, which would delete through medium armour |
+
+- **Different, never simply better.** A trait changes neither what a weapon is worth nor its rarity.
+- **They come from where there is a risk:** every weapon of The Ransomware, The Overflow, The Firewall, The Goose, The Monolith and the black market has one, and so do 60% of those of Sniffers, half of those in the golden chests and 30% of those of Trojans. What machines and the armoury sell, what bugs lend and what challenges give never has any.
+- **It is seen before taking it or paying for it:** in the name of the weapon, with what it does, and on the ground with a blue ring.
+- **It stays with the weapon,** in the inventory and when somebody else takes it.
+- **No shot deletes somebody in full health,** whatever the trait, and nothing reaches further than the sniper rifle.
+
+TRAIT_FIGURES
+
 ### Armour
 
 Points that are spent before health. Everybody can see what somebody wears and how much is left.

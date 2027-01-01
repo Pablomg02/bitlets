@@ -11,6 +11,7 @@ export * from './league.ts';
 export * from './steps.ts';
 export * from './math.ts';
 export * from './gun.ts';
+export * from './traits.ts';
 export * from './supplies.ts';
 export * from './armory.ts';
 export * from './movement.ts';

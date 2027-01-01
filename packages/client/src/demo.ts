@@ -1,7 +1,7 @@
-import { FROST_SECONDS, Lens, SNAPSHOT_RATE, Sim, TICK_RATE, WEAPONS, type AbilityId, type Bit, type Look, type PatchId, type Weapon, type WeaponId } from '@bitlets/shared';
+import { FROST_SECONDS, Lens, SNAPSHOT_RATE, Sim, TICK_RATE, WEAPONS, type AbilityId, type Bit, type Look, type PatchId, type TraitId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { Match } from './net/match.ts';
 
-export type Shown = { ability: AbilityId } | { weapon: WeaponId } | { patch: PatchId };
+export type Shown = { ability: AbilityId } | { weapon: WeaponId; trait?: TraitId } | { patch: PatchId };
 /** An open piece of the island, far from anything that could get in the way. The tests check that it stays so. */
 export const PLACE = { x: 1240, y: 3000, wide: 300, deep: 170 } as const;
 const STEP = 1 / TICK_RATE, RIVALS: Look[] = [{ shape: 'cube', color: 1, eyes: 'dots', hat: 'none' }, { shape: 'ball', color: 3, eyes: 'dots', hat: 'headband' }, { shape: 'ghost', color: 5, eyes: 'dots', hat: 'none' }];
@@ -59,8 +59,8 @@ export class Demo {
 
   private restart() {
     const { shown, scene } = this, sim = (this.sim = new Sim({ seed: 4, bugs: false })); sim.vehicles = [];
-    const put = (look: Look, [x, y]: [number, number], id: WeaponId) => { const b = sim.spawn({ name: '', look, weapon: { id, skin: 'stock' }, ...('ability' in shown ? { abilities: [shown.ability, shown.ability] } : {}) }); Object.assign(b, { x: PLACE.x + x, y: PLACE.y + y, shield: 0 }); return b; };
-    this.me = put(this.look, scene.me, 'weapon' in shown ? shown.weapon : 'pistol'); this.rivals = scene.rivals.map((p, i) => put(RIVALS[i]!, p, 'pistol'));
+    const put = (look: Look, [x, y]: [number, number], id: WeaponId, trait?: TraitId) => { const b = sim.spawn({ name: '', look, weapon: { id, skin: 'stock', ...(trait ? { trait } : {}) }, ...('ability' in shown ? { abilities: [shown.ability, shown.ability] } : {}) }); Object.assign(b, { x: PLACE.x + x, y: PLACE.y + y, shield: 0 }); return b; };
+    this.me = put(this.look, scene.me, 'weapon' in shown ? shown.weapon : 'pistol', 'weapon' in shown ? shown.trait : undefined); this.rivals = scene.rivals.map((p, i) => put(RIVALS[i]!, p, 'pistol'));
     if ('patch' in shown) this.me.patches = [shown.patch]; scene.set?.(this.me);
     if (scene.hurt) { this.me.hp = 100 * (1 - scene.hurt); this.me.calm = 0; } sim.fx = []; this.known.clear(); this.ticks = 0; this.time = 0; this.done = false; this.match = new Match(this.me.id, false);
     // What is drawn is always a little in the past, so let the beginning reach it.

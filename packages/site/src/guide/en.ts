@@ -285,6 +285,10 @@ ${p.quickest()}
 <h2>The line of the sniper rifle</h2>
 <p>Whoever holds one shows everybody a thin red line where they aim. When it points at you it gets thicker, and the picture opens up so that you can see who it is. After taking the rifle out or reloading, the line is there for a moment before it can shoot, and also when it comes out of the ${p.t.ability.cloak}. Get out of the line or put something in between: it cannot go through walls.</p>
 <p>No machine sells it. ${to('bugs', 'Sniffers')} carry one, The Monolith may leave one, and some monthly challenges give it. The usual way is to take it from whoever has it.</p>
+<h2 id="traits">Weapons with a trait</h2>
+<p>A weapon won with a risk may be a bit different from the rest of its kind. You see it in its name before you take it, and a blue ring marks it on the ground. It never makes a weapon simply better: each trait gives something and takes something away.</p>
+${p.traits()}
+<p>The bugs that carry weapons, the golden chests, The Monolith and ${to('machines', 'the black market')} have them. Machines and the armoury do not. The trait stays with the weapon: if you upload it, you keep it, and if you are deleted, somebody else gets it.</p>
 <h2>The freezer and the laser</h2>
 <p>They are only sold in ${to('machines', 'the black market')}. ${to('bugs', 'The Ransomware')} carries a ${p.t.weapon.freezer.toLowerCase()} and ${to('bugs', 'The Overflow')}, a ${p.t.weapon.laser.toLowerCase()}. The Monolith and some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
 <ul class="plain">

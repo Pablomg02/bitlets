@@ -20,6 +20,7 @@ browser ──HTTP──> /            static client
 - Magazines, reloading and changing weapon work the same way (`packages/shared/src/gun.ts`): the browser counts its own bullets and shows its
   shots at once, and the server decides how many there really are. A burst that is still coming out is part of that state, so it travels too.
 - Armour is in `packages/shared/src/sim/armor.ts`. The server decides everything about it; the browser only needs to know the piece it wears, because the heavy one slows down.
+- What a weapon does is always asked with `gunStats` (`content.ts`), which knows about its trait. `WEAPONS` is only for what does not depend on one.
 - The island is in `packages/shared/src/world.ts`, made of tiles that go in rings: `ringAt` says how far in a place is. What lives in each ring and what its boxes hold is in `content.ts`, and
   where everything starts and comes back in `sim/places.ts`.
 - A bug that is only strolling moves at every third tick, as often as positions are sent, and half as often if nobody has it on the screen (`rests` in `sim/bugs.ts`). What it owes is added up, so it goes as far.

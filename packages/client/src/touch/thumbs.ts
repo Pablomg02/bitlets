@@ -1,4 +1,4 @@
-import { ABILITIES, DASH, MUZZLE, PATCHES, PRESS, WEAPONS, angleTo, clamp, getWorld, type AbilityId, type PatchId, type Weapon } from '@bitlets/shared';
+import { ABILITIES, DASH, MUZZLE, PATCHES, PRESS, angleTo, clamp, getWorld, gunStats, type AbilityId, type PatchId } from '@bitlets/shared';
 import type { Controls, Match } from '../net/match.ts';
 import type { GameView } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
@@ -105,7 +105,7 @@ export class Thumbs {
     const me = match.scene.bits.find((b) => b.me); if (!me) return { mx: 0, my: 0, a: this.a, fire: false, press: 0 };
     // On the screen the ground is seen at an angle. What counts is where the thumb points in the picture.
     const [sx, sy] = view.project(me.x, me.y, 20), way = (dx: number, dy: number) => { const k = AHEAD / Math.hypot(dx, dy), [x, y] = view.ground(sx + dx * k, sy + dy * k); return Math.atan2(y - me.y, x - me.x); };
-    const { walk, aim } = this, { range, sight, speed } = WEAPONS[match.prediction?.gun.weapon.id ?? me.weapon] as Weapon, to = walk.on ? way(walk.dx, walk.dy) : null, shown = (p: Place) => { const [x, y] = view.project(p.x, p.y, 20); return x > 0 && y > 0 && x < this.surface.clientWidth && y < this.surface.clientHeight; };
+    const { walk, aim } = this, { range, sight, speed } = gunStats(match.prediction?.gun.weapon ?? me.weapon), to = walk.on ? way(walk.dx, walk.dy) : null, shown = (p: Place) => { const [x, y] = view.project(p.x, p.y, 20); return x > 0 && y > 0 && x < this.surface.clientWidth && y < this.surface.clientHeight; };
     const help = (a: number, reach: number, speed?: number) => helped(a, me, rivals(match.scene, me, reach, shown, speed));
     walk.held += dt; aim.held += dt; this.since += dt; this.trigger -= dt;
     if (aim.on) { this.a = way(aim.dx, aim.dy); this.since = 0; } else if (to !== null && this.since > LOOK_AHEAD && this.trigger <= 0) this.a += angleTo(this.a, to) * Math.min(1, dt * 12);

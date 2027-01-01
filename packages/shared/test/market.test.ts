@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, ARMOR, BONUS, Lens, MARKET, Sim, SnapshotReader, SnapshotWriter, WARES, WEAPONS, abilityOut, bonusOf, costOf, getWorld, isFree, isSold, priceOf, ringAt, zoneAt, type Bit, type NoticeCode, type Ware } from '../src/index.ts';
+import { ABILITIES, ARMOR, BONUS, Lens, MARKET, Sim, SnapshotReader, SnapshotWriter, WARES, WEAPONS, abilityOut, bonusOf, costOf, getWorld, isFree, isSold, priceOf, ringAt, zoneAt, type Bit, type NoticeCode, type Ware, TRAIT_IDS } from '../src/index.ts';
 import { onRoad } from '../src/world.ts';
 import { deal, stepMarket } from '../src/sim/market.ts';
 
@@ -62,7 +62,7 @@ test('a scooter left next to it does not get in the way of whoever walks up to i
 
 test('everybody sees where it is and what is left', () => {
   const { sim, m, me } = meet(); m.stock = ['laser', 'heavy']; const far = sim.spawn({ name: 'far' }); far.x = 900; const read = () => new SnapshotReader().read(new SnapshotWriter().write(new Lens(sim).snapshot(far, far, 1, 1, new Set(), true)));
-  assert.deepEqual(read().market, [m.at, 1, Math.ceil(m.left), (1 << WARES.indexOf('laser')) | (1 << WARES.indexOf('heavy'))]); sim.deal(me, 'laser'); assert.equal(read().market![3], 1 << WARES.indexOf('heavy'));
+  assert.deepEqual(read().market, [m.at, 1, Math.ceil(m.left), (1 << WARES.indexOf('laser')) | (1 << WARES.indexOf('heavy')), m.trait ? TRAIT_IDS.indexOf(m.trait) + 1 : 0]); sim.deal(me, 'laser'); assert.equal(read().market![3], 1 << WARES.indexOf('heavy'));
   assert.deepEqual(new SnapshotReader().read(new SnapshotWriter().write(new Lens(sim).snapshot(me, me, 1, 1, new Set(), true))).me!.use, { k: 'market' });
 });
 

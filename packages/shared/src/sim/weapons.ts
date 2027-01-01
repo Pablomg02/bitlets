@@ -1,4 +1,4 @@
-import { AMMO, AMMO_IDS, SHOVE, WEAPONS, WIDEST_BUG, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
+import { AMMO, AMMO_IDS, SHOVE, WEAPONS, WIDEST_BUG, gunStats, type AmmoId, type Weapon, type WeaponId } from '../content.ts';
 import { MUZZLE, addBullets, ammoOf, backOf, foundOf, isAiming, isArmed, loadedOf, magazineOf, pull, startReload, swap, takeAim } from '../gun.ts';
 import { angleTo, type Rng } from '../math.ts';
 import { onRay } from './abilities.ts';
@@ -17,7 +17,7 @@ export function shoot(sim: Sim, b: Bit) {
   if (isHidden(b) && isAiming(b)) { giveAway(b); takeAim(b); return; }
   const done = pull(b, !b.upload); if (!done) return;
   if (done === 'reload') { heard(sim, b); return; }
-  const w: Weapon = WEAPONS[b.weapon.id];
+  const w = gunStats(b.weapon);
   giveAway(b); b.shield = Math.min(b.shield, 0.05);
   if (done === 'shove') { swing(sim, b, SHOVE.damage, SHOVE.range); return; }
   const rival = b.truce > 0 || b.sign.up > 0 || b.sign.word > 0 ? goesFor(sim, b, w.range) : null; if (rival) { b.truce = 0; breakPeace(sim, b, rival); }
@@ -30,7 +30,7 @@ export function shoot(sim: Sim, b: Bit) {
     sim.emit(b.x, b.y, { k: 'beam', x, y, x2: b.x + ca * len, y2: b.y + sa * len, o: b.id });
     b.kx -= ca * 90; b.ky -= sa * 90;
   } else if (w.kind === 'ray') burn(sim, b);
-  else fire(sim, b, b.weapon.id);
+  else fire(sim, b, b.weapon);
   if (!isArmed(b, b.weapon)) { const other = backOf(b); sim.events.notice(b, other && isArmed(b, other) ? 'no_bullets_swap' : 'no_bullets'); }
 }
 
@@ -42,8 +42,8 @@ function goesFor(sim: Sim, b: Bit, range: number): Bit | null {
 }
 
 /** The bullets of one shot, whoever makes it, that come out so far from its middle. */
-export function fire(sim: Sim, by: Bit | Bug, id: WeaponId, from = MUZZLE) {
-  const w: Weapon = WEAPONS[id], x = by.x + Math.cos(by.a) * from, y = by.y + Math.sin(by.a) * from;
+export function fire(sim: Sim, by: Bit | Bug, held: Held, from = MUZZLE) {
+  const { id } = held, w = gunStats(held), x = by.x + Math.cos(by.a) * from, y = by.y + Math.sin(by.a) * from;
   for (let i = 0; i < (w.pellets ?? 1); i++) {
     const a = by.a + sim.rng.range(-w.spread!, w.spread!);
     sim.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, damage: w.damage, by, weapon: id });
@@ -82,7 +82,7 @@ export const sellBullets = (b: Bit, kind: AmmoId) => addBullets(b, kind, AMMO[ki
 
 /* ---------- For bots ---------- */
 /** How it can fight right now with what it has in its hands: with no bullets left, only with blows. */
-export const inHands = (b: Bit): Weapon => (isArmed(b, b.weapon) ? WEAPONS[b.weapon.id] : { ...WEAPONS[b.weapon.id], ...SHOVE, kind: 'melee' });
+export const inHands = (b: Bit): Weapon => (isArmed(b, b.weapon) ? gunStats(b.weapon) : { ...gunStats(b.weapon), ...SHOVE, kind: 'melee' });
 /** The best it carries. */
 export const tierOf = (b: Bit) => Math.max(WEAPONS[b.weapon.id].tier, foundOf(b) ? WEAPONS[foundOf(b)!.id].tier : 0);
 /** Whether it would rather have that one than the best it carries: a better one or, among equals, one that costs more. The dearest ones are those that no machine sells. */
@@ -94,5 +94,5 @@ export function handle(sim: Sim, b: Bit, target: { x: number; y: number } | null
   const clumsy = !!other && (WEAPONS[other.id] as Weapon).sight !== undefined && (fleeing || far < (b.weapon === other ? 220 : 340)) && isArmed(b, b.base);
   const best: Held = other && isArmed(b, other) && !clumsy ? other : b.base;
   if (best !== b.weapon && isArmed(b, best)) change(sim, b);
-  if (calm && loadedOf(b.weapon) < magazineOf(b.weapon.id) * 0.6) reload(sim, b);
+  if (calm && loadedOf(b.weapon) < magazineOf(b.weapon) * 0.6) reload(sim, b);
 }

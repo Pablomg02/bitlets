@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -77,7 +77,9 @@ export const suppliesNames = ({ patches, ammo }: Supplies) => [
 ].filter(Boolean);
 
 /** With its skin, when it has a special one. */
-export const weaponName = (id: WeaponId, skin: WeaponSkin) => `${t().weapon[id]}${skin === 'stock' ? '' : `, ${t().skin[skin]}`}`;
+export const weaponName = (id: WeaponId, skin: WeaponSkin, trait?: TraitId) => [t().weapon[id], ...(skin === 'stock' ? [] : [t().skin[skin]]), ...(trait ? [t().trait[trait]] : [])].join(', ');
+/** What a trait gives and takes away, with its numbers. */
+export const traitDoes = (id: TraitId) => fill(t().traitDoes[id], traitWords(id));
 
 /* ---------- Challenges ---------- */
 export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });

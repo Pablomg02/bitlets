@@ -1,5 +1,5 @@
-import { ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId } from '@bitlets/shared';
-import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } from '../i18n/index.ts';
+import { ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId, gunStats, type TraitId } from '@bitlets/shared';
+import { fill, itemInfo, itemName, number, patchDoes, seconds, t, traitDoes, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
@@ -11,7 +11,7 @@ import { abilityIcon, armorIcon, bolt, heart, menuIcon, peaceIcon, shopIcon, upl
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId | Ware): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId | Ware): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -100,7 +100,7 @@ export class Hud {
   say(text: string, seconds = 2.8, about: 'patch' | 'upload' | 'peace' | null = null) { if (this.done) return; this.toast.textContent = text; this.toastFor = seconds; this.about = about; }
   notice({ code, p = {} }: Extract<ServerMessage, { t: 'notice' }>) {
     const words: Record<string, string | number> = { ...p }, x = t(); if (code === 'bought') this.boughtFor = 0.5;
-    if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '');
+    if (typeof p.weapon === 'string') words.weapon = x.weapon[p.weapon as keyof typeof x.weapon] + (p.skin && p.skin !== 'stock' ? `, ${x.skin[p.skin as keyof typeof x.skin]}` : '') + (p.trait ? `, ${x.trait[p.trait as keyof typeof x.trait]}` : '');
     if (typeof p.ability === 'string') words.ability = x.ability[p.ability as keyof typeof x.ability];
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
@@ -123,12 +123,12 @@ export class Hud {
       case 'open': return { text: x.openBox, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), more: unwilling(match, use.bit), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
-      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: x.weapon[l.weapon], more: this.swapping(match.me!), use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
+      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: weaponName(l.weapon, 'stock', l.trait), more: [l.trait ? traitDoes(l.trait) : '', this.swapping(match.me!)].filter(Boolean).join('. '), use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
     }
   }
 
   /** What happens with the weapon that it carries when it gets another one. */
-  private swapping(me: Self, buying = false): string { const o = this.act.outgoing(me), x = t(), what = o && fill(o.kept ? x.keeps : x.drops, { weapon: weaponName(o.weapon, o.skin) }); return !what ? '' : buying ? fill(x.ifBought, { what: lower(what) }) : what; }
+  private swapping(me: Self, buying = false): string { const o = this.act.outgoing(me), x = t(), what = o && fill(o.kept ? x.keeps : x.drops, { weapon: weaponName(o.weapon, o.skin, o.trait) }); return !what ? '' : buying ? fill(x.ifBought, { what: lower(what) }) : what; }
   /** The key does nothing here: says why, if it looks as if it was for a pact. */
   tried(match: Match) { const why = needsVest(match); if (why) this.say(why, 4); }
 
@@ -244,11 +244,11 @@ export class Hud {
     this.wearing.hidden = !me.armor; if (me.armor) { this.wearing.title = fill(x.wearing, { points: me.armor.points }); const { points } = ARMOR[me.armor.id]; this.armour.style.width = `${points}%`; this.plates.style.width = `${(me.armor.points / points) * 100}%`; }
     this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
     if (match.prediction) {
-      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = twins ? weaponName(id, skin) : x.weapon[id], other = !back ? '' : twins ? weaponName(back.id, back.skin) : x.weapon[back.id];
-      this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / (WEAPONS[id] as Weapon).reload!) * 100}%` : '0';
+      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = weaponName(id, twins ? skin : 'stock', gun.weapon.trait), other = !back ? '' : weaponName(back.id, twins ? back.skin : 'stock', back.trait);
+      this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / gunStats(gun.weapon).reload!) * 100}%` : '0';
       if (kind) this.when(this.gun, [name, loaded, spareOf(gun, id), gun.reload > 0, x.play].join(), () => {
         this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.textContent = gun.reload > 0 ? x.reloading : name;
-        this.gun.classList.toggle('low', loaded <= magazineOf(id) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${name}, ${loaded} / ${spareOf(gun, id)}`);
+        this.gun.classList.toggle('low', loaded <= magazineOf(gun.weapon) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${name}, ${loaded} / ${spareOf(gun, id)}`);
       });
       this.other.hidden = !back;
       if (back) this.when(this.other, [other, loadedOf(back), backKind && spareOf(gun, back.id), x.play].join(), () => {
@@ -301,17 +301,17 @@ export class Hud {
 
   private shelves(me: Self, match: Match) {
     this.side.hidden = this.shop !== null; if (this.shop === null) return;
-    const portable = this.shop === 'portable', market = this.shop === 'market', price = (id: ItemId | Ware) => (market ? MARKET.price[id as Ware] : costOf(id as ItemId, portable ? 'portable' : 'machine', me.team + me.bombs, bullets)), bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t(), swapping = this.stock.some((id) => id in WEAPONS) ? this.swapping(me, true) : '';
+    const portable = this.shop === 'portable', market = this.shop === 'market', price = (id: ItemId | Ware) => (market ? MARKET.price[id as Ware] : costOf(id as ItemId, portable ? 'portable' : 'machine', me.team + me.bombs, bullets)), bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t(), trait = market ? match.marketTrait : null, swapping = this.stock.some((id) => id in WEAPONS) ? this.swapping(me, true) : '';
     // What those around would say to a pact, before paying for it.
     const around = this.stock.includes('bomb') ? prospect(match, costOf('bomb', 'machine', me.team + me.bombs)!) : '';
-    this.when(this.store, [this.shop, this.shelf, this.stock, me.tokens, me.team + me.bombs, bullets, swapping, around, x.play].join(), () => {
+    this.when(this.store, [this.shop, this.shelf, this.stock, me.tokens, me.team + me.bombs, bullets, swapping, around, trait, x.play].join(), () => {
       this.store.hidden = false;
       faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : market ? x.market : x.machine),
         market ? h('p', null, this.stock.length ? x.marketHelp : x.marketEmpty) : portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : tabs(x.machine, SHELF_IDS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }),
         ...(swapping ? [h('p', { class: 'heed' }, swapping)] : []),
         ...this.stock.map((id, i) => {
           const cost = price(id);
-          return h('button', { class: 'item', type: 'button', disabled: cost === null || me.tokens < cost, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, cost === null ? x.notice.bullets_none : itemInfo(id, bullets)), id === 'bomb' ? h('small', { class: 'heed' }, around) : null), ...(cost === null ? [] : [tokens(cost)]));
+          return h('button', { class: 'item', type: 'button', disabled: cost === null || me.tokens < cost, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, trait && id in WEAPONS ? weaponName(id as WeaponId, 'stock', trait) : itemName(id), h('small', null, cost === null ? x.notice.bullets_none : itemInfo(id, bullets)), trait && id in WEAPONS ? h('small', { class: 'trait' }, traitDoes(trait)) : null, id === 'bomb' ? h('small', { class: 'heed' }, around) : null), ...(cost === null ? [] : [tokens(cost)]));
         }));
     });
   }

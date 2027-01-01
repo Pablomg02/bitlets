@@ -1,4 +1,4 @@
-import { AMMO_IDS, isBase, isFree, startBullets, type Self, PATCHES, PATCH_IDS, askedFor, isBare, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Step, CLAIM_MINUTES, VERSION, isAlpha } from '@bitlets/shared';
+import { AMMO_IDS, isBase, isFree, startBullets, type Self, PATCHES, PATCH_IDS, askedFor, isBare, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId } from '@bitlets/shared';
 import { LANGUAGES, fill, itemName, language, list, partName, suppliesNames, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import type { Ahead } from '../plot/door.ts';
@@ -28,7 +28,7 @@ const CHEAPEST = askedFor(Math.min(...PATCH_IDS.map((p) => PATCHES[p].price)));
 /** A place for something stored that goes to a match. */
 type Slot = 'chosen' | 'chosenAbility' | 'chosenArmor';
 /** Something from the inventory that the final screen offers for the next life. Choosing it returns what there is to say about it. */
-export type Offer = { on: boolean; pick(on: boolean): string } & ({ weapon: WeaponId; skin: WeaponSkin } | { ability: AbilityId } | { armor: Worn })
+export type Offer = { on: boolean; pick(on: boolean): string } & ({ weapon: WeaponId; skin: WeaponSkin; trait?: TraitId } | { ability: AbilityId } | { armor: Worn })
 
 const stops = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, a[href]')];
 /** What a button is, for when everything is painted again: there may be more of them before it, or fewer. */
@@ -138,7 +138,7 @@ export class Menu {
     const known = claims.some((c) => c.token === m.claim); if (m.claim && !known) claims.push({ token: m.claim, tokens: m.summary.tokens + (m.bonus ?? 0), things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
     this.opened = this.first.says(p ? m.opens : !this.copy && m.how === 'uploaded' && !known ? this.first.upload() : null); if (!p || !m.saved) return; if (m.balance !== null) { for (const g of GOOD_IDS) if (GOODS[g] > p.tokens && GOODS[g] <= m.balance && !p.bought.includes(g)) this.fresh.add(g); p.tokens = m.balance; }
     const there = (list: { id: number }[], id: number) => list.some((s) => s.id === id); this.back = {};
-    if (m.stored && weapon) { this.back.chosen = m.stored; if (!there(p.stored, m.stored)) p.stored.push({ id: m.stored, weapon: weapon.id, skin: weapon.skin, until: 0 }); }
+    if (m.stored && weapon) { this.back.chosen = m.stored; if (!there(p.stored, m.stored)) p.stored.push({ id: m.stored, weapon: weapon.id, skin: weapon.skin, ...(weapon.trait ? { trait: weapon.trait } : {}), until: 0 }); }
     if (m.storedAbility && ability) { this.back.chosenAbility = m.storedAbility; if (!there(p.storedAbilities, m.storedAbility)) p.storedAbilities.push({ id: m.storedAbility, ability: ability.id, until: 0 }); }
     if (m.storedArmor && armor) { this.back.chosenArmor = m.storedArmor; if (!there(p.storedArmor, m.storedArmor)) p.storedArmor.push({ id: m.storedArmor, armor: armor.id, points: armor.points }); }
     if (supplies) { for (const q of supplies.patches) p.supplies.patches[q]++; for (const k of AMMO_IDS) p.supplies.ammo[k] += supplies.ammo[k]; }
@@ -160,7 +160,7 @@ export class Menu {
   offers(): Offer[] {
     const p = this.session.profile, { back } = this, of = (slot: Slot) => ({ on: this[slot] === back[slot], pick: (on: boolean) => { if (on) this.usual[slot] = this[slot]; this.take(slot, on ? back[slot]! : this.usual[slot] ?? null); const { error } = this; this.error = ''; return error; } });
     const gun = p?.stored.find((s) => s.id === back.chosen), ability = p?.storedAbilities.find((s) => s.id === back.chosenAbility), piece = p?.storedArmor.find((s) => s.id === back.chosenArmor);
-    return [...(gun ? [{ ...of('chosen'), weapon: gun.weapon, skin: gun.skin }] : []), ...(ability ? [{ ...of('chosenAbility'), ability: ability.ability }] : []), ...(piece ? [{ ...of('chosenArmor'), armor: { id: piece.armor, points: piece.points } }] : [])];
+    return [...(gun ? [{ ...of('chosen'), weapon: gun.weapon, skin: gun.skin, ...(gun.trait ? { trait: gun.trait } : {}) }] : []), ...(ability ? [{ ...of('chosenAbility'), ability: ability.ability }] : []), ...(piece ? [{ ...of('chosenArmor'), armor: { id: piece.armor, points: piece.points } }] : [])];
   }
   /** The match has them now. */
   spent({ patches, ammo }: Supplies) { const s = this.session.profile?.supplies; if (!s) return; for (const q of patches) s.patches[q] = Math.max(0, s.patches[q] - 1); for (const k of AMMO_IDS) s.ammo[k] = Math.max(0, s.ammo[k] - ammo[k]); }
@@ -206,7 +206,7 @@ export class Menu {
   private take(what: Slot, id: number | null) {
     this[what] = id; this.error = ''; if (what !== 'chosenAbility' && id !== null) this.armory.instead(what === 'chosen' ? 'weapon' : 'armor'); const { stored, found, armor } = this;
     for (const s of [stored, found]) if (s && s.id === id) { if (isProtected(s)) this.safe.add(s.id); else this.safe.delete(s.id); }
-    const things = [...(stored ? [{ slot: 'chosen' as const, name: weaponName(stored.weapon, stored.skin), price: priceOf(stored.weapon) ?? 0 }] : []), ...(found ? [{ slot: 'chosenAbility' as const, name: t().ability[found.ability], price: abilityPrice(found.ability) }] : []), ...(armor ? [{ slot: 'chosenArmor' as const, name: itemName(armor.armor), price: this.worn }] : [])];
+    const things = [...(stored ? [{ slot: 'chosen' as const, name: weaponName(stored.weapon, stored.skin, stored.trait), price: priceOf(stored.weapon) ?? 0 }] : []), ...(found ? [{ slot: 'chosenAbility' as const, name: t().ability[found.ability], price: abilityPrice(found.ability) }] : []), ...(armor ? [{ slot: 'chosenArmor' as const, name: itemName(armor.armor), price: this.worn }] : [])];
     const last = things.find((s) => s.slot === what), out: string[] = []; let left = MAX_ENTRY - (last?.price ?? 0);
     for (const s of things) if (s !== last) { if (s.price <= left) left -= s.price; else { this[s.slot] = null; out.push(s.name); } }
     if (last && out.length) this.error = fill(t().inventory.tooMuch, { a: last.name, b: out.join(', '), max: MAX_ENTRY });
@@ -214,9 +214,9 @@ export class Menu {
     this.render();
   }
   /** What would be lost by leaving the match, in words. What is protected stays at home, and everybody starts with the basics. */
-  carried({ tokens: n, weapon, skin, back, armor, abilities, patches, ammo }: Self): string[] {
-    const { stored, found } = this, guns = [{ weapon, skin }, ...(back ? [back] : [])], starts = startBullets(guns.map((g) => g.weapon)), spare = noSupplies().ammo; for (const k of AMMO_IDS) spare[k] = Math.max(0, ammo[k] - starts[k]);
-    return [...guns.filter((g) => !isBase(g.weapon) && !(isProtected(stored) && stored!.weapon === g.weapon && stored!.skin === g.skin)).map((g) => weaponName(g.weapon, g.skin)), ...(armor ? [itemName(armor.id)] : []), ...abilities.filter((a) => !isFree(a) && !(isProtected(found) && found!.ability === a)).map((a) => t().ability[a]), ...suppliesNames({ patches, ammo: spare }), ...(n >= 1 ? [fill(t().armory.tokens, { n: number(n) })] : [])];
+  carried({ tokens: n, weapon, skin, trait, back, armor, abilities, patches, ammo }: Self): string[] {
+    const { stored, found } = this, guns = [{ weapon, skin, trait }, ...(back ? [back] : [])], starts = startBullets(guns.map((g) => g.weapon)), spare = noSupplies().ammo; for (const k of AMMO_IDS) spare[k] = Math.max(0, ammo[k] - starts[k]);
+    return [...guns.filter((g) => !isBase(g.weapon) && !(isProtected(stored) && stored!.weapon === g.weapon && stored!.skin === g.skin && stored!.trait === g.trait)).map((g) => weaponName(g.weapon, g.skin, g.trait)), ...(armor ? [itemName(armor.id)] : []), ...abilities.filter((a) => !isFree(a) && !(isProtected(found) && found!.ability === a)).map((a) => t().ability[a]), ...suppliesNames({ patches, ammo: spare }), ...(n >= 1 ? [fill(t().armory.tokens, { n: number(n) })] : [])];
   }
   say(error: string) { this.error = error; this.render(); }
   /** The match has it now. What is protected stays, and stays chosen. A private match only has a copy of the rest, so it can go again. Returns whether any of it can be lost. */
@@ -343,7 +343,7 @@ export class Menu {
       // Whoever has no tokens for it does not need to know yet.
       first.before || (arm && p && entries.some((o) => o.value && !o.disabled)) ? h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, entries, this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)) : null,
       choose ? h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
-        stored ? this.card.on(h('button', { ...pressed(true), onclick: () => this.toArmory() }, weaponIcon(stored.weapon), h('span', null, weaponName(stored.weapon, stored.skin))), { weapon: stored.weapon }) : null)) : null,
+        stored ? this.card.on(h('button', { ...pressed(true), onclick: () => this.toArmory() }, weaponIcon(stored.weapon), h('span', null, weaponName(stored.weapon, stored.skin, stored.trait))), { weapon: stored.weapon, ...(stored.trait ? { trait: stored.trait } : {}) }) : null)) : null,
       choose ? h('div', { class: 'field' }, h('small', null, x.twoAbilities), h('div', { class: 'gears', role: 'group', 'aria-label': x.twoAbilities }, FREE_ABILITIES.map((a) => this.card.on(h('button', { ...pressed(abilities.includes(a)), onclick: () => this.choose(a) }, abilityIcon(a), h('span', null, x.ability[a])), { ability: a })),
         found ? this.card.on(h('button', { ...pressed(true), onclick: () => this.toArmory() }, abilityIcon(found.ability), h('span', null, x.ability[found.ability])), { ability: found.ability }) : null),
         !found && waiting ? h('button', { type: 'button', class: 'plain', onclick: () => this.toArmory() }, fill(x.inventory.fromInventory, { n: waiting })) : null) : null,

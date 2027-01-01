@@ -285,6 +285,10 @@ ${p.quickest()}
 <h2>La línea del francotirador</h2>
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, El Monolito puede dejar otro y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
+<h2 id="traits">Armas con rasgo</h2>
+<p>Un arma que se gana arriesgando puede ser algo distinta de las demás de su clase. Lo ves en su nombre antes de cogerla, y en el suelo la marca un anillo azul. Nunca es mejor sin más: cada rasgo da algo y quita algo.</p>
+${p.traits()}
+<p>Los tienen los bugs que llevan armas, los cofres dorados, El Monolito y ${to('machines', 'el mercado negro')}. Las máquinas y la armería no. El rasgo va con el arma: si la subes, te lo quedas, y si te borran, pasa a otro.</p>
 <h2>El congelador y el láser</h2>
 <p>Solo se venden en ${to('machines', 'el mercado negro')}. ${to('bugs', 'El Ransomware')} lleva un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Desbordamiento')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan El Monolito y algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
 <ul class="plain">

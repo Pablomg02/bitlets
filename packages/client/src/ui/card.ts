@@ -1,13 +1,13 @@
-import { ABILITIES, PATCHES, WEAPONS, canStartWith, costOf, isBase, isFree, isUnlock, rarityOf, rateOf, type Ability, type AbilityId, type Look, type PatchId, type Rarity, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, PATCHES, canStartWith, costOf, gunStats, isBase, isFree, isUnlock, rarityOf, rateOf, type Ability, type AbilityId, type Look, type PatchId, type Rarity, type TraitId, type WeaponId } from '@bitlets/shared';
 import { Demo, PLACE, type Shown } from '../demo.ts';
-import { abilityMore, challengeText, metres, patchMore, perSecond, seconds, t, weaponMore } from '../i18n/index.ts';
+import { abilityMore, challengeText, decimal, metres, patchMore, perSecond, seconds, t, traitDoes, weaponMore, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { faceOf, h, plate } from './dom.ts';
 
 export const rarityTag = (r: Rarity) => h('span', { class: `rarity ${r}` }, t().rarity[r]);
 /** With less height than this, in pixels, the card goes without its picture. The same number is in styles.css. */
 const SHORT = 480;
-const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : 'patch' in s ? `patch:${s.patch}` : `weapon:${s.weapon}`);
+const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : 'patch' in s ? `patch:${s.patch}` : `weapon:${s.weapon}${s.trait ? `:${s.trait}` : ''}`);
 
 /** The card of an ability, a weapon or a consumable: a demonstration, what it does and how to get it. It comes out next to whatever is pointed at or focused, and one is enough. */
 export class Card {
@@ -45,7 +45,7 @@ export class Card {
 
   private show(what: Shown, anchor: HTMLElement) {
     this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate'); const key = keyOf(what);
-    if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon)))); }
+    if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon, what.trait)))); }
     this.root.hidden = false; this.place(anchor);
   }
   /** Next to the panel of what it explains, on the side with room, and at the same height. On a screen with little height there is no side to speak of: it takes the half where they are not pressing, over what they go in with. */
@@ -71,9 +71,9 @@ export class Card {
     const x = t(), p = PATCHES[id];
     return [h('div', { class: 'title' }, h('h3', null, x.patch[id])), h('p', null, patchMore(id)), this.facts([[x.card.price, String(costOf(id, 'machine'))], ...('seconds' in p ? [[x.card.lasts, seconds(p.seconds)] as [string, string]] : []), ...('heal' in p ? [[x.card.heals, String(p.heal)] as [string, string]] : []), ...('reach' in p ? [[x.card.reach, metres(p.reach)] as [string, string]] : [])]), h('p', { class: 'note' }, x.card.foundPatch)];
   }
-  private weapon(id: WeaponId): HTMLElement[] {
-    const x = t(), w: Weapon = WEAPONS[id], part = `weapon:${id}`, run = Math.round((w.weight - 1) * 100);
-    return [this.head(x.weapon[id], rarityOf(id)), h('p', null, weaponMore(id)), this.facts([[x.card.damage, w.pellets ? `${w.pellets} × ${w.damage}` : w.heat ? `${w.damage}–${w.heat.most}` : String(w.damage)], [x.card.reach, metres(w.range)], [x.card.pace, perSecond(rateOf(id))], ...(w.magazine ? [[x.card.magazine, String(w.magazine)], [x.card.reload, seconds(w.reload!)]] as [string, string][] : []), [x.card.speed, run ? `${run > 0 ? '+' : '−'}${Math.abs(run)} %` : x.card.same]]), ...(isBase(id) ? [h('p', { class: 'note' }, isUnlock(part) && !canStartWith(id, this.owned()) ? challengeText(part) : x.card.always)] : [])];
+  private weapon(id: WeaponId, trait?: TraitId): HTMLElement[] {
+    const x = t(), gun = { id, ...(trait ? { trait } : {}) }, w = gunStats(gun), part = `weapon:${id}`, run = Math.round((w.weight - 1) * 100);
+    return [this.head(weaponName(id, 'stock', trait), rarityOf(id)), h('p', null, weaponMore(id)), ...(trait ? [h('p', { class: 'trait' }, traitDoes(trait))] : []), this.facts([[x.card.damage, w.pellets ? `${w.pellets} × ${decimal(w.damage)}` : w.heat ? `${decimal(w.damage)}–${decimal(w.heat.most)}` : decimal(w.damage)], [x.card.reach, metres(w.range)], [x.card.pace, perSecond(rateOf(gun))], ...(w.magazine ? [[x.card.magazine, String(w.magazine)], [x.card.reload, seconds(w.reload!)]] as [string, string][] : []), [x.card.speed, run ? `${run > 0 ? '+' : '−'}${Math.abs(run)} %` : x.card.same]]), ...(isBase(id) ? [h('p', { class: 'note' }, isUnlock(part) && !canStartWith(id, this.owned()) ? challengeText(part) : x.card.always)] : [])];
   }
 
   /** Called every frame while the menu is visible. */

@@ -1,5 +1,5 @@
 /** Movement shared by the server and by the client's prediction of its own bit. Keep it free of anything the client cannot know. */
-import { ABILITIES, ARMOR, VEHICLES, PATCHES, type AbilityId, type ArmorId, type VehicleId, type WeaponId } from './content.ts';
+import { ABILITIES, ARMOR, VEHICLES, PATCHES, type AbilityId, type ArmorId, type Gun, type VehicleId } from './content.ts';
 import { weightOf } from './gun.ts';
 import { angleTo, clamp, lerp } from './math.ts';
 import { METRE, onRoad, type World } from './world.ts';
@@ -15,7 +15,7 @@ export interface Drivable { kind: VehicleId; x: number; y: number; a: number; ba
 export const stuck = (id: AbilityId) => id === 'dash' || id === 'blink';
 /** What the cold leaves of the speed of somebody, given the seconds of it that are left. */
 export const thaw = (frost: number) => (frost > 0 ? PATCHES.frost.speed : 1);
-export const walkSpeed = (weapon: WeaponId, overclocked: boolean, back: WeaponId | null = null, armor: ArmorId | null = null, frost = 0) =>
+export const walkSpeed = (weapon: Gun, overclocked: boolean, back: Gun | null = null, armor: ArmorId | null = null, frost = 0) =>
   WALK * weightOf(weapon, back) * (armor ? 1 - ARMOR[armor].slower : 1) * (overclocked ? PATCHES.overclock.speed : 1) * thaw(frost);
 
 /** Moves in small sub-steps so fast bodies never cross a wall. */

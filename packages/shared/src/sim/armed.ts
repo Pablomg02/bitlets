@@ -1,6 +1,7 @@
-import { AMMO, BUGS, WEAPONS, WIELD, type BugId, type BugSpec, type Weapon } from '../content.ts';
+import { AMMO, BUGS, TRAIT_ODDS, WIELD, gunStats, type BugId, type BugSpec } from '../content.ts';
 import { ammoOf, isAiming, noBullets, pull, startReload, loadedOf, stepGun, takeAim, type Gunner } from '../gun.ts';
 import { angleTo } from '../math.ts';
+import { withTrait } from '../traits.ts';
 import { isHidden } from './patches.ts';
 import { fire, heard } from './weapons.ts';
 import type { Sim } from './sim.ts';
@@ -15,7 +16,7 @@ const armsOf = (type: BugId) => (BUGS[type] as BugSpec).arms;
 
 export function armFor(sim: Sim, type: BugId): Gunner | null {
   const arms = armsOf(type); if (!arms) return null;
-  const weapon = { id: sim.rng.pick(arms), skin: sim.botSkin() };
+  const weapon = withTrait(sim.chance, { id: sim.rng.pick(arms), skin: sim.botSkin() }, TRAIT_ODDS[type as keyof typeof TRAIT_ODDS]);
   return { weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, fireWait: 0, burst: 0 };
 }
 /** Whether everybody sees the line of its weapon, or of what it is about to do with it. */
@@ -28,7 +29,7 @@ const TURNING = 0.7;
 
 /** What it does with its hands, and where it wants to go: null if nobody is around. */
 export function updateArmed(sim: Sim, bug: Bug, dt: number): { dir: number; speed: number } | null {
-  const gun = bug.gun!, kind = ammoOf(gun.weapon.id)!, w: Weapon = WEAPONS[gun.weapon.id], style = WIELD[gun.weapon.id]!, spec = BUGS[bug.type];
+  const gun = bug.gun!, kind = ammoOf(gun.weapon.id)!, w = gunStats(gun.weapon), style = WIELD[gun.weapon.id]!, spec = BUGS[bug.type];
   // Whoever hides is lost at once: following it any longer would say where it is.
   if (bug.target && (bug.target.gone || isHidden(bug.target))) bug.target = null;
   const t = bug.target; gun.ammo[kind] = AMMO[kind].max; stepGun(gun, dt);
@@ -50,7 +51,7 @@ export function updateArmed(sim: Sim, bug: Bug, dt: number): { dir: number; spee
     const done = pull(gun);
     if (done === 'reload') heard(sim, bug);
     if (done === 'shot') {
-      fire(sim, bug, gun.weapon.id); if (!bug.burst) bug.burst = style.burst;
+      fire(sim, bug, gun.weapon); if (!bug.burst) bug.burst = style.burst;
       if (--bug.burst <= 0) { bug.burst = 0; bug.recover = style.rest * sim.rng.range(0.85, 1.25); if (sim.rng.chance(0.6)) bug.side = bug.side === 1 ? -1 : 1; }
     }
   }

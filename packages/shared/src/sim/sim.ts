@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, TRAIT_ODDS, WEAPONS, WIDEST_BUG, isBase, isUnique,
   type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Ware, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
@@ -8,6 +8,7 @@ import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
+import { withTrait } from '../traits.ts';
 import { MACHINE_SIZE, METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
@@ -62,6 +63,8 @@ export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 
 export class Sim {
   readonly world: World = getWorld();
   readonly rng: Rng;
+  /** Only says which trait each weapon has, so that they move nothing else in a match. */
+  readonly chance: Rng;
   readonly events: SimEvents;
   bits: Bit[] = [];
   bugs: Bug[] = [];
@@ -90,7 +93,7 @@ export class Sim {
   private columns: (Bit | Bug)[][] = Array.from({ length: COLUMNS }, () => []);
 
   constructor(options: SimOptions) {
-    this.rng = new Rng(options.seed); this.bots = options.bots ?? 'mixed';
+    this.rng = new Rng(options.seed); this.chance = new Rng(options.seed ^ 0x51f3); this.bots = options.bots ?? 'mixed';
     this.events = { ...silent, ...options.events };
     this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
     if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = newMega(); this.market = newMarket(options.seed); }
@@ -134,7 +137,7 @@ export class Sim {
 
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. `base` is the basic weapon that goes with one that is not. */
   place(b: Bit, tokens: number, gear = 0, base: Held = { id: 'pistol', skin: 'stock' }, { armor = null, supplies }: Pick<SpawnOptions, 'armor' | 'supplies'> = {}) {
-    const packed = supplies ? suppliesValue(supplies) : 0, fresh = (w: Held): Held => ({ id: w.id, skin: w.skin }), alone = isBase(b.weapon.id);
+    const packed = supplies ? suppliesValue(supplies) : 0, fresh = (w: Held): Held => ({ id: w.id, skin: w.skin, ...(w.trait ? { trait: w.trait } : {}) }), alone = isBase(b.weapon.id);
     b.weapon = fresh(b.weapon); b.base = alone ? b.weapon : fresh(base); b.found = alone ? null : b.weapon; b.ammo = noBullets(); b.reload = 0;
     // Nothing from the life before counts for this one.
     callOff(this, b);
@@ -263,7 +266,7 @@ export class Sim {
     if (this.rng.chance(oddsFor(bug, spec.bullets))) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
     // Half a worm is not a bug yet: only with the other half does somebody get, and spend, the Patch of the first one.
     const patch = patchOf(this.rng, { patch: oddsFor(bug, spec.patch) }, whose); if (patch) this.drop(bug.x + 30, bug.y - 12, { kind: 'patch', patch, given: !!whose && !whose.bot && isFirstBug(whose) });
-    if (isUnique(bug.type)) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type } });
+    if (isUnique(bug.type)) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: withTrait(this.chance, { id: 'raygun', skin: bug.type }, TRAIT_ODDS[bug.type]) });
     if (gun) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { ...gun.weapon } });
     const piece = wornBy(bug) ?? armorFrom(this.rng, bug.type); if (piece) this.leave(bug.x + 30, bug.y - 12, piece);
     if (by && last) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
@@ -330,7 +333,7 @@ export class Sim {
   take(b: Bit, l: Loot) {
     if (l.kind !== 'weapon' && l.kind !== 'ability') return;
     this.loot = this.loot.filter((o) => o !== l && !(l.group && o.group === l.group)); if (l.whose !== b.id) b.truce = 0;
-    if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, l.weapon.given ? 'lent_weapon' : 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin }); }
+    if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, l.weapon.given ? 'lent_weapon' : 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin, ...(l.weapon.trait ? { trait: l.weapon.trait } : {}) }); }
     else { b.abilities[1] = l.ability; b.protectedAbility = false; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
     this.halo(b, 44, '#ffcf5a');
   }
@@ -507,7 +510,7 @@ export class Sim {
     if (b.pull && (b.pull.left -= dt) > 0 && Math.hypot(b.pull.by.x - b.x, b.pull.by.y - b.y) > 54) this.reel(b, dt);
     else if (b.dash > 0) { b.pull = null; b.dash -= dt; slide(this.world, b, b.dashX * DASH.speed, b.dashY * DASH.speed, b.r, dt); if (Math.floor((b.dash + dt) / 0.03) !== Math.floor(b.dash / 0.03)) this.emit(b.x, b.y, { k: 'ghost', x: b.x, y: b.y, o: b.id }, b); }
     else if (b.ride) { b.pull = null; this.stepRide(b, b.ride, dt); if (b.gone) return; }
-    else { b.pull = null; walk(this.world, b, b.mx, b.my, b.frozen > 0 ? 0 : walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.armor?.id, b.frost), dt); }
+    else { b.pull = null; walk(this.world, b, b.mx, b.my, b.frozen > 0 ? 0 : walkSpeed(b.weapon, b.overclock > 0, backOf(b), b.armor?.id, b.frost), dt); }
     b.life.metres += b.ride ? Math.hypot(b.x - x, b.y - y) / METRE : 0;
     if (shoots(b, b.firing)) this.shoot(b);
   }

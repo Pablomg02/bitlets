@@ -4,7 +4,7 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { Step } from './steps.ts';
-import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, TraitId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
@@ -13,7 +13,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 27;
+export const PROTOCOL = 28;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -83,16 +83,16 @@ export type ClientMessage =
 /** Sent once per bit, when it first comes into view or among the richest. */
 export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel; /** The badge of its weekly league, if it has one. */ league?: number }
 
-/** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
+/** id, x, y, angle, hp, weapon index, skin and trait of the weapon (see packFinish), flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 export const FLAG = { shield: 1, cloak: 2, vest: 8, overclock: 16, encrypt: 32, firing: 64, traitor: 128, dash: 256, repair: 512, blades: 1024, aiming: 2048, frost: 4096, frozen: 8192, peace: 16384 } as const;
 
-/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, weapon skin index, what else is in sight: armour (see packArmor), the tokens of a miner or the ones that The Ransomware has taken, or the attack of The Monolith (see ATTACKS) */
+/** id, kind index, x, y, angle, hp in thousandths, wind-up in hundredths of a second, flags (see BUG_FLAG), id of the bit it helps or -1, weapon index or -1, skin and trait of the weapon, what else is in sight: armour (see packArmor), the tokens of a miner or the ones that The Ransomware has taken, or the attack of The Monolith (see ATTACKS) */
 export type BugRow = [number, number, number, number, number, number, number, number, number, number, number, number];
 export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4, half: 8 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
-/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets, 5 armour), x, y, value (tokens, or index in the matching id list), weapon skin index, number of bullets or points left */
+/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets, 5 armour), x, y, value (tokens, or index in the matching id list), skin and trait of a weapon, number of bullets or points left */
 export type LootRow = [number, 0 | 1 | 2 | 3 | 4 | 5, number, number, number, number];
 
 /** id, x, y, tenths of a second left */
@@ -101,8 +101,8 @@ export type SmokeRow = [number, number, number, number];
 export type BoxRow = [number, number, number, number];
 
 /** The Monolith, wherever it is: state (1 coming, 2 here, 3 fallen, only for whoever has loot there), x, y, seconds left of it, health in thousandths, tokens that this player would get now or has there */
-/** The black market, as where it is or will be, whether it is open, the seconds until that changes, and one bit for each of WARES that is left. */
-export type MarketRow = [number, 0 | 1, number, number];
+/** The black market, as where it is or will be, whether it is open, the seconds until that changes, one bit for each of WARES that is left, and the trait of its weapon: its index in TRAIT_IDS from one, or 0. */
+export type MarketRow = [number, 0 | 1, number, number, number];
 export type MegaRow = [number, number, number, number, number, number];
 /** id, name, x, y and health of a friend, which is 0 while it is not on the island */
 export type FriendRow = [number, string, number, number, number];
@@ -137,7 +137,7 @@ export type FxEvent =
 /** The player's own state, exact and complete. */
 export interface Self {
   x: number; y: number; vx: number; vy: number; kx: number; ky: number;
-  hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; abilities: [AbilityId, AbilityId];
+  hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; abilities: [AbilityId, AbilityId];
   cooldowns: [number, number]; patches: PatchId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
   /** What it has ordered, and seconds until it arrives. */
   order: { item: ItemId; left: number } | null;
@@ -151,7 +151,7 @@ export interface Self {
   /** Bullets left of the burst that is coming out. */
   burst: number;
   /** The weapon on the back. */
-  back: { weapon: WeaponId; skin: WeaponSkin; loaded: number } | null;
+  back: { weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; loaded: number } | null;
   /** Bullets outside the magazines. */
   ammo: Record<AmmoId, number>;
   /** The id of the box it is opening, or 0. Who asked for it counts the seconds: see BOXES. */
@@ -180,7 +180,7 @@ export type NoticeCode =
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
 /** What was lost with a bit, besides its tokens: only what could be lost. */
-export interface Lost { weapon?: { id: WeaponId; skin: WeaponSkin }; ability?: AbilityId; armor?: Worn; supplies?: Supplies }
+export interface Lost { weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId }; ability?: AbilityId; armor?: Worn; supplies?: Supplies }
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -212,7 +212,7 @@ export type ServerMessage =
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
   | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
-      weapon?: { id: WeaponId; skin: WeaponSkin; sold: number };
+      weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId; sold: number };
       /** It uploaded with a weapon that a bug had lent, which stays on the island. */
       lent?: 1;
       /** The same as `weapon` for the ability, when it is one that has to be found. */

@@ -14,7 +14,7 @@ Each contestant is a level, perhaps with something changed: see BOT_LEVELS in pa
 as many places in the matches. Without any, they are shared out as in the public ones.
 
 What comes after a + is what it starts each life with in the matches: normal+rifle+light+2patch+60ammo+100tokens, or normal+nothing for a
-basic weapon and no more. Without it, one out of eight starts with a shotgun, as bots do. Duels take no notice of it.
+basic weapon and no more. A weapon may have a trait, such as raygun-long: see TRAITS. Without it, one out of eight starts with a shotgun, as bots do. Duels take no notice of it.
 
   --duels <n>      fights between each two, with the same weapon and abilities (300)
   --weapon <id>    the weapon of the duels, or two such as knife/raygun that they take in turns. By default, any of the basic ones

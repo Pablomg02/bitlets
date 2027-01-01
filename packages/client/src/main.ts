@@ -79,9 +79,9 @@ function start() {
   // With the mouse, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
   /** What gives way to another weapon: whichever of the two is not the basic one. A protected one never leaves the inventory. */
-  const outgoing = ({ weapon, skin, back }: Self) => {
-    const { basic, stored } = menu, held = [{ weapon, skin }, ...(back ? [back] : [])].filter((g) => isWorth({ id: g.weapon, skin: g.skin }) && !(g.weapon === basic.weapon && g.skin === basic.skin)), g = held.find((o) => !isBase(o.weapon)) ?? held[0];
-    return g ? { weapon: g.weapon, skin: g.skin, kept: stored?.weapon === g.weapon && stored.skin === g.skin } : null;
+  const outgoing = ({ weapon, skin, trait, back }: Self) => {
+    const { basic, stored } = menu, held = [{ weapon, skin, trait }, ...(back ? [back] : [])].filter((g) => isWorth({ id: g.weapon, skin: g.skin }) && !(g.weapon === basic.weapon && g.skin === basic.skin)), g = held.find((o) => !isBase(o.weapon)) ?? held[0];
+    return g ? { weapon: g.weapon, skin: g.skin, trait: g.trait, kept: stored?.weapon === g.weapon && stored.skin === g.skin && stored.trait === g.trait } : null;
   };
   const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), counts: () => !isPrivate, peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), outgoing, untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
   /** Says that a button can also be aimed, once. */

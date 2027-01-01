@@ -2,11 +2,12 @@
  * Boxes to open, which players know as chests. They hold what machines sell and never tokens, so they are a reason to go around the island and not another way of getting rich. The noise tells everybody
  * where somebody is standing still. One that has been opened goes, and another one turns up somewhere else in the same ring: the further in, the more there is inside.
  */
-import { AMMO, BOXES, BOX_KINDS, MAX_PATCHES, PATCH_IDS, RINGS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
+import { AMMO, BOXES, BOX_KINDS, MAX_PATCHES, PATCH_IDS, RINGS, TRAIT_ODDS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
 import { ammoOf } from '../gun.ts';
 import { TAU, type Rng } from '../math.ts';
 import { BIT_RADIUS } from '../movement.ts';
 import type { NoticeCode } from '../protocol.ts';
+import { withTrait } from '../traits.ts';
 import { getWorld, onRoad, ringAt, zoneAt } from '../world.ts';
 import { fullArmor } from './armor.ts';
 import { isHidden } from './patches.ts';
@@ -93,7 +94,7 @@ function unpack(sim: Sim, box: Box, b: Bit) {
   const before = sim.loot.length; b.opening = null; box.by = null; box.open = true; box.left = BOXES.stays; b.life.boxes = (b.life.boxes ?? 0) + 1;
   sim.emit(x, y, { k: 'lid', x, y });
   const gun = rng.chance(holds.weapon) ? gunInside(rng, holds.dear) : null, armor = rng.chance(holds.armor), kind = gun && ammoOf(gun);
-  if (gun) sim.drop(...beside(0), { kind: 'weapon', weapon: { id: gun, skin: 'stock' } });
+  if (gun) sim.drop(...beside(0), { kind: 'weapon', weapon: withTrait(sim.chance, { id: gun, skin: 'stock' }, holds.dear ? TRAIT_ODDS.chest : 0) });
   if (armor) sim.leave(...beside(1.6), fullArmor(rng.pick(holds.wears)));
   const ammo = rng.chance(holds.ammo) || kind ? bulletsOf(rng, b, kind) : null; if (ammo) sim.drop(x, y, { kind: 'ammo', ...ammo }, 0, ...beside(-0.8));
   // It is never empty.
