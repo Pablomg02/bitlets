@@ -826,12 +826,14 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 | Risk | In a week | In a month |
 |---|---|---|
 | The Firewall or The Goose | 1 | 4 |
-| Winning a lot in one life and uploading it | 400 | 1,000 |
+| Winning a lot in one life and uploading it | 400 | 800 |
 | Uploading from the middle with 200 won in that life | 1 | 5 |
 | Buying in [the black market](#the-black-market) and getting out with an upload | 1 | 3 |
 
 - **None asks for deleting a certain person,** such as whoever is in the lead. A friend could bring tokens, get in the lead and let themselves be deleted, and it would send everybody after one.
 - **Nor for lasting a time,** which pays for hiding.
+- **How long they take.** In 8 matches, easy, normal and hard bots do the one of 400 once every 1.0, 0.6 and 0.7 hours, the one of 800 every 7.5, 5.9 and 2.7, and the one of the middle every 2.5, 1.3 and 0.9. With 1,000, as it was before, an easy bot took 34 hours. The
+  ones of the black market have not been weighed: it depends on how much people buy.
 
 - The reward is shown before starting. Chance decides which challenge comes out, never what someone gets for doing it.
 - They are dealt like cards: none comes out twice in a row, and all of them come out before any does again.

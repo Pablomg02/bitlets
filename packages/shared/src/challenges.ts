@@ -30,7 +30,7 @@ const WEEKLY = [
 ] as const satisfies Record<string, Asked>[];
 const MONTHLY = [
   { m_kills: { stat: 'kills', goal: 60 }, m_raygun: { stat: 'kills_raygun', goal: 12 }, m_metres: { stat: 'metres', goal: 10_000 }, m_pacts: { stat: 'pacts', goal: 8 }, m_seconds: { stat: 'seconds', goal: 5 * 3600 }, m_tokens: { stat: 'tokens_uploaded', goal: 5000 } },
-  { m_firewall: { stat: 'bug_firewall', goal: 4 }, m_goose: { stat: 'bug_goose', goal: 4 }, m_haul: { stat: 'best_upload', goal: 1000 }, m_deep: { stat: 'deep_haul', goal: 5 }, m_market: { stat: 'market', goal: 3 } },
+  { m_firewall: { stat: 'bug_firewall', goal: 4 }, m_goose: { stat: 'bug_goose', goal: 4 }, m_haul: { stat: 'best_upload', goal: 800 }, m_deep: { stat: 'deep_haul', goal: 5 }, m_market: { stat: 'market', goal: 3 } },
 ] as const satisfies Record<string, Asked>[];
 type Keys<T> = T extends unknown ? keyof T : never;
 export type TimedId = Keys<(typeof WEEKLY)[number]> | Keys<(typeof MONTHLY)[number]>;
