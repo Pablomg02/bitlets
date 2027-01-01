@@ -259,7 +259,9 @@ export class Menu {
   get weapon(): WeaponId { return this.stored?.weapon ?? this.basic.weapon; }
   private get player(): Player { const p = this.session.profile; return { look: this.settings.look, weapon: this.weapon, skin: this.basic.skin, owned: this.owned, stats: statsOf(p?.totals ?? {}, p?.weapons ?? []), guest: !p, name: p?.name || this.settings.name || t().guest, tokens: p?.tokens ?? 0, wish: this.settings.wish, fresh: this.fresh, sells: this.first.has('shop'), dares: this.first.has('challenges') }; }
 
-  private wear(look: Settings['look']) { this.settings.look = look; this.changed(); this.render(); if (this.session.profile) { clearTimeout(this.saving); this.saving = setTimeout(() => void api.saveLook(this.settings.look), 700); } }
+  private wear(look: Settings['look']) { this.settings.look = look; this.changed(); this.render(); if (this.session.profile) { clearTimeout(this.saving); const mine = (this.saving = setTimeout(() => void api.saveLook(this.settings.look).then(() => { if (this.saving === mine) this.saving = undefined; }), 700)); } }
+  /** A change of look that the server does not have yet. */
+  get keeping() { return this.saving !== undefined; }
   /** The abilities of the next match. One from the inventory takes the place of the second. */
   private get abilities(): AbilityId[] { const { abilities } = this.settings, { found } = this; return found ? [abilities[0], found.ability] : [...abilities]; }
   private choose(a: AbilityId) {

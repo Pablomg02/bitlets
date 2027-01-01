@@ -53,7 +53,7 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
   function answer(req: IncomingMessage, res: ServerResponse) {
     protect(req, res, config.trustProxy);
     let path: string; try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-    if (path === '/healthz') { json(res, 200, { ok: true, version: VERSION, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
+    if (path === '/healthz') { json(res, 200, { ok: true, version: VERSION, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100, updatesIn: rooms.updatesIn }); return; }
     if (path.startsWith('/api/')) { void api(req, res, path); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);

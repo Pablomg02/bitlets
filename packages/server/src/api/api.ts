@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { BOT_CHOICES, FIRST_THINGS, PROTOCOL, THING_IDS, known, type CityState, type PlotState } from '@bitlets/shared';
+import { BOT_CHOICES, FIRST_THINGS, PROTOCOL, THING_IDS, VERSION, known, type CityState, type PlotState } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
@@ -49,7 +49,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy); if (!requests.ok(address)) return refused(res, 'slow_down');
     const session = accounts.session(sessionOf(req, config.trustProxy)), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, friends: true, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, ...(config.notice ? { notice: config.notice } : {}), players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, version: VERSION, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, friends: true, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, ...(config.notice ? { notice: config.notice } : {}), players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
@@ -107,6 +107,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/logout': if (session) rooms.disconnect(accounts.closeSession(session.account, session.id)); return json(res, 200, {}, cookie(req, '', 0));
       case 'POST /api/rooms': {
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
+        if (rooms.updating) return json(res, 503, { error: 'updating' });
         if (!opened.ok(address)) return refused(res, 'slow_down');
         const room = rooms.open(true, address, BOT_CHOICES.find((c) => c === body.bots)); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
       }
