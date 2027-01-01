@@ -104,7 +104,8 @@ export class Menu {
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul or, with `homeward`, to have a plot. */
-  keep(homeward = false) { this.sheet = null; this.open('account'); this.forms.go('signUp'); this.homeward = homeward; }
+  keep(homeward = false) { this.enter('signUp'); this.homeward = homeward; }
+  private enter(view: 'signIn' | 'signUp') { this.sheet = null; this.open('account'); this.forms.go(view); }
   private forgetLate() { this.session.claims = this.session.claims.filter((c) => c.until > Date.now()); }
   /** What a guest had uploaded before and still waits, with the minutes left for the first of it that goes. */
   waiting(): { tokens: number; things: boolean; minutes: number } | null {
@@ -331,6 +332,8 @@ export class Menu {
         going, (!going || (this.unfolded && !first.before)) && arm && p && (kept || extras || p.tokens >= CHEAPEST) ? h('button', { type: 'button', class: 'plain', 'data-item': 'armory', onclick: () => this.toArmory() }, x.armory.open) : null,
         h('div', { class: 'lands' }, h('button', { type: 'button', class: line.ready || ahead?.can ? 'to-plot can' : 'to-plot', 'data-item': 'plot', disabled: this.busy, onclick: () => this.act.plot() }, houseIcon(), h('span', null, h('b', null, x.plot.title), h('small', null, line.text), ahead && !ahead.can ? h('i', { class: 'meter' }, h('b', { style: `width:${(ahead.have / ahead.total) * 100}%` })) : null), line.ready && ahead ? h('span', { class: 'there' }, tokens(line.ready), h('span', { class: 'unseen' }, fill(x.plot.waits, { n: number(line.ready) }))) : null), first.has('city') ? h('button', { type: 'button', class: 'to-city', 'data-item': 'city', disabled: this.busy, onclick: () => { first.meet('city'); this.act.city(); }, 'aria-label': x.city.enter }, cityIcon(), h('b', null, x.city.title)) : null),
         news === 'city' ? first.introduce('city', () => this.introduce('city')) : null),
+      // Here too, and not only in the corner: this is where whoever arrives is looking.
+      info && !p ? h('div', { class: info.signup ? 'enter pair' : 'enter' }, h('button', { type: 'button', disabled: this.busy, onclick: () => this.enter('signIn') }, x.signIn), info.signup ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.enter('signUp') }, x.signUp) : null) : null,
       info?.friends && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.invite() }, friends ? x.friendsLink : x.withFriend) : null,
       friends && !room ? h('button', { type: 'button', class: 'plain', disabled: this.busy, onclick: () => { this.act.alone(); this.act.play(); } }, x.playAlone) : null,
       first.next ? h('p', { class: 'note opens' }, first.next) : null,
