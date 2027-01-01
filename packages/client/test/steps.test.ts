@@ -36,7 +36,7 @@ test('several uploads in a row open everything that they have to, and it is intr
 });
 
 test('whoever had an account before sees all of it, as it was, and nothing is introduced', async () => {
-  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.bring, en.baseWeapon, en.twoAbilities, en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
+  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.bring, en.baseWeapon, en.twoAbilities, en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.equal(page.get('suggest')!.parentElement, page.all('.version')[0]!.parentElement, 'next to the version, not among the ways to play'); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
 });
 
 test('a guest opens the same with their uploads, and takes it along to an account', async () => {

@@ -322,7 +322,8 @@ export class Menu {
     const { first } = this, arm = first.has('armory'), choose = first.before || (arm && this.unfolded), news = first.show(!this.sheet && !this.root.hidden), going = this.goes(), entries = this.entryOptions(), last = p?.league?.last, shown = this.sheet === 'inventory' && this.pressed !== null && this.bag.preparing && !!p;
     const late = p ? null : this.waiting(), line = this.act.plotLine(!!p && !!this.wished), { ahead } = line;
     faceOf(this.start).replaceChildren(...[
-      h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null, this.version()),
+      h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null,
+        h('div', { class: 'tags' }, this.version(), info?.suggestions && first.has('league') ? h('button', { type: 'button', class: 'ideas', 'data-item': 'suggest', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null)),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, p.league ? leagueBadge(p.league.league) : null, first.has('league') ? `${p.name}, ${fill(x.rank, { n: p.rank })}` : p.name), first.has('shop') ? this.goal(p) : null) : h('div', { class: 'field' }, name),
       ...this.news(),
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
@@ -339,7 +340,6 @@ export class Menu {
       info?.friends && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.invite() }, friends ? x.friendsLink : x.withFriend) : null,
       friends && !room ? h('button', { type: 'button', class: 'plain', disabled: this.busy, onclick: () => { this.act.alone(); this.act.play(); } }, x.playAlone) : null,
       first.next ? h('p', { class: 'note opens' }, first.next) : null,
-      info?.suggestions && first.has('league') ? h('button', { type: 'button', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       // Whoever has no tokens for it does not need to know yet.
       first.before || (arm && p && entries.some((o) => o.value && !o.disabled)) ? h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, entries, this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)) : null,
       choose ? h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
