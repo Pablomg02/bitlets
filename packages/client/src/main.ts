@@ -9,7 +9,7 @@ import { fill, list, setLanguage, t } from './i18n/index.ts';
 import { Input, type Action } from './input.ts';
 import { api } from './net/api.ts';
 import { Connection } from './net/connection.ts';
-import { Match } from './net/match.ts';
+import { LEAD, Match } from './net/match.ts';
 import { Door } from './plot/door.ts';
 import { Studio } from './render/studio.ts';
 import type { Focus, GameView } from './render/view.ts';
@@ -44,7 +44,7 @@ function start() {
   /** An empty island, until the bots of the menu can come out. */
   let nobody: Match | null = null;
   let door: Door | null = null;
-  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000, /** Whether this life came in with something from the inventory. */ wore = false;
+  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000, /** Whether this life came in with something from the inventory. */ wore = false, /** Who was in the lead when this life deleted them. */ toppled: string | null = null;
 
   const hailed = () => { if (!settings.hailed) { settings.hailed = true; saveSettings(settings); } };
   const act = (a: Action): boolean => {
@@ -72,10 +72,10 @@ function start() {
   /** Says that a button can also be aimed, once. */
   let told = false;
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null } });
+  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
-    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => { if (menu.risks) menu.say(t().armory.chosen); else void play(menu.session.room); }, armory: () => menu.toArmory(), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
+    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => { if (menu.risks) menu.say(t().armory.chosen); else void play(menu.session.room); }, armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
     owner: () => { const { weapon, skin } = menu.basic, p = menu.session.profile, stored = p?.stored ?? []; return { look: settings.look, weapon, skin, guns: [...stored.map((s) => ({ id: s.weapon, skin: s.skin })), { id: weapon, skin }], gear: p ? { armor: p.storedArmor.map((s) => s.armor), patches: PATCH_IDS.flatMap((k) => Array<PatchId>(p.supplies.patches[k]).fill(k)), ammo: AMMO_IDS.filter((k) => p.supplies.ammo[k]) } : { armor: [], patches: [], ammo: [] } }; },
   });
   const home = () => away(() => door!.enter()), town = () => away(() => door!.toCity());
@@ -133,13 +133,13 @@ function start() {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
       const back = !!match, together = !!match?.friends.length; isPrivate = m.private; const risky = menu.taken(isPrivate, m.wears ?? null); if (!back || risky) wore = risky;
-      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say('', 0); return; } menu.hide(); door?.close(); if (!settings.played) { settings.played = true; saveSettings(settings); } hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; toppled = null; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say('', 0); return; } menu.hide(); door?.close(); if (!settings.played) { settings.played = true; saveSettings(settings); } hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
     }
     if (m.t === 's') {
       match?.receive(m, performance.now() / 1000);
       if (greeting && match?.friends.length) { greeting = false; hud.say(fill(t().together, { names: list(match.friends.map((f) => f[1])) }), 6); }
     }
-    if (m.t === 'notice') { hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
+    if (m.t === 'notice') { const first = match?.top[0]; if (m.code === 'you_deleted' && first && first[2] >= LEAD && first[1] === m.p?.name && first[0] !== match!.id) { toppled = first[1]; hud.say(fill(t().toppled, { name: toppled }), 5); } else hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
     if (m.t === 'end') ended(m);
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
@@ -151,7 +151,7 @@ function start() {
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
-      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
+      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
     if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }

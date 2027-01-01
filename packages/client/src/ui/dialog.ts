@@ -1,12 +1,13 @@
-import { ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
+import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
 import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { leagueBadge } from './badges.ts';
+import { closest, livesAway, type Goal } from './closest.ts';
 import { kit, type Again, type Entry } from './armory.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, houseIcon } from './icons.ts';
 import type { Ahead } from '../plot/door.ts';
-import { leagueTitle } from './league.ts';
+import { leagueTitle, placeText } from './league.ts';
 import { errandCount, errandText } from '../plot/errand.ts';
 import type { Offer } from './menu.ts';
 import { packed, picture, prize, reward } from './reward.ts';
@@ -25,7 +26,7 @@ export interface EndingActions {
   /** What a guest had uploaded in other lives and still waits for an account. */
   earlier: { tokens: number; minutes: number } | null;
   /** What comes next in their plot, if they have one. */
-  ahead(): Ahead | null; toPlot(): void;
+  ahead(): Ahead | null; toPlot(): void; /** Who was in the lead when this life deleted them. */ toppled: string | null;
   again(): void; menu(): void; keep(): void;
 }
 /** What the tokens of an upload take to go up. */
@@ -39,6 +40,7 @@ export class Dialog {
   readonly root = plate({ class: 'dialog', role: 'dialog', hidden: true });
   get open() { return !this.root.hidden; }
   close() { this.forget(); this.root.hidden = true; }
+  /** Whether the rest of the end of a match is unfolded. Whoever wants it finds it so the next time. */ private more = false;
   private coming: (() => void) | null = null; private due: ReturnType<typeof setTimeout> | undefined;
   private forget() { clearTimeout(this.due); this.coming = null; }
   /** Closes what there is and shows something else in a moment. Until then there is nothing to press. */
@@ -55,42 +57,48 @@ export class Dialog {
 
   ended(m: Ending, o: EndingActions) {
     const x = t(), s = m.summary, up = m.how === 'uploaded', { claim } = m, found = s.discovered.filter((d) => !m.weapon || m.weapon.sold || d.weapon !== m.weapon.id || d.skin !== m.weapon.skin).map((d) => h('figure', null, picture('gun', (c) => o.studio.gun(c, d.weapon, d.skin, true)), h('figcaption', null, weaponName(d.weapon, d.skin))));
-    const kept = h('b', { class: 'kept-now' }), plot = h('div', { class: 'to-build' }), facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
+    const kept = h('b', { class: 'kept-now' }), goal = h('div', { class: 'to-build' }), others = h('div', { class: 'others' }), next = m.next ? this.next(m.next, o) : null, facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
     const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, partName(id)))).concat((m.won ?? []).map(({ reward: r }) => h('figure', null, prize(o.studio, r), h('figcaption', null, rewardName(r), h('small', null, partsOf(r).kind === 'skin' ? x.inventory.forEver : fill(x.inventory.safeFor, { n: PROTECTED_DAYS }))))));
     const things = h('div', { class: 'taking' }), bring = h('div', { class: 'again' }), same = h('div', { class: 'same' }), errandReady = !!m.errand && m.errand.value >= ERRANDS[m.errand.id].goal; let said = '', /** Why the same outfit could not be bought. */ wrong = '';
     // What goes takes room from the rest, so everything is painted again. Whoever uses the keyboard stays where they were.
     const draw = () => {
-      const saved = o.saved(), ahead = o.ahead(); kept.hidden = saved === null || (up && m.saved && m.balance !== null); kept.textContent = fill(x.savedNow, { n: number(saved ?? 0) }); plot.replaceChildren(...(ahead ? [this.ahead(ahead)] : [])); toPlot.hidden = !ahead?.can && !errandReady;
+      const saved = o.saved(), ahead = o.ahead(); kept.hidden = saved === null || (up && m.saved && m.balance !== null); kept.textContent = fill(x.savedNow, { n: number(saved ?? 0) }); 
+      // The closest one in sight, and the others with the rest. What they could pay and is not on sale now goes last.
+      const goals: Goal[] = closest([...(ahead ? [{ near: ahead.can ? 1 : ahead.have >= ahead.total ? 0 : livesAway(ahead.total - ahead.have, s.tokens, LEAST_HAUL), draw: () => this.ahead(ahead) }] : []), ...(m.league?.ahead ? [this.league(m.league)] : []), ...(m.errand ? [{ near: Math.min(1, m.errand.value / ERRANDS[m.errand.id].goal), draw: () => this.errand(m.errand!) }] : []), ...(next ? [{ near: this.part(m.next!), draw: () => next }] : [])]);
+      goal.replaceChildren(...goals.slice(0, 1).map((g) => g.draw())); others.replaceChildren(...goals.slice(1).map((g) => g.draw())); toPlot.hidden = !ahead?.can && !errandReady;
       const row = [things, same, bring].find((b) => b.contains(document.activeElement)), at = row ? [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
-      things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) { bring.replaceChildren(...this.bringing(o.entry(), o, draw)); same.replaceChildren(...this.same(o, wrong, (no) => { wrong = no; draw(); })); } const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up ? x.playAgain : x.again;
+      bring.hidden = !this.more && !o.entry?.().value; things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) { const e = o.entry(), packs = this.bringing(e, o, draw); /* Without tokens for it there is nothing to choose. */ bring.replaceChildren(...(e.options.some((p) => p.value && !p.disabled) ? packs : packs.slice(1))); same.replaceChildren(...this.same(o, wrong, (no) => { wrong = no; draw(); })); } const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up ? x.playAgain : x.again;
       if (row) [...row.querySelectorAll('button')][at]?.focus({ preventScroll: true });
     };
+    const rest = h('div', { class: 'rest', hidden: !this.more }, facts, m.league ? h('p', { class: 'in-league' }, leagueBadge(m.league.league, false), h('span', null, fill(m.league.points ? x.league.gained : x.league.now, { points: number(m.league.points), n: m.league.place, league: leagueTitle(m.league.league) }))) : null, others, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null);
+    const fold = h('button', { type: 'button', class: 'plain fold', 'aria-expanded': this.more, onclick: () => { this.more = !this.more; rest.hidden = !this.more; fold.setAttribute('aria-expanded', String(this.more)); fold.textContent = this.more ? x.lessOfIt : x.moreOfIt; draw(); } }, this.more ? x.lessOfIt : x.moreOfIt);
     const { earlier } = o, toPlot = h('button', { type: 'button', class: 'home', onclick: o.toPlot }, x.plot.toPlot), go = h('button', { type: 'button', onclick: o.again }), again = (main: boolean) => { go.className = main ? 'main' : ''; return go; };
     draw(); const menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
     this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o, kept)), up ? h('p', null, kept) : null, things, same,
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
-      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, m.league ? h('p', { class: 'in-league' }, leagueBadge(m.league.league, false), h('span', null, fill(m.league.points ? x.league.gained : x.league.now, { points: number(m.league.points), n: m.league.place, league: leagueTitle(m.league.league) }))) : null, m.errand ? this.errand(m.errand) : null, plot, m.next ? this.next(m.next, o) : null, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null, bring),
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, goal, fold, rest, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
       h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut ? null : again(!up || !claim), !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, menu(!!m.cut && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });
   }
 
   /** What got out, and what happens with it now. */
-  private saved(m: Ending, { isPrivate }: EndingActions): (Node | null)[] {
+  private saved(m: Ending, { isPrivate, toppled }: EndingActions): (Node | null)[] {
     const x = t(), s = m.summary, things = m.weapon || m.ability || m.armor || m.supplies;
     const text = [m.cut ? x.cutText : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
         m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
-    return [h('h2', null, m.cut ? x.cutTitle : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens), m.best ? h('p', { class: 'best' }, x.newBest) : null, text ? h('p', null, text) : null];
+    // The best one there has been takes the place of the usual words, and more room.
+    return [h('h2', { class: m.best ? 'great' : '' }, m.cut ? x.cutTitle : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens, !!m.best), toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
   }
   /** Who did it, what with and how close it was. */
-  private lost({ by, summary: { lost } }: Ending, { studio, wore }: EndingActions, kept: Node): (Node | null)[] {
+  private lost({ by, summary: { lost } }: Ending, { studio, wore, toppled }: EndingActions, kept: Node): (Node | null)[] {
     const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : x.deletedPlain;
     return [h('h2', null, who), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
-      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept)];
+      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), toppled ? this.topple(toppled) : null];
   }
   /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
-  private counting(n: number) {
-    const e = tokens(n, 'big'), shown = e.lastElementChild!; if (n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return e;
+  private counting(n: number, great = false) {
+    const e = tokens(n, great ? 'big great' : 'big'), shown = e.lastElementChild!; if (n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return e;
     e.setAttribute('role', 'img'); e.ariaLabel = number(n); shown.textContent = '0'; let from = 0;
     const step = (now: number) => {
       if (!e.isConnected || !this.open) return;
@@ -103,6 +111,14 @@ export class Dialog {
     const x = t(), timed = 'reward' in c, goal = timed ? TIMED[c.id].goal : CHALLENGES[c.id].goal;
     return h('div', { class: 'next' }, h('h3', null, x.nextChallenge), timed ? prize(studio, c.reward) : reward(studio, c.id, look), h('div', null, h('b', null, timed ? timedText(TIMED[c.id]) : challengeText(c.id)), h('small', null, timed ? rewardName(c.reward) : partName(c.id)),
       bar(c.value / goal, [timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value), guest ? x.nextGuest : ''].filter(Boolean).join('. '))));
+  }
+  private topple(name: string) { return h('p', { class: 'best' }, fill(t().toppled, { name })); }
+  /** How much of a challenge is done. */
+  private part(c: Nearest) { return c.value / ('reward' in c ? TIMED[c.id].goal : CHALLENGES[c.id].goal); }
+  /** Passing the next one in the league. */
+  private league({ league, points, ahead, place }: NonNullable<Ending['league']>): Goal {
+    const x = t().league, { name, points: more } = ahead!, near = livesAway(more, points, LEAST_HAUL * leagueOf(league).worth);
+    return { near, draw: () => h('div', { class: 'next ahead' }, h('h3', null, x.goal), leagueBadge(league, false), h('div', null, h('b', null, fill(x.ahead, { n: number(more), name })), h('small', null, fill(x.now, { n: place, league: leagueTitle(league) })))) };
   }
   /** What they are building towards. */
   private ahead({ text, have, total, can }: Ahead) { const x = t().plot; return h('div', { class: 'next ahead' }, h('h3', null, x.next), houseIcon(), h('div', null, h('b', null, text), can ? null : h('div', { class: 'meter' }, h('b', { style: `width:${(have / total) * 100}%` })))); }
@@ -127,6 +143,12 @@ export class Dialog {
     const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin) : 'ability' in f ? power(f.ability) : piece(f.armor), h('small', null, f.on ? x.goesAgain : x.takeAgain)))
       : [w && !w.sold ? gun(w.id, w.skin) : null, a && !a.sold ? power(a.id) : null, armor && !armor.sold ? piece(armor) : null].filter((f) => f !== null).map((f) => h('figure', null, f));
     return shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [];
+  }
+
+  /** They have gone up to another league. Nothing comes with it: only what they have done, with room. */
+  promoted(r: LeagueResult, done: (look: boolean) => void) {
+    const x = t(), to = r.league + r.moved, leave = (look: boolean) => { this.close(); done(look); };
+    this.show(h('div', { class: 'promoted' }, leagueBadge(to, false), h('h2', null, fill(x.league.promoted, { league: leagueTitle(to) })), h('p', null, placeText(r)), h('p', { class: 'note' }, x.league.newStart)), h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: () => leave(true) }, x.league.see), h('button', { type: 'button', onclick: () => leave(false) }, x.close)));
   }
 
   /** What the match to create will be like. */

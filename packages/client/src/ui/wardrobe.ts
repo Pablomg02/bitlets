@@ -8,7 +8,7 @@ import { writeName } from './names.ts';
 import { bareFor, withPart } from './reward.ts';
 
 /** What the sheets need to know about the player. */
-export interface Player { look: Look; weapon: WeaponId; /** Of the basic weapon. */ skin: WeaponSkin; /** What the account has unlocked, discovered and bought. */ owned: ReadonlySet<string>; stats: Stats; guest: boolean; name: string; /** Saved. */ tokens: number; /** What they are saving for. */ wish: Good | null; /** What has come within reach since the last time that they looked. */ fresh: ReadonlySet<Good> }
+export interface Player { look: Look; weapon: WeaponId; /** Of the basic weapon. */ skin: WeaponSkin; /** What the account has unlocked, discovered and bought. */ owned: ReadonlySet<string>; stats: Stats; guest: boolean; name: string; /** Saved. */ tokens: number; /** What they are saving for. */ wish: Good | null; /** What has come within reach since the last time that they looked. */ fresh: ReadonlySet<Good>; /** Whether the shop has opened for them, and the challenges. Until then what only comes out of there is not in sight. */ sells: boolean; dares: boolean }
 export interface WardrobeActions { wear(l: Look): void; buy(g: Good): void; wish(g: Good | null): void; signUp(): void; redraw(): void }
 export const bar = (part: number, text: string) => h('div', { class: 'progress' }, h('div', { class: 'meter' }, h('b', { style: `width:${part * 100}%` })), h('small', null, text));
 export const meter = (id: Unlock, stats: Stats) => { const n = progress(id, stats); return bar(n / CHALLENGES[id].goal, challengeCount(id, n)); };
@@ -20,6 +20,9 @@ type Tab = (typeof TABS)[number];
 type Kind = Exclude<keyof typeof PARTS, 'weapon'>;
 const KINDS: Record<Tab, readonly Kind[]> = { shape: ['shape'], color: ['color', 'finish'], eyes: ['eyes'], hat: ['hat'], paint: ['paint'], effects: ['trail', 'wipe', 'lift'], tag: ['tag'] };
 const kindOf = (id: string) => id.split(':')[0] as Kind;
+/** Whether they are to know that it exists. */
+const inSight = (p: Player, id: Part) => isOpen(id, p.owned) || (isGood(id) ? p.sells : p.dares);
+const partsIn = (p: Player, kind: Kind) => (PARTS[kind] as readonly (string | number)[]).map((v) => `${kind}:${v}` as Part).filter((id) => inSight(p, id));
 /** Milliseconds of each frame for painting small pictures. There are many, and the first ones also have to build what they show. */
 const PAINTING = 5;
 /** The oldest ones go: every look that somebody tries has its own. */
@@ -47,25 +50,25 @@ export class Wardrobe {
   /* ---------- Your bit ---------- */
   render(p: Player): HTMLElement[] {
     this.queue = [];
-    const x = t(), names: Record<Tab, string> = { shape: x.shape, color: x.color, eyes: x.eyes, hat: x.hat, paint: x.paint, effects: x.effects, tag: x.tag };
-    return this.page(p, x.tabBit, tabs(x.tabBit, TABS.map((value) => ({ value, label: names[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.act.redraw(); }), ...this.shelves(p));
+    const x = t(), names: Record<Tab, string> = { shape: x.shape, color: x.color, eyes: x.eyes, hat: x.hat, paint: x.paint, effects: x.effects, tag: x.tag }, there = TABS.filter((tab) => KINDS[tab].some((k) => partsIn(p, k).length > Number(k === 'hat'))); if (!there.includes(this.tab)) this.tab = 'shape';
+    return this.page(p, x.tabBit, tabs(x.tabBit, there.map((value) => ({ value, label: names[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.act.redraw(); }), ...this.shelves(p));
   }
   private page(p: Player, title: string, ...parts: HTMLElement[]) {
     this.player = p; this.portrait = h('canvas', { class: 'portrait' }); if (this.trying && isOpen(this.trying, p.owned) && !isGood(this.trying)) this.trying = null;
     return [h('h2', null, title), h('div', { class: 'editor' }, h('div', { class: 'mirror' }, this.portrait, this.about(p)), h('div', { class: 'parts' }, parts))];
   }
   private shelves(p: Player): HTMLElement[] {
-    const x = t(), kinds = KINDS[this.tab]; if (this.tab === 'color') return [this.colors(p), h('h3', null, x.finish), this.pieces(p, 'finish')];
-    return (kinds as readonly Exclude<Kind, 'color'>[]).flatMap((k) => [...(kinds.length > 1 ? [h('h3', null, x[k])] : []), ...(k === 'paint' ? [h('p', { class: 'note' }, x.shop.paintHelp)] : []), this.pieces(p, k)]);
+    const x = t(), kinds = KINDS[this.tab]; if (this.tab === 'color') return [this.colors(p), ...(partsIn(p, 'finish').length ? [h('h3', null, x.finish), this.pieces(p, 'finish')] : [])];
+    return (kinds as readonly Exclude<Kind, 'color'>[]).filter((k) => partsIn(p, k).length).flatMap((k) => [...(kinds.length > 1 ? [h('h3', null, x[k])] : []), ...(k === 'paint' ? [h('p', { class: 'note' }, x.shop.paintHelp)] : []), this.pieces(p, k)]);
   }
   private colors(p: Player) {
     const x = t(), chosen = this.trying && kindOf(this.trying) === 'color' ? Number(this.trying.split(':')[1]) : p.look.color;
-    return choice(x.color, COLORS.map((c, i) => { const id = `color:${i}` as const, open = isOpen(id, p.owned); return { value: i, label: h('span', { class: open ? '' : 'sold', style: `background:${c}`, 'aria-label': `${partName(id)}${open ? '' : `, ${number(GOODS[id as Good])} tokens`}` }) }; }), chosen, (i) => this.pick(p, `color:${i}`), 'colors');
+    return choice(x.color, COLORS.map((c, i) => [c, i] as const).filter(([, i]) => inSight(p, `color:${i}` as Part)).map(([c, i]) => { const id = `color:${i}` as const, open = isOpen(id, p.owned); return { value: i, label: h('span', { class: open ? '' : 'sold', style: `background:${c}`, 'aria-label': `${partName(id)}${open ? '' : `, ${number(GOODS[id as Good])} tokens`}` }) }; }), chosen, (i) => this.pick(p, `color:${i}`), 'colors');
   }
   private pieces(p: Player, kind: Exclude<Kind, 'color'>) {
     const x = t(), extra = kind in EXTRAS, worn = p.look[kind as Extra];
     const none = h('button', { type: 'button', class: 'piece', 'data-item': `none:${kind}`, 'aria-pressed': !worn && !(this.trying && kindOf(this.trying) === kind), onclick: () => { this.reset(); const { [kind as Extra]: _, ...rest } = p.look; this.act.wear(rest); } }, this.none(p, kind as Extra), h('span', null, kind === 'finish' || kind === 'tag' ? x.shop.plain : x.shop.nothing));
-    return h('div', { class: 'pieces', role: 'group', 'aria-label': x[kind] }, extra ? none : null, (PARTS[kind] as readonly string[]).map((v) => this.piece(p, `${kind}:${v}` as Part)));
+    return h('div', { class: 'pieces', role: 'group', 'aria-label': x[kind] }, extra ? none : null, partsIn(p, kind).map((id) => this.piece(p, id)));
   }
   private none(p: Player, kind: Extra) { const { [kind]: _, ...look } = p.look; return this.picture(`none:${kind}${kind === 'tag' ? p.name : ''}`, look, (c) => { if (kind === 'paint') this.studio.gun(c, 'raygun', 'stock', true); else if (kind === 'tag') this.sign(c, p.name, undefined); else if (kind === 'finish') this.studio.still(c, { ...look, hat: 'none' }, 'pistol'); else this.studio.still(c, look, 'pistol'); }); }
   private pick(p: Player, id: Part) { this.reset(); if (isOpen(id, p.owned)) { this.latest = id; this.act.wear(withPart(p.look, id)); } else { this.trying = id; this.act.redraw(); } }

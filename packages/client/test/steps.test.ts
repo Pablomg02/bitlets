@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { memory, type Box } from './page.ts';
+import { ALL_OPEN, ARMORY, DEFAULT_LOOK, MAX_ENTRY, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
+import { en } from '../src/i18n/en.ts';
+import type { Profile, ServerInfo } from '../src/net/api.ts';
+import type { Studio } from '../src/render/studio.ts';
+const { Menu } = await import('../src/ui/menu.ts'), { loadSettings } = await import('../src/settings.ts'), { closest, livesAway } = await import('../src/ui/closest.ts'), { setLanguage, fill } = await import('../src/i18n/index.ts');
+setLanguage('en');
+
+const INFO = { name: 'Bitlets', signup: true, privateRooms: true, friends: true, suggestions: true, source: '', guide: 'https://example.org', players: 0, operator: '' } as ServerInfo;
+const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0, look: { ...DEFAULT_LOOK }, rank: 3, created: 7, weapons: [], collection: ['pistol:stock', 'knife:stock'], bought: [], totals: {}, challenges: [], stored: [], storedAbilities: [], storedArmor: [], supplies: noStock(), armory: 0, twoFactor: false, backupLeft: 0, twoFactorEnds: null, notice: null, previousRecoveryUntil: null, nameChange: null, nameRemoved: null, inRanking: true, league: null, ...o });
+/** The real menu, with a server that says this. */
+async function open(profile: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = []) {
+  const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
+  const settings = loadSettings(), menu = new Menu(settings, { ready: false } as unknown as Studio, { play: () => void went.push('play'), createRoom() {}, invite() {}, alone() {}, changed() {}, plot: () => void went.push('plot'), city: () => void went.push('city'), plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted: (r, done) => { said.push(r); done(false); } }), root = menu.root as unknown as Box;
+  const all = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; }), page = { menu, settings, asked, went, all, tabs: () => all('nav button').filter((b) => b.dataset.item?.startsWith('tab ')).map((b) => b.dataset.item!.slice(4)), count: () => all('button, input, a').length, intro: () => all('.intro')[0]?.dataset.item?.slice(6) ?? null, left: () => all('.start')[0]!.text, get: (item: string) => all(`[data-item="${item}"]`)[0] ?? null, back: async () => { menu.show(); await new Promise((r) => setTimeout(r, 5)); } };
+  await page.back(); return page;
+}
+const TABS = { armory: 'inventory', league: 'ranking', shop: 'shop' } as const;
+
+test('the menu of a new account has five ways to go, and each upload adds one thing that says what it is, once', async () => {
+  memory.clear(); const p = person(), page = await open(p); assert.deepEqual(page.tabs(), ['bit', 'options', 'account']); assert.equal(page.count(), 6, 'with playing, the plot and a friend'); assert.equal(page.intro(), null); assert.ok(page.left().includes(fill(en.steps.first, { what: en.steps.names.armory }))); assert.ok(!page.left().includes('#3'));
+  for (const [i, step] of STEPS.entries()) {
+    p.totals = { uploads: i + 1, matches: 9 }; if (i) p.league = { league: 0, last: null }; await page.back(); assert.equal(page.intro(), step); const tab = TABS[step as keyof typeof TABS]; if (tab) assert.ok(page.tabs().includes(tab), step); assert.equal(!!page.get('city'), i >= 2, 'the city'); assert.equal(page.left().includes('#3'), i >= 1, 'their place');
+    assert.equal(page.left().includes(en.steps.next.split('{')[0]!), i + 1 < ALL_OPEN);
+    page.get(`intro ${step}`)!.press(); if (step === 'city') assert.deepEqual(page.went, ['city']); else assert.equal(page.menu.sheet, tab ?? 'inventory'); if (page.menu.sheet) page.menu.open(null); else page.menu.render(); assert.equal(page.intro(), null, 'said once'); await page.back(); assert.equal(page.intro(), null);
+  }
+  assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); const again = await open(p); assert.equal(again.intro(), null, 'nor after loading the page');
+});
+
+test('several uploads in a row open everything that they have to, and it is introduced one at a time', async () => {
+  memory.clear(); const p = person({ totals: { uploads: 3 }, league: { league: 0, last: null } }), page = await open(p); assert.equal(page.intro(), 'armory'); assert.ok(page.get('city')); page.menu.open('inventory'); page.menu.open(null); assert.equal(page.intro(), null, 'the next one waits for the next time'); await page.back(); assert.equal(page.intro(), 'league');
+  // Whoever goes to play has read it.
+  page.menu.taken(false, null); await page.back(); assert.equal(page.intro(), 'city'); page.get('city')!.press(); await page.back(); assert.equal(page.intro(), null);
+});
+
+test('whoever had an account before sees all of it, as it was, and nothing is introduced', async () => {
+  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.bring, en.baseWeapon, en.twoAbilities, en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
+  memory.clear(); const over = await open(person({ totals: { opened: 5, uploads: 1 } })); assert.equal(over.tabs().length, 6, 'also after starting over'); assert.equal(over.intro(), null);
+});
+
+test('a guest opens the same with their uploads, and takes it along to an account', async () => {
+  memory.clear(); const page = await open(null), end = (o: object = {}) => page.menu.received({ t: 'end', how: 'uploaded', saved: false, balance: null, summary: { tokens: 9 }, ...o } as unknown as Extract<ServerMessage, { t: 'end' }>); assert.deepEqual(page.tabs(), ['bit', 'options', 'account']); assert.ok(page.left().includes(en.steps.first.split('{')[0]!));
+  page.menu.taken(true, null); end(); assert.equal(page.settings.uploads, 0, 'a private match'); page.menu.taken(false, null); end({ how: 'deleted' }); assert.equal(page.settings.uploads, 0); end(); await page.back(); assert.equal(page.intro(), 'armory'); assert.ok(page.all('.intro')[0]!.text.includes(en.steps.guest.armory)); end(); await page.back(); assert.ok(page.tabs().includes('ranking'));
+  const mine = await open(person({ totals: { uploads: 1 } })); assert.ok(mine.tabs().includes('ranking'), 'what they had seen does not close'); assert.ok(mine.tabs().includes('inventory'));
+  // Somebody who had uploaded in this browser before there were steps.
+  memory.set('bitlets', JSON.stringify({ home: true })); const old = await open(null); assert.equal(old.tabs().length, 6); assert.equal(old.intro(), null);
+});
+
+test('the introductions are for whoever is new, and not for whoever signs in', async () => {
+  memory.clear(); const page = await open(null), { forms } = page.menu as unknown as { forms: { entered(e: object, next: string): void } }, enter = (totals: Profile['totals'], next: string) => { page.menu.session.profile = null; forms.entered({ profile: person({ totals }) }, next); return page.settings.met; };
+  assert.deepEqual(enter({ uploads: 3 }, 'home'), ['armory', 'league', 'city'], 'they know them from another browser'); page.settings.uploads = 1; assert.deepEqual(enter({ uploads: 1 }, 'offer'), ['armory'], 'somebody else, who had uploaded once as a guest');
+});
+
+test('the demo has everything from the start', async () => { memory.clear(); const page = await open(null, { everything: true, signup: false }); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!)); });
+
+test('what is not open yet cannot be reached from elsewhere', async () => {
+  memory.clear(); const page = await open(person()); assert.equal(page.menu.first.has('city'), false); page.menu.toArmory(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.steps.names.armory)); page.menu.open('bit'); const sheet = page.all('.sheet')[0]!; assert.equal(sheet.querySelectorAll('.closed, .ware').length, 0, 'no wall of locks'); assert.ok(!sheet.text.includes(en.effects) && !sheet.text.includes(en.paint));
+});
+
+const armed = (o: Partial<Profile> = {}) => person({ tokens: 900, totals: { opened: 99 }, stored: [{ id: 11, weapon: 'rifle', skin: 'stock', until: 0 }], storedArmor: [{ id: 12, armor: 'light', points: 25 }], supplies: { ...noStock(), patches: { ...noStock().patches, patch: 2 } }, ...o });
+test('what was chosen stays chosen when the page is loaded again, and the tokens do not', async () => {
+  memory.clear(); const first = await open(armed()); first.get('armory')!.press(); for (const item of ['take 11', 'take 12', 'one patch', 'one patch']) first.get(item)!.press(); first.menu.setEntry(100); assert.equal(first.menu.entry, 100);
+  const again = await open(armed()), goes = (m: InstanceType<typeof Menu>): [string | undefined, string | undefined, Supplies['patches']] => [m.stored?.weapon, m.armor?.armor, m.supplies.patches]; assert.deepEqual(goes(again.menu), ['rifle', 'light', ['patch', 'patch']]); assert.equal(again.menu.entry, 0); assert.ok(again.left().includes(en.inventory.goes) && again.left().includes(en.inventory.gear)); assert.ok(!again.left().includes(en.inventory.gone));
+  // What is no longer at home does not go, and it says so.
+  const less = await open(armed({ stored: [], supplies: { ...noStock(), patches: { ...noStock().patches, patch: 1 } } })); assert.deepEqual(goes(less.menu), [undefined, 'light', ['patch']]); assert.ok(less.left().includes(en.inventory.gone)); const fewer = await open(armed({ stored: [], supplies: noStock() })); assert.deepEqual(goes(fewer.menu), [undefined, 'light', []]); assert.ok(fewer.left().includes(en.inventory.less));
+  // It goes once, and it is not for whoever comes next.
+  fewer.menu.taken(false, { weapon: null, armor: 'light', ...noSupplies() }); assert.equal((await open(armed())).menu.armor, null); const other = await open(armed()); other.get('armory')!.press(); other.get('take 11')!.press(); assert.equal((await open(armed({ created: 8 }))).menu.stored, null); await open(null); assert.equal(loadSettings().going, null);
+});
+
+test('something that was protected when it was chosen does not go by itself when it can be lost', async () => {
+  memory.clear(); const guard = (until: number) => armed({ stored: [{ id: 11, weapon: 'rifle', skin: 'mint', until }] }), first = await open(guard(Date.now() + 5000)); first.get('armory')!.press(); first.all('.thing').find((b) => b.dataset.item?.startsWith('thing') && b.text.includes(en.weapon.rifle))!.press(); assert.equal(first.menu.stored?.id, 11);
+  const again = await open(guard(Date.now() - 5)); assert.equal(again.menu.stored, null); assert.ok(again.left().includes(en.inventory.ended));
+});
+
+test('a broken memory chooses nothing', () => { for (const going of [1, 'x', {}, { of: 'a' }, { of: 7, weapon: 'x', supplies: 3, safe: 'no' }]) { memory.set('bitlets', JSON.stringify({ going, entry: 500, uploads: 1e9, met: ['x', 'shop'] })); const s = loadSettings(); assert.equal(s.entry, 0); assert.ok(s.uploads <= ALL_OPEN); assert.deepEqual(s.met, ['shop']); if (s.going) assert.deepEqual(s.going, { of: 7, weapon: null, ability: null, armor: null, safe: [], supplies: noSupplies(), worth: 0 }); } });
+
+test('the armoury says one limit, marks what does not fit and explains itself where one has pressed', async () => {
+  memory.clear(); const page = await open(armed({ stored: [], storedArmor: [], tokens: 2000 })); page.get('armory')!.press(); page.get('sale rifle')!.press(); const bar = () => page.all('.outfit')[0]!.text; assert.ok(bar().includes(fill(en.armory.bought, { n: 180, max: ARMORY.most }))); assert.ok(!bar().includes(String(MAX_ENTRY)));
+  assert.ok(page.get('sale medium')!.text.includes(en.armory.over)); assert.ok(!page.get('sale light')!.text.includes(en.armory.over)); page.get('sale medium')!.press(); const why = fill(en.armory.most, { max: ARMORY.most, n: 270 }); assert.ok(bar().includes(why)); assert.ok(page.get('sale medium')!.text.includes(why)); assert.ok(!page.left().includes(why), 'not in the other column'); assert.equal(page.get('sale medium')!.attributes['aria-pressed'], 'false');
+  page.get('sale light')!.press(); assert.ok(!bar().includes(why)); assert.ok(bar().includes(fill(en.armory.bought, { n: 225, max: ARMORY.most })));
+  // With nothing bought, the limit is the other one.
+  memory.clear(); const own = await open(armed()); own.get('armory')!.press(); own.get('take 11')!.press(); assert.ok(own.all('.outfit')[0]!.text.includes(fill(en.armory.worth, { n: 180, max: MAX_ENTRY })));
+});
+
+test('going up is told once, and the rest of the ways a week ends stay where they were', async () => {
+  const last = { week: 1, league: 1, place: 2, points: 50, played: true }, told = async (moved: -1 | 0 | 1) => { memory.clear(); const said: unknown[] = [], page = await open(person({ totals: { opened: 99 }, league: { league: 1, last: { ...last, moved } } }), {}, said); await page.menu.load(); return { n: said.length, asked: page.asked.filter((a) => a === '/api/me/league').length, line: page.all('.last-week').length }; };
+  const up = await told(1); assert.ok(up.n >= 1 && up.asked === up.n); assert.equal(up.line, 0); assert.deepEqual(await told(0), { n: 0, asked: 0, line: 1 }); assert.equal((await told(-1)).line, 1);
+});
+
+test('the closest goal is the one that takes the fewest lives', () => {
+  const g = (near: number, name: string) => ({ near, draw: () => name as never }); assert.deepEqual(closest([g(0.2, 'house'), g(0.9, 'league'), g(0.9, 'errand')]).map((q) => q.draw()), ['league', 'errand', 'house']); assert.equal(livesAway(0, 0, 50), 1); assert.equal(livesAway(80, 80, 50), 0.5); assert.equal(livesAway(50, 0, 50), 0.5); assert.ok(livesAway(2000, 5, 50) < livesAway(110, 5, 50));
+});
+
+test('the end of a match has one goal and the rest behind one press, and what does not happen every day has room', async () => {
+  const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), root = dialog.root as unknown as Box, seen = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; });
+  const show = (m: object, o: object = {}) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, ...m } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [{ value: 0, label: 'None', disabled: false }, { value: 100, label: '100', disabled: false }], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [], outfit: () => null, wore: false, earlier: null, toppled: null, ahead: () => ({ text: 'the house', have: 90, total: 900, can: false }), toPlot() {}, again() {}, menu() {}, keep() {}, ...o } as never);
+  const end = { league: { league: 0, points: 80, place: 6, ahead: { name: 'Vim', points: 20 } }, errand: { id: 'boxes', value: 0 }, next: { id: 'shape:mushroom', value: 2 } }; delete (end as { errand?: object }).errand; show(end);
+  const told = () => seen('.told')[0]!.text, goals = () => seen('.next, .moved-on').length; assert.equal(goals(), 1); assert.ok(told().includes(fill(en.league.ahead, { n: 20, name: 'Vim' }))); assert.ok(!told().includes('the house') && !told().includes(en.survived) && !told().includes(en.bring)); assert.equal(seen('button').length, 3, 'more, again and the menu');
+  seen('.fold')[0]!.press(); assert.equal(goals(), 3); assert.ok(told().includes('the house') && told().includes(en.survived) && told().includes(en.bring)); seen('.fold')[0]!.press(); assert.equal(goals(), 1);
+  // What can already be bought goes before anything else, and nobody is told of a league that has not opened.
+  show({ next: end.next }, { ahead: () => ({ text: 'buy it', have: 90, total: 80, can: true }) }); assert.ok(told().includes('buy it')); assert.ok(!told().includes(en.league.goal)); show({ how: 'deleted', balance: null, by: { bit: 'Zip' } }, { toppled: 'Yaml', ahead: () => null }); assert.ok(told().includes(fill(en.toppled, { name: 'Yaml' }))); assert.equal(goals(), 0);
+  show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
+});
