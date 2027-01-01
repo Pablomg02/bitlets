@@ -154,6 +154,27 @@ Where it comes from: 14 matches of 28 minutes with bots, 4,438 lives, each one a
 In 8 simulated matches of 14 minutes, bots spend 60% more than when there were two kinds of machine at full price, 265 tokens every 10 minutes against 168. They are
 deleted as often, 4.1 times. They upload less, 92 tokens against 140, because they spend it: watch whether people do the same.
 
+### The black market
+
+What makes one strongest is not got at home: it is won by taking a risk on the island. Machines stop at a raygun for 240, so from about 400 on tokens made nobody stronger. Now a stall in the middle
+sells what they do not. Every number is in `MARKET`, in `content.ts`.
+
+| | |
+|---|---|
+| Where | One of five places in the ruins, never the same twice in a row. The next one is on the map a minute before |
+| When | Open for 4 minutes and closed for 1, or sooner if nothing is left |
+| What | One of each: a freezer or a laser, meteors or a helper, and heavy armour |
+| Price | 600 for the weapon, 500 for the ability and 400 for the armour. All of them are worth less |
+
+- **Only tokens won on the island in that life pay.** Somebody who lands with 500 would only have to walk there. What was brought stays as it was.
+- **One of each, and a different place each time,** so that what is rare goes on being rare and nobody can wait at the door for those who come to spend.
+- **Everybody knows where it is and what is left,** from the map. Coming in with a lot of tokens is a risk, and that is the point.
+- **What is bought is like anything found:** it goes home with an upload, and falls with whoever is deleted. The armoury does not sell it.
+- **It does not lower the step of [the bonus](#the-bonus-for-staying),** but there are fewer tokens left for it to add to. Buying or leaving with more is the decision.
+- **It is no place for bots to fight over:** those who are not easy go if they have won enough and are close.
+
+In 10 simulated matches of 20 minutes it opened 40 times and sold 15 things, and the rest were deleted as often with it as without it, 2.0 times every 10 minutes. People will buy more than bots do: watch `t_buy`.
+
 ### Bringing tokens in
 
 There are two ways of coming in with more than a basic weapon: bring tokens and spend them at a machine once inside, where others can
@@ -201,8 +222,8 @@ Again, now that bullets, consumables and armour can come from the inventory, ove
 | Rifle, heavy armour, two Encryptions and 60 rifle bullets | 495 | 4.6 | 2.5 |
 
 - Bullets and consumables help to fight and change little of how often one is deleted.
-- **Armour does make whoever brings it harder to delete,** which no weapon or token did. The most is with a rifle and the heavy one, 2.5 times against 4.2. The heavy one is never sold, so each of
-  those lives costs a piece that only the big bugs drop.
+- **Armour does make whoever brings it harder to delete,** which no weapon or token did. The most is with a rifle and the heavy one, 2.5 times against 4.2. The heavy one is only sold in [the black market](#the-black-market), so each of
+  those lives costs a piece that somebody had to win.
 - Whoever carries tokens is deleted more, because they are worth chasing. That is why 500 tokens come out worse than the same in things.
 - If it is too much with people, the first thing to try is that armour counts for more than what it is worth.
 
@@ -444,7 +465,7 @@ Simulated players, 40 of each kind, who build like the bots of the city with wha
 | Basic: pistol, knife, katana | Always yours. Some are won in permanent challenges | Kept |
 | Protected | Weekly and monthly challenges | Kept for 7 days, and nobody can steal it; then it becomes normal |
 | Normal | Bought in a machine, taken from someone, or stored from another match | Lost |
-| Special: sniper rifle, freezer, laser, and others to come | Never sold: see "Where special weapons come from" | Lost |
+| Special: sniper rifle, freezer, laser, and others to come | Not in the machines: see "Where special weapons come from" | Lost |
 
 Better weapons weigh more and slow you down, half as much on your back as in your hands. Once a challenge weapon's week is over it starts changing hands, so weapons from past
 seasons keep circulating. Each weapon has several skins; you discover a weapon or a skin the first time you hold it.
@@ -578,7 +599,7 @@ same as with nothing (3.4 and 3.8), and a raygun deletes more (4.4 and 4.4). It 
 
 ### The freezer and the laser
 
-They change how one fights, not only how much it hurts. Both are ultra rare, use energy and are never sold. Several shots come out of each bullet, and one only goes in when there is room for all of them, so reloading early wastes nothing.
+They change how one fights, not only how much it hurts. Both are ultra rare, use energy and are only sold in [the black market](#the-black-market). Several shots come out of each bullet, and one only goes in when there is room for all of them, so reloading early wastes nothing.
 
 | Weapon | Worth | What it does | How to answer it |
 |---|---|---|---|
@@ -606,7 +627,7 @@ Chance moves these by three or four tenths. The laser is the best there is in th
 
 ### Where special weapons come from
 
-Machines sell the ordinary weapons. The sniper rifle, the freezer and the laser are never sold. The usual way to get one is to delete whoever carries it, and that bit had to get it first:
+Machines sell the ordinary weapons. The sniper rifle is never sold, and the freezer and the laser only in [the black market](#the-black-market). The usual way to get one is to delete whoever carries it, and that bit had to get it first:
 
 | Way | What it does |
 |---|---|
@@ -635,7 +656,7 @@ Points that are spent before health. Everybody can see what somebody wears and h
 |---|---|---|---|
 | Light | 25 | Common | Machines, shells, chests, Trojans and, now and then, daemons |
 | Medium | 50 | Rare | Machines, Trojans, Sniffers, The Ransomware, The Overflow and one shell out of three |
-| Heavy | 75, and walks 5% slower | Ultra rare | The Firewall, The Goose and The Monolith. Never sold |
+| Heavy | 75, and walks 5% slower | Ultra rare | The Firewall, The Goose, The Monolith and [the black market](#the-black-market) |
 
 - **It never comes back by itself.** A machine charges it, 25 points at a time. Winning a fight costs armour, so whoever is ahead has to stop now and then.
 - **The piece stays on when it is empty,** and falls at least half charged when its owner is deleted. Whoever falls has always run out, so if the points were everything there would never be any armour to take.
