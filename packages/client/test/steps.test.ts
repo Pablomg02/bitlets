@@ -77,9 +77,12 @@ test('the last step does not bring a long menu, and what one starts with is one 
 });
 
 test('whoever creates an account is told once what can be turned on, and goes back to what they were at', async () => {
-  memory.clear(); const page = await open(null), { forms } = page.menu as unknown as { forms: { entered(e: object, next: string): void } }, sheet = () => page.all('.sheet')[0]!, press = (label: string) => sheet().querySelectorAll('button').find((b) => b.text === label)!.press(), x = en.account;
+  memory.clear(); const page = await open(null), { forms } = page.menu as unknown as { forms: { entered(e: object, next: string, said?: string): void } }, sheet = () => page.all('.sheet')[0]!, press = (label: string) => sheet().querySelectorAll('button').find((b) => b.text === label)!.press(), x = en.account;
   page.menu.open('account'); forms.entered({ profile: person() }, 'created'); page.menu.render(); assert.ok(sheet().text.includes(fill(x.createdCode, { account: en.tabAccount })) && sheet().text.includes(x.createdTwo)); press(x.waitDone); assert.equal(page.menu.sheet, null);
   page.menu.open('account'); assert.ok(!sheet().text.includes(x.createdTwo), 'only once'); assert.ok(sheet().text.includes(x.recoveryNone)); press(x.recoveryGet); assert.ok(sheet().text.includes(x.recoveryFirst) && !sheet().text.includes(x.renewStays), 'there is no other to talk about');
+  // The answer may come when they have closed it: then it waits, with what it had to say.
+  page.menu.open(null); forms.entered({ profile: person() }, 'created', 'too late'); page.menu.render(); page.menu.open('account'); assert.ok(sheet().text.includes(x.createdTwo) && sheet().text.includes('too late')); page.menu.open(null); page.menu.open('account'); assert.ok(!sheet().text.includes(x.createdTwo));
+  const create = () => { forms.entered({ profile: person() }, 'created'); page.menu.render(); press(x.waitDone); }; page.menu.keep(true); create(); assert.deepEqual([page.went, page.menu.sheet], [['plot'], null]); page.menu.open('account'); (page.menu as unknown as { returning: boolean }).returning = true; create(); assert.equal(page.menu.sheet, 'suggest');
   const old = await open(person({ recovery: true })); old.menu.open('account'); const said = old.all('.sheet')[0]!.text; assert.ok(said.includes(x.recoveryUse) && said.includes(x.renew) && !said.includes(x.recoveryNone));
 });
 

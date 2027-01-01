@@ -384,7 +384,7 @@ What someone changed with nothing but the password, the owner can undo with a re
 
 What this costs, or does not solve:
 
-- Without a recovery code there is nothing to undo it with: whoever gets the password can ask for the first code, or turn two-step verification on, and keep the account.
+- Without a recovery code there is nothing to undo it with: whoever gets the password can ask for the first code, or turn two-step verification on, and keep the account. Its owner cannot get in either after losing the phone and the backup codes.
 - A recovery code that was stolen keeps working for a week after it is replaced, and gets around two-step verification during its first
   week. The same goes for one that a thief got by renewing it with the password: an owner who only changes things from inside can still
   lose the account that week. Getting in with the older code is what throws the thief out.
