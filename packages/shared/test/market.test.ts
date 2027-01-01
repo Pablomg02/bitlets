@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, ARMOR, Lens, MARKET, Sim, SnapshotReader, SnapshotWriter, WARES, WEAPONS, abilityOut, bonusOf, costOf, getWorld, isFree, isSold, priceOf, ringAt, zoneAt, type Bit, type NoticeCode, type Ware } from '../src/index.ts';
+import { ABILITIES, ARMOR, BONUS, Lens, MARKET, Sim, SnapshotReader, SnapshotWriter, WARES, WEAPONS, abilityOut, bonusOf, costOf, getWorld, isFree, isSold, priceOf, ringAt, zoneAt, type Bit, type NoticeCode, type Ware } from '../src/index.ts';
 import { onRoad } from '../src/world.ts';
 import { deal, stepMarket } from '../src/sim/market.ts';
 
@@ -40,7 +40,7 @@ test('each thing is for whoever asks first, and it is theirs like anything found
   const { sim, m, me, notices, put } = meet(), other = put(3000); m.stock = ['laser', 'meteors', 'heavy'];
   assert.ok(sim.deal(me, 'laser') && sim.deal(me, 'meteors') && sim.deal(me, 'heavy')); assert.equal(me.tokens, 3000 - MARKET.price.laser - MARKET.price.meteors - MARKET.price.heavy);
   assert.deepEqual([me.weapon.id, abilityOut(me), me.armor], ['laser', 'meteors', { id: 'heavy', points: ARMOR.heavy.points }]); assert.ok(me.ammo.energy > 0 || WEAPONS.laser.ammo !== 'energy'); assert.deepEqual(m.stock, []); assert.ok(m.left <= 5);
-  assert.ok(!sim.deal(other, 'laser')); assert.equal(notices.at(-1), 'market_sold'); assert.equal(other.tokens, 3000); assert.equal(bonusOf(me.life, me.tokens), Math.floor(me.tokens / 2), 'spending does not lower the step of the bonus');
+  assert.ok(!sim.deal(other, 'laser')); assert.equal(notices.at(-1), 'market_sold'); assert.equal(other.tokens, 3000); assert.equal(bonusOf(me.life, me.tokens), Math.floor(me.tokens * BONUS.at(-1)!.part), 'spending does not lower the step of the bonus');
 });
 
 test('it only takes what was won on the island', () => {

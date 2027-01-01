@@ -156,7 +156,7 @@ deleted as often, 4.1 times. They upload less, 92 tokens against 140, because th
 
 ### The black market
 
-What makes one strongest is not got at home: it is won by taking a risk on the island. Machines stop at a raygun for 240, so from about 400 on tokens made nobody stronger. Now a stall in the middle
+What makes one strongest is not got at home: it is won by taking a risk on the island. Machines stop at a raygun for 240, so with a raygun, medium armour and consumables, about 400 in all, there was nothing left to want. Now a stall in the middle
 sells what they do not. Every number is in `MARKET`, in `content.ts`.
 
 | | |
@@ -164,7 +164,7 @@ sells what they do not. Every number is in `MARKET`, in `content.ts`.
 | Where | One of five places in the ruins, never the same twice in a row. The next one is on the map a minute before |
 | When | Open for 4 minutes and closed for 1, or sooner if nothing is left |
 | What | One of each: a freezer or a laser, meteors or a helper, and heavy armour |
-| Price | 600 for the weapon, 500 for the ability and 400 for the armour. All of them are worth less |
+| Price | 450 for the weapon, 350 for the ability and 250 for the armour. All of them are worth less |
 
 - **Only tokens won on the island in that life pay.** Somebody who lands with 500 would only have to walk there. What was brought stays as it was.
 - **One of each, and a different place each time,** so that what is rare goes on being rare and nobody can wait at the door for those who come to spend.
@@ -173,7 +173,25 @@ sells what they do not. Every number is in `MARKET`, in `content.ts`.
 - **It does not lower the step of [the bonus](#the-bonus-for-staying),** but there are fewer tokens left for it to add to. Buying or leaving with more is the decision.
 - **It is no place for bots to fight over:** those who are not easy go if they have won enough and are close.
 
-In 10 simulated matches of 20 minutes it opened 40 times and sold 15 things, and the rest were deleted as often with it as without it, 2.0 times every 10 minutes. People will buy more than bots do: watch `t_buy`.
+**How strong it makes one.** Hard bots that start every life with each thing, 8 matches of 25 minutes for each row, and 16 for nothing. Every 10 minutes:
+
+| Starts with | Is deleted | Deletes |
+|---|---|---|
+| Nothing | 2.31 ± 0.16 | 1.9 |
+| Medium armour | 1.91 ± 0.28 | 2.4 |
+| Heavy armour | 2.00 ± 0.36 | 3.0 |
+| Raygun | 1.40 ± 0.30 | 3.5 |
+| Laser | 1.42 ± 0.13 | 3.3 |
+| Freezer | 2.01 ± 0.19 | 2.8 |
+| Meteors | 2.64 ± 0.33 | 2.2 |
+| Helper | 2.61 ± 0.37 | 2.7 |
+| Raygun, medium armour and two Encryptions, from the machines | 1.11 ± 0.17 | 3.3 |
+| Laser, heavy armour, helper and three Encryptions | 1.22 ± 0.13 | 3.3 |
+
+- **Nobody becomes untouchable.** All of it together halves the times that one is deleted, as the best of the machines already does.
+- **Nor is it clearly stronger than what there was,** at least in the hands of bots, which use the abilities badly. That is why it does not cost 400 to 600, as it did at first: what one pays for is something rare that fights in another way, and that goes home.
+- **Getting there is half of the price.** Of the normal bots that had 400 and walked to a place in the middle, 53% arrived, and 25% of the hard ones, out of 44. Too few to trust that last figure.
+- With prices a third higher, 10 matches of 20 minutes sold 15 things, and the rest were deleted as often as without it, 2.0 times every 10 minutes. People will buy more than bots do: watch `t_buy`, and whether somebody waits at the door.
 
 ### Bringing tokens in
 

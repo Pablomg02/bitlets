@@ -207,7 +207,7 @@ export const MARKET = {
   stalls: 5, first: 90, open: 240, closed: 60, reach: 122,
   /** One thing of each of these every time. */
   shelves: [['freezer', 'laser'], ['meteors', 'helper'], ['heavy']],
-  price: { freezer: 600, laser: 600, meteors: 500, helper: 500, heavy: 400 },
+  price: { freezer: 450, laser: 450, meteors: 350, helper: 350, heavy: 250 },
 } as const satisfies { stalls: number; first: number; open: number; closed: number; reach: number; shelves: readonly (readonly (WeaponId | ArmorId | AbilityId)[])[]; price: Partial<Record<WeaponId | ArmorId | AbilityId, number>> };
 export type Ware = keyof typeof MARKET.price;
 export const WARES = Object.keys(MARKET.price) as Ware[];
