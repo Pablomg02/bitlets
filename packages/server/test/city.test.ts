@@ -9,6 +9,7 @@ import { VISITS_PER_MINUTE } from '../src/api/api.ts';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
+import { AGAIN_DAYS, REPORTS_A_DAY, REPORT_DAYS } from '../src/storage/reports.ts';
 import { openDatabase, transaction } from '../src/storage/database.ts';
 import type { Session } from '../src/storage/sessions.ts';
 import { BEFORE_CITY } from './before-city.ts';
@@ -170,4 +171,41 @@ test('a full city with the fullest plots is a small answer, and is worked out in
   time += 61_000; let turns = 0, done = false; const count = () => { if (!done) { turns++; setImmediate(count); } }; setImmediate(count); await server.accounts.city(server.accounts.session(all[0]!.cookie.split('=')[1]!)!); done = true; assert.ok(turns >= SEATS - 2, `${turns}`);
   // Also when many ask at once for what is remembered.
   turns = 0; done = false; setImmediate(count); await Promise.all(Array.from({ length: 30 }, (_, i) => server.accounts.city(server.accounts.session(all[i % SEATS]!.cookie.split('=')[1]!)!))); done = true; assert.ok(turns >= 28, `${turns}`);
+});
+
+/* ---------- Plots that draw something they should not ---------- */
+const reported = (a: Accounts) => a.reported().map((r) => [r.name, r.people]);
+
+test('only a neighbour that one can see is reported, once by each person, and nothing is hidden by itself', async () => {
+  const w = world(), [a, b, c] = await w.many(3), seat = (x: typeof a) => w.seats().find((s) => s.account === x!.id)!.seat, out = w.someone(); assert.ok(a && b && c);
+  for (const [who, s, name] of [[a, seat(b), c.name], [a, seat(a), a.name], [a, 99, b.name], [a, '1', b.name], [a, null, null], [out, seat(b), b.name]] as const) assert.equal(w.accounts.report(who.id, s, name), 'not_found'); assert.deepEqual(reported(w.accounts), []);
+  for (let i = 0; i < 3; i++) assert.equal(w.accounts.report(a.id, seat(b), b.name), null); assert.equal(w.accounts.report(c.id, seat(b), b.name), null); assert.equal(w.accounts.report(c.id, seat(a), a.name), null);
+  assert.deepEqual(reported(w.accounts), [[b.name, 2], [a.name, 1]]); assert.ok(names(await a.city()).includes(b.name));
+  // Whoever hides is not there to be reported.
+  w.accounts.setInCity(c.id, false); assert.equal(w.accounts.report(a.id, seat(c), c.name), 'not_found');
+});
+
+test('what the host takes out of sight stays there until the host says so', async () => {
+  const w = world(), [a, b] = await w.many(2), sees = async () => names(await a!.city()); assert.ok(a && b); w.accounts.report(a.id, w.seats().find((s) => s.account === b.id)!.seat, b.name);
+  w.accounts.bar(b.id, true); assert.deepEqual([await sees(), reported(w.accounts)], [[], []]); const own = await b.city(); assert.deepEqual([own.shown, own.barred], [false, true]); assert.equal(names(own)[0], a.name, 'and they still see the others');
+  assert.equal(w.accounts.setInCity(b.id, true), false); assert.deepEqual(await sees(), []); const since = () => (w.db.prepare('SELECT barred FROM accounts WHERE id = ?').get(b.id) as { barred: number }).barred, at = since(); time += DAY; w.accounts.bar(b.id, true); assert.equal(since(), at);
+  w.accounts.bar(b.id, false); assert.deepEqual(await sees(), [b.name]); assert.equal((await b.city()).barred, undefined);
+  // What its owner wants is kept apart.
+  assert.equal(w.accounts.setInCity(b.id, false), false); w.accounts.bar(b.id, true); w.accounts.bar(b.id, false); assert.deepEqual(await sees(), []); assert.equal(w.accounts.setInCity(b.id, true), true); assert.deepEqual(await sees(), [b.name]);
+});
+
+test('reports have a limit, run out, and go with either of the two', async () => {
+  const w = world(), all = await w.many(13), [a, b] = all, seat = new Map(w.seats().map((s) => [s.account, s.seat])), tell = (by: typeof a, of: typeof a) => w.accounts.report(by!.id, seat.get(of!.id), of!.name); assert.ok(a && b);
+  assert.deepEqual(all.slice(1).map((x) => tell(a, x)), [...Array(REPORTS_A_DAY).fill(null), 'sent_many', 'sent_many']); assert.equal(tell(a, b), null, 'one that was there already'); time += DAY + 1; assert.equal(tell(a, all[12]), null);
+  tell(b, a); w.accounts.removeAccount(all[2]!.id); assert.equal(reported(w.accounts).length, REPORTS_A_DAY + 1); w.accounts.removeAccount(a.id); assert.deepEqual(reported(w.accounts), []);
+  // What the host has looked at does not come back at once, but it can.
+  tell(b, all[3]); w.accounts.bar(all[3]!.id, false); assert.equal(tell(b, all[3]), null); assert.deepEqual(reported(w.accounts), []); time += AGAIN_DAYS * DAY; assert.equal(tell(b, all[3]), null); assert.deepEqual(reported(w.accounts), [[all[3]!.name, 1]]);
+  time += REPORT_DAYS * DAY; assert.deepEqual(reported(w.accounts), []); assert.equal(w.accounts.forgetExpired(50).more, false); assert.equal((w.db.prepare('SELECT count(*) AS n FROM plot_reports').get() as { n: number }).n, 0);
+});
+
+test('the server takes a report only from the page of whoever is signed in', async () => {
+  const a = await visitor(), b = await visitor(); await a.enter(); const { city, seat } = await b.enter(), own = await a.city(), tell = (cookie: string, body: object) => ask('POST', '/api/me/city/report', cookie, body); assert.equal(own.city, city);
+  assert.equal((await tell('', { seat, name: b.name, as: a.name })).status, 401); assert.equal((await tell(a.cookie, { seat, name: b.name, as: b.name })).status, 409); assert.equal((await tell(a.cookie, { seat, name: 'somebody', as: a.name })).status, 404); assert.equal((await tell(a.cookie, { as: a.name })).status, 404); assert.deepEqual(reported(server.accounts), []);
+  assert.equal((await tell(a.cookie, { seat, name: b.name, as: a.name })).status, 200); assert.deepEqual(reported(server.accounts), [[b.name, 1]]);
+  const mine = async (x: typeof a) => ((await (await ask('GET', '/api/me/export', x.cookie)).json()) as { plot_reports: { at: number; reporter: string }[] }).plot_reports; assert.deepEqual([await mine(a), await mine(b)], [[{ at: time, reporter: 'you', settled: 0 }], []], 'the download of the one who was reported says nothing');
 });

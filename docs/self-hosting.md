@@ -130,10 +130,12 @@ When somebody complains about a name, or asks for their data and cannot sign in,
 podman exec -it bitlets node packages/server/dist/admin/main.js find
 ```
 
-Instead of `find` it can be `rename`, `hide`, `sign-out` or `delete`. It works while people play, and asks for everything it needs. To give someone
+Instead of `find` it can be `rename`, `hide`, `reports`, `look`, `bar`, `clear`, `sign-out` or `delete`. It works while people play, and asks for everything it needs. To give someone
 their data the command is [a little different](privacy.md#the-tool).
 
 - **A name that breaks the rules:** `rename`. The owner can still sign in with it, reads that you changed it, and chooses another.
+- **A plot that draws something it should not:** players can report the plot of a neighbour. `reports` lists the ones that are waiting, `look` draws one of them in the terminal, and then `bar` takes it out of sight or `clear` says that it is fine.
+  The owner reads in the city that it is out of sight. When they write to you and it is right again, `clear` too. Have a look now and then: nothing tells you that there are new ones.
 - **Someone who asks for something about their account:** first [make sure that it is theirs](privacy.md#when-someone-asks-for-their-data).
 - **You were wrong about a name:** `rename` again and write the one it had. If the owner has not read it yet, it is as if nothing had happened.
 

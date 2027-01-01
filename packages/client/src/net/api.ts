@@ -90,6 +90,8 @@ export const api = {
   /** They want to live in one: from then on their neighbours see them. */
   moveIn: (as: string) => call<Told>('POST', '/api/me/city/enter', { as }),
   showInCity: (shown: boolean, as: string) => call<{ shown: boolean }>('POST', '/api/me/city', { shown, as }),
+  /** The plot of a neighbour draws something it should not. */
+  reportPlot: (seat: number, name: string, as: string) => call<object>('POST', '/api/me/city/report', { seat, name, as }),
   /** Their group of this week. Asking puts them in one. `told` is the week whose end they have just been told. */
   league: (as: string, told?: number) => call<LeagueState & { name: string }>('POST', '/api/me/league', { as, told }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),

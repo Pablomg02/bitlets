@@ -145,7 +145,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/me/city/enter': case 'POST /api/me/city': {
         if (typeof body.as !== 'string') return json(res, 400, { error: 'bad_request' }); if (body.as !== name) return json(res, 409, { error: 'other_account' });
         if (path.endsWith('/enter')) return visited.ok(address) ? showCity(req, res, session, true) : refused(res, 'slow_down');
-        if (typeof body.shown !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInCity(id, body.shown); return json(res, 200, { shown: body.shown });
+        if (typeof body.shown !== 'boolean') return json(res, 400, { error: 'bad_request' }); return json(res, 200, { shown: accounts.setInCity(id, body.shown) });
+      }
+      case 'POST /api/me/city/report': {
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (!visited.ok(address)) return refused(res, 'slow_down');
+        const no = accounts.report(id, body.seat, body.name); return no === 'sent_many' ? json(res, 429, { error: no }) : no ? refused(res, no) : json(res, 200, {});
       }
       // Asking gives a place in a group, where others see it: that is why it is not a GET, and `as` is as in the city. `told` is the week whose end the page has just told them.
       case 'POST /api/me/league': {

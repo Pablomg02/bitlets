@@ -45,10 +45,12 @@ export class Cities {
 
   private rows(city: number, except: number) {
     return this.db.prepare(`SELECT s.account, s.seat, a.name, a.look, p.house, p.things, p.paint FROM seats s JOIN accounts a ON a.id = s.account JOIN plots p ON p.account = s.account
-      WHERE s.city = ? AND s.until IS NOT NULL AND a.in_city = 1 AND s.account != ? ORDER BY s.seat`).all(city, except) as unknown as Row[];
+      WHERE s.city = ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL AND s.account != ? ORDER BY s.seat`).all(city, except) as unknown as Row[];
   }
   /** The people of a city that let the others see them. */
   people(city: number, except: number): Inhabitant[] { return this.rows(city, except).map((r) => ({ account: r.account, seat: r.seat, name: r.name, look: r.look, plot: this.seen(r) })); }
+  /** Who the others can see in a seat, without working out any plot. */
+  whoIs(city: number, seat: number): { account: number; name: string } | null { const r = this.db.prepare('SELECT s.account, a.name FROM seats s JOIN accounts a ON a.id = s.account WHERE s.city = ? AND s.seat = ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL').get(city, seat) as { account: number; name: string } | undefined; return r ?? null; }
   /** Works out the plots that `people` will need, one at a time, with room for the matches between them. */
   async prepare(city: number, except: number) { for (const r of this.rows(city, except)) if (this.known.get(r.account)?.from !== this.from(r)) { this.seen(r); await breathe(); } }
 

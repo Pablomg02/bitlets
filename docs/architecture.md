@@ -291,7 +291,9 @@ Measured with a group of 14 of the fullest plots: an answer takes 1 to 2 ms, clo
 - **Nobody walks through all the accounts.** `until` says when to look at a seat, and the daily job only takes those that are due, by an index. If the account has been used since, it gets another date. If not, `until` is empty and the seat is free, with its row still
   there for whoever comes back. So a seat can be free up to a day late. No date is ever further than `CITY.away` from today: one from a clock that was ahead is put right that day too.
 - **`POST /api/me/city`** says whether one is seen. It is in `accounts.in_city` and not with the seat, because whoever hides, goes away and comes back is still hidden.
-- **Both `POST` carry whose page it is,** in `as`, and the answers say whose city it is, in `name`. Another tab may have changed the account, and then nothing is done for somebody who has not asked for it (`other_account`).
+- **`POST /api/me/city/report`** says that the plot of a neighbour draws something it should not, with the seat and the name that were on the screen, because somebody else may live there by now. Only who can be seen can be reported. It is kept once for each person, hides
+  nobody, and waits for [the host](self-hosting.md) to look. `accounts.barred` is what the host decides: it is apart from `in_city`, so what the owner wants is not lost.
+- **All three `POST` carry whose page it is,** in `as`, and the answers say whose city it is, in `name`. Another tab may have changed the account, and then nothing is done for somebody who has not asked for it (`other_account`).
 - **What is sent is what `seen` leaves,** of the plot as `mend` puts it today. A test looks at every key of the answer.
 - **It is worked out in pieces.** Making sure that everything fits takes 1.5 ms for the fullest plot, so there is a rest after each one and the result is remembered for a minute. Then the names, and who is still seen, are read again without any rest. Answers are
   worked out one after another, so many at once wait for each other and not the matches.

@@ -90,4 +90,4 @@ export const seen = ({ house, things, paint: { roof, walls } }: Plot): SeenPlot 
 export const unseen = ({ house, things, paint }: SeenPlot): Plot => ({ house, things: [...things], next: things.reduce((n, t) => Math.max(n, t.id), 0) + 1, paint: { ...paint, has: [] } });
 export interface Resident { seat: number; name: string; look: Look; plot: SeenPlot }
 /** What the server says of a city: only the people. Whoever draws it puts a bot in every other seat. */
-export interface CityState { /** Both are null for whoever has no seat, and then there are no people either. */ city: number | null; seat: number | null; /** Whether the others see one's plot. */ shown: boolean; people: readonly Resident[]; /** The time of the server. */ now: number }
+export interface CityState { /** Both are null for whoever has no seat, and then there are no people either. */ city: number | null; seat: number | null; /** Whether the others see one's plot. */ shown: boolean; /** Whoever runs the server has taken their plot out of sight, and only they can undo it. */ barred?: true; people: readonly Resident[]; /** The time of the server. */ now: number }
