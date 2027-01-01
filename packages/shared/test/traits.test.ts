@@ -12,7 +12,7 @@ const field = (w: Held, away = 200) => { const sim = new Sim({ seed: 3, bugs: fa
 test('each one gives something and takes something away, and every weapon that can be found has several', () => {
   for (const w of every) {
     const was = WEAPONS[w.id], now = gunStats(w), better = [now.damage > was.damage, rateOf(w) > rateOf(w.id), now.range > was.range, now.magazine! > magazineOf(w.id), now.weight > was.weight], worse = [now.damage < was.damage, rateOf(w) < rateOf(w.id), now.range < was.range, now.magazine! < magazineOf(w.id), now.weight < was.weight, now.reload! > gunStats(w.id).reload!];
-    assert.equal(better.filter(Boolean).length, 1, `${w.id} ${w.trait}`); assert.equal(worse.filter(Boolean).length, 1, `${w.id} ${w.trait}`);
+    assert.equal(better.filter(Boolean).length, 1, `${w.id} ${w.trait}`); assert.ok(worse.some(Boolean), `${w.id} ${w.trait}`);
   }
   for (const id of WEAPON_IDS) assert.ok(isBase(id) ? !traitsOf(id).length : traitsOf(id).length >= 2, id);
   for (const id of TRAIT_IDS) assert.ok(every.some((w) => w.trait === id), id);

@@ -672,11 +672,11 @@ Two weapons of a kind used to differ only in their skin, so whoever had a good o
 
 | Trait | Gives | Takes away | Never on |
 |---|---|---|---|
-| Long barrel | Reaches 18% further | Weighs more: 6 points of speed | Sniper rifle: nobody would see who shoots |
-| Double magazine | Twice the bullets | Twice as long to reload | Double barrel: its two shells are what it is |
-| Featherweight | 14 points of speed | 10% of the damage | Raygun: it would need three hits instead of two |
-| Quick trigger | Shoots 18% faster | A quarter of the magazine | Double barrel |
-| Big calibre | 25% more damage | Shoots 20% slower | Sniper rifle, which would nearly delete with one shot, and double barrel, which would delete through medium armour |
+| Long barrel | Reaches 18% further | 3 points of speed | Sniper rifle: nobody would see who shoots |
+| Double magazine | Twice the bullets | Two and a half times as long to reload, and 5 points of speed | Double barrel: its two shells are what it is |
+| Featherweight | 14 points of speed | 8% of the damage | Raygun, which would need three hits instead of two, and freezer, where the damage is the least of it |
+| Quick trigger | Shoots 14% faster | 30% of the magazine | Double barrel |
+| Big calibre | 25% more damage | Shoots 26% slower | Sniper rifle, which would nearly delete with one shot, double barrel, which would delete through medium armour, and freezer, which would take longer to freeze |
 
 - **Different, never simply better.** A trait changes neither what a weapon is worth nor its rarity.
 - **They come from where there is a risk:** every weapon of The Ransomware, The Overflow, The Firewall, The Goose, The Monolith and the black market has one, and so do 60% of those of Sniffers, half of those in the golden chests and 30% of those of Trojans. What machines and the armoury sell, what bugs lend and what challenges give never has any.
@@ -684,7 +684,21 @@ Two weapons of a kind used to differ only in their skin, so whoever had a good o
 - **It stays with the weapon,** in the inventory and when somebody else takes it.
 - **No shot deletes somebody in full health,** whatever the trait, and nothing reaches further than the sniper rifle.
 
-TRAIT_FIGURES
+An outfit of [the armoury](#the-armoury) only says the kind of weapon, so "the same again" never takes one with a trait if machines sell it: whoever keeps a good one does not want to lose it by mistake.
+
+Each weapon that can have them, over 14 rooms of 12 minutes in which the 40 bots are normal and start every life with it, some with each trait and some with none. How many times each one deletes for each time that it is deleted, against the same weapon without a trait:
+
+| Trait | Against none | Margin |
+|---|---|---|
+| Quick trigger | +8% | -4% to +21% |
+| Big calibre | +2% | -13% to +20% |
+| Double magazine | +1% | -10% to +13% |
+| Long barrel | -13% | -26% to +1% |
+| Featherweight | -17% | -28% to -4% |
+
+- **The last two are worse only in the hands of bots.** Without taking anything away, over 10 rooms with three weapons, bots with a longer barrel still do worse, because they shoot from further away and miss more, and with more speed they do the same as without.
+  People run away, keep their distance and choose when to fight: watch these two with them before giving them anything else.
+- **The first numbers were far from even:** big calibre gave 38% more, and the double magazine 25%. That is where what they take away comes from.
 
 ### Armour
 
