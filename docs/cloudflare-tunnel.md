@@ -144,7 +144,7 @@ sudo systemctl enable --now bitlets-tunnel
 | `curl http://127.0.0.1:8080/healthz`, as your own user | `Connection refused` or `reset`, if you did step 5 |
 | `ss -ltn` | The port at `127.0.0.1`, and not at `0.0.0.0` or `*` |
 | `sudo curl -s http://127.0.0.1:8080/legal/privacy \| grep -c Cloudflare` | More than `0` |
-| `podman exec bitlets wget -q -O - -T 3 http://1.1.1.1`, as the user of the game | `Network unreachable` |
+| `podman exec bitlets wget -q -O - -T 3 http://1.1.1.1`, as the user of the game | `Network unreachable`. Another error [proves nothing](self-hosting.md#when-something-goes-wrong) |
 | `systemctl --user start bitlets-backup && ls ~/bitlets-backups`, as the user of the game | A copy |
 | The panel of Cloudflare, in **Networking > Tunnels** | The tunnel is healthy |
 

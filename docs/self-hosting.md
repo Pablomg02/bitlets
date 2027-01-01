@@ -384,6 +384,7 @@ journalctl --user -u bitlets-pod -u bitlets -u bitlets-proxy -u bitlets-backup -
 | `There is not enough room in the disk` when you update | `podman image prune` frees old versions, and `df -h` tells what is left |
 | `Listen failed for HOST TCP port */80: Address already in use` | Another program has the port: `sudo ss -tlnp 'sport = :80'` tells which. Stop it, or [use it as the proxy](#use-another-proxy) |
 | `no such secret` | Step 3 is missing |
+| ``setrlimit `RLIMIT_CORE`: Operation not permitted`` after a `podman exec` | Your session forbids memory dumps, which is good, and the game is fine. Ask systemd to do it: write `systemd-run --user --quiet --wait --collect --pty` before `podman exec`, or with `--pipe` instead of `--pty` when the output goes to a file |
 | `localhost/bitlets:latest: image not known` | Step 2 is missing, or was done by another user |
 | `SECRET_KEY … is not the one this database was used with` | Put back [the key](#the-key) you kept |
 | `This database belongs to a newer version of Bitlets` | [Go back](#go-back-to-the-previous-version) explains it |
