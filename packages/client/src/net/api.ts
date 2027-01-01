@@ -1,6 +1,6 @@
 import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
-import type { AbilityId, ArmorId, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin, PlotAction, PlotRefusal, PlotState } from '@bitlets/shared';
+import type { AbilityId, ArmorId, Outfit, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin, PlotAction, PlotRefusal, PlotState } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -22,6 +22,8 @@ export interface Profile {
   stored: Stored[]; storedAbilities: StoredAbility[]; storedArmor: StoredArmor[];
   /** Bullets and consumables. */
   supplies: Stock;
+  /** What the things bought in the armoury that are still at home are worth. */
+  armory: number;
   twoFactor: boolean; backupLeft: number;
   /** Someone asked to end two-step verification: from when whoever has the password and the recovery code can do it. It may be in the past. */
   twoFactorEnds: number | null;
@@ -44,7 +46,7 @@ export type ApiError =
   | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
   | 'need_code' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed'
   | 'too_short' | 'too_long' | 'nonsense' | 'sent_many' | 'suggestions_full' | 'suggestions_closed' | 'other_account'
-  | 'bad_request' | PlotRefusal;
+  | 'bad_request' | 'no_space' | 'armory_full' | PlotRefusal;
 /** `until` comes with `slow_down` when the pause is on the codes from the app. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError; until?: number };
 
@@ -79,6 +81,8 @@ export const api = {
   sell: (id: number) => call<{ profile: Profile }>('POST', '/api/me/stored/sell', { id }),
   /** `price` is what the player has seen: at any other nothing is sold. */
   buy: (item: Good, price: number) => call<{ profile: Profile }>('POST', '/api/me/bought', { item, price }),
+  /** Buys what is missing of an outfit. `cost` is what the player has seen: if the server gets another number, nothing happens. */
+  equip: (outfit: Outfit, cost: number, as: string) => call<{ profile: Profile }>('POST', '/api/me/armory', { outfit, cost, as }),
   plot: () => call<PlotState>('GET', '/api/me/plot'),
   /** `cost` is what the page has worked out that it takes. If the server gets another number, nothing happens. */
   build: (o: PlotAction, cost: number) => call<PlotState & { profile: Profile }>('POST', '/api/me/plot', { do: o, cost }),

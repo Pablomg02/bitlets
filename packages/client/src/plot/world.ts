@@ -11,7 +11,7 @@ import { emptyScene, type BitView } from '../render/scene.ts';
 import { moodAt } from '../render/sky.ts';
 import { LENS, arrival, kept, project, ray, standing, toward, type Eye, type Frame, type Point } from './camera.ts';
 import { hourOf, lightAt, onwards } from './clock.ts';
-import { belongings, floor, roof, type Gun } from './house.ts';
+import { belongings, floor, rackOf, roof, type Gear, type Gun } from './house.ts';
 import { LAYERS, release, skins, type Layer, type Piece } from './kit.ts';
 import { FLOOR, HALF, SLAB, edge, floorAt, floorsOf, into, placeOf, rooms, slotAt, topOf, type Box, type Place } from './layout.ts';
 import { merge, type Part } from './merge.ts';
@@ -19,7 +19,7 @@ import { balance, isServer, windsOf } from './place.ts';
 import { MOVING, build, looks, moving, type Moving } from './things.ts';
 import { Walker } from './walk.ts';
 
-export interface Owner { look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; tokens: number }
+export interface Owner { look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; gear: Gear; tokens: number }
 /** Something that is not there yet, and whether it could be. */
 export interface Ghost { kind: ThingId; spot: Spot; fits: boolean; /** The one that moves, which is not drawn where it was. */ id?: number }
 /** What is pointed out: the places where something fits, what is chosen and what is in the way. */
@@ -78,7 +78,7 @@ export class PlotWorld {
   private piece(kind: ThingId, on: boolean, look: number): Piece { const key = `${kind} ${on} ${look}`; let p = this.pieces.get(key); if (!p) this.pieces.set(key, (p = build(kind, on, look))); return p; }
   private house() {
     const { house } = this.plot, color = COLORS[this.owner.look.color] ?? COLORS[0]!, paint = this.trying ?? this.plot.paint, key = `${house} ${color} ${paint.roof} ${paint.walls}`; if (this.shell?.key !== key) { if (this.shell) for (const p of [...this.shell.floors, this.shell.roof]) release(p); this.shell = { key, floors: Array.from({ length: floorsOf(house) }, (_, f) => this.early.shift() ?? floor(house, f, paint)), roof: roof(house, color, paint) }; }
-    const has = `${house} ${Math.round(Math.log2(1 + this.owner.tokens) * 6)} ${this.owner.guns.map((g) => g.id + g.skin).join()}`; if (this.goods?.key !== has) { if (this.goods) release(this.goods.piece); this.goods = { key: has, piece: belongings(house, this.owner.tokens, this.owner.guns) }; }
+    const has = `${house} ${Math.round(Math.log2(1 + this.owner.tokens) * 6)} ${this.owner.guns.map((g) => g.id + g.skin).join()} ${Object.values(this.owner.gear).join(' ')}`; if (this.goods?.key !== has) { if (this.goods) release(this.goods.piece); this.goods = { key: has, piece: belongings(house, this.owner.tokens, this.owner.guns, this.owner.gear) }; }
     return { ...this.shell, goods: this.goods.piece };
   }
   /** Shows the house in other colours, or in its own with null. */
@@ -168,14 +168,14 @@ export class PlotWorld {
     const side = now.x > next.x, x = side ? (edge(next.x + next.w) + edge(now.x + now.w)) / 2 : 0, z = side ? edge(next.y + next.d) - 26 : edge(next.y + next.d) - 15; if (!side && next.d === now.d) return; const c = '#fff8ec'; flat(m, x - 8, z - 2, x + 8, z + 11, c, 2.4); m.tri([x - 13, 2.4, z - 2], [x + 13, 2.4, z - 2], [x, 2.4, z - 14], c, 0);
   }
   /** What is under a dot of the window: a thing, the house or nothing. */
-  under(x: number, y: number): Thing | 'jar' | 'house' | null {
-    const line = ray(x, y, this.eye, this.frame), { house } = this.plot, r = rooms(house); let best: Thing | 'jar' | 'house' | null = null, near = into(line, { x: r.x, y: 0, z: r.z, w: r.w, h: topOf(house) + 10, d: r.d }) ?? Infinity; if (near < Infinity) best = 'house';
+  under(x: number, y: number): Thing | 'jar' | 'rack' | 'house' | null {
+    const line = ray(x, y, this.eye, this.frame), { house } = this.plot, r = rooms(house); let best: Thing | 'jar' | 'rack' | 'house' | null = null, near = into(line, { x: r.x, y: 0, z: r.z, w: r.w, h: topOf(house) + 10, d: r.d }) ?? Infinity; if (near < Infinity) best = 'house';
     // What is inside is behind the edge of the house, but one sees it through the front.
-    for (const t of this.plot.things) { const k = into(line, this.boxOf(t)); if (k === null) continue; if (t.floor !== null ? best === 'house' || best === null || k < near : k < near) { best = t; near = k; } } if (best === 'house' && into(line, this.jars()) !== null) best = 'jar'; return best;
+    for (const t of this.plot.things) { const k = into(line, this.boxOf(t)); if (k === null) continue; if (t.floor !== null ? best === 'house' || best === null || k < near : k < near) { best = t; near = k; } } if (best === 'house' && into(line, this.jars()) !== null) best = 'jar'; if (best === 'house' && into(line, rackOf(house)) !== null) best = 'rack'; return best;
   }
   private boxOf(t: Thing): Box { const { x, y, z } = placeOf(t.kind, t, this.plot.house), a = areaOf(t.kind, t), h = Math.max(6, this.piece(t.kind, true, looks(t.kind, t.id)).height); return t.floor === null ? { x, y, z, w: a.w * METRE * 0.92, h, d: a.d * METRE * 0.92 } : { x, y, z, w: 42, h: FLOOR - SLAB, d: 40 }; }
   /** The tanks where the tokens are, seen through the front. */
-  private jars(): Box { const [x, , z] = this.vault(), few = this.plot.house < 3; return { x, y: floorAt(0), z, w: few ? 46 : 124, h: few ? 58 : 76, d: 44 }; }
+  private jars(): Box { const [x, , z] = this.vault(), few = this.plot.house < 3; return { x, y: floorAt(0), z, w: few ? 46 : 124, h: few ? 46 : 76, d: 44 }; }
   /** Where the tokens are, for the button that collects them and for the ones that fly. */
   vault(): Point { const r = rooms(this.plot.house); return [r.right - (this.plot.house < 3 ? 31 : 70), floorAt(0) + (this.plot.house < 3 ? 30 : 48), r.front - 40]; }
 

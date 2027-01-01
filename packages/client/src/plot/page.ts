@@ -4,7 +4,7 @@ import type { Audio } from '../audio/index.ts';
 import { fill, list, number, soon, t } from '../i18n/index.ts';
 import type { ApiError } from '../net/api.ts';
 import { coin, faceOf, h, plate, tabs, tokens } from '../ui/dom.ts';
-import { bolt, chipIcon, cityIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon } from '../ui/icons.ts';
+import { bolt, chipIcon, cityIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon, weaponIcon } from '../ui/icons.ts';
 import { PITCH, arrival, cornersOf, facing, fit, groundAt, panned, zoomed, type Eye, type Frame } from './camera.ts';
 import type { Moment } from './clock.ts';
 import { goalOf, stationFor, type Goal, type Plan } from './goals.ts';
@@ -27,7 +27,7 @@ interface Held { what: Goes; kind: ThingId; spot: Spot; done: Done | PlotRefusal
 interface Making { kind: ThingId; spot: Spot; things: Thing[] }
 interface Pressed { x: number; y: number; moved: boolean; /** How far it is from the middle of what it moves. */ grab: { x: number; y: number } | null; /** What it would carry. */ thing: Thing | null; painting: boolean; hold: ReturnType<typeof setTimeout> | undefined }
 export interface PageActions {
-  leave(): void; signUp(): void; /** To the island. */ play(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void; /** Whether they would lose something that they have built to try it and have not been told. It is only said once. */ loses(): boolean; /** To the city, or why not. */ city(): Promise<ApiError | null>;
+  leave(): void; signUp(): void; /** To the island. */ play(): void; /** To what they can take to a match. */ armory(): void; /** What they are saving for. */ plan(): Plan | null; setPlan(p: Plan | null): void; moment(): Moment; /** On to the next one. */ turnSky(): void; /** Whether they would lose something that they have built to try it and have not been told. It is only said once. */ loses(): boolean; /** To the city, or why not. */ city(): Promise<ApiError | null>;
   /** Takes pictures of what can be bought. */ photograph(wanted: { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]): void;
 }
 
@@ -250,7 +250,7 @@ export class PlotPage {
   }
   private tap(p: { x: number; y: number }) {
     if (this.held) { if (this.held.sure) return; this.aimAt(p.x, p.y); if (!this.fingers) this.put(); return; } const it = this.world.under(p.x, p.y); if (this.sweep) { if (it && typeof it !== 'string') this.sweepOne(it); else if (this.chosen !== null) this.choose(null); return; }
-    if (it === 'jar') { if (this.store.ready) this.gather(); else this.say(this.empty(), 4); } else if (it === 'house') { if (this.tray !== 'house') this.open('house'); } else if (it) this.choose(it.id); else { if (this.chosen !== null) this.choose(null); else if (this.note) { this.note = null; this.render(); } const g = groundAt(p.x, p.y, this.world.eye, this.world.frame); if (g && Math.abs(g.x) < HALF && Math.abs(g.z) < HALF) this.world.send(g.x, g.z); }
+    if (it === 'jar') { if (this.store.ready) this.gather(); else this.say(this.empty(), 4); } else if (it === 'rack') this.armory(); else if (it === 'house') { if (this.tray !== 'house') this.open('house'); } else if (it) this.choose(it.id); else { if (this.chosen !== null) this.choose(null); else if (this.note) { this.note = null; this.render(); } const g = groundAt(p.x, p.y, this.world.eye, this.world.frame); if (g && Math.abs(g.x) < HALF && Math.abs(g.z) < HALF) this.world.send(g.x, g.z); }
   }
   /** Nobody is leading one's own bit any more. */
   private still = () => { this.pushed.clear(); this.world.push(0, 0); };
@@ -302,7 +302,8 @@ export class PlotPage {
   /** The city takes a moment to come: meanwhile the plot is still here. */
   private async town() { if (this.going || this.held?.carried) return; this.going = true; this.render(); const error = await this.act.city(); this.going = false; if (!this.root.isConnected) return; if (error) { this.audio.ui('denied'); this.say(t().error[error] ?? t().error.offline, 4); } this.render(); }
   /** What is always there and is not for building: seeing it all again, and the light. */
-  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), h('button', { type: 'button', class: 'to-town', disabled: this.going, onclick: () => void this.town(), 'aria-label': t().city.enter, title: t().city.enter }, cityIcon(), h('span', null, t().city.title)), h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
+  private armory() { if (this.trial) this.say(t().armory.onShow, 4); else this.act.armory(); }
+  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), h('button', { type: 'button', class: 'to-town', disabled: this.going, onclick: () => void this.town(), 'aria-label': t().city.enter, title: t().city.enter }, cityIcon(), h('span', null, t().city.title)), h('button', { type: 'button', class: 'to-armory', onclick: () => this.armory(), 'aria-label': t().armory.title, title: t().armory.title }, weaponIcon('rifle')), h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
   private goalText(g: Goal) {
     const x = t().plot, what = g.what === 'house' ? x.nextHouse : x.what[g.what], one = g.what in x.one ? x.one[g.what as keyof typeof x.one] : what;
     return { plan: fill(x.planned, { name: what }), off: fill(g.n === 1 ? x.offOne : x.offMany, { n: g.n, name: one }), energy: fill(x.nextEnergy, { name: one }), room: x.nextRoom, clear: fill(x.clear, { what: g.why === 'clear' ? this.names(growing(this.plot).rest) : '' }), space: fill(x.space, { name: one }), server: fill(x.nextServer, { name: what }), nice: fill(x.nextNice, { name: what }) }[g.why];

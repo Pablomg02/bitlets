@@ -1,14 +1,19 @@
 /** The house without its front, so that everything inside is in sight, and what its owner has in it: saved tokens and weapons. */
-import { HOUSES, METRE, priceOf, type Paint, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ARMOR, HOUSES, METRE, priceOf, type AmmoId, type ArmorId, type Paint, type PatchId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { mix } from '../render/geometry.ts';
-import { boxModel, tokenModel, weaponModel } from '../render/models.ts';
+import { ammoModel, armorModel, boxModel, patchModel, tokenModel, weaponModel } from '../render/models.ts';
 import { PALETTE as P } from '../render/palette.ts';
 import { Kit, type Piece } from './kit.ts';
-import { FLOOR, SLAB, WALL, floorAt, floorsOf, pitchOf, rooms } from './layout.ts';
+import { FLOOR, SLAB, WALL, floorAt, floorsOf, pitchOf, rooms, type Box } from './layout.ts';
 import { ROOFS, WALLS } from './paint.ts';
 
 const GOLD = '#ffcf4a', TAU = Math.PI * 2;
 export interface Gun { id: WeaponId; skin: WeaponSkin }
+/** Everything else for a match that is at home: pieces of armour, each consumable, and the classes of bullets. */
+export interface Gear { armor: readonly ArmorId[]; patches: readonly PatchId[]; ammo: readonly AmmoId[] }
+export const NO_GEAR: Gear = { armor: [], patches: [], ammo: [] };
+/** What there is room to show. It says nothing about how much one can keep. */
+export const gearOnShow = ({ armor, patches, ammo }: Gear, level: number): Gear => { const { loft } = HOUSES[level]!; return { armor: [...armor].sort((a, b) => ARMOR[b].price - ARMOR[a].price).slice(0, loft ? 4 : 1), patches: patches.slice(0, loft ? 14 : 3), ammo: loft ? ammo : [] }; };
 const roomFor = (level: number) => (HOUSES[level]!.loft ? 12 : 2);
 /** Those that hang on the wall: the best ones, if not all of them fit. */
 export const onShow = (guns: readonly Gun[], level: number) => [...guns].sort((a, b) => (priceOf(b.id) ?? 0) - (priceOf(a.id) ?? 0)).slice(0, roomFor(level));
@@ -49,7 +54,7 @@ export function roof(level: number, color: string, paint: Paint): Piece {
 }
 
 /** The tokens and the weapons, apart from the walls because they change with each match. */
-export function belongings(level: number, tokens: number, guns: readonly Gun[]): Piece {
+export function belongings(level: number, tokens: number, guns: readonly Gun[], gear: Gear = NO_GEAR): Piece {
   const k = new Kit(3), r = rooms(level), y = SLAB, from = r.left + 4 + HOUSES[level]!.slots[0]! * 40, list = tanks(level, tokens), wide = (r.right - from) / list.length, R = Math.min(22, wide / 2 - 2), H = level < 3 ? 24 : 54, coin = tokenModel();
   list.forEach((full, i) => {
     const x = from + (i + 0.5) * wide, z = r.front - 50, h = full * H; k.m.add('cylinder', '#7a6aa8', { x, y: y + 3, z, sx: R + 2, sy: 6, sz: R + 2 }).add('cylinder', '#7a6aa8', { x, y: y + H + 9, z, sx: R + 1, sy: 5, sz: R + 1 }).add('cylinder', GOLD, { x, y: y + H + 13, z, sx: R * 0.4, sy: 4, sz: R * 0.4 });
@@ -63,7 +68,15 @@ export function belongings(level: number, tokens: number, guns: readonly Gun[]):
   if (level >= 3 && tokens >= 5000) { const x = r.right - 34, z = r.front - 22; k.put(boxModel('chest', true), x, y, z, 0.86).put(boxModel('lid', true), x, y + 19, z - 14.6, 0.86, [-0.95, 0, 0]); for (let q = 0; q < 16; q++) k.put(coin, x + (k.rng.next() - 0.5) * 36, y + 19 + k.rng.next() * 6, z + (k.rng.next() - 0.5) * 20, 6, [1 + k.rng.next(), k.rng.next() * 6, 0]); }
   const { loft } = HOUSES[level]!, up = floorAt(floorsOf(level) - 1), board = r.front - 76; if (!loft) k.m.box((from + r.right) / 2, y + 42, board, r.right - from - 4, 31, 3, '#f6cf7a').box((from + r.right) / 2, y + 40, board + 1, r.right - from, 3, 6, P.crate2).box((from + r.right) / 2, y + 73, board + 1, r.right - from, 3, 6, P.crate2);
   onShow(guns, level).forEach(({ id, skin }, i) => {
-    const long = id === 'sniper' ? 16 : id === 'katana' ? 17 : 21; k.put(weaponModel(id, skin, false), loft ? r.left + 100 - 86 + (i % 4) * 47 : from + (r.right - from) / 2 - 20, loft ? up + 64 - Math.floor(i / 4) * 19 : y + 64 - i * 14, loft ? r.back + 8 : board + 6, loft ? long : long * 1.02, [0, Math.PI / 2, 0]);
+    const long = id === 'sniper' ? 16 : id === 'katana' ? 17 : 21; k.put(weaponModel(id, skin, false), loft ? r.left + 100 - 86 + (i % 4) * 47 : from + (r.right - from) / 2 - 20, loft ? up + 57 - Math.floor(i / 4) * 15 : y + 63 - i * 12, loft ? r.back + 8 : board + 6, loft ? long : long * 1.02, [0, Math.PI / 2, 0]);
   });
+  // One looks from above, and the floor hides the highest part of the wall. So the consumables are under the weapons, and the armour hangs over the sofa.
+  const { armor, patches, ammo } = gearOnShow(gear, level), shelf = loft ? up + 12 : y + 43, size = loft ? 7 : 4.6; if (loft && patches.length) { k.m.box(r.left + 98, up + 9, r.back + 20, 196, 3, 22, P.crate); for (const x of [8, 98, 188]) k.m.box(r.left + x, up, r.back + 20, 5, 9, 18, P.crate2); }
+  patches.forEach((p, i) => k.put(patchModel(p), loft ? r.left + 37 + i * 11.6 : from + 8 + i * 9, shelf + size * 0.62, loft ? r.back + 22 : board + 5, size)); ammo.forEach((a, i) => k.put(ammoModel(a), r.left + 46 + i * 35, up + 8, r.back + 54, 10));
+  armor.forEach((a, i) => { const x = loft ? r.right - 84 + i * 23.5 : r.right - 13, h = loft ? up + 52 : shelf + 6; if (loft) k.m.box(x, h + 1, r.back + 3, 4, 4, 6, P.crate2); k.put(armorModel(a), x, h, loft ? r.back + 13 : board + 8, loft ? 9 : 6.4); });
   return k.build();
+}
+/** Where the armoury is, for knowing when somebody points at it: the board on the ground floor or the wall of the loft. */
+export function rackOf(level: number): Box {
+  const r = rooms(level), from = r.left + 4 + HOUSES[level]!.slots[0]! * 40; return HOUSES[level]!.loft ? { x: r.left + 100, y: floorAt(floorsOf(level) - 1), z: (r.back + r.front) / 2, w: 200, h: FLOOR - SLAB, d: r.front - r.back } : { x: (from + r.right) / 2, y: SLAB + 42, z: r.front - 72, w: r.right - from, h: FLOOR - SLAB - 42, d: 16 };
 }
