@@ -6,6 +6,7 @@ import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
 import { paintBadge } from './badges.ts';
+import type { Hint } from './hud.ts';
 import { NAME_FONT, writeName } from './names.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif';
@@ -42,7 +43,7 @@ export class Overlay {
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; this.edge.className = 'danger'; this.edge.hidden = true; canvas.before(this.edge); }
   resize(w: number, h: number) { const r = Math.min(2, devicePixelRatio || 1); this.w = w; this.h = h; this.canvas.width = w * r; this.canvas.height = h * r; this.c.setTransform(r, 0, 0, r, 0, 0); }
 
-  draw(match: Match, view: GameView, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; hint: { text: string; use: UseHint } | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
+  draw(match: Match, view: GameView, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; hint: Hint | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
     const { c, w, h } = this, { scene, id } = match; c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.lineJoin = 'round';
     const me = scene.bits.find((b) => b.id === id); if (o.guide && me) this.guide(me, o.guide, view);
     if (o.names) {
@@ -69,7 +70,7 @@ export class Overlay {
     for (const n of match.numbers) this.damage(n, view);
     if (me) this.friends(match, me, view);
     this.warn(match.me?.hp ?? MAX_HP, o.still);
-    if (o.hint && me && !(o.button && o.hint.use.k === 'dismount')) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); if (o.button) this.poly([[-11, -13], [11, -14], [1, 8]], x, y, 1, INK), this.poly([[-6.5, -10], [6.5, -10.5], [0.5, 3]], x, y, 1, '#ffcf4a'); else this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text); }
+    if (o.hint && me && !(o.button && o.hint.use.k === 'dismount')) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); if (o.button) this.poly([[-11, -13], [11, -14], [1, 8]], x, y, 1, INK), this.poly([[-6.5, -10], [6.5, -10.5], [0.5, 3]], x, y, 1, '#ffcf4a'); else this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text, o.hint.more); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
     if (match.opening > 0 && me) { const [x, y] = view.project(me.x, me.y, 104); this.bar(x, y, 64, match.opening, '#ffcf4a'); }
     // The same for what is on its way, smaller.
@@ -143,9 +144,11 @@ export class Overlay {
   /** The small face that marks a bot. The better it plays, the worse it looks at you. */
   private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }
   private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 86 - (1 - k) ** 2 * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
-  private key(x: number, y: number, key: string, text: string) {
+  private key(x: number, y: number, key: string, text: string, more = '') {
+    // What is underneath must not fall on the name of somebody.
+    if (more) y = Math.max(60, y - 24);
     const { c } = this; c.font = `17px ${TITLE}`; const left = x - (c.measureText(text).width + 33) / 2;
     this.poly([[-1, -14], [26, -13], [25, 15], [0, 14]], left, y, 1, INK); this.poly([[2, -11], [23, -10], [22, 9], [3, 8]], left, y, 1, '#ffcf4a');
-    c.fillStyle = INK; c.textAlign = 'center'; c.fillText(key, left + 12.5, y); c.textAlign = 'left'; this.outlined(text, left + 33, y + 1, 17);
+    c.fillStyle = INK; c.textAlign = 'center'; c.fillText(key, left + 12.5, y); c.textAlign = 'left'; this.outlined(text, left + 33, y + 1, 17); if (more) { c.textAlign = 'center'; c.font = `13px ${TITLE}`; this.outlined(more, clamp(x, c.measureText(more).width / 2 + 8, this.w - c.measureText(more).width / 2 - 8), y + 26, 13, '#ffe48a'); }
   }
 }

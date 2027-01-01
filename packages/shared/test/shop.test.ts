@@ -31,7 +31,7 @@ test('ordering is dearer for every class of bullets, never more than double', ()
 
 test('what a machine sells is within reach also where the `use` key would do something else', () => {
   const sim = new Sim({ seed: 4, bugs: false }), b = sim.spawn({ name: 'me' }), m = sim.world.machines.findIndex((q) => sim.vehicles.some((v) => Math.hypot(v.x - q.x, v.y - q.y - 40) < 70)), at = sim.world.machines[m]!;
-  const v = sim.vehicles.find((q) => Math.hypot(q.x - at.x, q.y - at.y - 40) < 70)!; Object.assign(b, { x: (at.x + v.x) / 2, y: at.y + 45, tokens: 100 }); assert.equal(sim.hint(b)!.k, 'ride'); assert.equal(machineBeside(b), m); assert.ok(sim.buy(b, 'patch'));
+  const v = sim.vehicles.find((q) => Math.hypot(q.x - at.x, q.y - at.y - 40) < 70)!; Object.assign(b, { x: (at.x + v.x) / 2, y: at.y + 70, tokens: 100 }); assert.equal(sim.hint(b)!.k, 'ride'); assert.equal(machineBeside(b), m); assert.ok(sim.buy(b, 'patch'));
   assert.equal(machineBeside({ x: at.x, y: at.y + 20 + SHOP.reach + 1 }), null); assert.equal(machineBeside(FAR), null);
 });
 

@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
   type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
@@ -8,7 +8,7 @@ import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
-import { METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
+import { MACHINE_SIZE, METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
@@ -21,12 +21,17 @@ import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
+import { refuses } from './pact.ts';
 import { breakPeace, isAccident, noSign, stepSign } from './peace.ts';
 import { buy, cancelOrder, costFor, order, stepOrder, teamLeft } from './shop.ts';
-import { bulletsOf, change, reload, shoot, tierOf } from './weapons.ts';
+import { bulletsOf, change, reload, shoot } from './weapons.ts';
 import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
 
-const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, PACT_REACH = 190, SHARE_REACH = 700;
+const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, SHARE_REACH = 700;
+/** How close to the walls of a machine, and to somebody to offer a pact to, one has walked up to them: then they go before a vehicle that happens to be there. */
+const AGAINST = BIT_RADIUS + 20, BESIDE = 90;
+/** Seconds since it was last hurt in which a vehicle is the way out, and goes before anything that takes its time. */
+const ESCAPE = 3;
 /** Width of the columns of `inColumns`, how many there are, and the biggest radius of anybody but The Monolith, which goes in all the columns that it touches. */
 const COLUMN = 400, COLUMNS = Math.ceil(WORLD_W / COLUMN), columnOf = (x: number) => clamp(Math.floor(x / COLUMN), 0, COLUMNS - 1), WIDEST = Math.max(BIT_RADIUS, ...Object.values(BUGS).map((b: BugSpec) => b.grows?.radius ?? b.radius).filter((r) => r < WIDEST_BUG));
 /** An ally further than this from a boss under attack is running away. */
@@ -339,7 +344,7 @@ export class Sim {
   }
   private recruit(b: Bit) {
     if (!b.bombs || b.boss || !teamLeft(this, b)) return null;
-    return closest(this.bits.filter((o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.crew && !o.offer && !o.ride && !this.allies(o).length), b, PACT_REACH);
+    return closest(this.bits.filter((o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.crew && !o.offer && !o.ride && !this.allies(o).length), b, PACT.reach);
   }
   hint(b: Bit): UseHint | null {
     if (b.gone) return null;
@@ -347,11 +352,14 @@ export class Sim {
     const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     if (b.opening) return null;
-    // Of what is around, the closest.
-    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, next = closest([box, pal, v].filter((o) => o !== null), b, PACT_REACH);
-    if (next) return next === box ? { k: 'open', box: box.id } : next === pal ? { k: 'pact', bit: pal.id } : { k: 'ride', vehicle: next.id };
-    const m = this.machineNear(b); if (m) return { k: 'machine', machine: this.world.machines.indexOf(m) };
-    return null;
+    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, m = this.machineNear(b);
+    const ride = v && { k: 'ride' as const, vehicle: v.id }, pact = pal && { k: 'pact' as const, bit: pal.id }, shop = m && { k: 'machine' as const, machine: this.world.machines.indexOf(m) };
+    if (ride && b.calm < ESCAPE) return ride;
+    // What one has walked up to, then any vehicle, and last what is only around.
+    if (box) return { k: 'open', box: box.id };
+    if (m && fromMachine(m, b) < AGAINST) return shop;
+    if (pal && Math.hypot(pal.x - b.x, pal.y - b.y) < BESIDE) return pact;
+    return ride ?? pact ?? shop;
   }
   use(b: Bit) {
     const h = this.hint(b);
@@ -369,8 +377,10 @@ export class Sim {
       // People decide for themselves: the `use` key accepts, doing nothing refuses.
       b.offer = { from: boss, left: OFFER_SECONDS };
       this.events.notice(b, 'pact_offer', { name: boss.name }); this.events.notice(boss, 'pact_asked', { name: b.name });
-    } else if (b.tokens > boss.tokens + 60 || tierOf(b) > tierOf(boss) + 1) this.events.notice(boss, 'pact_no', { name: b.name });
-    else this.join(b, boss);
+      return;
+    }
+    const other = backOf(boss), no = refuses({ tokens: b.tokens, weapons: [b.weapon.id] }, { tokens: boss.tokens, weapons: [boss.weapon.id, ...(other ? [other.id] : [])] });
+    if (no) this.events.notice(boss, no === 'rich' ? 'pact_rich' : 'pact_armed', { name: b.name }); else this.join(b, boss);
   }
 
   /** Puts `b` in the team of `boss`, wearing one of its bomb vests. */
@@ -589,9 +599,12 @@ export class Sim {
 }
 
 /** Stock base weapons are not worth picking up: everybody has them. With a special skin, they are. */
-const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock';
+export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock';
 /** The weapon that whoever deletes it can take. The basic one of a player is never lost, whatever its skin. */
 const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
+
+/** How far the middle of a bit is from the walls of a machine. */
+const fromMachine = (m: Machine, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   // It is asked thousands of times per second, nearly always about somebody who is far.

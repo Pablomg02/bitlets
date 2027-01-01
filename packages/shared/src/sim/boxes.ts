@@ -1,10 +1,11 @@
 /**
- * Boxes to open. They hold what machines sell and never tokens, so they are a reason to go around the island and not another way of getting rich. The noise tells everybody
+ * Boxes to open, which players know as chests. They hold what machines sell and never tokens, so they are a reason to go around the island and not another way of getting rich. The noise tells everybody
  * where somebody is standing still. One that has been opened goes, and another one turns up somewhere else in the same ring: the further in, the more there is inside.
  */
 import { AMMO, BOXES, BOX_KINDS, MAX_PATCHES, PATCH_IDS, RINGS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
 import { ammoOf } from '../gun.ts';
-import type { Rng } from '../math.ts';
+import { TAU, type Rng } from '../math.ts';
+import { BIT_RADIUS } from '../movement.ts';
 import type { NoticeCode } from '../protocol.ts';
 import { getWorld, onRoad, ringAt, zoneAt } from '../world.ts';
 import { fullArmor } from './armor.ts';
@@ -13,6 +14,19 @@ import type { Sim } from './sim.ts';
 import type { Bit, Box } from './types.ts';
 import { bulletsOf, needs } from './weapons.ts';
 
+/** How far from one a walk to it starts, in how many directions, how much it advances each time and where it ends: well within reach. */
+const WALK = { from: 130, ways: 16, step: 4, end: BOXES.reach - 8 } as const;
+/** Whether walking straight to a place from any side gets close enough to open what is there. Behind the thin wall of a ruin one stays a step away and could not tell why. */
+export function isOpen(x: number, y: number) {
+  const w = getWorld();
+  for (let k = 0; k < WALK.ways; k++) {
+    const a = (k / WALK.ways) * TAU, e = { x: x + Math.cos(a) * WALK.from, y: y + Math.sin(a) * WALK.from }; if (!w.free(e.x, e.y, BIT_RADIUS)) continue;
+    let far: number = WALK.from; for (let gone = 0; far >= WALK.end && gone < WALK.from; gone += WALK.step) { e.x += ((x - e.x) / far) * WALK.step; e.y += ((y - e.y) / far) * WALK.step; w.pushOut(e, BIT_RADIUS); far = Math.hypot(x - e.x, y - e.y); }
+    if (far >= WALK.end) return false;
+  }
+  return true;
+}
+
 let places: (readonly [number, number])[] | undefined;
 /** Everywhere there may be one: by the door of the houses, against the walls of the ruins and next to the fields. */
 export function boxPlaces() {
@@ -20,7 +34,7 @@ export function boxPlaces() {
   const w = getWorld(), out: (readonly [number, number])[] = [], D = 32;
   // The camera looks from the south: one with a house in front could not be seen.
   const covered = (x: number, y: number) => w.houses.some((h) => x > h.x - 30 && x < h.x + h.w + 30 && h.y > y && h.y < y + 150);
-  const fits = ([x, y]: readonly [number, number]) => w.free(x, y, 24) && !w.inPond(x, y, 1.1) && !onRoad(x, y, 24) && !covered(x, y) && w.machines.every((m) => Math.hypot(m.x - x, m.y - y) > 170) && out.every((p) => Math.hypot(p[0] - x, p[1] - y) > 200);
+  const fits = ([x, y]: readonly [number, number]) => w.free(x, y, 24) && !w.inPond(x, y, 1.1) && !onRoad(x, y, 24) && !covered(x, y) && w.machines.every((m) => Math.hypot(m.x - x, m.y - y) > 170) && out.every((p) => Math.hypot(p[0] - x, p[1] - y) > 200) && isOpen(x, y);
   const beside = ([x, y, wide, deep]: readonly [number, number, number, number]) => { const at = ([[x + wide * 0.2, y + deep + D], [x + wide * 0.8, y + deep + D], [x + wide + D, y + deep / 2], [x - D, y + deep / 2]] as const).find(fits); if (at) out.push(at); };
   for (const h of w.houses) beside([h.x, h.y, h.w, h.h]);
   for (const r of w.walls) if (zoneAt(r[0], r[1]) === 'ruins') beside(r);

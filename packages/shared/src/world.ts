@@ -30,6 +30,8 @@ const ZONE_OF: Record<TileCode, ZoneId> = {
 /** Where the name of each zone goes on a map. */
 export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 11000, 3420], ['ruins', 7000, 3450], ['autumn', 4500, 3420], ['node', 5000, 9500], ['farm', 1150, 3650], ['firewall', 6950, 6300], ['power', 9250, 5300], ['motherboard', 3150, 5400], ['lakes', 14950, 6780]];
 
+/** How wide and how deep a machine is. */
+export const MACHINE_SIZE = [64, 40] as const;
 export const ROAD_X = 620;
 export const ROAD_Y = 640;
 export const ROAD_W = 140;
@@ -226,7 +228,7 @@ export class World {
     const rock = (x: number, y: number, radius: number) => { this.rocks.push([x, y, radius]); this.round(x, y, radius * 0.82); };
     const crystal = (x: number, y: number, radius: number) => { this.crystals.push([x, y, radius]); this.round(x, y, radius * 0.7); };
     const wall = (x: number, y: number, w: number, h: number) => { this.walls.push([x, y, w, h]); this.solid(x, y, w, h); };
-    const machine = (x: number, y: number, kind: MachineId) => { this.machines.push({ x, y, kind }); this.solid(x - 32, y - 20, 64, 40); };
+    const machine = (x: number, y: number, kind: MachineId) => { this.machines.push({ x, y, kind }); this.solid(x - MACHINE_SIZE[0] / 2, y - MACHINE_SIZE[1] / 2, ...MACHINE_SIZE); };
     const vehicle = (x: number, y: number, kind: VehicleId) => void this.vehicles.push({ x, y, kind });
     const bush = (x: number, y: number, radius: number) => void this.bushes.push([x, y, radius]);
 
