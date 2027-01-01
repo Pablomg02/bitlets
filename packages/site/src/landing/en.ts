@@ -14,7 +14,7 @@ export const en = (p: Parts): LandingTexts => ({
   match: ['How a match goes', 'Matches never end and nobody wins. You join one that is already going, play for as long as you like and leave with whatever you manage to save.'],
   prepare: ['Get ready', 'Choose a weapon and two abilities. With an account, you can bring what you saved before, and lose it.'],
   hunt: ['Hunt bugs', 'They drop tokens and, sometimes, a weapon or an ability. First come, first served.'],
-  machines: ['Spend or save', 'The machines sell weapons, armour and consumables. What you spend there never reaches your house.'],
+  machines: ['Spend or save', 'The machines sell weapons, armour and consumables. The strongest things are in the black market, in the middle of the island, and you have to earn them there.'],
   pacts: ['Deal with other bits', 'Shoot, raise a white flag or make a pact, with a bomb vest in case your ally betrays you.'],
   cloud: ['Upload to the cloud', `Stand still for ${p.n(p.uploadSeconds(0))} seconds, plus one for every ${p.uploadStep} tokens you carry. A beam of light tells everyone nearby where you are.`],
   lose: 'If you are deleted, you lose what you were carrying. What you had already uploaded to your account stays safe.', controls: 'Controls',

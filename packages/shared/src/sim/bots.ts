@@ -1,10 +1,12 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
 import { WORLD_H, WORLD_W, ringAt } from '../world.ts';
+import { abilityOut } from './abilities.ts';
 import { isBetter, outranks } from './armor.ts';
+import { wonOf } from './brought.ts';
 import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { blowReach } from './big.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
@@ -271,7 +273,14 @@ function wish(b: Bit, brain: Brain): ItemId | null {
   if (short) return 'ammo';
   return armour(spare / 1.6);
 }
+/** What it would get in the black market, if that is open and it has won enough: what makes it strongest first. The easy ones do not know about it. */
+function rarity(sim: Sim, b: Bit, brain: Brain): Ware | null {
+  const m = sim.market; if (!m?.open || brain.skill.judgement < 0.5) return null; const won = wonOf(b.life, b.tokens);
+  return m.stock.filter((w) => won >= MARKET.price[w] * 1.1 && (w === 'heavy' ? !outranks(b.armor, w) : w === 'meteors' || w === 'helper' ? abilityOut(b) === null : tierOf(b) < WEAPONS[w].tier)).sort((x, y) => MARKET.price[y] - MARKET.price[x])[0] ?? null;
+}
 function shop(sim: Sim, b: Bit, brain: Brain) {
+  const rare = b.boss || brain.shy > 0 || b.order ? null : rarity(sim, b, brain);
+  if (rare) { const [x, y] = sim.world.stalls[sim.market!.at]!, d = gap(b, { x, y }); if (d < 2600) { brain.detour = [x, y + 44]; if (d < 95) sim.deal(b, rare); return; } }
   const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0 || b.order) return;
   // An ally does not leave its boss alone for a purchase: far enough, it would count as running away.
   if (boss && boss.calm < 4) return;

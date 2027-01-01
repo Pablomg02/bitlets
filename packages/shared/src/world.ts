@@ -2,7 +2,7 @@
  * The island. Generated from a fixed seed, so the server and every client build exactly the same one and it never travels over the
  * network. Changing the order of random calls here moves things around: bump PROTOCOL if you do.
  */
-import { RINGS, type MachineId, type RingId, type VehicleId, type ZoneId } from './content.ts';
+import { MARKET, RINGS, type MachineId, type RingId, type VehicleId, type ZoneId } from './content.ts';
 import { Rng, TAU, clamp } from './math.ts';
 
 /** World units in one metre. */
@@ -115,6 +115,8 @@ export class World {
   readonly crystals: Circle[] = [];
   readonly walls: Rect[] = [];
   readonly machines: Machine[] = [];
+  /** Where the black market may open: see MARKET. */
+  readonly stalls: (readonly [number, number])[] = [];
   readonly lamps: Lamp[] = [];
   readonly benches: (readonly [number, number])[] = [];
   readonly vehicles: { x: number; y: number; kind: VehicleId }[] = [];
@@ -335,6 +337,13 @@ export class World {
         const x = across ? rx + 120 + k * 260 : rx + (far ? -16 : rw + 16), y = across ? ry + (far ? -16 : rh + 16) : ry + 120 + k * 260;
         if (!onRoad(x, y, 6) && coast(x, y) > 60 && ('PAG'.includes(tileAt(x, y)) || k % 3 === 0)) this.lamps.push({ x, y, vertical: !across, side: far ? 1 : -1 });
       }
+    }
+    // Last, so that they move nothing else: each in a tile of ruins of its own, with room around and far from the machines.
+    const ruins = RING_TILES.middle.filter(([i, j]) => TILE_MAP[j]![i] === 'R');
+    for (let k = 0; this.stalls.length < MARKET.stalls && k < ruins.length * 8; k++) {
+      const [i, j] = ruins[(k * 3) % ruins.length]!, p = hole(i * TILE_W, j * TILE_H, 75, 10, 60); if (!p) continue; const apart = k < ruins.length * 4 ? 1500 : 1000;
+      if (this.stalls.some(([x, y]) => Math.hypot(x - p[0], y - p[1]) < apart) || this.machines.some((m) => Math.hypot(m.x - p[0], m.y - p[1]) < 900)) continue;
+      this.stalls.push(p); this.solid(p[0] - MACHINE_SIZE[0] / 2, p[1] - MACHINE_SIZE[1] / 2, ...MACHINE_SIZE);
     }
     // One where each road gets to the coast, for whoever lands far from everything.
     for (const j of ROAD_ROWS) for (const x of [900, WORLD_W - 900]) vehicle(x, j * TILE_H + (x < TILE_W ? 612 : 800), 'scooter');

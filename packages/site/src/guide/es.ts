@@ -144,7 +144,7 @@ ${p.figure('miner', 'Un bug redondo con casco amarillo y pico, junto a un montó
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
 <p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
-<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada, que no se vende.</p>
+<p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
 <p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
@@ -164,7 +164,7 @@ ${p.figure('monolith', 'El Monolito, un gigante hecho de ordenadores viejos con 
 <p>Cada ${p.n(p.megaMinutes)} minutos, más o menos, el mapa marca un sitio lejos de la costa y empieza una cuenta atrás de un minuto. Ahí cae El Monolito. Si nadie lo borra, se va a los ${p.n(p.MEGA.stays / 60)} minutos.</p>
 <p>Se repara solo todo el rato, así que por tu cuenta no vas a ninguna parte: hacéis falta cuatro o cinco. Mientras viva, quien tienes al lado te sirve más vivo. También los bits que no conoces, y casi todos los bots piensan lo mismo.</p>
 <ul><li><strong>Levanta los brazos:</strong> va a golpear todo lo que tiene alrededor. Sal del círculo.</li><li><strong>Se le ponen los ojos azules:</strong> dispara por el suelo a los que están más lejos. Apártate a un lado.</li><li><strong>Se le pone la cara amarilla:</strong> caen cosas donde está cada uno, tres veces seguidas. No te pares.</li></ul>
-<p>Sus ${p.tokens(p.BUGS.monolith.tokens)} son para todos los que ayudaron. La mitad se reparte a partes iguales y la otra mitad según lo que hizo cada uno, a partir del ${p.percent(p.MEGA.loot.least)} de su vida. Además hay un arma de las que no se venden, una armadura pesada y una habilidad legendaria, para tres de vosotros al azar. Tu parte solo la ves y la coges tú, aunque te borrasen durante la pelea: tienes ${p.n(p.MEGA.loot.seconds)} segundos para ir a por ella. Arriba, en la pantalla, pone cuánto te tocaría.</p>
+<p>Sus ${p.tokens(p.BUGS.monolith.tokens)} son para todos los que ayudaron. La mitad se reparte a partes iguales y la otra mitad según lo que hizo cada uno, a partir del ${p.percent(p.MEGA.loot.least)} de su vida. Además hay un arma especial, una armadura pesada y una habilidad legendaria, para tres de vosotros al azar. Tu parte solo la ves y la coges tú, aunque te borrasen durante la pelea: tienes ${p.n(p.MEGA.loot.seconds)} segundos para ir a por ella. Arriba, en la pantalla, pone cuánto te tocaría.</p>
 <p>Cuando la recoges es como todo lo que llevas. A partir de ahí, cada uno decide si se va en paz.</p>
 ${p.tip(`<strong>A los grandes, mejor en grupo.</strong> El reparto de un ${to('pacts', 'pacto')} compensa: sobrevivís más y, mientras uno distrae, los demás disparan.`)}`,
     },
@@ -195,7 +195,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <p>Los tokens no son una criptomoneda y no se compran ni se venden. Tampoco se pueden pasar de un servidor a otro. Lo único que puedes hacer con ellos es ${to('machines', 'gastarlos en las máquinas')}, en tu aspecto o en ${to('plot', 'tu casa')}.</p>`,
     },
     machines: {
-      title: 'Máquinas y tienda', lead: 'Dónde gastar los tokens. En una máquina hay de todo; con la tienda portátil, lo justo y más caro.', alt: 'Dos bits delante de dos máquinas, al atardecer',
+      title: 'Máquinas y tienda', lead: 'Dónde gastar los tokens. En las máquinas hay lo que necesitas, en la tienda portátil lo justo y en el mercado negro, lo más fuerte.', alt: 'Dos bits delante de dos máquinas, al atardecer',
       body: (p, to) => `
 <p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números, y cambia de estante con <kbd>Tab</kbd>. Todas venden lo mismo: la roja se abre por los consumibles y la azul, por las armas. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
 ${p.figure('shop-es', 'Pantalla del juego con el catálogo de una máquina', 'El catálogo se abre a un lado, sin parar la partida.')}
@@ -221,6 +221,10 @@ ${p.figure('boxes', 'Dos cofres morados con correas doradas junto a una casa: un
 ${p.table(['Dónde', 'Con armadura', 'Con un arma'], [['Costa', p.percent(p.BOX_KINDS.coast.armor), p.percent(p.BOX_KINDS.coast.weapon)], ['Interior', p.percent(p.BOX_KINDS.inland.armor), p.percent(p.BOX_KINDS.inland.weapon)], ['Centro', p.percent(p.BOX_KINDS.middle.armor), p.percent(p.BOX_KINDS.middle.weapon)]])}
 <p>Los del ${to('island', 'centro de la isla')} son dorados, pueden traer una ${p.t.armor.medium.toLowerCase()} y suelen tener las armas más caras.</p>
 <p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierto, el cofre desaparece y sale otro en otro sitio, igual de lejos del mar.</p>
+<h2 id="market">El mercado negro</h2>
+<p><strong>Lo más fuerte no se compra en casa.</strong> Se consigue en la isla, comprándolo en el mercado negro o quitándoselo a quien lo lleve. Abre un puesto en el ${to('island', 'centro de la isla')}, cada vez en un sitio distinto, con una unidad de cada cosa. El mapa dice dónde está, qué queda y cuánto tiempo.</p>
+${p.market(['Qué', 'Precio'])}
+<p>Abre ${p.n(p.MARKET.open / 60)} minutos con un arma, una habilidad y una ${p.t.armor.heavy.toLowerCase()}, y se lo lleva quien llegue antes. Solo valen los tokens que hayas ganado en la isla en esa vida, no los que traías. Lo que compras es tuyo si ${to('upload', 'sales de allí con ello')}, y si te borran lo puede coger otro.</p>
 <h2>La tienda portátil</h2>
 <p>Pulsa <kbd>B</kbd> en cualquier sitio. Cuesta más o menos la mitad más que una máquina y solo tiene lo básico: ${p.t.patch.patch.toLowerCase()} por ${p.ordered('patch')}, ${p.t.armor.light.toLowerCase()} por ${p.ordered('light')}, ${p.t.charge.toLowerCase()} por ${p.ordered('charge')} y balas. Armas, ninguna.</p>
 <p>Lo que pides tarda ${p.SHOP.seconds} segundos en llegar y lo pagas entonces. Puedes seguir andando, pero <strong>si te hacen daño o empiezas a subir a la nube, se cancela</strong>. Sirve para prepararte, no para salvarte en mitad de una pelea.</p>
@@ -282,7 +286,7 @@ ${p.quickest()}
 <p>Quien lo lleva en la mano enseña a todos una línea roja y fina hacia donde apunta. Si te apunta a ti, se hace más gruesa y la imagen se abre para que veas quién es. Al sacarlo y al recargar, la línea se ve un momento antes de que pueda disparar, y también cuando sale de la ${p.t.ability.cloak}. Sal de la línea o pon algo en medio: no atraviesa paredes.</p>
 <p>No lo vende ninguna máquina. Los ${to('bugs', 'sniffers')} llevan uno, El Monolito puede dejar otro y lo dan algunos desafíos mensuales. Lo normal es quitárselo a quien lo tenga.</p>
 <h2>El congelador y el láser</h2>
-<p>Tampoco se venden. ${to('bugs', 'El Ransomware')} lleva un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Desbordamiento')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan El Monolito y algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
+<p>Solo se venden en ${to('machines', 'el mercado negro')}. ${to('bugs', 'El Ransomware')} lleva un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Desbordamiento')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan El Monolito y algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
 <ul class="plain">
 <li><strong>Si te congelan,</strong> no puedes andar, ni usar ${p.t.ability.dash} o ${p.t.ability.blink}, durante ${p.n(p.FROZEN.seconds)} segundo. Sí puedes disparar y usar el escudo. Después nadie puede volver a congelarte en ${p.n(p.FROZEN.immune)} segundos, aunque sean varios.</li>
 <li><strong>Para que no te congelen,</strong> no te quedes a tiro: el escudo para el frío, y detrás de algo no te llegan los disparos. Si pasa algo más de un segundo sin que te den, la cuenta vuelve a empezar.</li>
@@ -322,7 +326,7 @@ ${p.abilities({
   cloak: { alt: 'Un bit se vuelve casi invisible dentro de una nube de humo', text: `Tus rivales no te ven durante ${p.s(p.facts.cloak)}, tampoco en el mapa, y los bugs y los bots dejan de perseguirte. Si disparas, reapareces.` },
 })}
 <h2>Las que hay que encontrar</h2>
-<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'los bugs grandes')}. También las dan algunos ${to('collection', 'desafíos')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
+<p>Las sueltan los bugs, y las de tipo «${p.t.rarity.legendary.toLowerCase()}» solo ${to('bugs', 'los bugs grandes')} y ${to('machines', 'el mercado negro')}. También las dan algunos ${to('collection', 'desafíos')}. Si subes a la nube con una, se queda ${to('collection', 'en tu inventario')}.</p>
 ${p.foundAbilities({
   repair: { alt: 'Un bit se cura rodeado de cruces verdes', text: `Recuperas ${p.ABILITIES.repair.heal} de vida en ${p.s(p.ABILITIES.repair.seconds)}. Cualquier golpe la corta, así que escóndete antes o ponte un escudo.` },
   blades: { alt: 'Tres katanas giran alrededor de un bit y alcanzan a otro', text: `Tres katanas giran a tu alrededor durante ${p.s(p.ABILITIES.blades.seconds)}. Cada corte quita ${p.ABILITIES.blades.damage} de vida. No atraviesan paredes.` },
@@ -351,7 +355,7 @@ ${p.tip('<strong>Mira alrededor antes de agacharte.</strong> Los disparos atraen
 <h2>Curarte</h2>
 <p>Si pasas ${p.facts.healAfter} segundos sin que te toquen, recuperas ${p.facts.healRate} de vida por segundo. Para algo más rápido, un ${p.t.patch.patch.toLowerCase()} devuelve ${p.PATCHES.patch.heal} al instante.</p>
 <h2>La armadura</h2>
-${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en los cofres.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers, El Ransomware, El Desbordamiento y los caparazones azules. También hay en los cofres dorados.`, heavy: `No se vende. La sueltan El Cortafuegos, El Ganso y El Monolito. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
+${p.armor({ light: `En las máquinas, por ${p.cost('light')}. La llevan los caparazones, y a veces la sueltan los daemons y los troyanos. También hay en los cofres.`, medium: `En las máquinas, por ${p.cost('medium')}. La sueltan los troyanos, los sniffers, El Ransomware, El Desbordamiento y los caparazones azules. También hay en los cofres dorados.`, heavy: `La sueltan El Cortafuegos, El Ganso y El Monolito, y el mercado negro la vende por ${p.tokens(p.MARKET.price.heavy)}. Pesa: andas un ${p.percent(p.ARMOR.heavy.slower)} más despacio.` })}
 <p>Es la barra azul. Se gasta antes que tu vida y no vuelve sola: <strong>recárgala en una máquina</strong>, ${p.CHARGE.points} puntos por ${p.cost('charge')}. Aunque se quede a cero la sigues llevando puesta.</p>
 <p>Todo el mundo ve la que llevas y cuánto le queda. Si te borran, cae al suelo al menos a media carga y se la pone quien pase por encima, si es mejor que la suya. La anterior se queda allí, salvo que esté vacía. Si subes a la nube con ella puesta, se guarda en ${to('collection', 'tu inventario')} con los puntos que le queden.</p>
 <p>El ${p.t.patch.encrypt.toLowerCase()} quita además un ${p.percent(1 - p.PATCHES.encrypt.damageTaken)} del daño durante ${p.PATCHES.encrypt.seconds} segundos, así que la armadura te dura más.</p>

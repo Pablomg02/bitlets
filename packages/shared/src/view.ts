@@ -1,9 +1,9 @@
-import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, type BugId } from './content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, WARES, type BugId } from './content.ts';
 import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
-import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MegaRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
+import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MarketRow, type MegaRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
 import { hunted } from './sim/given.ts';
 import { fullHp } from './sim/kinds.ts';
 import { sharesOf } from './sim/mega.ts';
@@ -94,6 +94,9 @@ export class Lens {
     const mine = this.sim.loot.filter((l) => l.only === me); return mine.length ? row(3, 0, mine.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0)) : {};
   }
 
+  /** Everybody knows where it is and what is left. */
+  private market(): { market?: MarketRow } { const m = this.sim.market; return m ? { market: [m.at, m.open ? 1 : 0, Math.ceil(m.left), WARES.reduce((n, w, i) => n | (m.stock.includes(w) ? 1 << i : 0), 0)] } : {}; }
+
   /** `known` holds the bits whose name and look this player already has. */
   snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean): Snapshot {
     const { sim } = this, inView = (e: { x: number; y: number }) => Math.abs(e.x - at.x) < VIEW_RADIUS && Math.abs(e.y - at.y) < VIEW_RADIUS;
@@ -108,7 +111,7 @@ export class Lens {
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
       bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot.filter((l) => !l.only || l.only === me)), smokes: visible(this.smokes), boxes: visible(this.boxes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
-      ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1, ...this.mega(me) } : {}),
+      ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1, ...this.mega(me), ...this.market() } : {}),
       ...(friends.length ? { friends: friends.map((b): FriendRow => [b.id, b.name, Math.round(b.x), Math.round(b.y), b.gone ? 0 : Math.max(1, Math.ceil(b.hp))]) } : {}),
     };
   }

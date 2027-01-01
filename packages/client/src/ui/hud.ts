@@ -1,4 +1,4 @@
-import { ABILITIES, ARMOR, BONUS, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type WeaponId, type WeaponSkin, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
@@ -11,7 +11,7 @@ import { abilityIcon, armorIcon, bolt, heart, menuIcon, peaceIcon, shopIcon, upl
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId | Ware): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -40,10 +40,10 @@ export interface Hint { text: string; more?: string; use: UseHint }
 export class Hud {
   readonly root: HTMLElement;
   /** The machine whose shop is open, or the one that goes with us. */
-  shop: number | 'portable' | null = null;
+  shop: number | 'portable' | 'market' | null = null;
   /** The place of the consumable that is waiting to know where to land. */
   throwing: number | null = null;
-  private shelf: ShelfId = 'hardware';
+  private shelf: ShelfId = 'hardware'; private wares: readonly Ware[] = [];
   private act: HudActions;
   private count = h('span', null, '0'); private gain = h('em', null); private coins = h('div', { class: 'score' }, coin(), this.count, this.gain); private goal = h('div', { class: 'goal' });
   private map = h('canvas', { width: MAP_W, height: MAP_H });
@@ -118,6 +118,7 @@ export class Hud {
       // Only once it has stopped: while riding it would cover the road. A finger has no key to press, and its button is always in the same place.
       case 'dismount': return match.me && !this.act.fingers() && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
+      case 'market': return { text: x.market, use };
       case 'machine': return { text: x.machine, use };
       case 'open': return { text: x.openBox, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), more: unwilling(match, use.bit), use };
@@ -136,7 +137,7 @@ export class Hud {
   /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
   toggleShop(match: Match): boolean {
     if (this.shop !== null) { this.close(); return true; }
-    const use = match.me?.use; if (use?.k !== 'machine') return false;
+    const use = match.me?.use; if (use?.k === 'market') { this.close(); this.wares = match.wares; this.shop = 'market'; return true; } if (use?.k !== 'machine') return false;
     this.enter(use.machine); return true;
   }
   private enter(machine: number) { this.close(); this.shop = machine; this.shelf = getWorld().machines[machine]!.kind; }
@@ -147,7 +148,7 @@ export class Hud {
     if (match.me.order) { this.say(t().notice.order_busy); return; } this.close(); this.shop = 'portable';
   }
   nextShelf() { this.shelf = SHELF_IDS[(SHELF_IDS.indexOf(this.shelf) + 1) % SHELF_IDS.length]!; }
-  get stock(): readonly ItemId[] { return this.shop === null ? [] : this.shop === 'portable' ? PORTABLE : SHELVES[this.shelf]; }
+  get stock(): readonly (ItemId | Ware)[] { return this.shop === null ? [] : this.shop === 'market' ? this.wares : this.shop === 'portable' ? PORTABLE : SHELVES[this.shelf]; }
 
   update(match: Match, view: GameView, dt: number, firing: boolean) {
     this.goalFor -= dt; this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
@@ -156,6 +157,7 @@ export class Hud {
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
     this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
+    this.wares = match.wares; if (this.shop === 'market') { const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
     this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt); this.peace(match, bit, dt); this.next(me);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     drawMap(this.map, match, view.map); this.bigMap.draw(match, view.map);
@@ -299,16 +301,16 @@ export class Hud {
 
   private shelves(me: Self, match: Match) {
     this.side.hidden = this.shop !== null; if (this.shop === null) return;
-    const portable = this.shop === 'portable', bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t(), swapping = this.stock.some((id) => id in WEAPONS) ? this.swapping(me, true) : '';
+    const portable = this.shop === 'portable', market = this.shop === 'market', price = (id: ItemId | Ware) => (market ? MARKET.price[id as Ware] : costOf(id as ItemId, portable ? 'portable' : 'machine', me.team + me.bombs, bullets)), bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t(), swapping = this.stock.some((id) => id in WEAPONS) ? this.swapping(me, true) : '';
     // What those around would say to a pact, before paying for it.
     const around = this.stock.includes('bomb') ? prospect(match, costOf('bomb', 'machine', me.team + me.bombs)!) : '';
-    this.when(this.store, [portable, this.shelf, me.tokens, me.team + me.bombs, bullets, swapping, around, x.play].join(), () => {
+    this.when(this.store, [this.shop, this.shelf, this.stock, me.tokens, me.team + me.bombs, bullets, swapping, around, x.play].join(), () => {
       this.store.hidden = false;
-      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : x.machine),
-        portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : tabs(x.machine, SHELF_IDS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }),
+      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : market ? x.market : x.machine),
+        market ? h('p', null, this.stock.length ? x.marketHelp : x.marketEmpty) : portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : tabs(x.machine, SHELF_IDS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }),
         ...(swapping ? [h('p', { class: 'heed' }, swapping)] : []),
         ...this.stock.map((id, i) => {
-          const cost = costOf(id, portable ? 'portable' : 'machine', me.team + me.bombs, bullets);
+          const cost = price(id);
           return h('button', { class: 'item', type: 'button', disabled: cost === null || me.tokens < cost, onclick: () => this.act.buy(id) }, h('b', null, i + 1), h('span', null, itemName(id), h('small', null, cost === null ? x.notice.bullets_none : itemInfo(id, bullets)), id === 'bomb' ? h('small', { class: 'heed' }, around) : null), ...(cost === null ? [] : [tokens(cost)]));
         }));
     });

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, getWorld, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { matte, mix, primitive } from './geometry.ts';
 import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
 import { Trails, type Piece } from './trails.ts';
-import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
+import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, stallFront, stallModel, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
 import { bigArm, bigFoot, firewallFire, gooColor, gooEyes, gooModel, ransomwareEyes, ransomwareModel, shackleModel, stageOf, tankModel } from './big.ts';
 import { MONOLITH_SIZE, monolithArm, monolithFace, monolithFoot, monolithModel, poseOf } from './monolith.ts';
 import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
@@ -270,6 +270,10 @@ export class Actors {
       if (v.driver < 0) { const b = this.solid('battery', this.lit, false); b.geometry = unitBox(); b.position.set(v.x, v.kind === 'moto' ? 77 : 56, v.y); b.scale.set(34 * v.battery + 1, 5, 5); }
     }
     for (const m of s.machines) { const a = this.solid('machine'); a.receiveShadow = true; a.geometry = machineModel(m.kind); a.position.set(m.x, 0, m.y); const f = this.solid('front', this.lit, false); f.geometry = machineFront(m.kind); f.position.copy(a.position); }
+    if (s.machines.length) getWorld().stalls.forEach(([x, y], i) => {
+      const open = s.market === i, a = this.solid('machine'); a.receiveShadow = true; a.geometry = stallModel(open); a.position.set(x, 0, y); if (!open) return;
+      const f = this.solid('front', this.lit, false); f.geometry = stallFront(); f.position.copy(a.position);
+    });
     for (const o of s.boxes) {
       // Somebody is at it: it shakes, and the lid gives a little.
       const chest = this.solid('box'), lid = this.solid('box'), shake = o.busy ? Math.sin(t * 47) * 0.025 : 0, open = o.k * 1.9 + (o.busy ? 0.07 + Math.abs(Math.sin(t * 6.5)) * 0.1 : 0);

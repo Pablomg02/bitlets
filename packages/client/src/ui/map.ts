@@ -1,10 +1,10 @@
-import { PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type MegaRow, type RingId } from '@bitlets/shared';
-import { t } from '../i18n/index.ts';
+import { MARKET, PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type MarketRow, type MegaRow, type RingId } from '@bitlets/shared';
+import { fill, itemName, number, t } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
 import { faceOf, h, plate } from './dom.ts';
 
-const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0', mega: '#e0559f' } as const;
+const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0', mega: '#e0559f', market: '#8b6fe0' } as const;
 /** More or less the colour of the ground in each one. */
 const RING_COLORS: Record<RingId, string> = { coast: '#cbe49c', inland: '#f3cfa0', middle: '#a99be8' };
 const WIDTH = 1200, HEIGHT = Math.round((WIDTH * WORLD_H) / WORLD_W);
@@ -44,10 +44,18 @@ function drawMarks(canvas: HTMLCanvasElement, match: Match, size = 1, big = fals
     const half = c.measureText(name).width / 2 + 4 * size, at = Math.min(canvas.width - half, Math.max(half, x * k)), up = y * k > 34 * size ? -18 : 18; c.strokeText(name, at, y * k + up * size); c.fillStyle = COLORS.ally; c.fillText(name, at, y * k + up * size);
   }
   const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, COLORS.first);
+  if (match.market) drawMarket(c, match.market, k, size);
   if (match.mega) drawMega(c, match.mega, k, size);
   const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, COLORS.me);
 }
 
+/** The black market: a dark square with a gem. Faint with the seconds left while it is still closed. */
+function drawMarket(c: CanvasRenderingContext2D, [at, open, left]: MarketRow, k: number, size: number) {
+  const [px, py] = getWorld().stalls[at]!, x = px * k, y = py * k, r = 8 * size; c.globalAlpha = open ? 1 : 0.6;
+  c.fillStyle = INK; c.fillRect(x - r - 2 * size, y - r - 2 * size, (r + 2 * size) * 2, (r + 2 * size) * 2); c.fillStyle = COLORS.market; c.fillRect(x - r, y - r, r * 2, r * 2);
+  c.beginPath(); c.moveTo(x, y - r * 0.75); c.lineTo(x + r * 0.55, y); c.lineTo(x, y + r * 0.75); c.lineTo(x - r * 0.55, y); c.closePath(); c.fillStyle = '#ffcf5a'; c.fill(); c.globalAlpha = 1;
+  if (!open && left <= MARKET.closed) { c.font = `400 ${15 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5 * size; c.strokeStyle = INK; c.strokeText(String(left), x, y + 20 * size); c.fillStyle = '#fff'; c.fillText(String(left), x, y + 20 * size); }
+}
 /** The Monolith: a face, with rings and the seconds left until it falls, its health while it is here and a coin where our part waits. */
 function drawMega(c: CanvasRenderingContext2D, [state, px, py, left, hp]: MegaRow, k: number, size: number) {
   const x = px * k, y = py * k, r = 13 * size, box = (dx: number, dy: number, w: number, tall: number, color: string) => { c.fillStyle = color; c.fillRect(x + dx * size - (w * size) / 2, y + dy * size - (tall * size) / 2, w * size, tall * size); };
@@ -60,6 +68,10 @@ function drawMega(c: CanvasRenderingContext2D, [state, px, py, left, hp]: MegaRo
 
 export function drawMap(canvas: HTMLCanvasElement, match: Match, picture: HTMLCanvasElement | null) { drawIsland(canvas, picture); drawMarks(canvas, match); }
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function marketText({ market, wares }: Match): string {
+  const x = t(); return !market ? '' : !market[1] ? fill(x.marketSoon, { time: clock(market[2]) }) : wares.length ? fill(x.marketHas, { time: clock(market[2]), what: wares.map((w) => `${itemName(w)} (${number(MARKET.price[w])})`).join(', ') }) : x.marketEmpty;
+}
 /** The whole island in the middle of the screen, with the names of things. The match goes on behind it. */
 export class BigMap {
   private island = h('canvas', { width: WIDTH, height: HEIGHT });
@@ -68,6 +80,8 @@ export class BigMap {
   private drawn: HTMLCanvasElement | null | undefined;
   /** The first ones, next to the marks that say where they are. */
   readonly ranking = h('div', { class: 'ranking' });
+  /** What the black market has, or when it opens. */
+  private market = h('p', { class: 'market' });
   /** Clicking anywhere on it closes it. */
   readonly root: HTMLElement;
   constructor(close: () => void) { this.root = plate({ class: 'atlas', hidden: true, onclick: close, onpointerdown: (e) => e.stopPropagation() }); }
@@ -79,14 +93,14 @@ export class BigMap {
     faceOf(this.root).replaceChildren(
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
       h('div', { class: 'island' }, this.island,
-        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
+        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks), this.market,
       h('div', { class: 'legend' }, RINGS.map((ring) => mark(RING_COLORS[ring], x.ring[ring]))),
-      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.mega, x.mapMega)), this.ranking);
+      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.mega, x.mapMega), mark(COLORS.market, x.mapMarket)), this.ranking);
     this.root.hidden = false;
   }
   hide() { this.root.hidden = true; }
   draw(match: Match, picture: HTMLCanvasElement | null) {
-    if (!this.open) return;
+    if (!this.open) return; const text = marketText(match); if (this.market.textContent !== text) this.market.textContent = text;
     // The picture of the island arrives once and never changes.
     if (this.drawn !== picture) { this.drawn = picture; drawIsland(this.island, picture); }
     this.marks.getContext('2d')!.clearRect(0, 0, WIDTH, HEIGHT); drawMarks(this.marks, match, WIDTH / (this.marks.clientWidth || WIDTH), true);

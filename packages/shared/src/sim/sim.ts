@@ -1,6 +1,6 @@
 import {
   ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
-  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
+  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Ware, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
@@ -18,6 +18,7 @@ import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './give
 import { broughtPart, hand } from './brought.ts';
 import { blow, cry, isLast, noteHurt, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
+import { atMarket, deal, newMarket, stepMarket, type Market } from './market.ts';
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
@@ -73,6 +74,8 @@ export class Sim {
   boxes: Box[] = [];
   /** The big one that takes several bits. There is none without bugs. */
   mega: Mega | null = null;
+  /** There is none without bugs either. */
+  market: Market | null = null;
   loot: Loot[] = [];
   vehicles: Vehicle[] = [];
   /** Effects since the list was last emptied by its reader. */
@@ -90,7 +93,7 @@ export class Sim {
     this.rng = new Rng(options.seed); this.bots = options.bots ?? 'mixed';
     this.events = { ...silent, ...options.events };
     this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
-    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = newMega(); }
+    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = newMega(); this.market = newMarket(options.seed); }
   }
 
   id() { return this.nextId++; }
@@ -354,8 +357,8 @@ export class Sim {
     const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     if (b.opening) return null;
-    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, m = this.machineNear(b);
-    const ride = v && { k: 'ride' as const, vehicle: v.id }, pact = pal && { k: 'pact' as const, bit: pal.id }, shop = m && { k: 'machine' as const, machine: this.world.machines.indexOf(m) };
+    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, stall = this.market && atMarket(this.market, b) ? this.world.stalls[this.market.at]! : null, m = stall ? { x: stall[0], y: stall[1] } : this.machineNear(b);
+    const ride = v && { k: 'ride' as const, vehicle: v.id }, pact = pal && { k: 'pact' as const, bit: pal.id }, shop = stall ? { k: 'market' as const } : m && { k: 'machine' as const, machine: this.world.machines.indexOf(m as Machine) };
     const far = (o: { x: number; y: number } | null) => (o ? Math.hypot(o.x - b.x, o.y - b.y) : Infinity), wall = m ? fromMachine(m, b) : Infinity, person = far(pal);
     if (ride && (b.calm < ESCAPE || far(v) * CLOSER < Math.min(far(box), wall < TOUCHING ? 0 : wall < AGAINST ? wall : Infinity, person < BESIDE ? person : Infinity))) return ride;
     // What one has walked up to, then any vehicle, and last what is only around.
@@ -411,6 +414,7 @@ export class Sim {
 
   price(b: Bit, item: ItemId) { return costFor(this, b, item); }
   buy(b: Bit, item: ItemId) { return buy(this, b, item); }
+  deal(b: Bit, ware: Ware) { return deal(this, b, ware); }
   order(b: Bit, item: ItemId) { return order(this, b, item); }
 
   usePatch(b: Bit, i: number, at?: { x: number; y: number }) { usePatch(this, b, i, at); }
@@ -467,7 +471,7 @@ export class Sim {
     if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
     if (this.meteors.length) stepMeteors(this, dt);
     this.separate(); if (this.mega) stepMega(this, this.mega, dt);
-    stepPatches(this, dt);
+    if (this.market) stepMarket(this.market, dt); stepPatches(this, dt);
     this.stepBullets(dt);
     this.stepLoot(dt); stepBoxes(this, dt);
     for (const v of this.vehicles) if (!v.driver && v.battery < 1 && this.world.machines.some((m) => Math.hypot(m.x - v.x, m.y - v.y) < 190)) v.battery = Math.min(1, v.battery + dt / 25);
@@ -607,7 +611,7 @@ export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock'
 const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
 
 /** How far the middle of a bit is from the walls of a machine. */
-const fromMachine = (m: Machine, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
+const fromMachine = (m: { x: number; y: number }, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   // It is asked thousands of times per second, nearly always about somebody who is far.
