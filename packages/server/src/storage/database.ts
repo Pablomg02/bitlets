@@ -157,7 +157,8 @@ const OVERWRITES = 4;
 
 export function openDatabase(dir: string): DatabaseSync {
   const db = dir === ':memory:' ? new DatabaseSync(dir) : openFile(dir, 'bitlets.sqlite');
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;');
+  // How long it waits for another program that is writing. Only putting everybody back to zero takes more than a moment, and a life that could not be saved would bring the server down.
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 10000;');
   const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   if (version > MIGRATIONS.length) throw new Error('This database belongs to a newer version of Bitlets');
   // Once, and before the version changes: if it is interrupted, the next start does it. Nobody is playing yet.

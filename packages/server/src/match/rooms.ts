@@ -168,8 +168,11 @@ export class Rooms implements RoomHost {
 
   /* ---------- RoomHost ---------- */
   finish(p: Player, ending: Ending, tokens: number, counts: boolean, room: Room) {
-    // Everybody has started over since this match began, a moment ago: what it has belongs to what there was before. Not even what was brought to a private one comes back.
-    if (room.era !== this.accounts.resets()) return { saved: false, balance: null };
+    // Everybody may have started over since this match began, a moment ago: then what it has belongs to what there was before, and not even what was brought to a private one comes back. It looks once nobody
+    // else can write, and saves before anybody can: the tool may be in the middle of it, and looking before waiting for it would save on top of what it leaves.
+    return this.accounts.together((): ReturnType<RoomHost['finish']> => (room.era === this.accounts.resets() ? this.save(p, ending, tokens, counts) : { saved: false, balance: null }));
+  }
+  private save(p: Player, ending: Ending, tokens: number, counts: boolean): ReturnType<RoomHost['finish']> {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();

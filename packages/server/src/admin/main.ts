@@ -76,7 +76,7 @@ if (what === 'reset-everybody') {
   const all = accounts.howMany(), who = `${all} ${all === 1 ? 'account' : 'accounts'}`, words = `put ${who} back to zero`; if (!all) stop('There are no accounts');
   say(`This puts ${who} back to zero, with no way back:
 
-  Goes   tokens, plots and what is in them, what they bought, inventory, statistics, collection, challenges, errands, leagues and places in the city
+  Goes   tokens, plots and what is in them, what they bought, inventory, statistics, collection, challenges, errands, leagues, places in the city and what was reported of plots
   Stays  the accounts, their names, passwords, looks and sessions, whether they hide, the security notices and the suggestions
 
 If people are playing, all the matches end and what is in them is lost. Everybody will read in the menu that it has happened. Only a copy of the accounts from before can undo it, so make one now.

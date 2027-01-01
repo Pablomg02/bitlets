@@ -12,5 +12,5 @@ test('it is an alpha until 1.0.0', () => { assert.deepEqual(['dev', '0.0.1', '0.
 test('the changes are in the releases of a repository on GitHub, and elsewhere there is only the code', () => {
   const ours = 'https://github.com/someone/isle/releases';
   for (const at of ['https://github.com/someone/isle', 'https://github.com/someone/isle/', 'https://github.com/someone/isle.git', 'https://github.com/someone/isle/tree/mine', 'https://github.com/someone/isle?tab=readme#top']) assert.equal(changesIn(at), ours, at);
-  assert.equal(changesIn('https://github.com/someone/my.isle'), 'https://github.com/someone/my.isle/releases'); for (const at of ['https://example.com/code', 'https://github.com/someone', 'https://github.com.example.org/a/b', 'https://example.org/github.com/a/b']) assert.equal(changesIn(at), at);
+  assert.equal(changesIn('https://github.com/someone/my.isle'), 'https://github.com/someone/my.isle/releases'); for (const at of ['https://example.com/code', 'https://github.com/someone', 'https://github.com.example.org/a/b', 'https://example.org/github.com/a/b', 'https://github.com/orgs/someone/repositories', 'https://github.com/someone/..', 'https://github.com/someone/.git', 'https://github.com/a b/c', 'https://someone@github.com/a/b', 'https://github.com/topics/game']) assert.equal(changesIn(at), at);
 });

@@ -148,23 +148,35 @@ only saved if the player asks for them.
 
 ### A company in front of the server
 
-Some hosts do not open their network: a company receives the connections and brings them to the server, as a Cloudflare Tunnel does. Set `NETWORK_PROVIDER` to its name. That company opens the encryption to do its work, so it can see
-everything that goes through, passwords included, and it sees the address of each player. The privacy page says so, and stops saying what is no longer true: that what the server keeps goes to no other, and that no log has addresses.
+Some hosts do not open their network: a company receives the connections and brings them to the server, as a Cloudflare Tunnel does. **Set `NETWORK_PROVIDER` to its name if you have chosen a company that the connections of players go through.**
 
-For `Cloudflare` the page also says what Cloudflare publishes. We read it on 1 January 2027:
+| You use | Set it? |
+|---|---|
+| A tunnel, a content network or a protection against attacks, such as Cloudflare with its proxy on | Yes |
+| A tunnel or a relay that passes the connections on without opening them | Yes: it still sees the addresses |
+| A company only for the name of the domain (DNS), such as Cloudflare with its proxy off | No: players do not connect to it |
+| The provider of the machine | No, that is `HOSTING_PROVIDER` |
+| Your own proxy, or the line of your home | No |
+
+Most of those companies open the encryption to do their work, so they can see everything that goes through, passwords included. All of them see the address of each player. The privacy page says so at the top and under "Who else sees it", and stops saying what is no longer true: that what
+the server keeps goes to no other, that no log has addresses, and that nobody else gets anything.
+
+For `Cloudflare` the page also says what Cloudflare publishes. We read it on 1 January 2027, with [the policy that begins on 15 January 2027](https://www.cloudflare.com/privacypolicy-update/), and the page is true with both:
 
 | The page says | Where it comes from |
 |---|---|
-| It works for you | [Its data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), 2.3: it is your processor. The [subscription agreement](https://www.cloudflare.com/trust-hub/gdpr/) includes it, so there is nothing to sign |
-| It keeps addresses in its logs for a time that it does not specify | It only says [for a limited period of time](https://www.cloudflare.com/trust-hub/gdpr/), and that what is in those logs is mostly addresses. We found no number of days for the free plan |
+| It can see all that players send and get | It is a [reverse proxy](https://www.cloudflare.com/privacypolicy-update/): "a conduit for information controlled by others". It says that it [does not store](https://www.cloudflare.com/trust-hub/gdpr/) what goes through |
+| It protects us | It is your processor, by [its data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), 2.3. The [subscription agreement](https://www.cloudflare.com/trust-hub/gdpr/) includes it, so there is nothing to sign |
+| With help from other companies | The addendum, 4.3. They are in [its list](https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/), and new ones are there 30 days before they begin |
+| It keeps addresses, without saying for how long | It only says [for a limited period of time](https://www.cloudflare.com/trust-hub/gdpr/), and that what is in those logs is mostly addresses. We found no number of days for the free plan |
 | The United States and other countries | The addendum, section 6, with the Data Privacy Framework and the standard contractual clauses. The framework is [being challenged](https://eur-lex.europa.eu/eli/C/2025/6610/oj/eng) before the Court of Justice (C-703/25 P). If it falls, the clauses stay |
-| It makes statistics to protect its network, and answers for that itself | [Its privacy policy](https://www.cloudflare.com/privacypolicy/): "Network Data", and where it says of what it is the controller |
+| On its own account it uses data such as addresses, to protect and improve its services | "Network Data", in [its privacy policy](https://www.cloudflare.com/privacypolicy/). The new one says it more openly: Cloudflare is the controller of it, it may have addresses, browsers and pages viewed, and it is to "operate, secure, optimize, and maintain" its services and develop new features. Players ask Cloudflare about it, and not you |
 | `__cf_bm` and other cookies | [Its list of cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/). They come with its protection against bots |
 
 **Turn off what would make the page untrue.** In the panel of Cloudflare, for the domain of the game: [Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/), which adds a program that measures visits, and
 [Network Error Logging](https://developers.cloudflare.com/network-error-logging/), which asks browsers to tell Cloudflare about failures. Without [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) there are normally no cookies either, and the game has its own limits.
 
-For any other company the page says that you have not said how long it keeps addresses, or where. If you use one, write it in `packages/server/src/legal`.
+For any other company the page says that it sees the addresses, that it can see the rest if it opens the encryption, and that you have not said whether it does, how long it keeps addresses, or where. If you use one, write it in `packages/server/src/legal`.
 
 ### Backups and logs
 

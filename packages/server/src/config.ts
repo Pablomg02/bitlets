@@ -47,7 +47,8 @@ const days = (env: NodeJS.ProcessEnv, name: string, least: number) => {
 const line = (env: NodeJS.ProcessEnv, name: string, most = MOST_TEXT) => {
   const v = (env[name] ?? '').replace(/[\p{Cc}\p{Z}]+/gu, ' ').trim(), { length } = [...v];
   if (length > most) throw new Error(`${name} can have ${most} characters at most, and it has ${length}`);
-  return v;
+  // With nothing that can be seen it is as if it had not been said.
+  return /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(v) ? v : '';
 };
 const flag = (v: string | undefined, fallback: boolean) => (v === undefined || v === '' ? fallback : /^(1|true|yes|on)$/i.test(v));
 

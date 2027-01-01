@@ -1,5 +1,5 @@
-import { list, rows } from './html.ts';
-import { CLOUDFLARE, type Facts, type LegalTexts } from './index.ts';
+import { CLOUDFLARE, list, rows } from './html.ts';
+import type { Facts, LegalTexts } from './index.ts';
 
 const age = (f: Facts) => `To create an account you have to be at least ${f.minimumAge}, or have permission from your mother, father or guardian.${f.signup ? '' : ' Right now this server does not take new accounts.'}`;
 const operator = (f: Facts) => (f.operator ? `<b>${f.operator}</b>` : 'whoever runs the server');
@@ -12,6 +12,7 @@ ${list([
     'You can play without an account. Nothing with your name stays when you leave.',
     'With an account we keep your name, your progress and your password, in a form nobody can read.',
     'No email, no ads, no trackers. We sell no data.',
+    ...(f.network ? [`Everything goes through ${f.network}${f.cloudflare ? ', which can see it' : ' before it gets here'}.`] : []),
     'Others see your name: do not use your real one.',
     'In <b>Account</b> you can download or delete everything.',
   ])}
@@ -35,7 +36,7 @@ ${f.changed ? '<p>This server uses a changed version of the game. If it keeps an
 <h2>Why the law lets us</h2>
 <p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the rankings, the city, a balanced game${f.suggestions ? ', a better one with your suggestions' : ''}${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
 <h2>Who else sees it</h2>
-<p>In a match, others see your name, look and league. Unless you hide, the ranking shows anyone the names and tokens of the top 20, those in your league also see your points and place, and your neighbours in the city, your plot. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.network ? `</p>\n<p>${network(f)}` : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
+<p>In a match, others see your name, look and league. Unless you hide, the ranking shows anyone the names and tokens of the top 20, those in your league also see your points and place, and your neighbours in the city, your plot. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.network ? `</p>\n<p>${network(f)}` : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.network ? ' We give nothing to anybody else unless a law requires it.' : f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
 <h2>What stays in your browser</h2>
 <p>If you sign in, the cookie <code>bitlets_session</code>, or <code>__Host-bitlets_session</code> with HTTPS, keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. When you play or change something in the menu, <code>bitlets</code> keeps your options, your last and next outfit, what the game has shown you and opened, guest name and look until you clear this site’s data. If you play without an account, <code>bitlets-back</code> lets you go back to your match until it ends or you close the tab.${cookies(f)} None of it follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
@@ -95,8 +96,10 @@ function where(f: Facts): string {
   if (f.country) return `The server is in ${f.country}${f.hosting ? `, on a machine from ${f.hosting}` : ''}.${outside}`;
   return f.hosting ? `The server is on a machine from ${f.hosting}. They have not said in which country.` : 'Whoever runs the server has not said which country it is in or whose machine it is.';
 }
-/** The company that the connections pass through before they get here. What is known of it is what it publishes: `CLOUDFLARE` says where. */
-const network = (f: Facts) => `Your connection goes through ${f.network}, which sees your IP address and what you send to the game and get from it, including your password when you sign in. It works for us: it brings the connections to the server and protects it. ${f.cloudflare
-  ? `It keeps your address in its logs for a time that it does not specify. It may handle the data in the United States and other countries outside the European Economic Area, with the safeguards of <a href="${CLOUDFLARE.contract}">its contract</a>: the Data Privacy Framework and the European standard clauses. It also makes statistics out of the traffic to protect its network, and <a href="${CLOUDFLARE.policy}">answers for that itself</a>.`
-  : 'Whoever runs the server has not said how long that company keeps your address, or in which countries.'}`;
-const cookies = (f: Facts) => (f.network ? ` ${f.network} may add cookies of its own to tell people from attacks${f.cloudflare ? ', such as <code>__cf_bm</code>, which expires after half an hour without activity' : ''}.` : '');
+/** The company that the connections pass through before they get here. What it publishes of itself is in docs/privacy.md. */
+const network = (f: Facts) => (f.cloudflare ? `Your connection goes through ${f.network}, which can see all that you send and get, password included, and your IP address. It protects us from attacks, ${ofCloudflare}`
+  : `Your connection goes through ${f.network}, which sees your IP address. If it opens the encryption, it can also see what you send and get, password included. ${unsaid('the server')}`);
+/** The rest is the same for the website. */
+export const ofCloudflare = `with help from other companies. It keeps your IP address, without saying for how long. It may take data outside the EU, to the United States and other countries, under the Data Privacy Framework and the standard clauses of <a href="${CLOUDFLARE.contract}">its contract</a>. On its own account it uses data such as your IP address to <a href="${CLOUDFLARE.policy}">protect and improve its services</a>.`;
+export const unsaid = (what: string) => `Whoever runs ${what} has not said whether it does, how long it keeps your address, or in which countries.`;
+export const cookies = (f: Facts) => (f.network ? ` ${f.network} may add its own against attacks${f.cloudflare ? ', such as <code>__cf_bm</code>, which goes after half an hour without use' : ''}.` : '');

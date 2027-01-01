@@ -6,6 +6,8 @@ import { en } from './en.ts';
 import { es } from './es.ts';
 import { escape, link, reach } from './html.ts';
 
+export { CLOUDFLARE } from './html.ts';
+
 export const LEGAL_PAGES = ['privacy', 'terms', 'notice'] as const;
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 export const LEGAL_LANGUAGES = ['en', 'es'] as const;
@@ -28,8 +30,6 @@ export interface LegalTexts {
 }
 /** Change it together with the texts: the pages show it. That the game stops being an alpha changes them too. */
 export const REVISED = '2027-01-01';
-/** What Cloudflare says that it does with the connections that pass through it. Read on 1 January 2027: see docs/privacy.md. */
-export const CLOUDFLARE = { contract: 'https://www.cloudflare.com/cloudflare-customer-dpa/', policy: 'https://www.cloudflare.com/privacypolicy/' };
 const TEXTS: Record<LegalLanguage, LegalTexts> = { en, es };
 
 const EEA = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ');

@@ -276,7 +276,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   next snapshot. If the server is stopped, it does so when it starts.
 - **The rules are the ones of the game.** It calls `Accounts`, and has no SQL about accounts.
 - **Everybody back to zero** is `src/storage/reset.ts`, in one transaction with its row in `resets` and the one for the log. Nothing that the server imports leads to that file, and a test walks the imports to make sure, so no request can reach it.
-  - **A match from before saves nothing.** Each room remembers how many resets there had been when it opened (`era`), and `finish` compares it with the database before it saves or gives back anything. So it does not matter how long the server takes to notice. When it does, it
+  - **A match from before saves nothing.** Each room remembers how many resets there had been when it opened (`era`), and `finish` compares it with the database before it saves or gives back anything, in the same transaction: a life that ends while the tool is writing waits for it, and then finds that it is late. So it does not matter how long the server takes to notice. When it does, it
     throws those rooms away (`abandon`) with everybody in them, guests too, because what is on that island came from before, and forgets how other lives ended.
   - Each account keeps when it was (`progress_reset`) until its owner has read it in the menu (`DELETE /api/me/reset/notice`).
   - A new table with something about accounts has to be put in what goes or in what stays: a test fails until it is.

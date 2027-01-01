@@ -17,4 +17,8 @@ export const PAGES = 'GitHub Pages';
 /** The company in front of the server. Most have none, so the build does not ask for it. */
 export const AHEAD = 'NETWORK_PROVIDER' as const;
 export type Said = Partial<Record<(typeof SAID)[number] | typeof AHEAD, string>>;
-export const factsFrom = (said: Said, l: Language): Facts => factsOf(readConfig(Object.fromEntries(([...SAID, AHEAD] as const).map((k) => [k, said[k]])), ''), l);
+export function factsFrom(said: Said, l: Language): Facts {
+  // The page would say that GitHub sees the addresses, when it is the company in front of it that does.
+  if (said[AHEAD]?.trim() && said.HOSTING_PROVIDER === PAGES) throw new Error(`${AHEAD} cannot go with HOSTING_PROVIDER=${PAGES}: the privacy page does not know what each of the two would see. Without a proxy in front, leave ${AHEAD} empty`);
+  return factsOf(readConfig(Object.fromEntries(([...SAID, AHEAD] as const).map((k) => [k, said[k]])), ''), l);
+}

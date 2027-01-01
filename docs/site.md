@@ -135,7 +135,8 @@ After every change in `main`, `.github/workflows/pages.yml` publishes the offici
 in the game: `OPERATOR_NAME`, `OPERATOR_CONTACT`, `HOSTING_PROVIDER`, `SERVER_COUNTRY` and `LOG_DAYS`. They are never in the repository.
 Whatever is missing, the build warns about it and the page says that it is not known. Leave `HOSTING_PROVIDER` out if the computer is
 yours: with the country alone, the page does not mention any company. If there is one in front of the server, set `NETWORK_PROVIDER` too. Nobody warns about that one, because most have none.
-[What the page says of it](privacy.md#a-company-in-front-of-the-server) is the same as in the game.
+[What the page says of it](privacy.md#a-company-in-front-of-the-server) is the same as in the game. It
+cannot go with `HOSTING_PROVIDER=GitHub Pages`: the page does not know what each of the two would see, so the build stops.
 
 It is true as long as the website sets no cookies, stores nothing in the browser, asks nothing of other hosts and is served by the proxy of
 the game or by GitHub Pages. `test/privacy.test.ts` looks for all of that in the code and in the settings of the proxy. The game in

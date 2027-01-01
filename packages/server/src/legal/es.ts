@@ -1,5 +1,5 @@
-import { list, rows } from './html.ts';
-import { CLOUDFLARE, type Facts, type LegalTexts } from './index.ts';
+import { CLOUDFLARE, list, rows } from './html.ts';
+import type { Facts, LegalTexts } from './index.ts';
 
 const age = (f: Facts) => `Para crear una cuenta hay que tener al menos ${f.minimumAge} años, o el permiso de tu madre, tu padre o tu tutor.${f.signup ? '' : ' Ahora mismo este servidor no admite cuentas nuevas.'}`;
 const operator = (f: Facts) => (f.operator ? `<b>${f.operator}</b>` : 'quien lleva el servidor');
@@ -12,6 +12,7 @@ ${list([
     'Puedes jugar sin cuenta. Al salir no queda nada con tu nombre.',
     'Con una cuenta guardamos tu nombre, tu progreso y tu contraseña, de forma que nadie puede leerla.',
     'Ni correo, ni anuncios, ni rastreadores. No vendemos datos.',
+    ...(f.network ? [`Todo pasa por ${f.network}${f.cloudflare ? ', que puede verlo' : ' antes de llegar aquí'}.`] : []),
     'Los demás ven tu nombre: no uses el de verdad.',
     'En <b>Cuenta</b> puedes descargar o borrar todo.',
   ])}
@@ -35,7 +36,7 @@ ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda a
 <h2>Por qué nos lo permite la ley</h2>
 <p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). ${f.contact ? 'Lo que nos escribas sobre tus datos, porque la ley obliga a contestarlo y a demostrarlo (6.1.c). ' : ''}Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, las clasificaciones, la ciudad, un juego equilibrado${f.suggestions ? ', mejorarlo con tus sugerencias' : ''}${f.contact ? ', no perder datos y contestar a los demás mensajes' : ' y no perder datos'}.</p>
 <h2>Quién más los ve</h2>
-<p>En la partida, los demás ven tu nombre, aspecto y liga. Salvo que te ocultes, la clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, los de tu liga ven tus puntos y tu puesto, y tus vecinos de la ciudad, tu parcela. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.network ? `</p>\n<p>${network(f)}` : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
+<p>En la partida, los demás ven tu nombre, aspecto y liga. Salvo que te ocultes, la clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, los de tu liga ven tus puntos y tu puesto, y tus vecinos de la ciudad, tu parcela. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.network ? `</p>\n<p>${network(f)}` : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.network ? ' Nosotros no damos nada a nadie más, salvo que una ley obligue.' : f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
 <h2>Qué queda en tu navegador</h2>
 <p>Si inicias sesión, la cookie <code>bitlets_session</code>, o <code>__Host-bitlets_session</code> con HTTPS, te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Al jugar o cambiar algo en el menú, <code>bitlets</code> guarda tus opciones, tu último equipo y el próximo, lo que el juego te ha enseñado y abierto, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. Si juegas sin cuenta, <code>bitlets-back</code> te deja volver a tu partida hasta que acabe o cierres la pestaña.${cookies(f)} Nada de esto te sigue, y por eso no hay aviso de cookies.</p>
 <h2>Tus derechos y dónde usarlos</h2>
@@ -95,8 +96,10 @@ function where(f: Facts): string {
   if (f.country) return `El servidor está en ${f.country}${f.hosting ? `, en una máquina de ${f.hosting}` : ''}.${outside}`;
   return f.hosting ? `El servidor está en una máquina de ${f.hosting}. No ha dicho en qué país.` : 'Quien lleva el servidor no ha dicho en qué país está ni de quién es la máquina.';
 }
-/** The company that the connections pass through before they get here. */
-const network = (f: Facts) => `Tu conexión pasa por ${f.network}, que ve tu dirección IP y lo que envías al juego y recibes de él, también tu contraseña cuando entras. Trabaja para nosotros: lleva las conexiones al servidor y lo protege. ${f.cloudflare
-  ? `Guarda tu dirección en sus registros un tiempo que no concreta. Puede tratar los datos en Estados Unidos y otros países de fuera del Espacio Económico Europeo, con las garantías de <a href="${CLOUDFLARE.contract}">su contrato</a>: el Marco de Privacidad de Datos y las cláusulas tipo europeas. Con el tráfico también hace estadísticas para proteger su red, y <a href="${CLOUDFLARE.policy}">de eso responde ella</a>.`
-  : 'Quien lleva el servidor no ha dicho cuánto tiempo guarda esa empresa tu dirección, ni en qué países.'}`;
-const cookies = (f: Facts) => (f.network ? ` ${f.network} puede añadir cookies suyas para distinguir a las personas de los ataques${f.cloudflare ? ', como <code>__cf_bm</code>, que caduca a la media hora sin actividad' : ''}.` : '');
+/** The company that the connections pass through before they get here. What it publishes of itself is in docs/privacy.md. */
+const network = (f: Facts) => (f.cloudflare ? `Tu conexión pasa por ${f.network}, que puede ver todo lo que envías y recibes, contraseña incluida, y tu dirección IP. Nos protege de ataques, ${ofCloudflare}`
+  : `Tu conexión pasa por ${f.network}, que ve tu dirección IP. Si abre el cifrado, también puede ver lo que envías y recibes, contraseña incluida. ${unsaid('el servidor')}`);
+/** The rest is the same for the website. */
+export const ofCloudflare = `con ayuda de otras empresas. Guarda tu IP, sin decir cuánto tiempo. Puede llevar los datos fuera de la UE, a Estados Unidos y otros países, con el Marco de Privacidad de Datos y las cláusulas tipo de <a href="${CLOUDFLARE.contract}">su contrato</a>. Por su cuenta usa datos como tu IP para <a href="${CLOUDFLARE.policy}">proteger y mejorar sus servicios</a>.`;
+export const unsaid = (what: string) => `Quien lleva ${what} no ha dicho si lo hace, ni cuánto tiempo guarda tu dirección, ni en qué países.`;
+export const cookies = (f: Facts) => (f.network ? ` ${f.network} puede añadir las suyas contra los ataques${f.cloudflare ? ', como <code>__cf_bm</code>, que caduca a la media hora sin uso' : ''}.` : '');

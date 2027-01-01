@@ -75,14 +75,14 @@ test('while the game is an alpha the terms say that progress may go, and nothing
 });
 
 test('the company in front of the server is named, and nothing that it makes untrue is said', () => {
-  for (const [l, sees, others, ours, here, cookie, unknown] of [
-    ['en', 'Your connection goes through Cloudflare, which sees your IP address and what you send to the game and get from it, including your password when you sign in.', /goes to no other/, 'None of ours keeps your IP address.', 'Here, only in memory', /Cloudflare may add cookies of its own/, 'has not said how long that company keeps your address'],
-    ['es', 'Tu conexión pasa por Cloudflare, que ve tu dirección IP y lo que envías al juego y recibes de él, también tu contraseña cuando entras.', /no llega a ningún otro/, 'Ninguno de los nuestros guarda tu dirección IP.', 'Aquí, solo en memoria', /Cloudflare puede añadir cookies suyas/, 'no ha dicho cuánto tiempo guarda esa empresa tu dirección'],
+  for (const [l, first, top, others, ours, here, cookie, nobody, we, opens] of [
+    ['en', 'Your connection goes through Cloudflare, which can see all that you send and get, password included, and your IP address.', 'Everything goes through Cloudflare, which can see it.', /goes to no other/, 'None of ours keeps your IP address.', 'Here, only in memory', 'Cloudflare may add its own against attacks, such as __cf_bm', /Nobody else gets/, 'We give nothing to anybody else unless a law requires it.', 'If it opens the encryption, it can also see what you send'],
+    ['es', 'Tu conexión pasa por Cloudflare, que puede ver todo lo que envías y recibes, contraseña incluida, y tu dirección IP.', 'Todo pasa por Cloudflare, que puede verlo.', /no llega a ningún otro/, 'Ninguno de los nuestros guarda tu dirección IP.', 'Aquí, solo en memoria', 'Cloudflare puede añadir las suyas contra los ataques, como __cf_bm', /Nadie más recibe/, 'Nosotros no damos nada a nadie más, salvo que una ley obligue.', 'Si abre el cifrado, también puede ver lo que envías'],
   ] as const) {
-    const before = { ...HOST, LOG_DAYS: '0' }, without = plain(read('privacy', l, before)), html = read('privacy', l, { ...before, NETWORK_PROVIDER: 'Cloudflare' }), text = plain(html); for (const said of [sees, ours, here]) { assert.ok(text.includes(said), said); assert.ok(!without.includes(said), said); }
-    assert.match(without, others); assert.doesNotMatch(text, others); assert.match(text, cookie); assert.match(html, /<code>__cf_bm<\/code>/); assert.match(text, /Estados Unidos|United States/); for (const to of Object.values(CLOUDFLARE)) assert.ok(html.includes(`href="${to}"`)); assert.ok(!text.includes(unknown)); assert.doesNotMatch(without, /Cloudflare|__cf/);
-    // What is known of one company is not said of another.
-    const other = read('privacy', l, { ...before, NETWORK_PROVIDER: 'Red <b>& Co' }); assert.ok(other.includes('Red &lt;b&gt;&amp; Co') && plain(other).includes(unknown)); assert.doesNotMatch(other, /cloudflare|__cf_bm|Estados Unidos|United States/i);
+    const before = { ...HOST, LOG_DAYS: '0' }, without = plain(read('privacy', l, before)), html = read('privacy', l, { ...before, NETWORK_PROVIDER: 'Cloudflare' }), text = plain(html); for (const said of [first, top, ours, here, cookie, we]) { assert.ok(text.includes(said), said); assert.ok(!without.includes(said), said); }
+    for (const untrue of [others, nobody]) { assert.match(without, untrue); assert.doesNotMatch(text, untrue); } assert.match(text, /otras empresas|other companies/); assert.match(text, /Estados Unidos|United States/); assert.match(text, /Marco de Privacidad de Datos|Data Privacy Framework/); for (const to of Object.values(CLOUDFLARE)) assert.ok(html.includes(`href="${to}"`)); assert.ok(!text.includes(opens)); assert.doesNotMatch(without, /Cloudflare|__cf/);
+    // What is known of one company is not said of another, which may not even see what goes through it.
+    const other = read('privacy', l, { ...before, NETWORK_PROVIDER: 'Red <b>& Co' }); assert.ok(other.includes('Red &lt;b&gt;&amp; Co') && plain(other).includes(opens) && plain(other).includes(we)); assert.doesNotMatch(other, /cloudflare|__cf_bm|Estados Unidos|United States|que puede verl?o|which can see/i);
   }
 });
 
@@ -96,7 +96,7 @@ test('both languages tell the same', () => {
   for (const p of LEGAL_PAGES) for (const env of [HOST, {} as Record<string, string>, { ...HOST, NETWORK_PROVIDER: 'Cloudflare' }, { NETWORK_PROVIDER: 'Otra' }]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes less than four minutes, or four and a half with a company in front', () => { for (const l of LEGAL_LANGUAGES) for (const [NETWORK_PROVIDER, most] of [['', 880], ['Cloudflare', 1000]] as const) { const words = plain(read('privacy', l, { ...HOST, NETWORK_PROVIDER })).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < most, `${words} words in ${l}`); } });
+test('privacy takes less than four minutes, or four and a half with a company in front', () => { for (const l of LEGAL_LANGUAGES) for (const [NETWORK_PROVIDER, most] of [['', 880], ['Cloudflare', 990]] as const) { const words = plain(read('privacy', l, { ...HOST, NETWORK_PROVIDER })).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < most, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {

@@ -30,8 +30,11 @@ test('it says who else receives the data, and only names a company if there is o
 
 test('a company in front of the server is named, and what it makes untrue is not said', () => {
   for (const l of LANGUAGES) {
-    const main = (said: Settings) => /<div class="text" id="text">([^]*?)<\/article>/.exec(notice(l, said))![1]!, html = main({ ...ALL, NETWORK_PROVIDER: 'Cloudflare' }), cookies = l === 'es' ? '<strong>Cookies nuestras.</strong>' : '<strong>Cookies of our own.</strong>'; assert.ok(html.includes(cookies) && html.includes('<code>__cf_bm</code>') && html.includes('cloudflare-customer-dpa')); assert.match(html, /Espacio Económico Europeo|European Economic Area/); assert.doesNotMatch(main(ALL), /Cloudflare|__cf/i); assert.ok(!main(ALL).includes(cookies));
+    const main = (said: Settings) => /<div class="text" id="text">([^]*?)<\/article>/.exec(notice(l, said))![1]!, without = main(ALL), html = main({ ...ALL, NETWORK_PROVIDER: 'Cloudflare' }), cookies = l === 'es' ? '<strong>Cookies nuestras.</strong>' : '<strong>Cookies of our own.</strong>', nobody = l === 'es' ? 'Nadie más recibe' : 'Nobody else receives', we = l === 'es' ? 'Quien lleva la web no da los de tu visita a nadie más' : 'Whoever runs the website gives nothing of your visit to anybody else';
+    for (const said of [cookies, we, '<code>__cf_bm</code>', 'cloudflare-customer-dpa']) { assert.ok(html.includes(said), said); assert.ok(!without.includes(said), said); } assert.ok(without.includes(nobody) && !html.includes(nobody)); assert.match(html, /otras empresas|other companies/); assert.doesNotMatch(without, /Cloudflare|__cf/i);
     const other = main({ ...ALL, NETWORK_PROVIDER: 'Otra <i>' }); assert.ok(other.includes('Otra &lt;i&gt;')); assert.doesNotMatch(other, /cloudflare|__cf/i);
+    // What GitHub sees when there is a proxy in front of it is not what the page says.
+    assert.throws(() => notice(l, { ...ALL, HOSTING_PROVIDER: PAGES, NETWORK_PROVIDER: 'Cloudflare' }), /cannot go with HOSTING_PROVIDER=GitHub Pages/); assert.ok(notice(l, { ...ALL, HOSTING_PROVIDER: PAGES, NETWORK_PROVIDER: ' ' }));
   }
 });
 

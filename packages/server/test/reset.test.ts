@@ -82,7 +82,7 @@ test('if it fails or the computer stops in the middle, nothing has happened', as
 test('it asks for a sentence that nobody types by accident, and says how many accounts there are', async (t) => {
   const dir = fresh(t), db = openDatabase(dir); let r = await tool(dir, ['put 0 accounts back to zero']); assert.equal(r.code, 1); assert.match(r.says, /There are no accounts/); await somebody(db, 'Ada'); await somebody(db, 'Leo'); const before = all(db);
   for (const no of [[], [''], ['y'], ['yes'], ['reset-everybody'], ['put 3 accounts back to zero'], ['Put 2 accounts back to zero'], ['put 2 accounts back to zero!']]) { r = await tool(dir, no); assert.equal(r.code, 1, String(no)); assert.match(r.says, /Nothing has been done/); assert.match(r.says, /puts 2 accounts back to zero, with no way back/); } assert.deepEqual(all(db), before);
-  r = await tool(dir, ['put 2 accounts back to zero']); assert.equal(r.code, 0, r.says); assert.match(r.says, /Done\. Accounts back to zero: 2/); assert.match(r.says, /The server is not running/); assert.match(r.says, /promise to say so first in the game/); assert.deepEqual(db.prepare('SELECT what FROM host_actions').all().map((a) => a.what), ['reset']); assert.ok(!readFileSync(join(dir, 'bitlets.sqlite-wal')).length, 'where what was deleted would stay'); db.close();
+  r = await tool(dir, ['put 2 accounts back to zero']); assert.equal(r.code, 0, r.says); assert.match(r.says, /Done\. Accounts back to zero: 2/); assert.match(r.says, /The server is not running/); assert.match(r.says, /promise to say so first in the game/); assert.match(r.says, /Goes .*what was reported of plots/); assert.deepEqual(db.prepare('SELECT what FROM host_actions').all().map((a) => a.what), ['reset']); assert.ok(!readFileSync(join(dir, 'bitlets.sqlite-wal')).length, 'where what was deleted would stay'); db.close();
 });
 
 test('a database from before works once the server has brought it up to date, and not until then', async (t) => {
@@ -128,10 +128,22 @@ test('a life that ends before the server has noticed saves nothing either, and t
   const next = await play(t, (await signUp()).cookie); assert.notEqual(next.room, m.room); assert.equal(await m.closed(), 4000); assert.ok(server.rooms.rooms.has(next.room.code));
 });
 
+test('a life that ends while the tool is writing waits for it, and then saves nothing', async (t) => {
+  const a = await signUp(500), b = await signUp(500), { code } = (await call('POST', '/api/rooms', { bots: 'easy' }, b.cookie)).body, m = await play(t, a.cookie, { entry: 100 }), own = await play(t, b.cookie, { room: code, entry: 100 }), guest = await play(t), HELD = 700;
+  // Another program that has done everything and has still to finish, as on a slow computer with many accounts.
+  const script = `import { openDatabase, transaction } from ${JSON.stringify(source('storage/database.ts'))}; import { startEverybodyOver } from ${JSON.stringify(source('storage/reset.ts'))}; import { writeSync } from 'node:fs'; const db = openDatabase(${JSON.stringify(dir)}); transaction(db, () => { startEverybodyOver(db, Date.now()); writeSync(1, 'in'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${HELD}); }); db.close();`;
+  const p = spawn(process.execPath, ['--no-warnings', '--import', 'tsx', '--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'inherit'] }), over = new Promise<number | null>((ok) => p.on('exit', ok)); await new Promise<void>((ok, no) => { p.stdout.once('data', () => ok()); p.once('exit', () => no(new Error('it has not got there'))); });
+  // A public match, what was brought to a private one, and a guest.
+  const before = server.accounts.resets(), from = performance.now(); m.room.sim.events.uploaded?.(m.player.bit, 5000); own.room.sim.events.uploaded?.(own.player.bit, 5000); guest.room.sim.events.uploaded?.(guest.player.bit, 300); assert.ok(performance.now() - from > HELD / 2, 'it had to wait, or this proves nothing'); assert.equal(await over, 0);
+  assert.equal(server.accounts.resets(), before + 1); assert.deepEqual([a.tokens(), b.tokens()], [0, 0]); assert.deepEqual(within(dir, (db) => [db.prepare('SELECT count(*) AS n FROM claims').get()!.n, db.prepare('SELECT count(*) AS n FROM stored').get()!.n, db.prepare("SELECT count(*) AS n FROM totals WHERE stat != 'opened'").get()!.n]), [0, 0, 0]);
+});
+
 test('each one reads it once, and only who has an account can say so', async () => {
   const a = await signUp(), b = await signUp(); assert.equal((await a.me()).progressReset, null, 'whoever comes later has lost nothing'); within(dir, (db) => transaction(db, () => startEverybodyOver(db, 777))); assert.deepEqual([(await a.me()).progressReset, (await b.me()).progressReset], [777, 777]);
   assert.equal((await call('DELETE', '/api/me/reset/notice', {})).status, 401); assert.equal((await call('DELETE', '/api/me/reset/notice', {}, a.cookie)).status, 200); assert.deepEqual([(await a.me()).progressReset, (await b.me()).progressReset], [null, 777]);
 });
+
+test('a notice that nobody could see is none', () => { for (const no of ['\u200b', '\u202e \u2060', '\u3164', '\u2800\u2800', '\u0301', ' \t']) { assert.equal(readConfig({ NOTICE_ES: no }, '').notice, null, JSON.stringify(no)); assert.deepEqual(readConfig({ NOTICE_ES: no, NOTICE_EN: 'x' }, '').notice, { en: 'x', es: 'x' }); } for (const yes of ['¡', '🛠', '1', 'ñ']) assert.equal(readConfig({ NOTICE_EN: yes }, '').notice!.en, yes); });
 
 test('what the host says goes to everybody, as it is', async () => { const said = 'El domingo <b>no</b> se juega & ya'; assert.deepEqual((await call('GET', '/api/config')).body.notice, { en: said, es: said }); });
 
