@@ -3,7 +3,7 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { BOT_LEVEL_IDS, BOT_MIX, WEAPON_IDS, type WeaponId } from '@bitlets/shared';
-import { contestant, noTally, type DuelResult, type Job, type Result, type RoomResult, type Tally } from './play.ts';
+import { contestant, kitOf, noTally, worthOf, type DuelResult, type Job, type Result, type RoomResult, type Tally } from './play.ts';
 
 const HELP = `Makes bots compete to see which ones play better.
 
@@ -12,6 +12,9 @@ const HELP = `Makes bots compete to see which ones play better.
 
 Each contestant is a level, perhaps with something changed: see BOT_LEVELS in packages/shared/src/content.ts. Naming one twice gives it twice
 as many places in the matches. Without any, they are shared out as in the public ones.
+
+What comes after a + is what it starts each life with in the matches: normal+rifle+light+2patch+60ammo+100tokens, or normal+nothing for a
+basic weapon and no more. Without it, one out of eight starts with a shotgun, as bots do. Duels take no notice of it.
 
   --duels <n>      fights between each two, with the same weapon and abilities (300)
   --weapon <id>    the weapon of the duels, or two such as knife/raygun that they take in turns. By default, any of the basic ones
@@ -65,6 +68,10 @@ function rooms(all: RoomResult[], names: string[], details: boolean) {
     return [n, per(t.kills), per(t.deaths), (t.kills / Math.max(1, t.deaths)).toFixed(2), `${per(t.uploaded, 0)} ±${off.toFixed(0)}`, per(t.uploads, 2), per(t.spent, 0), per(t.byBug), per(t.bigBugs, 2), percent(t.stuck / 60 / t.minutes)];
   });
   console.log(`\nMatches, for each bit every 10 minutes\n\n${table(['', 'Deletes', 'Is deleted', 'Ratio', 'Tokens uploaded', 'Uploads', 'Spends', 'Deleted by bugs', 'Big bugs', 'Stuck'], rows)}\n\n${(all.reduce((n, r) => n + r.load, 0) / all.length).toFixed(3)} ms per step`);
+  const kits = names.map((n) => [n, kitOf(n)] as const).filter(([, k]) => k);
+  if (kits.length) console.log(`\nWhat they start with, every 10 minutes: what it costs them and what comes back\n\n${table(['', 'Worth', 'Lost with it', 'Things taken home', 'Left over', 'Ends in a minute', 'Seconds a life'], kits.map(([n, k]) => { const t = sum[n]!, per = (v: number) => ((v / t.minutes) * 10).toFixed(0), worth = worthOf(k!) + k!.tokens; return [n, String(worth), per(worth * t.lives), per(t.things), per(t.uploaded + t.things - worth * t.lives), percent(t.early / Math.max(1, t.lives)), ((t.minutes * 60) / Math.max(1, t.lives)).toFixed(0)]; }))}`);
+  const pairs: Record<string, number> = {}; for (const r of all) for (const [k, v] of Object.entries(r.between)) pairs[k] = (pairs[k] ?? 0) + v;
+  if (kits.length) console.log(`\nHow many times the one on top deletes each one on the left, every 10 minutes\n\n${table(['', ...names], names.map((b) => [b, ...names.map((a) => (((pairs[`${a} > ${b}`] ?? 0) / sum[b]!.minutes) * 10).toFixed(2))]))}`);
   if (!details) return;
   const add = <T extends Record<string, number>>(pick: (r: RoomResult) => Record<string, T>) => { const out: Record<string, T> = {}; for (const r of all) for (const [k, v] of Object.entries(pick(r))) { const o = (out[k] ??= Object.fromEntries(Object.keys(v).map((x) => [x, 0])) as T); for (const x in v) (o as Record<string, number>)[x]! += v[x]!; } return out; };
   const w = add((r) => r.weapons), a = add((r) => r.abilities), p = add((r) => r.armor), total = Object.values(w).reduce((n, x) => n + x.seconds, 0);
@@ -79,7 +86,7 @@ async function main() {
   if (v.help) { console.log(HELP); return; }
   const number = (name: 'duels' | 'rooms' | 'minutes' | 'size' | 'seed' | 'workers', fallback: number, least: number) => { const n = v[name] === undefined ? fallback : Number(v[name]); if (!Number.isInteger(n) || n < least) throw new Error(`--${name} needs a whole number from ${least}`); return n; };
   // Repeating one gives it more places in the matches. By default there are as many of each as in the public ones.
-  const everybody = positionals.length ? positionals : BOT_LEVEL_IDS.flatMap((l) => Array<string>(BOT_MIX[l]).fill(l)), names = [...new Set(everybody)]; names.forEach(contestant);
+  const everybody = positionals.length ? positionals : BOT_LEVEL_IDS.flatMap((l) => Array<string>(BOT_MIX[l]).fill(l)), names = [...new Set(everybody)]; names.forEach((n) => { contestant(n); kitOf(n); });
   if (names.length < 2) throw new Error('It takes at least two to compete');
   const weapons = v.weapon?.split('/') as WeaponId[] | undefined; for (const w of weapons ?? []) if (!WEAPON_IDS.includes(w)) throw new Error(`There is no weapon called "${w}"`);
   const seed = number('seed', 1, 0) * 1_000_003, minutes = number('minutes', 15, 1), size = number('size', 40, 2), jobs: Job[] = [];
