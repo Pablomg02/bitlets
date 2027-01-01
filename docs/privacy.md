@@ -99,10 +99,12 @@ older ones.
 
 ### Match counters: `telemetry.sqlite`
 
-Totals per day, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. One of them is how many different people
+Totals per day, and two of them per week, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. One of them is how many different people
 held each weapon, and [with fewer than five](telemetry.md#counting-people) it only says that. They are not always anonymous for you. If only
-one person played on a day, the totals are theirs, and `sessions.seen` may tell you who. With two or three it may not be hard to guess either.
+one person played in that time, the totals are theirs, and `sessions.seen` may tell you who. With two or three it may not be hard to guess either.
 Do not cross them. They are deleted after `TELEMETRY_DAYS`.
+
+The [balance report](telemetry.md#the-balance-report) also counts how many accounts come back, from `created` and `used` in `accounts`. It writes nothing and gives no share with fewer than 20. You can see those dates of each account anyway, with the [tool of the host](self-hosting.md): what it adds is the total.
 
 ### What is public
 
@@ -128,6 +130,7 @@ Gone when the server stops, and never written to the disk by the game.
 | How a life ended with nobody connected, and what was lost with it: by the number of the account or, for a guest, by a random code | They have read it, a day (15 minutes for a guest), or the account is deleted |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
 | The same for guests: a mark on their bit | They leave. What stays is one more in the count |
+| How many lives a visit has had, and whether it has uploaded in one, next to its bit | They leave, or a minute after the connection drops |
 | Proof of a correct password while the code is typed | 5 minutes |
 | A new secret of two-step verification until it is confirmed | 10 minutes |
 
@@ -220,7 +223,7 @@ authority, or a player.
 | Weekly leagues | Show those of a group to each other | Legitimate interest, 6.1.f | Players: name, look, league, points and place | The up to 13 players of the same group | The week, or until they leave the ranking |
 | City | Show neighbours to each other | Legitimate interest, 6.1.f | Players: name, look and plot | The up to 13 players of the same city | While they have a seat, or until they hide |
 | Reported plots | Look at the plots that somebody says are offensive | Legitimate interest, 6.1.f | Players: who reports, whose plot, and when | Nobody | 90 days |
-| Balance of the game | Know which weapons and places are used | Legitimate interest, 6.1.f | Players: totals per day without names, and until midnight, in memory, the number of each account that has played | The provider | `TELEMETRY_DAYS` |
+| Balance of the game | Know which weapons and places are used, and whether people stay and come back | Legitimate interest, 6.1.f | Players: totals per day or week without names; in memory, the number of each account that has played, until midnight, and how many lives a visit has had, until it ends; and how many accounts come back, from the dates that they already have | The provider | `TELEMETRY_DAYS` |
 | Suggestions, if you take them | Improve the game | Legitimate interest, 6.1.f | Whoever sends one: text, date and, if signed in, the account | The provider, and those who make the game, without names, if you pass an idea on | A year, or with the account |
 | Backups | Recover from a disaster | Legitimate interest, 6.1.f | The accounts, and the numbers of the deleted ones | The provider, and where you keep them | `BACKUP_DAYS` |
 | Requests | Answer whoever writes to you | Legal obligation, 6.1.c | Whoever writes: address and message | Your email provider | Three years, the longest limit in LOPDGDD article 72 |

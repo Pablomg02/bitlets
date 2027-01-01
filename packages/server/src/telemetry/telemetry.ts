@@ -1,9 +1,9 @@
 import type { Worker } from 'node:worker_threads';
-import { BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type Ware, type TokenFlow, type WeaponId, type ZoneId, zoneAt } from '@bitlets/shared';
+import { BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type Ware, type TokenFlow, type WeaponId, type ZoneId, wonOf, zoneAt } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { ask, startWorker } from '../worker.ts';
 import { People } from './people.ts';
-import { FEWEST_PEOPLE, HEAT_CELL_METRES, TABLES, type Batch, type TableName } from './schema.ts';
+import { FEWEST_PEOPLE, HAULS, HEAT_CELL_METRES, LAST_LIFE, TABLES, type Batch, type TableName } from './schema.ts';
 
 const HEAT_CELL = HEAT_CELL_METRES * METRE, FLUSH_MS = 30_000, ABILITY_WINDOW = 3, DAY = 86_400_000;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -59,7 +59,12 @@ export class Telemetry {
     if (k.lastAbility && time - k.lastAbility.at <= ABILITY_WINDOW) this.add('t_ability', [k.lastAbility.id, k.bot], { kills: 1 });
   }
   /** `stopped` is a life that the end of the match cut short, with what it carried saved. */
-  life(b: Bit, ending: Ending | 'stopped', tokens: number) { this.add('t_life', [b.life.brought + b.life.gear + b.life.packed, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens }); }
+  life(b: Bit, ending: Ending | 'stopped', tokens: number, /** What it had in its hands, to count what it had won. */ carried: number | null = null) {
+    if (carried !== null) { const won = wonOf(b.life, carried); this.add('t_haul', [HAULS.findLast((n) => won >= n)!, ending, b.bot], { count: 1 }); }
+    this.add('t_life', [b.life.brought + b.life.gear + b.life.packed, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens });
+  }
+  /** How the nth life of a visit has ended, and whether one before had got something out. Only of people: it says whether they play again, and never who. */
+  visit(nth: number, uploaded: boolean, ending: Ending | 'stopped') { this.add('t_visit', [Math.min(nth, LAST_LIFE), uploaded, ending], { count: 1 }); }
 
   flush() {
     if (this.counters.size && !this.stopped) {

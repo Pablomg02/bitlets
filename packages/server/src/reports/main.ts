@@ -25,5 +25,7 @@ if (!existsSync(file)) fail(`There is no telemetry in ${file}. Set DATA_DIR to t
 const db = new DatabaseSync(file, { readOnly: true });
 db.exec('PRAGMA busy_timeout = 5000');
 if (!isCurrent(db)) fail('This telemetry is from an earlier version of the game. Start the server once with this one, and it brings it up to date without losing a day');
-const report = buildReport(db, days, version); db.close();
+// Only how many accounts come back, which needs two of their dates. Without that file the rest still comes out.
+const kept = join(resolve(process.env.DATA_DIR || './data'), 'bitlets.sqlite'), accounts = existsSync(kept) ? new DatabaseSync(kept, { readOnly: true }) : null; accounts?.exec('PRAGMA busy_timeout = 5000');
+const report = buildReport(db, days, version, accounts); db.close(); accounts?.close();
 console.log(o.json ? JSON.stringify(report) : toMarkdown(report));

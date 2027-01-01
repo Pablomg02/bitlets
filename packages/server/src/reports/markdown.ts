@@ -1,6 +1,7 @@
 /** Writes the report as Markdown that can also be read in a terminal. */
 import { FEWEST_PEOPLE } from '../telemetry/schema.ts';
 import { enough, type Range } from './luck.ts';
+import { FEWEST, type Hauls, type Visits } from './stay.ts';
 import type { Crowd, Entry, OnIsland, Places, Report, Tokens, WeaponRow, Weapons, Who } from './report.ts';
 
 const whole = (n: number) => Math.round(n).toLocaleString('en');
@@ -52,6 +53,10 @@ const island = ({ island: i }: Tokens) => {
 };
 const entry = (e: Entry) => table(['Brought, up to', 'Lives', 'Uploads', 'Taken home per life', 'Deletions per 10 min', 'Times deleted per 10 min'], e.rows.filter((r) => r.lives).map((r) => [String(r.brought), whole(r.lives), whole(r.uploads), range(r.home), range(r.kills), range(r.deaths)]));
 
+const share = (n: number, of: number) => (of >= FEWEST ? percent(n / of) : '?');
+const haul = (l: Hauls) => table(['Won in that life', 'Lives', 'Uploaded', 'Of those lives'], l.rows.map((r, i) => [l.rows[i + 1] ? `${r.from} to ${l.rows[i + 1]!.from - 1}` : `${r.from} or more`, whole(r.lives), whole(r.uploads), share(r.uploads, r.lives)]));
+const visit = (v: Visits) => table(['Life of the visit', 'Lives', 'Uploaded', 'First upload of the visit', 'Start another one'], v.rows.map((r, i) => [v.rows[i + 1] ? String(r.life) : `${r.life} or more`, whole(r.lives), whole(r.uploads), whole(r.first), r.again === null ? '?' : percent(r.again)]));
+
 const day = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export function toMarkdown(r: Report): string {
@@ -70,6 +75,8 @@ export function toMarkdown(r: Report): string {
   section('Which parts of the island are empty?', r.places, (who) => places(r.places[who], r.grid));
   out.push('## Are there too many tokens?', `**People:** ${r.tokens.answer}`); if (r.hours.people) out.push(saved(r.tokens)); if (island(r.tokens)) out.push(island(r.tokens));
   section('Does bringing tokens in pay off too well?', r.entry, (who) => entry(r.entry[who]));
+  section('Do they stay with a good haul?', r.hauls, (who) => haul(r.hauls[who]));
+  out.push('## Do people play again?', r.visits.answer); if (r.visits.rows[0]!.lives) out.push(visit(r.visits)); if (r.returns) out.push('## Do they come back?', r.returns.answer);
 
   out.push('## How to read it',
     [
@@ -77,6 +84,8 @@ export function toMarkdown(r: Report): string {
       '- A dearer weapon is meant to be stronger, so only a weapon that beats one of its price or dearer is pointed out. The design does not say how much stronger is too much: that is for you to judge.',
       `- Nobody knows who played, only how many different people held each weapon on its best day. The fewer they are the wider the ranges, because a weapon can look strong just because the good ones like it. With fewer than ${enough('compare')}, no amount of play shows that one is twice as strong as another, only bigger differences.`,
       '- An account is one person all day, and a guest is a new one each time they come in. The people of different days are never added up: they may be the same.',
+      '- What is won, and which life of a visit it is, go by whole weeks: all that have some of these days. Lives that the end of the match cut short are not in them. A visit ends when the connection does, so whoever goes through the menu starts another one.',
+      '- Whoever comes back is worked out from when the accounts that there are now were created and last used. It is always about the last 60 days, until now. Guests are not in it, nor accounts that have been deleted.',
       '- People and bots pick up what the others drop, so on the island only what they have together adds up.',
       '- Being deleted counts whoever did it: bits, bugs, a vest, or leaving halfway.',
       '- Bots follow simple rules. They avoid whoever carries a better weapon, so with bots the dear ones look safer than they are.',

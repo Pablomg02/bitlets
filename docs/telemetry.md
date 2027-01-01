@@ -13,7 +13,7 @@ We record what is needed to balance the game, not what each person did.
 
 ## Tables
 
-All rows are grouped by `day` (UTC) and `version` (the balance version). In `bot` and `victim_bot`, 0 is a person and 1 a bot.
+All rows are grouped by `day` (UTC) and `version` (the balance version). In `t_haul` and `t_visit` the day is the Monday of the week: they say how people take to the game, and with few of them the total of one day would nearly say who. In `bot` and `victim_bot`, 0 is a person and 1 a bot.
 
 | Table | Key | Values |
 |---|---|---|
@@ -25,6 +25,8 @@ All rows are grouped by `day` (UTC) and `version` (the balance version). In `bot
 | `t_buy` | `item`, `bot` | `count`, `tokens` |
 | `t_flow` | `source`, `bot` | `tokens` |
 | `t_life` | `brought` (tokens and what the things from the inventory would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
+| `t_haul` | `won` (tokens won in that life and carried at the end, as the least of its step: 0, 100 and then those of the bonus), `ending`, `bot` | `count` |
+| `t_visit` | `life` (which one of the visit it was, and 4 for that one and all the later ones), `uploaded` (1 if one before had got something out), `ending` | `count`. Only of people |
 
 ### Counting people
 
@@ -50,6 +52,14 @@ So `people` is not exact:
 
 **The people of different days cannot be added up,** because they may be the same. Of a month, all that is known is that there were at least as
 many as on its best day.
+
+### Whether they stay and come back
+
+- **A visit is a connection.** How many lives it has had, and whether it has uploaded, is next to the bit, only in memory, and goes when it leaves. Whoever goes through the menu starts another visit, so people play again somewhat more than it says.
+- **How many accounts come back is not counted: it is worked out** by the report, from when the accounts that there are were created and last used. Nothing else is kept for it. It looks at those created in the last 60 days and at least two days old, or eight for
+  the ones that come back after a week, and gives no share with fewer than 20. Another day is another date (UTC) and at least eight hours later, so playing once past midnight is not coming back. Accounts that have been deleted are not there, and guests cannot be known.
+- **Lives that were cut short say nothing:** when the server stops, `ending` is `stopped`, and the report leaves those out. When the host puts everybody back to zero, they are not even counted here.
+- **What is left out on purpose:** the days and hours in which each account plays, what each one has done, where they play from or with what, and anything that would tell a guest who comes back.
 
 ### Where tokens come from and where they go
 
@@ -90,10 +100,13 @@ like that, it does not judge what people do.
 - Which parts of the island are empty? `t_zone` and `t_heat`.
 - Are there too many tokens? `t_flow`, created against destroyed, and what people take home in `t_life`.
 - Does bringing tokens in pay off too well? `t_life`.
+- Do they stay with a good haul? `t_haul`.
+- Do people play again, and do they get something out in their first lives? `t_visit`.
+- Do they come back? The dates of the accounts.
 
 ## The balance report
 
-`npm run report` answers them with the telemetry in `DATA_DIR`. Each section starts with the answer, and the figures come after it. It only
+`npm run report` answers them with the telemetry in `DATA_DIR`, and the last one with the accounts next to it. Each section starts with the answer, and the figures come after it. It only
 reads, so it works while the server runs. Inside the container of a server there is no npm: use
 `node packages/server/dist/reports/main.js`, with the same options.
 

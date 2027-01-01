@@ -1,7 +1,7 @@
 /** Worker thread that writes telemetry, so a slow disk never delays a match. */
 import { parentPort, workerData } from 'node:worker_threads';
 import { emptyWal, openFile } from '../storage/file.ts';
-import { TABLES, keyValues, prepare, upsert, type Batch, type TableName } from './schema.ts';
+import { TABLES, WEEKLY, keyValues, mondayOf, prepare, upsert, type Batch, type TableName } from './schema.ts';
 
 const db = openFile((workerData as { dir: string }).dir, 'telemetry.sqlite');
 db.exec('PRAGMA busy_timeout = 5000'); prepare(db);
@@ -19,7 +19,7 @@ parentPort!.on('message', (m: Batch | { before: string } | 'close') => {
   try {
     for (const [name, rows] of Object.entries(m.tables) as [TableName, [string, (number | null)[]][]][]) {
       const put = db.prepare(upsert(name));
-      for (const [key, sums] of rows) put.run(m.day, m.version, ...keyValues(name, key), ...sums);
+      for (const [key, sums] of rows) put.run(WEEKLY.has(name) ? mondayOf(m.day) : m.day, m.version, ...keyValues(name, key), ...sums);
     }
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); console.error('Telemetry batch lost:', e); }
