@@ -21,7 +21,7 @@ ${p.steps([
   { picture: 'scooter', alt: 'A bit next to two vending machines and two scooters', title: 'Go to a machine', text: `They are on the minimap. A ${p.t.patch.patch.toLowerCase()} costs ${p.cost('patch')} and gives you back ${p.PATCHES.patch.heal} health. ${p.cost('shotgun')} already buys a shotgun.` },
   { picture: 'hook', alt: 'A cowboy bit catches another one with a hook', title: 'Watch out for the others', text: `Above a bit you see how many tokens it carries, from ${p.facts.shownFrom} up. If you delete one, half of them drop. If you get deleted, the same happens to you.` },
   { picture: 'cloak', alt: 'A bit half hidden in a cloud of smoke by the forest', title: 'Find a quiet spot', text: 'Once you carry an amount you would hate to lose, get away from the roads and the machines.' },
-  { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 340 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. When it finishes, they are yours for good.` },
+  { picture: 'uploaded-en', alt: 'Game screen: safe in the cloud, with 340 tokens', title: 'Upload to the cloud', text: `Press <kbd>T</kbd> and stay still for ${p.uploadSeconds(0)} seconds, plus one for every ${p.uploadStep} tokens you carry. When it finishes, you no longer lose them if you are deleted.` },
 ])}
 <h2>Controls</h2>
 ${p.keys()}
@@ -58,8 +58,8 @@ ${p.keys()}
 <h3>F does what makes sense</h3>
 <p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, what you have walked up to (a chest, a machine or somebody to offer a pact to), a vehicle, and last what is only around. Just after being hurt, the vehicle goes before the chest, the machine and the pact, so that you can get away.</p>
 <h2>Before you go in</h2>
-${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and the tokens you bring in.')}
-<p>In the menu you choose what you take to the island:</p>
+${p.figure('menu-en', 'Main menu of the game', 'The menu: what you go in with, your plot and the tokens you bring in.')}
+<p>In the menu you choose what you take to the island. If you do not see the buttons, press <strong>${p.t.inventory.goes}</strong>:</p>
 <ul class="plain">
 <li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}, and the bullets, consumables and armour you kept from other matches.</li>
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>

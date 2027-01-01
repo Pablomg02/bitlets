@@ -19,7 +19,7 @@ It stands in a city, next to those of your neighbours, and every week it scores 
 
 ![Two bits meet next to a machine](docs/images/match.jpg)
 
-> **Status:** early development. The official server opens soon. Until then you can [run it yourself](#run-it), with accounts, bots and
+> **Status:** alpha. It changes a lot, and the progress of everybody may go back to zero. The official server opens soon. Until then you can [run it yourself](#run-it), with accounts, bots and
 > private matches. It works on phones and tablets too.
 >
 > [**The website**](https://bitlets.io) has the player guide and the developer guide.

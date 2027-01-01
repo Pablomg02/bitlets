@@ -625,7 +625,7 @@ test('nothing a stranger sends breaks a request, and strange names count as trie
 const life = (kills = 3) => ({ seconds: 60, kills, brought: 0, gear: 0, metres: 100, pacts: 1, sold: 0, bugs: { daemon: 2 }, weapons: { raygun: { seconds: 60, kills, deaths: 1 } }, held: new Set(['raygun:mint']) }) as never;
 
 /** Tables that say nothing about any account that exists. */
-const NOBODYS = ['claims', 'inactive_periods', 'retention_job', 'deleted_accounts', 'host_actions'];
+const NOBODYS = ['claims', 'inactive_periods', 'retention_job', 'deleted_accounts', 'host_actions', 'resets'];
 
 test('the download has every table with something about the account, and no secrets', async () => {
   const a = await (await someone()).protect(), old = a.name, other = await someone(); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 90, weapon: { id: 'rifle', skin: 'mint' } });

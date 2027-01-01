@@ -147,6 +147,9 @@ const MIGRATIONS = [
   `ALTER TABLE stored ADD COLUMN bought INTEGER NOT NULL DEFAULT 0 CHECK (bought >= 0);`,
   // The menu opens one thing after each of the first uploads (see steps.ts in the shared package). Whoever had an account before keeps all of it: this counts as more uploads than any of it asks for.
   `INSERT OR REPLACE INTO totals SELECT id, 'opened', 99 FROM accounts;`,
+  // The times that the host has put the progress of everybody back to zero (see reset.ts). `progress_reset` is when that was, until the owner of the account has read it.
+  `CREATE TABLE resets (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL) STRICT;
+   ALTER TABLE accounts ADD COLUMN progress_reset INTEGER;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
@@ -154,7 +157,8 @@ const OVERWRITES = 4;
 
 export function openDatabase(dir: string): DatabaseSync {
   const db = dir === ':memory:' ? new DatabaseSync(dir) : openFile(dir, 'bitlets.sqlite');
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;');
+  // How long it waits for another program that is writing. Only putting everybody back to zero takes more than a moment, and a life that could not be saved would bring the server down.
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 10000;');
   const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   if (version > MIGRATIONS.length) throw new Error('This database belongs to a newer version of Bitlets');
   // Once, and before the version changes: if it is interrupted, the next start does it. Nobody is playing yet.

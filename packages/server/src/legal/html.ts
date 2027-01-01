@@ -9,3 +9,5 @@ export function reach(contact: string): string {
 /** Names and what is said about each, in two columns or one below the other. */
 export const rows = (all: ([name: string, text: string] | null)[]) => `<dl>${all.map((r) => (r ? `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>` : '')).join('\n')}</dl>`;
 export const list = (all: string[]) => `<ul>${all.map((t) => `<li>${t}</li>`).join('\n')}</ul>`;
+/** What Cloudflare says that it does with the connections that pass through it. Read on 1 January 2027: see docs/privacy.md. */
+export const CLOUDFLARE = { contract: 'https://www.cloudflare.com/cloudflare-customer-dpa/', policy: 'https://www.cloudflare.com/privacypolicy/' };

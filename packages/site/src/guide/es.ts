@@ -21,7 +21,7 @@ ${p.steps([
   { picture: 'scooter', alt: 'Un bit junto a dos máquinas expendedoras y dos patinetes', title: 'Ve a una máquina', text: `Salen en el minimapa. Un ${p.t.patch.patch.toLowerCase()} cuesta ${p.cost('patch')} y te devuelve ${p.PATCHES.patch.heal} de vida. Con ${p.cost('shotgun')} ya tienes una escopeta.` },
   { picture: 'hook', alt: 'Un bit vaquero atrapa a otro con un gancho', title: 'Cuidado con los demás', text: `Encima de un bit ves cuántos tokens lleva, a partir de ${p.facts.shownFrom}. Si borras a uno, la mitad cae al suelo. Si te borran a ti, pasa lo mismo.` },
   { picture: 'cloak', alt: 'Un bit medio escondido en una nube de humo junto al bosque', title: 'Busca un sitio tranquilo', text: 'Cuando lleves una cantidad que te dolería perder, aléjate de los caminos y de las máquinas.' },
-  { picture: 'uploaded-es', alt: 'Pantalla del juego: a salvo en la nube, con 340 tokens', title: 'Sube a la nube', text: `Pulsa <kbd>T</kbd> y no te muevas durante ${p.uploadSeconds(0)} segundos, y uno más por cada ${p.uploadStep} tokens que lleves. Cuando termine, son tuyos para siempre.` },
+  { picture: 'uploaded-es', alt: 'Pantalla del juego: a salvo en la nube, con 340 tokens', title: 'Sube a la nube', text: `Pulsa <kbd>T</kbd> y no te muevas durante ${p.uploadSeconds(0)} segundos, y uno más por cada ${p.uploadStep} tokens que lleves. Cuando termine, ya no los pierdes aunque te borren.` },
 ])}
 <h2>Los controles</h2>
 ${p.keys()}
@@ -58,8 +58,8 @@ ${p.keys()}
 <h3>La tecla F hace lo que toca</h3>
 <p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, aquello a lo que te has acercado (un cofre, una máquina o alguien a quien proponerle un pacto), un vehículo y, por último, lo que solo está cerca. Si te acaban de hacer daño, el vehículo va antes que el cofre, la máquina y el pacto, para que puedas escapar.</p>
 <h2>Antes de entrar</h2>
-${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades y tokens que metes en la partida.')}
-<p>En el menú eliges con qué sales a la isla:</p>
+${p.figure('menu-es', 'Menú principal del juego', 'El menú: con qué sales, tu parcela y los tokens que metes en la partida.')}
+<p>En el menú eliges con qué sales a la isla. Si no ves los botones, pulsa <strong>${p.t.inventory.goes}</strong>:</p>
 <ul class="plain">
 <li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}, y las balas, los consumibles y la armadura que te quedaran de otras partidas.</li>
 <li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>

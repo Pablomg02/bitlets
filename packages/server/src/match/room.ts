@@ -74,7 +74,7 @@ export function summaryOf(life: Life, tokens: number, lost = 0, discovered: Matc
 /** What a room needs from the rest of the server. */
 export interface RoomHost {
   /** Saves a finished life, and what goes to the inventory when it was uploaded, and returns what to tell the player. */
-  finish(player: Player, ending: Ending, tokens: number, counts: boolean): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary' | 'lent'>;
+  finish(player: Player, ending: Ending, tokens: number, counts: boolean, room: Room): Omit<End, 't' | 'how' | 'by' | 'cut' | 'summary' | 'lent'>;
   /** Somebody who came with an invitation is no longer in the match. */
   left?(player: Player): void;
   /** Somebody who has not come back in time does not know yet how it ended. */
@@ -89,6 +89,8 @@ export class Room {
   /** Where the request for a private room came from. */
   readonly owner: string;
   readonly sim: Sim;
+  /** How many times everybody had started over when it was opened. */
+  era = 0;
   readonly players = new Set<Player>();
   emptySince: number;
   private host: RoomHost;
@@ -226,7 +228,7 @@ export class Room {
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
     p.endedAt = Date.now();
-    const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
+    const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate, this), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
     if (cut) return;
@@ -280,6 +282,11 @@ export class Room {
       if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit)); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
       p.ws?.close(1012);
     }
+    this.players.clear(); this.sim.empty();
+  }
+  /** Everybody starts over, so nothing of what there is here is saved. */
+  abandon() {
+    for (const p of this.players) { if (!p.bit.gone) this.telemetry?.life(p.bit, 'stopped', 0); this.send(p, { t: 'error', code: 'kicked' }); p.ws?.close(4000); this.part(p); }
     this.players.clear(); this.sim.empty();
   }
 }

@@ -1,4 +1,4 @@
-import { list, rows } from './html.ts';
+import { CLOUDFLARE, list, rows } from './html.ts';
 import type { Facts, LegalTexts } from './index.ts';
 
 const age = (f: Facts) => `To create an account you have to be at least ${f.minimumAge}, or have permission from your mother, father or guardian.${f.signup ? '' : ' Right now this server does not take new accounts.'}`;
@@ -12,11 +12,12 @@ ${list([
     'You can play without an account. Nothing with your name stays when you leave.',
     'With an account we keep your name, your progress and your password, in a form nobody can read.',
     'No email, no ads, no trackers. We sell no data.',
+    ...(f.network ? [`Everything goes through ${f.network}${f.cloudflare ? ', which can see it' : ' before it gets here'}.`] : []),
     'Others see your name: do not use your real one.',
     'In <b>Account</b> you can download or delete everything.',
   ])}
 <h2>Who answers for your data</h2>
-${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decides about your data. Write to ${f.contact}. What this server keeps goes to no other.</p>`
+${f.operator && f.contact ? `<p><b>${f.operator}</b> runs this server and decides about your data. Write to ${f.contact}.${f.network ? '' : ' What this server keeps goes to no other.'}</p>`
     : `<p class="missing">${f.operator ? `<b>${f.operator}</b> runs this server, but has not said how to write to them` : f.contact ? `Whoever runs this server has not said their name. Their contact is ${f.contact}` : 'Whoever runs this server has not said their name or how to write to them'}. The law asks for both. While they are missing, you had better not create an account here.</p>`}
 <h2>What we keep, why, and for how long</h2>
 ${rows([
@@ -25,19 +26,19 @@ ${rows([
     ['Security', 'With two-step verification, the key of your app, encrypted, and your backup codes, until you turn it off. Your previous recovery code, <b>7 days</b>. Your previous name, <b>30 days</b> from when you know it changed. Security notices, until you close them.'],
     f.suggestions ? ['Your suggestions', 'What you write and when, to improve the game. If you send it signed in, with your account, so that we can thank you. Only whoever runs the server reads it, and may pass the idea on to those who make the game, without your name. <b>1 year</b>, or until you delete your account.'] : null,
     ['Reported plots', 'Who reports, whose plot it is and when, so that whoever runs the server looks at it. <b>90 days</b>, or until either account is deleted.'],
-    ['Your IP address', 'To stop people who try passwords or flood the server. Only in memory, while you play and <b>an hour</b> more at most.'],
+    ['Your IP address', `To stop people who try passwords or flood the server. ${f.network ? 'Here, only' : 'Only'} in memory, while you play and <b>an hour</b> more at most.`],
     ['Matches', 'In memory while they last, and up to <b>a day</b> how yours ended without you; nobody records them. What you upload without an account waits <b>15 minutes</b>, without your name, for you to create one.'],
     ['Counters', `Daily totals without names, to balance the game: where people go, which weapons are used and by how many. If only one person plays that day, they are theirs. They are kept for <b>${f.telemetry}</b>. To count you once, your account is noted in memory until the day ends.`],
     ['Backups', f.noBackups ? 'There are none: if the server breaks, the accounts are lost.' : `Of the accounts, in case something breaks. What you delete stays in them for ${f.backups ? `<b>${f.backups}</b>` : 'a time that whoever runs the server has not said'}. Your account number, without your name, stays until no backup has it, so none brings it back.`],
-    ['Logs', f.noLogs ? 'None of them keeps your IP address.' : `The program that takes the connections may note your IP address to find faults. ${f.logs ? `They are kept for <b>${f.logs}</b>` : 'Whoever runs the server has not said for how long'}.`],
+    ['Logs', f.noLogs ? `None of ${f.network ? 'ours' : 'them'} keeps your IP address.` : `The program that takes the connections may note your IP address to find faults. ${f.logs ? `They are kept for <b>${f.logs}</b>` : 'Whoever runs the server has not said for how long'}.`],
   ])}
 ${f.changed ? '<p>This server uses a changed version of the game. If it keeps anything else, whoever runs it has to tell you.</p>' : ''}
 <h2>Why the law lets us</h2>
 <p>Your account, because without that data we cannot give you one (article 6.1.b of the GDPR, the European law). ${f.contact ? 'What you write to us about your data, because the law makes us answer and prove it (6.1.c). ' : ''}The rest, for a legitimate interest (6.1.f): protecting accounts and the server, the rankings, the city, a balanced game${f.suggestions ? ', a better one with your suggestions' : ''}${f.contact ? ', not losing data and answering other messages' : ' and not losing data'}.</p>
 <h2>Who else sees it</h2>
-<p>In a match, others see your name, look and league. Unless you hide, the ranking shows anyone the names and tokens of the top 20, those in your league also see your points and place, and your neighbours in the city, your plot. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
+<p>In a match, others see your name, look and league. Unless you hide, the ranking shows anyone the names and tokens of the top 20, those in your league also see your points and place, and your neighbours in the city, your plot. ${where(f)}${f.hosting ? ' That company handles the data only to run the machine.' : ''}${f.network ? `</p>\n<p>${network(f)}` : ''}${f.byEmail ? ' What you write to us also goes through the company that handles our email.' : ''}${f.network ? ' We give nothing to anybody else unless a law requires it.' : f.hosting || f.country ? ' Nobody else gets anything unless a law requires it.' : ''}</p>
 <h2>What stays in your browser</h2>
-<p>If you sign in, the cookie <code>bitlets_session</code>, or <code>__Host-bitlets_session</code> with HTTPS, keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. When you play or change something in the menu, <code>bitlets</code> keeps your options, your last and next outfit, what the game has shown you and opened, guest name and look until you clear this site’s data. If you play without an account, <code>bitlets-back</code> lets you go back to your match until it ends or you close the tab. None of it follows you around, and that is why there is no cookie notice.</p>
+<p>If you sign in, the cookie <code>bitlets_session</code>, or <code>__Host-bitlets_session</code> with HTTPS, keeps you in until you close the browser, or for 60 days if you tick “Keep me signed in”. When you play or change something in the menu, <code>bitlets</code> keeps your options, your last and next outfit, what the game has shown you and opened, guest name and look until you clear this site’s data. If you play without an account, <code>bitlets-back</code> lets you go back to your match until it ends or you close the tab.${cookies(f)} None of it follows you around, and that is why there is no cookie notice.</p>
 <h2>Your rights and where to use them</h2>
 <p><b>You can object</b> at any time to what we do for a legitimate interest, for reasons of your own situation. ${f.contact ? `Write to ${f.contact}.` : 'Except for the ranking, that takes a contact, and this server gives none.'}</p>
 ${rows([
@@ -69,7 +70,7 @@ ${list([
 ${f.suggestions ? '<h2>Suggestions</h2>\n<p>If you send us an idea, you let this server and those who make Bitlets use it, for free and without asking you again. We do not promise to do it, or any reward. Do not send anything that belongs to somebody else.</p>\n' : ''}<h2>If someone breaks the rules</h2>
 <p>Depending on how serious it is, ${operator(f)} can change their name, delete their account or keep them out. If it happens to you and you think it is a mistake, write${f.contact ? ` to ${f.contact}` : ''}: they will tell you why and look at it again.</p>
 <h2>What we cannot promise</h2>
-<p>This server is free. It can fail, lose data or close. If it is going to close for good, we will try to say so first, so that you can download your data. None of this takes away the rights the law gives you.</p>
+${f.alpha ? '<p>While the game is in alpha, we may set everyone’s progress back to zero. We will say so first in the game.</p>\n' : ''}<p>This server is free. It can fail, lose data or close. If it is going to close for good, we will try to say so first, so that you can download your data. None of this takes away the rights the law gives you.</p>
 <h2>Your account</h2>
 <p>You can delete it whenever you like. Keep your password and your recovery code safe: we ask for no email, so without them we cannot give it back to you. If you go ${f.inactive} without using it, it is deleted.</p>
 <h2>The game is free software</h2>
@@ -95,3 +96,10 @@ function where(f: Facts): string {
   if (f.country) return `The server is in ${f.country}${f.hosting ? `, on a machine from ${f.hosting}` : ''}.${outside}`;
   return f.hosting ? `The server is on a machine from ${f.hosting}. They have not said in which country.` : 'Whoever runs the server has not said which country it is in or whose machine it is.';
 }
+/** The company that the connections pass through before they get here. What it publishes of itself is in docs/privacy.md. */
+const network = (f: Facts) => (f.cloudflare ? `Your connection goes through ${f.network}, which can see all that you send and get, password included, and your IP address. It protects us from attacks, ${ofCloudflare}`
+  : `Your connection goes through ${f.network}, which sees your IP address. If it opens the encryption, it can also see what you send and get, password included. ${unsaid('the server')}`);
+/** The rest is the same for the website. */
+export const ofCloudflare = `with help from other companies. It keeps your IP address, without saying for how long. It may take data outside the EU, to the United States and other countries, under the Data Privacy Framework and the standard clauses of <a href="${CLOUDFLARE.contract}">its contract</a>. On its own account it uses data such as your IP address to <a href="${CLOUDFLARE.policy}">protect and improve its services</a>.`;
+export const unsaid = (what: string) => `Whoever runs ${what} has not said whether it does, how long it keeps your address, or in which countries.`;
+export const cookies = (f: Facts) => (f.network ? ` ${f.network} may add its own against attacks${f.cloudflare ? ', such as <code>__cf_bm</code>, which goes after half an hour without use' : ''}.` : '');

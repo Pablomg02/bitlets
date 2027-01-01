@@ -1,4 +1,4 @@
-import { PRIVACY, REVISED, SAID, factsFrom, type Said } from './privacy/index.ts';
+import { AHEAD, PRIVACY, REVISED, SAID, factsFrom, type Said } from './privacy/index.ts';
 import { partsFor, type Parts } from './parts.ts';
 import { COVER as DEVELOPER_COVER, GROUPS as DEVELOPER_GROUPS } from './developers/index.ts';
 import { en as enDevelopers } from './developers/en.ts';
@@ -38,7 +38,7 @@ const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;'
 
 /** Settings that the website shares with the game. */
 export const TAKEN = [...PLACE, ...SAID] as const;
-export type Settings = Partial<Record<(typeof TAKEN)[number] | 'COMING_SOON', string>>;
+export type Settings = Partial<Record<(typeof TAKEN)[number] | typeof AHEAD | 'COMING_SOON' | 'VERSION', string>>;
 export function pages(viewer = false, said: Settings = {}): Page[] {
   const place = placeFrom(said);
   return LANGUAGES.flatMap((l) => [landing(l, viewer, place), notice(l, viewer, place, said), ...Object.values(BOOKS).flatMap((book) => book.groups.flatMap((g) => g.chapters).map((_, i) => chapter(l, book, i, viewer, place)))]);
@@ -79,7 +79,7 @@ function landing(l: Language, viewer: boolean, place: Place): Page {
 <a class="skip" href="#story">${site.skip}</a>
 <div id="back" aria-hidden="true" data-pictures="${asset('landing/')}" data-play="${attribute(x.play)}" data-pause="${attribute(x.pause)}"><canvas></canvas><picture><source media="${PHONE}" srcset="${asset('landing/m0.webp')}"><img class="on" src="${asset('landing/d0.webp')}" alt="" fetchpriority="high"></picture></div>
 <header class="top"><nav aria-label="Bitlets"><a class="brand" href="#top">${logo(asset(''))}</a>${guide}${developers.replace('<a ', '<a class="roomy" ')}${source}<a lang="${other}" hreflang="${other}" href="${link(folder(other))}">${site.otherLanguage}</a>${play}</nav></header>
-<main><section id="top"><div><h1>${logo(asset(''))}</h1><div class="hello"><p>${x.line}</p>${play}${place.suggest ? `<a class="button light" href="${place.suggest}">${site.suggest}</a>` : ''}</div><small class="small"><span>${x.free}</span></small></div></section>
+<main><section id="top"><div><h1>${logo(asset(''))}</h1><div class="hello"><p>${x.line}</p>${play}${place.suggest ? `<a class="button light" href="${place.suggest}">${site.suggest}</a>` : ''}</div>${place.alpha ? `<p class="alpha">${x.alpha(link(folder(l, 'developers', 'join')))}</p>` : ''}<small class="small"><span>${x.free}</span></small></div></section>
 ${sections(x, p, { source: attribute(place.code), docs: link(folder(l, 'developers')) })}</main>
 <footer><p class="brand">${logo(asset(''))}</p>${play}<nav aria-label="${site.guide}, ${site.developers}, ${codeName(l, place)}, ${PRIVACY[l].title}">${guide}${developers}${source}<a href="${link(folder(l, 'privacy'))}">${PRIVACY[l].title}</a></nav><small>${credit(l, place)}</small></footer>
 <button id="motion" type="button" hidden><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg><svg class="start" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1l14 9-14 9z"/></svg></button>

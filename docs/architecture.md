@@ -275,6 +275,11 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   second, writes a line in its log and looks at who is playing: whoever has lost the session leaves the match, and a new name goes out with the
   next snapshot. If the server is stopped, it does so when it starts.
 - **The rules are the ones of the game.** It calls `Accounts`, and has no SQL about accounts.
+- **Everybody back to zero** is `src/storage/reset.ts`, in one transaction with its row in `resets` and the one for the log. Nothing that the server imports leads to that file, and a test walks the imports to make sure, so no request can reach it.
+  - **A match from before saves nothing.** Each room remembers how many resets there had been when it opened (`era`), and `finish` compares it with the database before it saves or gives back anything, in the same transaction: a life that ends while the tool is writing waits for it, and then finds that it is late. So it does not matter how long the server takes to notice. When it does, it
+    throws those rooms away (`abandon`) with everybody in them, guests too, because what is on that island came from before, and forgets how other lives ended.
+  - Each account keeps when it was (`progress_reset`) until its owner has read it in the menu (`DELETE /api/me/reset/notice`).
+  - A new table with something about accounts has to be put in what goes or in what stays: a test fails until it is.
 - **It only opens a database of its own version.** Otherwise a newer tool would change it under a server that is running.
 
 ### Ranking
@@ -498,6 +503,14 @@ To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadt
 simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
 the options. It only accepts servers on the same computer unless you say the server is yours.
 
+## Versions
+
+`VERSION`, such as `0.1.0` and without a `v`, is a variable of the build and not of the server: client, server, demo and website write it into what they make, and without it they say `dev`. `packages/shared/src/version.ts` reads it.
+
+- **Below 1.0.0, and in `dev`, the game is an alpha** (`isAlpha`). The menu, the form to create an account, the terms and the landing page say so because they ask there, so at 1.0.0 all of it goes with nothing else to change but the date of the legal pages.
+- **The menu shows the version of the page,** not the one of the server, and leads to the releases of the repository in `SOURCE_URL` or, if it is not on GitHub, to the code. A page that is older than the server is told to load again by `PROTOCOL`, which
+  only changes when they would not understand each other.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -519,12 +532,14 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | none | Who is responsible for the server and how to reach them, in 200 characters each. Without them the server warns when it starts, unless nobody can sign up |
 | `OPERATOR_DETAILS` | not said | Anything else the law asks of them, such as a tax number and an address |
 | `HOSTING_PROVIDER`, `SERVER_COUNTRY` | not said | Who rents out the machine, and its country in two letters |
+| `NETWORK_PROVIDER` | none | The company that the connections pass through before they get to the server, such as `Cloudflare`. The privacy page [names it](privacy.md#a-company-in-front-of-the-server) |
 | `BACKUP_DAYS` | not said, `14` in the container | Days that each copy of the accounts is kept, up to 3,650. [The daily copy](self-hosting.md#back-up) deletes the older ones. `0` means that there are none |
 | `LOG_DAYS` | not said | Days that logs with addresses are kept. `0` means that there are none |
 | `MINIMUM_AGE` | `14` | Age to create an account without a parent's permission |
+| `NOTICE_EN`, `NOTICE_ES` | none | One line for the menu, in 200 characters, such as the day of an update. With only one of them, everybody reads that one. Whoever puts it away does not see it again until the text is another |
 | `SOURCE_URL` | this repository | Link to the source code. If you change the game, point it to your version: the licence asks for it |
 | `GUIDE_URL` | none | Website with the guide of the game, such as `https://bitlets.io`. The menu links to `/guide/` there, or to `/es/guide/` in Spanish |
 
 From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say, and so is `SUGGESTIONS`. [Privacy](privacy.md) explains each one.
 
-`GET /healthz` answers `200` with the number of rooms and players. The process saves and exits on `SIGTERM`.
+`GET /healthz` answers `200` with the version and the number of rooms and players. The process saves and exits on `SIGTERM`.

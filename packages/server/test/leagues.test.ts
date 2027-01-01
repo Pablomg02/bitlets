@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LEAGUE, LEAGUES, THINGS, newLife, newPlot, noSupplies, ownPlace, ownRacer, pointsOf, standings, weekOf, weekStart, type LeagueResult, type LeagueState, type PlotAction } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
-import type { Player } from '../src/match/room.ts';
+import type { Player, Room } from '../src/match/room.ts';
 import { Rooms } from '../src/match/rooms.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
@@ -51,7 +51,7 @@ test('selling on Sunday and buying on Monday gains nothing', () => {
 });
 
 test('only what is won in public matches and uploaded counts, and never what somebody brought', () => {
-  time = MONDAY + HOUR; const w = world(), a = w.someone(false), rooms = new Rooms(config, w.accounts, null), won = () => a.state().won, finish = (tokens: number, counts: boolean, life = newLife()) => rooms.finish({ account: a.id, resume: '', bit: { life, patches: [], ammo: {}, given: { start: {}, ammo: {}, patches: 0 }, abilities: ['dash', 'blink'], weapon: { id: 'pistol', skin: 'stock' }, base: { id: 'pistol', skin: 'stock' }, found: null, armor: null } } as unknown as Player, 'uploaded', tokens, counts) as { league?: object };
+  time = MONDAY + HOUR; const w = world(), a = w.someone(false), rooms = new Rooms(config, w.accounts, null), won = () => a.state().won, finish = (tokens: number, counts: boolean, life = newLife()) => rooms.finish({ account: a.id, resume: '', bit: { life, patches: [], ammo: {}, given: { start: {}, ammo: {}, patches: 0 }, abilities: ['dash', 'blink'], weapon: { id: 'pistol', skin: 'stock' }, base: { id: 'pistol', skin: 'stock' }, found: null, armor: null } } as unknown as Player, 'uploaded', tokens, counts, { era: 0 } as Room) as { league?: object };
   assert.equal(finish(900, false).league, undefined); assert.deepEqual([won(), a.state().played], [0, false], 'a private match'); const { league } = finish(300, true); assert.deepEqual([won(), a.state().played], [300, true]); assert.deepEqual(league, { league: 0, points: 300, place: ownPlace(a.state()) });
   a.win(500, newLife(500)); assert.equal(won(), 300, 'in and out again'); a.win(650, newLife(500)); assert.equal(won(), 450); a.win(400, { handed: 250.4 }); assert.equal(won(), 599, 'what a friend had brought'); a.win(0, {}, 'deleted'); assert.equal(won(), 599); a.win(100, newLife(0, 90)); assert.equal(won(), 699, 'a weapon of one’s own takes nothing away'); rooms.close();
 });

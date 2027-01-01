@@ -12,11 +12,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { VERSION as GAME, isAlpha } from '@bitlets/shared';
 import { readConfig } from '../config.ts';
 import { Accounts } from '../storage/accounts.ts';
 import { VERSION, openDatabase, transaction } from '../storage/database.ts';
 import { emptyWal } from '../storage/file.ts';
 import { isSame } from '../storage/passwords.ts';
+import { startEverybodyOver } from '../storage/reset.ts';
 import { isPending, leave, type Action } from './actions.ts';
 import { drawn } from './drawn.ts';
 
@@ -33,7 +35,9 @@ const HELP = `Looks after the accounts of the server in DATA_DIR (./data by defa
   sign-out   Closes all the sessions of an account
   delete     Deletes an account for good
 
-It asks for the name once it has started. The log of the server says what was done, and never to whom.`;
+  reset-everybody  Puts the progress of all the accounts back to zero, and keeps the accounts
+
+It asks for the name once it has started, and "reset-everybody" for a whole sentence. The log of the server says what was done, and never to whom.`;
 
 const DAY = 86_400_000;
 /** How long to wait for the server to notice, and for a copy to finish reading. */
@@ -44,7 +48,7 @@ const day = (at: number) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'long'
 
 function command() { try { const { values, positionals } = parseArgs({ allowPositionals: true, options: { help: { type: 'boolean' } } }); return values.help || !positionals.length ? 'help' : positionals; } catch (e) { return stop(`${(e as Error).message}\n\n${HELP}`); } }
 const typed = command(); if (typed === 'help') { console.log(HELP); process.exit(0); }
-const [what = '', extra] = typed, COMMANDS = ['find', 'export', 'rename', 'hide', 'reports', 'look', 'bar', 'clear', 'sign-out', 'delete'];
+const [what = '', extra] = typed, COMMANDS = ['find', 'export', 'rename', 'hide', 'reports', 'look', 'bar', 'clear', 'sign-out', 'delete', 'reset-everybody'];
 if (!COMMANDS.includes(what)) stop(`There is no "${what}"\n\n${HELP}`);
 if (extra) stop('Do not write the name in the command: it would stay in the history of your terminal. Run it without the name and it will ask');
 if (what === 'export' && process.stdout.isTTY) stop('This would fill the screen with the data of somebody. Send it to a file: add "> data.json" to the command, and with podman use "exec -i" instead of "exec -it"');
@@ -58,12 +62,30 @@ const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
 async function ask(question: string): Promise<string> { process.stderr.write(question); const { value, done } = await lines.next(); return done ? stop('\nNothing has been done') : String(value).trim(); }
 /** Does it and says so in the log of the server, or neither. The transaction is short, because the matches cannot save anything meanwhile. */
 const act = <T>(action: Action, work: () => T): T => transaction(db, () => { const r = work(); leave(db, action, Date.now()); return r; });
+/** Waits until nothing is left in -wal, where what was deleted is until it is emptied. The server does it every minute, but only if it was the one who changed something. */
+async function empty() { let done = false; for (const end = Date.now() + PATIENCE_MS; !done && Date.now() < end; await pause(200)) { db.exec('PRAGMA wal_checkpoint(PASSIVE)'); done = emptyWal(db); } }
 /** Whether the server has noticed. If not, it is stopped. */
 async function noticed() { for (const end = Date.now() + NOTICE_MS; Date.now() < end; await pause(100)) if (!isPending(db)) return true; return !isPending(db); }
 
 if (what === 'reports') {
   const all = accounts.reported(); for (const r of all) say(`${r.name}: reported by ${r.people} ${r.people === 1 ? 'person' : 'people'}, ${r.people === 1 ? `on ${day(r.first)}` : `from ${day(r.first)} to ${day(r.last)}`}`);
   say(all.length ? '\nUse "look" to see one, and then "bar" or "clear"' : 'Nobody has reported a plot'); db.close(); process.exit(0);
+}
+
+if (what === 'reset-everybody') {
+  const all = accounts.howMany(), who = `${all} ${all === 1 ? 'account' : 'accounts'}`, words = `put ${who} back to zero`; if (!all) stop('There are no accounts');
+  say(`This puts ${who} back to zero, with no way back:
+
+  Goes   tokens, plots and what is in them, what they bought, inventory, statistics, collection, challenges, errands, leagues, places in the city and what was reported of plots
+  Stays  the accounts, their names, passwords, looks and sessions, whether they hide, the security notices and the suggestions
+
+If people are playing, all the matches end and what is in them is lost. Everybody will read in the menu that it has happened. Only a copy of the accounts from before can undo it, so make one now.
+${isAlpha() ? 'The terms of this server promise to say so first in the game: NOTICE_EN and NOTICE_ES are for that' : `The terms of this server do not say that this can happen: ${GAME} is not an alpha any more`}.
+`);
+  if ((await ask(`Type "${words}": `)) !== words) stop('That is not the sentence. Nothing has been done');
+  const done = act('reset', () => startEverybodyOver(db, Date.now())); say(`Done. Accounts back to zero: ${done}`);
+  say((await noticed()) ? 'The server has ended the matches that there were, and has written in its log what was done' : 'The server is not running. When it starts it will write in its log what was done');
+  await empty(); db.close(); process.exit(0);
 }
 
 const wanted = await ask('Name of the account: '), found = accounts.find(wanted) ?? stop('No account has that name'), { id, name } = found;
@@ -99,8 +121,5 @@ if (what === 'delete') {
 }
 
 if (what !== 'find') say((await noticed()) ? 'The server has written in its log what was done, and not to whom' : 'The server is not running. When it starts it will write in its log what was done, and not to whom');
-// What was deleted is in -wal until it is emptied. The server does it every minute, but only if it was the one who changed something.
-if (what === 'delete' || what === 'rename') {
-  let empty = false; for (const end = Date.now() + PATIENCE_MS; !empty && Date.now() < end; await pause(200)) { db.exec('PRAGMA wal_checkpoint(PASSIVE)'); empty = emptyWal(db); }
-}
+if (what === 'delete' || what === 'rename') await empty();
 db.close(); process.exit(0);

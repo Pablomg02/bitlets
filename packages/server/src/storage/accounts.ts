@@ -29,6 +29,8 @@ const MOST_CLAIMS = 40;
 const NAME_DAYS = 30;
 /** Days a name that the host took away is kept while its owner does not know. Longer than an account can go unused, so it is the account that ends first. */
 const UNREAD_NAME_DAYS = 2 * MOST_DAYS;
+/** What a new account has in its collection: the weapons with which anybody can start. */
+export const BASICS: readonly string[] = BASE_WEAPONS.filter((w) => canStartWith(w)).map((w) => `${w}:stock`);
 /** What `stored` has one row for each of. */
 type Kind = 'weapon' | 'ability' | 'armor';
 export type Ending = 'deleted' | 'uploaded' | 'left';
@@ -70,6 +72,8 @@ export interface Profile {
   nameChange: number | null;
   /** When the host took the name away and gave the account another, or null if that has not happened or the owner already knows. */
   nameRemoved: number | null;
+  /** When the host put the progress of everybody back to zero, until the owner has read it. */
+  progressReset: number | null;
   /** Whether everybody can see this account in the ranking. */
   inRanking: boolean;
   /** Its league, and how the last week ended if it has not been told. Null until it takes part in one. */
@@ -352,7 +356,7 @@ export class Accounts {
 
   /** Everything the database knows about an account, except the secrets that protect it. The tests check that no table is forgotten. */
   exportAll({ account }: Pick<Session, 'account'>) {
-    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, in_city, barred, name_removed FROM accounts WHERE id = ?') as { look: string }[];
+    const all = (sql: string) => (this.db.prepare(sql).all(account) as object[]).map((r) => ({ ...r })), [a] = all('SELECT id, name, name_key, created, used, renamed, password_changes, tokens, spent, look, in_ranking, in_city, barred, name_removed, progress_reset FROM accounts WHERE id = ?') as { look: string }[];
     return {
       account: { ...a, look: JSON.parse(a!.look) },
       sessions: all('SELECT id, created, seen, expires, kept, browser, system FROM sessions WHERE account = ? ORDER BY created'),
@@ -380,6 +384,7 @@ export class Accounts {
     const id = this.ownerOf(name); if (id === null) return null;
     return { ...(this.db.prepare('SELECT id, name, created, used, (SELECT count(*) FROM sessions WHERE account = accounts.id AND expires > ?) AS sessions FROM accounts WHERE id = ?').get(this.now(), id) as { id: number; name: string; created: number; used: number; sessions: number }) };
   }
+  howMany(): number { return (this.db.prepare('SELECT count(*) AS n FROM accounts').get() as { n: number }).n; }
   reported(): Reported[] { return this.reports.list(); }
   /** The plot as the others see it, for the host to look at it. */
   plotToSee(id: number): Plot | null { const p = this.db.prepare('SELECT house, things, paint FROM plots WHERE account = ?').get(id) as { house: number; things: string; paint: string } | undefined; return p ? mend(p.house, JSON.parse(p.things), 1, JSON.parse(p.paint), this.now()).plot : null; }
@@ -398,6 +403,10 @@ export class Accounts {
     this.db.prepare('UPDATE accounts SET name = ?, name_key = ?, renamed = NULL, name_removed = ? WHERE id = ?').run(name, nameKey(name), undone ? null : now, id);
     return null;
   }
+  /** How many times the progress of everybody has gone back to zero. Nothing from before the last one may be saved after it: see reset.ts and rooms.ts. */
+  resets(): number { return (this.db.prepare('SELECT coalesce(max(id), 0) AS n FROM resets').get() as { n: number }).n; }
+  /** The owner has read that it has happened. */
+  resetSeen({ account }: Pick<Session, 'account'>) { this.db.prepare('UPDATE accounts SET progress_reset = NULL WHERE id = ?').run(account); }
   closeSessions(account: number): string[] { return this.sessions.closeAll(account); }
 
   /* ---------- Sessions ---------- */
@@ -546,7 +555,7 @@ export class Accounts {
   }
   badge(id: number) { return this.leagues.badge(id); }
 
-  private discoverBasics(id: number) { for (const w of BASE_WEAPONS) if (canStartWith(w)) this.discover(id, `${w}:stock`); }
+  private discoverBasics(id: number) { for (const item of BASICS) this.discover(id, item); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }
   collection(id: number): Set<string> { return new Set((this.db.prepare('SELECT item FROM collection WHERE account = ? ORDER BY since').all(id) as { item: string }[]).map((r) => r.item)); }
 
@@ -681,7 +690,7 @@ export class Accounts {
   profile(id: number): Profile | null {
     // Also here, for accounts that had already done a challenge when it was added.
     const league = transaction(this.db, () => { if (!this.nameOf(id)) return null; this.award(id); return this.leagues.brief(id); });
-    const a = this.db.prepare('SELECT name, tokens, tokens + spent AS worth, look, created, in_ranking AS shown, name_removed AS removed FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; worth: number; look: string; created: number; shown: number; removed: number | null } | undefined;
+    const a = this.db.prepare('SELECT name, tokens, tokens + spent AS worth, look, created, in_ranking AS shown, name_removed AS removed, progress_reset AS reset FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; worth: number; look: string; created: number; shown: number; removed: number | null; reset: number | null } | undefined;
     if (!a) return null;
     // Whoever has left the ranking does not count for anybody: a place that skips a number would give away that someone is hidden.
     const { n } = this.db.prepare('SELECT count(*) AS n FROM accounts WHERE in_ranking = 1 AND tokens + spent > ?').get(a.worth) as { n: number };
@@ -692,7 +701,7 @@ export class Accounts {
       collection: [...collection],
       totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
       challenges: this.pending(id, collection),
-      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, inRanking: !!a.shown, league,
+      twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, progressReset: a.reset, inRanking: !!a.shown, league,
     };
   }
 
