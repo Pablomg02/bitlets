@@ -185,7 +185,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>Para qué ahorrar</h2>
 <p>Sobre todo, para ${to('plot', 'tu casa')}. Con una cuenta tienes una parcela con una casita y un ordenador viejo dentro, y los tokens guardados la convierten en un centro de datos: una casa más grande, mejores servidores y algo que les dé energía. Entre todos los servidores te dan capacidad de cómputo, y para eso construyes.</p>
 <p>También hacen unos pocos tokens al día. Un servidor sin energía se apaga, pero no se rompe. Y si pasas un tiempo sin jugar, la casa sigue como la dejaste.</p>
-<p>Más adelante habrá ciudades, donde tu casa estará junto a las de los demás, y ligas semanales, donde lo que puntúa es la capacidad.</p>
+<p>Tu casa está en ${to('plot', 'una ciudad')}, junto a las de tus vecinos, si tú quieres. Más adelante habrá ligas semanales, donde lo que puntúa es la capacidad.</p>
 <h2>La tienda</h2>
 <p>En el menú, los tokens guardados compran aspectos: ${p.goods.count} cosas, desde ${p.tokens(p.goods.least)} hasta ${p.n(p.goods.most)}. Hay cuerpos, ojos, gorros, acabados, pinturas para las armas, rastros y formas de borrar, de subir y de escribir tu nombre. Ninguna te ayuda en la partida y todas son tuyas para siempre. Puedes probártelo todo antes de comprar, también sin cuenta.</p>
 <p>Una pintura va en cualquier arma que lleves y no se pierde nunca. Si el arma tiene skin propia, se ve esa.</p>
@@ -522,6 +522,7 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <li>Con un dedo mueves la imagen y con dos la acercas. Tu bit va a donde pulses en el suelo, o con las flechas o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Con el teclado también tienes <kbd>Intro</kbd> para elegir y para poner, <kbd>R</kbd> para girar, <kbd>+</kbd> y <kbd>-</kbd> para acercar o alejar, y <kbd>Esc</kbd> para volver.</li>
 </ul>
 <h2>La ciudad</h2>
+${p.figure('city-es', 'Una ladera junto al mar con tres calles de casas, desde pequeñas hasta torres, con nombres encima', 'La parcela dorada es la tuya, y las torres enseñan hasta dónde puede crecer una casa.')}
 <p>Con <strong>${p.t.city.title}</strong>, en el menú y en tu parcela, vas a una ladera junto al mar con ${p.city.plots} parcelas en ${p.city.streets} calles. Se va a mirar, y nadie puede tocar ni llevarse nada de la parcela de otro. Donde no hay una persona hay un bot, y siempre lo dice.</p>
 <p>Al principio solo miras, y nadie te ve. Si te gusta, pulsa <strong>${p.t.city.live}</strong>. Desde entonces tus vecinos ven tu nombre, tu bit, tu casa y lo que hay en tu parcela. Nunca ven tus tokens, tus armas ni cuándo has estado allí. Con el botón del ojo dejan de verte, y vuelven a verte, cuando tú quieras. Si faltas ${p.city.away} días, otra persona puede ocupar tu sitio. Tu parcela sigue siendo tuya, y puedes volver a mudarte.</p>
 <ul>

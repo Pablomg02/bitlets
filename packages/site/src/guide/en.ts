@@ -185,7 +185,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>What to save for</h2>
 <p>Above all, ${to('plot', 'your house')}. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
 <p>They also make a few tokens every day. A server without energy goes off, but it does not break. And if you are away for a while, the house stays as you left it.</p>
-<p>Later on there will be cities, where your house stands next to everybody else's, and weekly leagues, where capacity is what scores.</p>
+<p>Your house stands in ${to('plot', 'a city')}, next to those of your neighbours, if you want it to. Later on there will be weekly leagues, where capacity is what scores.</p>
 <h2>The shop</h2>
 <p>In the menu, saved tokens buy looks: ${p.goods.count} things, from ${p.tokens(p.goods.least)} to ${p.n(p.goods.most)}. There are bodies, eyes, hats, patterns, paints for your weapons, trails, and ways of deleting, of uploading and of writing your name. None of them helps you in a match, and all of them are yours for ever. You can try everything on before you buy it, also without an account.</p>
 <p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
@@ -522,6 +522,7 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <li>One finger moves the picture and two bring it closer. Your bit goes where you press on the ground, or with the arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. With the keyboard you also have <kbd>Enter</kbd> to choose and to put, <kbd>R</kbd> to turn, <kbd>+</kbd> and <kbd>-</kbd> to zoom, and <kbd>Esc</kbd> to go back.</li>
 </ul>
 <h2>The city</h2>
+${p.figure('city-en', 'A hillside by the sea with three streets of houses, from small ones to towers, with names above them', 'The golden plot is yours, and the towers show how far a house can grow.')}
 <p><strong>${p.t.city.title}</strong>, in the menu and in your plot, takes you to a hillside by the sea with ${p.city.plots} plots in ${p.city.streets} streets. You go to look at them, and nobody can touch or take anything in the plot of somebody else. Where there is no person there is a bot, and it always says so.</p>
 <p>At first you only look, and nobody sees you. If you like it, press <strong>${p.t.city.live}</strong>. From then on your neighbours see your name, your bit, your house and what is on your plot. They never see your tokens, your weapons or when you were there. The button with an eye lets you stop being seen, and be seen again, whenever you want. If you are away for ${p.city.away} days, somebody else may take your place. Your plot stays yours, and you can move in again.</p>
 <ul>
