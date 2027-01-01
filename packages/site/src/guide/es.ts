@@ -470,7 +470,7 @@ ${p.figure('scooter', 'Dos patinetes aparcados junto a las máquinas')}
 </ul>
 <h2>La armería</h2>
 <p>Lo que guardas está en la armería, en tu inventario y en la pared de ${to('plot', 'tu casa')}. Ahí preparas lo que te vas a llevar: un arma, armadura, hasta ${p.MAX_PATCHES} consumibles y más balas. Lo que no tengas lo puedes comprar con tokens guardados, todo de una vez y con el precio en el botón. Cada cosa cuesta lo que vale, más que en una máquina, y no hay nada que no vendan las máquinas.</p>
-<p>Todo cuenta para los ${p.n(p.ENTRY.at(-1)!)} que puedes meter. De lo que compras, en casa solo puede esperar por valor de ${p.n(p.ARMORY.most)} tokens. Si te borran lo pierdes, así que lleva lo que puedas permitirte perder: con bots, ningún equipo se pagó solo.</p>
+<p>Todo cuenta para los ${p.n(p.ENTRY.at(-1)!)} que puedes meter. De lo que compras, puedes tener como mucho por valor de ${p.n(p.ARMORY.most)} tokens. Deja de contar cuando vuelve de la isla habiendo ganado algo. Si te borran lo pierdes, así que lleva lo que puedas permitirte perder: con bots, ningún equipo se pagó solo.</p>
 <h2>Desafíos de la semana y del mes</h2>
 <p>Cada lunes salen tres nuevos, y el día 1 de cada mes, otros dos. Están en tu inventario, con lo que te falta y lo que da cada uno. Hace falta una cuenta.</p>
 <ul class="plain">

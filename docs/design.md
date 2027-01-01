@@ -690,7 +690,9 @@ bet, like bringing tokens: what goes can be lost. Every number is in `ARMORY`, i
 
 - **It sells what machines sell,** and never what is only found. The raygun does not go in, because it alone is over the limit.
 - **It asks for what a thing is worth,** the same number that counts towards the 500. A machine asks for three quarters, so walking to one is still the cheap way. At home one pays for landing with it.
-- **What is bought and still at home can be worth 250 at most.** That is the limit of an outfit made only with tokens. What was brought out of the island does not count, also if it had been bought before, so an outfit can go up to 500 with what one has won.
+- **What is bought can be worth 250 at most until it has won something.** That is the limit of an outfit made only with tokens. What was found on the island does not count. What was bought stops counting when it comes back from a life that won at least 50 tokens (`LEAST_HAUL`), in tokens or in
+  things. Otherwise landing and uploading at once, which takes eight seconds, would go round the limit. While it is out it counts too, because it may come back. So an outfit can go up to 500 with what one has won.
+- **No tokens go without being in sight.** The amount to bring in is remembered, so it is next to the button to the island and on it, and can be changed there. From the plot, where it cannot be seen, whoever has chosen something that can be lost goes through the menu first.
 - **Nothing is spent until one presses a button with the whole price on it.** Choosing something that is not at home only adds it to the outfit. Pressing Play with something chosen and not bought says so once.
 - **The same again.** The menu and the final screen offer the outfit of the last time in one press: what is at home goes, and the button says what the rest costs. Then there is still Play to press. Armour with less than half of its points is changed for a new piece. What nobody
   sells stays out, and it says so.
@@ -732,7 +734,9 @@ each column:
 | Deletions per 10 min | 1.4 | 1.2 | 1.2 | 0.8 |
 | Lives that end in the first minute | 24% | 25% | 29% | 23% |
 
-- **They are deleted about as often,** because of the coast, the truce and [the first weapon](#the-first-weapon). What they lose is the chance of beating somebody, and that gets clearly worse with 500 and not before. The 29% with 250 may be chance, since with 500 there is nothing like it, but it is a reason not to go higher.
+- **Newcomers pay for it.** Measured again in two more groups of rooms, each with its own comparison, 250 gave the same: with 24 of the 40 equipped, newcomers are deleted about 10% more, delete 15 to 20% fewer, and between 25 and 31% of their lives end in the first minute, when without outfits it is
+  between 22 and 24%. It is not chance. The coast, the truce and [the first weapon](#the-first-weapon) keep it from being worse.
+- **A lower limit would not spare them.** With 140 they were deleted about as much and deleted as few as with 250, so the limit stays there. With 500 they delete far fewer. What matters is how many come in equipped: with 8 of the 40, nothing could be told apart.
 - **How big the bet is.** Whoever is learning makes about 300 tokens in half an hour, and whoever plays well 825. Wearing one of 100 in every life costs them about 430 in that time, compared with going in with nothing, and one of 250 about 1,450. So whoever is learning can wear a cheap one in
   two or three lives of an evening, whoever plays well always, and one of 250 is for a special occasion.
 - Bots do not plan around what they wear. People will get more out of it, and the better ones will wear it more often: watch in the [balance report](telemetry.md) how much goes into the armoury and how newcomers do. If it is too much, `ARMORY.most` is the first number to lower.
