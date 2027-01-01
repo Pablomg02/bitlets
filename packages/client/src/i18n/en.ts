@@ -15,6 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
+    '0.7': ['The best weekly and monthly challenges now ask you to take a risk.', 'What a friend brings from their account no longer counts for your challenges.'],
     '0.6': ['A black market opens in the middle of the island, each time in a different place. It sells what the machines do not.', 'It only takes tokens that you have won on the island in that life.'],
     '0.5': ['The more you win in one life, the more uploading it adds: up to 40%.', 'The line under your tokens says how many are missing for the next step.'],
     '0.4': ['Press the version in the menu to read what has changed, as you have just done.', 'The button to suggest improvements is now next to the version.'],
