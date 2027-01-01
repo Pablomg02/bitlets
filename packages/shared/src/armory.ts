@@ -2,7 +2,7 @@
  * The armoury of one's house: what saved tokens buy for a match, and outfits. Pure functions, so the menu shows a price and the server asks the same question again before taking a token.
  * Why it costs what it costs, and why there is a limit, is in "The armoury" in docs/design.md.
  */
-import { AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, MAX_PATCHES, PATCH_IDS, WEAPON_IDS, isSold, type ArmorId, type PatchId, type WeaponId } from './content.ts';
+import { AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, MAX_PATCHES, PATCH_IDS, WEAPON_IDS, isSold, type ArmorId, type PatchId, type TraitId, type WeaponId } from './content.ts';
 import { MAX_STORED, MAX_STORED_PATCHES, isStorable, priceOf } from './economy.ts';
 import { noBullets, type Bullets } from './gun.ts';
 import type { Worn } from './sim/armor.ts';
@@ -40,6 +40,8 @@ export function readOutfit(v: unknown): Outfit | null {
   return out;
 }
 
+/** The stored weapons that an outfit can ask for, because it only says the kind. One with a trait never goes unless it is chosen: whoever asks for an ordinary one has to get that, and buy it if it is missing. Of what is not sold, any will do. */
+export const ordinary = <T extends { weapon: WeaponId; trait?: TraitId }>(list: readonly T[]): T[] => list.filter((w) => !w.trait || !isSold(w.weapon));
 /** The piece of that kind with the most points, if it has enough to go again. */
 export const bestPiece = <T extends { points: number }>(list: readonly T[], kindOf: (p: T) => ArmorId, id: ArmorId): T | null => list.filter((p) => kindOf(p) === id && p.points >= ARMOR[id].points * ARMORY.whole).sort((a, b) => b.points - a.points)[0] ?? null;
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, BUGS, Lens, MAX_HP, MEGA, Rng, SHELVES, Sim, SnapshotReader, SnapshotWriter, TRAITS, TRAIT_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, gunStats, isBase, loadedOf, magazineOf, packFinish, rateOf, secondsFor, traitsOf, unpackFinish, walkSpeed, type Held, type TraitId, type WeaponId } from '../src/index.ts';
+import { ARMOR, BUGS, Lens, MAX_HP, MEGA, Rng, SHELVES, Sim, SnapshotReader, SnapshotWriter, TRAITS, TRAIT_IDS, WEAPONS, WEAPON_IDS, WEAPON_SKINS, gunStats, isBase, loadedOf, magazineOf, billFor, noOutfit, noStock, ordinary, packFinish, rateOf, secondsFor, traitsOf, unpackFinish, walkSpeed, type Held, type TraitId, type WeaponId } from '../src/index.ts';
 import { withTrait } from '../src/traits.ts';
 import { deal, stepMarket } from '../src/sim/market.ts';
 import { gunInside } from '../src/sim/boxes.ts';
@@ -53,7 +53,16 @@ test('only what is won with a risk has one: never what machines sell, what bugs 
 test('the black market says which one it has before anybody pays, and that is the one it gives', () => {
   const sim = new Sim({ seed: 9 }), m = sim.market!; stepMarket(m, m.left); assert.ok(m.open && m.trait); const id = m.stock.find((w): w is 'laser' | 'freezer' => w in WEAPONS)!, [x, y] = sim.world.stalls[m.at]!;
   const me = sim.spawn({ name: 'buyer' }); Object.assign(me, { x, y: y + 42, tokens: 900 }); me.life.won = 900; const seen = new SnapshotReader().read(new SnapshotWriter().write(new Lens(sim).snapshot(me, me, 1, 1, new Set(), true))); assert.equal(TRAIT_IDS[seen.market![4] - 1], m.trait);
-  assert.ok(deal(sim, me, id)); assert.equal(me.weapon.trait, m.trait);
+  sim.hold(me, { id, skin: 'stock', trait: m.trait }); assert.equal(deal(sim, me, id), false, 'the same one'); sim.hold(me, { id, skin: 'stock' }); assert.ok(deal(sim, me, id), 'another of its kind'); assert.equal(me.weapon.trait, m.trait);
+});
+
+test('an outfit that asks for a kind never takes one with a trait, unless nobody sells it', () => {
+  const at = (weapon: WeaponId, trait?: TraitId) => ({ weapon, ...(trait ? { trait } : {}) }), plain = at('rifle'), long = at('rifle', 'long'), laser = at('laser', 'deep'); assert.deepEqual(ordinary([long, plain, laser]), [plain, laser]);
+  const home = (list: { weapon: WeaponId; trait?: TraitId }[]) => ({ weapons: ordinary(list).map((w) => w.weapon), armor: [], supplies: noStock() }), rifle = { ...noOutfit(), weapon: 'rifle' as const }; assert.equal(billFor(rifle, home([long])).weapon, 'rifle'); assert.equal(billFor(rifle, home([long, plain])).weapon, null);
+});
+
+test('a bot sees a bullet coming as soon whatever the weapon', () => {
+  const ages = ([undefined, 'long'] as const).map((trait) => { const { sim, me } = field({ id: 'rifle', skin: 'stock', ...(trait ? { trait } : {}) }); me.firing = true; run(sim, 0.05); me.firing = false; run(sim, 0.1); return sim.bullets[0]!.age; }); assert.equal(ages[0], ages[1]); assert.ok(ages[0]! > 0.1);
 });
 
 test('it travels in the snapshots: in the hands, on the back, on others and on the ground', () => {

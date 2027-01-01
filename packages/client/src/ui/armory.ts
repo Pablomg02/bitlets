@@ -1,4 +1,4 @@
-import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AbilityId, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, ordinary, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AbilityId, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
 import { fill, itemName, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile, type Stored, type StoredArmor } from '../net/api.ts';
 import { bottle, choice, h, tokens } from './dom.ts';
@@ -41,7 +41,7 @@ export class Armory {
 
   /** Forgets what was not bought. */
   reset() { this.extra = { weapon: null, armor: null, patches: [], ammo: [] }; this.warned = false; this.lost = null; }
-  private home(p: Profile): Home { return { weapons: p.stored.map((s) => s.weapon), armor: p.storedArmor.map((s) => ({ id: s.armor, points: s.points })), supplies: p.supplies }; }
+  private home(p: Profile): Home { return { weapons: ordinary(p.stored).map((s) => s.weapon), armor: p.storedArmor.map((s) => ({ id: s.armor, points: s.points })), supplies: p.supplies }; }
   /** Bullets of a class that fit on top of the ones that come with those weapons. */
   private room(k: AmmoId, weapon: WeaponId | null) { const { base } = this.act.now(); return AMMO[k].max - startBullets(weapon ? [weapon, base] : [base])[k]; }
   /** Whether they are for a weapon that goes: nobody sells others, as in a machine. */
@@ -77,7 +77,7 @@ export class Armory {
     while (this.stops(p, this.bill(p), this.worth(p))) { const { ammo, patches, armor, weapon } = this.extra; if (ammo.length) this.extra.ammo = []; else if (patches.length) this.extra.patches = patches.slice(0, -1); else if (armor) this.extra.armor = null; else if (weapon) this.extra.weapon = null; else return; }
   }
   /** What nobody has at home and is sold, from the cheapest. */
-  weapons(p: Profile) { return WEAPON_IDS.filter((w) => (SHELVES.hardware as readonly ItemId[]).includes(w) && (priceOf(w) ?? 0) <= ARMORY.most && !p.stored.some((s) => s.weapon === w)).sort((a, b) => priceOf(a)! - priceOf(b)!); }
+  weapons(p: Profile) { return WEAPON_IDS.filter((w) => (SHELVES.hardware as readonly ItemId[]).includes(w) && (priceOf(w) ?? 0) <= ARMORY.most && !ordinary(p.stored).some((s) => s.weapon === w)).sort((a, b) => priceOf(a)! - priceOf(b)!); }
   armors(p: Profile) { return (SHELVES.armor as readonly ItemId[]).filter((a): a is ArmorId => a in ARMOR && !bestPiece(p.storedArmor, (s) => s.armor, a as ArmorId)); }
   wants(id: WeaponId | ArmorId) { return this.extra.weapon === id || this.extra.armor === id; }
   toggle(what: 'weapon' | 'armor', id: WeaponId | ArmorId) {
@@ -127,7 +127,7 @@ export class Armory {
     if (this.act.profile()?.created !== p.created) return ''; if (!r.ok) { await this.act.refused(r.error); return t().error[r.error]; } this.act.paid(r.value.profile); return null;
   }
   /** The one of that kind that goes: what cannot be lost before the rest, and the piece with the most points. */
-  private gun(p: Profile, id: WeaponId): Stored | null { const guns = p.stored.filter((s) => s.weapon === id); return guns.find((s) => s.until > Date.now()) ?? guns.at(-1) ?? null; }
+  private gun(p: Profile, id: WeaponId): Stored | null { const guns = ordinary(p.stored).filter((s) => s.weapon === id); return guns.find((s) => s.until > Date.now()) ?? guns.at(-1) ?? null; }
   private piece(p: Profile, id: ArmorId): StoredArmor | null { return bestPiece(p.storedArmor, (s) => s.armor, id); }
   /** Chooses at home what an outfit has. What is not there stays out. */
   private wear(o: Outfit, keep: Pick<Chosen, 'weapon' | 'armor'> | null) {

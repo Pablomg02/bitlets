@@ -46,7 +46,7 @@ export function fire(sim: Sim, by: Bit | Bug, held: Held, from = MUZZLE) {
   const { id } = held, w = gunStats(held), x = by.x + Math.cos(by.a) * from, y = by.y + Math.sin(by.a) * from;
   for (let i = 0; i < (w.pellets ?? 1); i++) {
     const a = by.a + sim.rng.range(-w.spread!, w.spread!);
-    sim.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, damage: w.damage, by, weapon: id });
+    sim.bullets.push({ x, y, vx: Math.cos(a) * w.speed!, vy: Math.sin(a) * w.speed!, left: w.range / w.speed!, age: 0, damage: w.damage, by, weapon: id });
     sim.emit(by.x, by.y, { k: 'shot', x, y, a, w: id, o: by.id });
   }
 }

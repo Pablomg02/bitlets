@@ -374,8 +374,8 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   let soon = 0.45, way: number | null = null;
   for (const q of sim.bullets) {
     const dx = b.x - q.x, dy = b.y - q.y; if (q.by === b || dx > 400 || dx < -400 || dy > 400 || dy < -400 || (q.by.kind === 'bit' && sim.sameTeam(q.by, b))) continue;
-    const v = Math.hypot(q.vx, q.vy), w: Weapon = WEAPONS[q.weapon], ux = q.vx / v, uy = q.vy / v, along = dx * ux + dy * uy, off = dy * ux - dx * uy;
-    if (along < 0 || Math.abs(off) > b.r + 10 || along / v > soon || w.range / v - q.left < react * 0.6) continue;
+    const v = Math.hypot(q.vx, q.vy), ux = q.vx / v, uy = q.vy / v, along = dx * ux + dy * uy, off = dy * ux - dx * uy;
+    if (along < 0 || Math.abs(off) > b.r + 10 || along / v > soon || q.age < react * 0.6) continue;
     soon = along / v; way = Math.atan2(uy, ux) + (off >= 0 ? Math.PI / 2 : -Math.PI / 2);
   }
   return way;

@@ -1,6 +1,6 @@
 /** The black market: where it opens, for how long and what is left. See MARKET in content.ts. */
 import { ARMOR, MARKET, TRAIT_ODDS, WEAPONS, type AbilityId, type ArmorId, type TraitId, type Ware, type WeaponId } from '../content.ts';
-import { foundOf, supply } from '../gun.ts';
+import { foundOf, supply, type Held } from '../gun.ts';
 import { Rng } from '../math.ts';
 import type { NoticeCode } from '../protocol.ts';
 import { withTrait } from '../traits.ts';
@@ -26,11 +26,13 @@ export function stepMarket(m: Market, dt: number) {
 /** Whether somebody there could buy. */
 export function atMarket(m: Market, b: { x: number; y: number }): boolean { const [x, y] = getWorld().stalls[m.at]!; return m.open && Math.hypot(x - b.x, y + 20 - b.y) < MARKET.reach; }
 const isAbility = (w: Ware): w is Ware & AbilityId => w === 'meteors' || w === 'helper';
+/** With another trait it is another weapon. */
+const isSame = (w: Held | null, ware: Ware, trait: TraitId | null) => w?.id === ware && (w.trait ?? null) === trait;
 /** Why it cannot have it, if there is a reason. */
 function refusal(m: Market, b: Bit, ware: Ware): NoticeCode | null {
   if (!m.stock.includes(ware)) return 'market_sold';
   if (b.tokens < MARKET.price[ware]) return 'not_enough'; if (wonOf(b.life, b.tokens) < MARKET.price[ware]) return 'market_won';
-  return ware in ARMOR ? (outranks(b.armor, ware as ArmorId) ? 'armor_worn' : null) : isAbility(ware) ? (b.abilities.includes(ware) ? 'already_yours' : null) : foundOf(b)?.id === ware ? 'already_yours' : null;
+  return ware in ARMOR ? (outranks(b.armor, ware as ArmorId) ? 'armor_worn' : null) : isAbility(ware) ? (b.abilities.includes(ware) ? 'already_yours' : null) : isSame(foundOf(b), ware, m.trait) ? 'already_yours' : null;
 }
 /** What it would buy there is for whoever asks first. What it pays with was won, so what it brought stays as it is. */
 export function deal(sim: Sim, b: Bit, ware: Ware): boolean {

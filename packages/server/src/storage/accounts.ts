@@ -466,7 +466,7 @@ export class Accounts {
   equip({ session }: Pick<Signed, 'session'>, outfit: unknown, cost: unknown, away: Marks = noMarks): Refusal | null {
     const r = transaction(this.db, (): Refusal | number => {
       if (!this.sessions.isOpen(session)) return 'signed_out'; const id = session.account;
-      const bill = this.armories.bill(id, outfit, cost, { weapons: this.stored(id).map((s) => ({ id: s.weapon, protected: this.isProtected(s) })), armor: this.storedArmor(id).map((s) => ({ id: s.armor, points: s.points })), supplies: this.supplies(id) }, away); if (typeof bill === 'string') return bill;
+      const bill = this.armories.bill(id, outfit, cost, { weapons: this.stored(id).map((s) => ({ id: s.weapon, ...(s.trait ? { trait: s.trait } : {}), protected: this.isProtected(s) })), armor: this.storedArmor(id).map((s) => ({ id: s.armor, points: s.points })), supplies: this.supplies(id) }, away); if (typeof bill === 'string') return bill;
       if (!this.pay(id, bill.cost)) return 'not_enough';
       this.armories.put(id, bill, { weapon: (w) => this.insert(id, 'weapon', w, 'stock'), armor: (a) => this.insert(id, 'armor', a, 'stock', 0, fullArmor(a).points), count: (kind, item, n) => this.count(id, kind, item, n) }); return bill.cost;
     });

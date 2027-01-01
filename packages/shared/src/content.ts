@@ -88,11 +88,11 @@ export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
  */
 export interface Trait { damage?: number; rate?: number; range?: number; magazine?: number; reload?: number; weight?: number; never: readonly WeaponId[] }
 export const TRAITS = {
-  long: { range: 1.18, weight: -0.06, never: ['sniper'] },
+  long: { range: 1.18, weight: -0.04, never: ['sniper'] },
   deep: { magazine: 2, reload: 2, never: ['double'] },
-  swift: { weight: 0.14, damage: 0.9, never: ['raygun'] },
+  swift: { weight: 0.14, damage: 0.9, never: ['raygun', 'freezer'] },
   quick: { rate: 0.85, magazine: 0.75, never: ['double'] },
-  strong: { damage: 1.25, rate: 1.25, never: ['sniper', 'double'] },
+  strong: { damage: 1.25, rate: 1.25, never: ['sniper', 'double', 'freezer'] },
 } as const satisfies Record<string, Trait>;
 export type TraitId = keyof typeof TRAITS;
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];

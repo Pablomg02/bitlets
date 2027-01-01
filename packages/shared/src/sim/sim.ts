@@ -557,7 +557,7 @@ export class Sim {
     if (!this.bullets.length) return;
     const columns = this.inColumns(this.bits, this.bugs);
     this.bullets = this.bullets.filter((q) => {
-      if ((q.left -= dt) <= 0) return false;
+      q.age += dt; if ((q.left -= dt) <= 0) return false;
       // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
       const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5, close: (Bit | Bug)[] = [];
       for (let c = columnOf(q.x - WIDEST - span), end = columnOf(q.x + WIDEST + span); c <= end; c++) for (const o of columns[c]!) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
