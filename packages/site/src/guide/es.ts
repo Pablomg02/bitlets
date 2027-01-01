@@ -78,8 +78,8 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>¿Has jugado de invitado y te ha salido una partida buenísima? Cuando subes a la nube, el juego te ofrece crear una cuenta y quedarte lo que llevabas. Tienes ${p.CLAIM_MINUTES} minutos.</p>
 <h2>Crear una cuenta</h2>
 <p>Solo hacen falta un nombre y una contraseña (${p.t.account.passwordHelp.toLowerCase()}). No te pedimos el correo.</p>
-<p>A cambio, el juego te da un <strong>código de recuperación</strong>. Es la única forma de volver a entrar si olvidas la contraseña y solo se enseña una vez, así que guárdalo.</p>
-<p>En <strong>Cuenta</strong> también puedes activar la verificación en dos pasos, que te recomendamos, y salir de la clasificación.</p>
+<p>A cambio, en <strong>Cuenta</strong> puedes pedir un <strong>código de recuperación</strong>. Es la única forma de volver a entrar si olvidas la contraseña y solo se enseña una vez, así que guárdalo.</p>
+<p>Allí también puedes activar la verificación en dos pasos, que te recomendamos, y salir de la clasificación.</p>
 <h2>Cada servidor es un mundo</h2>
 <p>Tu cuenta y tus tokens son del servidor en el que juegas. Si mañana entras en el de otra persona, allí empiezas de cero.</p>
 <h2>Si se corta la conexión</h2>

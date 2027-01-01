@@ -72,7 +72,7 @@ ${f.suggestions ? '<h2>Sugerencias</h2>\n<p>Si nos mandas una idea, dejas que la
 <h2>Lo que no podemos prometer</h2>
 ${f.alpha ? '<p>Mientras el juego esté en alfa, podemos poner a cero el progreso de todos. Avisaremos antes en el juego.</p>\n' : ''}<p>Este servidor es gratis. Puede fallar, perder datos o cerrar. Si va a cerrar para siempre, intentaremos avisar antes para que descargues tus datos. Nada de esto te quita los derechos que te da la ley.</p>
 <h2>Tu cuenta</h2>
-<p>Puedes borrarla cuando quieras. Guarda bien la contraseña y el código de recuperación: no pedimos correo, así que sin ellos no podemos devolvértela. Si pasas ${f.inactive} sin usarla, se borra.</p>
+<p>Puedes borrarla cuando quieras. Guarda bien la contraseña y pide un código de recuperación por si la olvidas: no pedimos correo, así que sin ninguno de los dos no podemos devolvértela. Si pasas ${f.inactive} sin usarla, se borra.</p>
 <h2>El juego es libre</h2>
 <p>Puedes copiar Bitlets, cambiarlo y abrir tu propio servidor. Lo permiten las licencias de su código (<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a>) y de sus imágenes y sonidos (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>). Estas condiciones son solo para usar este servidor y no te quitan nada de eso. Su código está en ${f.source}.</p>
 <h2>Si cambian</h2>

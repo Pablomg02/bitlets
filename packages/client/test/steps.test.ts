@@ -9,7 +9,7 @@ const { Menu } = await import('../src/ui/menu.ts'), { loadSettings } = await imp
 setLanguage('en');
 
 const INFO = { name: 'Bitlets', signup: true, privateRooms: true, friends: true, suggestions: true, source: '', guide: 'https://example.org', players: 0, operator: '' } as ServerInfo;
-const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0, look: { ...DEFAULT_LOOK }, rank: 3, created: 7, weapons: [], collection: ['pistol:stock', 'knife:stock'], bought: [], totals: {}, challenges: [], stored: [], storedAbilities: [], storedArmor: [], supplies: noStock(), armory: 0, twoFactor: false, backupLeft: 0, twoFactorEnds: null, notice: null, previousRecoveryUntil: null, nameChange: null, nameRemoved: null, progressReset: null, inRanking: true, league: null, ...o });
+const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0, look: { ...DEFAULT_LOOK }, rank: 3, created: 7, weapons: [], collection: ['pistol:stock', 'knife:stock'], bought: [], totals: {}, challenges: [], stored: [], storedAbilities: [], storedArmor: [], supplies: noStock(), armory: 0, twoFactor: false, backupLeft: 0, twoFactorEnds: null, notice: null, recovery: false, previousRecoveryUntil: null, nameChange: null, nameRemoved: null, progressReset: null, inRanking: true, league: null, ...o });
 /** The real menu, with a server that says this. */
 async function open(who: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = []) {
   let profile = who; const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
@@ -49,7 +49,7 @@ test('a guest opens the same with their uploads, and takes it along to an accoun
 
 test('the introductions are for whoever is new, and not for whoever signs in', async () => {
   memory.clear(); const page = await open(null), { forms } = page.menu as unknown as { forms: { entered(e: object, next: string): void } }, enter = (totals: Profile['totals'], next: string) => { page.menu.session.profile = null; forms.entered({ profile: person({ totals }) }, next); return page.settings.met; };
-  assert.deepEqual(enter({ uploads: 3 }, 'home'), ['armory', 'league', 'city'], 'they know them from another browser'); page.settings.uploads = 1; assert.deepEqual(enter({ uploads: 1 }, 'offer'), ['armory'], 'somebody else, who had uploaded once as a guest');
+  assert.deepEqual(enter({ uploads: 3 }, 'home'), ['armory', 'league', 'city'], 'they know them from another browser'); page.settings.uploads = 1; assert.deepEqual(enter({ uploads: 1 }, 'created'), ['armory'], 'somebody else, who had uploaded once as a guest');
 });
 
 test('the demo has everything from the start', async () => { memory.clear(); const page = await open(null, { everything: true, signup: false }); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!)); });
@@ -76,9 +76,14 @@ test('the last step does not bring a long menu, and what one starts with is one 
   memory.clear(); const four = await open(person({ totals: { uploads: 4 }, tokens: 300 })), before = four.count(); const page = await open(person({ totals: { uploads: 5 }, tokens: 300 })); assert.ok(page.count() <= before, `${page.count()}`); assert.ok(!page.left().includes(en.twoAbilities)); page.get('goes')!.press(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.twoAbilities) && page.left().includes(en.baseWeapon) && page.left().includes(en.armory.open)); assert.equal(page.get('goes')!.attributes['aria-expanded'], 'true'); page.get('goes')!.press(); assert.ok(!page.left().includes(en.twoAbilities));
 });
 
-test('two-step verification is offered the first time that they open the account, also after loading the page', async () => {
-  memory.clear(); await open(person()); memory.set('bitlets', JSON.stringify({ ...JSON.parse(memory.get('bitlets')!), offer: 7 })); const other = await open(person({ created: 8 })), sheet = (p: typeof other) => p.all('.sheet')[0]!.text; other.menu.open('account'); assert.ok(!sheet(other).includes(en.account.offerText), 'it is for another account');
-  const page = await open(person()); page.menu.open('account'); assert.ok(sheet(page).includes(en.account.offerText)); page.menu.open(null); page.menu.open('account'); assert.ok(!sheet(page).includes(en.account.offerText)); const again = await open(person()); again.menu.open('account'); assert.ok(!sheet(again).includes(en.account.offerText));
+test('whoever creates an account is told once what can be turned on, and goes back to what they were at', async () => {
+  memory.clear(); const page = await open(null), { forms } = page.menu as unknown as { forms: { entered(e: object, next: string, said?: string): void } }, sheet = () => page.all('.sheet')[0]!, press = (label: string) => sheet().querySelectorAll('button').find((b) => b.text === label)!.press(), x = en.account;
+  page.menu.open('account'); forms.entered({ profile: person() }, 'created'); page.menu.render(); assert.ok(sheet().text.includes(fill(x.createdCode, { account: en.tabAccount })) && sheet().text.includes(x.createdTwo)); press(x.waitDone); assert.equal(page.menu.sheet, null);
+  page.menu.open('account'); assert.ok(!sheet().text.includes(x.createdTwo), 'only once'); assert.ok(sheet().text.includes(x.recoveryNone)); press(x.recoveryGet); assert.ok(sheet().text.includes(x.recoveryFirst) && !sheet().text.includes(x.renewStays), 'there is no other to talk about');
+  // The answer may come when they have closed it: then it waits, with what it had to say.
+  page.menu.open(null); forms.entered({ profile: person() }, 'created', 'too late'); page.menu.render(); page.menu.open('account'); assert.ok(sheet().text.includes(x.createdTwo) && sheet().text.includes('too late')); page.menu.open(null); page.menu.open('account'); assert.ok(!sheet().text.includes(x.createdTwo));
+  const create = () => { forms.entered({ profile: person() }, 'created'); page.menu.render(); press(x.waitDone); }; page.menu.keep(true); create(); assert.deepEqual([page.went, page.menu.sheet], [['plot'], null]); page.menu.open('account'); (page.menu as unknown as { returning: boolean }).returning = true; create(); assert.equal(page.menu.sheet, 'suggest');
+  const old = await open(person({ recovery: true })); old.menu.open('account'); const said = old.all('.sheet')[0]!.text; assert.ok(said.includes(x.recoveryUse) && said.includes(x.renew) && !said.includes(x.recoveryNone));
 });
 
 test('what is not open yet cannot be reached from elsewhere', async () => {
@@ -100,7 +105,7 @@ test('something that was protected when it was chosen does not go by itself when
   const again = await open(guard(Date.now() - 5)); assert.equal(again.menu.stored, null); assert.ok(again.left().includes(en.inventory.ended));
 });
 
-test('a broken memory chooses nothing', () => { for (const going of [1, 'x', {}, { of: 'a' }, { of: 7, weapon: 'x', supplies: 3, safe: 'no' }]) { memory.set('bitlets', JSON.stringify({ going, entry: 500, uploads: 1e9, met: ['x', 'shop'] })); const s = loadSettings(); assert.equal(s.entry, 0); assert.ok(s.uploads <= BEFORE); assert.equal(s.far, 0); assert.equal(s.offer, null); assert.deepEqual(s.met, ['shop']); if (s.going) assert.deepEqual(s.going, { of: 7, weapon: null, ability: null, armor: null, safe: [], supplies: noSupplies(), worth: 0 }); } });
+test('a broken memory chooses nothing', () => { for (const going of [1, 'x', {}, { of: 'a' }, { of: 7, weapon: 'x', supplies: 3, safe: 'no' }]) { memory.set('bitlets', JSON.stringify({ going, entry: 500, uploads: 1e9, met: ['x', 'shop'] })); const s = loadSettings(); assert.equal(s.entry, 0); assert.ok(s.uploads <= BEFORE); assert.equal(s.far, 0); assert.deepEqual(s.met, ['shop']); if (s.going) assert.deepEqual(s.going, { of: 7, weapon: null, ability: null, armor: null, safe: [], supplies: noSupplies(), worth: 0 }); } });
 
 test('the armoury says one limit, marks what does not fit and explains itself where one has pressed', async () => {
   memory.clear(); const page = await open(armed({ stored: [], storedArmor: [], tokens: 2000 })); page.get('armory')!.press(); page.get('sale rifle')!.press(); const bar = () => page.all('.outfit')[0]!.text; assert.ok(bar().includes(fill(en.armory.bought, { n: 180, max: ARMORY.most }))); assert.ok(!bar().includes(String(MAX_ENTRY)));

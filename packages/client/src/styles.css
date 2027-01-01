@@ -107,6 +107,8 @@ button.version { position: relative; isolation: isolate; min-height: 30px; margi
 .zone, .toast { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(76%, 580px); text-align: center; text-wrap: balance; color: #fff; font-family: var(--title); line-height: 1.15; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 .zone { top: 18px; font-size: clamp(22px, 2.6vw, 34px); opacity: 0; transition: opacity 0.6s; } .zone.on { opacity: 1; } .toast { bottom: 106px; font-size: 21px; }
 .bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: end; gap: 7px; width: max-content; max-width: calc(100% - 20px); }
+/* Health, weapons, abilities and what is carried: further from each other than the buttons inside each. */
+.bar > :is(.rounds, .first, .p0) { margin-left: var(--apart, 20px); } @media (max-width: 860px), (min-width: 1241px) and (max-width: 1279px) { .bar { --apart: 10px; } }
 .vitals { min-width: 168px; } .vitals .face { display: grid; gap: 4px; padding: 10px 11px 11px; font-size: 14px; font-weight: 650; line-height: 1.25; white-space: nowrap; } .vitals span:empty { display: none; }
 /* The same bars as over the heads, each with what it measures. */
 .gauge { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 6px; } .gauge .icon { width: 18px; height: 18px; } .gauge .meter { height: 17px; margin: 0; padding: 3px; background: var(--ink); } .gauge.thin .meter { height: 12px; }

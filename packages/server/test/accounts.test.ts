@@ -53,7 +53,9 @@ class Person {
   async me(cookie?: string) { return (await this.call('GET', '/api/me', undefined, cookie)).body; }
   get id() { return server.accounts.session(this.cookie.split('=')[1]!)!.account; }
 
-  async signUp() { const r = await this.call('POST', '/api/signup', { name: this.name, password: this.password }); assert.equal(r.status, 200, JSON.stringify(r.body)); this.recovery = r.body.recovery; return this; }
+  async signUp() { const r = await this.call('POST', '/api/signup', { name: this.name, password: this.password }); assert.equal(r.status, 200, JSON.stringify(r.body)); return this; }
+  /** Nobody has a recovery code until they ask for one. */
+  async writeDown() { const r = await this.call('POST', '/api/me/recovery', { password: this.password }); assert.equal(r.status, 200, JSON.stringify(r.body)); this.recovery = r.body.recovery; return this; }
   /** The same person at another browser. */
   elsewhere() { const p = new Person(this.name); Object.assign(p, { password: this.password, secret: this.secret, backup: this.backup, recovery: this.recovery }); return p; }
   login() { return this.call('POST', '/api/login', { name: this.name, password: this.password }); }
@@ -68,7 +70,8 @@ class Person {
     const on = await this.call('PUT', '/api/me/2fa', { code: this.fresh() }); assert.equal(on.status, 200); this.backup = on.body.backup; if (settled) time += 7 * DAY; return this;
   }
 }
-const someone = () => new Person().signUp();
+/** Somebody with an account and its recovery code written down, as most of these tests need. */
+const someone = async () => (await new Person().signUp()).writeDown();
 /** Makes every password take a while from here to the end of the test. */
 const slowly = () => { passwords.delay = 150; };
 /** Lets a request get ahead of the next one, but not finish if passwords are slow. */
@@ -255,6 +258,16 @@ test('recovering takes the recovery code and also the second step', async () => 
   assert.equal(await again(), 'need_code'); assert.equal(await again(b.wrong()), 'bad_code'); assert.equal(await again(b.recovery), 'bad_code', 'it does not count twice'); assert.equal((await b.me()).name, b.name, 'and nothing has changed');
   assert.equal(await again(b.backup[3]), null); assert.equal((await c.me()).twoFactor, true, 'it stays on'); assert.equal((await c.me()).backupLeft, 9);
   const d = await someone(), both = await Promise.all([d.elsewhere(), d.elsewhere()].map((p) => p.error('POST', '/api/recover', { name: d.name, code: d.recovery, password: 'brand new one' }))); assert.deepEqual(both.sort(), [null, 'wrong'].sort(), 'twice at once');
+});
+
+/* ---------- The recovery code ---------- */
+test('an account has no recovery code until it asks for one, and strangers cannot tell', async () => {
+  const a = new Person(), made = await a.call('POST', '/api/signup', { name: a.name, password: a.password }); assert.equal(made.status, 200); assert.ok(!('recovery' in made.body)); assert.equal(made.body.profile.recovery, false); assert.equal(rows('SELECT recovery FROM accounts WHERE id = ?', a.id)[0]!.recovery, '');
+  // Nothing stands in for the code that is not there, and the answer is the one for a name that nobody has.
+  const b = new Person(); for (const code of ['', '-', 'AAAAA-AAAAA-AAAAA-AAAAA']) for (const name of [a.name, 'nobody_at_all']) { const r = await b.call('POST', '/api/recover', { name, code, password: 'brand new one' }); assert.deepEqual([r.status, r.body], [401, { error: 'wrong' }], `${name} with "${code}"`); }
+  await a.protect(false); assert.equal((await a.me()).previousRecoveryUntil, null, 'there is none to set aside'); for (const code of ['', 'AAAAA-AAAAA-AAAAA-AAAAA']) assert.equal(await a.elsewhere().error('POST', '/api/recover/2fa', { name: a.name, password: a.password, code }), 'wrong');
+  assert.equal(await a.error('POST', '/api/me/recovery', { password: a.password }), 'need_code'); assert.equal(await renew(a, a.fresh()), null); assert.equal((await a.me()).recovery, true); assert.equal((await recover(a.elsewhere(), a.recovery, { second: a.fresh() })).status, 200);
+  const c = await new Person().signUp(); assert.equal(await renew(c), null, 'the first one replaces nothing'); assert.deepEqual(rows('SELECT hash FROM previous_recovery WHERE account = ?', c.id), []); const first = c.recovery; assert.equal(await renew(c), time + WEEK); assert.equal((await recover(c.elsewhere(), first)).status, 200);
 });
 
 /* ---------- Undoing what the password alone changed ---------- */
@@ -513,7 +526,7 @@ const enterWith = async (p: Person, code: string, more: object = {}) => { const 
 
 test('nobody stays signed in after closing the browser without asking for it, whatever the way in', async () => {
   for (const [keep, seconds] of [[true, 60 * 86_400], [false, null], [undefined, null], ['true', null], [1, null], [{}, null], [null, null]] as const) {
-    const a = new Person(), at = (p: Person) => Object.assign(p, { keep }), said = JSON.stringify(keep); at(a); const made = await a.call('POST', '/api/signup', { name: a.name, password: a.password }); assert.equal(lasts(made), seconds, `signing up with ${said}`); a.recovery = made.body.recovery;
+    const a = new Person(), at = (p: Person) => Object.assign(p, { keep }), said = JSON.stringify(keep); at(a); const made = await a.call('POST', '/api/signup', { name: a.name, password: a.password }); assert.equal(lasts(made), seconds, `signing up with ${said}`); await a.writeDown();
     assert.equal(lasts(await at(a.elsewhere()).login()), seconds, `signing in with ${said}`); const back = at(a.elsewhere()), again = await recover(back, a.recovery, { password: PASSWORD }); assert.equal(lasts(again), seconds, `recovering with ${said}`); back.recovery = again.body.recovery;
     await back.protect(); assert.equal(lasts(await enterWith(at(back.elsewhere()), back.fresh())), seconds, `with a second step and ${said}`);
     const lost = () => at(back.elsewhere()).call('POST', '/api/recover/2fa', { name: back.name, password: back.password, code: back.recovery }); assert.equal((await lost()).headers.get('set-cookie'), null); time += WEEK; assert.equal(lasts(await lost()), seconds, `without the phone and with ${said}`);
