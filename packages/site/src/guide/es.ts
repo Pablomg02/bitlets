@@ -242,7 +242,7 @@ ${p.uploads()}
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
 <h2>El extra por quedarte</h2>
-<p>Cuanto más ganas en una misma vida, más añade subirlo. Gastar no te hace bajar de tramo, y repartir con amigos tampoco. Lo que traías no cuenta. La línea debajo de tus tokens dice cuántos te faltan para el siguiente.</p>
+<p>Cuanto más ganas en una misma vida, más añade subirlo. Gastar no te hace bajar de tramo. Lo que traías no cuenta. La línea debajo de tus tokens dice cuántos te faltan para el siguiente.</p>
 ${p.bonus()}
 <p>Solo es tuyo cuando lo has subido: si te borran, lo pierdes con el resto. No cuenta para la liga ni para los desafíos, y en las partidas privadas no lo hay.</p>
 <h2>Que no te pillen</h2>

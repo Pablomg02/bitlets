@@ -105,11 +105,12 @@ Every token is worth the same and being deleted costs them all, so without anyth
 |---|---|---|
 | 200 | 10% | 20 |
 | 400 | 20% | 80 |
-| 600 | 35% | 210 |
-| 800 | 50% | 400 |
+| 600 | 30% | 180 |
+| 800 | 40% | 320 |
 
 - **The step goes by everything won in that life,** also what has been spent, and the part is of what is left. Otherwise buying a Patch at 205 would cost the step, and nobody with a lot would ever spend.
-- **Going with somebody does not take it further away.** What is picked up together counts whole for the step of each one, and each gets the part of what they carry. Three who win 800 between them get as much as one alone.
+- **Going with somebody helps, up to a point.** What is picked up together counts for the step as twice one's own share at most. Two get to it as if each were alone, so it does not pay to walk apart. With the whole haul, three friends
+  would reach the last step with a third of the risk each.
 - **Only for what was won on the island.** Tokens brought from an account are told apart wherever they go, as in [the leagues](#weekly-leagues): they count neither for the step nor for the part. What one spends comes first out of those.
 - **It is never on the island.** Whoever is deleted loses it with the rest, and half of what they carried drops, as always. The final screen does not rub it in.
 - **When a match stops by itself it counts as an upload,** as for everything else, so that nobody loses what they carry. Before an update there is a minute in which it is safe to stay.
@@ -118,26 +119,23 @@ Every token is worth the same and being deleted costs them all, so without anyth
 - **One line under the tokens** says what uploading would add and how much is missing for the next step, from 100 on and never with somebody close in a fight. Until the first upload, that place is for [what to go for next](#the-first-weapon).
 - **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s.
 
-Where it comes from: 24 matches of 20 minutes with 40 bots, half of them with bots that do not upload before about 1,200.
+Where it comes from: 14 matches of 28 minutes with bots, 4,438 lives, each one always uploading at its own fixed amount and 25 s from one life to the next. Tokens saved every 10 minutes, give or take 15 to 50, with a last step of 50%:
 
-| Carrying | Wins per 10 min | Is deleted per 10 min |
-|---|---|---|
-| 0 to 50 | 690 | 1.8 |
-| 200 to 300 | 1,100 | 2.7 |
-| 500 to 800 | 1,430 | 3.0 |
-
-Whoever carries more is also better armed and further in, so not all of the difference comes from the tokens. With these figures, and 25 s from one life to the next, this is what somebody who always uploads with the same amount would save every 10 minutes:
-
-| Uploads with | 100 | 200 | 400 | 600 | 800 |
+| Uploads at | 100 | 200 | 300 | 400 | 800 |
 |---|---|---|---|---|---|
-| Without the bonus | 433 | 487 | 441 | 366 | 298 |
-| With it | 433 | 536 | 529 | 494 | 446 |
-| Without it, deleted half as often | 477 | 579 | 623 | 611 | 582 |
-| With it, deleted half as often | 477 | 636 | 747 | 825 | 873 |
+| Easy, without the bonus | 414 | 319 | 237 | 168 | 88 |
+| Easy, with it | 437 | 368 | 290 | 222 | 132 |
+| Normal, without | 374 | 342 | 296 | 242 | 135 |
+| Normal, with it | 403 | 401 | 373 | 326 | 203 |
+| Hard, without | 327 | 324 | 322 | 273 | 188 |
+| Hard, with it | 371 | 403 | 423 | 371 | 282 |
 
-- **Staying until 400 stops costing anything,** and for whoever is deleted half as often the best moment goes from 400 to 800. It does not pay for everybody, and that is the decision.
-- **More tokens are saved:** about 10% more for whoever plays like a bot, and 40% for whoever is much better. Watch it in the [balance report](telemetry.md), which tells it apart.
-- The last step could be lower: with 40% instead of 50%, whoever is much better would save 30% more. That is the first thing to try if saved tokens pile up.
+- **It makes staying cost less, and it does not make it a sure thing.** The best moment to leave goes from about 100 to 150 for the normal ones and from 150 to 300 for the hard ones. For the easy ones it is still 100. Whoever goes for 800 is betting, and the
+  better they are the better the bet: people who are deleted less than bots gain more by staying.
+- **The last step is 40% and not 50%** because the best moments are the same with both, and it puts fewer tokens into the accounts.
+- **More tokens are saved.** With 50% at the end, and everybody playing as before, it was 36% more: 67 on top of 184 every 10 minutes, and no more for the good ones than for the rest. With 40% it is less. Prices stay as they are for now: watch the
+  [balance report](telemetry.md), which tells it apart. If saved tokens pile up, lower the steps before raising any price.
+- **Those who are learning could be lured.** Only 41% of the lives of the easy bots get to 200 and 6% to 800. That is why the line says nothing until the first upload.
 
 ### Machines and the portable shop
 

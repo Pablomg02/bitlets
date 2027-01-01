@@ -15,7 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
-    '0.5': ['The more you win in one life, the more uploading it adds: up to half as much again.', 'The line under your tokens says how many are missing for the next step.'],
+    '0.5': ['The more you win in one life, the more uploading it adds: up to 40%.', 'The line under your tokens says how many are missing for the next step.'],
     '0.4': ['Press the version in the menu to read what has changed, as you have just done.', 'The button to suggest improvements is now next to the version.'],
     '0.3': ['Without an account you have a trial plot: you build with tokens that we lend you, and nothing is kept.', 'The suggestions for your plot are on the right, and can be folded.', 'With a mouse you can turn the view of your plot: drag with the middle or the right button.', 'With a mouse, the bar of the match sets its groups apart, so that each one is found at a glance.', 'Under Account you can get a recovery code whenever you want, in case you forget your password.'],
     '0.2': ['Before each update you get a minute’s warning, and in public matches you keep everything you carry.', 'When there is a new version, the page loads again by itself.'],
