@@ -716,7 +716,7 @@ In the middle of a match there was little left to spend a lot of tokens on, and 
 
 - **Only tokens won on the island in that life pay,** as in the black market. What was brought stays as it was.
 - **It is for that life.** The weapon goes home as it was found, trait included. An MK5 would be over the 500 tokens that can be brought in, so at home nobody could ever use it, and whoever landed with one would have risked nothing for it.
-- **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved. That is what makes it worth more.
+- **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved, besides the one that was found. That is what makes it worth more. A protected weapon stays in the inventory of its owner, so what falls is a copy on loan, for that match only: a real one would be made out of nothing.
 - **Everybody sees it.** Each one has its step next to its name, and whoever carries an MK5 is on the map of everybody, unless they are hidden.
 - **Any weapon can be improved,** the basic ones and the ones that bugs lend too, so whoever is learning has a first step close by.
 - **The first steps are cheap and the last ones are not,** for about the same. Reaching the end is hard: of the lives of normal bots, 42% would win 400 tokens if they never uploaded, 21% would win 800 and 4% would win 2,200.
@@ -737,6 +737,8 @@ Two normal bots with the same weapon, one of them improved. 800 fights for each 
 - **Stronger than anybody, not than everybody.** That is what was looked for.
 - **The sniper rifle gains the least and the freezer the most.** Watch that one and the machine pistol.
 - **It counts less than the kind of weapon and than armour.** An MK5 rifle still loses most fights against an ordinary raygun, at least between bots.
+
+- **The machine only does the step that was on the screen,** to the weapon that was on it. Two quick clicks are not two steps.
 
 In nine whole matches of 18 minutes, bots buy 37 MK2, five MK3 and hardly any MK4 in each one. They upload less often, because they spend it: 19 times in 20 minutes in five matches, against 27 in the same ones without upgrades. They are deleted as often, 173 times against 179, so nobody has become untouchable. People will save more: watch
 `t_buy` and whether whoever gets to MK5 is ever deleted.
@@ -916,7 +918,7 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 - Only the tokens won in the match count, not the ones that were brought in, nor the ones that somebody else had brought and dropped, and an upload has to take home at least 50 more. Otherwise going in and out would do.
 - Whoever already has the skin gets a shotgun with a skin instead.
 - A match counts for the week and the month in which it ends. Private matches do not count.
-- What is protected does not leave the inventory when it is taken into a match, is never dropped, cannot be sold and takes up no room. If that ends during a match, it has to be chosen again for the next one. When the 7 days end it is
+- What is protected does not leave the inventory when it is taken into a match, is never dropped (once [improved](#upgrades) it leaves a copy on loan), cannot be sold and takes up no room. If that ends during a match, it has to be chosen again for the next one. When the 7 days end it is
   like anything else that is stored. If there is no room left it stays, but nothing else comes in.
 - Its price counts towards the 500 tokens that can be brought in. Nobody can take it away for a week, so without that it would be free power in every match.
 - When there are weapons that are never sold, they can be added to the rewards.

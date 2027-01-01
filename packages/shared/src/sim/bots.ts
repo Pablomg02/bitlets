@@ -285,7 +285,7 @@ const saves = (b: Bit, { skill, temper }: Brain) => { const own = foundOf(b), st
 function improve(sim: Sim, b: Bit, brain: Brain): boolean {
   const own = foundOf(b), step = own && nextFor(own); if (!step || (step.mk > 2 && (brain.skill.judgement < 0.5 || !b.armor)) || wonOf(b.life, b.tokens) < step.price * 1.15) return false;
   let best = step.middle ? 3400 : 2600; sim.world.machines.forEach((m, i) => { const d = gap(b, m); if (d < best && doesUpgrade(i, step)) { best = d; brain.detour = [m.x, m.y + 44]; } });
-  if (!brain.detour) return false; if (best < 95) { if (b.weapon !== own) sim.swap(b); sim.upgrade(b); } return true;
+  if (!brain.detour) return false; if (best < 95) { if (b.weapon !== own) sim.swap(b); if (b.weapon === own) sim.upgrade(b); } return true;
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {
   const rare = b.boss || brain.shy > 0 || b.order ? null : rarity(sim, b, brain);

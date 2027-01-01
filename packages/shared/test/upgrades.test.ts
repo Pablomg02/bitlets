@@ -66,3 +66,16 @@ test('bots fight from the same distance, take a better one, and buy it with what
   assert.equal(bestDistance(rifle(5), 'pistol'), bestDistance('rifle', 'pistol')); const { sim, me } = shop(0); assert.equal(prefers(me, rifle()), false); assert.ok(prefers(me, rifle(2))); me.weapon.mk = 5; assert.equal(prefers(me, { id: 'raygun', skin: 'stock' }), false); assert.ok(prefers(shop(0).me, { id: 'raygun', skin: 'stock' }));
   const s = new Sim({ seed: 8, bugs: false }), m = s.world.machines[0]!, bot = s.spawn({ name: 'bot', bot: 'hard', weapon: { id: 'raygun', skin: 'stock' } }); Object.assign(bot, { x: m.x, y: m.y + 250, tokens: 190 }); bot.life.won = 190; bot.armor = { id: 'medium', points: 50 }; bot.patches = ['patch', 'encrypt', 'smoke']; run(s, 12); assert.equal(bot.weapon.mk ?? bot.found?.mk, 2); assert.ok(WEAPONS.raygun);
 });
+
+test('nobody pays for a step or a weapon that they had not asked for', () => {
+  const { sim, me } = shop(900), ask = { weapon: 'rifle', mk: 2 } as const; assert.ok(sim.upgrade(me, ask)); assert.equal(sim.upgrade(me, ask), false); assert.deepEqual([me.weapon.mk, me.tokens], [2, 800]);
+  sim.swap(me); assert.equal(sim.upgrade(me, { weapon: 'rifle', mk: 3 }), false); assert.deepEqual([me.weapon.id, me.weapon.mk, me.tokens], ['pistol', undefined, 800]);
+});
+
+test('an improved weapon is never lost without anybody getting it', () => {
+  const guns = (sim: Sim) => sim.loot.flatMap((o) => (o.kind === 'weapon' ? [o.weapon] : [])), end = (sim: Sim, b: ReturnType<typeof shop>['me']) => { b.shield = 0; sim.hurt(b, 999, sim.spawn({ name: 'foe' })); return guns(sim); };
+  // Both of them, when the basic one is the good one.
+  const a = shop(900); a.sim.swap(a.me); a.sim.upgrade(a.me); assert.deepEqual(end(a.sim, a.me).map((g) => [g.id, g.mk]), [['rifle', undefined], ['pistol', 2]]);
+  // Of a protected one falls a copy on loan, and only if it has been improved.
+  for (const mk of [undefined, 2] as const) for (const how of ['deleted', 'changed']) { const b = shop(900); b.me.protected = true; if (mk) b.sim.upgrade(b.me); if (how === 'changed') b.sim.hold(b.me, { id: 'smg', skin: 'stock' }); assert.deepEqual((how === 'changed' ? guns(b.sim) : end(b.sim, b.me)).map((g) => [g.id, g.mk, g.given]), mk ? [['rifle', 2, true]] : [], `${how} ${mk}`); }
+});

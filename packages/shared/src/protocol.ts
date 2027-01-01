@@ -63,8 +63,8 @@ export type ClientMessage =
   | { t: 'buy'; item: ItemId }
   /** From the black market. */
   | { t: 'deal'; ware: Ware }
-  /** The next step for the weapon in the hands, next to a machine. */
-  | { t: 'upgrade' }
+  /** The next step for the weapon in the hands, next to a machine. It says which weapon and which step, so that nothing else is paid for by mistake. */
+  | { t: 'upgrade'; weapon: WeaponId; mk: Mk }
   /** From anywhere: it takes a while to arrive, and it is paid then. */
   | { t: 'order'; item: ItemId }
   /** `x` and `y` are where it points, for what is thrown. */

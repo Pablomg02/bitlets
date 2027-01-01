@@ -57,8 +57,8 @@ export class Hud {
   private status = h('span', null); private health = h('b', { style: `background:${HEALTH.ours}` }); private plates = h('b', { style: `background:${ARMOR_BLUE}` }); private armour = h('div', { class: 'meter' }, this.plates); private charge = h('b', { style: 'background:var(--gold)' });
   private wearing = h('div', { class: 'gauge thin', hidden: true }, armorIcon('medium'), this.armour); private ride = h('span', null); private battery = h('div', { class: 'gauge thin', hidden: true }, bolt(), h('div', { class: 'meter' }, this.charge));
   private abilities = [0, 1].map((i) => { const shade = h('u', null), text = h('span', null); return { shade, text, button: h('button', { class: `slot ${i ? 'second' : 'first'}`, type: 'button', onclick: () => this.act.ability(i as 0 | 1) }, shade, text) }; });
-  private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null);
-  private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.held);
+  private loading = h('u', null); private rounds = h('strong', null); private spare = h('span', null); private held = h('span', null); /** How far it has been improved. */ private made = h('i', { class: 'made' });
+  private gun = h('button', { class: 'slot rounds', type: 'button', onclick: () => this.act.reload() }, this.loading, h('b', null, 'R'), h('span', null, this.rounds, this.spare), this.made, this.held);
   private other = h('button', { class: 'slot back', type: 'button', onclick: () => this.act.swap() });
   /** Like the map, they do not take the keyboard: the space bar would use the next one. */
   private slots = Array.from({ length: MAX_PATCHES }, (_, i) => h('button', { class: `slot small p${i}`, type: 'button', onmousedown: (e) => e.preventDefault(), onclick: () => this.act.patch(i) }));
@@ -248,10 +248,10 @@ export class Hud {
     this.wearing.hidden = !me.armor; if (me.armor) { this.wearing.title = fill(x.wearing, { points: me.armor.points }); const { points } = ARMOR[me.armor.id]; this.armour.style.width = `${points}%`; this.plates.style.width = `${(me.armor.points / points) * 100}%`; }
     this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
     if (match.prediction) {
-      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = weaponName(id, twins ? skin : 'stock'), { trait, mk } = gun.weapon, whole = weaponName(id, twins ? skin : 'stock', trait, mk), mine = [mk ? `MK${mk}` : '', trait ? x.trait[trait] : ''].filter(Boolean).join(', '), other = !back ? '' : weaponName(back.id, twins ? back.skin : 'stock');
+      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = weaponName(id, twins ? skin : 'stock'), { trait, mk } = gun.weapon, whole = weaponName(id, twins ? skin : 'stock', trait, mk), mine = trait ? x.trait[trait] : '', other = !back ? '' : weaponName(back.id, twins ? back.skin : 'stock');
       this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / gunStats(gun.weapon).reload!) * 100}%` : '0';
       if (kind) this.when(this.gun, [whole, loaded, spareOf(gun, id), gun.reload > 0, x.play].join(), () => {
-        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.replaceChildren(gun.reload > 0 ? x.reloading : name, ...(mine && gun.reload <= 0 ? [h('small', null, mine)] : [])); this.gun.classList.toggle('special', !!mine); this.gun.title = trait ? traitDoes(trait) : '';
+        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.replaceChildren(gun.reload > 0 ? x.reloading : name, ...(mine && gun.reload <= 0 ? [h('small', null, mine)] : [])); this.gun.classList.toggle('special', !!mine); this.made.textContent = mk ? `MK${mk}` : ''; this.gun.title = trait ? traitDoes(trait) : '';
         this.gun.classList.toggle('low', loaded <= magazineOf(gun.weapon) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${whole}, ${loaded} / ${spareOf(gun, id)}`);
       });
       this.other.hidden = !back;

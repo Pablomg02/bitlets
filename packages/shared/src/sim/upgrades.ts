@@ -1,5 +1,5 @@
 /** What the machines do to the weapon in the hands. It is for that life: the weapon goes home as it was found, and whoever deletes its owner gets it as it is. See UPGRADES in content.ts. */
-import { UPGRADES, type Upgrade } from '../content.ts';
+import { UPGRADES, type Mk, type Upgrade, type WeaponId } from '../content.ts';
 import type { Held } from '../gun.ts';
 import type { NoticeCode } from '../protocol.ts';
 import { getWorld, ringAt } from '../world.ts';
@@ -13,9 +13,12 @@ export const nextFor = ({ mk }: Pick<Held, 'mk'>): Upgrade | null => UPGRADES[mk
 /** Whether the machine with that place in the list of the island can do it. */
 export function doesUpgrade(machine: number, step: Upgrade): boolean { const m = getWorld().machines[machine]; return !!m && (!step.middle || ringAt(m.x, m.y) === 'middle'); }
 
-/** What it pays with was won in this life, so what it brought stays as it is. */
-export function upgrade(sim: Sim, b: Bit): boolean {
-  const machine = b.gone ? null : machineBeside(b); if (machine === null) return false; const step = nextFor(b.weapon);
+/** The weapon and the step that somebody had in front of them when they asked. */
+export interface Asked { weapon: WeaponId; mk: Mk }
+
+/** What it pays with was won in this life, so what it brought stays as it is. With `asked`, nothing else is done: two quick clicks are not two steps, nor does it go to the other weapon if it has just changed. */
+export function upgrade(sim: Sim, b: Bit, asked?: Asked): boolean {
+  const machine = b.gone ? null : machineBeside(b); if (machine === null) return false; const step = nextFor(b.weapon); if (asked && (asked.weapon !== b.weapon.id || (step && asked.mk !== step.mk))) return false;
   const no: NoticeCode | null = !step ? 'upgrade_most' : !doesUpgrade(machine, step) ? 'upgrade_middle' : b.tokens < step.price ? 'not_enough' : wonOf(b.life, b.tokens) < step.price ? 'market_won' : null;
   if (!step || no) { sim.events.notice(b, no!); return false; }
   b.weapon.mk = step.mk; b.tokens -= step.price;
