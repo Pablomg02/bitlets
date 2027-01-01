@@ -20,6 +20,8 @@ export interface Life {
   packed: number;
   /** Tokens that others had brought from their account and it has now, less the ones of its own that were taken from it. See brought.ts. */
   handed?: number;
+  /** Tokens won on the island, also those that it has spent and the part of its team when they are picked up together. They say the step of the bonus. */
+  won?: number;
   /** How many of those it brought it has spent. */
   paid?: number;
   bugs: Partial<Record<BugId, number>>;

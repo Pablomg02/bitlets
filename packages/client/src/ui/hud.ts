@@ -204,12 +204,12 @@ export class Hud {
     const text = !this.act.newcomer() || this.done || this.busy || me.upload || this.lesson > 0 || (this.fighting && this.company) ? ''
       : !armed ? (me.tokens < FIRST_GUN ? fill(x.nextWeapon, { n: me.hunted, total: FIRST_WEAPON.bugs }) : x.buyWeapon) : !me.armor ? (me.tokens < FIRST_ARMOR ? fill(x.nextArmor, { n: number(me.tokens), total: number(FIRST_ARMOR) }) : x.buyArmor) : me.tokens >= WORTH_KEEPING && !this.act.untaught() ? x.nextUpload : '';
     // What staying is worth takes the same place, once there is nothing to learn first.
-    const won = me.tokens - me.brought, step = this.done ? -1 : bonusStep(won), line = text || this.bonus(won, step); if (step > this.step && line !== text) this.goalFor = 2; this.step = step;
+    const step = this.done ? -1 : bonusStep(me.won), line = text || this.bonus(me.won, step); if (step > this.step && line !== text) this.goalFor = 2; this.step = step;
     if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.toggle('reached', this.goalFor > 0);
   }
   /** What uploading now would add, and how much is missing for more. A private match saves nothing. */
   private bonus(won: number, step: number): string {
-    if (this.done || this.busy || !this.act.counts() || won < BONUS[0].from / 2) return ''; const x = t(), now = BONUS[step], next = BONUS[step + 1], p = (b: { part: number }) => Math.round(b.part * 100);
+    if (this.done || this.busy || (this.fighting && this.company) || !this.act.counts() || won < BONUS[0].from / 2) return ''; const x = t(), now = BONUS[step], next = BONUS[step + 1], p = (b: { part: number }) => Math.round(b.part * 100);
     return !now ? fill(x.bonusFirst, { n: number(next!.from - won), p: p(next!) }) : next ? fill(x.bonusNext, { p: p(now), n: number(next.from - won), q: p(next) }) : fill(x.bonusTop, { p: p(now) });
   }
 

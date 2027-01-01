@@ -101,17 +101,20 @@ You also take the victim's consumables and half of their bullets, and choose **o
 
 Every token is worth the same and being deleted costs them all, so without anything else the best thing to do is to leave with a little and come back. Uploading adds something to what was won in that life. The steps are in `BONUS`, in `economy.ts`:
 
-| Won in that life | Adds | At that moment |
+| Won in that life | Adds | With all of it still there |
 |---|---|---|
 | 200 | 10% | 20 |
-| 400 | 25% | 100 |
+| 400 | 20% | 80 |
+| 600 | 35% | 210 |
 | 800 | 50% | 400 |
 
-- **It is always in sight.** The line under the tokens says what uploading would add and how much is missing for the next step, from half of the first one on. Until the first upload, that place is for [what to go for next](#the-first-weapon).
-- **Only for what was won on the island.** Tokens brought from an account are told apart wherever they go, as in [the leagues](#weekly-leagues), so handing them to a friend adds nothing. What one spends comes first out of those.
-- **It is never on the island.** Whoever is deleted loses it with the rest, and half of what they had won drops, as always. Nobody gets it for picking that up until they upload it.
+- **The step goes by everything won in that life,** also what has been spent, and the part is of what is left. Otherwise buying a Patch at 205 would cost the step, and nobody with a lot would ever spend.
+- **Going with somebody does not take it further away.** What is picked up together counts whole for the step of each one, and each gets the part of what they carry. Three who win 800 between them get as much as one alone.
+- **Only for what was won on the island.** Tokens brought from an account are told apart wherever they go, as in [the leagues](#weekly-leagues): they count neither for the step nor for the part. What one spends comes first out of those.
+- **It is never on the island.** Whoever is deleted loses it with the rest, and half of what they carried drops, as always. The final screen does not rub it in.
 - **It only goes to the saved tokens.** Leagues, challenges, errands and records count what was won. Private matches save nothing, so they give none.
-- **When a match stops by itself it counts as an upload,** also for this.
+- **One line under the tokens** says what uploading would add and how much is missing for the next step, from 100 on and never with somebody close in a fight. Until the first upload, that place is for [what to go for next](#the-first-weapon).
+- **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s.
 
 Where it comes from: 24 matches of 20 minutes with 40 bots, half of them with bots that do not upload before about 1,200.
 
@@ -123,15 +126,16 @@ Where it comes from: 24 matches of 20 minutes with 40 bots, half of them with bo
 
 Whoever carries more is also better armed and further in, so not all of the difference comes from the tokens. With these figures, and 25 s from one life to the next, this is what somebody who always uploads with the same amount would save every 10 minutes:
 
-| Uploads with | 100 | 200 | 400 | 800 |
-|---|---|---|---|---|
-| Without the bonus | 433 | 487 | 441 | 298 |
-| With it | 433 | 536 | 551 | 446 |
-| Without it, deleted half as often | 477 | 579 | 623 | 582 |
-| With it, deleted half as often | 477 | 636 | 778 | 873 |
+| Uploads with | 100 | 200 | 400 | 600 | 800 |
+|---|---|---|---|---|---|
+| Without the bonus | 433 | 487 | 441 | 366 | 298 |
+| With it | 433 | 536 | 529 | 494 | 446 |
+| Without it, deleted half as often | 477 | 579 | 623 | 611 | 582 |
+| With it, deleted half as often | 477 | 636 | 747 | 825 | 873 |
 
-- **The best moment to leave goes from 200 to 400,** and for whoever is deleted half as often from 400 to 800. A bit more does not pay for everybody, and that is the decision.
-- **More tokens are saved:** about 13% more for whoever plays like a bot, and 40% for whoever is much better. Watch it in the [balance report](telemetry.md), which tells it apart.
+- **Staying until 400 stops costing anything,** and for whoever is deleted half as often the best moment goes from 400 to 800. It does not pay for everybody, and that is the decision.
+- **More tokens are saved:** about 10% more for whoever plays like a bot, and 40% for whoever is much better. Watch it in the [balance report](telemetry.md), which tells it apart.
+- The last step could be lower: with 40% instead of 50%, whoever is much better would save 30% more. That is the first thing to try if saved tokens pile up.
 
 ### Machines and the portable shop
 

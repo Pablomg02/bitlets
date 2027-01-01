@@ -335,7 +335,7 @@ export class Sim {
   /** Whoever picks up tokens shares them with the team members close by. */
   private earn(b: Bit, tokens: number, brought = 0) {
     const team = this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
-    for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); }
+    for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); o.life.won = (o.life.won ?? 0) + tokens - brought; }
   }
 
   /* ---------- What the `use` key does ---------- */

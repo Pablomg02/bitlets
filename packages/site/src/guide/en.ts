@@ -242,9 +242,9 @@ ${p.uploads()}
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
 <h2>The bonus for staying</h2>
-<p>The more you win in one life, the more uploading adds. It is for the tokens that you have won on the island, not for the ones you brought, and the line under your tokens says how many are missing for the next step.</p>
+<p>The more you win in one life, the more uploading adds. Spending does not take you back a step, and neither does sharing with friends. What you brought does not count. The line under your tokens says how many are missing for the next step.</p>
 ${p.bonus()}
-<p>It is only yours once you have uploaded: if you get deleted you lose it all, and the bonus does not even drop. It does not count for the league nor for challenges, and there is none in private matches.</p>
+<p>It is only yours once you have uploaded: if you get deleted, you lose it with the rest. It does not count for the league nor for challenges, and there is none in private matches.</p>
 <h2>Not getting caught</h2>
 <ul class="plain">
 <li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>

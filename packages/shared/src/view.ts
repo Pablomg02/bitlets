@@ -4,7 +4,6 @@ import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
 import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MegaRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
-import { broughtIn } from './sim/brought.ts';
 import { hunted } from './sim/given.ts';
 import { fullHp } from './sim/kinds.ts';
 import { sharesOf } from './sim/mega.ts';
@@ -56,7 +55,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
-    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), brought: Math.max(0, Math.ceil(broughtIn(b) - 0.001)), back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
+    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };
 }
 

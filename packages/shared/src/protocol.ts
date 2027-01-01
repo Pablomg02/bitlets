@@ -154,8 +154,8 @@ export interface Self {
   opening: number;
   /** Bugs deleted towards the weapon that they lend: see FIRST_WEAPON. */
   hunted: number;
-  /** How many of its tokens somebody had brought from an account: the bonus of uploading is only for the rest. */
-  brought: number;
+  /** Tokens won in this life, also the ones that it has spent or shared. They say the bonus for uploading. */
+  won: number;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }

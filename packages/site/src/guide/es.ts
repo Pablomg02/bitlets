@@ -242,9 +242,9 @@ ${p.uploads()}
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
 <h2>El extra por quedarte</h2>
-<p>Cuanto más ganas en una misma vida, más añade subirlo. Cuentan los tokens que has ganado en la isla, no los que traías, y la línea debajo de tus tokens dice cuántos te faltan para el siguiente tramo.</p>
+<p>Cuanto más ganas en una misma vida, más añade subirlo. Gastar no te hace bajar de tramo, y repartir con amigos tampoco. Lo que traías no cuenta. La línea debajo de tus tokens dice cuántos te faltan para el siguiente.</p>
 ${p.bonus()}
-<p>Solo es tuyo cuando lo has subido: si te borran lo pierdes todo, y el extra ni siquiera se cae al suelo. No cuenta para la liga ni para los desafíos, y en las partidas privadas no lo hay.</p>
+<p>Solo es tuyo cuando lo has subido: si te borran, lo pierdes con el resto. No cuenta para la liga ni para los desafíos, y en las partidas privadas no lo hay.</p>
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>

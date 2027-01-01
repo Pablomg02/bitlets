@@ -92,8 +92,8 @@ test('a new account gets everything that was uploaded in several matches, each t
 });
 
 test('a guest who uploads a lot at once is told the bonus, and the account gets it', async () => {
-  const p = rich(await play(), 430); await upload(p); const end = await p.wait('end'); assert.deepEqual([end.summary.tokens, end.bonus], [430, 107]);
-  const { body } = await signUp(end.claim); assert.deepEqual([body.profile.tokens, body.profile.totals.best_upload, body.profile.totals.tokens_uploaded], [537, 430, 430], 'what was won is what counts');
+  const p = rich(await play(), 430); p.bit!.life.won = 640; await upload(p); const end = await p.wait('end'); assert.deepEqual([end.summary.tokens, end.bonus], [430, 150]);
+  const { body } = await signUp(end.claim); assert.deepEqual([body.profile.tokens, body.profile.totals.best_upload, body.profile.totals.tokens_uploaded], [580, 430, 430], 'what was won is what counts');
 });
 
 test('what has expired is said even if the rest is still there', async () => {

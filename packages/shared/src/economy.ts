@@ -25,10 +25,11 @@ export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = n
 export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
 export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
 /** What uploading adds to the tokens won in that life, from so many on: a reason to stay on the island with a good haul. See "The bonus for staying" in docs/design.md. */
-export const BONUS = [{ from: 200, part: 0.1 }, { from: 400, part: 0.25 }, { from: 800, part: 0.5 }] as const;
-/** The step that so many tokens reach, or -1, and what it adds to them. */
-export const bonusStep = (won: number) => BONUS.findLastIndex((s) => won >= s.from);
-export const bonusFor = (won: number) => Math.floor(won * (BONUS[bonusStep(won)]?.part ?? 0));
+export const BONUS = [{ from: 200, part: 0.1 }, { from: 400, part: 0.2 }, { from: 600, part: 0.35 }, { from: 800, part: 0.5 }] as const;
+/** The step that winning so many tokens in a life reaches, or -1. */
+export const bonusStep = (reached: number) => BONUS.findLastIndex((s) => reached >= s.from);
+/** What it adds to `won`, the ones that are left to upload. */
+export const bonusFor = (reached: number, won: number) => Math.floor(won * (BONUS[bonusStep(reached)]?.part ?? 0));
 /** Seconds standing still to upload. */
 export const uploadSeconds = (tokens: number) => 8 + Math.floor(Math.max(0, tokens) / 100);
 /** Each bomb vest costs twice the previous one. `held` counts allies plus unused vests. */

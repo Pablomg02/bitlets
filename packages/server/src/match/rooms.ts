@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
   ABILITIES, AMMO_IDS, CLAIM_MINUTES, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice, UPDATE_SECONDS,
-  type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn, bonusFor, wonOf,
+  type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn, bonusOf,
 } from '@bitlets/shared';
 import { Limiter, Places, shares } from '../api/limiter.ts';
 import { networksOf } from '../api/request.ts';
@@ -46,7 +46,7 @@ type Join = Extract<ClientMessage, { t: 'join' }>;
 /** What each life says that it brings. A browser wrote it, so it can be anything. */
 type Wanted = { entry: unknown; supplies?: unknown; stored?: unknown; storedAbility?: unknown; storedArmor?: unknown };
 /** What an account would get for uploading so much at once. */
-const extra = (life: Life, tokens: number) => { const bonus = bonusFor(wonOf(life, tokens)); return bonus ? { bonus } : {}; };
+const extra = (life: Life, tokens: number) => { const bonus = bonusOf(life, tokens); return bonus ? { bonus } : {}; };
 /** The part of the final screen about armour and supplies. `asked` is what was uploaded, and `kept` what fitted. */
 const report = (armor: Worn | null, sold: number, asked: Supplies, kept = asked) => { const many = ({ patches, ammo }: Supplies) => patches.length + AMMO_IDS.reduce((n, id) => n + ammo[id], 0), full = many(kept) < many(asked); return { ...(armor ? { armor: { ...armor, sold } } : {}), ...(full || hasSupplies(kept) ? { supplies: { ...kept, ...(full ? { full: 1 as const } : {}) } } : {}) }; };
 
