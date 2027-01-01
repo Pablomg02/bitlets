@@ -531,7 +531,7 @@ ${p.figure('city-es', 'Una ladera junto al mar con tres calles de casas, desde p
 </ul>
 <h2>Ligas semanales</h2>
 <p>Cada lunes empiezas de cero en un grupo de ${p.league.size}, entre personas y bots. Cada hora, tus servidores te dan tantos puntos como capacidad tengan encendida, también mientras no estás. Cada token que ganes en una partida pública y subas te da más: 1 punto en la primera liga y ${p.league.most} en la última.</p>
-<p>Hay ${p.league.count} ligas, de ${p.t.league.names.abacus} a ${p.t.league.names.singularity}. Al acabar la semana, los ${p.league.up} primeros suben y los ${p.league.down} últimos bajan. Si esa semana no has jugado, nunca bajas. Lo que ganas es la insignia, que los demás ven junto a tu nombre en las partidas.</p>
+<p>Hay ${p.league.count} ligas, de ${p.t.league.names.abacus} a ${p.t.league.names.singularity}. Al acabar la semana, los ${p.league.up} primeros suben y los ${p.league.down} últimos bajan. Si esa semana no has terminado ninguna partida pública, te quedas donde estás. Lo que ganas es la insignia, que los demás ven junto a tu nombre en las partidas.</p>
 <p>Todo está en <strong>${p.t.tabRanking}</strong>. Los demás de tu grupo ven tu nombre, tu bit, tus puntos y tu puesto, y lo que ganas en la isla no les aparece hasta el día siguiente. Si sales de la clasificación en <strong>${p.t.tabAccount}</strong>, ven un bot en tu lugar.</p>
 <h2>Sin cuenta</h2>
 <p>Puedes probar la parcela con ${p.plot.trial} de mentira, y verla en una ciudad donde todos los vecinos son bots. No se guarda nada.</p>`,

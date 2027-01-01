@@ -131,7 +131,7 @@ const MIGRATIONS = [
   // points up to the moment `at`, and what the others see of them, which is from the last midnight.
   `CREATE TABLE leagues (
      account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, league INTEGER NOT NULL DEFAULT 0, week INTEGER, grp INTEGER, seat INTEGER, since INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0,
-     computed REAL NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen REAL NOT NULL DEFAULT 0, pace REAL NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0, last TEXT, UNIQUE (week, league, grp, seat)
+     computed REAL NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen REAL NOT NULL DEFAULT 0, pace REAL NOT NULL DEFAULT 0, held REAL NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0, last TEXT, UNIQUE (week, league, grp, seat)
    ) STRICT;`,
 ];
 export const VERSION = MIGRATIONS.length;

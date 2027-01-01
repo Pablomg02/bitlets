@@ -295,13 +295,13 @@ The ranking of all time is one list where nobody new will ever reach the first o
 - **Capacity is counted for as long as it is there, and not how much it grows:** selling on Sunday and buying again on Monday would make it grow for half its price, and whoever has a full plot would grow nothing.
 - **A token is worth more in each league,** from 1 point to 12. Everybody in a group gets the same for it, so it only says how much the island weighs there. Without that it would decide everything at first and nothing later on.
 - **Six leagues:** Abacus, Gear, Tube, Transistor, Supercomputer and Singularity. Everybody starts in the first one. When the week ends the first 4 of each group go up and the last 3 go down, one league at most.
-- **Being away never costs anything.** Only whoever has finished a public match that week can go down. Whoever does not come at all stays in their league, and the next time they have the points of their servers since that Monday.
+- **Being away never costs anything.** Only whoever has finished a public match that week goes up or down. The rest stay in their league, however many points their servers make, and the next time they have the points of their servers since that Monday.
 - **A bot has every place without a person,** always marked as one, so that it is good for a single player. What it does in a week comes from the league, the week, the group and the seat, and never from how anybody is doing. There is one for each step between
   the least and the most of its league, so somebody is always close. It builds and plays on some days, and its points never go down.
-- **What others win on the island today shows up tomorrow,** and the same with bots, so that points do not say when somebody is playing. One's own are always up to date.
+- **What others win on the island today shows up tomorrow,** and the same with bots, so that points do not say when somebody is playing. One's own are always up to date. Those of somebody who has sold servers stand still for the others until the real ones get there, so nobody's ever go down. The week is decided with the real ones.
 - **The prize is the badge of the league,** next to the name in a match from the second league on. Never tokens, and never an advantage.
 - **What does not count:** private matches, tokens that one brought, and tokens that somebody else had brought from their account and dropped. So handing saved tokens to a friend gives no points. Two friends can still let one of them pick up what both win in a
-  match, or get deleted and lose half of it on the way.
+  match, or get deleted and lose half of it on the way. Brought tokens are told apart wherever they go, also through The Ransomware, and what one spends comes first out of those that others had brought.
 - **Whoever leaves the ranking leaves this one too:** they still see their place, and the others see a bot there.
 
 ### How it was weighed

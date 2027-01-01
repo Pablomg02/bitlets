@@ -15,6 +15,7 @@ import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './arm
 import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts';
 import { rests, updateBug } from './bugs.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
+import { broughtPart, hand } from './brought.ts';
 import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
 import { landing, placeBugs } from './places.ts';
@@ -247,7 +248,7 @@ export class Sim {
     if (split(this, bug, by)) return;
     const before = this.loot.length, bot = by?.bot ?? true, taken = bug.type === 'ransomware' ? bug.pile : 0, tokens = tokensOf(bug) - taken, last = isLast(bug), whose = last ? by : null; this.events.flow('bug', tokens, bot); this.spill(bug.x, bug.y, tokens, bot);
     // What it had taken was already on the island.
-    if (taken) this.spill(bug.x, bug.y, taken, bug.robbed);
+    if (taken) this.spill(bug.x, bug.y, taken, bug.robbed, Math.min(1, bug.brought / taken));
     if (this.rng.chance(oddsFor(bug, spec.abilityDrop))) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(isUnique(bug.type) ? LEGENDS : big ? GOOD_BAG : ABILITY_BAG) });
     if (this.rng.chance(oddsFor(bug, spec.bullets))) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
     // Half a worm is not a bug yet: only with the other half does somebody get, and spend, the Patch of the first one.
@@ -270,7 +271,7 @@ export class Sim {
     // In a team tokens are shared in fractions, which nobody can drop or take home: they vanish too.
     this.events.flow('vanished', b.tokens - dropped, b.bot);
     const before = this.loot.length; if (!blast) {
-      this.spill(b.x, b.y, dropped, b.bot, lost ? Math.min(1, (b.life.brought + (b.life.handed ?? 0)) / lost) : 0);
+      this.spill(b.x, b.y, dropped, b.bot, broughtPart(b));
       const gun = leaves(b); if (gun) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: gun }, group);
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch, given: patch === 'patch' && b.given.patches-- > 0 }));
@@ -327,7 +328,7 @@ export class Sim {
   /** Whoever picks up tokens shares them with the team members close by. */
   private earn(b: Bit, tokens: number, brought = 0) {
     const team = this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
-    for (const o of team) { o.tokens += tokens / team.length; if (brought) o.life.handed = (o.life.handed ?? 0) + brought / team.length; }
+    for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); }
   }
 
   /* ---------- What the `use` key does ---------- */

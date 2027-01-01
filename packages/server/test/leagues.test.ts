@@ -58,7 +58,7 @@ test('only what is won in public matches and uploaded counts, and never what som
 
 test('when the week turns everybody starts again, and each one is told once how it ended', () => {
   time = MONDAY + DAY; const w = world(), a = w.someone(), b = w.someone(); a.win(5000); b.win(1); time = weekStart(WEEK + 1) - 1; const before = a.state(); assert.equal(before.week, WEEK); assert.equal(before.last, null); assert.equal(ownPlace(before), 1);
-  time++; const s = a.state(), told = s.last!; assert.deepEqual([s.week, s.league, s.won, s.played], [WEEK + 1, 1, 0, false]); near(s.computed, 0); assert.deepEqual(told, { week: WEEK, league: 0, place: 1, points: 5000 + 6 * 24 * 2, moved: 1 });
+  time++; const s = a.state(), told = s.last!; assert.deepEqual([s.week, s.league, s.won, s.played], [WEEK + 1, 1, 0, false]); near(s.computed, 0); assert.deepEqual(told, { week: WEEK, league: 0, place: 1, points: 5000 + 6 * 24 * 2, played: true, moved: 1 });
   assert.deepEqual(a.state().last, told, 'until it has been told'); assert.deepEqual(a.brief(), { league: 1, last: told }); assert.deepEqual(a.state(WEEK - 1).last, told, 'that one'); assert.equal(a.state(WEEK).last, null); assert.equal(a.brief()!.last, null);
   // The first to come back closes it for everybody, and nobody is put in the next one.
   const other = w.rows().find((r) => r.account === b.id)!; assert.equal(other.week, null); time += 20 * DAY; const late = b.brief()!; assert.equal(late.last!.week, WEEK); assert.equal(late.last!.points, 1 + 6 * 24 * 2); assert.equal(w.rows().find((r) => r.account === b.id)!.week, null);
@@ -71,9 +71,27 @@ test('several weeks away, with the server stopped, give the same as if somebody 
   assert.deepEqual({ ...again.profile(b.id)!.league!.last!, place: 0 }, { ...last!, place: 0 });
 });
 
-test('whoever has not played does not go down, and whoever has goes down one at most', () => {
+test('whoever has not played stays, in the last place or in the first, and whoever has goes down one at most', () => {
   time = MONDAY + HOUR; const w = world(), [idle, busy, low] = [w.someone(), w.someone(), w.someone()]; w.put(idle.id, 4); w.put(busy.id, 4); idle.state(); busy.win(1); low.win(0, {}, 'deleted'); time = weekStart(WEEK + 1);
   assert.deepEqual([idle, busy].map((p) => [p.brief()!.league, p.brief()!.last!.moved]), [[4, 0], [3, -1]]); assert.ok(idle.brief()!.last!.place > LEAGUE.size - LEAGUE.down); assert.equal(low.brief()!.league, 0);
+  // Fourteen who only look, week after week, get nowhere.
+  const group = Array.from({ length: LEAGUE.size }, () => w.someone()); for (let i = 1; i <= 4; i++) { time = weekStart(WEEK + i) + HOUR; group.forEach((a) => a.state()); } time = weekStart(WEEK + 5); const ends = group.map((a) => a.brief()!); assert.ok(ends.every((e) => e.league === 0 && !e.last!.played && e.last!.moved === 0)); assert.ok(ends.some((e) => e.last!.place === 1));
+});
+
+test('what others see never goes down, also when somebody sells their servers', () => {
+  time = MONDAY - DAY; const w = world(), a = w.someone(), b = w.someone(); a.build(RACK(), THINGS.rack.price); time = MONDAY + HOUR; a.state(); b.state(); let before = -1, still = 0;
+  for (time = MONDAY + DAY; time < weekStart(WEEK + 1); time += HOUR) { if (time === MONDAY + 2 * DAY + HOUR) a.build({ a: 'sell', id: newPlot().next }, -THINGS.rack.price / 2); const sees = b.state().people.find((p) => p.name === a.name)!.points; assert.ok(sees >= before, `${sees} after ${before}`); if (sees === before) still++; before = sees; if (time === MONDAY + 3 * DAY - HOUR) assert.equal(sees, 71 * 8, 'nothing tells on that day'); }
+  assert.ok(still > 24); time = weekStart(WEEK + 1) - 1; assert.ok(before <= 72 * 8 || before <= points(a.state()));
+  // The same when nobody looks for days: what was never shown does not count.
+  const c = w.someone(), d = w.someone(); time = weekStart(WEEK + 1) - DAY; c.build(RACK(), THINGS.rack.price); time = weekStart(WEEK + 1) + HOUR; c.state(); d.state(); time += DAY; c.build({ a: 'sell', id: newPlot().next }, -THINGS.rack.price / 2); time = weekStart(WEEK + 1) + 6 * DAY + HOUR; const seen = d.state().people.find((p) => p.name === c.name)!.points; assert.equal(seen, Math.max(48 * 8, Math.floor(points(c.state()))));
+});
+
+test('nothing that a page only reads puts anybody in a group', () => {
+  time = MONDAY + 2 * DAY; const w = world(), a = w.someone(), b = w.someone(); b.state(); w.db.prepare('UPDATE plots SET at = ?, since = ?, things = ? WHERE account = ?').run(MONDAY, MONDAY, JSON.stringify([...newPlot().things, { id: 90, kind: 'not a thing any more', floor: null, x: 1, y: 2, turn: 0, paid: 100 }]), a.id);
+  const got = w.accounts.plot({ session: a.session }); assert.ok(typeof got === 'object' && !got.plot.things.some((t) => t.id === 90)); assert.equal(a.brief(), null); assert.deepEqual(w.rows().find((r) => r.account === a.id), { account: a.id, league: 0, week: WEEK, grp: null, seat: null }); time += DAY; assert.deepEqual(b.state().people, []);
+  const mine = a.state(); near(mine.computed, 72 * 2, 'and no point is lost'); assert.equal(mine.group, b.state().group); time += DAY; assert.deepEqual(b.state().people.map((p) => p.name), [a.name]);
+  // One that never gets into a group leaves nothing behind.
+  const c = w.someone(); w.db.prepare("UPDATE plots SET things = json_insert(things, '$[#]', json('{\"id\":90,\"kind\":\"gone\",\"paid\":5}')) WHERE account = ?").run(c.id); w.accounts.plot({ session: c.session }); assert.equal(w.rows().some((r) => r.account === c.id), true); time = weekStart(WEEK + 1); assert.equal(c.brief(), null); assert.equal(w.rows().some((r) => r.account === c.id), false);
 });
 
 test('a clock that is put right', () => {

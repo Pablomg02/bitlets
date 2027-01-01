@@ -65,11 +65,11 @@ export function standings({ week, league, group }: { week: number; league: numbe
 }
 /** The last place that goes up and the first one that goes down, or null when there is nowhere to go. */
 export const linesOf = (league: number) => ({ up: league < LEAGUES.length - 1 ? LEAGUE.up : null, down: league > 0 ? LEAGUE.size - LEAGUE.down + 1 : null });
-/** Where a place leads when the week ends. Whoever has not played stays at least where they were. */
-export function moveOf(league: number, place: number, played: boolean): -1 | 0 | 1 { const { up, down } = linesOf(league); return up !== null && place <= up ? 1 : down !== null && place >= down && played ? -1 : 0; }
+/** Where a place leads when the week ends. Whoever has not finished a public match in it stays where they were. */
+export function moveOf(league: number, place: number, played: boolean): -1 | 0 | 1 { const { up, down } = linesOf(league); return !played ? 0 : up !== null && place <= up ? 1 : down !== null && place >= down ? -1 : 0; }
 
 /** How a week ended for somebody, in the league where they were. */
-export interface LeagueResult { week: number; league: number; place: number; points: number; moved: -1 | 0 | 1 }
+export interface LeagueResult { week: number; league: number; place: number; points: number; /** Whether they finished a public match in it. */ played: boolean; moved: -1 | 0 | 1 }
 /** What the server says of the group of whoever asks: only the people. Whoever draws it puts a bot in every other seat, with `standings`. */
 export interface LeagueState {
   week: number; league: number; group: number; seat: number;

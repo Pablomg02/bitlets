@@ -8,6 +8,7 @@ import { foundOf, supply, type Held } from '../gun.ts';
 import type { NoticeCode } from '../protocol.ts';
 import { getWorld } from '../world.ts';
 import { fullArmor, outranks } from './armor.ts';
+import { spend } from './brought.ts';
 import type { Sim } from './sim.ts';
 import type { Bit } from './types.ts';
 import { classFor, hasRoom, sellBullets } from './weapons.ts';
@@ -43,7 +44,7 @@ function purchase(sim: Sim, b: Bit, item: ItemId, cost: number | null, bullets: 
   else if (item === 'bomb') b.bombs++;
   else if (item === 'ammo') sellBullets(b, bullets!);
   else { sim.hold(b, { id: item as Held['id'], skin: b.brain ? sim.botSkin() : 'stock' }); supply(b, b.weapon.id); }
-  b.tokens -= cost;
+  spend(b, cost); b.tokens -= cost;
   sim.events.flow('machine', cost, b.bot); sim.events.bought(b, item, cost);
   sim.events.notice(b, item === 'bomb' ? 'pact_ready' : 'bought', { item });
   sim.halo(b, 50, '#ffcf5a');

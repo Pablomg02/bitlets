@@ -14,9 +14,9 @@ export interface LeagueActions { profile(): Profile | null; /** Whether an accou
 const AGAIN_MS = 60_000;
 export const leagueName = (league: number) => t().league.names[leagueOf(league).id], leagueTitle = (league: number) => fill(t().league.name, { name: leagueName(league) });
 /** How a week ended, in two sentences. */
-export function resultText({ week, league, place, points, moved }: LeagueResult, now = Date.now()): string {
+export function resultText({ week, league, place, points, played, moved }: LeagueResult, now = Date.now()): string {
   const x = t().league, when = week === weekOf(now) - 1 ? x.lastWeek : fill(x.weekOf, { date: new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(weekStart(week)) });
-  return `${fill(x.result, { when, n: place, league: leagueTitle(league), points: number(points) })} ${fill(moved > 0 ? x.wentUp : moved < 0 ? x.wentDown : x.stayed, { league: leagueTitle(league + moved) })}`;
+  return `${fill(x.result, { when, n: place, league: leagueTitle(league), points: number(points) })} ${fill(moved > 0 ? x.wentUp : moved < 0 ? x.wentDown : played ? x.stayed : x.unplayed, { league: leagueTitle(league + moved) })}`;
 }
 
 export class LeagueSheet {
@@ -28,12 +28,14 @@ export class LeagueSheet {
   constructor(studio: Studio, act: LeagueActions) { this.studio = studio; this.act = act; }
 
   /** The sheet has been closed, or is about to be opened. */
-  reset() { clearInterval(this.timer); this.timer = undefined; this.told = null; this.tab = 'week'; this.error = null; }
+  reset() { this.stop(); this.told = null; this.tab = 'week'; this.error = null; }
+
+  private stop() { clearInterval(this.timer); this.timer = undefined; }
 
   render(): HTMLElement[] {
     const x = t(), { tab } = this, name = this.act.profile()?.name; if (this.known && this.known.name !== name) { this.known = null; this.told = null; }
     if (tab === 'all') return [h('h2', null, x.tabRanking), this.periods(), ...this.all()];
-    if (!this.timer) { this.timer = setInterval(() => { if (!this.body.isConnected) this.reset(); else if (!document.hidden) { void this.ask(); this.draw(); } }, AGAIN_MS); void this.ask(); }
+    if (!this.timer) { this.timer = setInterval(() => { if (!this.body.isConnected) this.stop(); else if (!document.hidden) { void this.ask(); this.draw(); } }, AGAIN_MS); void this.ask(); }
     this.draw(); return [h('h2', null, x.tabRanking), this.periods(), this.body];
   }
   private periods() { const x = t().league; return tabs(t().tabRanking, [{ value: 'week' as const, label: x.week }, { value: 'all' as const, label: x.all }], this.tab, (v) => { this.tab = v; this.act.redraw(); }); }
@@ -57,6 +59,7 @@ export class LeagueSheet {
       this.told ? h('p', { class: 'told-week', role: 'status' }, leagueBadge(this.told.league + this.told.moved, false), h('span', null, resultText(this.told, now))) : null,
       this.head(state.league, now, h('p', { class: 'standing' }, h('b', null, fill(y.place, { n: own.place, total: LEAGUE.size })), h('span', null, own.place === 1 ? fill(y.first, { n: number(own.points - rival.points), name: rival.name }) : fill(y.ahead, { n: number(rival.points - own.points + 1), name: rival.name })))),
       h('p', null, fill(y.how, { compute: number(state.compute), worth }), ' ', h('b', null, fill(y.split, { servers: number(servers), island: number(state.won * worth) }))),
+      state.played ? null : h('p', null, y.unplayedYet),
       this.table(list, state.league, state.seat), this.small([y.rules, y.later, x.roomBots, state.shown ? y.seen : y.hidden]), error ? h('p', { class: 'error' }, x.error[error]) : null,
     ].filter((e) => e !== null));
   }

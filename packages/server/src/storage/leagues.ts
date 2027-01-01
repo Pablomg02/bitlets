@@ -4,11 +4,14 @@ import { FIRST_PAINT, HOUSES, LEAGUE, PLOT, earning, isFresh, isThing, midnight,
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 /** `week` and the rest are of the week that they are in. All of them are null or 0 when it has ended and they have not come back to another. */
-interface Row { account: number; league: number; week: number | null; grp: number | null; seat: number | null; since: number; at: number; computed: number; won: number; seen: number; pace: number; played: number; last: string | null }
-type In = Row & { week: number; grp: number; seat: number };
+/** Without a group only their points are kept: nobody sees them until they do something themselves. */
+interface Row { account: number; league: number; week: number | null; grp: number | null; seat: number | null; since: number; at: number; computed: number; won: number; seen: number; pace: number; held: number; played: number; last: string | null }
+type Counted = Row & { week: number }; type In = Counted & { grp: number; seat: number };
 interface Seen { name: string; look: string; shown: number }
-const isIn = (r: Row | undefined): r is In => !!r && r.week !== null;
+const isCounted = (r: Row | undefined): r is Counted => !!r && r.week !== null, isIn = (r: Row | undefined): r is In => isCounted(r) && r.grp !== null;
 const scoreOf = (r: Row) => pointsOf(r.league, r.computed, r.won);
+/** What the others see of somebody, so long after the midnight of `seen`. Whoever has sold servers stays where they were until their real points get there: what has been shown never goes down. */
+const shownAfter = (r: Row, ms: number) => Math.max(r.held, r.seen + (r.pace * ms) / HOUR);
 
 /** What the servers of a plot compute, while nobody changes it. What is so new that all of it comes back counts from the minute after that ends. */
 class Works {
@@ -38,53 +41,59 @@ export class Leagues {
   }
 
   /** Brings the points up to a moment, with what there was at the last midnight on the way: that is what the others see. */
-  private advance<T extends In>(r: T, to: number): T {
+  private advance<T extends Counted>(r: T, to: number): T {
     if (to <= r.at) return r; const p = this.plot(r.account), night = midnight(to), until = (t: number) => { if (p) r.computed += p.works.between(Math.max(r.at, Math.min(t, p.since)), t); r.at = t; };
-    if (night > r.at) { until(night); r.seen = scoreOf(r); r.pace = p && p.since <= night ? p.works.rate(night) : 0; } if (to > r.at) until(to);
-    this.db.prepare('UPDATE leagues SET at = ?, computed = ?, seen = ?, pace = ? WHERE account = ?').run(r.at, r.computed, r.seen, r.pace, r.account); return r;
+    // The day after the last one that was written down is the only one that could show more than there is.
+    if (night > r.at) { r.held = shownAfter(r, DAY); until(night); r.seen = scoreOf(r); r.pace = p && p.since <= night ? p.works.rate(night) : 0; } if (to > r.at) until(to);
+    this.db.prepare('UPDATE leagues SET at = ?, computed = ?, seen = ?, pace = ?, held = ? WHERE account = ?').run(r.at, r.computed, r.seen, r.pace, r.held, r.account); return r;
   }
 
   /** What is known of an account once the weeks that have ended are closed. */
   private turn(account: number): Row | undefined {
-    const r = this.row(account); if (!isIn(r)) return r; const now = this.clock();
-    if (now >= weekStart(r.week + 1)) this.close(r);
+    const r = this.row(account); if (!isCounted(r)) return r; const now = this.clock();
+    if (now >= weekStart(r.week + 1)) { if (isIn(r)) this.close(r); else if (r.league || r.last) this.leave(account, r.league, r.last); else this.db.prepare('DELETE FROM leagues WHERE account = ?').run(account); }
     // The clock was ahead and somebody has put it right. That week has not come, so nothing of it counts.
     else if (now < weekStart(r.week) - DAY) this.leave(account, r.league, r.last); else return r;
     return this.row(account);
   }
-  private leave(account: number, league: number, last: string | null) { this.db.prepare('UPDATE leagues SET league = ?, last = ?, week = NULL, grp = NULL, seat = NULL, since = 0, at = 0, computed = 0, won = 0, seen = 0, pace = 0, played = 0 WHERE account = ?').run(league, last, account); }
+  private leave(account: number, league: number, last: string | null) { this.db.prepare('UPDATE leagues SET league = ?, last = ?, week = NULL, grp = NULL, seat = NULL, since = 0, at = 0, computed = 0, won = 0, seen = 0, pace = 0, held = 0, played = 0 WHERE account = ?').run(league, last, account); }
   /** Each one gets the place that they have in the table that they see: whoever hides is a bot for the rest. */
   private close(of: In) {
     const { week, league } = of, end = weekStart(week + 1), all = this.group(of).map((r) => this.advance(r, end));
     const racers = all.map((r) => ({ seat: r.seat, name: r.name, look: JSON.parse(r.look) as Look, points: Math.floor(scoreOf(r)) }));
-    const results = all.map((me, i): LeagueResult => { const { place, points } = standings({ week, league, group: me.grp }, racers.filter((_, j) => j === i || all[j]!.shown), end).find((s) => s.seat === me.seat)!; return { week, league, place, points, moved: moveOf(league, place, !!me.played) }; });
+    const results = all.map((me, i): LeagueResult => { const { place, points } = standings({ week, league, group: me.grp }, racers.filter((_, j) => j === i || all[j]!.shown), end).find((s) => s.seat === me.seat)!; return { week, league, place, points, played: !!me.played, moved: moveOf(league, place, !!me.played) }; });
     all.forEach((r, i) => this.leave(r.account, league + results[i]!.moved, JSON.stringify(results[i])));
   }
 
-  /** The row of an account in this week, with a place in a group: the last one of its league, or a new one if it is full. The database makes sure that nobody else has the same. */
-  private enter(account: number): In {
-    const r = this.turn(account); if (isIn(r)) return r;
-    const now = this.clock(), week = weekOf(now), league = r?.league ?? 0, last = (this.db.prepare('SELECT max(grp) AS n FROM leagues WHERE week = ? AND league = ?').get(week, league) as { n: number | null }).n ?? 1;
-    const taken = new Set((this.db.prepare('SELECT seat FROM leagues WHERE week = ? AND league = ? AND grp = ?').all(week, league, last) as { seat: number }[]).map((s) => s.seat)), full = taken.size >= LEAGUE.size, free = Array.from({ length: LEAGUE.size }, (_, i) => i).filter((s) => full || !taken.has(s));
+  /** The row of an account in this week, with or without a group. */
+  private count(account: number): Counted {
+    const r = this.turn(account); if (isCounted(r)) return r; const now = this.clock(), week = weekOf(now);
     // What the plot was like before its last change is not known.
     const at = Math.min(now, Math.max(weekStart(week), this.plot(account)?.at ?? 0));
-    this.db.prepare('INSERT INTO leagues (account, league, week, grp, seat, since, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET week = excluded.week, grp = excluded.grp, seat = excluded.seat, since = excluded.since, at = excluded.at').run(account, league, week, full ? last + 1 : last, free[randomInt(free.length)]!, now, at);
+    this.db.prepare('INSERT INTO leagues (account, week, at) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET week = excluded.week, at = excluded.at').run(account, week, at); return this.row(account) as Counted;
+  }
+  /** The same with a place in a group: the last one of its league, or a new one if it is full. The database makes sure that nobody else has the same. */
+  private enter(account: number): In {
+    const r = this.count(account); if (isIn(r)) return r;
+    const { week, league } = r, last = (this.db.prepare('SELECT max(grp) AS n FROM leagues WHERE week = ? AND league = ?').get(week, league) as { n: number | null }).n ?? 1;
+    const taken = new Set((this.db.prepare('SELECT seat FROM leagues WHERE week = ? AND league = ? AND grp = ?').all(week, league, last) as { seat: number }[]).map((s) => s.seat)), full = taken.size >= LEAGUE.size, free = Array.from({ length: LEAGUE.size }, (_, i) => i).filter((s) => full || !taken.has(s));
+    this.db.prepare('UPDATE leagues SET grp = ?, seat = ?, since = ? WHERE account = ?').run(full ? last + 1 : last, free[randomInt(free.length)]!, Math.max(this.clock(), weekStart(week)), account);
     return this.row(account) as In;
   }
 
-  /** Call it before a plot changes: what its servers have computed so far is counted as they were. */
-  settle(account: number) { const r = this.enter(account); this.advance(r, this.timeIn(r.week)); }
+  /** Call it before a plot changes: what its servers have computed so far is counted as they were. Without `join`, for when it is not its owner who changes it, nobody gets into a group. */
+  settle(account: number, join = true) { const r = join ? this.enter(account) : this.count(account); this.advance(r, this.timeIn(r.week)); }
   /** A public match has ended with so many tokens won. */
   add(account: number, won: number) { this.settle(account); this.db.prepare('UPDATE leagues SET won = won + ?, played = 1 WHERE account = ?').run(won, account); }
 
   /** The group of an account. Whoever has come today is a bot for the others until midnight, and so is whoever hides, always. */
   state(account: number, lookOf: (account: number, look: string) => Look): LeagueState {
     const r = this.enter(account), now = this.timeIn(r.week), night = midnight(now), all = this.group(r), me = this.advance(all.find((o) => o.account === account)!, now), p = this.plot(account);
-    const people = all.filter((o) => o !== me && o.shown && o.since < night).map((o) => { this.advance(o, Math.max(night, o.at)); return { seat: o.seat, name: o.name, look: lookOf(o.account, o.look), points: Math.floor(o.seen + (o.pace * (now - night)) / HOUR) }; });
+    const people = all.filter((o) => o !== me && o.shown && o.since < night).map((o) => { this.advance(o, Math.max(night, o.at)); return { seat: o.seat, name: o.name, look: lookOf(o.account, o.look), points: Math.floor(shownAfter(o, now - night)) }; });
     return { week: me.week, league: me.league, group: me.grp, seat: me.seat, computed: me.computed, won: me.won, compute: p ? p.works.rate(now) : 0, played: !!me.played, shown: !!me.shown, people, last: me.last ? JSON.parse(me.last) as LeagueResult : null, now };
   }
   /** The league of an account, and how the last week ended if it has not been told. */
-  brief(account: number): { league: number; last: LeagueResult | null } | null { const r = this.turn(account); return r ? { league: r.league, last: r.last ? JSON.parse(r.last) as LeagueResult : null } : null; }
+  brief(account: number): { league: number; last: LeagueResult | null } | null { const r = this.turn(account); return r && (isIn(r) || r.league || r.last || r.week === null) ? { league: r.league, last: r.last ? JSON.parse(r.last) as LeagueResult : null } : null; }
   /** They know how that week ended. */
   told(account: number, week: unknown) { const r = this.row(account); if (r?.last && (JSON.parse(r.last) as LeagueResult).week === week) this.db.prepare('UPDATE leagues SET last = NULL WHERE account = ?').run(account); }
   /** What others see next to the name of an account, or null if it hides or has not gone up yet. */

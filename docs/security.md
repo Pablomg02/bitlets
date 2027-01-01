@@ -76,8 +76,9 @@ A [league](design.md#weekly-leagues) shows a name, a look, points and a place to
 
 - **Not when somebody plays.** What is won on the island, what is built and the first time in a week only show up at midnight (UTC).
 - **On which days they played can be worked out.** Points go up evenly with the servers, and jump at midnight after a day with uploads. Somebody who looks every hour can also tell the two apart, and so about how big the plot is.
-- **Hiding works at once,** and the answers do not say it: the seat has the same bot that would be there anyway. Somebody who sees a name turn into a bot knows that they have hidden or deleted the account. A new person never gets that seat, so whoever fills the group with new
-  accounts learns that it is taken, as in a city.
+- **Hiding works at once,** and the answers do not say it: the seat has the same bot that would be there anyway. Somebody who sees a name turn into a bot knows that they have hidden or deleted the account. A new person never gets that seat.
+- **That somebody hides in a full group can be found out.** New people go to the last group until it is full. So whoever has a second account in a later group of the same league knows that theirs was full, and that each bot left in it is somebody who hides, who came today or who has
+  deleted the account. The answers do not say which of the three, nor who, but on the next day only the first and the last are left. With one account alone it cannot be known.
 
 ## Against the OWASP standard
 
