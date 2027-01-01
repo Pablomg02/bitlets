@@ -92,7 +92,7 @@ function start() {
   /** To the plot or to the city. */
   async function away(go: () => ReturnType<Door['enter']>): Promise<void> {
     // Somebody who has already said that they are going to the island, or to another place, is not to be in two.
-    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } dialog.close(); menu.working(true); if (!view) { waiting = () => void away(go); if (lost) location.reload(); return; }
+    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } dialog.close(); menu.working(true); if (!view) { waiting = () => { menu.working(false); void away(go); }; if (lost) location.reload(); return; }
     const error = await go(); menu.working(false); if (error) menu.say(t().error[error]); else if (door!.inside) menu.hide();
   }
   /** The house behind the menu is a way in too. */

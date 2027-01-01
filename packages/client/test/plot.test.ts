@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOUSES, PLOT, Rng, THINGS, THING_IDS, act, areaOf, balanceOf, fits, houseArea, isLand, newPlot, overlap, saleOf, thingOf, type Plot, type PlotAction, type PlotState, type ThingId } from '@bitlets/shared';
 import type { ApiError, Result } from '../src/net/api.ts';
-import { HIGH, LOW, PITCH, TURN, arrival, everything, facing, fit, groundAt, kept, panned, pivot, project, turned, zoomed, type Frame } from '../src/plot/camera.ts';
+import { HIGH, LOW, PITCH, TURN, arrival, everything, facing, fit, groundAt, kept, panned, pivot, project, standing, turned, zoomed, type Frame } from '../src/plot/camera.ts';
 import { goalOf, isPlan, stationFor } from '../src/plot/goals.ts';
 import { HALF, floorAt, into, rooms, slotAt } from '../src/plot/layout.ts';
 import { LIGHT, MOMENTS, lightAt, momentOf, onwards } from '../src/plot/clock.ts';
@@ -94,6 +94,7 @@ test('the view turns around what is in the middle, up to where the front of the 
     assert.ok(q.yaw > 0 && turned(e, p, 50, 0).yaw < 0, 'the picture goes the way that one drags'); assert.ok(turned(e, p, 0, 50).pitch > e.pitch, 'down is to look from above');
     const most = turned(q, p, -9999, 9999), least = turned(q, p, 9999, -9999); assert.deepEqual([most.yaw, most.pitch, least.yaw, least.pitch], [TURN, HIGH, -TURN, LOW]);
     for (const t of [most, least]) { const k = kept(t, 0, f), at = project([-200, 0, 150], k, f), g = groundAt(at[0], at[1], k, f)!; assert.ok(Math.hypot(g.x + 200, g.z - 150) < 0.01, 'a dot and its place are still the same thing'); }
+    for (const yaw of [-TURN, -0.3, 0, 0.3, TURN]) for (const pitch of [LOW, PITCH.home, 0.5, HIGH]) for (const far of [0, 900, 9999]) for (const level of [0, HOUSES.length - 1]) assert.ok(standing(kept({ u: 0, v: -9999, far, pitch, yaw }, level, f))[1] > 20, 'never under the ground');
     const all = everything(0, PITCH.ground, f, TURN); for (const c of [[-HALF, 0, -HALF], [HALF, 0, -HALF], [-HALF, 0, HALF], [HALF, 0, HALF]] as const) { const [u, v] = project(c, all, f); assert.ok(u >= f.x && u <= f.x + f.w && v >= f.y && v <= f.y + f.h, 'all of it fits also when it has turned'); }
   }
 });

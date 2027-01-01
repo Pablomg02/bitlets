@@ -14,7 +14,7 @@ export interface Frame { width: number; height: number; x: number; y: number; w:
 export type Point = readonly [number, number, number];
 /** Looking at the house, building on the ground and building inside. */
 export const PITCH = { home: 0.27, ground: 0.86, inside: 0.2 } as const;
-const NEAREST = 420;
+const NEAREST = 420, /** The least that it is over the ground. */ OVER = 24;
 /** How far it turns to each side: the open front of the house is still in sight. And how little and how much it can look down. */
 export const TURN = 0.8, LOW = 0.14, HIGH = 1.3;
 /** Radians for each dot that the mouse is dragged. */
@@ -54,7 +54,7 @@ const mixed = (a: Eye, b: Eye, k: number): Eye => ({ u: lerp(a.u, b.u, k), v: le
 export const toward = (a: Eye, b: Eye, dt: number, pace = 7): Eye => mixed(a, b, 1 - Math.exp(-dt * pace));
 
 export function kept(e: Eye, level: number, f: Frame): Eye {
-  const s = Math.sin(e.pitch), c = Math.cos(e.pitch), most = everything(level, e.pitch, f, e.yaw).far * 1.08, half = HALF * (Math.cos(e.yaw) + Math.abs(Math.sin(e.yaw))); return { ...e, u: clamp(e.u, -half, half), v: clamp(e.v, -half * s, Math.max((topOf(level) + 10) * c + (HALF - 160) * s, half * s)), far: clamp(e.far, Math.min(NEAREST, most), most) };
+  const s = Math.sin(e.pitch), c = Math.cos(e.pitch), most = everything(level, e.pitch, f, e.yaw).far * 1.08, half = HALF * (Math.cos(e.yaw) + Math.abs(Math.sin(e.yaw))), far = clamp(e.far, Math.min(NEAREST, most), most); return { ...e, u: clamp(e.u, -half, half), v: clamp(e.v, Math.max(-half * s, (OVER - far * s) / c), Math.max((topOf(level) + 10) * c + (HALF - 160) * s, half * s)), far };
 }
 /** Drags the picture so many dots. */
 export const panned = (e: Eye, dx: number, dy: number, f: Frame): Eye => { const k = e.far / focal(f); return { ...e, u: e.u - dx * k, v: e.v + dy * k }; };
