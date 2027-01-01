@@ -218,7 +218,7 @@ function start() {
         if (out) connection?.send(out);
       }
       match.update(performance.now() / 1000, dt, debt / step);
-    } else attract?.update(performance.now() / 1000, dt);
+    } else attract?.update(dt);
     const star = m.scene.bits.find((b) => b.id === m.id);
     if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0, ...(match ? { far: !!star.line, show: match.threat, huge: match.nearMega } : {}) };
     const wide = stage.clientWidth > 860;
