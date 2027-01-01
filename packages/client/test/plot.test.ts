@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOUSES, PLOT, Rng, THINGS, THING_IDS, act, areaOf, balanceOf, fits, houseArea, isLand, newPlot, overlap, saleOf, thingOf, type Plot, type PlotAction, type PlotState, type ThingId } from '@bitlets/shared';
 import type { ApiError, Result } from '../src/net/api.ts';
-import { PITCH, arrival, everything, facing, fit, groundAt, kept, panned, project, zoomed, type Frame } from '../src/plot/camera.ts';
+import { HIGH, LOW, PITCH, TURN, arrival, everything, facing, fit, groundAt, kept, panned, pivot, project, standing, turned, zoomed, type Frame } from '../src/plot/camera.ts';
 import { goalOf, isPlan, stationFor } from '../src/plot/goals.ts';
 import { HALF, floorAt, into, rooms, slotAt } from '../src/plot/layout.ts';
 import { LIGHT, MOMENTS, lightAt, momentOf, onwards } from '../src/plot/clock.ts';
@@ -87,6 +87,16 @@ test('what is under the fingers stays there while the picture gets closer, and n
   const f = FRAMES[1]!, e = facing([0, 0, 0], PITCH.ground, 1100), g = groundAt(120, 400, e, f)!, near = zoomed(e, 0.8, 120, 400, 0, f), [x, y] = project([g.x, 0, g.z], near, f); assert.ok(Math.hypot(x - 120, y - 400) < 12, `${x}, ${y}`);
   let q = e; for (let i = 0; i < 60; i++) q = kept(panned(q, 400, -300, f), 0, f); const [cx] = project([-HALF, 0, 0], q, f); assert.ok(cx > 0 && cx < f.width, 'the edge of the plot is still in sight'); for (let i = 0; i < 60; i++) q = zoomed(q, 1.5, 10, 10, 0, f); assert.ok(q.far <= everything(0, q.pitch, f).far * 1.09); for (let i = 0; i < 60; i++) q = zoomed(q, 0.5, 10, 10, 0, f); assert.ok(q.far > 300);
   assert.ok(fit([[0, 0, 0], [10, 0, 0]], 0.3, f).far > 0);
+});
+test('the view turns around what is in the middle, up to where the front of the house is still in sight', () => {
+  for (const f of FRAMES) for (const e of [arrival(0, f), facing([60, 0, 80], PITCH.ground, 1100)]) {
+    const p = pivot(e, f), [x, y, d] = project(p, e, f); let q = e; for (const [dx, dy] of [[40, 0], [30, 25], [-120, 10], [15, -40]] as const) { q = turned(q, p, dx, dy); const [u, v, w] = project(p, q, f); assert.ok(Math.hypot(u - x, v - y) < 0.01 && Math.abs(w - d) < 0.01, `${u}, ${v}, ${w}`); }
+    assert.ok(q.yaw > 0 && turned(e, p, 50, 0).yaw < 0, 'the picture goes the way that one drags'); assert.ok(turned(e, p, 0, 50).pitch > e.pitch, 'down is to look from above');
+    const most = turned(q, p, -9999, 9999), least = turned(q, p, 9999, -9999); assert.deepEqual([most.yaw, most.pitch, least.yaw, least.pitch], [TURN, HIGH, -TURN, LOW]);
+    for (const t of [most, least]) { const k = kept(t, 0, f), at = project([-200, 0, 150], k, f), g = groundAt(at[0], at[1], k, f)!; assert.ok(Math.hypot(g.x + 200, g.z - 150) < 0.01, 'a dot and its place are still the same thing'); }
+    for (const yaw of [-TURN, -0.3, 0, 0.3, TURN]) for (const pitch of [LOW, PITCH.home, 0.5, HIGH]) for (const far of [0, 900, 9999]) for (const level of [0, HOUSES.length - 1]) assert.ok(standing(kept({ u: 0, v: -9999, far, pitch, yaw }, level, f))[1] > 20, 'never under the ground');
+    const all = everything(0, PITCH.ground, f, TURN); for (const c of [[-HALF, 0, -HALF], [HALF, 0, -HALF], [-HALF, 0, HALF], [HALF, 0, HALF]] as const) { const [u, v] = project(c, all, f); assert.ok(u >= f.x && u <= f.x + f.w && v >= f.y && v <= f.y + f.h, 'all of it fits also when it has turned'); }
+  }
 });
 test('one points at what one sees', () => { const box = { x: 0, y: 0, z: 0, w: 40, h: 60, d: 40 }; assert.equal(into({ from: [0, 30, 100], to: [0, 0, -1] }, box), 80); assert.equal(into({ from: [0, 90, 100], to: [0, 0, -1] }, box), null); });
 test('every server is inside of the house, without touching the next one', () => {
