@@ -1,6 +1,6 @@
 /** The first day of the menu: what is open, what comes next and the one that has to be introduced. What opens when is in `steps.ts` of the shared package. */
-import { BEFORE, GOODS, GOOD_IDS, OPENS, STEPS, hasOpened, nextStep, opening, reached, type Step } from '@bitlets/shared';
-import { fill, number, t } from '../i18n/index.ts';
+import { BEFORE, GOODS, GOOD_IDS, OPENS, STEPS, hasOpened, nextSteps, opening, reached, type Step } from '@bitlets/shared';
+import { fill, list, number, t } from '../i18n/index.ts';
 import type { Profile, ServerInfo } from '../net/api.ts';
 import { saveSettings, type Settings } from '../settings.ts';
 import { h } from './dom.ts';
@@ -17,16 +17,16 @@ export class FirstDay {
   /** Whoever played before there were steps, and the demo, have the menu as it was. */
   get before() { return this.reached >= BEFORE; }
   /** What opens with the next upload. */
-  private get ahead(): Step | null { const s = nextStep(this.reached); return s && !this.has(s) ? s : null; }
+  private get ahead(): Step[] { return nextSteps(this.reached).filter((s) => !this.has(s)); }
   /** The same in words, or nothing. */
-  get next(): string { const x = t().steps, s = this.ahead; return s ? fill(this.reached ? x.next : x.first, { what: x.names[s] }) : ''; }
+  get next(): string { const x = t().steps, { ahead } = this; return ahead.length ? fill(this.reached ? x.next : x.first, { what: list(ahead.map((s) => x.names[s])) }) : ''; }
 
   /** Writes down how far the account has got, for when its session ends. What was uploaded as a guest belongs to it by now. */
   keep() { const { profile: p } = this.whose; if (!p) return; const far = opening(this.reached); if (far === this.settings.far && !this.settings.uploads) return; this.settings.far = far; this.settings.uploads = 0; saveSettings(this.settings); }
-  /** What an upload has opened, in words. */
-  says(step: Step | null | undefined) { const x = t().steps; return step ? fill(x.opened, { what: x.names[step] }) : ''; }
-  /** A guest has uploaded. Returns what it has opened. */
-  upload(): Step | null { const s = this.ahead; this.settings.uploads++; saveSettings(this.settings); return s; }
+  /** What an upload has opened, in words: `step` and whatever comes with it. */
+  says(step: Step | null | undefined) { const x = t().steps; return step ? fill(x.opened, { what: list(STEPS.filter((s) => OPENS[s] === OPENS[step]).map((s) => x.names[s])) }) : ''; }
+  /** A guest has uploaded. Returns the first thing that it has opened. */
+  upload(): Step | null { const s = this.ahead[0] ?? null; this.settings.uploads++; saveSettings(this.settings); return s; }
 
   /** The one to introduce now: the first that is open and they have not been told about. */
   get news(): Step | null { return this.told || this.before ? null : STEPS.find((s) => this.has(s) && !this.settings.met.includes(s)) ?? null; }
