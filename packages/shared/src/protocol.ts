@@ -68,7 +68,7 @@ export type ClientMessage =
 
 /* ---------- Server to client ---------- */
 /** Sent once per bit, when it first comes into view or among the richest. */
-export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel }
+export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel; /** The badge of its weekly league, if it has one. */ league?: number }
 
 /** id, x, y, angle, hp, weapon index, weapon skin index, flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
@@ -204,6 +204,8 @@ export type ServerMessage =
       next?: Nearest;
       /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
       supplies?: Supplies & { full?: 1 };
+      /** What it has added to the weekly league, and the place where it leaves one. */
+      league?: { league: number; points: number; place: number };
       /** Challenges with a deadline completed with this match, and what each one gave. */
       won?: { id: TimedId; reward: Reward }[];
       /** Permanent challenges completed with this match. */

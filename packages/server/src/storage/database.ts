@@ -127,6 +127,12 @@ const MIGRATIONS = [
    CREATE INDEX seats_taken ON seats (city) WHERE until IS NOT NULL;
    CREATE INDEX seats_by_end ON seats (until) WHERE until IS NOT NULL;
    ALTER TABLE accounts ADD COLUMN in_city INTEGER NOT NULL DEFAULT 1;`,
+  // Weekly leagues (see leagues.ts). `league` stays from one week to the next, and `last` is how the last one ended until its owner knows. The rest is of the week that they are in: their place in a group, the
+  // points up to the moment `at`, and what the others see of them, which is from the last midnight.
+  `CREATE TABLE leagues (
+     account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, league INTEGER NOT NULL DEFAULT 0, week INTEGER, grp INTEGER, seat INTEGER, since INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0,
+     computed REAL NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen REAL NOT NULL DEFAULT 0, pace REAL NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0, last TEXT, UNIQUE (week, league, grp, seat)
+   ) STRICT;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

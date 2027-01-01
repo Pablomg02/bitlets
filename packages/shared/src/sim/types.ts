@@ -17,6 +17,8 @@ export interface Life {
   gear: number;
   /** The same for the bullets and consumables it came with, if anybody bought them. */
   packed: number;
+  /** Tokens it has picked up that somebody else had brought from their account, if any. */
+  handed?: number;
   bugs: Partial<Record<BugId, number>>;
   weapons: Partial<Record<WeaponId, { seconds: number; kills: number; deaths: number }>>;
   /** Every weapon and skin held, as "weapon:skin". */
@@ -58,7 +60,7 @@ export interface Brain {
 
 export interface Bit extends Gunner {
   kind: 'bit';
-  id: number; name: string; look: Look; bot: boolean;
+  id: number; name: string; look: Look; bot: boolean; /** The badge next to its name: see league.ts. */ league?: number;
   x: number; y: number; vx: number; vy: number; kx: number; ky: number; r: number;
   /** Intended movement, from -1 to 1. */
   mx: number; my: number; a: number; firing: boolean;
@@ -171,7 +173,7 @@ export interface Smoke { id: number; x: number; y: number; left: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; /** Who had earned it: whoever deleted the bug or the bit, or opened the box. */ whose?: number; /** The only one who can see it and take it. */ only?: Bit } & (
-  | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean }
+  | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean; /** How many of them somebody had brought from their account. */ brought?: number }
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }
   | { kind: 'patch'; patch: PatchId; /** See given.ts. */ given?: boolean }

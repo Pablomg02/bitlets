@@ -10,7 +10,7 @@ import { BOT_NAMES } from './sim/bots.ts';
 
 const DAY = 86_400_000;
 /** A seed from a text. */
-const hash = (s: string) => { let h = 2_166_136_261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16_777_619); return h >>> 0; };
+export const hash = (s: string) => { let h = 2_166_136_261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16_777_619); return h >>> 0; };
 export const CITY = {
   /** Plots in each terrace, from the lowest. */ rows: [4, 5, 5],
   /** Days that a bot stays before it moves somewhere else and another one starts from nothing. */ stay: [50, 210],
@@ -79,7 +79,7 @@ export function neighbourAt(city: number, seat: number, now: number): Neighbour 
     look: { shape: rng.pick(SHAPES), color: Math.floor(rng.next() * COLORS.length), eyes: 'dots', hat: rng.pick(HATS) } as Look, paint: { roof: pick<RoofColor>(rng, PAINTS.roof), walls: pick<WallColor>(rng, PAINTS.walls), has: [] },
   };
 }
-const shuffled = <T>(list: readonly T[], rng: Rng): T[] => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [l[i], l[j]] = [l[j]!, l[i]!]; } return l; };
+export const shuffled = <T>(list: readonly T[], rng: Rng): T[] => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [l[i], l[j]] = [l[j]!, l[i]!]; } return l; };
 export const plotOf = (n: Neighbour): Plot => ({ ...replay(DIARIES[n.diary]!, n.earned), paint: n.paint });
 
 /* ---------- What one sees of the others ---------- */
