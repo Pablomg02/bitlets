@@ -145,6 +145,8 @@ const MIGRATIONS = [
    CREATE UNIQUE INDEX errands_going ON errands (account) WHERE doing = 1;`,
   // How many of them were bought in the armoury and have not been to the island yet (see armories.ts): it has a limit.
   `ALTER TABLE stored ADD COLUMN bought INTEGER NOT NULL DEFAULT 0 CHECK (bought >= 0);`,
+  // The menu opens one thing after each of the first uploads (see steps.ts in the shared package). Whoever had an account before keeps all of it: this counts as more uploads than any of it asks for.
+  `INSERT OR REPLACE INTO totals SELECT id, 'opened', 99 FROM accounts;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

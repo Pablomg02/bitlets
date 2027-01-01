@@ -24,7 +24,7 @@ function world(at = mkdtempSync(join(dir, 'world-'))) {
   const db = openDatabase(at), accounts = new Accounts(db, () => time, null, new QuickPasswords()), add = db.prepare("INSERT INTO accounts (name, password, recovery, created, used, look, tokens) VALUES (?, '', '', 0, ?, '{}', 1000000)");
   const someone = (plot = true) => {
     const name = `racer_${++n}`, id = Number(add.run(name, time).lastInsertRowid), session = { id: `s${id}`, account: id } as Session;
-    db.prepare('INSERT INTO sessions (token, id, account, created, seen, expires) VALUES (?, ?, ?, ?, ?, ?)').run(`t${id}`, session.id, id, time, time, time + 3000 * DAY); if (plot) accounts.plot({ session });
+    db.prepare('INSERT INTO sessions (token, id, account, created, seen, expires) VALUES (?, ?, ?, ?, ?, ?)').run(`t${id}`, session.id, id, time, time, time + 3000 * DAY); /* The league has been open for them for long. */ db.prepare("INSERT INTO totals VALUES (?, 'opened', 99)").run(id); if (plot) accounts.plot({ session });
     return {
       id, name, session, state: (told?: number) => accounts.league(session, told)!, brief: () => accounts.profile(id)!.league, build: (o: PlotAction, cost: number) => { const r = accounts.build({ session }, o, cost); assert.equal(typeof r, 'object', String(r)); },
       win: (tokens: number, life: Partial<ReturnType<typeof newLife>> = {}, ending: 'uploaded' | 'deleted' = 'uploaded') => accounts.record(id, { life: { ...newLife(), ...life }, ending, tokens }),
@@ -129,7 +129,7 @@ test('deleting an account deletes its place, and starting over keeps it', async 
   await a.call('DELETE', '/api/me/progress', proof); assert.equal((await a.league()).body.won, 321); assert.equal((await a.call('DELETE', '/api/me', proof)).status, 200); assert.deepEqual(await sees(), []); assert.equal((await a.league()).body.error, 'signed_out');
   const db = openDatabase(config.dataDir); assert.equal(db.prepare('SELECT count(*) AS n FROM leagues WHERE account = ?').get(a.id)!.n, 0); db.close();
   // What a guest had uploaded counts for the account that they create with it.
-  server.accounts.claims.keep('a guest', { tokens: 88, life: newLife(), weapon: null, ability: null, armor: null, supplies: noSupplies() }); const g = await server.accounts.signUp(`league_${++n}`, proof.password, {}, { device: null, session: null, used: 0 } as never, 'a guest') as { account: number }; assert.equal(server.accounts.leagueAfter(g.account, { life: newLife(), tokens: 0 }).league, 0); assert.equal(server.accounts.profile(g.account)!.league!.league, 0);
+  server.accounts.claims.keep('a guest', { tokens: 88, life: newLife(), weapon: null, ability: null, armor: null, supplies: noSupplies() }); const g = await server.accounts.signUp(`league_${++n}`, proof.password, {}, { device: null, session: null, used: 0 } as never, 'a guest') as { account: number }; assert.equal(server.accounts.profile(g.account)!.league, null, 'it has not opened yet'); server.accounts.record(g.account, { life: newLife(), ending: 'uploaded', tokens: 12 }); assert.equal(server.accounts.leagueAfter(g.account, { life: newLife(), tokens: 12 })!.league, 0); const late = openDatabase(config.dataDir); assert.equal(late.prepare('SELECT won FROM leagues WHERE account = ?').get(g.account)!.won, 100); late.close();
 });
 
 test('a week that ends in a full group is closed at once, in little time', () => {

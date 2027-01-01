@@ -218,3 +218,32 @@ canvas.gun { display: block; width: 100%; height: 88px; }
 @media (max-height: 480px) { .cut { top: 10px; width: min(560px, calc(100% - 28px)); } .cut .face { grid-template-columns: auto 1fr; gap: 6px 16px; padding: 12px 18px 14px; align-items: center; text-align: left; } .cut :is(h2, .pair) { grid-column: 1 / 3; } .cut p:nth-child(2) { grid-column: 1 / 3; } }
 .cut.brief { width: max-content; max-width: calc(100% - 28px); } .cut.brief .face { display: block; padding: 8px 18px 10px; } .cut.brief h2 { font-size: 19px; }
 @media (max-width: 700px) and (min-height: 481px) { .cut { top: 118px; } .cut .face { grid-template-columns: auto 1fr; gap: 6px 14px; padding: 12px 16px 14px; align-items: center; text-align: left; } .cut :is(h2, .pair) { grid-column: 1 / 3; } .cut h2 { font-size: 21px; } .cut strong { font-size: 38px; } .cut small { font-size: 12px; } .cut p { font-size: 14px; line-height: 1.3; } .cut p:nth-child(2) { grid-column: 1 / 3; } .cut button { min-height: 40px; } }
+
+/* What the menu opens one by one. The introduction hangs from what has just opened, which `--at` says where it is. */
+.menu nav { position: relative; } .hang { position: absolute; z-index: 3; width: 270px; max-width: calc(100vw - 24px); filter: drop-shadow(0 4px 0 rgb(43 35 80 / 0.42)); } .hang::before { content: ''; position: absolute; left: calc(var(--at, 50%) - 11px); top: -9px; width: 22px; height: 12px; background: #ffe48a; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.hang.apart::before { display: none; } .menu nav button.new { color: #ffe48a; }
+.intro, .menu nav .intro { display: grid; gap: 2px; width: 100%; min-height: 0; padding: 10px 14px 12px; border-radius: 0; background: #ffe48a; color: var(--ink); font: 600 15px/1.3 var(--text); -webkit-text-stroke: 0; text-align: left; clip-path: polygon(1% 3%, 99.5% 0, 100% 96%, 0 100%); } .intro b { font: 400 18px/1.15 var(--title); } .start .intro { margin-top: -5px; }
+.opens { font-weight: 650; } .ways-in > .plain { justify-self: start; } .goes { display: grid; gap: 4px; } .goes button { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 46px; text-align: left; } .ways-in > .error { line-height: 1.35; }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) and (max-width: 1100px) { .ways-in > :is(.goes, .plain, .error, .intro) { grid-column: 1 / 3; order: 1; } .ways-in .to-city { order: 2; } .ways-in > .intro { order: 3; margin-top: 0; } .ways-in > .error { order: 0; } }
+/* In the armoury, what goes over a limit, and why the last thing was not taken: where it was pressed and next to the button. */
+.shelves { display: grid; gap: 15px; align-content: start; } .thing.over:not(:has(.why)) { opacity: 0.7; } .thing.over:has(.why) > small:not(.why) { display: none; } .thing .why { color: #b3261c; font-weight: 700; } .thing:is([aria-pressed='true'], .going) .why { color: #ffb9ae; } .outfit > .error { grid-column: 1 / -1; font-size: 15px; line-height: 1.3; }
+/* Lying down the outfit goes in a column next to the shelves. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .sheet .face:has(.outfit) { grid-template-columns: minmax(0, 1fr) minmax(220px, 32%); gap: 8px 16px; padding: 12px 14px 16px 16px; scroll-padding: 12px 0; } .sheet .face:has(.outfit) > :not(.outfit, .close) { grid-column: 1; }
+  .face > .outfit, .face > .outfit:has(.bet), .face > .outfit.unworn { order: 0; grid-column: 2; grid-row: 1 / span 4; grid-template-columns: minmax(0, 1fr); align-self: start; align-content: start; gap: 8px; position: sticky; top: 0; bottom: auto; margin: 0; padding: 10px 40px 12px 12px; border: 3px solid var(--ink); border-radius: 10px; } .outfit:is(*, :has(.bet)) > p { grid-column: auto; } .face > .outfit .main { min-height: 44px; margin-right: -28px; font-size: 16px; } .face > .outfit .bet { margin-right: -28px; } .face > .outfit .bet .choice { grid-template-columns: auto; grid-auto-columns: minmax(min-content, 1fr); gap: 3px; } .face > .outfit .bet .choice button { padding: 3px 5px; font-size: 12.5px; }
+  .sheet:has(.outfit) .close { right: 18px; top: 16px; z-index: 4; }
+}
+@media (max-height: 480px) and (min-width: 600px) { .with-sheet .sheet .face { max-height: calc(100dvh - 66px); } .race .face-of { width: 28px; height: 28px; } }
+/* The league: the table is what one comes for. Lying down it goes next to the rest. */
+.late { padding: 9px 13px; border-radius: 10px; background: #ffe48a; font-weight: 650; line-height: 1.35; } .explain { display: grid; justify-items: start; } .about-it { display: grid; gap: 8px; }
+@media (max-height: 480px) and (min-width: 600px) {
+  .sheet .face:has(.league) { gap: 6px; padding: 12px 16px 14px; } .sheet .face:has(.league) > h2 { display: none; } .league { max-width: none; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 8px 18px; align-items: start; grid-auto-rows: min-content; } .league > * { grid-column: 1; } .league > .race { grid-column: 2; grid-row: 1 / span 8; } .league-head { grid-template-columns: auto minmax(0, 1fr); } .league-head .badge { width: 42px; height: 42px; } .standing { grid-column: 1 / 3; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 10px; text-align: left; } .race li { padding: 0 8px; } .late { font-size: 14px; }
+}
+/* The end of a match has one goal, and the rest is folded. What does not happen every day has more room, and that is all. */
+.rest { display: grid; gap: 13px; } .others { display: grid; gap: 13px; } .others:empty { display: none; } .fold { justify-self: center; } .next.ahead .badge { width: 58px; height: 58px; justify-self: center; }
+h2.great { font-size: 34px; color: var(--red); } .tokens.big.great { font-size: 64px; margin: 4px 0; }
+.promoted { display: grid; justify-items: center; align-content: start; gap: 12px; overflow-y: auto; } .promoted .badge { width: 150px; height: 150px; margin: 6px 0 4px; animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both; } @keyframes rise { from { opacity: 0; transform: translateY(26px) scale(0.72); } } @media (prefers-reduced-motion: reduce) { .promoted .badge { animation: none; } }
+@media (max-height: 480px) { .promoted .badge { width: 96px; height: 96px; } .promoted { gap: 7px; } .tokens.big.great { font-size: 42px; } .told > :is(.rest, .fold) { grid-column: 1 / 3; } .rest { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; } }
+.lands:not(:has(.to-city)) { grid-template-columns: minmax(0, 1fr); }
+/* The garden of the plot has parts too, which go in another order lying down. */
+.editor > .parts { order: 0; }

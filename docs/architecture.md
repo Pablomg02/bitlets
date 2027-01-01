@@ -229,6 +229,9 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   - The tip is worked out when somebody asks, with the clock of the server. Each change first settles what there was with the servers from before it. `collect` pays whole tokens and leaves the fraction.
   - Each thing keeps what was paid for it (`paid`) and, while all of it comes back, when (`at`). `now` in `PlotState` is the clock of the server, for the page to work out the same. If one of them is a moment late, the cost is another one and nothing is sold.
     `at` goes away with the next change after those minutes. What was there from the start, and the first computer, have no `paid` and give nothing back.
+  - **What was done in the last minutes** is in `past`: how each thing or colour was before, what that change cost, and `n`, which counts every change that there has been. `act` writes it down, and `undo` puts everything back as it was for the same tokens the other way round.
+    A request to undo says the `n` that the page has seen, so if another tab has done something since, nothing happens (`not_last`). Only the last change can go, so there is always room for what comes back. With `on`, a change goes together with the one before it, as the pieces of a path do, and ends with the first of them: otherwise something could be earning and still be given back whole.
+    It is in the same JSON as the things, as a first element without a number, so whoever only reads things passes over it. It is emptied when the house grows, when `mend` has had to change anything, and when less had counted as `spent` than what was paid. What is too old goes with the next change.
   - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. [Leagues](#weekly-leagues) count in the same way.
   - What goes in is added to `spent` of the account, and to `spent` of the plot. Selling takes what was paid away from both and gives back that or half, so no circle raises a place in the ranking.
   - **When the rules change,** `mend` puts back what still fits, in order. What does not is given back at what was paid for it, also if its kind is not in the game any more. So a price, a kind or a place can change without breaking a plot. What was
@@ -281,6 +284,16 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.
 
+### What the menu opens
+
+`packages/shared/src/steps.ts` has which upload opens what, for the server and the page. The [reasons](design.md#the-first-day) are in the design.
+
+- **It is the sum of two totals:** `uploads`, which is kept anyway, and `opened`, the ones that are not in it. Whoever had an account when this came has 99 in `opened`, starting over leaves what was open, something won for the inventory before uploading counts as one, and a new account gets the uploads of the guest that did not come with a haul.
+- **Those come from the browser** (`uploads` in `POST /api/signup`), which may say what it likes: 0 to 5, or 99. They open the menu and are in no statistic, challenge or ranking. The hauls that do come are taken off, so none counts twice.
+- **The server only uses it for the league.** The page decides the rest, so a changed one can show its owner everything, and there is nothing to win by it.
+- **The browser keeps** the uploads of a guest since the last account (`uploads`), how far that account had got (`far`) and what it has introduced (`met`). With a session only the account counts. Without one, the sum of the first two.
+- **What a life opens goes in `end`** (`opens`), because only the server knows it when the page has just been loaded.
+
 ### Weekly leagues
 
 `packages/shared/src/league.ts` has the rules, the bots and the table, and `src/storage/leagues.ts` keeps one row for each account that has taken part. The [rules](design.md#weekly-leagues) are in the design.
@@ -289,7 +302,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   also if the server was stopped.
 - **A week is closed for a whole group,** 14 at most, when the first of them does anything in another week. The rest have not touched their plots since, or it would be closed already. Each one gets a place, goes up or down, and keeps how it ended (`last`) until
   the page says that it has told them.
-- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
+- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. Until [the league has opened](#what-the-menu-opens) for an account only asking does it, and the rest writes the points down without a group. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
 - **Bots are not in the database, nor sent.** `standings` puts one in every seat for which the server names nobody, in the page and in the server. Everybody is in the table that they see: whoever hides is a bot in those of the others, also when the week is closed.
 - **Others see each one as they were at midnight** (UTC): the points of then (`seen`), and what the servers of then have computed since (`pace`), or what was already shown (`held`) while that is more, which is when somebody has sold servers. Whoever takes part for the first time in a week is a bot for them until the next midnight.
 - **`POST /api/me/league`** answers with the group. It is not a `GET` because it gives a place, and it carries whose page it is, as in the city. `GET /api/me` only closes a week that has ended: it has the league and `last`. If the rules have changed, `GET /api/me/plot` changes the plot: then the points so far are written down without a group, and nobody is in one until they do something themselves.
@@ -391,7 +404,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
 | `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
 | `src/audio` | The music and the effects, all made with code |
-| `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet |
+| `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet, `steps.ts` what is open for somebody new, and `closest.ts` picks the goal of the final screen |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
@@ -424,6 +437,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - `store.ts` keeps what one sees. What one does shows at once and is sent one thing after another, with the price that the page has worked out. If something is refused or there is no answer, everything goes back to what the server says.
   It also keeps how far the clock of the server is, because what comes back depends on the time, and refuses by itself what is no longer at the price that was shown.
   `trial.ts` stands in for the server in the memory of the page, for guests and for the demo.
+- `undo.ts` says what undoing would do, for the button. `notes.ts` is what the browser remembers of the plot, in the same place as the options: whether it has explained what servers are for, with an account and without one, and the week in which it saw each thing of the shelf for the first time.
 - `door.ts` is what the rest of the page knows: whether the plot is behind the menu, whether somebody is in it and when it has to go. It is small and comes with the menu. The rest is its own script, asked for once the island is ready, so
   the first load does not wait for it. The plot is built a few milliseconds per frame.
 - `world.ts` draws with the renderer of the match. Whatever stands still is joined into one geometry per material each time that something changes, so 160 things take as many draw calls as 20. Lights blink because their

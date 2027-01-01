@@ -1,3 +1,4 @@
+import { STEPS, hasOpened, reached } from '@bitlets/shared';
 import { fill, soon, t } from '../../i18n/index.ts';
 import { api, type ApiError, type Entered, type OpenSession, type Result, type Wait } from '../../net/api.ts';
 import type { Settings } from '../../settings.ts';
@@ -71,6 +72,8 @@ export class AccountForms {
   }
 
   entered({ profile, recovery: code }: Entered, next: View, said = '', note = '') {
+    // What the menu has introduced: to whoever had this account already, all that is open in it, and to somebody new, only what they have opened as a guest. Others may have used this browser before.
+    const { met, uploads } = this.settings; this.settings.met = next === 'offer' ? met.filter((s) => hasOpened(s, uploads)) : STEPS.filter((s) => met.includes(s) || hasOpened(s, reached(profile.totals)));
     this.stay = false; this.session.profile = profile; this.session.claims = []; this.settings.look = profile.look;
     if (code) this.showRecovery(code, next, said, note); else this.to(next, said);
   }

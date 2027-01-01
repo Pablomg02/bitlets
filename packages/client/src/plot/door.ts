@@ -2,7 +2,7 @@
  * What the rest of the page knows about the plot: when it is behind the menu, when somebody is in it and when it has to go. Nothing of it stays while a match goes on. This part is small and is always
  * here; the picture and what one builds with come later, with `index.ts`.
  */
-import { ERRANDS, cityName, uncollected } from '@bitlets/shared';
+import { ERRANDS, cityName, uncollected, type Step } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
 import { dayOf, fill, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile } from '../net/api.ts';
@@ -10,6 +10,7 @@ import type { GameView } from '../render/view.ts';
 import type { Frame } from './camera.ts';
 import { LIGHT, MOMENTS, hourOf, lightAt, momentOf, type Moment } from './clock.ts';
 import { goalOf, type Plan } from './goals.ts';
+import type { Notes } from './notes.ts';
 import { PlotStore } from './store.ts';
 import { built, trial } from './trial.ts';
 import type { CityPage, CityWorld } from '../city/index.ts';
@@ -22,8 +23,8 @@ type Lib = typeof import('./index.ts');
 export interface House {
   stage: HTMLElement; audio: Audio; view(): GameView | null; profile(): Profile | null; take(p: Profile): void; owner(): Omit<Owner, 'tokens'>;
   /** The menu has to be written again, because there is something new to say. */
-  news(): void; /** Goes back to the menu, with what has gone wrong if anything has. */ menu(error?: string): void; signUp(): void; play(): void; /** Opens what they can take to a match. */ armory(): void; /** What they have marked as their goal. */ plan(): Plan | null; setPlan(p: Plan | null): void; /** Asks the server again how the account is. */ refresh(): void;
-  /** Whether they have been in the city, and that they have. */ strolled(): boolean; stroll(): void;
+  news(): void; /** Goes back to the menu, with what has gone wrong if anything has. */ menu(error?: string): void; signUp(): void; play(): void; /** Opens what they can take to a match. */ armory(): void; /** Whether the menu has opened that for them yet. */ opened(step: Step): boolean; /** What they have marked as their goal. */ plan(): Plan | null; setPlan(p: Plan | null): void; /** Asks the server again how the account is. */ refresh(): void;
+  /** What this browser remembers about the plot, and that it has changed. */ notes(): Notes; noted(): void; /** Whether they have been in the city, and that they have. */ strolled(): boolean; stroll(): void;
 }
 /** What comes next in their plot: how much they have of what it takes. `can` when it is enough. */
 export interface Ahead { text: string; have: number; total: number; can: boolean }
@@ -83,7 +84,7 @@ export class Door {
   async enter(): Promise<ApiError | null> {
     const turn = ++this.opening, store = await this.whose(); if (typeof store === 'string') return store; if (turn !== this.opening || this.page || !store.plot || !this.house.view()) return null; const guest = store !== this.mine;
     this.show(store); while (this.world && !this.world.prepare(HURRY)) await new Promise(requestAnimationFrame); if (turn !== this.opening || !this.world) return null; const { world } = this, view = this.house.view()!; this.endCity(); this.house.stage.classList.add('at-home'); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing');
-    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, armory: () => { this.leave(); this.house.armory(); }, plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, city: () => this.toCity(), loses: () => this.loses(guest), photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
+    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, armory: () => { this.leave(); this.house.armory(); }, opened: (step) => this.house.opened(step), plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), notes: () => this.house.notes(), noted: () => this.house.noted(), moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, city: () => this.toCity(), loses: () => this.loses(guest), photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
   }
   private turnSky() { this.light = MOMENTS[(MOMENTS.indexOf(this.moment) + 1) % MOMENTS.length]!; return LIGHT[this.light]; }
 
@@ -131,6 +132,8 @@ export class Door {
     // The menu has to be there to know what it leaves free.
     if (this.behind && this.world) { this.world.room = this.frame(); this.world.look(this.lib!.arrival(this.of!.plot!.house, this.world.room)); }
   }
+  /** The menu has come back to its place, which may not be the one that it had when this was framed. */
+  fit() { if (!this.behind || this.inside || !this.world || !this.of?.plot) return; this.world.frame = this.world.room = this.frame(); this.world.look(this.lib!.arrival(this.of.plot.house, this.world.room), true); }
   private drop() { this.world?.dispose(); this.world = null; this.of = null; this.behind = false; this.house.stage.classList.remove('at-home'); }
   /** A match starts: everything goes. */
   close() { this.opening++; this.endCity(); this.page?.end(); this.page = null; this.drop(); this.fading = 0; this.house.stage.classList.remove('changing'); }

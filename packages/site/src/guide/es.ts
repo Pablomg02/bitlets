@@ -65,7 +65,7 @@ ${p.figure('menu-es', 'Menú principal del juego', 'El menú: arma, habilidades 
 <li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
-<p>Arriba tienes el aspecto de tu bit, ${to('tokens', 'la tienda')}, ${to('collection', 'tu inventario')} y la clasificación.</p>
+<p>Arriba tienes el aspecto de tu bit, ${to('tokens', 'la tienda')}, ${to('collection', 'tu inventario')} y la clasificación. Al principio hay menos: cada una de tus primeras ${p.ALL_OPEN} subidas abre algo nuevo, y el menú te dice qué toca después.</p>
 <p>En <strong>Opciones</strong> puedes cambiar el volumen del sonido y de la música, bajar la calidad de imagen si el juego va a tirones, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
     },
     account: {
@@ -100,7 +100,7 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <p>Si os borran o subís a la nube, podéis volver con vuestros amigos. El enlace vale mientras juegue alguno de vosotros, y ${p.FRIENDS.minutes} minutos más.</p>
 <h2>Una partida privada</h2>
 <ol class="plain">
-<li>En el menú, pulsa <strong>${p.t.createRoom}</strong> y elige cómo de bien juegan los bots.</li>
+<li>En el menú, pulsa <strong>${p.t.createRoom}</strong>, que sale tras tus primeras subidas, y elige cómo de bien juegan los bots.</li>
 <li>Copia el enlace y mándaselo a tus amigos.</li>
 <li>Entra tú también: una partida vacía se cierra al minuto. Quien abra el enlace solo tiene que pulsar <strong>Entrar</strong>.</li>
 </ol>
@@ -506,7 +506,7 @@ ${p.figure('shapes', 'Ocho de los cuerpos, cada uno con un complemento distinto'
 ${p.machines(['Servidor', 'Precio', 'Capacidad', 'Energía que usa'], 'compute')}
 ${p.machines(['Central', 'Precio', 'Energía que da', 'Casillas'], 'give')}
 <p>Cuanto más caro es un servidor, más partido le saca a la energía y al sitio. Si no hay energía para todos, el contador se pone rojo y dice cuánta falta. La que hay va a donde da más capacidad, así que otro servidor nunca te deja con menos. Un rack nuevo puede apagar el ordenador viejo hasta que pongas una placa solar. Los que no tienen energía se quedan a oscuras, con un rayo tachado delante, y vuelven en cuanto hay bastante. Nada se rompe nunca.</p>
-<p>Los servidores también hacen unos pocos tokens mientras no estás: ${p.plot.tip(10)} al día con una capacidad de ${p.n(10)}, y ${p.plot.tip(1000)} con ${p.n(1000)}. Te esperan en el tarro de la casa, como mucho los de ${p.plot.hours} horas: pulsa en él para recogerlos.</p>
+<p>La capacidad es para ${to('plot', 'tu liga')}: con ${p.n(10)} de capacidad consigues ${p.plot.points(10)} puntos al día, también mientras no estás. Los servidores te dejan además unos pocos tokens: ${p.plot.tip(10)} al día con una capacidad de ${p.n(10)}, y ${p.plot.tip(1000)} con ${p.n(1000)}. Te esperan en el tarro de la casa, como mucho los de ${p.plot.hours} horas: pulsa en él para recogerlos.</p>
 <p>A los molinos les gusta el espacio. Cada uno da uno más por cada lado sin nada alto justo al lado, hasta ${p.plot.wind}. Los caminos, las flores, los estanques, los bancos y las rocas son bajos, así que el viento pasa por encima.</p>
 <h2>Una casa más grande</h2>
 ${p.houses(['Casa', 'Precio', 'Plantas', 'Servidores que caben'])}
@@ -525,7 +525,8 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <li>Si algo no cabe en ningún sitio, el juego te enseña el mejor lugar y qué estorba.</li>
 <li>Arrastra las cosas para moverlas. Con el dedo, mantenlo encima un momento antes. Con un camino o una valla en la mano, arrastra para dibujarlos.</li>
 <li>¿Algo es aún muy caro? Ponlo como meta y verás cuánto te falta en el menú y al acabar cada partida.</li>
-<li>Pulsa en algo para moverlo, que es gratis, o para venderlo por el ${p.plot.sale} de lo que pagaste. Durante los primeros ${p.plot.undo} minutos te lo devuelven todo, y con <strong>${p.t.plot.undo}</strong> basta un toque. El ordenador del primer día era un regalo, así que por él no te dan nada.</li>
+<li>Pulsa en algo para moverlo, que es gratis, o para venderlo por el ${p.plot.sale} de lo que pagaste. Durante los primeros ${p.plot.undo} minutos te lo devuelven todo. El ordenador del primer día era un regalo, así que por él no te dan nada.</li>
+<li>Con <strong>${p.t.plot.undo}</strong> vuelve atrás lo último que has hecho, y después lo anterior, durante ${p.plot.undo} minutos: lo que has colocado, vendido, movido o pintado. Antes de pulsar dice qué va a hacer y cuántos tokens son. Una casa más grande no se puede deshacer.</li>
 <li>Con un dedo mueves la imagen y con dos la acercas. Tu bit va a donde pulses en el suelo, o con las flechas o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Con el teclado también tienes <kbd>Intro</kbd> para elegir y para poner, <kbd>R</kbd> para girar, <kbd>+</kbd> y <kbd>-</kbd> para acercar o alejar, y <kbd>Esc</kbd> para volver.</li>
 </ul>
 <h2>La ciudad</h2>

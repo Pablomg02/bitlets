@@ -12,17 +12,24 @@ import { h, tabs, tokens } from './dom.ts';
 export interface LeagueActions { profile(): Profile | null; /** Whether an account can be created here. */ open(): boolean; signUp(): void; redraw(): void; signedOut(): void }
 /** How often it asks again. */
 const AGAIN_MS = 60_000;
+/** Whoever comes in later than this, from Monday, is told that it starts again. */
+const LATE_MS = 24 * 3_600_000;
 export const leagueName = (league: number) => t().league.names[leagueOf(league).id], leagueTitle = (league: number) => fill(t().league.name, { name: leagueName(league) });
-/** How a week ended, in two sentences. */
-export function resultText({ week, league, place, points, played, moved }: LeagueResult, now = Date.now()): string {
+/** The place where somebody ended a week. */
+export function placeText({ week, league, place, points }: LeagueResult, now = Date.now()): string {
   const x = t().league, when = week === weekOf(now) - 1 ? x.lastWeek : fill(x.weekOf, { date: new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(weekStart(week)) });
-  return `${fill(x.result, { when, n: place, league: leagueTitle(league), points: number(points) })} ${fill(moved > 0 ? x.wentUp : moved < 0 ? x.wentDown : played ? x.stayed : x.unplayed, { league: leagueTitle(league + moved) })}`;
+  return fill(x.result, { when, n: place, league: leagueTitle(league), points: number(points) });
+}
+/** How a week ended, in two sentences. */
+export function resultText(r: LeagueResult, now = Date.now()): string {
+  const x = t().league, { league, played, moved } = r; return `${placeText(r, now)} ${fill(moved > 0 ? x.wentUp : moved < 0 ? x.wentDown : played ? x.stayed : x.unplayed, { league: leagueTitle(league + moved) })}`;
 }
 
 export class LeagueSheet {
   private act: LeagueActions; private studio: Studio; private tab: 'week' | 'all' = 'week'; private body = h('div', { class: 'league' });
   /** What the server said, of whom, and when by the clock of this page. */
   private known: { state: LeagueState; name: string; at: number } | null = null; private asking = false; private error: ApiError | null = null; private timer: ReturnType<typeof setInterval> | undefined;
+  /** Whether what gives points is unfolded. */ private about = false;
   /** How the last week ended, while the sheet is open. */
   private told: LeagueResult | null = null;
   constructor(studio: Studio, act: LeagueActions) { this.studio = studio; this.act = act; }
@@ -52,15 +59,17 @@ export class LeagueSheet {
   private draw() { const held = this.body.contains(document.activeElement); this.paint(); if (held) this.body.querySelector('button')?.focus({ preventScroll: true }); }
   private paint() {
     const x = t(), y = x.league, { known, error } = this, guest = !this.act.profile();
-    if (guest) { const now = Date.now(), group = sampleGroup(now); this.body.replaceChildren(h('div', { class: 'pitch' }, h('p', null, y.guest), this.act.open() ? h('button', { type: 'button', class: 'main', 'data-item': 'league-account', onclick: () => this.act.signUp() }, x.signUp) : null), this.head(group.league, now), this.table(standings(group, [], now), group.league, -1), this.small([y.rules, x.roomBots])); return; }
+    if (guest) { const now = Date.now(), group = sampleGroup(now); this.body.replaceChildren(h('div', { class: 'pitch' }, h('p', null, y.guest), this.act.open() ? h('button', { type: 'button', class: 'main', 'data-item': 'league-account', onclick: () => this.act.signUp() }, x.signUp) : null), this.head(group.league, now), this.how([h('p', null, y.rules), h('p', null, x.roomBots)]), this.table(standings(group, [], now), group.league, -1)); return; }
     if (!known) { this.body.replaceChildren(h('p', error ? { class: 'error' } : null, error ? x.error[error] : x.connecting)); return; }
-    const { state } = known, now = state.now + Date.now() - known.at, me = ownRacer(state, known.name, this.act.profile()!.look, now), list = standings(state, [...state.people, me], now), own = list.find((s) => s.seat === state.seat)!, rival = list[own.place === 1 ? 1 : own.place - 2]!, { worth } = leagueOf(state.league), servers = Math.floor(me.points - state.won * worth);
+    const { state } = known, now = state.now + Date.now() - known.at, late = state.since > weekStart(state.week) + LATE_MS, me = ownRacer(state, known.name, this.act.profile()!.look, now), list = standings(state, [...state.people, me], now), own = list.find((s) => s.seat === state.seat)!, rival = list[own.place === 1 ? 1 : own.place - 2]!, { worth } = leagueOf(state.league), servers = Math.floor(me.points - state.won * worth);
     this.body.replaceChildren(...[
       this.told ? h('p', { class: 'told-week', role: 'status' }, leagueBadge(this.told.league + this.told.moved, false), h('span', null, resultText(this.told, now))) : null,
       this.head(state.league, now, h('p', { class: 'standing' }, h('b', null, fill(y.place, { n: own.place, total: LEAGUE.size })), h('span', null, own.place === 1 ? fill(y.first, { n: number(own.points - rival.points), name: rival.name }) : fill(y.ahead, { n: number(rival.points - own.points + 1), name: rival.name })))),
-      h('p', null, fill(y.how, { compute: number(state.compute), worth }), ' ', h('b', null, fill(y.split, { servers: number(servers), island: number(state.won * worth) }))),
-      state.played ? null : h('p', null, y.unplayedYet),
-      this.table(list, state.league, state.seat), this.small([y.rules, y.later, x.roomBots, state.shown ? y.seen : y.hidden]), error ? h('p', { class: 'error' }, x.error[error]) : null,
+      // Whoever comes in late is the last one by far, and should know that it is not for ever.
+      late && own.place > (linesOf(state.league).up ?? 1) ? h('p', { class: 'late' }, fill(y.late, { day: new Intl.DateTimeFormat(language(), { weekday: 'long' }).format(state.since) })) : null,
+      state.played ? null : h('p', { class: 'note' }, y.unplayedYet),
+      this.how([h('p', null, fill(y.how, { compute: number(state.compute), worth }), ' ', h('b', null, fill(y.split, { servers: number(servers), island: number(state.won * worth) }))), h('p', null, [y.rules, y.later, x.roomBots, state.shown ? y.seen : y.hidden].join(' '))]),
+      this.table(list, state.league, state.seat), error ? h('p', { class: 'error' }, x.error[error]) : null,
     ].filter((e) => e !== null));
   }
   private head(league: number, now: number, standing: HTMLElement | null = null) {
@@ -74,7 +83,8 @@ export class LeagueSheet {
   /** Painted once for each look. */
   private faces = new Map<string, HTMLCanvasElement>();
   private face({ seat, look }: Standing) { const key = `${seat} ${JSON.stringify(look)}`; let c = this.faces.get(key); if (!c) { const made = (c = h('canvas', { class: 'face-of', 'aria-hidden': 'true' })); this.faces.set(key, made); requestAnimationFrame(() => { if (made.isConnected) this.studio.still(made, look, 'pistol'); else this.faces.delete(key); }); } return c; }
-  private small(lines: readonly string[]) { return h('p', { class: 'note' }, lines.join(' ')); }
+  /** What gives points and the rules, behind one press: the table is what one comes for. */
+  private how(lines: HTMLElement[]) { const box = h('div', { class: 'about-it', hidden: !this.about }, lines), b = h('button', { type: 'button', class: 'plain', 'data-item': 'league-about', 'aria-expanded': this.about, onclick: () => { this.about = !this.about; box.hidden = !this.about; b.setAttribute('aria-expanded', String(this.about)); } }, t().league.about); return h('div', { class: 'explain' }, b, box); }
 
   private all(): HTMLElement[] {
     const x = t(), list = h('ol', { class: 'rich' }), p = this.act.profile();

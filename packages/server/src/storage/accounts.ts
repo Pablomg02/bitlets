@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { act, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, ownPlace, pointsOf, type LeagueResult, type LeagueState, type ErrandId } from '@bitlets/shared';
+import { STEPS, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Reports, type Reported } from './reports.ts';
 import { Armories, noMarks, type Marks } from './armories.ts';
@@ -38,7 +38,7 @@ export interface Saved { unlocked: Unlock[]; won: Won[]; sold: number; abilitySo
   /** The ids of what is in the inventory now. */
   stored?: number; storedAbility?: number; storedArmor?: number;
   /** Whether it beats every upload from before. The first one has nothing to beat. */
-  best: boolean; /** The challenge that is closest to being done. */ next: Nearest | null; /** The errand of the house that it has moved on. */ errand: { id: ErrandId; value: number } | null }
+  best: boolean; /** What it has opened in the menu. */ opens?: Step; /** The challenge that is closest to being done. */ next: Nearest | null; /** The errand of the house that it has moved on. */ errand: { id: ErrandId; value: number } | null }
 export interface Won { id: TimedId; reward: Reward }
 
 /** Until `until` it is protected: it cannot be lost or sold, and it takes up no room. */
@@ -123,8 +123,8 @@ export class Accounts {
    * Checking a password takes a while, and anything can happen meanwhile: another request with the same code, a new password, the end of the account. So
    * whatever was read before a wait is looked at again after it, in the same transaction that writes.
    */
-  /** `claim` is for what someone uploaded as a guest, in one match or in several, and `claimed` says whether all of it was still there. */
-  async signUp(name: unknown, password: unknown, look: unknown, browser: Browser, claim?: unknown): Promise<(Entry & { recovery: string; claimed: boolean }) | Refusal> {
+  /** `claim` is for what someone uploaded as a guest, in one match or in several, and `claimed` says whether all of it was still there. `uploads` is how many times they uploaded, as their browser says: it opens the menu and nothing else, so it is believed. */
+  async signUp(name: unknown, password: unknown, look: unknown, browser: Browser, claim?: unknown, uploads?: unknown): Promise<(Entry & { recovery: string; claimed: boolean }) | Refusal> {
     if (!isNewName(name)) return 'bad_name';
     const problem = passwordProblem(password, name); if (problem) return problem;
     if (this.exists(name)) return 'name_taken';
@@ -132,7 +132,9 @@ export class Accounts {
     return transaction(this.db, () => {
       if (this.exists(name)) return 'name_taken';
       const now = this.now(), { lastInsertRowid } = this.db.prepare('INSERT INTO accounts (name, name_key, password, recovery, created, look, used) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, nameKey(name), hash, code, now, JSON.stringify(cleanLook(look)), now);
-      const id = Number(lastInsertRowid), asked = [...new Set<unknown>(Array.isArray(claim) ? claim : [claim])].slice(0, MOST_CLAIMS), hauls = asked.map((c) => this.claims.take(c)).filter((c) => c !== null); this.discoverBasics(id); for (const haul of hauls) this.write(id, { ...haul, ending: 'uploaded' }); if (hauls.length) this.award(id);
+      const id = Number(lastInsertRowid), asked = [...new Set<unknown>(Array.isArray(claim) ? claim : [claim])].slice(0, MOST_CLAIMS), hauls = asked.map((c) => this.claims.take(c)).filter((c) => c !== null); this.discoverBasics(id);
+      // The hauls count by themselves, so only the rest is added. Before them, because one may be what opens the league.
+      this.open(id, opening(Number.isSafeInteger(uploads) ? (uploads as number) - hauls.length : 0)); for (const haul of hauls) this.write(id, { ...haul, ending: 'uploaded' }); if (hauls.length) this.award(id);
       return { ...this.sessions.open(id, browser), recovery, claimed: hauls.length === asked.length };
     });
   }
@@ -320,7 +322,9 @@ export class Accounts {
     return this.proven(who, proof, () => {
       // What challenges gave is for ever. The ones still to do start from zero.
       const kept = [...this.collection(id)].filter((i) => isUnlock(i) || i.startsWith('skin:'));
-      for (const table of ['weapon_stats', 'totals', 'collection']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
+      // Nor does the menu close what it had opened.
+      const opened = opening(reached(this.totals(id))); for (const table of ['weapon_stats', 'totals', 'collection']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
+      this.open(id, opened);
       // What has been won stays won, or it could be won again.
       this.db.prepare('DELETE FROM challenges WHERE account = ? AND won IS NULL').run(id); this.errands.restart(id);
       this.discoverBasics(id); for (const u of kept) if (isUnlock(u)) this.unlock(id, u); else this.discover(id, u); return {};
@@ -464,7 +468,7 @@ export class Accounts {
       if (!this.sessions.isOpen(session)) return 'signed_out';
       const { back, ...found } = this.plots.open(id), { gifts } = this.errands.of(id); if (gifts.length) found.plot = { ...found.plot, gifts }; let kept: Kept = found;
       if (back) { kept = { ...found, spent: this.unspend(id, found.spent, back) }; this.add(id, back); this.leagues.settle(id, false); this.plots.save(id, kept); told.push(['plot_sale', back]); }
-      const left = work(kept, (...t) => void told.push(t)); if (typeof left === 'string') return left; if (left !== kept) { this.leagues.settle(id); this.plots.save(id, left); }
+      const left = work(kept, (...t) => void told.push(t)); if (typeof left === 'string') return left; if (left !== kept) { this.leagues.settle(id, this.inLeague(id)); this.plots.save(id, left); }
       const now = this.errands.of(id); return { plot: now.gifts.length ? { ...left.plot, gifts: now.gifts } : left.plot, waiting: left.waiting, now: this.now(), errands: now.errands };
     });
     for (const t of told) this.onPlot(...t);
@@ -475,7 +479,7 @@ export class Accounts {
 
   plot({ session }: Pick<Signed, 'session'>) { return this.withPlot(session, (kept) => kept); }
   /**
-   * Builds, moves, changes or sells. `cost` is what the page has shown: at any other nothing happens. What goes into the plot counts as spent for the ranking. Selling takes away from there
+   * Builds, moves, changes, sells or undoes the last of that. `cost` is what the page has shown: at any other nothing happens. What goes into the plot counts as spent for the ranking. Selling takes away from there
    * what was paid, and gives all of it back during the first minutes and half of it later. So going round in circles never gains.
    */
   build({ session }: Pick<Signed, 'session'>, asked: unknown, cost: unknown): PlotState | Refusal {
@@ -484,7 +488,9 @@ export class Accounts {
       if (typeof o === 'string') return o;
       const id = session.account, r = act(kept.plot, o, this.now()); if (typeof r === 'string') return r; if (cost !== r.cost) return 'new_price';
       if (r.cost > 0) { if (!this.pay(id, r.cost)) return 'not_enough'; tell('plot', r.cost); } else if (r.cost < 0) { this.add(id, -r.cost); tell('plot_sale', -r.cost); }
-      const more = o.a === 'grow' || o.a === 'paint' ? r.cost : paidFor(r.plot) - paidFor(kept.plot); if (more > 0) this.db.prepare('UPDATE accounts SET spent = spent + ? WHERE id = ?').run(more, id);
+      const more = o.a === 'grow' ? r.cost : paidFor(r.plot) - paidFor(kept.plot); if (more > 0) this.db.prepare('UPDATE accounts SET spent = spent + ? WHERE id = ?').run(more, id);
+      // If less than that counted as spent, undoing it would make more of it count than there was.
+      if (more < 0 && kept.spent + more < 0) r.plot.past = { n: r.plot.past!.n, done: [] };
       return { ...kept, plot: r.plot, spent: more < 0 ? this.unspend(id, kept.spent, -more) : kept.spent + more };
     });
   }
@@ -528,9 +534,15 @@ export class Accounts {
     return transaction(this.db, () => { const id = session.account; if (!this.sessions.isOpen(session)) return null; if (told !== undefined) this.leagues.told(id, told); return this.leagueOf(id); });
   }
   private leagueOf(id: number) { return this.leagues.state(id, (account, look) => cleanLook(JSON.parse(look), this.owned(account))); }
-  /** The points that a life has just added and the place where they leave it. */
+  /** Whether there is anything to choose in the inventory. */
+  private keeps(id: number) { return startsWith(this.collection(id)) || !!this.db.prepare('SELECT 1 FROM stored WHERE account = ? LIMIT 1').get(id); }
+  /** Uploads that open the menu and are not in the other totals. */
+  private open(id: number, uploads: number) { if (uploads) this.db.prepare("INSERT INTO totals VALUES (?, 'opened', ?)").run(id, uploads); }
+  /** Whether the league has opened for them, or they have been in one. Until then nothing puts them in a group, where others would see them, but asking for it. */
+  private inLeague(id: number) { return hasOpened('league', reached(this.totals(id))) || this.leagues.brief(id) !== null; }
+  /** The points that a life has just added and the place where they leave it, or null while they are in no league. */
   leagueAfter(id: number, { life, tokens }: Pick<Outcome, 'life' | 'tokens'>) {
-    return transaction(this.db, () => { const s = this.leagueOf(id), points = pointsOf(s.league, 0, wonForLeague(life, tokens)); return { league: s.league, points, place: ownPlace(s) }; });
+    return transaction(this.db, () => { if (!this.inLeague(id)) return null; const s = this.leagueOf(id), points = pointsOf(s.league, 0, wonForLeague(life, tokens)); return { league: s.league, points, ...chase(s) }; });
   }
   badge(id: number) { return this.leagues.badge(id); }
 
@@ -551,7 +563,9 @@ export class Accounts {
   private stats(id: number): Stats { return statsOf(this.totals(id), this.db.prepare('SELECT weapon AS id, kills FROM weapon_stats WHERE account = ?').all(id) as { id: string; kills: number }[]); }
 
   /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
-  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const saved = this.write(id, outcome), there = this.nameOf(id) !== null, unlocked = there ? this.award(id) : []; return { ...saved, unlocked, next: there ? this.next(id) : null }; }); }
+  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const before = reached(this.totals(id)), saved = this.write(id, outcome), there = this.nameOf(id) !== null, unlocked = there ? this.award(id) : [];
+    // A challenge can be won without uploading, and what it gives is not to stay behind a closed door: it counts as the first step.
+    if (there && !reached(this.totals(id)) && this.keeps(id)) this.open(id, 1); const now = reached(this.totals(id)), opens = STEPS.find((s) => !hasOpened(s, before) && hasOpened(s, now)); return { ...saved, ...(opens ? { opens } : {}), unlocked, next: there ? this.next(id) : null }; }); }
   private next(id: number): Nearest | null { const owned = this.collection(id); return nearest(this.stats(id), owned, this.pending(id, owned)); }
   /** The challenge that a guest would be closest to with an account that had only this life. */
   nextFor(life: Life, ending: Ending, tokens: number): Nearest | null {
@@ -559,11 +573,11 @@ export class Accounts {
     return nearest(statsOf(sums, Object.entries(life.weapons).map(([id, { kills }]) => ({ id, kills }))), none, activeChallenges(this.now()).map((c) => ({ id: c.id, reward: rewardFor(c, none), value: Math.min(c.goal, advance(c.stat, 0, won)), done: false })));
   }
   /** Returns what did not fit was sold for. */
-  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome): Omit<Saved, 'unlocked' | 'next'> {
+  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome): Omit<Saved, 'unlocked' | 'next' | 'opens'> {
     if (!this.nameOf(id)) return { best: false, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
     const stored = gun ? this.store(id, 'weapon', gun.id, gun.skin) : null, storedAbility = ability ? this.store(id, 'ability', ability) : null, storedArmor = armor ? this.store(id, 'armor', armor.id, 'stock', armor.points) : null;
     const sold = gun && !stored ? saleValue(gun.id) : 0, abilitySold = ability && !storedAbility ? abilitySale(ability) : 0, armorSold = armor && !storedArmor ? armorSale(armor.id, armor.points) : 0, tokens = carried + sold + abilitySold + armorSold, kept = supplies ? this.storeSupplies(id, supplies) : noSupplies();
-    this.add(id, tokens); this.touch(id); this.leagues.add(id, wonForLeague(life, carried));
+    this.add(id, tokens); this.touch(id);
     for (const item of life.held) this.discover(id, item);
     const weapon = this.db.prepare('INSERT INTO weapon_stats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET seconds = seconds + excluded.seconds, kills = kills + excluded.kills, deaths = deaths + excluded.deaths');
     for (const [w, s] of Object.entries(life.weapons)) weapon.run(id, w, s.seconds, s.kills, s.deaths);
@@ -574,6 +588,8 @@ export class Accounts {
     if (marks && gainedIn(life, home) < LEAST_HAUL) this.armories.back(id, marks, { weapon: gun && stored && gun.skin === 'stock' ? { row: stored, id: gun.id } : null, armor: armor && storedArmor ? { row: storedArmor, id: armor.id } : null, supplies: kept });
     for (const [k, v] of Object.entries(sumsOf(life, ending, tokens))) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', gained);
+    // After the totals: this upload may be the one that opens it.
+    this.leagues.add(id, wonForLeague(life, carried), this.inLeague(id));
     const did = wonIn(life, ending, tokens); return { won: this.push(id, did), errand: this.errands.push(id, did), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
   }
 

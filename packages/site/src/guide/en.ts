@@ -65,7 +65,7 @@ ${p.figure('menu-en', 'Main menu of the game', 'The menu: weapon, abilities and 
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
-<p>Along the top are how your bit looks, ${to('tokens', 'the shop')}, ${to('collection', 'your inventory')} and the ranking.</p>
+<p>Along the top are how your bit looks, ${to('tokens', 'the shop')}, ${to('collection', 'your inventory')} and the ranking. At first there is less: each of your first ${p.ALL_OPEN} uploads opens something new, and the menu tells you what comes next.</p>
 <p>In <strong>Options</strong> you can change the volume of the sound and the music, lower the picture quality if the game stutters, tilt the camera further, turn off the shake or hide the names.</p>`,
     },
     account: {
@@ -100,7 +100,7 @@ ${p.table(['', 'Guest', 'Account'], [
 <p>If you are deleted or you upload, you can come back to your friends. The link works while any of you is playing, and for ${p.FRIENDS.minutes} minutes more.</p>
 <h2>A private match</h2>
 <ol class="plain">
-<li>In the menu, press <strong>${p.t.createRoom}</strong> and choose how well the bots play.</li>
+<li>In the menu, press <strong>${p.t.createRoom}</strong>, which is there after your first uploads, and choose how well the bots play.</li>
 <li>Copy the link and send it to your friends.</li>
 <li>Go in yourself: an empty match closes after a minute. Whoever opens the link only has to press <strong>Join</strong>.</li>
 </ol>
@@ -506,7 +506,7 @@ ${p.figure('shapes', 'Eight of the bodies, each with a different accessory')}
 ${p.machines(['Server', 'Price', 'Capacity', 'Energy it uses'], 'compute')}
 ${p.machines(['Station', 'Price', 'Energy it gives', 'Squares'], 'give')}
 <p>The dearer a server is, the more it does with each bit of energy and of room. If there is not enough energy for all, the counter turns red and says how much is short. What there is goes where it gives the most capacity, so another server never leaves you with less. A new rack may turn off the old computer until you put a solar panel. The ones without energy go dark, with a bolt crossed out in front, and come back as soon as there is enough. Nothing ever breaks.</p>
-<p>Your servers also make a few tokens while you are away: ${p.plot.tip(10)} a day with a capacity of ${p.n(10)}, and ${p.plot.tip(1000)} with ${p.n(1000)}. They wait in the jar of the house, up to ${p.plot.hours} hours of them: press on it to collect them.</p>
+<p>Capacity is for ${to('plot', 'your league')}: a capacity of ${p.n(10)} gives ${p.plot.points(10)} points a day, also while you are away. Your servers leave you a few tokens too: ${p.plot.tip(10)} a day with a capacity of ${p.n(10)}, and ${p.plot.tip(1000)} with ${p.n(1000)}. They wait in the jar of the house, up to ${p.plot.hours} hours of them: press on it to collect them.</p>
 <p>Windmills like room. Each one gives one more for each side with nothing tall right next to it, up to ${p.plot.wind}. Paths, flowers, ponds, benches and rocks are low, so the wind goes over them.</p>
 <h2>A bigger house</h2>
 ${p.houses(['House', 'Price', 'Floors', 'Servers that fit'])}
@@ -525,7 +525,8 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <li>If something fits nowhere, the game shows you the best place for it and what is in the way.</li>
 <li>Drag things to move them. With a finger, keep it on them for a moment first. Drag with a path or a fence in your hand to draw it.</li>
 <li>Is something still too dear? Set it as your goal, and you will see how much is missing in the menu and after each match.</li>
-<li>Press on something to move it, which is free, or to sell it for ${p.plot.sale} of what you paid. During the first ${p.plot.undo} minutes you get all of it back, and <strong>${p.t.plot.undo}</strong> does it with one press. The computer from the first day was a present, so it gives nothing.</li>
+<li>Press on something to move it, which is free, or to sell it for ${p.plot.sale} of what you paid. During the first ${p.plot.undo} minutes you get all of it back. The computer from the first day was a present, so it gives nothing.</li>
+<li><strong>${p.t.plot.undo}</strong> takes back the last thing you did, and then the one before, for ${p.plot.undo} minutes: what you have placed, sold, moved or painted. It says what it is going to do and how many tokens that is. A bigger house cannot be undone.</li>
 <li>One finger moves the picture and two bring it closer. Your bit goes where you press on the ground, or with the arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. With the keyboard you also have <kbd>Enter</kbd> to choose and to put, <kbd>R</kbd> to turn, <kbd>+</kbd> and <kbd>-</kbd> to zoom, and <kbd>Esc</kbd> to go back.</li>
 </ul>
 <h2>The city</h2>

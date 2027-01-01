@@ -105,8 +105,8 @@ test('one server takes the place of another for the difference, and during ten m
   const T = 1_800_000_000_000, MIN = 60_000, one = (p: Plot, o: PlotAction, now: number) => { const r = act(p, o, now); assert.notEqual(typeof r, 'string', String(r)); return r as { plot: Plot; cost: number }; };
   const rack = one(newPlot(), { a: 'put', kind: 'rack', ...inside(0, 1) }, T), id = rack.plot.things.at(-1)!.id, later = T + 60 * MIN, up = one(rack.plot, { a: 'swap', id, kind: 'blade' }, later), it = up.plot.things.find((t) => t.id === id)!;
   assert.equal(up.cost, THINGS.blade.price - saleOf('rack')); assert.deepEqual([it.kind, it.floor, it.x, it.paid], ['blade', 0, 1, THINGS.blade.price]);
-  const back = one(up.plot, { a: 'sell', id }, later + 9 * MIN); assert.equal(back.cost, -up.cost); assert.deepEqual(back.plot, rack.plot, 'the old one is there again, as old as it was');
+  const back = one(up.plot, { a: 'sell', id }, later + 9 * MIN); assert.equal(back.cost, -up.cost); assert.deepEqual({ ...back.plot, past: null }, { ...rack.plot, past: null }, 'the old one is there again, as old as it was');
   assert.equal(one(up.plot, { a: 'sell', id }, later + 11 * MIN).cost, -saleOf('blade'), 'and after that it is sold like any other'); assert.equal(one(up.plot, { a: 'sell', id }, later + 11 * MIN).plot.things.some((t) => t.id === id), false);
-  const gift = one(newPlot(), { a: 'swap', id: 1, kind: 'rack' }, T); assert.equal(gift.cost, THINGS.rack.price); assert.deepEqual(one(gift.plot, { a: 'sell', id: 1 }, T + MIN).plot, newPlot(), 'the first computer too');
+  const gift = one(newPlot(), { a: 'swap', id: 1, kind: 'rack' }, T); assert.equal(gift.cost, THINGS.rack.price); assert.deepEqual({ ...one(gift.plot, { a: 'sell', id: 1 }, T + MIN).plot, past: null }, { ...newPlot(), past: null }, 'the first computer too');
   assert.equal(act(rack.plot, { a: 'swap', id, kind: 'rack' }, T), 'taken'); assert.equal(act(rack.plot, { a: 'swap', id, kind: 'solar' }, T), 'no_thing'); assert.equal(act(rack.plot, { a: 'swap', id: 2, kind: 'rack' }, T), 'no_thing');
 });

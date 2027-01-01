@@ -46,10 +46,37 @@ Both ways out should leave you wanting another match, so both let you start agai
   to the inventory can be taken straight into the next match. They never go by themselves, because they can be lost.
 - **Being deleted.** The card waits 0.7 seconds, so that you see what happened. It says who did it, what was in their hands and how much health they had left. The match itself never tells
   more than anybody nearby could see. After an ability or a run-over it also says what was in their hands, not what did it.
+- **One goal, and the rest behind one press.** What was won or lost goes first. Then comes the closest of four goals: what is next in the plot, passing somebody in the league, the errand and a challenge. For the plot and the league, close means how many lives like this one it takes, and
+  for the other two how much of it is done. Whoever unfolds the rest finds it so the next time. What one brings in goes there too, unless there is something in it.
+- **What does not happen every day has more room:** the best upload, having deleted whoever was in the lead, and going up to another league, which is told once when one comes back. Nothing comes with any of them.
 - **The closest challenge** is the one with the largest part done. Records, such as the best upload, only count when there is nothing else, because each match starts them from zero. Guests see the
   one that this match would have left them closest to. Private matches do not count for any, so they show none.
-- **What one brings is chosen each time that it is lost.** After being deleted the amount goes back to none, the button to play says how much would go in, and the final screen always says how much is saved.
+- **What one brings is chosen each time that it is lost.** After being deleted the amount goes back to none, and so it does when the page is loaded again, the button to play says how much would go in, and the final screen always says how much is saved.
 - **A guest can play again without losing the haul.** Everything uploaded in the last 15 minutes waits, and one account gets it all. The final screens and the menu say how long is left.
+
+## The first day
+
+The island introduces things one by one, and the menu does the same. Whoever has just created an account finds six ways to go: play, the plot, a friend, their bit, the options and the account. Then each upload opens one thing. `packages/shared/src/steps.ts` has
+which and when.
+
+| With upload | Opens | Why then |
+|---|---|---|
+| 1 | Inventory and armoury | There is something to keep. What one goes in with is one line next to Play, and pressing it brings out the weapons and the abilities |
+| 2 | Weekly league and ranking, creating a match, suggestions and the guide | Points need tokens |
+| 3 | The city | By then the plot has something of one's own |
+| 4 | The shop | Its first thing costs 200 tokens, about twenty minutes of somebody who is learning |
+| 5 | Challenges and collection | They ask for more than playing and uploading. The closest one is on the final screen from the first match |
+
+- **Uploads are what counts,** because they never go down and the account keeps them anyway. Being deleted closes nothing, and private matches do not count.
+- **The inventory opens before if a challenge has put something in it,** since some can be won without uploading. It counts as the first upload, so the next one opens the league. Nothing else that can be won is behind a closed door.
+- **Each thing says what it is once,** in one sentence next to where it is, which is also the way there. One for each time that somebody comes to the menu, however many have opened meanwhile. It goes when they look at it or go to play with it in front of them. The final screen says in a line what has just opened, so
+  whoever plays again and again knows that there is something new.
+- **What has not opened is not there.** No locks: the menu only says what comes with the next upload, and one's bit only has the parts that can be worn. The plot has no button to the city nor to the armoury before the menu does.
+- **The tokens to bring in** are in the menu from when there are enough for the first amount.
+- **Guests open the same** with what they upload in that browser, and an account created there starts with it, also with what was lost for waiting too long. That only opens the menu: no tokens come with it.
+- **A session that ends closes nothing:** the browser remembers how far the account had got. Somebody else who creates an account there has their own first day. What needs an account says so, as always.
+- **Whoever had an account before has the menu as it was,** with everything in sight, and starting over closes nothing. The demo has everything too, because it is there to show what there is.
+- **Two-step verification** is offered the first time that somebody opens **Account** after creating theirs in that browser, however long that takes. The recovery code is still shown at once, because losing it is serious.
 
 ## Tokens
 
@@ -185,12 +212,12 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
 instead of the island. Every number is in `packages/shared/src/plot.ts`.
 
-- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day.
+- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day. So the page shows the points first, and the tokens as the little extra that they are. They are what one would really gain with the energy that there is; if it is short, it says so and what there would be with enough.
 - **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
 - **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
 - **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.
 - **A server can take the place of another** for the difference. During the ten minutes, changing one's mind brings the old one back and everything is as it was.
-- **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. The house and its colours cannot be given back.
+- **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. A bigger house cannot be given back, nor can a colour once its ten minutes are over.
 - **The land can be cleared and planted again.** The trees and rocks from the start give nothing when they go, and the shop has more for a few tokens. The first computer was a present, so it gives nothing either.
 - **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, fences and other low things (`low` in `THINGS`) do not stop it, and neither does the edge
   of the plot.
@@ -211,7 +238,9 @@ What the page adds to those rules:
 - **The front of the house is always open and the camera always looks from the street.** It moves and gets closer, but does not turn, so nobody gets lost and everything inside is in sight.
 - **It has the light of the clock of whoever looks,** and a button for another one, until they close the page. Lamps, servers, the crystal and the goose shine at night.
 - **One's own bit does what one says,** with the keys or by pressing on the ground, and goes back to its own business after ten seconds.
-- **What has just been bought can be undone** with one button, for as long as all of it comes back. Nothing is ever bought or sold at a price other than the one on the button.
+- **The last thing that one did can be undone** with one button, and then the one before, for ten minutes each: buying, selling, moving, changing a server and painting. What was drawn at once, such as a path, goes at once. It says what it would do and how many tokens that takes or gives, and it asks first if it is dear or if what goes is no longer on sale. What was sold comes back for what it gave, also if it was only on sale last week. A bigger house stays, and what was done before it cannot be undone any more.
+- **Nothing is ever bought or sold at a price other than the one on the button.**
+- **Removing several things** goes one press after another. It stops to ask for what costs more than 200, for what is only on sale some weeks and for what the house gave, and says when it is back or that it is only put away.
 - **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
 - **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
 - **Guests can try it** with tokens that are not real. It is said from the start and once more when they leave, and nothing of it is kept.
@@ -224,6 +253,7 @@ Four things for the garden that are on sale until Monday at 00:00 UTC, when the 
 - **Nobody has to hurry.** It says when they go and that they come back, at the same price, within five weeks and with the exact day. Nothing repeats in two weeks in a row.
 - **It comes from the date alone,** so it is the same for everybody and nobody has to choose it. The server decides with its own clock.
 - **Whoever presses as the week turns gets it:** the server still sells what has just gone for 30 seconds.
+- **It says what is new and what one has.** New is what this browser has not shown in another week.
 - **What one has bought is like anything else.** It stays, moves and sells by the same rules, whatever is on the shelf.
 - All twelve cost 21,270 tokens: 35 hours of whoever is learning and 13 of whoever plays well.
 
@@ -331,6 +361,8 @@ The ranking of all time is one list where nobody new will ever reach the first o
 - **Capacity is counted for as long as it is there, and not how much it grows:** selling on Sunday and buying again on Monday would make it grow for half its price, and whoever has a full plot would grow nothing.
 - **A token is worth more in each league,** from 1 point to 12. Everybody in a group gets the same for it, so it only says how much the island weighs there. Without that it would decide everything at first and nothing later on.
 - **Six leagues:** Abacus, Gear, Tube, Transistor, Supercomputer and Singularity. Everybody starts in the first one. When the week ends the first 4 of each group go up and the last 3 go down, one league at most.
+- **Nobody is in one before it [opens](#the-first-day)** for them, so nobody sees them in a group either. What they win until then counts from the first moment. Whoever gets a place after Tuesday has begun and is not among the ones that go up reads that everybody starts from zero on Monday: otherwise it
+  only says that one is the last by far.
 - **Being away never costs anything.** Only whoever has finished a public match that week goes up or down. The rest stay in their league, however many points their servers make, and the next time they have the points of their servers since that Monday.
 - **A bot has every place without a person,** always marked as one, so that it is good for a single player. What it does in a week comes from the league, the week, the group and the seat, and never from how anybody is doing. There is one for each step between
   the least and the most of its league, so somebody is always close. It builds and plays on some days, and its points never go down.
@@ -688,7 +720,7 @@ People will get more out of the grenade and the smoke than bots do, so watch the
 | | Other weapons with their skins, and abilities that have to be found | Protected for 7 days, then they can be lost |
 
 - Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
-- What is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
+- Once challenges have [opened](#the-first-day), what is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
 - Everything a guest needs to look good is free: four bodies, two kinds of eyes, two hats and nine colours. The rest needs an account.
 - Permanent rewards are never stronger. The weapons of weekly and monthly challenges can be, because in the end they are lost. Nothing random is ever paid for.
 - Starting your statistics over keeps what you have unlocked.
@@ -755,7 +787,7 @@ They follow the same rules as weapons, so the inventory is where the next match 
   bug is not kept either, nor [the weapon that bugs lend](#the-first-weapon). Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
   them into something to keep.
 - **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
-- **Nothing goes by itself.** All of it is chosen each time, in the menu or on the final screen, because it can be lost and may have been bought. One button puts together [the same as the last time](#the-armoury).
+- **Nothing goes by itself after a match.** All of it is chosen each time, in the menu or on the final screen, because it can be lost and may have been bought. What was chosen and has not gone yet stays chosen, also if the page is loaded again, as far as it is still at home, and the menu shows it next to Play. One button puts together [the same as the last time](#the-armoury).
 
 ### The armoury
 
@@ -766,14 +798,15 @@ bet, like bringing tokens: what goes can be lost. Every number is in `ARMORY`, i
 - **It asks for what a thing is worth,** the same number that counts towards the 500. A machine asks for three quarters, so walking to one is still the cheap way. At home one pays for landing with it.
 - **What is bought can be worth 250 at most until it has won something.** That is the limit of an outfit made only with tokens. What was found on the island does not count. What was bought stops counting when it comes back from a life that won at least 50 tokens (`LEAST_HAUL`), in tokens or in
   things. Otherwise landing and uploading at once, which takes eight seconds, would go round the limit. While it is out it counts too, because it may come back. So an outfit can go up to 500 with what one has won.
-- **No tokens go without being in sight.** The amount to bring in is remembered, so it is next to the button to the island and on it, and can be changed there. From the plot, where it cannot be seen, whoever has chosen something that can be lost goes through the menu first.
+- **Only the limit that is closer is in sight,** of the 250 and the 500, what does not fit says so before pressing it, and the reason why something has not been taken is on the thing and next to the button. With both, people read that there was room in one, ran into the other and went in without armour.
+- **No tokens go without being in sight.** The amount to bring in starts at none in each visit, and it is next to the button to the island and on it, and can be changed there. From the plot, where it cannot be seen, whoever has chosen something that can be lost goes through the menu first.
 - **Nothing is spent until one presses a button with the whole price on it.** Choosing something that is not at home only adds it to the outfit. Pressing Play with something chosen and not bought says so once.
 - **The same again.** The menu and the final screen offer the outfit of the last time in one press: what is at home goes, and the button says what the rest costs. Then there is still Play to press. Armour with less than half of its points is changed for a new piece. What nobody
   sells stays out, and it says so.
 - **It never pays to buy and sell.** Weapons and armour give back half, and the rest nothing. It does not count as spent in the ranking either, or going round would raise a place.
 - **A bigger house shows more and gives nothing else.** The small ones have a board with the two best weapons, three consumables and a piece of armour, and the loft has room for nearly everything. What one can keep is the same for everybody: more room would be strength for whoever
   has a tower. Neighbours never see any of it.
-- **Whoever ignores it plays as before.** The menu has one line for it, and only once there is something at home or tokens for the cheapest thing. Guests read that it needs an account.
+- **Whoever ignores it plays as before.** The menu has one line for it, and only once it has [opened](#the-first-day). Guests read that it needs an account.
 
 With 8 of the 40 bots starting every life with each outfit and 8 more like them with a basic weapon, over 36 rooms of 14 minutes for each row. What is left over is the tokens and the things that they take home, less what coming in like that costs each time:
 
