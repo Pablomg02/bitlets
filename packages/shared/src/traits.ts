@@ -14,6 +14,6 @@ export const packFinish = ({ skin, trait }: Pick<Held, 'skin' | 'trait'>) => WEA
 export function unpackFinish(n: number): { skin: WeaponSkin; trait?: TraitId } { const trait = TRAIT_IDS[Math.floor(n / SKINS) - 1]; return { skin: WEAPON_SKINS[n % SKINS]!, ...(trait ? { trait } : {}) }; }
 export const isTrait = (t: unknown): t is TraitId => (TRAIT_IDS as readonly unknown[]).includes(t);
 /** What a trait changes, in percent, for the texts that tell it: how much more or less of each thing. */
-export function traitWords(id: TraitId): Record<'damage' | 'rate' | 'range' | 'magazine' | 'reload', number> {
-  const { damage = 1, rate = 1, range = 1, magazine = 1, reload = 1 }: Trait = TRAITS[id], off = (k: number) => Math.round(Math.abs(k - 1) * 100); return { damage: off(damage), rate: off(1 / rate), range: off(range), magazine: off(magazine), reload: off(reload) };
+export function traitWords(id: TraitId): Record<'damage' | 'rate' | 'range' | 'magazine', number> {
+  const { damage = 1, rate = 1, range = 1, magazine = 1 }: Trait = TRAITS[id], off = (k: number) => Math.round(Math.abs(k - 1) * 100); return { damage: off(damage), rate: off(1 / rate), range: off(range), magazine: off(magazine) };
 }
