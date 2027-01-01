@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, AMMO_IDS, CLAIM_MINUTES, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice,
+  ABILITIES, AMMO_IDS, CLAIM_MINUTES, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice, UPDATE_SECONDS,
   type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn,
 } from '@bitlets/shared';
 import { Limiter, Places, shares } from '../api/limiter.ts';
@@ -39,6 +39,8 @@ const codeOf = (room: Room) => (room.isPrivate ? room.code : null);
  * page that notices a cut comes back through another connection long before.
  */
 const LOOK_MS = 5000, QUIET_LOOKS = 3;
+/** How often it looks whether the matches can end before an update, and how long it waits afterwards for somebody to stop the server. If nobody does, people can play again. */
+const ENDS_MS = 250, FORGOTTEN_MS = 60_000;
 type Refused = Extract<ServerMessage, { t: 'error' }>['code'];
 type Join = Extract<ClientMessage, { t: 'join' }>;
 /** What each life says that it brings. A browser wrote it, so it can be anything. */
@@ -64,6 +66,8 @@ export class Rooms implements RoomHost {
   private last = performance.now();
   private debt = 0;
   private closed = false;
+  /** When the matches end because another version is about to come in, or null. */
+  private ends: number | null = null; private ender: NodeJS.Timeout | undefined;
   /** How many times everybody had started over the last time that it looked. */
   private era: number;
   /** Average milliseconds of work per tick, for the health report. */
@@ -98,9 +102,29 @@ export class Rooms implements RoomHost {
     if (!this.closed) this.timer = setTimeout(() => this.advance(), Math.ceil(step - this.debt));
   }
 
+  /* ---------- Another version ---------- */
+  get updating() { return this.ends !== null; }
+  /** Seconds until the matches end for another version: 0 once they have, and null if nobody has said that there is one. */
+  get updatesIn(): number | null { return this.ends === null ? null : Math.max(0, Math.ceil((this.ends - Date.now()) / 1000)); }
+  /**
+   * Another version is ready. Whoever is playing hears it and has a while to finish, and nobody starts another life. The matches end when the time is up, or before if
+   * nobody is alive in them. It does not stop the server: whoever has asked for this does it then.
+   */
+  warn(seconds = UPDATE_SECONDS) {
+    if (this.closed || this.updating) return; this.ends = Date.now() + seconds * 1000;
+    for (const room of this.rooms.values()) for (const p of room.players) this.tellUpdate(room, p);
+    this.endInTime();
+  }
+  private tellUpdate(room: Room, p: Player) { if (this.updating) room.send(p, { t: 'updating', seconds: this.updatesIn! }); }
+  private endInTime() {
+    if (Date.now() < this.ends! && this.find((p) => !p.bit.gone)) { this.ender = setTimeout(() => this.endInTime(), ENDS_MS); return; }
+    this.ends = Date.now(); for (const r of this.rooms.values()) r.close(); this.rooms.clear();
+    this.ender = setTimeout(() => { this.ends = null; console.warn('The matches ended for an update, and nobody has stopped the server. People can play again'); }, FORGOTTEN_MS);
+  }
+
   /* ---------- Rooms ---------- */
   open(isPrivate: boolean, owner = '', bots: BotChoice = 'mixed'): Room | null {
-    const { maxRooms } = this.config; if (this.closed || this.rooms.size >= maxRooms) return null;
+    const { maxRooms } = this.config; if (this.closed || this.updating || this.rooms.size >= maxRooms) return null;
     if (isPrivate) {
       // Some room is always left for public matches, so nobody can close the server by opening private ones.
       const all = [...this.rooms.values()].filter((r) => r.isPrivate), kept = maxRooms > 1 ? Math.max(1, Math.floor(maxRooms / 4)) : 0;
@@ -291,18 +315,19 @@ export class Rooms implements RoomHost {
       const haul = account === null ? this.haul(m.resume) : null;
       if (back) {
         // Until a new life starts, what it has chosen is still to be used.
-        chosen = m; waits = true; seat = back; back.player.session = session?.id ?? null; const returns = typeof m.resume === 'string'; back.room.attach(back.player, ws, account === null ? m.resume! : null);
+        chosen = m; waits = true; seat = back; back.player.session = session?.id ?? null; const returns = typeof m.resume === 'string'; back.room.attach(back.player, ws, account === null ? m.resume! : null); this.tellUpdate(back.room, back.player);
         const { bit } = back.player; if (!bit.gone) { waits = false; return; }
         // The life ended while nobody was connected, or its end was sent to a connection that was already dead, or another tab was looking at the final screen. Only in the
         // last case start a new one here: a page that returns has not seen the end, because after seeing it there is nothing to return to.
         const end = back.player.unseen || returns ? this.stillGood(back.room.ending(back.player)) : null;
-        if (end) back.room.send(back.player, end); else restart(back, m, m);
+        if (end) back.room.send(back.player, end); else if (this.updating) refuse('updating'); else restart(back, m, m);
         return;
       }
       // The match of this guest ended while it was away, perhaps because the server stopped.
       if (haul) { ws.send(JSON.stringify(haul)); ws.close(1000); return; }
       // It comes back too late: before anything else it has to know what happened.
       const who = account ?? m.resume, late = typeof m.resume === 'string' ? this.lostOf(who!).get(who!) : undefined; if (late) { ws.send(JSON.stringify(this.stillGood(late.end))); ws.close(1000); return; }
+      if (this.updating) { refuse('updating'); return; }
       if (m.friends !== undefined && !team) { refuse('no_team'); return; }
       const room = !this.joins.ok(address) || !this.hasRoom(address) ? 'full' : team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
@@ -317,7 +342,7 @@ export class Rooms implements RoomHost {
       // After leaving, being replaced by another tab or closing the server, this connection has no say.
       if (player.ws !== ws || !room.players.has(player)) return;
       playing();
-      if (m.t === 'again') { this.startOver(); if (!room.players.has(player)) return; if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
+      if (m.t === 'again') { this.startOver(); if (!room.players.has(player)) return; if (this.updating && player.bit.gone) { refuse('updating'); return; } if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     };
     const spend = () => { const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND) - 1; refill = now; if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return budget >= 0; };
     // No browser sends these.
@@ -340,5 +365,5 @@ export class Rooms implements RoomHost {
     });
   }
 
-  close() { this.closed = true; clearTimeout(this.timer); clearInterval(this.watch); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
+  close() { this.closed = true; clearTimeout(this.timer); clearTimeout(this.ender); clearInterval(this.watch); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
 }

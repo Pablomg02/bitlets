@@ -23,6 +23,8 @@ export const VIEW_RADIUS = 1500;
  * out of a fight: among 40 bots, 83% of those left alone are still standing after 20 seconds and 78% after 60. With more, those who never come back would take up places for too long.
  */
 export const RESUME_SECONDS = 60;
+/** How long the matches go on once whoever runs the server is about to put another version. During that time nobody starts another life. */
+export const UPDATE_SECONDS = 60;
 /** The client closes with this a connection that has gone silent: it is coming back through another one. */
 export const COMING_BACK = 4003;
 /** From the warning on the ground to the blow. */
@@ -236,7 +238,11 @@ export type ServerMessage =
       claim?: string }
   | { t: 'error'; code: 'version' | 'full' | 'no_room' | 'bad_join' | 'kicked' | 'elsewhere'
       /** The invitation is not good any more, everybody who fits has already come, or they do not fit in the match. */
-      | 'no_team' | 'team_full' | 'match_full' }
+      | 'no_team' | 'team_full' | 'match_full'
+      /** Another version is about to come in, so nobody starts a life. */
+      | 'updating' }
+  /** Another version comes in after so many `seconds`: then the match ends with `cut`, and nobody loses what they carry. Also for whoever comes back meanwhile. */
+  | { t: 'updating'; seconds: number }
   | { t: 'pong'; n: number };
 export type Snapshot = Extract<ServerMessage, { t: 's' }>;
 /** For a page that has just been opened: whether their bit is alone on the island, with the seconds that it waits for them or null if nobody counts them yet, or how it ended without them. */

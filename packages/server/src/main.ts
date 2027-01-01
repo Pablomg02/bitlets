@@ -14,4 +14,6 @@ for (const event of ['uncaughtException', 'unhandledRejection'] as const) proces
   setTimeout(() => process.exit(1), 5000).unref();
   void server.close().finally(() => process.exit(1));
 });
+/** Whoever runs the server is about to put another version: deploy/update.sh says it with this, and stops the server once the matches have ended. */
+process.on('SIGUSR2', () => { console.log('Another version is about to come in. The matches end in a while'); server.rooms.warn(); });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void server.close().then(() => process.exit(0)));
