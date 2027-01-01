@@ -32,7 +32,8 @@ id_of() { podman image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
 forget() { if [[ -n $1 && $(podman image inspect --format '{{len .RepoTags}}' "$1" 2>/dev/null) == 0 ]]; then podman rmi "$1" >/dev/null 2>&1 || true; fi; }
 
 # What the game says about itself. It is asked inside its container, so neither the port nor a firewall matters.
-health() { podman exec bitlets wget -q -T 5 -O - http://127.0.0.1:8080/healthz 2>/dev/null; }
+# systemd asks, because a session that forbids memory dumps, as some careful systems do, cannot start anything in a container with a limit of one byte.
+health() { systemd-run --user --quiet --wait --pipe --collect podman exec bitlets wget -q -T 5 -O - http://127.0.0.1:8080/healthz 2>/dev/null; }
 running() { health | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
 # Waits up to a minute for an answer: from that version, or from any if none is given.
 answers() {
