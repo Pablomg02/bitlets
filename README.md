@@ -1,6 +1,6 @@
 # Bitlets
 
-![In a town at sunset, a bit makes a giant bug drop its tokens, another uploads theirs to the cloud under fire, and two more ride past on motorbikes. Coming soon to bitlets.io](docs/images/posters/github-en.jpg)
+![In a town at sunset, a bit makes a giant bug drop its tokens, another uploads theirs to the cloud under fire, and two more ride past on motorbikes. Play at bitlets.io](docs/images/posters/github-en.jpg)
 
 A casual multiplayer extraction game for the browser: fight for the resources of Cache Island, get them out in time and build your house.
 
@@ -19,8 +19,8 @@ It stands in a city, next to those of your neighbours, and every week it scores 
 
 ![Two bits meet next to a machine](docs/images/match.jpg)
 
-> **Status:** alpha. It changes a lot, and the progress of everybody may go back to zero. The official server opens soon. Until then you can [run it yourself](#run-it), with accounts, bots and
-> private matches. It works on phones and tablets too.
+> **Status:** alpha. It changes a lot, and the progress of everybody may go back to zero. [**Play it at play.bitlets.io**](https://play.bitlets.io), also on phones and tablets, or
+> [run it yourself](#run-it), with accounts, bots and private matches.
 >
 > [**The website**](https://bitlets.io) has the player guide and the developer guide.
 
