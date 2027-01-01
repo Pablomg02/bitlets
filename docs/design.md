@@ -716,7 +716,7 @@ In the middle of a match there was little left to spend a lot of tokens on, and 
 
 - **Only tokens won on the island in that life pay,** as in the black market. What was brought stays as it was.
 - **It is for that life.** The weapon goes home as it was found, trait included. An MK5 would be over the 500 tokens that can be brought in, so at home nobody could ever use it, and whoever landed with one would have risked nothing for it.
-- **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved, besides the one that was found. That is what makes it worth more. A protected weapon stays in the inventory of its owner, so what falls is a copy on loan, for that match only: a real one would be made out of nothing.
+- **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved. If both that one and the one that was found fall, one of them can be taken, like everything that somebody leaves. That is what makes it worth more. A protected weapon stays in the inventory of its owner, so what falls is a copy on loan, for that match only: a real one would be made out of nothing.
 - **Everybody sees it.** Each one has its step next to its name, and whoever carries an MK5 is on the map of everybody, unless they are hidden.
 - **Any weapon can be improved,** the basic ones and the ones that bugs lend too, so whoever is learning has a first step close by.
 - **The first steps are cheap and the last ones are not,** for about the same. Reaching the end is hard: of the lives of normal bots, 42% would win 400 tokens if they never uploaded, 21% would win 800 and 4% would win 2,200.
@@ -740,7 +740,7 @@ Two normal bots with the same weapon, one of them improved. 800 fights for each 
 
 - **The machine only does the step that was on the screen,** to the weapon that was on it. Two quick clicks are not two steps.
 
-In six whole matches of 20 minutes, bots buy 39 MK2 and five MK3 in each one, an MK4 in one of every three and never an MK5: what that one does has only been measured in fights set up for it. They upload less, because they spend it: 19 times and 11,200 tokens in each match, against 28 and 17,700 in the same ones without upgrades. They are deleted as often, 170 times against 180, so nobody has become untouchable. People will save more: watch `t_buy` and whether whoever gets to MK5 is ever deleted.
+In six whole matches of 20 minutes, bots buy 39 MK2 and five MK3 in each one, hardly ever an MK4 and never an MK5: what that one does has only been measured in fights set up for it. They upload less, because they spend it: 19 times and 11,200 tokens in each match, against 28 and 17,700 in the same ones without upgrades. They are deleted as often, 170 times against 180, so nobody has become untouchable. People will save more: watch `t_buy` and whether whoever gets to MK5 is ever deleted.
 
 ### Armour
 

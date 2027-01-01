@@ -49,6 +49,10 @@ test('it only takes what was won on the island', () => {
   const both = put(price + 500, 500); assert.ok(sim.deal(both, 'heavy')); assert.equal(both.tokens, 500); assert.equal(both.life.paid ?? 0, 0, 'what it brought is still there'); assert.equal(bonusOf(both.life, both.tokens), 0);
 });
 
+test('having one on loan is no reason not to buy it', () => {
+  for (const given of [undefined, true] as const) { const { sim, m, me, notices } = meet(), ware = m.stock.find((w) => w in WEAPONS)! as 'freezer'; sim.hold(me, { id: ware, skin: 'stock', ...(m.trait ? { trait: m.trait } : {}), ...(given ? { given } : {}) }); assert.equal(deal(sim, me, ware), !!given); if (given) assert.equal(me.weapon.given, undefined); else assert.equal(notices.at(-1), 'already_yours'); }
+});
+
 test('nobody buys from far, from a closed one or what it does not have', () => {
   const { sim, m, me } = meet(); m.stock = ['laser', 'helper', 'heavy']; assert.ok(!sim.deal(me, 'freezer')); me.y += MARKET.reach + 40; assert.ok(!sim.deal(me, 'heavy')); assert.equal(sim.hint(me)?.k === 'market', false); me.y -= MARKET.reach + 40;
   assert.deepEqual(sim.hint(me), { k: 'market' }); m.open = false; assert.ok(!deal(sim, me, 'heavy')); assert.notEqual(sim.hint(me)?.k, 'market'); assert.equal(me.tokens, 3000);
