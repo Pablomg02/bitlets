@@ -28,6 +28,7 @@ A server that only you and your friends can reach may be a "purely personal or h
    | `OPERATOR_NAME` | `Marina Ejemplo` | Who answers for the data |
    | `OPERATOR_CONTACT` | `hello@example.com` or a web page | Where to use a right or report a name. Read it often: you have a month to answer |
    | `HOSTING_PROVIDER` | `Example Hosting` | Whoever rents you the machine also handles the data. Leave it out if the computer is yours |
+   | `NETWORK_PROVIDER` | `Cloudflare` | The company that the connections pass through before they get to your server, if there is one. Read [what changes](#a-company-in-front-of-the-server) |
    | `SERVER_COUNTRY` | `DE` | Two letters. Outside the European Economic Area you need more than this page (GDPR, articles 44 to 49) |
    | `BACKUP_DAYS` | `14` | How long each [copy of the accounts](self-hosting.md#back-up) is kept. The daily copy obeys it. `0` if you want none |
    | `LOG_DAYS` | `0` | How long logs with addresses last. `0` if no log has them, as with the proxy that comes with the game |
@@ -59,7 +60,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 
 | Table | What it has | Until |
 |---|---|---|
-| `accounts` | `id`, `name`, `name_key` (the same name as it looks, so that nobody takes one that passes for it), `created`, `used` (last use), `renamed` (last change of name), `look` and `tokens`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `spent` is how many tokens it has spent on looks and has put into its plot, which the ranking counts. `in_ranking`, whether the ranking shows them, and `in_city`, whether their neighbours do. `name_removed`, when the host took the name away, until they have read about it. `barred` is since when the host has its plot out of sight, or nothing | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
+| `accounts` | `id`, `name`, `name_key` (the same name as it looks, so that nobody takes one that passes for it), `created`, `used` (last use), `renamed` (last change of name), `look` and `tokens`. `password` and `recovery` as scrypt hashes, and `password_changes`, how many there have been. `spent` is how many tokens it has spent on looks and has put into its plot, which the ranking counts. `in_ranking`, whether the ranking shows them, and `in_city`, whether their neighbours do. `name_removed`, when the host took the name away, until they have read about it. `progress_reset`, when the host [put everybody back to zero](#put-everybody-back-to-zero), until they have read about it. `barred` is since when the host has its plot out of sight, or nothing | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
 | `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, `kept` (whether they asked to stay signed in), and `browser` and `system`, one word each. Never an address | Signing out or closing it. By itself it ends a day after its last use, or 60 days after signing in if they asked to stay. The row goes within two days more |
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
 | `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads and so on. `opened` is how much of the menu is open besides what `uploads` says: for whoever had an account before it opened little by little, has started over, uploaded as a guest without an account in time, or won something for the inventory before uploading | Starting over, except `opened`, or with the account |
@@ -82,9 +83,10 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `host_actions` | Nothing about anyone: `what` the host has done with [the tool](#the-tool) and when (`at`), in one numbered row (`id`) for each thing | The server writes it in its log, within a second or when it starts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
 | `deleted_accounts` | The number (`id`) of each account that somebody asked to delete, and the `day`, counted from 1970. Nothing else. Without it, restoring a backup would bring the account back | No backup has the account: `BACKUP_DAYS` after the deletion, and a day or two more. While new backups fail the old ones stay, and so does this. Two years if `BACKUP_DAYS` is empty, a day at most if it is `0` |
+| `resets` | Nothing about anyone: each time that the host has put everybody back to zero, numbered (`id`), and when (`at`) | For ever |
 | `retention_job` | Nothing about anyone: when the daily job last ran (`at`), until when it leaves accounts alone (`wait`) and when the last good backup was made (`copied`), in one row (`id`) | For ever |
 
-Every table but `accounts`, `claims` and the last four points to its `account` and goes with it, except suggestions sent without one. What has expired stops counting at once, and its row
+Every table but `accounts`, `claims` and the last five points to its `account` and goes with it, except suggestions sent without one. What has expired stops counting at once, and its row
 goes within a day. SQLite also counts how many accounts and stored things there have ever been, in
 `sqlite_sequence`.
 
@@ -138,11 +140,31 @@ not enough: we tried it.
 | What | When it appears | Until |
 |---|---|---|
 | Cookie `__Host-bitlets_session`, or `bitlets_session` without HTTPS: a random key, out of reach of scripts, `SameSite=Lax` and, with HTTPS, `Secure` | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
-| Local storage, `bitlets`: guest name, look, weapon, abilities, what they last took into a match from the inventory, what they have chosen from it for the next one, with the number of each thing and when the account was created, the look they are saving for, camera, picture quality, names, shake, volume, music, language, whether it has explained what uploading is for, whether it has explained the sign of peace, whether anything has been uploaded yet, whether it has explained what the servers of the plot are for, the week in which it first showed each thing of the shelf, how many times a guest has, how much of the menu was open for the last account that was used here, what the menu has introduced, and whether that account has still to be offered two-step verification, with when it was created | Changing something in the menu, when the game lowers the picture quality by itself, when it has given one of those explanations, on opening the shelf of the plot, when making the sign of peace for the first time, or with the first upload | The player clears it |
+| Local storage, `bitlets`: guest name, look, weapon, abilities, what they last took into a match from the inventory, what they have chosen from it for the next one, with the number of each thing and when the account was created, the look they are saving for, camera, picture quality, names, shake, volume, music, language, whether it has explained what uploading is for, whether it has explained the sign of peace, whether anything has been uploaded yet, whether it has explained what the servers of the plot are for, the week in which it first showed each thing of the shelf, how many times a guest has, how much of the menu was open for the last account that was used here, what the menu has introduced, and whether that account has still to be offered two-step verification, with when it was created, and the last notice of the server that the player has put away | Changing something in the menu, when the game lowers the picture quality by itself, when it has given one of those explanations, on opening the shelf of the plot, when making the sign of peace for the first time, or with the first upload | The player clears it |
 | Session storage, `bitlets-back`: for a guest who is playing, the random code to return to their bit | Entering a match without an account | The match ends, they leave it, or the tab is closed |
 
 Nothing else: no other databases, no service worker, and no request to any other site. The files with codes or data are
 only saved if the player asks for them.
+
+### A company in front of the server
+
+Some hosts do not open their network: a company receives the connections and brings them to the server, as a Cloudflare Tunnel does. Set `NETWORK_PROVIDER` to its name. That company opens the encryption to do its work, so it can see
+everything that goes through, passwords included, and it sees the address of each player. The privacy page says so, and stops saying what is no longer true: that what the server keeps goes to no other, and that no log has addresses.
+
+For `Cloudflare` the page also says what Cloudflare publishes. We read it on 1 January 2027:
+
+| The page says | Where it comes from |
+|---|---|
+| It works for you | [Its data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), 2.3: it is your processor. The [subscription agreement](https://www.cloudflare.com/trust-hub/gdpr/) includes it, so there is nothing to sign |
+| It keeps addresses in its logs for a time that it does not specify | It only says [for a limited period of time](https://www.cloudflare.com/trust-hub/gdpr/), and that what is in those logs is mostly addresses. We found no number of days for the free plan |
+| The United States and other countries | The addendum, section 6, with the Data Privacy Framework and the standard contractual clauses. The framework is [being challenged](https://eur-lex.europa.eu/eli/C/2025/6610/oj/eng) before the Court of Justice (C-703/25 P). If it falls, the clauses stay |
+| It makes statistics to protect its network, and answers for that itself | [Its privacy policy](https://www.cloudflare.com/privacypolicy/): "Network Data", and where it says of what it is the controller |
+| `__cf_bm` and other cookies | [Its list of cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/). They come with its protection against bots |
+
+**Turn off what would make the page untrue.** In the panel of Cloudflare, for the domain of the game: [Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/), which adds a program that measures visits, and
+[Network Error Logging](https://developers.cloudflare.com/network-error-logging/), which asks browsers to tell Cloudflare about failures. Without [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) there are normally no cookies either, and the game has its own limits.
+
+For any other company the page says that you have not said how long it keeps addresses, or where. If you use one, write it in `packages/server/src/legal`.
 
 ### Backups and logs
 
@@ -175,13 +197,13 @@ Fill in the first two lines and keep it with your papers. You only show it to th
 authority, or a player.
 
 - **Controller:** your name, address, email and phone.
-- **Machine:** the provider, its country and the date you accepted its agreement.
+- **Machine:** the provider, its country and the date you accepted its agreement. The same for the company in front of it, if there is one, with the countries outside the European Economic Area where it may handle data and under what.
 
 | Activity | Purpose | Legal basis | People and data | Who receives it | Until |
 |---|---|---|---|---|---|
 | Accounts | Keep the progress of each player | Contract, 6.1.b | Players: name, password hash, look, progress, dates | The provider of the machine | Deletion, or `INACTIVE_ACCOUNT_DAYS` |
 | Account security | Keep others out and give accounts back | Legitimate interest, 6.1.f | Players: sessions, browser and system, second step, previous name and codes | The same | From 3 to 60 days, or turning it off |
-| Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same | An hour in memory, `LOG_DAYS` in logs |
+| Protecting the server | Stop floods and guesses, find faults | Legitimate interest, 6.1.f | Visitors: address | The same, and the company in front of the server if there is one | An hour in memory, `LOG_DAYS` in logs |
 | Ranking | Show who has most tokens | Legitimate interest, 6.1.f | Players: name and tokens | Anyone | While in the first 20, or until they leave it |
 | Weekly leagues | Show those of a group to each other | Legitimate interest, 6.1.f | Players: name, look, league, points and place | The up to 13 players of the same group | The week, or until they leave the ranking |
 | City | Show neighbours to each other | Legitimate interest, 6.1.f | Players: name, look and plot | The up to 13 players of the same city | While they have a seat, or until they hide |
@@ -241,6 +263,7 @@ podman exec -it bitlets node packages/server/dist/admin/main.js find
 | `clear` | Undoes `bar`, and settles what was reported. What the owner had chosen counts again |
 | `sign-out` | Closes its sessions. The password still works |
 | `delete` | Deletes it for good, after asking for the name again, and says when the last copy with it goes |
+| `reset-everybody` | Asks for no name. Puts the progress of all the accounts back to zero: [read this first](#put-everybody-back-to-zero) |
 
 `export` writes everything about the account except what protects it, the same as **Download** in the game. It goes to a file, so the command is
 a little different. It asks for the name too:
@@ -258,6 +281,29 @@ Send it to its owner and delete the file.
   you into any account.
 - **In a match,** a new name appears at once and the match goes on. Closing the sessions or deleting the account ends it for that player, who
   loses what they carried.
+
+#### Put everybody back to zero
+
+While the game is an alpha its rules may change so much that old progress makes no sense. This puts all the accounts back to zero, and keeps the accounts:
+
+```bash
+podman exec -it bitlets node packages/server/dist/admin/main.js reset-everybody
+```
+
+1. **Say it first, in the game.** The terms promise it. Write the day in `NOTICE_EN` and `NOTICE_ES` and restart the server some days before.
+2. **Make a copy of the accounts.** Nothing else can undo it, and restoring that copy brings all of it back.
+3. **Run it.** It says how many accounts there are and asks you to type a whole sentence. It happens to everybody or to nobody, also if the computer stops in the middle.
+4. **Take your notice away.** Each player reads once in the menu that it has happened.
+
+| Goes | Stays |
+|---|---|
+| Tokens, plots and what is in them, places in the city and what was reported of plots | The accounts, with their names, looks and dates |
+| What they bought, found or unlocked, and the inventory. A look that had to be won or bought is taken off until they have it again | Passwords, recovery codes, two-step verification and sessions. Nobody has to sign in again |
+| Statistics, collection, challenges, errands of the house and leagues | Whether they hide from the ranking or the city, and whether you have their plot out of sight |
+| What guests have uploaded and waits for an account | Suggestions, security notices, and the match counters, which have no names |
+
+The menu of whoever had it open [stays open](design.md#the-first-day). People can be playing: all the matches end within a second, those of guests too, and nothing of what is in them is saved. With 20,000 accounts the
+server stops for under a second on a laptop.
 
 ### Backups
 

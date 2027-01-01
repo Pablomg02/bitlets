@@ -28,6 +28,13 @@ test('it says who else receives the data, and only names a company if there is o
   for (const l of LANGUAGES) { const company = l === 'es' ? 'Esa empresa trata' : 'That company handles'; assert.ok(notice(l, ALL).includes(company)); assert.ok(!notice(l, { ...ALL, HOSTING_PROVIDER: '' }).includes(company)); const mail = l === 'es' ? 'proveedor de correo' : 'email provider'; assert.ok(notice(l, ALL).includes(mail)); assert.ok(!notice(l, { ...ALL, OPERATOR_CONTACT: 'https://example.com' }).includes(mail)); }
 });
 
+test('a company in front of the server is named, and what it makes untrue is not said', () => {
+  for (const l of LANGUAGES) {
+    const main = (said: Settings) => /<div class="text" id="text">([^]*?)<\/article>/.exec(notice(l, said))![1]!, html = main({ ...ALL, NETWORK_PROVIDER: 'Cloudflare' }), cookies = l === 'es' ? '<strong>Cookies nuestras.</strong>' : '<strong>Cookies of our own.</strong>'; assert.ok(html.includes(cookies) && html.includes('<code>__cf_bm</code>') && html.includes('cloudflare-customer-dpa')); assert.match(html, /Espacio Económico Europeo|European Economic Area/); assert.doesNotMatch(main(ALL), /Cloudflare|__cf/i); assert.ok(!main(ALL).includes(cookies));
+    const other = main({ ...ALL, NETWORK_PROVIDER: 'Otra <i>' }); assert.ok(other.includes('Otra &lt;i&gt;')); assert.doesNotMatch(other, /cloudflare|__cf/i);
+  }
+});
+
 test('on GitHub Pages it says that GitHub writes addresses down, and nothing about the settings of a server', () => {
   for (const l of LANGUAGES) {
     const said = { ...ALL, HOSTING_PROVIDER: PAGES }, html = notice(l, said); assert.ok(html.includes(GITHUB_PAGES) && html.includes('hello@example.com'));

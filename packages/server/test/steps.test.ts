@@ -7,6 +7,7 @@ import { ALL_OPEN, BEFORE, activeChallenges, LEAGUE, STEPS, THINGS, hasOpened, n
 import { Accounts } from '../src/storage/accounts.ts';
 import { openDatabase } from '../src/storage/database.ts';
 import type { Session } from '../src/storage/sessions.ts';
+import { BEFORE_RESETS } from './before-armory.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, WEEK = 2995, proof = { password: 'correct horse' }, dir = mkdtempSync(join(tmpdir(), 'bitlets-steps-')); let time = weekStart(WEEK) + 2 * DAY, n = 0;
@@ -45,7 +46,7 @@ test('a week that ends before the league opens leaves nothing behind, and whoeve
 });
 
 test('whoever had an account before keeps everything, and starting over closes nothing', async () => {
-  const w = world(), a = await w.join(), b = await w.join(), c = await w.join(); a.play(10); w.db.exec(`PRAGMA user_version = ${(w.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version - 1}`); w.db.close();
+  const w = world(), a = await w.join(), b = await w.join(), c = await w.join(); a.play(10); w.db.exec(`${BEFORE_RESETS} PRAGMA user_version = 20`); w.db.close();
   const again = openDatabase(w.at), accounts = new Accounts(again, () => time, null, new QuickPasswords()), open = (id: number) => { const k = reached(accounts.profile(id)!.totals); return STEPS.filter((s) => hasOpened(s, k)); }; for (const { id } of [a, b, c]) assert.deepEqual(open(id), STEPS);
   const start = async (id: number, session: Session) => assert.deepEqual(await accounts.clearProgress({ device: null, session, used: 0 } as never, proof, () => false), {}); await start(a.id, a.session); assert.deepEqual([accounts.profile(a.id)!.totals, open(a.id)], [{ opened: BEFORE }, STEPS]); accounts.record(a.id, { life: newLife(), ending: 'uploaded', tokens: 5 }); assert.deepEqual(open(a.id), STEPS); again.close();
   const now = world(), d = await now.join(); for (let i = 0; i < 2; i++) d.play(50); await now.accounts.clearProgress({ device: null, session: d.session, used: 0 } as never, proof, () => false); assert.deepEqual(d.open(), ['armory', 'league']); for (const step of STEPS.slice(2)) { assert.equal(nextStep(reached(d.profile().totals)), step); assert.equal(d.play(1).opens, step, 'the next upload opens what it said'); } assert.equal(d.play(1).opens, undefined); await now.accounts.clearProgress({ device: null, session: d.session, used: 0 } as never, proof, () => false); assert.deepEqual(d.profile().totals, { opened: ALL_OPEN }, 'not how many there were');
