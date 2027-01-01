@@ -123,7 +123,7 @@ Gone when the server stops, and never written to the disk by the game.
 | Invitations to play with friends: a random code, and who is playing with it | 15 minutes after the last of them leaves |
 | The plots of a city as the others see them, to answer sooner | A minute |
 | The match: name, look, position, what each player presses | It ends for that player, or a minute after the connection drops |
-| How a life ended with nobody connected, and what was lost with it: by the number of the account or, for a guest, by a random code | They have read it, a day, or the account is deleted |
+| How a life ended with nobody connected, and what was lost with it: by the number of the account or, for a guest, by a random code | They have read it, a day (15 minutes for a guest), or the account is deleted |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
 | The same for guests: a mark on their bit | They leave. What stays is one more in the count |
 | Proof of a correct password while the code is typed | 5 minutes |

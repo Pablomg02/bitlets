@@ -1099,7 +1099,7 @@ shoot; the driver cannot.
 3. A vehicle.
 4. What is only around: somebody to offer a pact to, and a machine a bit further.
 
-**For 3 s after being hurt a vehicle goes before 2,** because it is the way out. Before, the closest won and a machine was always the last:
+**A vehicle goes before 2 for 3 s after being hurt,** because it is the way out, and when it is more than twice as close as the rest: one has run to it. Not for whoever leans on a machine, where a scooter left there is right under them. Before, the closest won and a machine was always the last:
 
 | Walking up to it from 16 sides | Before | Now |
 |---|---|---|
@@ -1107,6 +1107,7 @@ shoot; the driver cannot.
 | A machine or a chest that one has ridden to: it opens, and one does not ride off | 11% | 97% and 100% |
 | A vehicle next to a machine: one can ride it on the way there | 95% | 93% |
 | The same, just hurt | 95% | 95% |
+| Going back to the vehicle left next to a chest | 100% | 100% |
 
 ### When the connection drops
 
@@ -1114,7 +1115,8 @@ The bit stays where it was for 60 s, still and defenceless, and the page goes ba
 
 - **The page says so:** that the bit is there, the seconds left and, afterwards, that it has probably gone. It never stops trying in the first five minutes. Whoever goes to the menu, closes the page or reloads it is offered to go back as soon as it opens
   with a connection.
-- **Nothing is lost in silence.** Whoever is late reads once what went with the bit and why, also the next day, with an account or without one if the page is the same.
+- **Nothing is lost in silence.** Whoever is late reads once what went with the bit and why: with an account also the next day, and without one in the same page for 15 minutes, which is what an upload waits. Afterwards it says that nothing is left.
+- For the first 3 s it is only two words, because most cuts are over by then. `Esc` asks before going to the menu.
 - **It is no way out of a fight.** Left alone among 40 bots, 83% of 135 bits were still standing after 20 s, 78% after 60 and 74% after 120. More than half of those who fall do it in the first ten seconds, whatever the limit is.
 - It was 20 s, and a tunnel cost everything. Most tunnels and lifts take less than a minute. With more, those who never come back would take up the places of a match.
 

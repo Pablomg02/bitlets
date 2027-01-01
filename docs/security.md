@@ -41,6 +41,7 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | New accounts | `SIGNUPS_PER_HOUR` |
 | Requests to the API | 600 a minute |
 | Connections to matches | `MAX_PER_ADDRESS`, and five times as many entries a minute |
+| Bits in matches, those that wait for somebody who has lost the connection included | `MAX_PER_ADDRESS`. Coming back to one is never refused |
 | Looking at the city | 60 a minute |
 | Looking at one's league | 60 a minute |
 | Private rooms | 2 open. Also 2 for a /56, and 4 for a /48 |

@@ -43,8 +43,11 @@ browser ──HTTP──> /            static client
   whoever was playing that is how long ago the network died. A hidden tab only speaks when asked, every 10 seconds, so for it that can be from 10 seconds on. Then the bit waits its minute like
   any other: at most 80 seconds after the network dies it is gone and its place is free. Browsers answer pings by themselves, so a hidden tab with a good connection keeps its place.
 - After a second without inputs the server leaves the bit still. What arrives right after such a gap was pressed before it, so it is thrown away. The end of a life is told again to whoever returns.
-- **How a life ended with nobody there** is kept in memory for a day or until they have read it (`lost` in `match/rooms.ts`), by account or, for a guest, by the token to return. Whoever comes back late gets that `end`, with `away` and what was `left`, instead of another life. A page
-  that has just been opened, or that was left in the menu by a cut, asks for it with `POST /api/away`, which also says whether the bit still waits. The token of a guest is in the session storage of that tab (`net/away.ts`).
+- **The page confirms each `end`** (`seen`), because a line that is dead looks open to the server for a while. Without that, the life counts as ended with nobody there.
+- **How a life ended with nobody there** is kept in memory until they have read it, by account for a day or, for a guest, by the token to return for as long as what they upload waits (`lost` in `match/rooms.ts`), and 5,000 of each at most. Whoever comes back late gets that `end`, with `away` and what was `left`, instead of another life. A page
+  that has just been opened, or that was left in the menu by a cut, asks for it with `POST /api/away`, which also says whether the bit still waits. 
+- A page whose token is from another life has been left behind, in another device for example. It is refused with `elsewhere` while somebody is with the bit.
+- The token of a guest is in the session storage of that tab (`net/away.ts`).
 
 ## Bots
 
@@ -80,7 +83,7 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
   address, so nobody can close a server like that. Afterwards, whoever does not fit is told so and the link is still good.
 - **In the simulation a team is a number,** `crew`, that its bits share from one life to the next (`Sim.side`). There is no boss, so nothing about vests applies.
 - **An account that already has a bit goes back to it,** whatever link it opens, and the page says so. If that life is over, it goes to its friends.
-- **A guest who closes the page cannot return to their bit,** so it gives up its place in the team at once. It stays on the island for a minute, like any other, and it is still nobody's rival among them.
+- **A guest who closes the page gives up their place in the team at once,** because opening the link again brings another bit. If they reload it and go back to the same bit, they have it again unless somebody has taken it. It stays on the island for a minute, like any other, and it is still nobody's rival among them.
 - Each snapshot has a row for each friend, from anywhere. One who does not move costs about two bytes.
 
 ## Storage
