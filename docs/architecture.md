@@ -520,7 +520,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 `VERSION`, such as `0.1.0` and without a `v`, is a variable of the build and not of the server: client, server, demo and website write it into what they make, and without it they say `dev`. `packages/shared/src/version.ts` reads it.
 
 - **Below 1.0.0, and in `dev`, the game is an alpha** (`isAlpha`). The menu, the form to create an account, the terms and the landing page say so because they ask there, so at 1.0.0 all of it goes with nothing else to change but the date of the legal pages.
-- **The menu shows the version of the page,** not the one of the server, and leads to the releases of the repository in `SOURCE_URL` or, if it is not on GitHub, to the code. A page that is older than the server is told to load again by `PROTOCOL`, which
+- **The menu shows the version of the page,** not the one of the server, and opens what has changed (`ui/news.ts`). Those texts are `news` in the translation files, so they come with the page and nothing is asked of GitHub. A page that is older than the server is told to load again by `PROTOCOL`, which
   only changes when they would not understand each other. Most pages have loaded again [before that](#another-version).
 
 ## Settings

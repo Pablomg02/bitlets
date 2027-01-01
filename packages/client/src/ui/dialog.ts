@@ -47,6 +47,8 @@ export class Dialog {
   private forget() { clearTimeout(this.due); this.coming = this.away = null; }
   /** What Escape does, in the ones that can be put away like that. */ private away: (() => void) | null = null;
   constructor() { addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open && this.away) { e.preventDefault(); this.away(); } }); }
+  /** What Escape does in the one that has just been shown. */
+  leaves(away: () => void) { this.away = away; }
   /** Closes what there is and shows something else in a moment. Until then there is nothing to press. */
   later(ms: number, show: () => void) { this.close(); this.coming = show; this.due = setTimeout(() => this.hurry(), ms); }
   /** Shows now what was coming. False when nothing was. */

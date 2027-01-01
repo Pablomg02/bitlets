@@ -13,6 +13,13 @@ export const en = {
   camera: 'Camera', cameraLow: 'Low', cameraTilted: 'Tilted', quality: 'Picture quality', qualities: { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' }, sound: 'Sound', music: 'Music', soundLow: 'Low', soundMedium: 'Medium', soundHigh: 'High', names: 'Names and health', shake: 'Camera shake', language: 'Language', on: 'On', off: 'Off',
   privacy: 'Privacy', terms: 'Terms', legalNotice: 'Legal notice', source: 'Source code', optionsKept: 'These options are kept in this browser.',
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
+  /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
+  news: {
+    '0.4': ['Press the version in the menu to read what has changed, as you have just done.'],
+    '0.3': ['Without an account you have a trial plot: you build with tokens that we lend you, and nothing is kept.', 'The suggestions for your plot are on the right, and can be folded.', 'With a mouse you can turn the view of your plot: drag with the middle or the right button.', 'With a mouse, the bar of the match sets its groups apart, so that each one is found at a glance.', 'Under Account you can get a recovery code whenever you want, in case you forget your password.'],
+    '0.2': ['Before each update you get a minute’s warning, and in public matches you keep everything you carry.', 'When there is a new version, the page loads again by itself.'],
+    '0.1': ['The game opens to everybody, as an alpha.', 'You can sign in or create your account right in the panel of the menu.', 'The island behind the menu moves smoothly again after a visit to your plot.'],
+  },
 
   signIn: 'Sign in', signUp: 'Create account', password: 'Password', copy: 'Copy',
   account: {

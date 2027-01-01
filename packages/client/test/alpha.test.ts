@@ -1,28 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { memory, type Box } from './page.ts';
+import { key, memory, type Box } from './page.ts';
 import { DEFAULT_LOOK, VERSION, noStock } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
 import type { Studio } from '../src/render/studio.ts';
 /* What a build writes is not here, so it is an alpha. At the end, all of it is run again as if it were 1.0.0. */
-const { Menu } = await import('../src/ui/menu.ts'), { loadSettings } = await import('../src/settings.ts'), { setLanguage, fill } = await import('../src/i18n/index.ts'), ALPHA = !VERSION.startsWith('1.');
+const { Menu } = await import('../src/ui/menu.ts'), { Dialog } = await import('../src/ui/dialog.ts'), { tellNews } = await import('../src/ui/news.ts'), { loadSettings } = await import('../src/settings.ts'), { setLanguage, fill } = await import('../src/i18n/index.ts'), ALPHA = !VERSION.startsWith('1.');
 
 const INFO = { name: 'Bitlets', signup: true, privateRooms: true, friends: true, suggestions: false, source: 'https://github.com/someone/isle', guide: '', players: 0, operator: '', inactiveDays: 730, keptDays: 60, minimumAge: 14 } as ServerInfo;
 const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0, look: { ...DEFAULT_LOOK }, rank: 3, created: 7, weapons: [], collection: [], bought: [], totals: {}, challenges: [], stored: [], storedAbilities: [], storedArmor: [], supplies: noStock(), armory: 0, twoFactor: false, backupLeft: 0, twoFactorEnds: null, notice: null, recovery: false, previousRecoveryUntil: null, nameChange: null, nameRemoved: null, progressReset: null, inRanking: true, league: null, ...o });
 async function open(who: Profile | null, info: Partial<ServerInfo> = {}) {
-  const asked: string[] = []; globalThis.fetch = (async (path: string, o?: { method?: string }) => { asked.push(`${o?.method ?? 'GET'} ${path}`); if (path === '/api/me/reset/notice') who!.progressReset = null; const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(who) : []; return { ok: true, json: async () => answer }; }) as unknown as typeof fetch;
-  const menu = new Menu(loadSettings(), { ready: false } as unknown as Studio, { play() {}, createRoom() {}, invite() {}, alone() {}, changed() {}, plot() {}, city() {}, plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted() {} }), root = menu.root as unknown as Box, settle = () => new Promise((r) => setTimeout(r, 5));
-  menu.show(); await settle(); return { menu, asked, settle, root, news: () => root.querySelectorAll('.news p').map((p) => p.textContent), version: () => root.querySelector('.version')!, away: async (item: string) => { root.querySelector(`[data-item="${item}"]`)!.press(); await settle(); } };
+  const asked: string[] = [], told: (() => void)[] = []; globalThis.fetch = (async (path: string, o?: { method?: string }) => { asked.push(`${o?.method ?? 'GET'} ${path}`); if (path === '/api/me/reset/notice') who!.progressReset = null; const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(who) : []; return { ok: true, json: async () => answer }; }) as unknown as typeof fetch;
+  const menu = new Menu(loadSettings(), { ready: false } as unknown as Studio, { play() {}, createRoom() {}, invite() {}, alone() {}, changed() {}, plot() {}, city() {}, news: (done) => { told.push(done); }, plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted() {} }), root = menu.root as unknown as Box, settle = () => new Promise((r) => setTimeout(r, 5));
+  menu.show(); await settle(); return { menu, asked, told, settle, root, news: () => root.querySelectorAll('.news p').map((p) => p.textContent), version: () => root.querySelector('.version')!, away: async (item: string) => { root.querySelector(`[data-item="${item}"]`)!.press(); await settle(); } };
 }
 
-test('the version is in the menu, and leads to what has changed', async () => {
+test('the version is in the menu, and tells what has changed in the language of the game', async () => {
   memory.clear(); for (const [l, x] of [['en', en], ['es', es]] as const) {
-    setLanguage(l); const page = await open(null), link = page.version() as unknown as { tag: string; href: string; textContent: string }; assert.deepEqual([link.tag, link.href, link.textContent], ['a', 'https://github.com/someone/isle/releases', fill(ALPHA ? x.alpha : x.version, { version: VERSION })]);
-    assert.equal(((await open(null, { source: 'https://example.com/code', everything: true })).version() as unknown as { href: string }).href, 'https://example.com/code', 'also in the demo');
+    setLanguage(l); const page = await open(null), button = page.version(), dialog = new Dialog(), root = dialog.root as unknown as Box; assert.deepEqual([button.tag, button.textContent], ['button', fill(ALPHA ? x.alpha : x.version, { version: VERSION })]);
+    button.press(); assert.equal(page.told.length, 1); page.menu.render(); let back = 0; page.version().focus = () => { back++; }; page.told[0]!(); assert.equal(back, 1, 'to the button that there is now'); page.menu.working(true); assert.ok(page.version().disabled, 'it would stay on top of the match'); page.menu.working(false); let away = 0; for (const leave of [() => root.querySelector('button.main')!.press(), () => key('Escape')]) {
+      tellNews(dialog, () => away++); assert.ok(dialog.open); assert.deepEqual(root.querySelectorAll('h3').map((e) => e.textContent), Object.keys(x.news).map((version) => fill(x.version, { version }))); assert.deepEqual(root.querySelectorAll('li').map((e) => e.textContent), Object.values(x.news).flat()); leave(); assert.ok(!dialog.open);
+    }
+    assert.equal(away, 2); key('Escape'); assert.equal(away, 2, 'it is already away');
   }
   assert.equal(es.alpha, 'Alfa {version}');
+});
+
+test('both languages tell the same of each version, from the newest', () => {
+  const versions = Object.keys(en.news), order = versions.map((v) => { assert.match(v, /^\d+\.\d+$/, 'without the third number, which is for what players do not notice'); const [x, y] = v.split('.').map(Number); return x! * 1000 + y!; });
+  assert.deepEqual(Object.keys(es.news), versions); assert.deepEqual(order, [...new Set(order)].sort((a, b) => b - a)); for (const v of versions as (keyof typeof en.news)[]) { assert.ok(en.news[v].length, v); assert.equal(es.news[v].length, en.news[v].length, v); }
 });
 
 test('creating an account says that progress may go, only while it is an alpha', async () => {
@@ -41,5 +49,5 @@ test('that everybody has gone back to zero is read once, on top of what the host
 });
 
 if (ALPHA) test('all the same at 1.0.0', async () => {
-  const { spawnSync } = await import('node:child_process'), { NODE_TEST_CONTEXT: _, ...env } = process.env, r = spawnSync(process.execPath, ['--import', 'tsx', '--import', 'data:text/javascript,globalThis.__VERSION__="1.0.0"', '--test-reporter=tap', import.meta.filename], { encoding: 'utf8', env }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /# pass 4/);
+  const { spawnSync } = await import('node:child_process'), { NODE_TEST_CONTEXT: _, ...env } = process.env, r = spawnSync(process.execPath, ['--import', 'tsx', '--import', 'data:text/javascript,globalThis.__VERSION__="1.0.0"', '--test-reporter=tap', import.meta.filename], { encoding: 'utf8', env }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /# pass 5/);
 });
