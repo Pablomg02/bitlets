@@ -16,9 +16,9 @@ export const en = {
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
     '0.4': ['Press the version in the menu to read what has changed, as you have just done.'],
-    '0.3': ['Without an account, your plot says that it is a trial one: you build with tokens that we lend you, and nothing is kept.', 'The suggestions for your plot are on the right, and can be folded.', 'With a mouse you can turn the view of your plot: drag with the middle or the right button.'],
-    '0.2': ['Before each update you get a minute’s warning, and you keep everything you carry.', 'When there is a new version, the page loads again by itself.'],
-    '0.1': ['The game opens to everybody, as an alpha.', 'You can sign in or create your account right under your plot, in the menu.', 'The island behind the menu moves smoothly again after a visit to your plot.'],
+    '0.3': ['Without an account you have a trial plot: you build with tokens that we lend you, and nothing is kept.', 'The suggestions for your plot are on the right, and can be folded.', 'With a mouse you can turn the view of your plot: drag with the middle or the right button.', 'With a mouse, the bar of the match sets its groups apart, so that each one is found at a glance.', 'Under Account you can get a recovery code whenever you want, in case you forget your password.'],
+    '0.2': ['Before each update you get a minute’s warning, and in public matches you keep everything you carry.', 'When there is a new version, the page loads again by itself.'],
+    '0.1': ['The game opens to everybody, as an alpha.', 'You can sign in or create your account right in the panel of the menu.', 'The island behind the menu moves smoothly again after a visit to your plot.'],
   },
 
   signIn: 'Sign in', signUp: 'Create account', password: 'Password', copy: 'Copy',

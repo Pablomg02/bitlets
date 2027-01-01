@@ -20,7 +20,7 @@ async function open(who: Profile | null, info: Partial<ServerInfo> = {}) {
 test('the version is in the menu, and tells what has changed in the language of the game', async () => {
   memory.clear(); for (const [l, x] of [['en', en], ['es', es]] as const) {
     setLanguage(l); const page = await open(null), button = page.version(), dialog = new Dialog(), root = dialog.root as unknown as Box; assert.deepEqual([button.tag, button.textContent], ['button', fill(ALPHA ? x.alpha : x.version, { version: VERSION })]);
-    button.press(); assert.equal(page.told.length, 1); let away = 0; for (const leave of [() => root.querySelector('button.main')!.press(), () => key('Escape')]) {
+    button.press(); assert.equal(page.told.length, 1); page.menu.render(); let back = 0; page.version().focus = () => { back++; }; page.told[0]!(); assert.equal(back, 1, 'to the button that there is now'); page.menu.working(true); assert.ok(page.version().disabled, 'it would stay on top of the match'); page.menu.working(false); let away = 0; for (const leave of [() => root.querySelector('button.main')!.press(), () => key('Escape')]) {
       tellNews(dialog, () => away++); assert.ok(dialog.open); assert.deepEqual(root.querySelectorAll('h3').map((e) => e.textContent), Object.keys(x.news).map((version) => fill(x.version, { version }))); assert.deepEqual(root.querySelectorAll('li').map((e) => e.textContent), Object.values(x.news).flat()); leave(); assert.ok(!dialog.open);
     }
     assert.equal(away, 2); key('Escape'); assert.equal(away, 2, 'it is already away');
