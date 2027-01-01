@@ -54,7 +54,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
     if (route === 'GET /api/me/export') return session ? json(res, 200, accounts.exportAll(session), { 'Content-Disposition': 'attachment; filename="bitlets-account.json"' }) : refused(res, 'signed_out');
-    if (route === 'GET /api/me/plot') { const r = session ? accounts.plot({ session }) : 'signed_out'; return typeof r === 'string' ? refused(res, r) : json(res, 200, plotFor(req, r)); }
+    if (route === 'GET /api/me/plot') { const r = session ? accounts.plot({ session }) : 'signed_out'; return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify(plotFor(req, r))); }
     if (route === 'GET /api/me/city') {
       if (!session) return refused(res, 'signed_out'); if (!visited.ok(address)) return refused(res, 'slow_down');
       return showCity(req, res, session, false);
@@ -146,7 +146,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/me/plot': case 'POST /api/me/plot/collect': case 'POST /api/me/plot/errand': {
         if (!built.ok(address)) return refused(res, 'slow_down');
         const r = path.endsWith('/collect') ? accounts.collect(who) : path.endsWith('/errand') ? accounts.errand(who, body.ask) : accounts.build(who, body.do, body.cost);
-        return typeof r === 'string' ? refused(res, r) : json(res, 200, { ...plotFor(req, r), profile: accounts.profile(id) });
+        return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify({ ...plotFor(req, r), profile: accounts.profile(id) }));
       }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       // From then on the neighbours see it. A link in another site can make a browser ask for something, but not like this.

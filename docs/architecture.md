@@ -421,7 +421,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - `store.ts` keeps what one sees. What one does shows at once and is sent one thing after another, with the price that the page has worked out. If something is refused or there is no answer, everything goes back to what the server says.
   It also keeps how far the clock of the server is, because what comes back depends on the time, and refuses by itself what is no longer at the price that was shown.
   `trial.ts` stands in for the server in the memory of the page, for guests and for the demo.
-- `undo.ts` says what undoing would do, for the button. `notes.ts` is what the browser remembers of the plot, in the same place as the options: whether it has explained what servers are for, and the week in which it saw each thing of the shelf for the first time.
+- `undo.ts` says what undoing would do, for the button. `notes.ts` is what the browser remembers of the plot, in the same place as the options: whether it has explained what servers are for, with an account and without one, and the week in which it saw each thing of the shelf for the first time.
 - `door.ts` is what the rest of the page knows: whether the plot is behind the menu, whether somebody is in it and when it has to go. It is small and comes with the menu. The rest is its own script, asked for once the island is ready, so
   the first load does not wait for it. The plot is built a few milliseconds per frame.
 - `world.ts` draws with the renderer of the match. Whatever stands still is joined into one geometry per material each time that something changes, so 160 things take as many draw calls as 20. Lights blink because their

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { PAINTS, PLOT, THINGS, act, newPlot, saleOf, shelfAt, weekEnds, weekOf, type Plot, type PlotAction, type PlotState, type ThingId } from '@bitlets/shared';
 import type { ApiError, Result } from '../src/net/api.ts';
 import { isNew, look, readNotes } from '../src/plot/notes.ts';
-import { clearing } from '../src/plot/place.ts';
+import { attempt, balance, clearing, gainOf, propose, squeeze } from '../src/plot/place.ts';
 import { PlotStore, type Keeper } from '../src/plot/store.ts';
 import { trial } from '../src/plot/trial.ts';
 import { undoing } from '../src/plot/undo.ts';
@@ -46,6 +46,13 @@ test('without an account it is the same', async () => {
 });
 
 test('the browser remembers what it has explained, and the week in which it saw each thing of the shelf', () => {
-  for (const odd of [undefined, null, 7, 'x', [], {}, { told: 1, shelf: 'x' }, { shelf: { bench: 3, fountain: 'x', __proto__: 3 } }]) assert.deepEqual(readNotes(odd), { told: false, shelf: {} });
+  for (const odd of [undefined, null, 7, 'x', [], {}, { told: 1, shelf: 'x' }, { shelf: { bench: 3, fountain: 'x', __proto__: 3 } }]) assert.deepEqual(readNotes(odd), { told: false, tried: false, shelf: {} });
   const notes = readNotes({ told: true }), { things, ends } = shelfAt(NOW), [id] = things; assert.ok(look(notes, things, NOW)); assert.ok(!look(notes, things, NOW), 'nothing else to write'); assert.ok(isNew(notes, id!, NOW)); assert.ok(isNew(notes, id!, ends - 1), 'all the week'); const again = readNotes(JSON.parse(JSON.stringify(notes))); assert.deepEqual(again, notes); assert.ok(!isNew(again, id!, ends), 'and not when it comes back');
+});
+
+test('the card of a server promises what the panel says after choosing it, and what there would be with enough energy', () => {
+  const p = newPlot(), all = (q: Plot) => (['old', 'rack', 'blade', 'quantum', 'mega'] as const).map((k) => { const g = gainOf(q, k); return g && [g.more, g.enough]; }); assert.deepEqual(all(p).slice(0, 4), [[2, 2], [6, 8], [0, 26], [0, 70]]); assert.deepEqual(all(p)[4], [0, 400], 'with no energy it gives nothing');
+  let q = go(p, NOW, { a: 'grow' }), seen = 0; const steps: PlotAction[] = [put('solar', 2, 9), put('rack', 1, 0, 0), put('windmill', 12, 9), put('rack', 2, 0, 0), put('rack', 3, 0, 0), { a: 'swap', id: 1, kind: 'rack' }];
+  for (const o of [null, ...steps]) { if (o) q = go(q, NOW, o); for (const kind of ['old', 'rack', 'blade', 'quantum', 'mega'] as const) { const spot = propose(q, kind), done = spot && attempt(q, { kind }, spot, NOW), g = gainOf(q, kind); if (!done || typeof done === 'string') { assert.equal(g === null, !squeeze(q, kind)); continue; } seen++; assert.deepEqual(g, { more: balance(done.plot).compute - balance(q).compute, enough: THINGS[kind].compute - (done.swap && balance(q).on.has(done.swap.id) ? THINGS[done.swap.kind as 'old'].compute : 0) }); assert.ok(g!.more <= g!.enough); } } assert.ok(seen > 20, String(seen));
+  const off = go(p, NOW, put('rack', 1, 0, 0)); assert.ok(!balance(off).on.has(1)); assert.deepEqual(gainOf(off, 'rack'), { more: 0, enough: 8 }, 'in the place of one that is off, all that it computes is more'); assert.equal(gainOf(q, 'old'), null, 'no place is left for it'); assert.equal(gainOf(q, 'rack'), null);
 });

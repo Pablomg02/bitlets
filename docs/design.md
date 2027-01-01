@@ -185,7 +185,7 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
 instead of the island. Every number is in `packages/shared/src/plot.ts`.
 
-- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day. So the page shows the points first, and the tokens as the little extra that they are.
+- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day. So the page shows the points first, and the tokens as the little extra that they are. They are what one would really gain with the energy that there is; if it is short, it says so and what there would be with enough.
 - **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
 - **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
 - **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.

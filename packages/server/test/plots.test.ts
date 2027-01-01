@@ -213,3 +213,8 @@ test('a server that takes the place of another can go back, and going round in c
   }
   assert.ok(done > 150, String(done));
 });
+
+test('the plot goes compressed to whoever takes it, with every change too, and says the same', async () => {
+  time += 61_000; const a = await someone(5000), ask = (encoding: string, body?: object) => fetch(`http://${base}/api/me/plot`, { method: body ? 'POST' : 'GET', headers: { cookie: a.cookie, 'accept-encoding': encoding, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  for (const body of [undefined, { do: at('path', 8, 10), cost: THINGS.path.price }, { do: at('path', 8, 11), cost: THINGS.path.price }]) { const r = await ask('gzip', body); assert.deepEqual([r.status, r.headers.get('content-encoding'), r.headers.get('cache-control')], [200, 'gzip', 'no-store']); const small = Number(r.headers.get('content-length')), s = await r.json() as PlotState; assert.ok(small < JSON.stringify(s).length / 2, String(small)); const plain = await ask('identity'); assert.equal(plain.headers.get('content-encoding'), null); assert.deepEqual((await plain.json() as PlotState).plot, s.plot); }
+});
