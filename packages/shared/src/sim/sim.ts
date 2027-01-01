@@ -2,7 +2,7 @@ import {
   ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, WEAPONS, WIDEST_BUG, isBase, isUnique,
   type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Look, type PatchId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
-import { DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
+import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
@@ -335,7 +335,7 @@ export class Sim {
   /** Whoever picks up tokens shares them with the team members close by. */
   private earn(b: Bit, tokens: number, brought = 0) {
     const team = this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
-    for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); }
+    for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); o.life.won = (o.life.won ?? 0) + (tokens - brought) * Math.min(1, BONUS_SHARED / team.length); }
   }
 
   /* ---------- What the `use` key does ---------- */

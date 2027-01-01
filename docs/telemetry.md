@@ -68,6 +68,7 @@ many as on its best day.
 | `plot_sale` | Given back by selling in a plot, or because a change of the rules took something away | People |
 | `tip` | Collected from the servers of a plot | People |
 | `armory` | Spent in the armoury. Half of it is what those things would sell for, and counts again as `gear` when they go to a match, so the report only takes the other half | People |
+| `bonus` | Added to an upload for winning a lot in one life. It never touches the island, and `t_life` does not have it | People |
 | `gear` | What the weapons, abilities, armour, bullets and consumables that they bring from the inventory would sell for. Nobody buys the last two, so they count as half of what they are worth, like the rest. Not what a challenge has given and is still protected, which never leaves the account | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. What The Ransomware has taken is still on the island: it only counts as `removed` if the match ends with it. For people alone, or for bots, they are not: each pick

@@ -24,12 +24,12 @@ export interface Places { answer: string; rows: PlaceRow[]; heat: { x: number; y
 export interface Tokens {
   answer: string;
   /** What people take home and what leaves their accounts, by coming in with tokens or with things from the inventory (`gear`) or by spending on looks and on plots. Things count as what they would sell for. `sold` is what selling in a plot gave back and `tips` what servers gave: both come off what leaves. Of what the armoury gets (`arms`) only half leaves then: the other half is what those things would sell for, and leaves with them as `gear`. */
-  saved: { home: number; uploads: number; brought: number; gear: number; looks: number; plots: number; sold: number; tips: number; arms: number; /** Leaves for each one that enters. */ used: Range; perHour: number };
+  saved: { home: number; /** The part of it that came from uploading a lot at once. */ bonus: number; uploads: number; brought: number; gear: number; looks: number; plots: number; sold: number; tips: number; arms: number; /** Leaves for each one that enters. */ used: Range; perHour: number };
   /** Every token that came to the island or left it, by whose it was. Only from the days when that was told. */
   island: Both<Record<OnIsland, number>>;
 }
 /** What `t_flow` has on the island. The rest happens in the accounts. */
-export type OnIsland = Exclude<TokenFlow, 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory'>;
+export type OnIsland = Exclude<TokenFlow, 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus'>;
 export interface EntryRow { /** Up to that much, and more than in the row before. */ brought: number; /** What they really brought. */ average: number; lives: number; uploads: number; /** Tokens taken home per life, counting those that end in nothing. */ home: Range; kills: Range; deaths: Range; missing: Missing }
 export interface Entry { answer: string; rows: EntryRow[] }
 
@@ -164,7 +164,7 @@ const ISLAND = ['bug', 'entry', 'start', 'sale', 'machine', 'vanished', 'removed
 function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd): Tokens {
   // Bots never bring anything and have no accounts, so in these there is nothing to tell apart.
   const flow = (s: 'entry' | Exclude<TokenFlow, OnIsland>) => total(flows.filter((f) => f.source === s), (f) => f.tokens), most = limitFor('people', crowd), saves = lives.filter((l) => l.bot === 0 && (l.ending === 'uploaded' || l.ending === 'stopped'));
-  const home = total(saves, (l) => l.tokens), uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), looks = flow('looks'), plots = flow('plot'), sold = flow('plot_sale'), tips = flow('tip'), arms = flow('armory'), out = brought + gear + looks + plots + arms / 2 - sold - tips, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
+  const bonus = flow('bonus'), home = total(saves, (l) => l.tokens) + bonus, uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), looks = flow('looks'), plots = flow('plot'), sold = flow('plot_sale'), tips = flow('tip'), arms = flow('armory'), out = brought + gear + looks + plots + arms / 2 - sold - tips, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
   const used: Range = home ? { value: out / home, low: out / range.high, high: range.low ? out / range.low : Infinity } : UNKNOWN, perHour = per(home - out, hours);
   const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours), raygun = costOf('raygun', 'machine')!;
   let answer = nobody('people');
@@ -175,7 +175,7 @@ function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd)
     answer = used.high < 1 ? `Saved tokens are piling up: ${pace}.` : used.low > 1 ? `Saved tokens are running out: ${pace}.` : `Saved tokens ${perHour < 0 ? 'went down' : 'went up'}, but it could be luck: ${pace}.`;
   }
   const island = (bot: number) => Object.fromEntries(ISLAND.map((s) => [s, total(flows.filter((f) => f.source === s && f.bot === bot), (f) => f.tokens)])) as Record<OnIsland, number>;
-  return { answer, saved: { home, uploads, brought, gear, looks, plots, sold, tips, arms, used, perHour }, island: { people: island(0), bots: island(1) } };
+  return { answer, saved: { home, bonus, uploads, brought, gear, looks, plots, sold, tips, arms, used, perHour }, island: { people: island(0), bots: island(1) } };
 }
 
 /* ---------- Does bringing tokens in pay off too well? ---------- */

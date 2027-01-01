@@ -20,6 +20,8 @@ export interface Life {
   packed: number;
   /** Tokens that others had brought from their account and it has now, less the ones of its own that were taken from it. See brought.ts. */
   handed?: number;
+  /** Tokens won on the island, also those that it has spent and the part of its team when they are picked up together. They say the step of the bonus. */
+  won?: number;
   /** How many of those it brought it has spent. */
   paid?: number;
   bugs: Partial<Record<BugId, number>>;
@@ -191,11 +193,11 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
 /**
  * Where tokens come from (the first line) and where they go. Between them they explain every token on the island. The last line never touches it: what accounts spend on
- * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, the tip of the servers, and what the armoury sells.
+ * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, the tip of the servers, what the armoury sells, and the bonus for uploading a lot.
  */
 export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
   | 'machine' | 'vanished' | 'removed' | 'upload'
-  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory';
+  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {

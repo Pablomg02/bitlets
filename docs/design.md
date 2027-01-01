@@ -90,12 +90,52 @@ which and when.
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
+| You upload | All of them go to your account, with [a bonus](#the-bonus-for-staying) if you have won a lot. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
 | You buy in [the armoury](#the-armoury) | It comes out of the saved ones |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's consumables and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
+
+### The bonus for staying
+
+Every token is worth the same and being deleted costs them all, so without anything else the best thing to do is to leave with a little and come back. Uploading adds something to what was won in that life. The steps are in `BONUS`, in `economy.ts`:
+
+| Won in that life | Adds | With all of it still there |
+|---|---|---|
+| 200 | 10% | 20 |
+| 400 | 20% | 80 |
+| 600 | 30% | 180 |
+| 800 | 40% | 320 |
+
+- **The step goes by everything won in that life,** also what has been spent, and the part is of what is left. Otherwise buying a Patch at 205 would cost the step, and nobody with a lot would ever spend.
+- **Going with somebody helps, up to a point.** What is picked up together counts for the step as twice one's own share at most. Two get to it as if each were alone, so it does not pay to walk apart. With the whole haul, three friends
+  would reach the last step with a third of the risk each.
+- **Only for what was won on the island.** Tokens brought from an account are told apart wherever they go, as in [the leagues](#weekly-leagues): they count neither for the step nor for the part. What one spends comes first out of those.
+- **It is never on the island.** Whoever is deleted loses it with the rest, and half of what they carried drops, as always. The final screen does not rub it in.
+- **When a match stops by itself it counts as an upload,** as for everything else, so that nobody loses what they carry. Before an update there is a minute in which it is safe to stay.
+- **What The Ransomware takes has to be won again,** also for the step.
+- **It only goes to the saved tokens.** Leagues, challenges, errands and records count what was won. Private matches save nothing, so they give none.
+- **One line under the tokens** says what uploading would add and how much is missing for the next step, from 100 on and never with somebody close in a fight. Until the first upload, that place is for [what to go for next](#the-first-weapon).
+- **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s.
+
+Where it comes from: 14 matches of 28 minutes with bots, 4,438 lives, each one always uploading at its own fixed amount and 25 s from one life to the next. Tokens saved every 10 minutes, give or take 15 to 50, with a last step of 50%:
+
+| Uploads at | 100 | 200 | 300 | 400 | 800 |
+|---|---|---|---|---|---|
+| Easy, without the bonus | 414 | 319 | 237 | 168 | 88 |
+| Easy, with it | 437 | 368 | 290 | 222 | 132 |
+| Normal, without | 374 | 342 | 296 | 242 | 135 |
+| Normal, with it | 403 | 401 | 373 | 326 | 203 |
+| Hard, without | 327 | 324 | 322 | 273 | 188 |
+| Hard, with it | 371 | 403 | 423 | 371 | 282 |
+
+- **It makes staying cost less, and it does not make it a sure thing.** The best moment to leave goes from about 100 to 150 for the normal ones and from 150 to 300 for the hard ones. For the easy ones it is still 100. Whoever goes for 800 is betting, and the
+  better they are the better the bet: people who are deleted less than bots gain more by staying.
+- **The last step is 40% and not 50%** because the best moments are the same with both, and it puts fewer tokens into the accounts.
+- **More tokens are saved.** With 50% at the end, and everybody playing as before, it was 36% more: 67 on top of 184 every 10 minutes, and no more for the good ones than for the rest. With 40% it is less. Prices stay as they are for now: watch the
+  [balance report](telemetry.md), which tells it apart. If saved tokens pile up, lower the steps before raising any price.
+- **Those who are learning could be lured.** Only 41% of the lives of the easy bots get to 200 and 6% to 800. That is why the line says nothing until the first upload.
 
 ### Machines and the portable shop
 
