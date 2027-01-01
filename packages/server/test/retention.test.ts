@@ -229,7 +229,7 @@ test('a backup that is reading delays it, and makes nobody wait', async (t) => {
   let quiet = false; const s = alone(t, 0, { isQuiet: () => quiet }), wal = () => statSync(join(s.at, 'bitlets.sqlite-wal')).size, backup = new DatabaseSync(join(s.at, 'bitlets.sqlite')); t.after(() => { if (backup.isOpen) backup.close(); });
   marked(s.db, 'Secret', time - 731 * DAY); backup.exec('BEGIN'); backup.prepare('SELECT count(*) FROM accounts').get(); t.mock.timers.enable({ apis: ['setInterval'] }); s.job.start(); await s.job.idle(); assert.equal(s.left().length, 100); assert.ok(wal() > 0);
   const minute = async () => { const start = performance.now(); t.mock.timers.tick(MINUTE); await s.job.idle(); return performance.now() - start; };
-  quiet = true; assert.ok((await minute()) < 1000, 'the server does not stop for it'); assert.ok(wal() > 0); assert.equal(s.db.prepare('PRAGMA busy_timeout').get()!.timeout, 2000);
+  quiet = true; assert.ok((await minute()) < 1000, 'the server does not stop for it'); assert.ok(wal() > 0); assert.equal(s.db.prepare('PRAGMA busy_timeout').get()!.timeout, 10_000);
   backup.close(); await minute(); assert.equal(wal(), 0); assert.deepEqual(traces(s.at, 'Secret'), [0, 0]);
 });
 
