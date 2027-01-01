@@ -88,6 +88,7 @@ test('private matches do not count, guests win when they create the account, and
 
 test('what a friend had brought from their account is neither a haul nor a record', async () => {
   const c = until((l) => l.some((x) => x.stat === 'best_upload')), a = await someone(), end = (tokens: number, handed: number) => server.accounts.record(a.id, { life: { ...newLife(), handed }, ending: 'uploaded', tokens });
+  server.accounts.record(a.id, { life: { ...newLife(), spare: 300 }, ending: 'uploaded', tokens: 200 }); assert.equal(a.of(c).value, 0, 'nor what they paid for');
   end(450, 400.5); assert.equal(a.of(c).value, 49); assert.equal(a.profile().totals.best_upload, 49); end(450, 0); assert.equal(a.of(c).value, Math.min(c.goal, 450));
 });
 

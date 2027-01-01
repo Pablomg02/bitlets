@@ -92,8 +92,8 @@ const sumsOf = (life: Life, ending: Ending, tokens: number): Record<string, numb
   matches: 1, seconds: life.seconds, kills: life.kills, metres: Math.round(life.metres), pacts: life.pacts, deaths: ending === 'deleted' ? 1 : 0, uploads: ending === 'uploaded' ? 1 : 0, tokens_uploaded: tokens,
   ...Object.fromEntries(Object.entries(life.bugs).map(([bug, n]) => [`bug_${bug}`, n])),
 });
-/** What was won in the match: bringing tokens or a weapon in and taking them out again is neither a record nor a challenge, and nor is picking up what somebody else had brought. */
-const gainedIn = (life: Life, tokens: number) => Math.max(0, Math.floor(tokens - life.brought - life.gear - (life.handed ?? 0) + 0.001));
+/** What was won in the match: bringing tokens or a weapon in and taking them out again is neither a record nor a challenge, and nor is picking up what somebody else had brought, also if it is spent and what it paid for is sold. */
+const gainedIn = (life: Life, tokens: number) => Math.max(0, Math.floor(tokens - life.brought - life.gear - (life.handed ?? 0) - (life.spare ?? 0) + 0.001));
 /** What counts for the league: only tokens that were won there, and not what it brought nor what it picked up after somebody else had brought it. What the weapons and the rest sell for does not count. */
 const wonForLeague = (life: Life, carried: number) => Math.max(0, Math.floor(carried - life.brought - (life.handed ?? 0)));
 /** What it adds to the challenges with a deadline. */
