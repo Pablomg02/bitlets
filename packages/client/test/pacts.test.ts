@@ -26,6 +26,11 @@ test('without a vest the key says what a pact takes, and nothing when it does so
   const { me, see } = look([{ name: 'Leo', at: 150 }]); me.bombs = 1; assert.equal(see().me!.use!.k, 'pact'); assert.equal(needsVest(see()), '');
 });
 
+test('an ally, and a boss whose team is full, are told that there is no vest for them', () => {
+  const a = look([{ name: 'Leo', at: 100 }, { name: 'Boss', at: 200 }]); a.me.boss = a.all[1]!; a.me.vest = true; assert.equal(prospect(a.see(), VEST), 'You cannot: you are already on a team');
+  const b = look([{ name: 'Leo', at: 100 }]); b.me.bombs = 4; assert.equal(prospect(b.see(), VEST), 'Your team is full'); b.me.bombs = 3; assert.match(prospect(b.see(), VEST), /^Leo/);
+});
+
 test('nobody who already has a team is free', () => {
   const { all: [boss, ally], see } = look([{ name: 'Boss', at: 80 }, { name: 'Ally', at: 120 }]); ally!.boss = boss!; ally!.vest = true; assert.equal(needsVest(see()), ''); assert.equal(prospect(see(), VEST), 'Nobody is close right now');
 });

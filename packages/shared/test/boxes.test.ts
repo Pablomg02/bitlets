@@ -41,7 +41,9 @@ test('starting over and over again does not make more noise', () => {
 
 test('the key does what one has walked up to before a vehicle, and a vehicle before what is only around', () => {
   const { sim, box, me, other } = meet(), v = sim.vehicles[0]!, at = (o: { x: number; y: number }, d: number) => Object.assign(o, { x: me.x + d, y: me.y }), hint = () => sim.hint(me)?.k; Object.assign(v, { battery: 1, driver: null }); me.bombs = 1;
-  at(box, 40); at(v, -5); at(other, 60); assert.equal(hint(), 'open'); at(box, 900); assert.equal(hint(), 'pact'); at(other, 150); assert.equal(hint(), 'ride'); at(v, 900); assert.equal(hint(), 'pact'); at(other, 900); assert.equal(hint(), undefined);
+  at(box, 28); at(v, -20); at(other, 60); assert.equal(hint(), 'open'); at(v, -31); at(box, 900); assert.equal(hint(), 'pact'); at(other, 150); assert.equal(hint(), 'ride'); at(v, 900); assert.equal(hint(), 'pact'); at(other, 900); assert.equal(hint(), undefined);
+  // With both feet on it, it is what one has run to, also before anybody has hit.
+  at(box, 50); at(v, -12); at(other, 300); assert.equal(hint(), 'ride'); at(box, 900); at(other, 85); assert.equal(hint(), 'ride');
   // Running away, the vehicle is the way out.
   at(box, 40); at(v, -50); at(other, 60); sim.hurt(me, 1, other); assert.equal(hint(), 'ride'); me.calm = 3; assert.equal(hint(), 'open');
 });

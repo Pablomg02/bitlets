@@ -29,9 +29,11 @@ import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, M
 
 const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, SHARE_REACH = 700;
 /** How close to the walls of a machine, and to somebody to offer a pact to, one has walked up to them: then they go before a vehicle that happens to be there. */
-const AGAINST = BIT_RADIUS + 20, BESIDE = 90;
+const AGAINST = BIT_RADIUS + 20, TOUCHING = BIT_RADIUS + 4, BESIDE = 90;
 /** Seconds since it was last hurt in which a vehicle is the way out, and goes before anything that takes its time. */
 const ESCAPE = 3;
+/** A vehicle that is so many times closer than what one could have walked up to is what one is after, or has just run to. Not for whoever leans on a machine: a scooter left there is right under them. */
+const CLOSER = 2;
 /** Width of the columns of `inColumns`, how many there are, and the biggest radius of anybody but The Monolith, which goes in all the columns that it touches. */
 const COLUMN = 400, COLUMNS = Math.ceil(WORLD_W / COLUMN), columnOf = (x: number) => clamp(Math.floor(x / COLUMN), 0, COLUMNS - 1), WIDEST = Math.max(BIT_RADIUS, ...Object.values(BUGS).map((b: BugSpec) => b.grows?.radius ?? b.radius).filter((r) => r < WIDEST_BUG));
 /** An ally further than this from a boss under attack is running away. */
@@ -354,11 +356,12 @@ export class Sim {
     if (b.opening) return null;
     const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, m = this.machineNear(b);
     const ride = v && { k: 'ride' as const, vehicle: v.id }, pact = pal && { k: 'pact' as const, bit: pal.id }, shop = m && { k: 'machine' as const, machine: this.world.machines.indexOf(m) };
-    if (ride && b.calm < ESCAPE) return ride;
+    const far = (o: { x: number; y: number } | null) => (o ? Math.hypot(o.x - b.x, o.y - b.y) : Infinity), wall = m ? fromMachine(m, b) : Infinity, person = far(pal);
+    if (ride && (b.calm < ESCAPE || far(v) * CLOSER < Math.min(far(box), wall < TOUCHING ? 0 : wall < AGAINST ? wall : Infinity, person < BESIDE ? person : Infinity))) return ride;
     // What one has walked up to, then any vehicle, and last what is only around.
     if (box) return { k: 'open', box: box.id };
-    if (m && fromMachine(m, b) < AGAINST) return shop;
-    if (pal && Math.hypot(pal.x - b.x, pal.y - b.y) < BESIDE) return pact;
+    if (wall < AGAINST) return shop;
+    if (person < BESIDE) return pact;
     return ride ?? pact ?? shop;
   }
   use(b: Bit) {

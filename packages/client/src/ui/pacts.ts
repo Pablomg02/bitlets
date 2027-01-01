@@ -1,5 +1,5 @@
 /** What a pact takes, in words: what to do without a vest, and what those around would answer before paying for one. */
-import { PACT, refuses, type Self } from '@bitlets/shared';
+import { FRIENDS, MAX_TEAM, PACT, refuses, type Self } from '@bitlets/shared';
 import { fill, t } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
@@ -25,7 +25,9 @@ export function unwilling(match: Match, id: number): string {
 }
 /** For the shelf: who is around and what they would say once the vest is paid. Whoever would accept comes before whoever is closer. */
 export function prospect(match: Match, cost: number): string {
-  const { me } = match, x = t().pact; if (!me) return '';
+  const { me } = match, x = t().pact; if (!me) return ''; if (me.vest) return x.ally;
+  // As the machine will say: see `teamLeft`. The places of the friends are always taken.
+  if (me.bombs + me.team >= MAX_TEAM - (match.friends.length ? FRIENDS.most : 1)) return t().notice.team_full;
   const list = free(match, AROUND).map((o) => ({ o, a: answer(me, o, cost) })), best = LIKELY.flatMap((a) => list.filter((e) => e.a === a))[0];
   return best ? fill({ yes: x.near, person: x.nearPerson, rich: x.nearRich, armed: x.nearArmed }[best.a], { name: best.o.name }) : x.nobody;
 }
