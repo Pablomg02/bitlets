@@ -159,7 +159,7 @@ test('starting over keeps the plot, as it keeps what has been bought', async () 
 
 test('the download says it all, and it goes with the account', async () => {
   const a = await someone(1000); assert.deepEqual((await call('GET', '/api/me/export', undefined, a.cookie)).body.plots, [], 'nobody has opened it'); const { body } = await a.build(at('solar', 4, 7)), [mine] = (await call('GET', '/api/me/export', undefined, a.cookie)).body.plots;
-  assert.deepEqual(mine, { house: 0, things: body.plot.things, next: body.plot.next, waiting: 0, at: time, spent: SOLAR, since: time, paint: FIRST_PAINT }); assert.equal((await call('DELETE', '/api/me', proof, a.cookie)).status, 200); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
+  assert.deepEqual(mine, { house: 0, things: [{ past: { n: 1, done: [{ at: time, cost: SOLAR, parts: [{ id: newPlot().next, was: null }] }] } }, ...body.plot.things], next: body.plot.next, waiting: 0, at: time, spent: SOLAR, since: time, paint: FIRST_PAINT }); assert.equal((await call('DELETE', '/api/me', proof, a.cookie)).status, 200); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
   assert.equal((await a.plot() as unknown as { error: string }).error, 'signed_out'); assert.equal(server.accounts.build(a, at('solar', 11, 7), SOLAR), 'signed_out', 'nor if it goes on the way'); assert.equal(server.accounts.collect(a), 'signed_out'); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
 });
 
@@ -203,7 +203,7 @@ test('a plot from the version before colours opens as it was', () => {
 test('a server that takes the place of another can go back, and going round in circles gives nothing', async () => {
   const a = await someone(20_000), inside = (x: number) => ({ floor: 0, x, y: 0, turn: 0 }) as const; await a.build({ a: 'put', kind: 'rack', ...inside(1) }); time += 3_600_000;
   const before = a.worth(), { plot } = await a.plot(), id = plot.things.at(-1)!.id; assert.equal((await a.ask({ a: 'swap', id, kind: 'blade' }, 1)).body.error, 'new_price'); assert.equal((await a.build({ a: 'swap', id, kind: 'blade' })).status, 200);
-  assert.equal((await a.plot()).plot.things.find((t) => t.id === id)!.kind, 'blade'); assert.equal((await a.build({ a: 'sell', id })).status, 200); assert.deepEqual([a.worth(), (await a.plot()).plot], [before, plot], 'as if nothing had happened');
+  assert.equal((await a.plot()).plot.things.find((t) => t.id === id)!.kind, 'blade'); assert.equal((await a.build({ a: 'sell', id })).status, 200); assert.deepEqual([a.worth(), { ...(await a.plot()).plot, past: null }], [before, { ...plot, past: null }], 'as if nothing had happened');
   for (const odd of [{ a: 'swap', id }, { a: 'swap', id: 'x', kind: 'blade' }, { a: 'swap', id, kind: '__proto__' }, { a: 'swap', id: 2, kind: 'blade' }, { a: 'swap', id, kind: 'solar' }]) assert.equal((await a.ask(odd, 0)).body.error, 'no_thing');
   // Whatever somebody does and however long it takes, nobody ends up with more than they had.
   let seed = 11; const pick = (n: number) => (seed = (seed * 16807) % 2147483647) % n, kinds = ['old', 'rack', 'blade', 'quantum'] as const, start = a.worth().sum; let done = 0;
@@ -212,4 +212,9 @@ test('a server that takes the place of another can go back, and going round in c
     const r = act(p, o, time); if (typeof r !== 'string' && typeof server.accounts.build({ session: a.session }, o, r.cost) !== 'string') done++; time += pick(8) * 60_000; assert.ok(a.worth().sum <= start, `${i}: ${JSON.stringify(o)}`);
   }
   assert.ok(done > 150, String(done));
+});
+
+test('the plot goes compressed to whoever takes it, with every change too, and says the same', async () => {
+  time += 61_000; const a = await someone(5000), ask = (encoding: string, body?: object) => fetch(`http://${base}/api/me/plot`, { method: body ? 'POST' : 'GET', headers: { cookie: a.cookie, 'accept-encoding': encoding, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  for (const body of [undefined, { do: at('path', 8, 10), cost: THINGS.path.price }, { do: at('path', 8, 11), cost: THINGS.path.price }]) { const r = await ask('gzip', body); assert.deepEqual([r.status, r.headers.get('content-encoding'), r.headers.get('cache-control')], [200, 'gzip', 'no-store']); const small = Number(r.headers.get('content-length')), s = await r.json() as PlotState; assert.ok(small < JSON.stringify(s).length / 2, String(small)); const plain = await ask('identity'); assert.equal(plain.headers.get('content-encoding'), null); assert.deepEqual((await plain.json() as PlotState).plot, s.plot); }
 });

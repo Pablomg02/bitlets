@@ -212,12 +212,12 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
 instead of the island. Every number is in `packages/shared/src/plot.ts`.
 
-- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day.
+- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day. So the page shows the points first, and the tokens as the little extra that they are. They are what one would really gain with the energy that there is; if it is short, it says so and what there would be with enough.
 - **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
 - **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
 - **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.
 - **A server can take the place of another** for the difference. During the ten minutes, changing one's mind brings the old one back and everything is as it was.
-- **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. The house and its colours cannot be given back.
+- **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. A bigger house cannot be given back, nor can a colour once its ten minutes are over.
 - **The land can be cleared and planted again.** The trees and rocks from the start give nothing when they go, and the shop has more for a few tokens. The first computer was a present, so it gives nothing either.
 - **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, fences and other low things (`low` in `THINGS`) do not stop it, and neither does the edge
   of the plot.
@@ -238,7 +238,9 @@ What the page adds to those rules:
 - **The front of the house is always open and the camera always looks from the street.** It moves and gets closer, but does not turn, so nobody gets lost and everything inside is in sight.
 - **It has the light of the clock of whoever looks,** and a button for another one, until they close the page. Lamps, servers, the crystal and the goose shine at night.
 - **One's own bit does what one says,** with the keys or by pressing on the ground, and goes back to its own business after ten seconds.
-- **What has just been bought can be undone** with one button, for as long as all of it comes back. Nothing is ever bought or sold at a price other than the one on the button.
+- **The last thing that one did can be undone** with one button, and then the one before, for ten minutes each: buying, selling, moving, changing a server and painting. What was drawn at once, such as a path, goes at once. It says what it would do and how many tokens that takes or gives, and it asks first if it is dear or if what goes is no longer on sale. What was sold comes back for what it gave, also if it was only on sale last week. A bigger house stays, and what was done before it cannot be undone any more.
+- **Nothing is ever bought or sold at a price other than the one on the button.**
+- **Removing several things** goes one press after another. It stops to ask for what costs more than 200, for what is only on sale some weeks and for what the house gave, and says when it is back or that it is only put away.
 - **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
 - **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
 - **Guests can try it** with tokens that are not real. It is said from the start and once more when they leave, and nothing of it is kept.
@@ -251,6 +253,7 @@ Four things for the garden that are on sale until Monday at 00:00 UTC, when the 
 - **Nobody has to hurry.** It says when they go and that they come back, at the same price, within five weeks and with the exact day. Nothing repeats in two weeks in a row.
 - **It comes from the date alone,** so it is the same for everybody and nobody has to choose it. The server decides with its own clock.
 - **Whoever presses as the week turns gets it:** the server still sells what has just gone for 30 seconds.
+- **It says what is new and what one has.** New is what this browser has not shown in another week.
 - **What one has bought is like anything else.** It stays, moves and sells by the same rules, whatever is on the shelf.
 - All twelve cost 21,270 tokens: 35 hours of whoever is learning and 13 of whoever plays well.
 

@@ -76,6 +76,14 @@ export function deal(plot: Plot, kind: ThingId, now = Date.now()): Deal {
 }
 /** The same for a server in the place of another one. */
 export const instead = (kind: ThingId, swap: Thing, now = Date.now()): Deal => { const a = thingOf(kind), b = thingOf(swap.kind); return { cost: a.price - giveBack(swap, now), compute: (a.compute ?? 0) - (b.compute ?? 0), power: (a.power ?? 0) - (b.power ?? 0), give: 0, swap }; };
+/** What the capacity would really be if a server went now where the page puts it, with the energy that there is: `more`, and `enough` if it did not lack any. Null when no place inside is left for it. The panel that comes after choosing it works it out in the same way. */
+export interface Gain { more: number; enough: number }
+export function gainOf(plot: Plot, kind: ThingId): Gain | null {
+  let all = gains.get(plot); if (!all) gains.set(plot, (all = new Map())); let g = all.get(kind); if (g !== undefined) return g; const spot = propose(plot, kind) ?? squeeze(plot, kind)?.spot, done = spot && attempt(plot, { kind }, spot), inside = !!thingOf(kind).inside;
+  // What is in its way has still to move, and then it goes there.
+  const after = done && typeof done !== 'string' ? done.plot : inside ? null : { ...plot, things: [...plot.things, { id: plot.next, kind, floor: null, x: PLOT.cells, y: PLOT.cells, turn: 0 as const, ...spot }] }; const { on, compute } = balance(plot), old = done && typeof done !== 'string' ? done.swap : null; g = after && { more: balance(after).compute - compute, /* One that is off gives nothing that could be lost. */ enough: thingOf(kind).compute! - (old && on.has(old.id) ? thingOf(old.kind).compute! : 0) }; all.set(kind, g); return g;
+}
+const gains = new WeakMap<Plot, Map<ThingId, Gain | null>>();
 /** The next one of a row, after two in a line. The first time it goes away from the house, and a fence goes on the way it stands. */
 export function along(plot: Plot, kind: ThingId, last: Spot, before: Spot | null): Spot | null {
   const a = areaOf(kind, last), aside = kind === 'fence' && last.turn % 2 === 0 ? 1 : 0, dx = before ? Math.sign(last.x - before.x) : aside, dy = before ? Math.sign(last.y - before.y) : 1 - aside, one = !before || (dx === 0) !== (dy === 0);
