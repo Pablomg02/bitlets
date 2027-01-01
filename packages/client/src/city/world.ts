@@ -9,11 +9,11 @@ import { moodAt } from '../render/sky.ts';
 import { LENS, project, ray, standing, type Eye, type Frame, type Point } from '../plot/camera.ts';
 import { hourOf, lightAt, onwards } from '../plot/clock.ts';
 import { topOf } from '../plot/layout.ts';
-import { moving, type Moving } from '../plot/things.ts';
+import { MOVERS, moving, pose, type Moving } from '../plot/things.ts';
 import { Lens, glide, hop, type Stand } from './camera.ts';
 import { Folk } from './folk.ts';
 import { Pieces, assemble, movers, type Built, type Mover } from './home.ts';
-import { join } from './join.ts';
+import { glimmer, join } from './join.ts';
 import { LANTERN, landscape } from './land.ts';
 import { DEEP, GAP, SEA, SITES, STEP, TERRACES, picked } from './layout.ts';
 import { alike, type Home } from './people.ts';
@@ -28,7 +28,7 @@ export class CityWorld {
   now: Stand; private want: Stand; private speed: Speed = { x: 0, row: 0, k: 0, up: 0 }; private lens: Lens; private aims: Frame;
   private camera = new THREE.PerspectiveCamera(LENS, 1.6, 40, 22_000); private sun = new THREE.DirectionalLight(); private fill = new THREE.HemisphereLight(); private fog = new THREE.Fog('#ffffff', 3000, 9000); private hour: number | null = null; private lit = -1; private dirty = true; private region = '';
   private time = skins.hour(); private solid = skins.solid(this.time); private open = skins.solid(this.time, true); private sea = matte() as THREE.MeshLambertMaterial; private lights = skins.lights(this.time); private wire = skins.wire(this.time); private glints = skins.glints(this.time); private folkSkin = skins.folk(this.time); private glass = matte({ transparent: true, opacity: 0.3, depthWrite: false, emissive: '#bfeaff', emissiveIntensity: 0.22 }); private jewel = matte({ emissive: '#8a5cff', emissiveIntensity: 0.1 }) as THREE.MeshLambertMaterial; private rays = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); private back = skins.sky(this.time);
-  private pieces = new Pieces(); private houses: House[]; private folk: Folk; private turning = new Map<Moving, THREE.InstancedMesh>(); private clouds: THREE.Mesh | null = null; private boats: THREE.InstancedMesh | null = null; private beam: THREE.Mesh | null = null; private dummy = new THREE.Object3D(); private seen: { eye: Eye; frame: Frame };
+  private pieces = new Pieces(); private houses: House[]; private folk: Folk; /** A mesh for each kind of what moves, and another one if it has something that shines. */ private turning = new Map<Moving, THREE.InstancedMesh[]>(); private clouds: THREE.Mesh | null = null; private boats: THREE.InstancedMesh | null = null; private beam: THREE.Mesh | null = null; private dummy = new THREE.Object3D(); private seen: { eye: Eye; frame: Frame };
   /** What is left to build, in small steps. What somebody is waiting for goes first. */
   private work: Generator<void>; private close: { seat: number; steps: Generator<void> } | null = null; private standsReady = false; private done = false;
 
@@ -46,7 +46,7 @@ export class CityWorld {
       solid: (g) => { put(g, this.solid, true); }, sea: (g) => { put(g, this.sea).receiveShadow = true; }, lights: (g) => { put(g, this.lights); }, wire: (g) => { put(g, this.wire).renderOrder = 2; }, glints: (g) => { put(g, this.glints).renderOrder = 2; }, clouds: (g) => { this.clouds = put(g, this.solid); this.clouds.matrixAutoUpdate = true; this.clouds.frustumCulled = false; },
       boats: (g) => { this.boats = new THREE.InstancedMesh(g, this.solid, 3); this.boats.frustumCulled = false; this.scene.add(this.boats); }, beam: (g) => { this.beam = new THREE.Mesh(g, this.rays); this.beam.position.set(LANTERN.x, LANTERN.y, LANTERN.z); this.beam.frustumCulled = false; this.beam.renderOrder = 4; this.scene.add(this.beam); },
     }, row);
-    for (const what of ['rotor', 'gem'] as const) { const g = yield* join([{ g: moving[what]().layers.solid!, m: new THREE.Matrix4() }]), m = new THREE.InstancedMesh(g, what === 'gem' ? this.jewel : this.solid, 400); m.count = 0; m.frustumCulled = false; this.turning.set(what, m); this.scene.add(m); }
+    for (const what of MOVERS) { const { solid, glow } = moving[what]().layers, here = new THREE.Matrix4(), list = [...(solid ? [new THREE.InstancedMesh(yield* join([{ g: solid, m: here }]), what === 'gem' ? this.jewel : this.solid, 400)] : []), ...(glow ? [new THREE.InstancedMesh(glimmer([{ g: glow, m: here, blinks: false }])!, this.lights, 400)] : [])]; for (const m of list) { m.count = 0; m.frustumCulled = false; this.scene.add(m); } this.turning.set(what, list); yield; }
     yield* this.build(at, true); for (const seat of own) yield* this.settle(seat); for (const seat of own.slice(1, 3)) yield* this.build(seat, true); this.folk.crowd(row);
     // First the street and the sea, which is what one sees on arriving. The rest comes while one is there.
     let ready = 0; for (const _ of land) { if (++ready === 40) { this.standsReady = true; } yield; }
@@ -77,7 +77,7 @@ export class CityWorld {
     const end = performance.now() + ms; do { if (this.close) { if (this.close.steps.next().done) this.close = null; } else if (!this.done) { if (this.work.next().done) this.done = true; } else if (this.fresh) { if (this.fresh.next().done) this.fresh = null; } else if (!this.nextClose()) break; } while (performance.now() < end); return this.standsReady;
   }
   /** One of each kind of thing that needs a shader of its own, still to be written. */
-  private cold: [THREE.Material, boolean][] = [[this.solid, false], [this.solid, true], [this.open, false], [this.sea, false], [this.lights, false], [this.wire, false], [this.glints, false], [this.folkSkin, false], [this.glass, false], [this.jewel, true], [this.rays, false], [this.back.material, false]];
+  private cold: [THREE.Material, boolean][] = [[this.solid, false], [this.solid, true], [this.open, false], [this.sea, false], [this.lights, false], [this.lights, true], [this.wire, false], [this.glints, false], [this.folkSkin, false], [this.glass, false], [this.jewel, true], [this.rays, false], [this.back.material, false]];
   /** Browsers stop to write a shader the first time that something uses it. Each call writes one, with something that nobody sees. False when there are none left. */
   warm(renderer: THREE.WebGLRenderer): boolean {
     const next = this.cold.pop(); if (!next) return false; const [m, many] = next, s = new THREE.Scene(), sun = new THREE.DirectionalLight(), g = new THREE.BufferGeometry(); for (const [name, size] of [['position', 3], ['normal', 4], ['color', 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(name === 'position' ? new Float32Array(9) : new Uint8Array(12), size, name !== 'position'));
@@ -142,8 +142,8 @@ export class CityWorld {
   }
   private animate(t: number, dt: number) {
     const d = this.dummy, still = this.calm; for (const h of this.houses) { if (!h.far) continue; if (h.age < RISE) { h.age += dt; const k = still ? 1 : Math.min(1, h.age / RISE), y = 1 - (1 - k) ** 3 + Math.sin(k * Math.PI) * 0.1; h.root.scale.set(1, Math.max(0.01, y), 1); this.dirty = true; if (k >= 1) h.root.scale.set(1, 1, 1); } }
-    const n = { rotor: 0, gem: 0 }; for (const h of this.houses) for (const q of h.movers) { const m = this.turning.get(q.what)!, p = h.root.position; if (n[q.what] >= 400) continue; d.position.set(p.x + q.x, p.y + q.y * h.root.scale.y + (q.what === 'gem' && !still ? Math.sin(t * 1.4 + q.seed) * 3 : 0), p.z + q.z); d.rotation.set(0, q.turn + (q.what === 'gem' && !still ? t * 0.7 + q.seed : 0), q.what === 'rotor' ? (still ? 0.4 : t * (0.7 + q.wind * 0.42)) + q.seed : 0, 'YXZ'); d.scale.setScalar(1); d.updateMatrix(); m.setMatrixAt(n[q.what]++, d.matrix); }
-    for (const [what, m] of this.turning) { m.count = n[what]; m.instanceMatrix.needsUpdate = true; } d.rotation.order = 'XYZ'; if (this.clouds && !still) this.clouds.position.x = Math.sin(t * 0.006) * 900; if (this.beam) this.beam.rotation.y = still ? 0.5 : t * 0.32;
+    const n: Partial<Record<Moving, number>> = {}; for (const h of this.houses) for (const q of h.movers) { const i = n[q.what] ?? 0, p = h.root.position; if (i >= 400) continue; pose(d, { ...q, x: p.x + q.x, y: p.y + q.y * h.root.scale.y, z: p.z + q.z }, t, still); d.updateMatrix(); for (const m of this.turning.get(q.what) ?? []) m.setMatrixAt(i, d.matrix); n[q.what] = i + 1; }
+    for (const [what, list] of this.turning) for (const m of list) { m.count = n[what] ?? 0; if (m.count) m.instanceMatrix.needsUpdate = true; } d.rotation.order = 'XYZ'; if (this.clouds && !still) this.clouds.position.x = Math.sin(t * 0.006) * 900; if (this.beam) this.beam.rotation.y = still ? 0.5 : t * 0.32;
     if (this.boats) { for (const [i, [x, z, s, a]] of ([[-1500, 1250, 1.5, 0.3], [700, 1900, 1.7, 2.7], [2700, 1500, 1.4, 0.6]] as const).entries()) { d.position.set(x + (still ? 0 : Math.sin(t * 0.03 + i * 2) * 320), SEA - 6 + (still ? 0 : Math.sin(t * 0.9 + i) * 4), z); d.rotation.set(still ? 0 : Math.sin(t * 0.7 + i) * 0.05, a, 0); d.scale.setScalar(s); d.updateMatrix(); this.boats.setMatrixAt(i, d.matrix); } this.boats.instanceMatrix.needsUpdate = true; }
   }
   /** Leaves nothing in the graphics card. */

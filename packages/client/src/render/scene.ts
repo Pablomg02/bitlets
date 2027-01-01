@@ -10,7 +10,7 @@ export interface VehicleView { id: number; kind: VehicleId; x: number; y: number
 /** The line that shows where somebody aims, and whether it points at us. */
 export interface Line { length: number; hot: boolean }
 export interface BitView {
-  id: number; name: string; bot: boolean; level?: BotLevel | undefined; look: Look; x: number; y: number; a: number; vx: number; vy: number; hp: number; tokens: number;
+  id: number; name: string; bot: boolean; level?: BotLevel | undefined; /** The badge of its weekly league. */ league?: number | undefined; look: Look; x: number; y: number; a: number; vx: number; vy: number; hp: number; tokens: number;
   weapon: WeaponId; skin: WeaponSkin;
   /** Animation state, from 0 to 1 except `phase`, which grows with the distance walked. */
   phase: number; recoil: number; squash: number; flash: number;

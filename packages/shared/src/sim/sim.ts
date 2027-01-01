@@ -8,14 +8,15 @@ import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
 import { type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
-import { METRE, WORLD_H, WORLD_W, getWorld, zoneAt, type Machine, type World } from '../world.ts';
+import { METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
 import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts';
 import { rests, updateBug } from './bugs.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
-import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
+import { broughtPart, hand } from './brought.ts';
+import { blow, cry, isLast, noteHurt, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
@@ -45,7 +46,7 @@ const silent: SimEvents = {
 };
 
 export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel; /** Its badge. */ league?: number | null }
 
 export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 0, kills: 0, brought, gear, packed, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
@@ -110,7 +111,7 @@ export class Sim {
   spawn(o: SpawnOptions): Bit {
     const weapon: Held = o.weapon ?? { id: 'pistol', skin: 'stock' };
     const b: Bit = {
-      kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot,
+      kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot, ...(o.league ? { league: o.league } : {}),
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
       patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
@@ -192,7 +193,7 @@ export class Sim {
     if (target.gone) return false;
     const from = by.kind === 'bit' ? by : null;
     if (target.kind === 'bug') {
-      const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); target.hp -= through;
+      const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); else if (from) noteHurt(target, from, through); target.hp -= through;
       if (from) { from.quarrel = { with: target, at: this.time }; if (target.owner) target.owner.quarrel = { with: from, at: this.time }; else { target.target = from; target.chase = Math.max(target.chase, 3); cry(this, target, from); } this.events.hit(from, weapon!, dealt); }
       this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(dealt), o: from?.id ?? -1, v: target.id, ...(through > 0 ? {} : { armor: 1 as const }) });
       if (target.hp <= 0) this.deleteBug(target, from);
@@ -247,7 +248,7 @@ export class Sim {
     if (split(this, bug, by)) return;
     const before = this.loot.length, bot = by?.bot ?? true, taken = bug.type === 'ransomware' ? bug.pile : 0, tokens = tokensOf(bug) - taken, last = isLast(bug), whose = last ? by : null; this.events.flow('bug', tokens, bot); this.spill(bug.x, bug.y, tokens, bot);
     // What it had taken was already on the island.
-    if (taken) this.spill(bug.x, bug.y, taken, bug.robbed);
+    if (taken) this.spill(bug.x, bug.y, taken, bug.robbed, Math.min(1, bug.brought / taken));
     if (this.rng.chance(oddsFor(bug, spec.abilityDrop))) this.drop(bug.x + 16, bug.y + 14, { kind: 'ability', ability: this.rng.pick(isUnique(bug.type) ? LEGENDS : big ? GOOD_BAG : ABILITY_BAG) });
     if (this.rng.chance(oddsFor(bug, spec.bullets))) this.drop(bug.x - 14, bug.y - 16, { kind: 'ammo', ...(gun ? { ammo: ammoOf(gun.weapon.id)!, value: AMMO[ammoOf(gun.weapon.id)!].pack } : bulletsOf(this.rng, by)) });
     // Half a worm is not a bug yet: only with the other half does somebody get, and spend, the Patch of the first one.
@@ -270,7 +271,7 @@ export class Sim {
     // In a team tokens are shared in fractions, which nobody can drop or take home: they vanish too.
     this.events.flow('vanished', b.tokens - dropped, b.bot);
     const before = this.loot.length; if (!blast) {
-      this.spill(b.x, b.y, dropped, b.bot);
+      this.spill(b.x, b.y, dropped, b.bot, broughtPart(b));
       const gun = leaves(b); if (gun) this.drop(b.x - 26, b.y + 8, { kind: 'weapon', weapon: gun }, group);
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch, given: patch === 'patch' && b.given.patches-- > 0 }));
@@ -299,18 +300,19 @@ export class Sim {
   }
 
   /* ---------- Loot ---------- */
-  drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId; given: boolean } | { kind: 'ammo'; ammo: AmmoId; value: number; given?: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y): Loot {
+  drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean; brought?: number } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId; given: boolean } | { kind: 'ammo'; ammo: AmmoId; value: number; given?: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y): Loot {
     const l: Loot = { id: this.id(), x, y, toX, toY, age: 0, group, ...what }; this.loot.push(l); return l;
   }
   /** Everything on the ground since there were `before` things there belongs to whoever has earned it. Anybody can take it, but not without ending its truce. */
   earned(before: number, by: Bit | null) { if (by) for (let i = before; i < this.loot.length; i++) this.loot[i]!.whose = by.id; }
   leave(x: number, y: number, { id, points }: Worn) { if (points >= 1) this.drop(x, y, { kind: 'armor', armor: id, points }); }
-  private spill(x: number, y: number, tokens: number, bot: boolean) {
+  /** `brought` is the part of them that came from an account. */
+  private spill(x: number, y: number, tokens: number, bot: boolean, brought = 0) {
     const n = clamp(Math.ceil(tokens / 12), 1, 16);
     for (let i = 0, left = tokens; i < n; i++) {
       const value = i === n - 1 ? left : Math.floor(tokens / n), a = this.rng.range(0, TAU), d = this.rng.range(14, 34 + n * 3);
       left -= value;
-      if (value > 0) this.drop(x, y, { kind: 'token', value, bot }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
+      if (value > 0) this.drop(x, y, { kind: 'token', value, bot, ...(brought ? { brought: value * brought } : {}) }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
     }
   }
   nearLoot(b: Bit) { return closest(this.loot.filter((l) => (l.kind === 'weapon' || l.kind === 'ability') && (!l.only || l.only === b)), b, TAKE_REACH); }
@@ -324,9 +326,9 @@ export class Sim {
   }
 
   /** Whoever picks up tokens shares them with the team members close by. */
-  private earn(b: Bit, tokens: number) {
+  private earn(b: Bit, tokens: number, brought = 0) {
     const team = this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
-    for (const o of team) o.tokens += tokens / team.length;
+    for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); }
   }
 
   /* ---------- What the `use` key does ---------- */
@@ -410,7 +412,7 @@ export class Sim {
   }
   private finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
-    b.upload = null;
+    b.upload = null; b.life.cloud = ringAt(b.x, b.y);
     if (b.bot && !b.protected && !foundOf(b)?.given) { b.life.sold = saleValue((foundOf(b) ?? b.base).id); b.tokens += b.life.sold; this.events.flow('sale', b.life.sold, true); }
     const tokens = Math.floor(b.tokens);
     this.events.flow('upload', tokens, b.bot); this.events.flow('vanished', b.tokens - tokens, b.bot);
@@ -568,7 +570,7 @@ export class Sim {
       const touching = near && hides.length ? closest(wants(hides), l, TOUCH) : null, b = touching ?? (near ? closest(wants(pulls), l, LOOT_PULL) : null);
       if (b) {
         if (!touching) { const k = 1 - Math.exp(-dt * 9); l.x += (b.x - l.x) * k; l.y += (b.y - l.y) * k; }
-        if (Math.hypot(b.x - l.x, b.y - l.y) < TOUCH) { if (l.whose !== b.id) b.truce = 0; if (l.kind === 'token') this.earn(b, l.value); else if (l.kind === 'armor') {
+        if (Math.hypot(b.x - l.x, b.y - l.y) < TOUCH) { if (l.whose !== b.id) b.truce = 0; if (l.kind === 'token') this.earn(b, l.value, l.brought); else if (l.kind === 'armor') {
           const { worn, left } = exchange(b.armor, { id: l.armor, points: l.points }), same = b.armor?.id === worn.id; b.armor = worn;
           if (!same) this.events.notice(b, 'took_armor', { armor: worn.id });
           // The one it wore stays there for somebody else, unless it is empty, as long as anything that has just fallen.

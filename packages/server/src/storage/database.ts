@@ -127,6 +127,22 @@ const MIGRATIONS = [
    CREATE INDEX seats_taken ON seats (city) WHERE until IS NOT NULL;
    CREATE INDEX seats_by_end ON seats (until) WHERE until IS NOT NULL;
    ALTER TABLE accounts ADD COLUMN in_city INTEGER NOT NULL DEFAULT 1;`,
+  // Plots that somebody has reported (see reports.ts). `barred` is since when the host has one out of sight, and only the host can undo it.
+  `CREATE TABLE plot_reports (account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, reporter INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, at INTEGER NOT NULL, settled INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, reporter)) STRICT, WITHOUT ROWID;
+   CREATE INDEX plot_reports_by_reporter ON plot_reports (reporter, at);
+   CREATE INDEX plot_reports_by_age ON plot_reports (at);
+   ALTER TABLE accounts ADD COLUMN barred INTEGER;`,
+  // Weekly leagues (see leagues.ts). `league` stays from one week to the next, and `last` is how the last one ended until its owner knows. The rest is of the week that they are in: their place in a group, the
+  // points up to the moment `at`, and what the others see of them, which is from the last midnight.
+  `CREATE TABLE leagues (
+     account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, league INTEGER NOT NULL DEFAULT 0, week INTEGER, grp INTEGER, seat INTEGER, since INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0,
+     computed REAL NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen REAL NOT NULL DEFAULT 0, pace REAL NOT NULL DEFAULT 0, held REAL NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0, last TEXT, UNIQUE (week, league, grp, seat)
+   ) STRICT;`,
+  // What the house asks each account for, and what it has given for it: see errands.ts. Nobody is on two at once.
+  `CREATE TABLE errands (
+     account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, value INTEGER NOT NULL CHECK (value >= 0), doing INTEGER NOT NULL DEFAULT 0, given INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE UNIQUE INDEX errands_going ON errands (account) WHERE doing = 1;`,
   // How many of them were bought in the armoury and have not been to the island yet (see armories.ts): it has a limit.
   `ALTER TABLE stored ADD COLUMN bought INTEGER NOT NULL DEFAULT 0 CHECK (bought >= 0);`,
 ];

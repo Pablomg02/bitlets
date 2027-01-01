@@ -11,7 +11,9 @@ import { Armory, type Again, type Entry } from './armory.ts';
 import { Card } from './card.ts';
 import { choice, faceOf, h, legal, plate, tokens } from './dom.ts';
 import { abilityIcon, cityIcon, houseIcon, weaponIcon } from './icons.ts';
+import { leagueBadge } from './badges.ts';
 import { Inventory, isProtected } from './inventory.ts';
+import { LeagueSheet, resultText } from './league.ts';
 import { packed, withPart } from './reward.ts';
 import { SuggestForm } from './suggest.ts';
 import { Wardrobe, savings, type Player } from './wardrobe.ts';
@@ -42,7 +44,7 @@ export class Menu {
   /** Whether they came for an account from their plot, and go back there with it. */
   private homeward = false; /** Whether two-step verification has still to be offered, the next time that they look at their account. */ private second = false;
   private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' });
-  private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
+  private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
     this.settings = settings; this.act = act;
@@ -58,6 +60,7 @@ export class Menu {
       paid: (p) => { this.session.profile = p; this.changed(); }, refused: (e) => { this.error = t().error[e]; if (e === 'signed_out') { this.signedOut(); this.changed(); } else { const asked = this.load(); this.render(); return asked; } this.render(); return Promise.resolve(); },
     });
     this.bag = new Inventory(studio, this.card, this.armory, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), takeArmor: (id) => this.take('chosenArmor', id), takePatch: (p, n) => this.takePatch(p, n), takeBullets: (k) => this.takeBullets(k), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
+    this.league = new LeagueSheet(studio, { profile: () => this.session.profile, open: () => !!this.session.info?.signup, signUp: () => { this.open('account'); this.forms.go('signUp'); }, redraw, signedOut: () => { this.signedOut(); this.changed(); this.render(); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
   }
 
@@ -85,7 +88,7 @@ export class Menu {
   show(error = '') { this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.returning = this.homeward = false; this.held = null; this.forms.reset(); if (this.sheet === 'account' && this.second && this.session.profile && !this.forms.kept) { this.second = false; this.forms.to('offer'); } this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; }
+  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.returning = this.homeward = false; this.held = null; this.forms.reset(); if (this.sheet === 'account' && this.second && this.session.profile && !this.forms.kept) { this.second = false; this.forms.to('offer'); } this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul or, with `homeward`, to have a plot. */
@@ -278,8 +281,9 @@ export class Menu {
     const note = gear ? h('p', { class: 'note' }, fill(room ? x.inventory.gearCopy : !rest && [stored, found].every((s) => !s || isProtected(s)) ? x.inventory.gearSafe : isProtected(stored) || isProtected(found) ? x.inventory.gearSome : x.inventory.gear, { price: gear, max: MAX_ENTRY })) : null;
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env.BASE_URL}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
-      p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, `${p.name}, ${fill(x.rank, { n: p.rank })}`), this.goal(p)) : h('div', { class: 'field' }, name),
+      p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, p.league ? leagueBadge(p.league.league) : null, `${p.name}, ${fill(x.rank, { n: p.rank })}`), this.goal(p)) : h('div', { class: 'field' }, name),
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
+      p?.league?.last ? h('button', { type: 'button', class: 'plain last-week', onclick: () => { if (this.sheet !== 'ranking') this.open('ranking'); } }, resultText(p.league.last)) : null,
       late ? h('button', { type: 'button', class: 'plain warn', onclick: () => this.keep() }, fill(late.tokens ? x.waitsFor : x.waitsForThings, { n: number(late.tokens), m: late.minutes })) : null,
       h('div', { class: 'ways-in' },
         h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => { if (this.armory.ready()) this.act.play(); } }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : friends ? (mates.length ? fill(x.playWith, { names: list(mates) }) : x.playWithFriends) : x.play, !this.busy && this.entry ? tokens(this.entry) : null),
@@ -309,11 +313,7 @@ export class Menu {
   private complaint() { return this.error ? [h('p', { class: 'error here', role: 'alert' }, this.error)] : []; }
   private inventory(): HTMLElement[] { return [...this.complaint(), ...this.bag.render(this.player, this.session.profile, this.abilities, this.stored, this.found, this.armor, this.supplies)]; }
 
-  private ranking(): HTMLElement[] {
-    const x = t(), list = h('ol', { class: 'rich' }), p = this.session.profile;
-    void api.leaderboard().then((r) => { if (!r.ok) { list.replaceChildren(h('p', { class: 'error' }, x.error[r.error])); return; } list.replaceChildren(...(r.value.length ? r.value.map((a, i) => h('li', { class: a.name === p?.name ? 'mine' : '' }, h('b', null, i + 1), h('span', null, a.name), tokens(a.tokens))) : [h('p', null, x.rankingEmpty)])); });
-    return [h('h2', null, x.tabRanking), h('p', { class: 'note' }, x.rankingHelp), ...(p && !p.inRanking ? [h('p', null, fill(x.rankingAway, { n: p.rank }))] : []), list];
-  }
+  private ranking(): HTMLElement[] { return [...this.complaint(), ...this.league.render()]; }
 
   private options(): HTMLElement[] {
     const x = t(), s = this.settings, yes = [{ value: 1, label: x.on }, { value: 0, label: x.off }], levels = VOLUMES.map((v, i) => ({ value: v, label: [x.off, x.soundLow, x.soundMedium, x.soundHigh][i]! })), row = (label: string, control: HTMLElement) => h('div', { class: 'option' }, h('span', null, label), control);

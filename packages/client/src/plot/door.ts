@@ -2,9 +2,9 @@
  * What the rest of the page knows about the plot: when it is behind the menu, when somebody is in it and when it has to go. Nothing of it stays while a match goes on. This part is small and is always
  * here; the picture and what one builds with come later, with `index.ts`.
  */
-import { cityName } from '@bitlets/shared';
+import { ERRANDS, cityName, uncollected } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
-import { fill, number, t } from '../i18n/index.ts';
+import { dayOf, fill, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile } from '../net/api.ts';
 import type { GameView } from '../render/view.ts';
 import type { Frame } from './camera.ts';
@@ -44,7 +44,7 @@ export class Door {
   private town: Town | null = null; private lodging: Lodging; private looked = 0; private looking = false;
   /** They have asked to live in the city, and nothing has said that they do. */
   private hoping = false; /** Whether a guest has been told that what they build is not kept. */ private warned = false;
-  constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, collect: api.collect }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => this.take(p) });
+  constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, collect: api.collect, errand: api.errand }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => this.take(p) });
     this.lodging = new Lodging({ city: api.city, moveIn: api.moveIn, show: api.showInCity }, () => house.profile()?.name ?? ''); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.watch(FRESH); });
     this.mine.onChange = (e) => this.changed(this.mine, e); }
   /** The server says how the account is now, which may be another one. */
@@ -64,11 +64,11 @@ export class Door {
 
   /** What comes next, or null if there is nothing or it is not known yet. */
   ahead(): Ahead | null {
-    const x = t().plot, { plot, tokens } = this.mine, g = this.house.profile() && plot ? goalOf(plot, tokens, this.house.plan(), this.mine.time) : null; if (!g) return null; const name = g.what === 'house' ? x.nextHouse : x.what[g.what], can = g.price <= tokens;
-    return { text: can && g.why === 'space' ? fill(x.space, { name: g.what in x.one ? x.one[g.what as keyof typeof x.one] : name }) : can ? fill(x.canHave, { name }) : fill(x.saving, { name, n: number(tokens), total: number(g.price) }), have: tokens, total: g.price, can };
+    const x = t().plot, { plot, tokens } = this.mine, g = this.house.profile() && plot ? goalOf(plot, tokens, this.house.plan(), this.mine.time) : null; if (!g) return null; const name = g.what === 'house' ? x.nextHouse : x.what[g.what], can = g.price <= tokens && g.why !== 'back';
+    return { text: g.why === 'back' ? fill(x.week.backShort, { name, date: dayOf(g.back ?? 0) }) : can && g.why === 'space' ? fill(x.space, { name: g.what in x.one ? x.one[g.what as keyof typeof x.one] : name }) : can ? fill(x.canHave, { name }) : fill(x.saving, { name, n: number(tokens), total: number(g.price) }), have: tokens, total: g.price, can };
   }
-  /** What the button of the menu says: what comes next, unless there is another goal, and the tokens that wait there. */
-  line(other: boolean): { text: string; ready: number; ahead: Ahead | null } { const x = t().plot, { ready } = this.mine, ahead = other ? null : this.ahead(); return { text: !this.house.profile() ? x.lookIn : ahead ? ahead.text : ready ? fill(x.waits, { n: number(ready) }) : x.enter, ready: this.house.profile() ? ready : 0, ahead }; }
+  /** What the button of the menu says: what the house has for them, or what comes next, unless there is another goal, and the tokens that wait there. */
+  line(other: boolean): { text: string; ready: number; ahead: Ahead | null } { const x = t().plot, { ready, errands } = this.mine, done = this.house.profile() && errands && uncollected(errands), ahead = other ? null : this.ahead(); if (done) return { text: fill(x.errands.waits, { name: x.what[ERRANDS[done].gives] }), ready, ahead: null }; return { text: !this.house.profile() ? x.lookIn : ahead ? ahead.text : ready ? fill(x.waits, { n: number(ready) }) : x.enter, ready: this.house.profile() ? ready : 0, ahead }; }
   /** Whether a dot of the window is on something of the plot that is behind the menu. */
   hit(x: number, y: number) { return this.behind && !this.inside && !!this.world?.under(x, y); }
   private get moment(): Moment { return this.light ?? momentOf(lightAt(hourOf(new Date()))); }
@@ -108,7 +108,7 @@ export class Door {
     const guest = store !== this.mine, { state } = this.lodging, lives = !guest && lib.isLived(state), city = !guest && lib.isLived(state) ? state : lib.pretend(state?.now), self: Self = { name: this.house.profile()?.name ?? '', look: this.house.owner().look, plot: store.plot }, { clientWidth: width, clientHeight: height } = this.house.stage, { seat } = city, world = new lib.CityWorld(lib.homesOf(city, self), seat, { width, height, x: 0, y: 50, w: width, h: Math.max(90, height - 160) }, view.shadows);
     world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; world.sky = this.light && LIGHT[this.light]; /* The last piece and the first picture go in different frames. */ for (let ready = false; !ready; ) { ready = !world.warm(view.renderer) && world.prepare(HURRY); await new Promise(requestAnimationFrame); if (gone()) { world.dispose(); return null; } }
     this.page?.end(); this.page = null; this.endCity(); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing'); this.house.stage.classList.add('at-home'); const arrived = lives && this.hoping; if (lives) this.hoping = false;
-    const page = new lib.CityPage({ world, name: lives ? cityName(city.city) : t().city.some, audio: this.house.audio, seat, who: lives ? 'neighbour' : guest ? 'guest' : 'visitor', first: !this.house.strolled(), arrived, act: { home: () => void this.enter(), leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, settle: () => this.moveIn(store), shown: () => this.lodging.state?.shown ?? null, show: (on) => this.trying(() => this.lodging.show(on)), look: () => this.trying(() => this.lodging.look(FRESH)), loses: () => this.loses(guest) } });
+    const page = new lib.CityPage({ world, name: lives ? cityName(city.city) : t().city.some, audio: this.house.audio, seat, who: lives ? 'neighbour' : guest ? 'guest' : 'visitor', first: !this.house.strolled(), arrived, act: { home: () => void this.enter(), leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, settle: () => this.moveIn(store), shown: () => this.lodging.state?.shown ?? null, barred: () => !!this.lodging.state?.barred, report: async (seat, name) => { const r = await api.reportPlot(seat, name, this.house.profile()?.name ?? ''); return r.ok ? null : r.error; }, show: (on) => this.trying(() => this.lodging.show(on)), look: () => this.trying(() => this.lodging.look(FRESH)), loses: () => this.loses(guest) } });
     this.town = { page, world, lib, city, lives, guest, self }; this.looked = Date.now(); this.house.stroll(); this.house.stage.append(page.root); page.begin(); return null;
   }
   private async moveIn(store: PlotStore): Promise<Trouble | null> { const turn = ++this.opening; this.hoping = true; const e = await this.trying(() => this.lodging.moveIn()); if (e && e !== 'unknown') this.hoping = false; return e || turn !== this.opening ? e : this.arrive(turn, store); }

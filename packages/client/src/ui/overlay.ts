@@ -5,6 +5,7 @@ import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
+import { paintBadge } from './badges.ts';
 import { NAME_FONT, writeName } from './names.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif';
@@ -53,6 +54,7 @@ export class Overlay {
         const top = b.armor ? y - 9 : y; if (b.armor && (!b.me || b.armor.points < ARMOR[b.armor.id].points)) { const w = ARMOR[b.armor.id].points * 0.4; this.bar(x - 20 + w / 2, top, w, b.armor.points / ARMOR[b.armor.id].points, ARMOR_BLUE); }
         if (b.me || !b.name) continue;
         const wide = writeName(c, b.name, b.look.tag, x, top - 13, 14, b.ally ? TEAM : '#fff');
+        if (b.league) paintBadge(c, b.league, x - wide / 2 - 12, top - 13, 18);
         if (b.bot) this.face(x + wide / 2 + 4, top - 19, b.level);
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }

@@ -186,7 +186,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>What to save for</h2>
 <p>Above all, ${to('plot', 'your house')}. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
 <p>They also make a few tokens every day. A server without energy goes off, but it does not break. And if you are away for a while, the house stays as you left it.</p>
-<p>Your house stands in ${to('plot', 'a city')}, next to those of your neighbours, if you want it to. Later on there will be weekly leagues, where capacity is what scores.</p>
+<p>Your house stands in ${to('plot', 'a city')}, next to those of your neighbours, if you want it to. And every week it gives you points in ${to('plot', 'a league')}.</p>
 <h2>The shop</h2>
 <p>In the menu, saved tokens buy looks: ${p.goods.count} things, from ${p.tokens(p.goods.least)} to ${p.n(p.goods.most)}. There are bodies, eyes, hats, patterns, paints for your weapons, trails, and ways of deleting, of uploading and of writing your name. None of them helps you in a match, and all of them are yours for ever. You can try everything on before you buy it, also without an account.</p>
 <p>A paint goes on any weapon you hold and is never lost. If the weapon has a skin of its own, that is the one you see.</p>
@@ -514,13 +514,16 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <p>The ground that the next house will take is marked while you build. Small things move out of its way by themselves, and the game shows you what else has to move. Your saved tokens fill the tanks on the ground floor, and your weapons, armour and consumables are on show on the wall, and more of them in the loft once you have one. Press there to get ready for a match.</p>
 <h2>Colours</h2>
 <p>In <strong>${p.t.plot.paint}</strong> you choose the roof and the walls, and you see them on your house before you pay. Three of each are free. The rest cost up to ${p.plot.paint}, once, and then you can change back and forth.</p>
+<h2>A garden of your own</h2>
+<p>Trees, benches, a fence, string lights or a vegetable patch help in nothing, and make the place yours. In <strong>${p.t.plot.week.week}</strong> there are ${p.plot.shelf} more that change every Monday. They all come back in later weeks at the same price, and what you have bought is yours for good.</p>
+<p>The house also asks you for things from the island, such as opening boxes, making a pact or helping to bring down ${p.t.bug.monolith}. You choose one errand out of ${p.plot.choice}, without hurry, and you can change it without losing anything. In return it gives you something that is not sold anywhere. Only public matches count.</p>
 <h2>Building</h2>
 <ul>
 <li>Press <strong>${p.t.plot.build}</strong>, choose something and then its place. The ground shows where it fits: a white edge if it does, stripes if it does not. Places inside light up.</li>
 <li>Before you pay, you see what happens to your capacity and your energy.</li>
 <li>To change a server for a better one, put it on top. The price already counts what you get for the old one.</li>
 <li>If something fits nowhere, the game shows you the best place for it and what is in the way.</li>
-<li>Drag things to move them. With a finger, keep it on them for a moment first. Drag with a path in your hand to paint it.</li>
+<li>Drag things to move them. With a finger, keep it on them for a moment first. Drag with a path or a fence in your hand to draw it.</li>
 <li>Is something still too dear? Set it as your goal, and you will see how much is missing in the menu and after each match.</li>
 <li>Press on something to move it, which is free, or to sell it for ${p.plot.sale} of what you paid. During the first ${p.plot.undo} minutes you get all of it back, and <strong>${p.t.plot.undo}</strong> does it with one press. The computer from the first day was a present, so it gives nothing.</li>
 <li>One finger moves the picture and two bring it closer. Your bit goes where you press on the ground, or with the arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. With the keyboard you also have <kbd>Enter</kbd> to choose and to put, <kbd>R</kbd> to turn, <kbd>+</kbd> and <kbd>-</kbd> to zoom, and <kbd>Esc</kbd> to go back.</li>
@@ -528,11 +531,15 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <h2>The city</h2>
 ${p.figure('city-en', 'A hillside by the sea with three streets of houses, from small ones to towers, with names above them', 'The golden plot is yours, and the towers show how far a house can grow.')}
 <p><strong>${p.t.city.title}</strong>, in the menu and in your plot, takes you to a hillside by the sea with ${p.city.plots} plots in ${p.city.streets} streets. You go to look at them, and nobody can touch or take anything in the plot of somebody else. Where there is no person there is a bot, and it always says so.</p>
-<p>At first you only look, and nobody sees you. If you like it, press <strong>${p.t.city.live}</strong>. From then on your neighbours see your name, your bit, your house and what is on your plot. They never see your tokens, your weapons or when you were there. The button with an eye lets you stop being seen, and be seen again, whenever you want. If you are away for ${p.city.away} days, somebody else may take your place. Your plot stays yours, and you can move in again.</p>
+<p>At first you only look, and nobody sees you. If you like it, press <strong>${p.t.city.live}</strong>. From then on your neighbours see your name, your bit, your house and what is on your plot. They never see your tokens, your weapons or when you were there. The button with an eye lets you stop being seen, and be seen again, whenever you want. If you are away for ${p.city.away} days, somebody else may take your place. Your plot stays yours, and you can move in again. If the plot of somebody draws something offensive, the button with a flag lets you report it.</p>
 <ul>
 <li>Press on a house to go and see it, and once more to look inside. The wheel or two fingers do the same, and take you back to see all of the city.</li>
 <li>In a street, drag sideways to walk along it, or up and down to change street. With the keyboard, use the arrows, <kbd>Enter</kbd> to come closer and <kbd>Esc</kbd> to go back.</li>
 </ul>
+<h2>Weekly leagues</h2>
+<p>Every Monday you start from zero in a group of ${p.league.size}, people and bots. Each hour, your servers give you as many points as the capacity that is on, also while you are away. Each token that you win in a public match and upload gives you more: 1 point in the first league and ${p.league.most} in the last one.</p>
+<p>There are ${p.league.count} leagues, from ${p.t.league.names.abacus} to ${p.t.league.names.singularity}. When the week ends, the first ${p.league.up} go up and the last ${p.league.down} go down. If you have not finished a public match that week, you stay where you are. What you win is the badge, which the others see next to your name in a match.</p>
+<p>It is all under <strong>${p.t.tabRanking}</strong>. The others in your group see your name, your bit, your points and your place, and what you win on the island only shows up the next day. If you leave the ranking in <strong>${p.t.tabAccount}</strong>, they see a bot instead of you.</p>
 <h2>Without an account</h2>
 <p>You can try the plot with ${p.plot.trial} that are not real, and see it in a city where all the neighbours are bots. Nothing of it is kept.</p>`,
     },

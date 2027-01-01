@@ -1,5 +1,6 @@
 /** What makes some bugs different: the armour of the shell, the worm that splits in two, the miner that digs and calls for help and The Overflow that grows. The rest is in bugs.ts. */
 import { ARMOR, BUGS, type BugId, type BugSpec } from '../content.ts';
+import { isTough } from '../errands.ts';
 import { angleTo, clamp, lerp } from '../math.ts';
 import { absorb, fullArmor, isBetter, remains, type Worn } from './armor.ts';
 import { newBug } from './bugs.ts';
@@ -18,6 +19,10 @@ export const oddsFor = (m: Bug, chance: number) => chance * share(m);
 
 /** How wide it is with so much of its health, from 0 to 1. Everybody can work it out, so it is never sent. */
 export const girthOf = (type: BugId, hp: number) => { const { radius, grows }: BugSpec = BUGS[type]; return grows ? lerp(grows.radius, radius, clamp(hp, 0, 1)) : radius; };
+
+/* ---------- The Ransomware and The Overflow ---------- */
+/** Somebody has hit one of the big ones: what it takes from it is theirs, whatever happens later. */
+export function noteHurt(m: Bug, { life }: Bit, damage: number) { if (isTough(m.type)) { life.hurt ??= {}; life.hurt[m.type] = (life.hurt[m.type] ?? 0) + Math.min(m.hp, damage); } }
 
 /* ---------- The shell ---------- */
 export const wearFor = (sim: Sim, spec: BugSpec): Worn | null => (spec.wears ? fullArmor(sim.rng.pick(spec.wears)) : null);

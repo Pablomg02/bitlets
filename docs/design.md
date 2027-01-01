@@ -139,7 +139,7 @@ Again, now that bullets, consumables and armour can come from the inventory, ove
 What saved tokens are for, besides the next match: looks, for ever. The list with every price is `GOODS` in `packages/shared/src/goods.ts`, and nothing else has to change to retune it.
 
 - **It never helps.** Everything only changes how somebody looks, how others see their name or what comes with something that happens anyway.
-- **Never by chance and never for money.** There are no boxes, no offers with an end and no other way to pay. What a challenge gives is not sold, so it still says what somebody has done.
+- **Never by chance and never for money.** There are no boxes, no discounts with an end and no other way to pay. What is on [the shelf of the week](#the-shelf-of-the-week) goes on Monday, but all of it comes back at the same price. What a challenge gives is not sold, so it still says what somebody has done.
 - **Everything can be tried on,** also by guests, who are told that buying needs an account. From 3,000 tokens on it asks before selling, because nothing is given back.
 - **Something is always close and something is far away.** The menu says what the tokens can already have or what comes next, and one can choose what to save for. The shop goes from the cheapest to the dearest.
 - **Buying never costs a place in the ranking,** which counts what has been saved and what has been spent in the shop and on the plot. Otherwise the richest would be whoever wishes for nothing.
@@ -185,19 +185,19 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
 instead of the island. Every number is in `packages/shared/src/plot.ts`.
 
-- **Capacity is what one builds for.** It will be what scores in the leagues. Meanwhile it gives a tip in tokens, well below what playing gives, that stops growing after a day.
+- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day.
 - **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
 - **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
 - **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.
 - **A server can take the place of another** for the difference. During the ten minutes, changing one's mind brings the old one back and everything is as it was.
 - **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. The house and its colours cannot be given back.
 - **The land can be cleared and planted again.** The trees and rocks from the start give nothing when they go, and the shop has more for a few tokens. The first computer was a present, so it gives nothing either.
-- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, benches and rocks are low and do not stop it, and neither does the edge
+- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, fences and other low things (`low` in `THINGS`) do not stop it, and neither does the edge
   of the plot.
 - **There can be 160 things outside, and 200 paths apart from them.** Servers have the places of the house.
 - **The house has a colour for the roof and another for the walls.** Three of each are free. The rest are bought once, from 200 to 3,000 tokens, and stay with the plot.
 - **What one owns is there.** Saved tokens fill the tanks, what one keeps for matches is on the wall and one's own bit walks around. Pressing on the wall opens [the armoury](#the-armoury). With no loft only the best of it fits.
-- **Decoration helps in nothing.**
+- **Decoration helps in nothing.** Most of it is always on sale, from 10 tokens to 12,000. Some is only there [some weeks](#the-shelf-of-the-week), and some [only the house gives](#errands-from-the-house).
 
 What the page adds to those rules:
 
@@ -215,6 +215,40 @@ What the page adds to those rules:
 - **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
 - **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
 - **Guests can try it** with tokens that are not real. It is said from the start and once more when they leave, and nothing of it is kept.
+
+### The shelf of the week
+
+Four things for the garden that are on sale until Monday at 00:00 UTC, when the [weekly challenges](#weekly-and-monthly) change too. They are in `WEEKLY`, in `packages/shared/src/shelf.ts`, and so that there is always something new to want, also when the house no longer grows.
+
+- **One for each pocket:** from 70 to 150 tokens, from 250 to 450, from 900 to 1,800 and from 3,000 to 8,000. A shelf costs about 7,000, a little more than what somebody who plays well makes in a week of half an hour a day, so one chooses.
+- **Nobody has to hurry.** It says when they go and that they come back, at the same price, within five weeks and with the exact day. Nothing repeats in two weeks in a row.
+- **It comes from the date alone,** so it is the same for everybody and nobody has to choose it. The server decides with its own clock.
+- **Whoever presses as the week turns gets it:** the server still sells what has just gone for 30 seconds.
+- **What one has bought is like anything else.** It stays, moves and sells by the same rules, whatever is on the shelf.
+- All twelve cost 21,270 tokens: 35 hours of whoever is learning and 13 of whoever plays well.
+
+### Errands from the house
+
+The house asks for something from the island and gives a thing that is not sold anywhere, so that the plot tells what its owner has done. They are in `ERRANDS`, in `packages/shared/src/errands.ts`.
+
+| Errand | It gives | How often a bot does it in 30 minutes |
+|---|---|---|
+| Delete 5 worms | A pet worm | 9 to 20 worms |
+| Open 4 boxes | A box of flowers | 0.4 to 5 boxes |
+| Ride 1.5 km | A retired scooter | They do not ride |
+| Delete 3 miners | A mine cart | 1 to 2 miners |
+| Make a pact | The flag of the pact | They only accept |
+| Help to bring down The Monolith | Its screen | 0.6 |
+| Upload from the middle of the island, with at least 50 won | A cloud of one's own | 0.2 to 0.6 |
+| Take 500 health from The Overflow | It, in a jar | 20 to 110 of health |
+| Take 500 health from The Ransomware | Its padlock | 60 to 110 of health |
+
+- **One at a time, chosen out of three,** with no deadline. Changing it loses nothing of what was done. Each one is done once, and when it gives its thing the next one on the list comes.
+- **Bugs count as in the challenges:** The Monolith for everybody who has taken part in bringing it down, and the others for whoever gives the last hit. Of The Overflow and The Ransomware it does not matter who deletes them: what one takes from them by oneself adds up, over as many lives as it takes, and no more than the health they had.
+- **The last two are for one or two evenings of half an hour,** for whoever goes looking for them. Bots that walk to the one of their errand whenever they are well take 28 minutes for The Overflow and 25 for The Ransomware, half of them between 12 and 47, and they know where it is. Those that only meet them by chance take 6.5 and 4 hours.
+- **Only public matches with an account count,** and only while the errand is the one chosen. Being deleted does not take away what was done in that life. The final screen says it when it has moved.
+- **What the house gives cannot be bought or sold.** There is one of each. It can be put away and out again as often as one likes, for nothing, and starting over keeps it.
+- Guests see the nine things that the house gives, and that it takes an account to get them.
 
 ### What it costs
 
@@ -270,8 +304,8 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 - **No way of putting windmills is the best for everything.** In the open, each unit of energy costs 43 tokens. In rows, 48. Together, 56, but then a garden gives almost half as much again. A solar panel is 50 and takes the most room of all. So at first one
   leaves room around them and fills it with flowers and water, and gets them closer when room runs out.
 - **Two more servers were tried,** between the rack and the blade and between the blade and the quantum computer. They made nobody grow faster and took the place of the third house, so there are none.
-- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but nothing that looks new. Colours take two weeks of what
-  they earn, and then it is for decoration that changes every week and for leagues.
+- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but it looks the same. Colours take two weeks of what
+  they earn. What looks new comes from the [shelf of the week](#the-shelf-of-the-week) and the [errands](#errands-from-the-house), and [leagues](#weekly-leagues) start again each Monday for them too.
 - Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
 - It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
 
@@ -280,11 +314,51 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 One's plot is in a city, with neighbours to visit. It is only for looking: nobody can touch, take or leave anything in the plot of somebody else. Every number is in `CITY`, in `packages/shared/src/city.ts`.
 
 - **A city has 14 plots,** in three terraces, one above another. In each one lives a person or a bot, so no street is ever empty and it is good with nobody else around.
-- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. After some weeks or months they move out, and another one starts from nothing.
+- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. When what they build is written again, those that are already there have a slightly different plot from one day to the next. They only use what is always on sale, so what comes from the shelf or from an errand is always of a person. After some weeks or months they move out, and another one starts from nothing.
 - **A person gets a seat when they say that they want to live there,** in the city with the most people that still has room. A bot makes way for them. Having a plot is not enough, nor is following a link, so nobody is seen without having chosen to go in.
 - **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).
+- **Somebody who finds a plot offensive can report it.** It is one press and a question, without writing anything. Nothing is hidden by itself, or a few people could hide anybody: whoever runs the server looks at it and decides. What they take out of sight, only they can show again, and its owner is told.
 - **The seat waits for 30 days without coming,** and a month more if the server has been stopped for over a week. Then it is free, and whoever comes back and goes in again has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
+
+## Weekly leagues
+
+The ranking of all time is one list where nobody new will ever reach the first ones. A league starts from zero every Monday at 00:00 UTC, with the weekly challenges, among 14 who have about as much as oneself. Every number is in `LEAGUE` and
+`LEAGUES`, in `packages/shared/src/league.ts`.
+
+- **Points are what one's servers compute,** capacity that is on multiplied by time, **plus the tokens won on the island** in public matches and uploaded. A capacity of 34 gives 34 points an hour, also while one is away. What can still be given back for all its
+  price does not count yet.
+- **Capacity is counted for as long as it is there, and not how much it grows:** selling on Sunday and buying again on Monday would make it grow for half its price, and whoever has a full plot would grow nothing.
+- **A token is worth more in each league,** from 1 point to 12. Everybody in a group gets the same for it, so it only says how much the island weighs there. Without that it would decide everything at first and nothing later on.
+- **Six leagues:** Abacus, Gear, Tube, Transistor, Supercomputer and Singularity. Everybody starts in the first one. When the week ends the first 4 of each group go up and the last 3 go down, one league at most.
+- **Being away never costs anything.** Only whoever has finished a public match that week goes up or down. The rest stay in their league, however many points their servers make, and the next time they have the points of their servers since that Monday.
+- **A bot has every place without a person,** always marked as one, so that it is good for a single player. What it does in a week comes from the league, the week, the group and the seat, and never from how anybody is doing. There is one for each step between
+  the least and the most of its league, so somebody is always close. It builds and plays on some days, and its points never go down.
+- **What others win on the island today shows up tomorrow,** and the same with bots, so that points do not say when somebody is playing. One's own are always up to date. Those of somebody who has sold servers stand still for the others until the real ones get there, so nobody's ever go down. The week is decided with the real ones.
+- **The prize is the badge of the league,** next to the name in a match from the second league on. Never tokens, and never an advantage.
+- **What does not count:** private matches, tokens that one brought, and tokens that somebody else had brought from their account and dropped. So handing saved tokens to a friend gives no points. Two friends can still let one of them pick up what both win in a
+  match, or get deleted and lose half of it on the way. Brought tokens are told apart wherever they go, also through The Ransomware, and what one spends comes first out of those that others had brought.
+- **Whoever leaves the ranking leaves this one too:** they still see their place, and the others see a bot there.
+
+### How it was weighed
+
+Simulated players, 40 of each kind, who build like the bots of the city with what they earn and start in the first league. Tokens are earned and kept, so people who lose what they bring go slower. League 1 is the Abacus and 6 the Singularity.
+
+| | Comes two days a week: 500 in all | Still learning: 300 a day | Only weekends: 3,000 in all | Plays well: 825 a day | With The Monolith: 1,380 a day |
+|---|---|---|---|---|---|
+| Place in the first week | 12 | 2 | 2 | 1 | 1 |
+| League in week 5, on average | 1.8 | 2.7 | 2.9 | 4.0 | 5.0 |
+| In week 13 | 2.5 | 3.8 | 4.0 | 5.0 | 6.0 |
+| In week 26 | 3.1 | 4.6 | 5.0 | 6.0 | 6.0 |
+| Part of the points from the island, in the first week | 52% | 70% | 85% | 67% | 68% |
+| In week 5 | 14% | 24% | 28% | 44% | 60% |
+| In week 13 | 7% | 18% | 22% | 34% | 46% |
+| In week 26 | 4% | 14% | 18% | 29% | 32% |
+
+- **A good evening of 1,000 tokens is worth about a place,** from half to one and a half, in every league but for whoever is already first.
+- **Whoever plays four hours a day is always the first** once they have a few weeks of plot, until other people are there. The top league has bots with a capacity of up to 2,400, and a full plot has 3,930.
+- The island counts for more than half only in the first weeks, when there is little built.
+- If people find the first week too hard or the top too easy, `compute` and `haul` of that league are what to change. `worth` is for how much the island weighs.
 
 ## Weapons
 

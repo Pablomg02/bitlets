@@ -10,7 +10,7 @@ import { BOT_NAMES } from './sim/bots.ts';
 
 const DAY = 86_400_000;
 /** A seed from a text. */
-const hash = (s: string) => { let h = 2_166_136_261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16_777_619); return h >>> 0; };
+export const hash = (s: string) => { let h = 2_166_136_261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16_777_619); return h >>> 0; };
 export const CITY = {
   /** Plots in each terrace, from the lowest. */ rows: [4, 5, 5],
   /** Days that a bot stays before it moves somewhere else and another one starts from nothing. */ stay: [50, 210],
@@ -26,8 +26,8 @@ const NAMES = ['Port 80', 'Loop City', 'Pixel Bay', 'Root Hill', 'Stackville', '
 export const cityName = (city: number) => { const n = city - 1, again = Math.floor(n / NAMES.length); return `${NAMES[n % NAMES.length]}${again ? ` ${again + 1}` : ''}`; };
 
 /* ---------- What a bot builds ---------- */
-/** The order in which `diaries.ts` names things. Only add at the end. */
-export const WRITTEN: readonly ThingId[] = ['old', 'rack', 'blade', 'quantum', 'mega', 'solar', 'windmill', 'generator', 'reactor', 'path', 'flowers', 'hedge', 'sapling', 'lamp', 'bench', 'parasol', 'pond', 'gem', 'goose', 'tree', 'rock'];
+/** The order in which `diaries.ts` names things: what is always on sale. What is not is for people, so that it says something of whoever has it. Only add at the end. */
+export const WRITTEN: readonly ThingId[] = ['old', 'rack', 'blade', 'quantum', 'mega', 'solar', 'windmill', 'generator', 'reactor', 'path', 'flowers', 'hedge', 'sapling', 'lamp', 'bench', 'parasol', 'pond', 'gem', 'goose', 'tree', 'rock', 'fence', 'vegetables', 'bulbs', 'statue'];
 const digit = (n: number) => n.toString(36);
 /** One step, in a few letters. `tools/neighbours` writes them and `replay` reads them. */
 export function write(o: PlotAction): string {
@@ -79,7 +79,7 @@ export function neighbourAt(city: number, seat: number, now: number): Neighbour 
     look: { shape: rng.pick(SHAPES), color: Math.floor(rng.next() * COLORS.length), eyes: 'dots', hat: rng.pick(HATS) } as Look, paint: { roof: pick<RoofColor>(rng, PAINTS.roof), walls: pick<WallColor>(rng, PAINTS.walls), has: [] },
   };
 }
-const shuffled = <T>(list: readonly T[], rng: Rng): T[] => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [l[i], l[j]] = [l[j]!, l[i]!]; } return l; };
+export const shuffled = <T>(list: readonly T[], rng: Rng): T[] => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [l[i], l[j]] = [l[j]!, l[i]!]; } return l; };
 export const plotOf = (n: Neighbour): Plot => ({ ...replay(DIARIES[n.diary]!, n.earned), paint: n.paint });
 
 /* ---------- What one sees of the others ---------- */
@@ -90,4 +90,4 @@ export const seen = ({ house, things, paint: { roof, walls } }: Plot): SeenPlot 
 export const unseen = ({ house, things, paint }: SeenPlot): Plot => ({ house, things: [...things], next: things.reduce((n, t) => Math.max(n, t.id), 0) + 1, paint: { ...paint, has: [] } });
 export interface Resident { seat: number; name: string; look: Look; plot: SeenPlot }
 /** What the server says of a city: only the people. Whoever draws it puts a bot in every other seat. */
-export interface CityState { /** Both are null for whoever has no seat, and then there are no people either. */ city: number | null; seat: number | null; /** Whether the others see one's plot. */ shown: boolean; people: readonly Resident[]; /** The time of the server. */ now: number }
+export interface CityState { /** Both are null for whoever has no seat, and then there are no people either. */ city: number | null; seat: number | null; /** Whether the others see one's plot. */ shown: boolean; /** Whoever runs the server has taken their plot out of sight, and only they can undo it. */ barred?: true; people: readonly Resident[]; /** The time of the server. */ now: number }

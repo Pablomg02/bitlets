@@ -100,6 +100,7 @@ not what is in them.
 | Requests to end two-step verification | 30 days |
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
+| Errands from the house | With the account. Starting over takes what was half done |
 | Seats in a city | `CITY.away` days without using the account. A month more if the server has been stopped for over a week. The row stays until somebody takes the seat, for whoever comes back |
 | Suggestions | A year, read or not, or with the account that sent them |
 | Match counters | `TELEMETRY_DAYS` |
@@ -222,10 +223,14 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   - The tip is worked out when somebody asks, with the clock of the server. Each change first settles what there was with the servers from before it. `collect` pays whole tokens and leaves the fraction.
   - Each thing keeps what was paid for it (`paid`) and, while all of it comes back, when (`at`). `now` in `PlotState` is the clock of the server, for the page to work out the same. If one of them is a moment late, the cost is another one and nothing is sold.
     `at` goes away with the next change after those minutes. What was there from the start, and the first computer, have no `paid` and give nothing back.
-  - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. Leagues will have to count in the same way.
+  - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. [Leagues](#weekly-leagues) count in the same way.
   - What goes in is added to `spent` of the account, and to `spent` of the plot. Selling takes what was paid away from both and gives back that or half, so no circle raises a place in the ranking.
   - **When the rules change,** `mend` puts back what still fits, in order. What does not is given back at what was paid for it, also if its kind is not in the game any more. So a price, a kind or a place can change without breaking a plot. What was
     stored before prices were written down counts as if it had cost what it costs today.
+  - What is only on sale [some weeks](design.md#the-shelf-of-the-week) is in `packages/shared/src/shelf.ts`. `act` gets the time and asks `onSale`, so nothing is stored about it and the page, with the clock of the server, says the same.
+  - The [errands](design.md#errands-from-the-house) are in `packages/shared/src/errands.ts` and `src/storage/errands.ts`, one row of `errands` for each one begun. They move inside `record`, in the same transaction as the rest of what a life leaves, and only there.
+    `POST /api/me/plot/errand` chooses one or takes what it gives. What was given is that row and not the thing in the plot, so `act` refuses a second one and putting it away loses nothing. Its price is 0 and its `paid` too.
+  - **A page from before does not know new kinds.** Each one says how many it knows (`?knows=`), and whoever says nothing gets those that there were then. So `THINGS` only grows at the end.
   - The colours are in `paint`, a column of their own. `PAINTS` has their names and prices. What each one looks like is for the page.
   - A plot exists from the first time that its owner opens it. The tip counts from then.
 - A look (`Look`) travels once to each person who meets the bit. Paints, trails and what comes with an upload are part of it, and the browser of whoever is watching draws them. Only a way of deleting goes in the
@@ -270,6 +275,24 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - Whoever has left is not counted either, so the place of everybody else is the one they have in the list and no number is missing. They still
   see the place they would have. The richest of a match, which only those in it see, are another list and stay.
 
+### Weekly leagues
+
+`packages/shared/src/league.ts` has the rules, the bots and the table, and `src/storage/leagues.ts` keeps one row for each account that has taken part. The [rules](design.md#weekly-leagues) are in the design.
+
+- **Nothing runs when a week ends.** Points are brought up to date when somebody asks, and always before a plot changes (`settle`), with the servers from before the change. So the row and the plot together say what there was at any moment since then, however late one looks and
+  also if the server was stopped.
+- **A week is closed for a whole group,** 14 at most, when the first of them does anything in another week. The rest have not touched their plots since, or it would be closed already. Each one gets a place, goes up or down, and keeps how it ended (`last`) until
+  the page says that it has told them.
+- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
+- **Bots are not in the database, nor sent.** `standings` puts one in every seat for which the server names nobody, in the page and in the server. Everybody is in the table that they see: whoever hides is a bot in those of the others, also when the week is closed.
+- **Others see each one as they were at midnight** (UTC): the points of then (`seen`), and what the servers of then have computed since (`pace`), or what was already shown (`held`) while that is more, which is when somebody has sold servers. Whoever takes part for the first time in a week is a bot for them until the next midnight.
+- **`POST /api/me/league`** answers with the group. It is not a `GET` because it gives a place, and it carries whose page it is, as in the city. `GET /api/me` only closes a week that has ended: it has the league and `last`. If the rules have changed, `GET /api/me/plot` changes the plot: then the points so far are written down without a group, and nobody is in one until they do something themselves.
+- **Tokens that were brought are told apart on the island.** What falls from a bit says which part had come from an account (`brought` in the loot), and whoever picks it up remembers it (`handed` in `Life`). The Ransomware keeps them apart in its pile. All of it is in `packages/shared/src/sim/brought.ts`.
+- **A clock that is put back** by less than a day changes nothing: no time is counted twice. By more, the week that has not come is forgotten, and they join the one of today in the league they had.
+- **The badge** goes with the name in `info`, once for each bit, and not for whoever hides or is in the first league.
+
+Measured with a group of 14 of the fullest plots: an answer takes 1 to 2 ms, closing the week 14 ms, and the first look of a day 74 ms if all of them had bought everything within the ten minutes before. With 20,000 accounts an answer takes the same.
+
 ### The city
 
 `packages/shared/src/city.ts` has who lives where and how bots build, and `src/storage/cities.ts` keeps the seats of people. The [rules](design.md#the-city) are in the design.
@@ -280,7 +303,9 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - **Nobody walks through all the accounts.** `until` says when to look at a seat, and the daily job only takes those that are due, by an index. If the account has been used since, it gets another date. If not, `until` is empty and the seat is free, with its row still
   there for whoever comes back. So a seat can be free up to a day late. No date is ever further than `CITY.away` from today: one from a clock that was ahead is put right that day too.
 - **`POST /api/me/city`** says whether one is seen. It is in `accounts.in_city` and not with the seat, because whoever hides, goes away and comes back is still hidden.
-- **Both `POST` carry whose page it is,** in `as`, and the answers say whose city it is, in `name`. Another tab may have changed the account, and then nothing is done for somebody who has not asked for it (`other_account`).
+- **`POST /api/me/city/report`** says that the plot of a neighbour draws something it should not, with the seat and the name that were on the screen, because somebody else may live there by now. Only who can be seen can be reported. It is kept once for each person, hides
+  nobody, and waits for [the host](self-hosting.md) to look. `accounts.barred` is what the host decides: it is apart from `in_city`, so what the owner wants is not lost.
+- **All three `POST` carry whose page it is,** in `as`, and the answers say whose city it is, in `name`. Another tab may have changed the account, and then nothing is done for somebody who has not asked for it (`other_account`).
 - **What is sent is what `seen` leaves,** of the plot as `mend` puts it today. A test looks at every key of the answer.
 - **It is worked out in pieces.** Making sure that everything fits takes 1.5 ms for the fullest plot, so there is a rest after each one and the result is remembered for a minute. Then the names, and who is still seen, are read again without any rest. Answers are
   worked out one after another, so many at once wait for each other and not the matches.
@@ -400,7 +425,8 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - `camera.ts`, `clock.ts`, `layout.ts`, `place.ts`, `goals.ts` and `walk.ts` are plain numbers, and are tested without a picture. `page.ts` is the only one that touches the page. Its
   styles stay loaded during a match, so its classes need names that nothing else has.
 - `house.ts` also shows what its owner has in the inventory, and `rackOf` is where pressing on it opens the armoury of the menu. The houses of the city are drawn without any of it, because the server does not say it.
-- `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts`, or it goes to the city as it is.
+- `things.ts`, `garden.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts` or `far-garden.ts`, or it goes to the city as it is.
+  What moves, such as the swing or the ducks, is apart: one mesh for all that are alike, with a place for each one (`GARDEN_MOVING`).
 
 ### The city on the page
 
@@ -415,7 +441,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - **There are no lamps.** `join.ts` works out what the lamps give to each corner, once, and leaves it in the fourth number of the colour. The materials of `skins.ts` add it when it is dark. The map of shadows is only drawn again when something that casts them changes.
 - `world.ts` builds in steps of a few milliseconds, the street of whoever looks first, and writes one shader per frame before showing anything. The rest of the city comes up while one is already there.
 - `land.ts` is the hill, the sea and what is on them, and `folk.ts` the bits, each in a single mesh.
-- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
+- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. With 13 plots full of everything there is in `garden.ts`, 77 and 134,000 for the hill and 49 and 163,000 for a street. With 13 of the fullest plots of the bots, 70 and 169,000, and 54 and 240,000. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
 
 ## Without a server
 

@@ -1,6 +1,7 @@
 /**
  * Writes what the bots of the cities build. Each one plays with its own plot as the yellow card of the page would tell it to, day after day, and spends some of what it earns on a garden of its own
- * taste. It takes a while, so it is done once: `npm run neighbours` after changing prices, houses or places. A test says when it has to be done again.
+ * taste. It takes a while, so it is done once: `npm run neighbours` after changing prices, houses or places. A test says when it has to be done again. The plots of the
+ * bots that are in cities by then change a little: what they spend on one thing is not there for another.
  */
 import { CITY, DOORWAY, PLOT, STEP, areaOf, newPlot, overlap, thingOf, type Plot, type PlotAction, type Spot, type ThingId, write } from '@bitlets/shared';
 import { goalOf } from '../../packages/client/src/plot/goals.ts';
@@ -20,6 +21,12 @@ const TASTES: Record<string, readonly Wish[]> = {
   tidy: [...each(10, 16, 3).flatMap((y): Wish[] => [['hedge', L, y], ['hedge', R, y]]), ['bench', 5, 16], ['bench', 11, 16], ['lamp', L, 17], ['lamp', R, 17]],
   water: [['pond', 2, 14], ['pond', 12, 14], ['bench', 3, 13], ['bench', 13, 13], ['pond', 2, 9], ['pond', 12, 9], ['sapling', 1, 17], ['sapling', 16, 17]],
   gold: [['goose', L - 1, 14], ['goose', R, 14], ['flowers', L - 1, 16], ['flowers', R, 16], ['lamp', L - 2, 17], ['lamp', R + 2, 17], ['gem', 2, 13], ['gem', 14, 13]],
+};
+/** What each one goes on with once its garden is as it wanted, among what is always on sale. */
+const fences = (...rows: (readonly [number, number])[]) => rows.flatMap(([from, to]) => each(from, to).map((x): Wish => ['fence', x, END]));
+const LATER: Record<keyof typeof TASTES, readonly Wish[]> = {
+  avenue: [['bulbs', 1, 11], ['bulbs', 13, 11], ...fences([0, 5], [12, END])], flowers: [['vegetables', 0, 8], ['vegetables', 2, 8], ['vegetables', 4, 8]], grove: [['vegetables', 12, 16], ['vegetables', 14, 16], ['bulbs', 1, 8]], beach: [['bulbs', 1, 17], ['bulbs', 13, 17]], hedges: [['bulbs', 12, 13], ['vegetables', 1, 9], ['statue', 13, 11]],
+  lights: [['bulbs', 1, 12], ['bulbs', 13, 12], ['bulbs', 2, 17], ['bulbs', 12, 17]], terrace: [['bulbs', 1, 11], ['vegetables', 12, 13], ['vegetables', 14, 13], ['vegetables', 16, 13]], tidy: [...fences([0, 6], [11, END]), ['vegetables', 1, 13], ['vegetables', 15, 13]], water: [['statue', 0, 12], ['vegetables', 16, 7]], gold: [['statue', 4, 11], ['bulbs', 13, 16]],
 };
 /** What is earned each time that it comes in, and in all: more than any bot of a city gets to. */
 const WAGE = 250, MOST = CITY.stay[1] * CITY.pace[1];
@@ -53,4 +60,4 @@ function diary(taste: readonly Wish[], share: number, mirrored: boolean): string
   return steps.join('');
 }
 /** One for each kind of neighbour: every garden twice, the other way round and with more or less care. */
-export const NEIGHBOURS = Object.values(TASTES).flatMap((t, i) => [() => diary(t, 0.22, i % 2 === 1), () => diary(t, 0.45, i % 2 === 0)]);
+export const NEIGHBOURS = Object.entries(TASTES).map(([name, t]) => [...t, ...LATER[name]!]).flatMap((t, i) => [() => diary(t, 0.22, i % 2 === 1), () => diary(t, 0.45, i % 2 === 0)]);

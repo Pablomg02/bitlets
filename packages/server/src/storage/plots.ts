@@ -54,6 +54,8 @@ export function mend(house: number, stored: unknown, next: number, paint: unknow
     if (!isRecord(t) || !Number.isSafeInteger(t.id) || (t.id as number) < 1 || plot.things.some((o) => o.id === t.id)) continue;
     last = Math.max(last, t.id as number); const bought = receipt(t, now); if (!isThing(t.kind)) { back += bought.paid ?? 0; continue; }
     const thing = { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...bought, ...before(t, now) };
+    // What the house gives is there once. Anything of it that has to go is only put away.
+    if (thingOf(thing.kind).given && plot.things.some((o) => o.kind === thing.kind)) continue;
     if (fits(plot, thing.kind, thing) === null) plot.things.push(thing); else back += bought.paid ?? 0;
   }
   plot.next = last + 1; return { plot, back };

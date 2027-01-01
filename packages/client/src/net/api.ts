@@ -1,6 +1,6 @@
 import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
-import type { AbilityId, ArmorId, Outfit, BotChoice, Good, Stock, Reward, Span, TimedId, TimedStat, Look, WeaponId, WeaponSkin, PlotAction, PlotRefusal, PlotState } from '@bitlets/shared';
+import { THING_IDS, type AbilityId, type ArmorId, type BotChoice, type Good, type Stock, type Reward, type Span, type TimedId, type TimedStat, type Look, type WeaponId, type WeaponSkin, type PlotAction, type PlotRefusal, type PlotState, type ErrandAsk, type Outfit, type LeagueResult, type LeagueState } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number }
 /** What to call this server, if whoever runs it gave it a name of its own. */
@@ -40,6 +40,8 @@ export interface Profile {
   nameRemoved: number | null;
   /** Whether everybody can see this account in the ranking. */
   inRanking: boolean;
+  /** Its weekly league, and how the last week ended if nobody has told them. Null until it takes part in one. */
+  league: { league: number; last: LeagueResult | null } | null;
 }
 export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; /** Whether it stays open after closing the browser. */ kept: boolean; current: boolean }
 export type ApiError =
@@ -66,6 +68,8 @@ export type Entered = { profile: Profile; recovery?: string; claimed?: boolean }
 export type SecondStep = { step: 'code'; ticket: string };
 /** Two-step verification can end from `until` and before `expires`. */
 export type Wait = { until: number; expires: number };
+/** What this page can draw: the server leaves out whatever is newer. */
+const KNOWS = `?knows=${THING_IDS.length}`;
 export const api = {
   info: () => call<ServerInfo>('GET', '/api/config'),
   me: () => call<Profile | null>('GET', '/api/me'),
@@ -83,15 +87,20 @@ export const api = {
   buy: (item: Good, price: number) => call<{ profile: Profile }>('POST', '/api/me/bought', { item, price }),
   /** Buys what is missing of an outfit. `cost` is what the player has seen: if the server gets another number, nothing happens. */
   equip: (outfit: Outfit, cost: number, as: string) => call<{ profile: Profile }>('POST', '/api/me/armory', { outfit, cost, as }),
-  plot: () => call<PlotState>('GET', '/api/me/plot'),
+  plot: () => call<PlotState>('GET', `/api/me/plot${KNOWS}`),
   /** `cost` is what the page has worked out that it takes. If the server gets another number, nothing happens. */
-  build: (o: PlotAction, cost: number) => call<PlotState & { profile: Profile }>('POST', '/api/me/plot', { do: o, cost }),
-  collect: () => call<PlotState & { profile: Profile; got: number }>('POST', '/api/me/plot/collect', {}),
+  build: (o: PlotAction, cost: number) => call<PlotState & { profile: Profile }>('POST', `/api/me/plot${KNOWS}`, { do: o, cost }),
+  collect: () => call<PlotState & { profile: Profile; got: number }>('POST', `/api/me/plot/collect${KNOWS}`, {}),
+  errand: (ask: ErrandAsk) => call<PlotState & { profile: Profile }>('POST', `/api/me/plot/errand${KNOWS}`, { ask }),
   /** The city where they live. Without a seat, whoever draws it makes one up. */
-  city: () => call<Told>('GET', '/api/me/city'),
+  city: () => call<Told>('GET', `/api/me/city${KNOWS}`),
   /** They want to live in one: from then on their neighbours see them. */
-  moveIn: (as: string) => call<Told>('POST', '/api/me/city/enter', { as }),
+  moveIn: (as: string) => call<Told>('POST', `/api/me/city/enter${KNOWS}`, { as }),
   showInCity: (shown: boolean, as: string) => call<{ shown: boolean }>('POST', '/api/me/city', { shown, as }),
+  /** The plot of a neighbour draws something it should not. */
+  reportPlot: (seat: number, name: string, as: string) => call<object>('POST', '/api/me/city/report', { seat, name, as }),
+  /** Their group of this week. Asking puts them in one. `told` is the week whose end they have just been told. */
+  league: (as: string, told?: number) => call<LeagueState & { name: string }>('POST', '/api/me/league', { as, told }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

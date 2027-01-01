@@ -32,6 +32,10 @@ export function soon(time: number): string {
   const minutes = Math.max(1, Math.ceil((time - Date.now()) / 60_000)), f = new Intl.RelativeTimeFormat(current);
   return minutes < 60 ? f.format(minutes, 'minute') : f.format(Math.ceil(minutes / 60), 'hour');
 }
+/** The same in days when there are some left. `now` is the clock that it goes by. */
+export const within = (time: number, now = Date.now()): string => (time - now < 2 * 86_400_000 ? soon(Date.now() + time - now) : new Intl.RelativeTimeFormat(current).format(Math.floor((time - now) / 86_400_000), 'day'));
+/** A day of the year, such as 12 January. */
+export const dayOf = (time: number) => new Intl.DateTimeFormat(current, { day: 'numeric', month: 'long' }).format(time);
 /** A period in whole years when it can be, such as 730 days. */
 export const days = (n: number) => { const years = n % 365 === 0; return new Intl.NumberFormat(current, { style: 'unit', unit: years ? 'year' : 'day', unitDisplay: 'long' }).format(years ? n / 365 : n); };
 
@@ -58,7 +62,7 @@ export function itemInfo(id: ItemId, bullets: AmmoId | null = null): string {
   if (id === 'bomb') return t().bombVestInfo;
   return fill(t().weaponInfo[id as WeaponId], weaponFacts(id as WeaponId));
 }
-const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
+export const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
 export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0, heal: a.heal ?? 0, count: a.count ?? 0 }); }

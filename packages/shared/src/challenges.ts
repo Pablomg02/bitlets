@@ -67,7 +67,8 @@ export function dealt(n: number, turn: number, seed: number): number {
   return deck[turn - round * n]!;
 }
 /** The first day of 1970 was a Thursday: weeks start on Mondays, at midnight UTC. */
-const weekOf = (now: number) => Math.floor((now / DAY + 3) / 7), monthOf = (now: number) => { const d = new Date(now); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+export const weekOf = (now: number) => Math.floor((now / DAY + 3) / 7), weekStart = (week: number) => (week * 7 - 3) * DAY, /** When a week is over. */ weekEnds = (week: number) => weekStart(week + 1);
+const monthOf = (now: number) => { const d = new Date(now); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
 
 export function activeChallenges(now: number): TimedChallenge[] {
   // Whoever has the skin gets a shotgun, but not the one that another challenge of the week already gives.
@@ -77,7 +78,7 @@ export function activeChallenges(now: number): TimedChallenge[] {
     return { id, span, ends, ...TIMED[id], reward, instead: p.kind === 'skin' ? other(p.skin, prize(1)) : null };
   });
   const week = weekOf(now), month = monthOf(now);
-  return [...draw('week', week, ((week + 1) * 7 - 3) * DAY), ...draw('month', month, Date.UTC(Math.floor((month + 1) / 12), (month + 1) % 12))];
+  return [...draw('week', week, weekEnds(week)), ...draw('month', month, Date.UTC(Math.floor((month + 1) / 12), (month + 1) % 12))];
 }
 /** What doing it gives to someone: another thing when they already have the skin. */
 export const rewardFor = (c: TimedChallenge, owned: ReadonlySet<string>): Reward => (c.instead && owned.has(c.reward) ? c.instead : c.reward);
