@@ -19,5 +19,5 @@ export function hand(b: Bit, brought: number) { if (brought) b.life.handed = (b.
 export function spend(b: Bit, cost: number) {
   const { life } = b, others = Math.min(Math.max(0, life.handed ?? 0), cost); hand(b, -others); const own = Math.min(broughtIn(b), cost - others); if (own) life.paid = (life.paid ?? 0) + own;
 }
-/** Before a bug takes some: a bit of each. They stay told apart in its pile. */
-export function takeBrought(b: Bit, bug: Bug, tokens: number) { const brought = tokens * broughtPart(b); hand(b, -brought); bug.brought += brought; }
+/** Before a bug takes some: a bit of each. They stay told apart in its pile, and what was won has to be won again, or getting it back would count twice for the bonus. */
+export function takeBrought(b: Bit, bug: Bug, tokens: number) { const brought = tokens * broughtPart(b); hand(b, -brought); bug.brought += brought; b.life.won = Math.max(0, (b.life.won ?? 0) - tokens + brought); }

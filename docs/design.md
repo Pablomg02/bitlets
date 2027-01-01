@@ -112,6 +112,8 @@ Every token is worth the same and being deleted costs them all, so without anyth
 - **Going with somebody does not take it further away.** What is picked up together counts whole for the step of each one, and each gets the part of what they carry. Three who win 800 between them get as much as one alone.
 - **Only for what was won on the island.** Tokens brought from an account are told apart wherever they go, as in [the leagues](#weekly-leagues): they count neither for the step nor for the part. What one spends comes first out of those.
 - **It is never on the island.** Whoever is deleted loses it with the rest, and half of what they carried drops, as always. The final screen does not rub it in.
+- **When a match stops by itself it counts as an upload,** as for everything else, so that nobody loses what they carry. Before an update there is a minute in which it is safe to stay.
+- **What The Ransomware takes has to be won again,** also for the step.
 - **It only goes to the saved tokens.** Leagues, challenges, errands and records count what was won. Private matches save nothing, so they give none.
 - **One line under the tokens** says what uploading would add and how much is missing for the next step, from 100 on and never with somebody close in a fight. Until the first upload, that place is for [what to go for next](#the-first-weapon).
 - **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s.
