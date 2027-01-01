@@ -104,7 +104,7 @@ held each weapon, and [with fewer than five](telemetry.md#counting-people) it on
 one person played in that time, the totals are theirs, and `sessions.seen` may tell you who. With two or three it may not be hard to guess either.
 Do not cross them. They are deleted after `TELEMETRY_DAYS`.
 
-The [balance report](telemetry.md#the-balance-report) also counts how many accounts come back, from `created` and `used` in `accounts`. It writes nothing and says nothing with fewer than 20.
+The [balance report](telemetry.md#the-balance-report) also counts how many accounts come back, from `created` and `used` in `accounts`. It writes nothing and gives no share with fewer than 20. You can see those dates of each account anyway, with the [tool of the host](self-hosting.md): what it adds is the total.
 
 ### What is public
 
@@ -130,6 +130,7 @@ Gone when the server stops, and never written to the disk by the game.
 | How a life ended with nobody connected, and what was lost with it: by the number of the account or, for a guest, by a random code | They have read it, a day (15 minutes for a guest), or the account is deleted |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
 | The same for guests: a mark on their bit | They leave. What stays is one more in the count |
+| How many lives a visit has had, and whether it has uploaded in one, next to its bit | They leave, or a minute after the connection drops |
 | Proof of a correct password while the code is typed | 5 minutes |
 | A new secret of two-step verification until it is confirmed | 10 minutes |
 

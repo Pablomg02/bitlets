@@ -56,8 +56,9 @@ many as on its best day.
 ### Whether they stay and come back
 
 - **A visit is a connection.** How many lives it has had, and whether it has uploaded, is next to the bit, only in memory, and goes when it leaves. Whoever goes through the menu starts another visit, so people play again somewhat more than it says.
-- **How many accounts come back is not counted: it is worked out** by the report, from when the accounts that there are were created and last used. Nothing else is kept for it. It looks at those created in the period and at least two days old, or eight for
-  the ones that come back after a week, and says nothing with fewer than 20. Accounts that have been deleted are not there, and guests cannot be known.
+- **How many accounts come back is not counted: it is worked out** by the report, from when the accounts that there are were created and last used. Nothing else is kept for it. It looks at those created in the last 60 days and at least two days old, or eight for
+  the ones that come back after a week, and gives no share with fewer than 20. Another day is another date (UTC) and at least eight hours later, so playing once past midnight is not coming back. Accounts that have been deleted are not there, and guests cannot be known.
+- **Lives that were cut short say nothing:** when the server stops, `ending` is `stopped`, and the report leaves those out. When the host puts everybody back to zero, they are not even counted here.
 - **What is left out on purpose:** the days and hours in which each account plays, what each one has done, where they play from or with what, and anything that would tell a guest who comes back.
 
 ### Where tokens come from and where they go
