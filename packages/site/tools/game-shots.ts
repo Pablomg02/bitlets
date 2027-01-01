@@ -1,12 +1,12 @@
 /**
  * Takes the screenshots of the real game used in the guide, in both languages. It starts its own server with a temporary database:
- *   npm run build && CHROME=/path/to/chrome npx -p playwright-core -p tsx tsx packages/site/tools/game-shots.ts
- * PLAYWRIGHT can point to an existing copy of playwright-core.
+ *   VERSION=0.1.0 npm run build && CHROME=/path/to/chrome npx -p playwright-core -p tsx tsx packages/site/tools/game-shots.ts
+ * The version is in the picture of the menu. PLAYWRIGHT can point to an existing copy of playwright-core.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { replay, type Bit } from '@bitlets/shared';
+import { STEPS, replay, type Bit } from '@bitlets/shared';
 import { DIARIES } from '../../shared/src/diaries.ts';
 import { readConfig } from '../../server/src/config.ts';
 import { startServer } from '../../server/src/server.ts';
@@ -27,12 +27,14 @@ async function shoot(language: 'en' | 'es') {
   const page = await browser.newPage({ viewport: { width: 1440, height: 855 }, locale: language, timezoneId: NOON }), errors: string[] = [];
   page.setDefaultTimeout(8000); page.on('pageerror', (e: Error) => errors.push(e.message));
   const save = async (name: string) => { const png = await page.screenshot(); const webp: string = await page.evaluate(async (src: string) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 1280; c.height = 760; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/webp', 0.86); }, `data:image/png;base64,${png.toString('base64')}`); writeFileSync(join(out, `${name}-${language}.webp`), Buffer.from(webp.split(',')[1]!, 'base64')); console.log(`${name}-${language}.webp`); };
-  await page.addInitScript((s: string) => localStorage.setItem('bitlets', s), JSON.stringify({ name: 'Nova', look: LOOK, weapon: 'pistol', abilities: ['dash', 'shield'], entry: 0, camera: 'low', names: true, shake: false, language }));
+  await page.addInitScript((s: string) => localStorage.setItem('bitlets', s), JSON.stringify({ name: 'Nova', look: LOOK, weapon: 'pistol', abilities: ['dash', 'shield'], entry: 0, camera: 'low', names: true, shake: false, language, /* The menu has introduced everything already. */ met: STEPS }));
   // A throwaway account in the temporary database, with a password nobody keeps.
   const account = await page.request.post(`${base}/api/signup`, { data: { name: 'Nova', password: crypto.randomUUID(), look: LOOK }, headers: { origin: base } });
   if (!account.ok()) throw new Error(await account.text());
   const db = (server.accounts as any).db, { id } = db.prepare('SELECT id FROM accounts WHERE name = ?').get('Nova');
   db.prepare('UPDATE accounts SET tokens = 1840 WHERE id = ?').run(id); for (const item of COLLECTION) db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, Date.now());
+  // Somebody who has been here for a while, so the whole menu is open.
+  for (const [stat, n] of [['uploads', 14], ['matches', 31]] as const) db.prepare('INSERT INTO totals VALUES (?, ?, ?)').run(id, stat, n);
   // A house that has already grown a little, built by the rules.
   const plot = replay(DIARIES[HOUSE.diary]!, HOUSE.tokens); db.prepare('INSERT INTO plots (account, house, things, next, waiting, at, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, 0, ?, ?)').run(id, plot.house, JSON.stringify(plot.things), plot.next, Date.now(), Date.now(), JSON.stringify(plot.paint));
   await page.goto(base); await page.waitForTimeout(3000); await save('menu');

@@ -49,7 +49,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = addressOf(req, config.trustProxy); if (!requests.ok(address)) return refused(res, 'slow_down');
     const session = accounts.session(sessionOf(req, config.trustProxy)), route = `${req.method} ${path}`;
-    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, friends: true, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, players: rooms.playerCount });
+    if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, friends: true, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, ...(config.notice ? { notice: config.notice } : {}), players: rooms.playerCount });
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
@@ -200,6 +200,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       }
       case 'DELETE /api/me/2fa/ending': accounts.keepTwoFactor(session); return json(res, 200, {});
       case 'DELETE /api/me/notice': accounts.dismissNotice(session); return json(res, 200, {});
+      case 'DELETE /api/me/reset/notice': accounts.resetSeen(session); return json(res, 200, {});
       case 'DELETE /api/me/name/notice': accounts.nameSeen(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));

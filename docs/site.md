@@ -34,6 +34,8 @@ Without settings the build makes the official website. These, with the same name
 | `ROOM_SIZE` | How many bits the guide says that an island has |
 | `SUGGESTIONS` | With `true`, the landing page has a button to the form for suggestions of the game. Set it once the server has it on |
 | `COMING_SOON` | With `true`, the pages say "Coming soon" instead of having a Play button, and nothing leads to the game. The game has no such setting, and the container of the website does not take it |
+| `VERSION` | The version of the game, such as `0.1.0`. Without it, or below 1.0.0, the landing page says that the game is an alpha and that progress may go back to zero |
+| `NETWORK_PROVIDER` | The company that visits pass through before they get to the server, such as `Cloudflare`. [The privacy page](#the-privacy-page) names it |
 | `OPERATOR_NAME` and others | [Who answers for the website](#the-privacy-page) |
 
 Prices, damage and the rest of the numbers come from the code, so a changed game gets a guide with its own numbers. The developer guide is
@@ -146,7 +148,9 @@ The website stays on GitHub Pages and only the game is on the server:
 `src/privacy` has the text in both languages. Who runs the website, how to reach them and where the server is come from the same settings as
 in the game: `OPERATOR_NAME`, `OPERATOR_CONTACT`, `HOSTING_PROVIDER`, `SERVER_COUNTRY` and `LOG_DAYS`. They are never in the repository.
 Whatever is missing, the build warns about it and the page says that it is not known. Leave `HOSTING_PROVIDER` out if the computer is
-yours: with the country alone, the page does not mention any company.
+yours: with the country alone, the page does not mention any company. If there is one in front of the server, set `NETWORK_PROVIDER` too. Nobody warns about that one, because most have none.
+[What the page says of it](privacy.md#a-company-in-front-of-the-server) is the same as in the game. It
+cannot go with `HOSTING_PROVIDER=GitHub Pages`: the page does not know what each of the two would see, so the build stops.
 
 It is true as long as the website sets no cookies, stores nothing in the browser, asks nothing of other hosts and is served by the proxy of
 the game or by GitHub Pages. `test/privacy.test.ts` looks for all of that in the code and in the settings of the proxy. The game in

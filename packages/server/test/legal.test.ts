@@ -9,7 +9,7 @@ import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
 import { SUGGESTION } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
-import { LEGAL_LANGUAGES, LEGAL_PAGES, createLegal, languageOf, type LegalLanguage, type LegalPage } from '../src/legal/index.ts';
+import { CLOUDFLARE, LEGAL_LANGUAGES, LEGAL_PAGES, createLegal, languageOf, type LegalLanguage, type LegalPage } from '../src/legal/index.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
@@ -67,17 +67,36 @@ test('who else has the data is only said when it is known', () => {
   }
 });
 
+test('while the game is an alpha the terms say that progress may go, and nothing else changes', () => {
+  const at = (page: LegalPage, l: LegalLanguage, version: string) => plain(createLegal(readConfig(HOST, NOWHERE), undefined, version)(`/legal/${page}`, new URLSearchParams({ lang: l }))!.body);
+  for (const [l, says] of [['en', ' While the game is in alpha, we may set everyone’s progress back to zero. We will say so first in the game.'], ['es', ' Mientras el juego esté en alfa, podemos poner a cero el progreso de todos. Avisaremos antes en el juego.']] as const) {
+    for (const v of ['0.1.0', 'dev']) { const text = at('terms', l, v); assert.ok(text.includes(says), `${l} ${v}`); assert.equal(text.replace(says, '').replace(/\s+/g, ' '), at('terms', l, '1.0.0')); } for (const p of ['privacy', 'notice'] as const) assert.equal(at(p, l, '0.1.0'), at(p, l, '1.0.0'));
+  }
+});
+
+test('the company in front of the server is named, and nothing that it makes untrue is said', () => {
+  for (const [l, first, top, others, ours, here, cookie, nobody, we, opens] of [
+    ['en', 'Your connection goes through Cloudflare, which can see all that you send and get, password included, and your IP address.', 'Everything goes through Cloudflare, which can see it.', /goes to no other/, 'None of ours keeps your IP address.', 'Here, only in memory', 'Cloudflare may add its own against attacks, such as __cf_bm', /Nobody else gets/, 'We give nothing to anybody else unless a law requires it.', 'If it opens the encryption, it can also see what you send'],
+    ['es', 'Tu conexión pasa por Cloudflare, que puede ver todo lo que envías y recibes, contraseña incluida, y tu dirección IP.', 'Todo pasa por Cloudflare, que puede verlo.', /no llega a ningún otro/, 'Ninguno de los nuestros guarda tu dirección IP.', 'Aquí, solo en memoria', 'Cloudflare puede añadir las suyas contra los ataques, como __cf_bm', /Nadie más recibe/, 'Nosotros no damos nada a nadie más, salvo que una ley obligue.', 'Si abre el cifrado, también puede ver lo que envías'],
+  ] as const) {
+    const before = { ...HOST, LOG_DAYS: '0' }, without = plain(read('privacy', l, before)), html = read('privacy', l, { ...before, NETWORK_PROVIDER: 'Cloudflare' }), text = plain(html); for (const said of [first, top, ours, here, cookie, we]) { assert.ok(text.includes(said), said); assert.ok(!without.includes(said), said); }
+    for (const untrue of [others, nobody]) { assert.match(without, untrue); assert.doesNotMatch(text, untrue); } assert.match(text, /otras empresas|other companies/); assert.match(text, /Estados Unidos|United States/); assert.match(text, /Marco de Privacidad de Datos|Data Privacy Framework/); for (const to of Object.values(CLOUDFLARE)) assert.ok(html.includes(`href="${to}"`)); assert.ok(!text.includes(opens)); assert.doesNotMatch(without, /Cloudflare|__cf/);
+    // What is known of one company is not said of another, which may not even see what goes through it.
+    const other = read('privacy', l, { ...before, NETWORK_PROVIDER: 'Red <b>& Co' }); assert.ok(other.includes('Red &lt;b&gt;&amp; Co') && plain(other).includes(opens) && plain(other).includes(we)); assert.doesNotMatch(other, /cloudflare|__cf_bm|Estados Unidos|United States|que puede verl?o|which can see/i);
+  }
+});
+
 test('settings cannot put marks in a page, and wrong ones are refused', () => {
-  every((p, l) => assert.doesNotMatch(read(p, l, { SERVER_NAME: '<script>', OPERATOR_NAME: '<img src=x>', OPERATOR_CONTACT: 'javascript:alert(1)', OPERATOR_DETAILS: '"><b>', HOSTING_PROVIDER: '<i>', SOURCE_URL: 'https://example.com/"onclick="x' }), /<script|<img|<i>|"><b>|href="javascript|"onclick/));
+  every((p, l) => assert.doesNotMatch(read(p, l, { SERVER_NAME: '<script>', OPERATOR_NAME: '<img src=x>', OPERATOR_CONTACT: 'javascript:alert(1)', OPERATOR_DETAILS: '"><b>', HOSTING_PROVIDER: '<i>', NETWORK_PROVIDER: '<i>', SOURCE_URL: 'https://example.com/"onclick="x' }), /<script|<img|<i>|"><b>|href="javascript|"onclick/));
   for (const bad of [{ SERVER_COUNTRY: 'Spain' }, { BACKUP_DAYS: 'two weeks' }, { INACTIVE_ACCOUNT_DAYS: '800' }, { MINIMUM_AGE: '5' }]) assert.throws(() => readConfig(bad, ''), /Expected|has to be a whole number/);
 });
 
 test('both languages tell the same', () => {
   const shape = (html: string) => [...html.matchAll(/<(h1|h2|p|li|dt|dd|b|code)\b/g)].map((m) => m[1]).join(' '), figures = (html: string) => (plain(html).match(/\d[\d.,]*\d|\d/g) ?? []).map((n) => n.replace(/[.,]/g, '')).sort();
-  for (const p of LEGAL_PAGES) for (const env of [HOST, {}]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
+  for (const p of LEGAL_PAGES) for (const env of [HOST, {} as Record<string, string>, { ...HOST, NETWORK_PROVIDER: 'Cloudflare' }, { NETWORK_PROVIDER: 'Otra' }]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes less than four minutes', () => { for (const l of LEGAL_LANGUAGES) { const words = plain(read('privacy', l)).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < 880, `${words} words in ${l}`); } });
+test('privacy takes less than four minutes, or four and a half with a company in front', () => { for (const l of LEGAL_LANGUAGES) for (const [NETWORK_PROVIDER, most] of [['', 880], ['Cloudflare', 990]] as const) { const words = plain(read('privacy', l, { ...HOST, NETWORK_PROVIDER })).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < most, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {

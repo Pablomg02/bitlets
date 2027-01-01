@@ -64,13 +64,15 @@ export class Rooms implements RoomHost {
   private last = performance.now();
   private debt = 0;
   private closed = false;
+  /** How many times everybody had started over the last time that it looked. */
+  private era: number;
   /** Average milliseconds of work per tick, for the health report. */
   load = 0;
   /** When somebody is refused because of how many connections their address has. */
   onCrowded: () => void = () => {};
 
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
-    this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.watch = setInterval(() => this.look(), lookEvery);
+    this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.era = accounts.resets(); this.watch = setInterval(() => this.look(), lookEvery);
     this.connections = new Places(config.maxPerAddress); this.joins = new Limiter(JOINS_PER_CONNECTION * config.maxPerAddress, 60_000, Date.now);
     this.timer = setTimeout(() => this.advance(), 0);
   }
@@ -106,7 +108,7 @@ export class Rooms implements RoomHost {
     }
     let code = readable(6); while (this.rooms.has(code)) code = readable(6);
     const room = new Room(code, isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry, bots);
-    this.rooms.set(code, room);
+    room.era = this.era; this.rooms.set(code, room);
     return room;
   }
   /**
@@ -167,7 +169,12 @@ export class Rooms implements RoomHost {
   }
 
   /* ---------- RoomHost ---------- */
-  finish(p: Player, ending: Ending, tokens: number, counts: boolean) {
+  finish(p: Player, ending: Ending, tokens: number, counts: boolean, room: Room) {
+    // Everybody may have started over since this match began, a moment ago: then what it has belongs to what there was before, and not even what was brought to a private one comes back. It looks once nobody
+    // else can write, and saves before anybody can: the tool may be in the middle of it, and looking before waiting for it would save on top of what it leaves.
+    return this.accounts.together((): ReturnType<RoomHost['finish']> => (room.era === this.accounts.resets() ? this.save(p, ending, tokens, counts) : { saved: false, balance: null }));
+  }
+  private save(p: Player, ending: Ending, tokens: number, counts: boolean): ReturnType<RoomHost['finish']> {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();
@@ -225,8 +232,16 @@ export class Rooms implements RoomHost {
     for (const s of sessions) for (const cut of this.cuts.get(s) ?? []) cut();
   }
 
+  /** When the host has put everybody back to zero, the matches from before end, of guests too, and how others ended is forgotten: what people carry there would bring back what has gone. */
+  private startOver() {
+    const era = this.accounts.resets(); if (era === this.era) return; this.era = era;
+    for (const room of this.rooms.values()) room.abandon(); this.rooms.clear();
+    for (const list of [this.lost.accounts, this.lost.guests]) for (const k of [...list.keys()]) list.delete(k);
+  }
+
   /** The host has done something to an account from another program. Whoever has lost the session leaves, and whoever has another name shows it without leaving. */
   refresh() {
+    this.startOver();
     const players = [...this.rooms.values()].flatMap((room) => [...room.players].map((p) => ({ room, p }))), open = new Set([...this.cuts.keys(), ...players.flatMap(({ p }) => p.session ?? [])]);
     this.disconnect([...open].filter((s) => !this.accounts.hasSession(s)));
     for (const { room, p } of players) { const name = p.account === null ? null : this.accounts.nameOf(p.account); if (name !== null && name !== p.bit.name) room.rename(p, name); }
@@ -259,6 +274,8 @@ export class Rooms implements RoomHost {
     };
     const join = (m: Join) => {
       if (m.v !== PROTOCOL) { refuse('version'); return; }
+      // It may have been less than a second ago.
+      this.startOver();
       // The account may have been deleted since the connection was opened.
       if (account !== null && this.accounts.nameOf(account) === null) account = null;
       let back = this.absent(account, m.resume);
@@ -300,7 +317,7 @@ export class Rooms implements RoomHost {
       // After leaving, being replaced by another tab or closing the server, this connection has no say.
       if (player.ws !== ws || !room.players.has(player)) return;
       playing();
-      if (m.t === 'again') { if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
+      if (m.t === 'again') { this.startOver(); if (!room.players.has(player)) return; if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     };
     const spend = () => { const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND) - 1; refill = now; if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return budget >= 0; };
     // No browser sends these.

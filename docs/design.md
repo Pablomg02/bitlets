@@ -54,6 +54,11 @@ Both ways out should leave you wanting another match, so both let you start agai
 - **What one brings is chosen each time that it is lost.** After being deleted the amount goes back to none, and so it does when the page is loaded again, the button to play says how much would go in, and the final screen always says how much is saved.
 - **A guest can play again without losing the haul.** Everything uploaded in the last 15 minutes waits, and one account gets it all. The final screens and the menu say how long is left.
 
+## While it is an alpha
+
+Below 1.0.0 the game changes a lot, and the progress of everybody may go back to zero, houses included, so that old saves do not hold the rules back. It is said before anybody gets attached to anything: on the landing page, when creating an account, in the terms and,
+small, next to the logo of the menu. A reset keeps the accounts and is [announced in the menu](privacy.md#put-everybody-back-to-zero) first. Whoever knew the game keeps the menu open and does not have a first day again.
+
 ## The first day
 
 The island introduces things one by one, and the menu does the same. Whoever has just created an account finds six ways to go: play, the plot, a friend, their bit, the options and the account. Then each upload opens one thing. `packages/shared/src/steps.ts` has

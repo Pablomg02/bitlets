@@ -122,6 +122,13 @@ test('the landing page asks for suggestions only when the server takes them', ()
   assert.deepEqual(links(pages(false, { ...THEIRS, SUGGESTIONS: 'true' })), [['', 'https://play.example.com/suggest', 'Suggest improvements'], ['es', 'https://play.example.com/suggest', 'Proponer mejoras']]);
 });
 
+test('the landing page says that it is an alpha, until it is not, and where to help', () => {
+  const at = (l: Language, more: object = {}) => /<p class="alpha">(.*?)<\/p>/.exec(pages(false, { VERSION: '0.1.0', ...more }).find((p) => p.path === folder(l))!.html)?.[1] ?? null, plain = (html: string | null) => html?.replace(/<[^>]+>/g, '');
+  assert.equal(plain(at('es')), 'Bitlets está en alfa. Ya puedes jugar, pero todavía cambia mucho y puede que tengamos que poner a cero el progreso de todos. Mejor no te encariñes aún con tu casa. Si quieres ayudar, se agradecen ideas, fallos y código.');
+  assert.equal(plain(at('en')), 'Bitlets is in alpha. You can play already, but it still changes a lot and we may have to set everyone’s progress back to zero. Better not to grow fond of your house yet. If you want to help, ideas, bugs and code are welcome.');
+  assert.match(at('es')!, /<strong>Bitlets está en alfa\.<\/strong>.*<a href="\.\.\/es\/developers\/join\/">Si quieres ayudar|<a href="developers\/join\/">Si quieres ayudar/); for (const l of LANGUAGES) { assert.ok(!/Ya puedes jugar|You can play/.test(at(l, { COMING_SOON: 'true' })!)); assert.ok(at(l, { VERSION: '' })); assert.equal(at(l, { VERSION: '1.0.0' }), null); } assert.throws(() => at('en', { VERSION: 'v1' }), /Expected VERSION/);
+});
+
 test('with half of the settings, and with wrong ones', () => {
   assert.deepEqual(placeFrom({}), placeFrom({ SITE_DOMAIN: '', DOMAIN: ' ', SOURCE_URL: '', ROOM_SIZE: ' ' })); assert.equal(placeFrom({}).origin, ORIGIN); assert.ok(placeFrom({}).original && placeFrom({}).github);
   assert.ok(placeFrom({ SITE_DOMAIN: 'bitlets.io', DOMAIN: 'play.bitlets.io', SOURCE_URL: REPOSITORY }).original); for (const one of [{ SITE_DOMAIN: 'example.com' }, { DOMAIN: 'example.com' }, { SOURCE_URL: 'https://github.com/someone/isle' }]) assert.ok(!placeFrom(one).original);

@@ -82,7 +82,7 @@ test('an account goes after two years without use, with everything about it and 
   const ranking = async () => ((await call('GET', '/api/leaderboard')).body as { name: string }[]).map((p) => p.name); assert.ok((await ranking()).includes(old));
   time += 730 * DAY - 1; await daily(); assert.ok(has(a.id), 'one moment before'); assert.ok(server.accounts.exists('before_that'));
   time += 1; await daily(); assert.ok(!has(a.id)); assert.ok(!(await ranking()).includes(old));
-  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job', 'deleted_accounts', 'host_actions'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
+  for (const { name } of rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) if (!['claims', 'inactive_periods', 'retention_job', 'deleted_accounts', 'host_actions', 'resets'].includes(name)) assert.equal(rows(`SELECT count(*) AS n FROM ${name} WHERE ${name === 'accounts' ? 'id' : 'account'} = ?`, a.id)[0]!.n, 0, name);
   assert.equal((await login(old)).status, 401); assert.ok((await signUp(old)).id > a.id, 'the name is free, and the number is not used again'); await signUp('before_that');
 });
 
@@ -229,7 +229,7 @@ test('a backup that is reading delays it, and makes nobody wait', async (t) => {
   let quiet = false; const s = alone(t, 0, { isQuiet: () => quiet }), wal = () => statSync(join(s.at, 'bitlets.sqlite-wal')).size, backup = new DatabaseSync(join(s.at, 'bitlets.sqlite')); t.after(() => { if (backup.isOpen) backup.close(); });
   marked(s.db, 'Secret', time - 731 * DAY); backup.exec('BEGIN'); backup.prepare('SELECT count(*) FROM accounts').get(); t.mock.timers.enable({ apis: ['setInterval'] }); s.job.start(); await s.job.idle(); assert.equal(s.left().length, 100); assert.ok(wal() > 0);
   const minute = async () => { const start = performance.now(); t.mock.timers.tick(MINUTE); await s.job.idle(); return performance.now() - start; };
-  quiet = true; assert.ok((await minute()) < 1000, 'the server does not stop for it'); assert.ok(wal() > 0); assert.equal(s.db.prepare('PRAGMA busy_timeout').get()!.timeout, 2000);
+  quiet = true; assert.ok((await minute()) < 1000, 'the server does not stop for it'); assert.ok(wal() > 0); assert.equal(s.db.prepare('PRAGMA busy_timeout').get()!.timeout, 10_000);
   backup.close(); await minute(); assert.equal(wal(), 0); assert.deepEqual(traces(s.at, 'Secret'), [0, 0]);
 });
 
