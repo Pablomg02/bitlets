@@ -138,7 +138,7 @@ Again, now that bullets, consumables and armour can come from the inventory, ove
 What saved tokens are for, besides the next match: looks, for ever. The list with every price is `GOODS` in `packages/shared/src/goods.ts`, and nothing else has to change to retune it.
 
 - **It never helps.** Everything only changes how somebody looks, how others see their name or what comes with something that happens anyway.
-- **Never by chance and never for money.** There are no boxes, no offers with an end and no other way to pay. What a challenge gives is not sold, so it still says what somebody has done.
+- **Never by chance and never for money.** There are no boxes, no discounts with an end and no other way to pay. What is on [the shelf of the week](#the-shelf-of-the-week) goes on Monday, but all of it comes back at the same price. What a challenge gives is not sold, so it still says what somebody has done.
 - **Everything can be tried on,** also by guests, who are told that buying needs an account. From 3,000 tokens on it asks before selling, because nothing is given back.
 - **Something is always close and something is far away.** The menu says what the tokens can already have or what comes next, and one can choose what to save for. The shop goes from the cheapest to the dearest.
 - **Buying never costs a place in the ranking,** which counts what has been saved and what has been spent in the shop and on the plot. Otherwise the richest would be whoever wishes for nothing.
@@ -191,12 +191,12 @@ instead of the island. Every number is in `packages/shared/src/plot.ts`.
 - **A server can take the place of another** for the difference. During the ten minutes, changing one's mind brings the old one back and everything is as it was.
 - **Changing one's mind is free.** Moving costs nothing. Selling gives back all that was paid during the first ten minutes and half of it later, whatever it costs by then. The house and its colours cannot be given back.
 - **The land can be cleared and planted again.** The trees and rocks from the start give nothing when they go, and the shop has more for a few tokens. The first computer was a present, so it gives nothing either.
-- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, benches and rocks are low and do not stop it, and neither does the edge
+- **A windmill gives one more for each side with wind:** 10 among other things, up to 14 in the open. A side has wind if nothing stands right next to it there. Paths, flowers, ponds, fences and other low things (`low` in `THINGS`) do not stop it, and neither does the edge
   of the plot.
 - **There can be 160 things outside, and 200 paths apart from them.** Servers have the places of the house.
 - **The house has a colour for the roof and another for the walls.** Three of each are free. The rest are bought once, from 200 to 3,000 tokens, and stay with the plot.
 - **What one owns is there.** Saved tokens fill the tanks, stored weapons hang on the wall and one's own bit walks around. With no loft only the best two weapons fit.
-- **Decoration helps in nothing.**
+- **Decoration helps in nothing.** Most of it is always on sale, from 10 tokens to 12,000. Some is only there [some weeks](#the-shelf-of-the-week), and some [only the house gives](#errands-from-the-house).
 
 What the page adds to those rules:
 
@@ -214,6 +214,39 @@ What the page adds to those rules:
 - **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
 - **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
 - **Guests can try it** with tokens that are not real. It is said from the start and once more when they leave, and nothing of it is kept.
+
+### The shelf of the week
+
+Four things for the garden that are on sale until Monday at 00:00 UTC, when the [weekly challenges](#weekly-and-monthly) change too. They are in `WEEKLY`, in `packages/shared/src/shelf.ts`, and so that there is always something new to want, also when the house no longer grows.
+
+- **One for each pocket:** from 70 to 150 tokens, from 250 to 450, from 900 to 1,800 and from 3,000 to 8,000. A shelf costs about 7,000, a little more than what somebody who plays well makes in a week of half an hour a day, so one chooses.
+- **Nobody has to hurry.** It says when they go and that they come back, at the same price, within five weeks and with the exact day. Nothing repeats in two weeks in a row.
+- **It comes from the date alone,** so it is the same for everybody and nobody has to choose it. The server decides with its own clock.
+- **Whoever presses as the week turns gets it:** the server still sells what has just gone for 30 seconds.
+- **What one has bought is like anything else.** It stays, moves and sells by the same rules, whatever is on the shelf.
+- All twelve cost 21,270 tokens: 35 hours of whoever is learning and 13 of whoever plays well.
+
+### Errands from the house
+
+The house asks for something from the island and gives a thing that is not sold anywhere, so that the plot tells what its owner has done. They are in `ERRANDS`, in `packages/shared/src/errands.ts`.
+
+| Errand | It gives | How often a bot does it in 30 minutes |
+|---|---|---|
+| Delete 5 worms | A pet worm | 9 to 20 worms |
+| Open 4 boxes | A box of flowers | 0.4 to 5 boxes |
+| Ride 1.5 km | A retired scooter | They do not ride |
+| Delete 3 miners | A mine cart | 1 to 2 miners |
+| Make a pact | The flag of the pact | They only accept |
+| Help to bring down The Monolith | Its screen | 0.6 |
+| Upload from the middle of the island, with at least 50 won | A cloud of one's own | 0.2 to 0.6 |
+| Delete The Overflow | It, in a jar | Less than 0.1 |
+| Delete The Ransomware | Its padlock | Less than 0.1 |
+
+- **One at a time, chosen out of three,** with no deadline. Changing it loses nothing of what was done. Each one is done once, and when it gives its thing the next one on the list comes.
+- **Bugs count as in the challenges:** The Monolith for everybody who has taken part in bringing it down, and any other for whoever gives the last hit.
+- **Only public matches with an account count,** and only while the errand is the one chosen. Being deleted does not take away what was done in that life. The final screen says it when it has moved.
+- **What the house gives cannot be bought or sold.** There is one of each. It can be put away and out again as often as one likes, for nothing, and starting over keeps it.
+- Guests see what there is and that it needs an account.
 
 ### What it costs
 
@@ -269,8 +302,8 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 - **No way of putting windmills is the best for everything.** In the open, each unit of energy costs 43 tokens. In rows, 48. Together, 56, but then a garden gives almost half as much again. A solar panel is 50 and takes the most room of all. So at first one
   leaves room around them and fills it with flowers and water, and gets them closer when room runs out.
 - **Two more servers were tried,** between the rack and the blade and between the blade and the quantum computer. They made nobody grow faster and took the place of the third house, so there are none.
-- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but nothing that looks new. Colours take two weeks of what
-  they earn, and then it is for decoration that changes every week and for leagues.
+- **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but it looks the same. Colours take two weeks of what
+  they earn. What looks new comes from the [shelf of the week](#the-shelf-of-the-week) and the [errands](#errands-from-the-house), and later from leagues.
 - Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
 - It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
 
@@ -279,7 +312,7 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 One's plot is in a city, with neighbours to visit. It is only for looking: nobody can touch, take or leave anything in the plot of somebody else. Every number is in `CITY`, in `packages/shared/src/city.ts`.
 
 - **A city has 14 plots,** in three terraces, one above another. In each one lives a person or a bot, so no street is ever empty and it is good with nobody else around.
-- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. After some weeks or months they move out, and another one starts from nothing.
+- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. They only use what is always on sale, so what comes from the shelf or from an errand is always of a person. After some weeks or months they move out, and another one starts from nothing.
 - **A person gets a seat when they say that they want to live there,** in the city with the most people that still has room. A bot makes way for them. Having a plot is not enough, nor is following a link, so nobody is seen without having chosen to go in.
 - **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).

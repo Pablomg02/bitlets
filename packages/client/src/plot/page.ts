@@ -90,7 +90,7 @@ export class PlotPage {
   }
 
   /* ---------- Choosing and putting ---------- */
-  private open(tray: Tray | null) { this.leaving = false; this.drop(false); this.chosen = null; this.making = null; this.sweep = null; this.selling = 0; this.note = null; this.tray = tray; this.try(null); this.render(); this.measure(); if (tray === 'paint') this.world.aside(true); if (tray === 'paint') this.world.look(arrival(this.plot.house, this.world.room)); else if (tray === 'house') this.focus('house', null); else if (tray && tray !== 'errands') this.focus(tray === 'servers' ? 'rack' : 'path', null); else this.homeward(); }
+  private open(tray: Tray | null) { this.leaving = false; this.drop(false); this.chosen = null; this.making = null; this.sweep = null; this.selling = 0; this.note = null; this.tray = tray; this.try(null); this.render(); this.measure(); if (tray === 'paint') this.world.aside(true); if (tray === 'paint') this.world.look(arrival(this.plot.house, this.world.room)); else if (tray === 'house' || tray === 'errands') this.focus('house', null); else if (tray) this.focus(tray === 'servers' ? 'rack' : 'path', null); else this.homeward(); }
   /** Takes something in the hand: a new one, or one that is there. */
   private take(what: Goes, spot: Spot | null = null) {
     const thing = 'id' in what ? this.plot.things.find((o) => o.id === what.id) : null, kind = 'kind' in what ? what.kind : thing!.kind, at = spot ?? (thing ? { floor: thing.floor, x: thing.x, y: thing.y, turn: thing.turn } : propose(this.plot, kind));
@@ -362,7 +362,7 @@ export class PlotPage {
     const x = t().plot, y = x.errands, e = this.store.errands; if (!e) return [h('p', null, y.guest), h('div', { class: 'ways-of' }, h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp))]; const list = [...new Set([...ERRAND_IDS.filter((id) => errandDone(e, id)), ...(e.now ? [e.now] : []), ...offered(this.plot.gifts)])].sort((a, b) => ERRAND_IDS.indexOf(a) - ERRAND_IDS.indexOf(b)); if (!list.length) return [h('p', null, y.all)];
     return [h('p', null, y.how), h('div', { class: 'asks' }, list.map((id) => {
       const on = e.now === id, done = errandDone(e, id), button = done ? h('button', { type: 'button', class: 'main', onclick: () => this.collectGift(id) }, y.collect) : on ? h('b', { class: 'on' }, y.on) : h('button', { type: 'button', onclick: () => { if (this.store.errand({ e: 'choose', id })) this.audio.ui('take'); else this.audio.ui('denied'); } }, y.take);
-      return h('div', { class: `asked${on ? ' on' : ''}${done ? ' done' : ''}` }, this.picture(ERRANDS[id].gives, 'ask '), h('div', null, h('strong', null, errandText(id)), h('small', null, errandHint(id)), this.errandBar(id), h('small', { class: 'gives' }, fill(y.gives, { name: x.what[ERRANDS[id].gives] }))), button);
+      return h('div', { class: `asked${on ? ' on' : ''}${done ? ' done' : ''}` }, this.picture(ERRANDS[id].gives, 'ask '), h('div', null, h('strong', null, errandText(id)), h('small', null, errandHint(id)), this.errandBar(id)), h('small', { class: 'gives' }, fill(y.gives, { name: x.what[ERRANDS[id].gives] })), button);
     }))];
   }
   /** It comes out of the house and goes straight to the hand, to put it down. Whoever does not want to now has it put away. */

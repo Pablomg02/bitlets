@@ -66,7 +66,7 @@ export class Dialog {
     draw(); const menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
     this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o.studio, kept)), up ? h('p', null, kept) : null, things,
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
-      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, plot, m.errand ? this.errand(m.errand) : null, m.next ? this.next(m.next, o) : null, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null, bring),
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, facts, m.errand ? this.errand(m.errand) : null, plot, m.next ? this.next(m.next, o) : null, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
       h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut ? null : again(!up || !claim), !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, menu(!!m.cut && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });
@@ -104,7 +104,7 @@ export class Dialog {
   /** What they are building towards. */
   private ahead({ text, have, total, can }: Ahead) { const x = t().plot; return h('div', { class: 'next ahead' }, h('h3', null, x.next), houseIcon(), h('div', null, h('b', null, text), can ? null : h('div', { class: 'meter' }, h('b', { style: `width:${(have / total) * 100}%` })))); }
   /** The errand of the house, when this life has moved it on. */
-  private errand({ id, value }: NonNullable<Ending['errand']>) { const x = t().plot, { goal, gives } = ERRANDS[id], done = value >= goal; return h('div', { class: 'next ahead' }, h('h3', null, x.errands.one), houseIcon(), h('div', null, h('b', null, errandText(id)), done ? h('small', null, fill(x.errands.waits, { name: x.what[gives] })) : bar(value / goal, errandCount(id, value) ?? ''))); }
+  private errand({ id, value }: NonNullable<Ending['errand']>) { const x = t().plot.errands, { goal, gives } = ERRANDS[id], done = value >= goal; return h('div', { class: 'moved-on' }, h('b', null, `${x.one}: ${errandText(id)}`), bar(value / goal, done ? fill(x.waits, { name: t().plot.what[gives] }) : errandCount(id, value) ?? '')); }
   /** The tokens for the next life, and the bullets and consumables. */
   private bringing(e: Entry, o: EndingActions, draw: () => void) {
     const x = t(), y = x.inventory, { all, on } = o.packing();

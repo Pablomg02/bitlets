@@ -510,13 +510,16 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <p>The ground that the next house will take is marked while you build. Small things move out of its way by themselves, and the game shows you what else has to move. Your saved tokens fill the tanks on the ground floor, and the weapons of your inventory hang on the wall, or in the loft once you have one.</p>
 <h2>Colours</h2>
 <p>In <strong>${p.t.plot.paint}</strong> you choose the roof and the walls, and you see them on your house before you pay. Three of each are free. The rest cost up to ${p.plot.paint}, once, and then you can change back and forth.</p>
+<h2>A garden of your own</h2>
+<p>Trees, benches, a fence, string lights or a vegetable patch help in nothing, and make the place yours. In <strong>${p.t.plot.week.week}</strong> there are ${p.plot.shelf} more that change every Monday. They all come back in later weeks at the same price, and what you have bought is yours for good.</p>
+<p>The house also asks you for things from the island, such as opening boxes, making a pact or helping to bring down ${p.t.bug.monolith}. You choose one errand out of ${p.plot.choice}, without hurry, and you can change it without losing anything. In return it gives you something that is not sold anywhere. Only public matches count.</p>
 <h2>Building</h2>
 <ul>
 <li>Press <strong>${p.t.plot.build}</strong>, choose something and then its place. The ground shows where it fits: a white edge if it does, stripes if it does not. Places inside light up.</li>
 <li>Before you pay, you see what happens to your capacity and your energy.</li>
 <li>To change a server for a better one, put it on top. The price already counts what you get for the old one.</li>
 <li>If something fits nowhere, the game shows you the best place for it and what is in the way.</li>
-<li>Drag things to move them. With a finger, keep it on them for a moment first. Drag with a path in your hand to paint it.</li>
+<li>Drag things to move them. With a finger, keep it on them for a moment first. Drag with a path or a fence in your hand to draw it.</li>
 <li>Is something still too dear? Set it as your goal, and you will see how much is missing in the menu and after each match.</li>
 <li>Press on something to move it, which is free, or to sell it for ${p.plot.sale} of what you paid. During the first ${p.plot.undo} minutes you get all of it back, and <strong>${p.t.plot.undo}</strong> does it with one press. The computer from the first day was a present, so it gives nothing.</li>
 <li>One finger moves the picture and two bring it closer. Your bit goes where you press on the ground, or with the arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. With the keyboard you also have <kbd>Enter</kbd> to choose and to put, <kbd>R</kbd> to turn, <kbd>+</kbd> and <kbd>-</kbd> to zoom, and <kbd>Esc</kbd> to go back.</li>

@@ -510,13 +510,16 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <p>El suelo que ocupará la siguiente casa sale marcado mientras construyes. Las cosas pequeñas se apartan solas, y el juego te enseña qué más hay que mover. Tus tokens guardados llenan los tanques de la planta baja, y las armas de tu inventario cuelgan de la pared, o del ático cuando lo tengas.</p>
 <h2>Colores</h2>
 <p>En <strong>${p.t.plot.paint}</strong> eliges el tejado y las paredes, y los ves en tu casa antes de pagar. Tres de cada son gratis. Los demás cuestan hasta ${p.plot.paint}, una sola vez, y luego los cambias cuando quieras.</p>
+<h2>Un jardín a tu gusto</h2>
+<p>Los árboles, los bancos, una valla, las tiras de luces o un huerto no ayudan en nada, pero hacen que el sitio sea tuyo. En <strong>${p.t.plot.week.week}</strong> hay otras ${p.plot.shelf} cosas que cambian cada lunes. Todas vuelven alguna otra semana al mismo precio, y lo que has comprado es tuyo para siempre.</p>
+<p>La casa también te pide cosas de la isla, como abrir cajas, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
 <h2>Construir</h2>
 <ul>
 <li>Pulsa <strong>${p.t.plot.build}</strong>, elige algo y luego su sitio. El suelo te dice dónde cabe: un borde blanco si cabe y rayas si no. Dentro de casa, los huecos se iluminan.</li>
 <li>Antes de pagar ves qué pasa con tu capacidad y con tu energía.</li>
 <li>Para cambiar un servidor por otro mejor, ponlo encima. El precio ya descuenta lo que te dan por el viejo.</li>
 <li>Si algo no cabe en ningún sitio, el juego te enseña el mejor lugar y qué estorba.</li>
-<li>Arrastra las cosas para moverlas. Con el dedo, mantenlo encima un momento antes. Con un camino en la mano, arrastra para pintarlo.</li>
+<li>Arrastra las cosas para moverlas. Con el dedo, mantenlo encima un momento antes. Con un camino o una valla en la mano, arrastra para dibujarlos.</li>
 <li>¿Algo es aún muy caro? Ponlo como meta y verás cuánto te falta en el menú y al acabar cada partida.</li>
 <li>Pulsa en algo para moverlo, que es gratis, o para venderlo por el ${p.plot.sale} de lo que pagaste. Durante los primeros ${p.plot.undo} minutos te lo devuelven todo, y con <strong>${p.t.plot.undo}</strong> basta un toque. El ordenador del primer día era un regalo, así que por él no te dan nada.</li>
 <li>Con un dedo mueves la imagen y con dos la acercas. Tu bit va a donde pulses en el suelo, o con las flechas o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Con el teclado también tienes <kbd>Intro</kbd> para elegir y para poner, <kbd>R</kbd> para girar, <kbd>+</kbd> y <kbd>-</kbd> para acercar o alejar, y <kbd>Esc</kbd> para volver.</li>
