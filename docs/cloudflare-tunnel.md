@@ -15,7 +15,7 @@ With ports 80 and 443 open you do not need any of this: follow [self-hosting.md]
 - [First start](#first-start)
 - [Settings of Cloudflare](#settings-of-cloudflare)
 - [Check that players are told apart](#check-that-players-are-told-apart)
-- [Next to other services](#next-to-other-services)
+- [Next to other services](#next-to-other-services), and [the firewall](#the-firewall)
 - [What Cloudflare sees](#what-cloudflare-sees)
 - [When something goes wrong](#when-something-goes-wrong)
 
@@ -92,16 +92,35 @@ curl http://127.0.0.1:8080/healthz
 
 The last line, with your port, has to answer `"ok":true`. Then go back to your own user with `exit`.
 
-**5. The tunnel.** If this computer already has one, use it: one tunnel carries as many names as you like. Otherwise, create one in the panel of
-Cloudflare, in **Networking > Tunnels > Create a tunnel**. Do not run the command that it gives you: it would put the token in the history of your terminal, and the
-program would run as root. Install it from the packages of Cloudflare, with a user of its own:
+From here on, nothing is public until [step 9](#the-public-name). Leave it for the end: as soon as a name leads here, people and robots can come in.
+
+**5. Who can reach the port inside this computer.** Any program can connect to a port of `127.0.0.1`, whoever runs it, and there it can write the address it likes in the headers. This firewall
+leaves only the tunnel, root and the user of the game. Skip it only if nothing else runs here. The user of the tunnel has to exist first: create it, or look up with
+`ps -o user= -C cloudflared` who runs the one there is.
+
+```bash
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin bitlets-tunnel
+sudo install -d -m 700 /etc/bitlets-tunnel
+sudo cp ~bitlets/bitlets/deploy/tunnel/bitlets.nft /etc/bitlets-tunnel/
+sudo nano /etc/bitlets-tunnel/bitlets.nft
+sudo cp ~bitlets/bitlets/deploy/tunnel/{bitlets-firewall.service,bitlets-firewall.timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now bitlets-firewall.service bitlets-firewall.timer
+```
+
+In the file, the port and the two users at the beginning have to be yours. [The firewall](#the-firewall) explains how it stays there.
+
+**6. The settings of Cloudflare.** Go through [all of them](#settings-of-cloudflare) now. **Always Use HTTPS** is the one that cannot wait.
+
+**7. The tunnel.** If this computer already has one, use it and go to step 8: one tunnel carries as many names as you like. Otherwise, create one in the panel of
+Cloudflare, in **Networking > Tunnels > Create a tunnel**, and add no route yet. Do not run the command that it gives you: it would put the token in the history of your terminal, and the
+program would run as root. Install it from the packages of Cloudflare, with the user of step 5:
 
 ```bash
 sudo mkdir -p --mode=0755 /usr/share/keyrings
 curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
 echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list
 sudo apt update && sudo apt install -y cloudflared
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin bitlets-tunnel
 sudo install -d -m 700 /etc/bitlets-tunnel
 sudo sh -c 'umask 077; cat > /etc/bitlets-tunnel/token'
 ```
@@ -115,13 +134,51 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now bitlets-tunnel
 ```
 
-`cloudflared` is updated with the rest of the system, by `apt`, and after that
-`sudo systemctl restart bitlets-tunnel`. Everybody is out for a few seconds then, and comes back to their match.
+`cloudflared` is updated with the rest of the system, by `apt`, and after that `sudo systemctl restart bitlets-tunnel`. Everybody is out for a few seconds then, and comes back to their match.
 
-**6. The name of the game.** In **Networking > Tunnels**, choose the tunnel and then **Routes > Add route > Published application**. Write `play` as the subdomain, choose
-your domain, and as the service URL, `http://127.0.0.1:8080` with your port. Leave the rest as it is, the HTTP Host header above all.
+**8. Check everything from inside,** with your port:
 
-**7. Before telling anybody,** go through the [settings of Cloudflare](#settings-of-cloudflare) and [check that players are told apart](#check-that-players-are-told-apart).
+| Run | It has to say |
+|---|---|
+| `sudo curl http://127.0.0.1:8080/healthz` | `"ok":true` |
+| `curl http://127.0.0.1:8080/healthz`, as your own user | `Connection refused` or `reset`, if you did step 5 |
+| `ss -ltn` | The port at `127.0.0.1`, and not at `0.0.0.0` or `*` |
+| `sudo curl -s http://127.0.0.1:8080/legal/privacy \| grep -c Cloudflare` | More than `0` |
+| `podman exec bitlets wget -q -O - -T 3 http://1.1.1.1`, as the user of the game | `Network unreachable` |
+| `systemctl --user start bitlets-backup && ls ~/bitlets-backups`, as the user of the game | A copy |
+| The panel of Cloudflare, in **Networking > Tunnels** | The tunnel is healthy |
+
+### The public name
+
+**9. Lead the name to the game.** It depends on where the rules of the tunnel are.
+
+**In the panel,** as in the tunnels made in step 7: choose the tunnel and then **Routes > Add route > Published application**. Write `play` as the subdomain, choose
+your domain, and as the service URL, `http://127.0.0.1:8080` with your port. Leave the rest as it is, the HTTP Host header above all. It makes the DNS record too.
+
+**In a file of the computer,** usually `/etc/cloudflared/config.yml`, if the tunnel was made with `cloudflared tunnel create`. The panel cannot change those. Add the game above the last rule, which is the one
+without a name:
+
+```yaml
+ingress:
+  # …the names that were there…
+  - hostname: play.example.com
+    service: http://127.0.0.1:8080
+  - service: http_status:404
+```
+
+Check the file and which rule the game gets, and restart the tunnel. The other names it carries are out for a few seconds:
+
+```bash
+cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+cloudflared tunnel --config /etc/cloudflared/config.yml ingress rule https://play.example.com
+sudo systemctl restart cloudflared
+```
+
+Then the DNS record, which is what opens it. In the panel, in **DNS > Records**, add a `CNAME` called `play` that leads to `<id of the tunnel>.cfargotunnel.com`, as **Proxied**. `cloudflared tunnel route dns <tunnel> play.example.com` does
+the same for the user who made the tunnel, who has the `cert.pem` that it needs.
+
+**10. Before telling anybody,** and from another network, [check that players are told apart](#check-that-players-are-told-apart) and that [nothing has been added to the page](#settings-of-cloudflare). If something is wrong,
+delete the route or the record, and nobody can come in.
 
 To update, as the user of the game: `~/bitlets/deploy/update.sh`. [Update](self-hosting.md#update) says what it does.
 
@@ -178,7 +235,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 203.0.113.7' https
 
 1. The first one ends with some `429`: you have reached your limit.
 2. The second one, in the same minute, is `429` too: writing another address does not help.
-3. In that same minute, open the game on a phone **with mobile data and not with your wifi**. If it opens and lets you play, each one has their own limit. If it says that there is no connection, everybody is being counted as one.
+3. In that same minute, open the game **from another network**, for example on a phone with mobile data. If it opens and lets you play, each one has their own limit. If it says that there is no connection, everybody is being counted as one.
 
 **The server notices too.** `journalctl --user -u bitlets` has a line when a player comes from an address of the computer itself or of its network, which means that
 the header is missing, and another, at most once an hour, when an address has used up its connections. Neither says the address.
@@ -187,37 +244,28 @@ the header is missing, and another, at most once an hour, when an address has us
 
 **Another user, without `sudo`.** That is step 1. Its containers, its copies and its key are apart from the ones of everybody else.
 
-**Nothing else is listening.** `ss -ltn` has to show the port of the game at `127.0.0.1` and not at `0.0.0.0` or `*`. `cloudflared` opens another one for its own figures, usually
+**Nothing else is listening.** The port of the game is only at `127.0.0.1`. `cloudflared` opens another one for its own figures, usually
 `127.0.0.1:20241`.
 
 **What somebody who broke into the game could reach.** Inside the container they would be a user without privileges, with a disk that is read-only except for the
 data of the game. They would have those data: the accounts, the key that seals the second step, and the addresses of whoever is playing. And nothing else: the
-game never needs to go out, so its network (`bitlets.network`) leads neither to the Internet, nor to your router and the devices of your home, nor to the other services of the computer.
-Check it: this has to say `Network unreachable`.
-
-```bash
-podman exec bitlets wget -q -O - -T 3 http://1.1.1.1
-```
+game never needs to go out, so its network (`bitlets.network`) leads neither to the Internet, nor to your router and the other devices of its network, nor to the other services of the computer.
 
 What is left is a hole in the kernel itself, so keep the system up to date. Building does need the Internet, but it happens outside that network.
 
-**The other way round,** any program of the computer can reach a port of `127.0.0.1`, whoever runs it, and there it can write the address it likes in the headers. If you do
-not trust all of them, this firewall leaves only the tunnel, root and the user of the game. Change the port and the users at the beginning of the file to yours. `ps -o user= -C cloudflared`
-tells who runs a tunnel that was there before.
+### The firewall
 
-```bash
-sudo install -d -m 700 /etc/bitlets-tunnel
-sudo cp ~bitlets/bitlets/deploy/tunnel/bitlets.nft /etc/bitlets-tunnel/
-sudo nano /etc/bitlets-tunnel/bitlets.nft
-sudo cp ~bitlets/bitlets/deploy/tunnel/bitlets-firewall.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now bitlets-firewall
-```
+[Step 5](#first-start) puts it there. Its rules are in a table of their own, `inet bitlets`, and touch no others. But others may touch them: many firewalls begin by deleting everything there is, and the `nftables` service
+does it when it stops and each time it loads its file. So they are loaded when the computer starts, with that service, and again every minute.
 
-- After a change in the rules, `sudo systemctl reload bitlets-firewall`. If you change `LOCAL_PORT`, change it here and in the panel of Cloudflare too.
-- The user of the tunnel has to be in the list, or nobody can play: the page says `502`.
-- The health check of the container and `update.sh` ask the game from inside, so no rule on this port stops them. Keep that in mind if you write others:
-  the user of the game has to be able to go out to GitHub, npm and Docker Hub to update.
+- **See that they are there:** `sudo nft list table inet bitlets`. Or, as any other user, `curl http://127.0.0.1:8080/healthz`, which has to fail.
+- **See whether they have ever been missing:** `journalctl -u bitlets-firewall` has a line each time that they had to be put back. If they cannot be loaded, it says why, and `systemctl --failed` lists it.
+- **Change them:** edit `/etc/bitlets-tunnel/bitlets.nft` and run `sudo systemctl start bitlets-firewall`. If you change `LOCAL_PORT`, change it here and in the tunnel too.
+- **Take them away:** `sudo systemctl disable --now bitlets-firewall.timer`, `sudo systemctl disable bitlets-firewall` and `sudo nft delete table inet bitlets`.
+- **If this computer already has rules like these,** you can add the port of the game to them instead, with root, the tunnel and the user of the game.
+
+The user of the tunnel has to be in the list, or nobody can play: the page says `502`. The health check of the container and `update.sh` ask the game from inside, so no rule on this port stops them. If you write others,
+the user of the game has to be able to go out to GitHub, npm and Docker Hub to update.
 
 ## What Cloudflare sees
 
@@ -232,7 +280,7 @@ The [table of the other guide](self-hosting.md#when-something-goes-wrong) has wh
 
 | What you see | What to do |
 |---|---|
-| `502` or "Bad gateway" | The tunnel works and the game does not answer: `curl http://127.0.0.1:8080/healthz` with your port. If that works, the port in the panel is another one, or the [firewall](#next-to-other-services) leaves the tunnel out |
+| `502` or "Bad gateway" | The tunnel works and the game does not answer: `curl http://127.0.0.1:8080/healthz` with your port. If that works, the port in the panel is another one, or the [firewall](#the-firewall) leaves the tunnel out |
 | Error `1033` or `530` | The tunnel is not connected: `journalctl -u bitlets-tunnel -n 30`. Your network has to let port 7844 out, TCP and UDP |
 | `status=243/CREDENTIALS` in the tunnel | There is no `/etc/bitlets-tunnel/token` |
 | The page opens, but playing says that there is no connection | **WebSockets** is off, or the HTTP Host header of the route was changed |

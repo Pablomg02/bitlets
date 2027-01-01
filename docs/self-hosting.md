@@ -207,8 +207,9 @@ they are out for a few seconds. In order, it:
 
 1. Copies the accounts, and stops if it cannot.
 2. Builds the new version. If that fails, nothing has changed.
-3. Brings the files that describe the service up to date. It leaves alone `bitlets.env`, the key and whatever you changed yourself, and tells you which ones those are.
-4. Starts it and waits until it answers with its version. If it does not, it puts back the one from before, which stays as `previous`.
+3. Stops the game, which gives players back what they carry, and copies the accounts again. That is the copy to go back to, because nobody plays after it.
+4. Brings the files that describe the service up to date. It leaves alone `bitlets.env`, the key and whatever you changed yourself, and tells you which ones those are.
+5. Starts the new version and waits until it answers. If it does not, it puts back the one from before. If it does, the one from before stays as `previous`.
 
 | To | Do |
 |---|---|
@@ -232,7 +233,7 @@ systemctl --user restart bitlets
 ```
 
 `update.sh` does it by itself when the new version does not answer. If the one from before does not start either, and `journalctl --user -u bitlets -n 50` says that the database
-belongs to a newer version, [restore](#restore) the copy that was made at the beginning of the update. Whatever happened after it is lost.
+belongs to a newer version, [restore](#restore) the newest copy from before the new version started. `update.sh` says which one it is.
 
 ## Back up
 

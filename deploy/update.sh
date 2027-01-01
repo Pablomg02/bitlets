@@ -4,8 +4,8 @@
 #   deploy/update.sh            the last one
 #   deploy/update.sh 0.3.1      that one
 #
-# It copies the accounts, builds the version and starts it. If it does not answer, it puts the one from before back. Before the first start
-# there is nothing to copy or to start, so it only builds. docs/self-hosting.md explains it.
+# It builds the version, stops the game, copies the accounts and starts it. If it does not answer, it puts the one from before back. Before
+# the first start there is nothing to copy or to start, so it only builds. docs/self-hosting.md explains it.
 #
 # It never touches bitlets.env or the key. With --without-copy it goes on when the server keeps no copies of the accounts.
 set -Eeuo pipefail
@@ -18,11 +18,18 @@ units="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd/bitlets"
 # What one build needs, in kilobytes, with room for the game to go on saving.
 room=2000000
 
+# Here and not inside "main", because what runs at the end reads them too, and by then "main" may be gone.
+stage='' work='' wanted='' now='' copy='' back='' before='' others='' without_copy='' good='' older='' failed='' tried='' answered=''
+
 # The programs that these two may leave behind must not keep the lock.
 podman() { command podman "$@" 9>&-; }
 git() { command git "$@" 9>&-; }
-say() { printf '%s\n' "$@"; }
-stop() { printf '\nStopped. %s\n' "$*" >&2; exit 1; }
+# Nobody may be there to read it any more, and that must not stop anything.
+say() { printf '%s\n' "$@" 2>/dev/null || true; }
+stop() { printf '\nStopped. %s\n' "$*" >&2 2>/dev/null || true; exit 1; }
+id_of() { podman image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
+# Deletes an image, unless it still has a name.
+forget() { if [[ -n $1 && $(podman image inspect --format '{{len .RepoTags}}' "$1" 2>/dev/null) == 0 ]]; then podman rmi "$1" >/dev/null 2>&1 || true; fi; }
 
 # What the game says about itself. It is asked inside its container, so neither the port nor a firewall matters.
 health() { podman exec bitlets wget -q -T 5 -O - http://127.0.0.1:8080/healthz 2>/dev/null; }
@@ -38,7 +45,33 @@ answers() {
 }
 # What builds have in the disk while they work.
 unfinished() { podman ps --all --external --format '{{.ID}} {{.Status}}' | sed -n 's/ Storage$//p'; }
-newest_copy() { [[ ! -d $copies ]] || find "$copies" -maxdepth 1 -name '*Z.sqlite' -printf '%f\n' | sort | tail -n 1; }
+# Whether there are accounts to copy. A game that has never managed to start has none.
+has_accounts() {
+	local code=0
+	podman volume exists bitlets-data || code=$?
+	if ((code == 0)); then podman run --rm --network none -v bitlets-data:/data "$image:latest" test -f /data/bitlets.sqlite || code=$?; fi
+	((code < 2)) || stop "Podman could not look at the accounts, so nothing has changed"
+	return "$code"
+}
+# Copies the accounts and leaves the name of the copy in "copy". Without one it is empty, and that is only all right if they asked for it.
+copy_accounts() {
+	local last
+	last=$(newest_copy)
+	copy=''
+	if ! systemctl --user start bitlets-backup 2>/dev/null; then
+		say "" "The accounts could not be copied. This says why: journalctl --user -u bitlets-backup -n 20"
+		return 1
+	fi
+	copy=$(newest_copy)
+	[[ $copy != "$last" ]] || copy=''
+	copy=${copy% *}
+	if [[ -z $copy && -z $without_copy ]]; then
+		say "" "This server keeps no copies, because BACKUP_DAYS is 0. If the update goes wrong there may be no way back. To go on anyway, add --without-copy"
+		return 1
+	fi
+}
+# Its name and the number of the file, because two copies made in the same second have the same name.
+newest_copy() { [[ ! -d $copies ]] || find "$copies" -maxdepth 1 -name '*Z.sqlite' -printf '%f %i\n' | sort | tail -n 1; }
 start() { systemctl --user daemon-reload && systemctl --user restart bitlets-pod bitlets 2>/dev/null; }
 
 # Puts a file of the new version in its place, unless it is the one of no version, which means that whoever runs this server changed it.
@@ -55,43 +88,67 @@ place() {
 		# It was already there to be copied, and somebody chose not to.
 		return 0
 	fi
-	cp "$from" "$to"
+	put "$from" "$to"
 }
+# In one step: with the disk full, the file that was there must not end up cut.
+put() { cp "$1" "$2.new" && mv "$2.new" "$2"; }
 
 # Whatever ends this halfway comes through here.
 # shellcheck disable=SC2329
 finish() {
-	local code=$? id
+	local code=$?
 	trap '' INT TERM
 	trap - ERR
-	set +e
+	set +eu
 	case $stage in
 	building)
 		git checkout --quiet "$back"
-		for id in $(unfinished); do [[ $others == *"$id"* ]] || podman rm --force "$id" >/dev/null 2>&1; done
+		failed=$(id_of "$image:next")
+		podman untag "$image:next" "$image:next" 2>/dev/null
+		forget "$failed"
+		half_built
 		;;
 	starting) go_back ;;
 	esac
 	[[ -z $work ]] || rm -rf "$work"
 	exit "$code"
 }
+# Podman leaves something behind when it is interrupted. It cannot be told from what the same user may be building apart, so this only says it.
+# shellcheck disable=SC2329
+half_built() {
+	local id left=''
+	for id in $(unfinished); do [[ $others == *"$id"* ]] || left+=" $id"; done
+	[[ -z $left ]] || say "What was half built is still in the disk. If you are not building anything else, this deletes it: podman rm --force$left"
+}
 # shellcheck disable=SC2329
 go_back() {
-	say "" "Version $wanted does not work here. This is the end of what it said:"
-	# Without the empty lines and what Podman notes down.
-	journalctl --user -u bitlets -n 40 --no-pager -o cat 2>/dev/null | grep -vE '^ *$|^[0-9-]+ [0-9:.]+ \+' | tail -n 15 | sed 's/^/  | /'
-	local since
-	say "" "Putting back the version from before..."
-	podman tag "$image:previous" "$image:latest"
-	cp "$work"/units/* "$units/"
+	local since file
+	if [[ -n $tried ]]; then
+		say "" "Version $wanted does not work here. This is the end of what it said:"
+		# Without the empty lines and what Podman notes down.
+		say "$(journalctl --user -u bitlets -n 40 --no-pager -o cat 2>/dev/null | grep -vE '^ *$|^[0-9-]+ [0-9:.]+ \+' | tail -n 15 | sed 's/^/  | /')"
+	else
+		say "" "Version $wanted could not be put in its place."
+	fi
+	say "" "Putting back what there was before..."
+	failed=$(id_of "$image:latest")
+	[[ $failed != "$good" ]] || failed=$(id_of "$image:next")
+	podman tag "$good" "$image:latest" || say "Podman could not give its name back to the image. When you have solved that, run: podman tag $good $image:latest"
+	[[ -z $older ]] || podman tag "$older" "$image:previous"
+	podman untag "$image:next" "$image:next" 2>/dev/null
+	for file in "$work"/units/*; do
+		cmp -s "$file" "$units/${file##*/}" || put "$file" "$units/${file##*/}" || say "This file could not be put back: $units/${file##*/}. The one it had is in $back, in deploy"
+	done
 	git checkout --quiet "$back"
 	since=$(date +%s)
 	start
-	if answers ""; then
+	if answers "$now"; then
+		forget "$failed"
 		say "The version from before is running again. No progress has been lost." \
-			"Please tell us what went wrong: https://github.com/Pablomg02/bitlets/issues. Read what you send first: it must have nothing private."
+			"If it was the fault of the new one, please tell us: https://github.com/Pablomg02/bitlets/issues. Read what you send first: it must have nothing private."
 		return
 	fi
+	forget "$failed"
 	if [[ $(journalctl --user -u bitlets --since "@$since" --no-pager 2>/dev/null) == *'belongs to a newer version'* ]]; then
 		say "The version from before does not start, because the new one had already changed the database."
 	else
@@ -99,19 +156,19 @@ go_back() {
 			"If it talks about a database that belongs to a newer version, there is a way back."
 	fi
 	if [[ -n $copy ]]; then
-		say "These three commands put back the accounts as they were before this update. What happened after is lost:" "" \
+		say "These three commands put back the accounts just as they were when the game stopped for this update:" "" \
 			"  systemctl --user stop bitlets" \
 			"  podman run --rm -i -v bitlets-data:/data $image node restore.ts < $copies/$copy" \
 			"  systemctl --user start bitlets"
 	else
-		say "There is no copy of the accounts to go back to, because this server keeps none. Only the new version can read them now."
+		say "There is no copy of the accounts from before this update."
 	fi
 }
 
 main() {
-	local wanted='' without_copy='' argument now old free log
-	# Also read by what runs at the end.
-	stage='' work='' copy='' back='' before='' others=''
+	local argument free log accounts=''
+	# If whoever runs this goes away, writing fails instead of ending it.
+	trap '' PIPE
 	for argument in "$@"; do
 		case $argument in
 		-h | --help) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' "$0"; exit 0 ;;
@@ -143,6 +200,7 @@ main() {
 	if [[ -d $units ]] && podman image exists "$image:latest"; then installed=yes; fi
 	if [[ -n $installed ]]; then
 		now=$(running || true)
+		if health >/dev/null; then answered=yes; fi
 		if [[ $now == "$wanted" ]]; then
 			say "Version $wanted is already running"
 			exit 0
@@ -154,13 +212,15 @@ main() {
 	((free > room)) || stop "There is not enough room in the disk: building takes 2 GB. This may free some: podman image prune"
 
 	if [[ -n $installed ]]; then
-		say "Copying the accounts..."
-		old=$(newest_copy)
-		systemctl --user start bitlets-backup 2>/dev/null || stop "The accounts could not be copied, so nothing has changed. This says why: journalctl --user -u bitlets-backup -n 20"
-		copy=$(newest_copy)
-		if [[ -z $copy || $copy == "$old" ]]; then
-			copy=''
-			[[ -n $without_copy ]] || stop "This server keeps no copies, because BACKUP_DAYS is 0. If the update goes wrong there may be no way back. To go on anyway, add --without-copy"
+		if has_accounts; then
+			accounts=yes
+			# The copy that counts is made later, with the game stopped. This one is to know soon, before building, whether it can be made.
+			say "Copying the accounts..."
+			copy_accounts || stop "Nothing has changed"
+		elif [[ -n $answered ]]; then
+			stop "The game is running, but its accounts are not where they should be, in the volume bitlets-data. Nothing has changed"
+		else
+			say "There are no accounts yet, so there is nothing to copy"
 		fi
 	fi
 
@@ -194,11 +254,19 @@ main() {
 	fi
 	mkdir "$work/units"
 	find "$units" -maxdepth 1 -type f ! -name bitlets.env -exec cp {} "$work/units/" \;
-	old=$(podman image inspect --format '{{.Id}}' "$image:previous" 2>/dev/null || true)
-	podman tag "$image:latest" "$image:previous"
+	good=$(id_of "$image:latest")
+	[[ -n $good ]] || stop "Podman could not find the image that there is now, so nothing has changed"
 
-	say "Starting it. Whoever is playing is out for a few seconds..."
+	say "Changing the version. Whoever is playing is out for a few seconds..."
 	stage=starting
+	# When it stops, everybody keeps what they carried. So nothing is lost between this copy and the start.
+	systemctl --user stop bitlets
+	if [[ -n $accounts ]]; then copy_accounts; fi
+	# One that was not answering is not worth keeping in place of the one that did.
+	if [[ -n $answered ]]; then
+		older=$(id_of "$image:previous")
+		podman tag "$good" "$image:previous"
+	fi
 	podman tag "$image:next" "$image:latest"
 	podman untag "$image:next" "$image:next"
 	place deploy/bitlets.container
@@ -212,11 +280,13 @@ main() {
 		place deploy/tunnel/bitlets.pod
 		if grep -qs '^Network=bitlets.network' "$units/bitlets.pod"; then place deploy/tunnel/bitlets.network; fi
 	fi
+	tried=yes
 	if ! start || ! answers "$wanted"; then exit 1; fi
 	stage=''
 
-	# The one from two versions ago, unless it is one of these two.
-	if [[ -n $old && $(podman image inspect --format '{{len .RepoTags}}' "$old") == 0 ]]; then podman rmi "$old" >/dev/null 2>&1 || true; fi
+	# The one from two versions ago, and the one that was not answering.
+	forget "$older"
+	forget "$good"
 	say "Version $wanted is running"
 }
 

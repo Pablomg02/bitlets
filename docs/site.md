@@ -129,7 +129,7 @@ with it, in `/demo/`, and no page links to it. What changes without touching the
 
 #### Open the game
 
-1. Play a match at the address of the game, from outside your network.
+1. Play a match at the address of the game.
 2. Set `COMING_SOON` to `false`, and the others if you need them.
 3. In **Actions > Pages**, press **Run workflow**. In a couple of minutes the Play buttons are there.
 

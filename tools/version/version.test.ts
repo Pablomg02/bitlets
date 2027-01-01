@@ -28,7 +28,7 @@ class GitHub {
       listTags: async () => ({ data: this.tags }),
       getReleaseByTag: async ({ tag }: { tag: string }) => { const r = this.releases.find((o) => o.tag_name === tag); if (!r) throw gone(404); return { data: r }; },
       generateReleaseNotes: async (o: { previous_tag_name: string }) => ({ data: { body: o.previous_tag_name } }),
-      createRelease: async (o: { tag_name: string; body: string; prerelease: boolean }) => { if (this.broken.has('release')) throw gone(500); assert.ok(this.tags.some((t) => t.name === o.tag_name)); this.releases.push({ tag_name: o.tag_name, prerelease: o.prerelease, since: o.body.startsWith('v') ? o.body : null }); },
+      createRelease: async (o: { tag_name: string; body: string; prerelease: boolean }) => { if (this.releases.some((r) => r.tag_name === o.tag_name)) throw gone(422); if (this.broken.has('release')) throw gone(500); assert.ok(this.tags.some((t) => t.name === o.tag_name)); this.releases.push({ tag_name: o.tag_name, prerelease: o.prerelease, since: o.body.startsWith('v') ? o.body : null }); },
       compareCommitsWithBasehead: async ({ basehead }: { basehead: string }) => { const [from, to] = basehead.split('...') as [string, string], old = this.before(from), now = this.before(to); return { data: { commits: this.commits.filter((c) => now.has(c.sha) && !old.has(c.sha)) } }; },
       listPullRequestsAssociatedWithCommit: async ({ commit_sha }: { commit_sha: string }) => ({ data: this.late-- > 0 ? [] : this.pulls.filter((p) => p.merge_commit_sha === commit_sha) }),
     },
@@ -75,6 +75,13 @@ test('1.0.0 is made by hand, and everything goes on from there', async () => {
   assert.equal(g.said, 'v0.1.0 a, v0.1.1 b, v1.0.0 b, v1.0.1 c, v1.1.0 d'); assert.deepEqual(g.releases.map((r) => r.prerelease), [true, true, false, false, false]); assert.equal(g.releases[2]!.since, 'v0.1.0');
   for (const no of ['1.1.0', '0.9.0', '2', '1.2.3-beta', '01.2.3', '', '9.9.9; rm -rf', '1.2.9999999']) await g.run('d', no);
   assert.equal(g.failed.length, 8); assert.equal(g.tags.length, 5);
+});
+
+test('a version by hand and a change at the same time do not get in the way of each other', async () => {
+  const g = new GitHub(); await g.merge('a').run(); g.merge('b'); await Promise.all([g.run('b'), g.run('b', '1.0.0')]); await g.merge('c').run();
+  assert.deepEqual(g.tags.map((t) => t.name).sort(), ['v0.1.0', 'v0.1.1', 'v1.0.0', 'v1.0.1']); assert.deepEqual(g.releases.map((r) => r.tag_name).sort(), g.tags.map((t) => t.name).sort());
+  // The one by hand finds the tag of the other before its release.
+  const h = new GitHub(); await h.merge('a').run(); h.merge('b').tags.push({ name: 'v0.1.1', commit: { sha: 'b' } }); await Promise.all([h.run('b', '1.0.0'), h.run('b')]); assert.deepEqual(h.releases.map((r) => r.tag_name).sort(), ['v0.1.0', 'v0.1.1', 'v1.0.0']);
 });
 
 test('versions are compared as numbers, and other tags do not count', async () => {

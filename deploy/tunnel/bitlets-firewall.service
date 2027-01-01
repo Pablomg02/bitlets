@@ -1,16 +1,23 @@
-# Loads bitlets.nft when the computer starts. It goes in /etc/systemd/system. The nftables service of the system is not used, because in
-# many systems it begins by deleting the rules of everybody else.
+# Loads bitlets.nft when the computer starts, each time that the nftables service of the system starts, and every minute, because of
+# bitlets-firewall.timer. Other rules often begin by deleting everybody's, and these would be gone without a word.
+# Both files go in /etc/systemd/system.
 [Unit]
 Description=Who can reach the port of Bitlets inside this computer
+# Before there is any network. Without the usual dependencies, which would make it wait for things that wait for the network.
+DefaultDependencies=no
 Wants=network-pre.target
-Before=network-pre.target
+After=nftables.service
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
-RemainAfterExit=true
+# It says so when they were not there. Loading them again changes nothing if they were.
+ExecStart=/bin/sh -c '/usr/sbin/nft list table inet bitlets >/dev/null 2>&1 || echo "The rules of Bitlets were not there. Loading them"'
 ExecStart=/usr/sbin/nft -f /etc/bitlets-tunnel/bitlets.nft
-ExecReload=/usr/sbin/nft -f /etc/bitlets-tunnel/bitlets.nft
-ExecStop=/usr/sbin/nft delete table inet bitlets
+# Otherwise it would write in the log every minute that it has started and ended. Failures are still there.
+LogLevelMax=notice
+SyslogLevel=notice
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target nftables.service

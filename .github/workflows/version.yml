@@ -9,8 +9,9 @@ on:
     inputs:
       version: { description: 'Version for the last change in main, higher than the ones before, such as 1.0.0', required: true, type: string }
 permissions: {}
-# One at a time. If several wait, GitHub only keeps the last one, which also does what the others had to do.
-concurrency: { group: version, cancel-in-progress: false }
+# One at a time. If several wait, GitHub only keeps the last one, which also does what the others had to do. But nobody would do again a version
+# asked for by hand, so those wait apart, and can run at the same time as one of these.
+concurrency: { group: 'version-${{ github.event_name }}', cancel-in-progress: false }
 jobs:
   version:
     if: github.ref == 'refs/heads/main'
@@ -18,7 +19,7 @@ jobs:
     timeout-minutes: 10
     permissions: { contents: write, pull-requests: read }
     steps:
-      - uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9.0.0
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env: { ASKED: '${{ inputs.version }}' }
         with:
           # tools/version/version.test.ts runs this against a GitHub that is not real.
@@ -38,7 +39,8 @@ jobs:
             const release = async () => {
               const { name, v, sha: at } = tags[0], since = tags.find((t) => t.sha !== at);
               const body = since ? (await repos.generateReleaseNotes({ ...repo, tag_name: name, previous_tag_name: since.name })).data.body : 'The first version.';
-              await repos.createRelease({ ...repo, tag_name: name, name, body, prerelease: v[0] === 0 });
+              // Another run may have seen the tag without its release and made it first.
+              await repos.createRelease({ ...repo, tag_name: name, name, body, prerelease: v[0] === 0 }).catch((e) => repos.getReleaseByTag({ ...repo, tag: name }).catch(() => { throw e; }));
             };
             // A run that was cut halfway may have left a tag without its release.
             if (tags[0]) await repos.getReleaseByTag({ ...repo, tag: tags[0].name }).catch((e) => { if (e.status !== 404) throw e; return release(); });
