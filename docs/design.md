@@ -44,6 +44,7 @@ Both ways out should leave you wanting another match, so both let you start agai
 
 - **Uploading.** The tokens count up, and an account hears about it when it beats all its uploads from before. The weapon, the ability and the armour that have just gone
   to the inventory can be taken straight into the next match. They never go by themselves, because they can be lost.
+  Next to them is what one went in with the last time, to take the same. Both say that they are for the next match and whether they are chosen.
 - **Being deleted.** The card waits 0.7 seconds, so that you see what happened. It says who did it, what was in their hands and how much health they had left. The match itself never tells
   more than anybody nearby could see. After an ability or a run-over it also says what was in their hands, not what did it.
 - **One goal, and the rest behind one press.** What was won or lost goes first. Then comes the closest of four goals: what is next in the plot, passing somebody in the league, the errand and a challenge. For the plot and the league, close means how many lives like this one it takes, and
