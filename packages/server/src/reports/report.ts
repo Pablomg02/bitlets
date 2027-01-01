@@ -1,7 +1,8 @@
 /** Turns the counters of docs/telemetry.md into answers about the balance. The method is explained there too. */
 import type { DatabaseSync } from 'node:sqlite';
 import { BALANCE_VERSION, ENTRY_OPTIONS, METRE, WEAPON_IDS, WORLD_H, WORLD_W, ZONES, coast, costOf, priceOf, zoneAt, type TokenFlow, type WeaponId, type ZoneId } from '@bitlets/shared';
-import { HEAT_CELL_METRES, TABLES, type TableName } from '../telemetry/schema.ts';
+import { HEAT_CELL_METRES, TABLES, WEEKLY, type TableName } from '../telemetry/schema.ts';
+import { hauls, returns, visits, type HaulSum, type Hauls, type Returns, type VisitSum, type Visits } from './stay.ts';
 import { CLEAR, MOST_UNCOUNTED, STREAK, UNKNOWN, above, countRange, enough, limitOf, needed, perTenMinutes, ratioRange, scale, streakOf, type Range } from './luck.ts';
 
 const WHO = ['people', 'bots'] as const;
@@ -39,7 +40,7 @@ export interface Report {
   people: Crowd;
   /** First day that counted people and told theirs from what is of bots, and whether there are days from before. */
   apart: { since: string | null; before: boolean };
-  weapons: Both<Weapons>; places: Both<Places>; tokens: Tokens; entry: Both<Entry>;
+  weapons: Both<Weapons>; places: Both<Places>; tokens: Tokens; entry: Both<Entry>; hauls: Both<Hauls>; visits: Visits; /** Null when it has not been given the accounts. */ returns: Returns | null;
   /** `land` is the share of each square that is not sea, by rows. */
   grid: { metres: number; columns: number; rows: number; land: number[] };
 }
@@ -212,15 +213,18 @@ function entry(who: Who, all: LifeSum[], hours: number, crowd: Crowd): Entry {
  * Reads the last `days` days with data of one version of the balance, by default the latest. Figures of different versions are never added
  * together. It only reads, in one short transaction, so the server keeps writing meanwhile.
  */
-export function buildReport(db: DatabaseSync, days: number, version?: number): Report {
+export function buildReport(db: DatabaseSync, days: number, version?: number, accounts: DatabaseSync | null = null): Report {
+  // The Monday of a week is not a day with data.
+  const daily = (Object.keys(TABLES) as TableName[]).filter((t) => !WEEKLY.has(t));
   db.exec('BEGIN');
   try {
-    const all = db.prepare(`SELECT version, max(day) AS last FROM (${Object.keys(TABLES).map((t) => `SELECT version, day FROM ${t}`).join(' UNION ')}) GROUP BY version ORDER BY version`).all() as { version: number; last: string }[];
+    const all = db.prepare(`SELECT version, max(day) AS last FROM (${daily.map((t) => `SELECT version, day FROM ${t}`).join(' UNION ')}) GROUP BY version ORDER BY version`).all() as { version: number; last: string }[];
     const chosen = version ?? all.at(-1)?.version ?? BALANCE_VERSION, last = all.find((v) => v.version === chosen)?.last ?? '';
     const rows = <T>(table: TableName, keys: string, sums: string) => db.prepare(`SELECT ${keys}, ${sums.split(' ').map((s) => `sum("${s}") AS "${s}"`).join(', ')} FROM ${table} WHERE version = ? AND day > date(?, ?) GROUP BY ${keys} ORDER BY ${keys}`).all(chosen, last, `-${days} days`) as T[];
-    const { from } = db.prepare(`SELECT min(day) AS "from" FROM (${Object.keys(TABLES).map((t) => `SELECT day FROM ${t} WHERE version = ?1 AND day > date(?2, ?3)`).join(' UNION ')})`).get(chosen, last, `-${days} days`) as { from: string | null };
+    const { from } = db.prepare(`SELECT min(day) AS "from" FROM (${daily.map((t) => `SELECT day FROM ${t} WHERE version = ?1 AND day > date(?2, ?3)`).join(' UNION ')})`).get(chosen, last, `-${days} days`) as { from: string | null };
     const held = rows<WeaponDay>('t_weapon', 'day, weapon, bot', 'seconds kills deaths'), duels = rows<DuelSum>('t_duel', 'weapon, victim, bot, victim_bot', 'kills'), zones = rows<ZoneDay>('t_zone', 'zone, bot', 'seconds deaths');
     const heat = rows<HeatSum>('t_heat', 'x, y, bot', 'seconds deaths'), flows = rows<FlowSum>('t_flow', 'source, bot', 'tokens'), lives = rows<LifeSum>('t_life', 'brought, ending, bot', 'count seconds kills tokens');
+    const won = rows<HaulSum>('t_haul', 'won, ending, bot', 'count'), came = rows<VisitSum>('t_visit', 'life, uploaded, ending', 'count');
 
     const period = 'WHERE version = ?1 AND day > date(?2, ?3)', of = [chosen, last, `-${days} days`] as const;
     const crowds = new Map((db.prepare(`SELECT weapon, max(people) AS people FROM t_weapon ${period} AND bot = 0 GROUP BY weapon`).all(...of) as { weapon: WeaponId; people: Crowd }[]).map((r) => [r.weapon, r.people]));
@@ -234,6 +238,7 @@ export function buildReport(db: DatabaseSync, days: number, version?: number): R
       version: chosen, current: BALANCE_VERSION, others: all.map((v) => v.version).filter((v) => v !== chosen), from: from ?? '', to: last, hours, people: crowd, apart: { since, before: before > 0 },
       weapons: both((who) => weapons(who, held, duels, hours[who], crowds)), places: both((who) => places(who, zones, heat, land.zones, hours[who], crowd)),
       tokens: tokens(flows, lives, hours.people, crowd), entry: both((who) => entry(who, lives, hours[who], crowd)),
+      hauls: both((who) => hauls(won, who === 'people' ? 0 : 1)), visits: visits(came), returns: accounts && returns(accounts, days),
       grid: { metres: HEAT_CELL_METRES, columns: COLUMNS, rows: ROWS, land: land.land },
     };
   } finally { db.exec('COMMIT'); }

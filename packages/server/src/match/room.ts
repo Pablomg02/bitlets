@@ -49,6 +49,8 @@ export interface Player {
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
   /** What of what this life came in with had been bought in the armoury. */
   marks: Marks;
+  /** How many lives it has started since it came in, and whether it has uploaded in one. It goes with the connection. */
+  lives: number; uploaded: boolean;
 }
 /** How a life starts. */
 export interface Spawn extends SpawnOptions { marks?: Marks }
@@ -108,11 +110,11 @@ export class Room {
         // The last one is what stays on the screen, and that a weapon is lent matters more than that it is new.
         notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { if (code === 'lent_weapon') this.discover(pl); this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
         deleted: (b, by, lost) => {
-          t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0);
+          t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0, lost);
           const pl = this.playerOf(b);
           if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon, ...leftTo(b) } : by?.kind === 'bug' ? { bug: by.bug, ...leftTo(b) } : by ? { vest: 1 } : undefined);
         },
-        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens + gearWorth(b)); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
+        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens + gearWorth(b), tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
         shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n, bot) => t?.flow(s, n, bot),
         sample: (b, z) => t?.sample(b, z, this.playerOf(b)?.account ?? null),
       },
@@ -131,7 +133,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: Spawn): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], marks: spawn.marks ?? noMarks };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;
@@ -212,7 +214,7 @@ export class Room {
     const b = p.bit; if (!b.gone) return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
-    p.endedAt = null; p.end = null; p.unseen = false; p.left = null; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
+    p.lives++; p.endedAt = null; p.end = null; p.unseen = false; p.left = null; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
     // The one of the life before may have a haul waiting under it.
     p.before = p.resume; p.resume = newToken(); this.send(p, { t: 'resume', resume: p.resume, ...this.took(p, spawn) }); this.tell(p, 'friend_in');
   }
@@ -233,6 +235,7 @@ export class Room {
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate, this), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
+    this.telemetry?.visit(p.lives, p.uploaded, cut ? 'stopped' : how === 'deleted' && !by ? 'left' : how); p.uploaded ||= how === 'uploaded';
     if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false);
     if (cut) return;
     if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
@@ -282,7 +285,7 @@ export class Room {
   close() {
     for (const p of this.players) {
       const tokens = Math.floor(p.bit.tokens);
-      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit)); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
+      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit), tokens); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
       p.ws?.close(1012);
     }
     this.players.clear(); this.sim.empty();
