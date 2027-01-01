@@ -7,7 +7,7 @@ import { clamp } from './math.ts';
 import { onSale } from './shelf.ts';
 
 /** Cells along each side, each a metre wide. It never gets smaller: people would have to move what they have built. The street is in front, after the last row. */
-export const PLOT = { cells: 18, /** Things outside, without what one walks over. Servers have the places of the house. */ most: 160, /** And of those, paths. */ flat: 200, /** What selling gives back of what was paid, and for how many minutes it gives all of it. */ sale: 0.5, undo: 10, /** Energy that comes from the street for nothing: enough for a rack instead of the old computer. */ grid: 5, /** Tokens that are not real, for whoever tries it without an account. */ trial: 3000 } as const;
+export const PLOT = { cells: 18, /** Things outside, without what one walks over. Servers have the places of the house. */ most: 160, /** And of those, paths. */ flat: 200, /** What selling gives back of what was paid, and for how many minutes it gives all of it. */ sale: 0.5, undo: 10, /** Pieces of what one has done that are kept to undo it, and how many one change can have, such as a path drawn at once. Neither is ever reached by hand in those minutes. */ past: 300, /** Energy that comes from the street for nothing: enough for a rack instead of the old computer. */ grid: 5, /** Tokens that are not real, for whoever tries it without an account. */ trial: 3000 } as const;
 
 /** Each house: cells wide and deep, and how many servers fit on each floor, from the ground up. `loft` is one more floor on top, for the armoury and what is on show. `price` is what the step up to it costs. */
 export interface HouseSpec { price: number; w: number; d: number; slots: readonly number[]; loft: boolean }
@@ -96,7 +96,13 @@ export const isTurn = (v: unknown): v is Turn => v === 0 || v === 1 || v === 2 |
  * that it has taken the place of, and what that one gave: during that time it can come back. */
 export interface Thing extends Spot { id: number; kind: ThingId; paid?: number; at?: number; was?: Was }
 export interface Was { kind: ThingId; paid?: number; at?: number; gave: number }
-export interface Plot { /** Which of HOUSES. */ house: number; things: Thing[]; /** The next `id`. */ next: number; paint: Paint; /** What the house has given, once each. Whatever of it is not in `things` is put away. */ gifts?: readonly ThingId[] }
+export interface Plot { /** Which of HOUSES. */ house: number; things: Thing[]; /** The next `id`. */ next: number; paint: Paint; /** What the house has given, once each. Whatever of it is not in `things` is put away. */ gifts?: readonly ThingId[]; /** Not there until something changes. */ past?: Past }
+/** What has been done in the last minutes, from the first to the last, to undo it backwards. `n` is how many times the plot has changed in all: whoever undoes says it, so nobody undoes something other than what they see. */
+export interface Past { n: number; done: readonly Change[] }
+/** What one did at once. `at` is when it began, so nothing that is added later makes it last longer, and `cost` what it took in all. */
+export interface Change { at: number; cost: number; parts: readonly Piece[] }
+/** How something was before: a thing, or null if it was not there, or the colour of a part of the house, and whether the one in its place was bought then. */
+export type Piece = { id: number; was: Thing | null } | { part: PlotPart; was: RoofColor | WallColor; bought?: true };
 
 /** Colours for the house, and what each one costs. Once bought it is there for ever, to change back and forth. How each one looks is for the page. */
 export const PAINTS = {
@@ -114,9 +120,10 @@ export const isColor = (part: PlotPart, v: unknown): v is RoofColor & WallColor 
 export const paintCost = ({ paint }: Pick<Plot, 'paint'>, part: PlotPart, color: RoofColor | WallColor) => (paint.has.includes(`${part}:${color}`) ? 0 : (PAINTS[part] as Record<string, number>)[color]!);
 export const FIRST_PAINT: Paint = { roof: 'coral', walls: 'sky', has: [] };
 
-export type PlotAction = { a: 'grow' } | ({ a: 'put'; kind: ThingId } & Spot) | ({ a: 'move'; id: number } & Spot) | { a: 'swap'; id: number; kind: ThingId } | { a: 'sell'; id: number } | { a: 'paint'; part: PlotPart; color: RoofColor | WallColor };
-/** Why not: it does not go there, there is something there, there is no such thing or colour, there is no bigger house, there are too many things, it is not on sale this week or it has not been given or is already out. */
-export type PlotRefusal = 'bad_spot' | 'taken' | 'no_thing' | 'biggest' | 'plot_full' | 'not_now' | 'not_yours';
+/** `undo` takes back the last change, and `n` is the one of `Past` that the page has seen. With `on`, which is the same number, something goes together with the change before it, if nothing else has happened since. */
+export type PlotAction = ({ a: 'undo'; n: number } | { a: 'grow' } | ({ a: 'put'; kind: ThingId } & Spot) | ({ a: 'move'; id: number } & Spot) | { a: 'swap'; id: number; kind: ThingId } | { a: 'sell'; id: number } | { a: 'paint'; part: PlotPart; color: RoofColor | WallColor }) & { on?: number };
+/** Why not: it does not go there, there is something there, there is no such thing or colour, there is no bigger house, there are too many things, it is not on sale this week it has not been given or is already out, or that is not the last thing that was done or it is too late to undo it. */
+export type PlotRefusal = 'bad_spot' | 'taken' | 'no_thing' | 'biggest' | 'plot_full' | 'not_now' | 'not_yours' | 'not_last';
 
 const LAND: readonly [ThingId, number, number][] = [
   ['tree', 1, 1], ['tree', 3, 0], ['tree', 14, 0], ['tree', 16, 1], ['tree', 0, 5], ['tree', 17, 6], ['tree', 2, 8], ['tree', 15, 9], ['tree', 1, 12], ['tree', 16, 13], ['tree', 4, 15], ['tree', 13, 16], ['tree', 0, 16],
@@ -166,6 +173,28 @@ export function leftOf({ house, things }: Plot, kind: ThingId): number {
 
 /** Does something with a plot, or says why not. The one it gets stays as it was. `cost` is what it takes in tokens, and below zero what it gives back. Whether there are enough is for whoever calls. `now` is the time of the server, in milliseconds. */
 export function act(plot: Plot, o: PlotAction, now = Date.now()): { plot: Plot; cost: number } | PlotRefusal {
+  if (o.a === 'undo') return undo(plot, o.n, now); const r = change(plot, o, now); return typeof r === 'string' ? r : { ...r, plot: { ...r.plot, past: remember(plot, o, r, now) } };
+}
+/** What can still be undone. If one of them is too old, so is everything from before it. */
+export const undoable = ({ past }: Pick<Plot, 'past'>, now: number): readonly Change[] => { const done = past?.done ?? []; return done.slice(done.findLastIndex((c) => !isFresh(c, now)) + 1); };
+/** A bigger house stays, and with it what was done before: things may have moved out of its way. */
+function remember(plot: Plot, o: Exclude<PlotAction, { a: 'undo' }>, { plot: after, cost }: { plot: Plot; cost: number }, now: number): Past {
+  const before = plot.past?.n ?? 0, n = before + 1; if (o.a === 'grow') return { n, done: [] }; const done = [...undoable(plot, now)], last = done.at(-1);
+  let part: Piece; if (o.a === 'paint') { if (after.paint[o.part] === plot.paint[o.part]) return { n, done }; part = { part: o.part, was: plot.paint[o.part], ...(after.paint.has.length > plot.paint.has.length ? { bought: true as const } : {}) }; }
+  else { const id = o.a === 'put' ? plot.next : o.id, was = plot.things.find((t) => t.id === id) ?? null; if (o.a === 'move' && was && was.floor === o.floor && was.x === o.x && was.y === o.y && was.turn === o.turn) return { n, done }; part = { id, was }; }
+  if (last && o.on === before && last.parts.length < PLOT.past) done[done.length - 1] = { ...last, cost: last.cost + cost, parts: [...last.parts, part] }; else done.push({ at: now, cost, parts: [part] });
+  let all = done.reduce((m, c) => m + c.parts.length, 0); while (all > PLOT.past && done.length > 1) all -= done.shift()!.parts.length; return { n, done };
+}
+/** Everything as it was before the last change, for what it gave or took then. That is never a way of winning: what was bought gives back what it cost while it is so new that selling it would too, and what was sold takes what it gave. */
+function undo(plot: Plot, n: number, now: number): { plot: Plot; cost: number } | PlotRefusal {
+  const done = undoable(plot, now), last = done.at(-1); if (!last || plot.past?.n !== n) return 'not_last'; let { things, paint } = plot;
+  for (const p of [...last.parts].reverse()) {
+    if (!('id' in p)) { paint = { ...paint, [p.part]: p.was, has: p.bought ? paint.has.filter((c) => c !== `${p.part}:${paint[p.part]}`) : paint.has }; continue; }
+    const { id, was } = p, rest = things.filter((t) => t.id !== id); if (was) { const there = { ...plot, things: rest }, no = fits(there, was.kind, was); if (no) return no; if (!leftOf(there, was.kind)) return 'plot_full'; rest.push(was); rest.sort((a, b) => a.id - b.id); } things = rest;
+  }
+  return { plot: { ...plot, things, paint, past: { n: n + 1, done: done.slice(0, -1) } }, cost: 0 - last.cost };
+}
+function change(plot: Plot, o: Exclude<PlotAction, { a: 'undo' }>, now: number): { plot: Plot; cost: number } | PlotRefusal {
   if (o.a === 'grow') {
     const house = plot.house + 1, next = HOUSES[house]; if (!next) return 'biggest';
     return plot.things.some((t) => t.floor === null && overlap(areaOf(t.kind, t), houseArea(house))) ? 'taken' : { plot: { ...plot, house }, cost: next.price };
@@ -226,6 +255,8 @@ export function balanceOf(plot: Pick<Plot, 'house' | 'things'>): Balance {
 /** What servers give while one is away: `scale` tokens a day for a compute of 1, growing with its square root, and it waits full after so many hours. A tip next to what playing gives. */
 export const TIP = { scale: 8, hours: 24 } as const;
 export const tipOf = (compute: number) => Math.round(TIP.scale * Math.sqrt(compute));
+/** The points that it gives in the leagues in a day: see `pointsOf`. That is what capacity is for. */
+export const pointsADay = (compute: number) => compute * 24;
 /** The computing that the tip counts. What is so new that all of it comes back does not, nor does the energy it gives: otherwise buying and giving back would be a way of making tokens. */
 export const earning = (plot: Plot, now: number) => balanceOf({ ...plot, things: plot.things.filter((t) => !isFresh(t, now)) }).compute;
 /** What there is to collect, with fractions: what there was, and what has been made since. It never goes down because time goes by, nor above what fits. */

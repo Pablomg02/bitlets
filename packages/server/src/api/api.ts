@@ -22,7 +22,7 @@ export const BUILDS_PER_MINUTE = 300;
 export const VISITS_PER_MINUTE = 60;
 /** Times that one address may ask for its league in a minute. Each page that shows it asks once. */
 export const LEAGUES_PER_MINUTE = 60;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, no_thing: 404, slow_down: 429 };
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, not_last: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, no_thing: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
@@ -42,7 +42,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
   /** How many kinds of things the page knows: see `known`. One from before that was asked says nothing. */
   const kindsOf = (req: IncomingMessage) => { const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('knows')); return Number.isSafeInteger(n) && n > 0 ? n : FIRST_THINGS; };
-  const plotFor = <T extends PlotState>(req: IncomingMessage, r: T): T => { const n = kindsOf(req); return n >= THING_IDS.length ? r : { ...r, plot: { ...r.plot, things: known(r.plot.things, n) } }; };
+  const plotFor = <T extends PlotState>(req: IncomingMessage, r: T): T => { const n = kindsOf(req); return n >= THING_IDS.length ? r : { ...r, plot: { ...r.plot, things: known(r.plot.things, n), /* It may be about something that it does not know. */ ...(r.plot.past ? { past: { n: r.plot.past.n, done: [] } } : {}) } }; };
   const cityFor = (req: IncomingMessage, text: string): string => { const n = kindsOf(req); if (n >= THING_IDS.length) return text; const c = JSON.parse(text) as CityState; return JSON.stringify({ ...c, people: c.people.map((p) => ({ ...p, plot: { ...p.plot, things: known(p.plot.things, n) } })) }); };
   const showCity = async (req: IncomingMessage, res: ServerResponse, session: Session, enter: boolean) => { const text = await accounts.city(session, enter), r = text && cityFor(req, text); /* With whose it is: another tab may have changed the account, and then the page is not to take it as its own. */ return r ? longJson(req, res, `{"name":${JSON.stringify(accounts.nameOf(session.account))},${r.slice(1)}`) : refused(res, 'signed_out'); };
 
