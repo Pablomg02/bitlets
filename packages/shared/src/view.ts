@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, TRAIT_IDS, VEHICLE_IDS, WEAPON_IDS, WARES, type BugId } from './content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, SEEN_MK, TRAIT_IDS, VEHICLE_IDS, WEAPON_IDS, WARES, type BugId } from './content.ts';
 import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
@@ -52,11 +52,11 @@ export function selfOf(sim: Sim, b: Bit): Self {
   const back = backOf(b);
   return {
     x: round2(b.x), y: round2(b.y), vx: round2(b.vx), vy: round2(b.vy), kx: round2(b.kx), ky: round2(b.ky), hp: Math.max(0, Math.ceil(b.hp)), tokens: Math.floor(b.tokens + 0.001),
-    weapon: b.weapon.id, skin: b.weapon.skin, ...(b.weapon.trait ? { trait: b.weapon.trait } : {}), abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
+    weapon: b.weapon.id, skin: b.weapon.skin, ...(b.weapon.trait ? { trait: b.weapon.trait } : {}), ...(b.weapon.mk ? { mk: b.weapon.mk } : {}), abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
-    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, ...(back.trait ? { trait: back.trait } : {}), loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
+    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, ...(back.trait ? { trait: back.trait } : {}), ...(back.mk ? { mk: back.mk } : {}), loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };
 }
 
@@ -68,6 +68,7 @@ export class Lens {
   /** What happens inside smoke, and only those it is about can tell. */
   private quiet: Set<FxEvent>;
   private top: [number, string, number, number, number][];
+  private strong: [number, number, number][];
   private order: Bit[];
   readonly fx: PlacedFx[];
 
@@ -81,6 +82,7 @@ export class Lens {
     this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: m === sim.mega?.bug ? megaRow(m, sim.mega.attack) : bugRow(m), owner: m.owner })); this.vehicles = sorted(sim.vehicles).map((v) => ({ x: v.x, y: v.y, row: vehicleRow(v), driver: v.driver, passenger: v.passenger })); this.loot = sorted(sim.loot).map((l) => ({ x: l.x, y: l.y, row: lootRow(l), only: l.only })); this.smokes = rows(sim.smokes, (s): SmokeRow => [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
     this.boxes = rows(sim.boxes.filter((o) => !o.gone), (o): BoxRow => [o.id, Math.round(o.x), Math.round(o.y), o.open ? 2 : o.by ? 1 : 0]);
     this.quiet = new Set(sim.smokes.length ? this.fx.filter((f) => isQuiet(f) && inSmoke(sim, f)).map((f) => f.e) : []);
+    this.strong = on.filter((b) => !isHidden(b) && Math.max(b.weapon.mk ?? 0, backOf(b)?.mk ?? 0) >= SEEN_MK).map((b) => [b.id, Math.round(b.x), Math.round(b.y)]);
     this.order = on.sort((a, b) => b.tokens - a.tokens);
     this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), ...(isHidden(b) ? [-1, -1] as const : [Math.round(b.x), Math.round(b.y)] as const)]);
   }
@@ -112,7 +114,7 @@ export class Lens {
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
       bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot.filter((l) => !l.only || l.only === me)), smokes: visible(this.smokes), boxes: visible(this.boxes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
-      ...(withTop ? { top: this.top, rank: this.order.indexOf(me) + 1, ...this.mega(me), ...this.market() } : {}),
+      ...(withTop ? { top: this.top, strong: this.strong, rank: this.order.indexOf(me) + 1, ...this.mega(me), ...this.market() } : {}),
       ...(friends.length ? { friends: friends.map((b): FriendRow => [b.id, b.name, Math.round(b.x), Math.round(b.y), b.gone ? 0 : Math.max(1, Math.ceil(b.hp))]) } : {}),
     };
   }

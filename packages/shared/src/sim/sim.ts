@@ -25,6 +25,7 @@ import { chill } from './special.ts';
 import { isFirstBug, isHidden, patchOf, stepPatches, usePatch } from './patches.ts';
 import { refuses } from './pact.ts';
 import { breakPeace, isAccident, noSign, stepSign } from './peace.ts';
+import { upgrade } from './upgrades.ts';
 import { buy, cancelOrder, costFor, order, stepOrder, teamLeft } from './shop.ts';
 import { bulletsOf, change, reload, shoot } from './weapons.ts';
 import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
@@ -333,7 +334,7 @@ export class Sim {
   take(b: Bit, l: Loot) {
     if (l.kind !== 'weapon' && l.kind !== 'ability') return;
     this.loot = this.loot.filter((o) => o !== l && !(l.group && o.group === l.group)); if (l.whose !== b.id) b.truce = 0;
-    if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, l.weapon.given ? 'lent_weapon' : 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin, ...(l.weapon.trait ? { trait: l.weapon.trait } : {}) }); }
+    if (l.kind === 'weapon') { this.hold(b, l.weapon); this.events.notice(b, l.weapon.given ? 'lent_weapon' : 'took_weapon', { weapon: l.weapon.id, skin: l.weapon.skin, ...(l.weapon.trait ? { trait: l.weapon.trait } : {}), ...(l.weapon.mk ? { mk: l.weapon.mk } : {}) }); }
     else { b.abilities[1] = l.ability; b.protectedAbility = false; b.cooldowns[1] = 0; this.events.notice(b, 'took_ability', { ability: l.ability }); }
     this.halo(b, 44, '#ffcf5a');
   }
@@ -418,6 +419,7 @@ export class Sim {
   price(b: Bit, item: ItemId) { return costFor(this, b, item); }
   buy(b: Bit, item: ItemId) { return buy(this, b, item); }
   deal(b: Bit, ware: Ware) { return deal(this, b, ware); }
+  upgrade(b: Bit) { return upgrade(this, b); }
   order(b: Bit, item: ItemId) { return order(this, b, item); }
 
   usePatch(b: Bit, i: number, at?: { x: number; y: number }) { usePatch(this, b, i, at); }
@@ -609,9 +611,9 @@ export class Sim {
 }
 
 /** Stock base weapons are not worth picking up: everybody has them. With a special skin, they are. */
-export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock';
+export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock' || !!w.mk;
 /** The weapon that whoever deletes it can take. The basic one of a player is never lost, whatever its skin. */
-const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
+const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : (b.bot || b.base.mk) && isWorth(b.base) ? b.base : null; };
 
 /** How far the middle of a bit is from the walls of a machine. */
 const fromMachine = (m: { x: number; y: number }, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));

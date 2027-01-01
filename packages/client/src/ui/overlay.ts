@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.ts';
-import { getWorld, ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
+import { SEEN_MK, getWorld, ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
@@ -57,6 +57,7 @@ export class Overlay {
         const wide = writeName(c, b.name, b.look.tag, x, top - 13, 14, b.ally ? TEAM : '#fff');
         if (b.league) paintBadge(c, b.league, x - wide / 2 - 12, top - 13, 18);
         if (b.bot) this.face(x + wide / 2 + 4, top - 19, b.level);
+        if (b.mk) { c.textAlign = 'left'; c.font = `13px ${TITLE}`; this.outlined(`MK${b.mk}`, x + wide / 2 + (b.bot ? 28 : 6), top - 13, 13, b.mk >= SEEN_MK ? '#ffcf4a' : '#8df2ff'); }
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
       }
       for (const b of scene.bugs) if (b.armor || b.pile) {

@@ -1,8 +1,8 @@
 /** What a bot works out before it acts. Pure calculations, with nothing a person on the island could not see too. */
-import { BOMB_VEST, BUGS, PATCHES, WEAPONS, WIELD, rateOf, gunStats, type Gun, type Weapon, type WeaponId } from '../content.ts';
+import { BOMB_VEST, BUGS, PATCHES, UPGRADES, WEAPONS, WIELD, rateOf, gunStats, type Gun, type Weapon } from '../content.ts';
 import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
-import { backOf } from '../gun.ts';
+import { backOf, type Held } from '../gun.ts';
 import { BIT_RADIUS, walkSpeed } from '../movement.ts';
 import { share, toughnessOf } from './kinds.ts';
 import { isHidden } from './patches.ts';
@@ -37,10 +37,12 @@ function dangerAt(id: Gun, d: number): number {
   return (w.damage / w.cooldown) * clamp(1 - (d - w.range - BIT_RADIUS) / 150, 0, 1);
 }
 
+/** Where somebody likes to fight does not change with the upgrades: they make the same weapon better. Going by the numbers, bots with a better one would stand further away and lose. */
+const plain = (g: Gun): Gun => (typeof g === 'string' || !g.mk ? g : { id: g.id, ...(g.trait ? { trait: g.trait } : {}) });
 const nameOf = (g: Gun) => (typeof g === 'string' ? g : g.trait ? `${g.id}+${g.trait}` : g.id), spots = new Map<string, number>();
 /** The distance at which `mine` has the greatest advantage over `theirs`. */
 export function bestDistance(mine: Gun, theirs: Gun): number {
-  const key = `${nameOf(mine)} ${nameOf(theirs)}`, known = spots.get(key); if (known !== undefined) return known;
+  const key = `${nameOf(mine)} ${nameOf(theirs)}`, known = spots.get(key); if (known !== undefined) return known; mine = plain(mine); theirs = plain(theirs);
   let best = 0, most = -Infinity;
   for (let d = 40; d <= 700; d += 10) { const v = dpsAt(mine, d) * 1.05 - dangerAt(theirs, d); if (dpsAt(mine, d) > 0 && v > most) { most = v; best = d; } }
   // Blades need to be well inside their reach, because the other one moves too.
@@ -84,10 +86,10 @@ export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
 }
 
 /** What a weapon that somebody else carries is worth to it. */
-export const covets = (b: Bit, id: WeaponId) => { const w: Weapon = WEAPONS[id]; return prefers(b, id) ? (w.price ?? 0) * 0.5 : 0; };
+export const covets = (b: Bit, w: Held) => { const { price = 0 }: Weapon = WEAPONS[w.id]; return prefers(b, w) ? (price + UPGRADES.reduce((n, u) => n + (w.mk && u.mk <= w.mk ? u.price : 0), 0)) * 0.5 : 0; };
 /** What deleting a bit would leave. */
 export function prizeOf(b: Bit, o: Bit): number {
-  return 22 + dropOnDeletion(o.tokens) + covets(b, o.weapon.id);
+  return 22 + dropOnDeletion(o.tokens) + covets(b, o.weapon);
 }
 
 /** The best direction to run from everybody in `from`: far from them, with something in between if possible, and never into a dead end. */

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, AMMO_IDS, ARMOR, machineBeside, Lens, PORTABLE, SHELVES, SHOP, Sim, SnapshotReader, SnapshotWriter, WEAPONS, bombPrice, costOf, entryWith, fullArmor, isSold, priceOf, saleValue, type Bit, type ItemId, type NoticeCode, type Ware, type WeaponId } from '../src/index.ts';
+import { AMMO, AMMO_IDS, ARMOR, machineBeside, Lens, PORTABLE, SHELVES, SHOP, Sim, SnapshotReader, SnapshotWriter, WEAPONS, bombPrice, costOf, entryWith, fullArmor, isSold, priceOf, saleValue, type Bit, type ItemId, type NoticeCode, type SimEvents, type Ware, type WeaponId } from '../src/index.ts';
 
 const DT = 1 / 60, FAR = { x: 2820, y: 5000 };
 function island() {
-  const notices: NoticeCode[] = [], paid: [ItemId | Ware, number][] = [], sim = new Sim({ seed: 4, bugs: false, events: { notice: (_b, code) => { notices.push(code); }, bought: (_b, item, cost) => { paid.push([item, cost]); } } }); sim.vehicles = [];
+  const notices: NoticeCode[] = [], paid: [Parameters<SimEvents['bought']>[1], number][] = [], sim = new Sim({ seed: 4, bugs: false, events: { notice: (_b, code) => { notices.push(code); }, bought: (_b, item, cost) => { paid.push([item, cost]); } } }); sim.vehicles = [];
   const put = (name = 'me') => { const b = sim.spawn({ name }); Object.assign(b, { ...FAR, shield: 0, tokens: 500 }); return b; };
   const run = (seconds: number, each = () => {}) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each(); sim.step(DT); } };
   return { sim, notices, paid, put, run };

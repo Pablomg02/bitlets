@@ -17,7 +17,8 @@ import { atPeace, holdsBack, inTheWay, isAccident, mind, newManners, wrong } fro
 import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
-import { classFor, handle, inHands, needs, prefers, tierOf } from './weapons.ts';
+import { classFor, handle, inHands, mightOf, needs, prefers, tierOf } from './weapons.ts';
+import { doesUpgrade, nextFor } from './upgrades.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
 /** Also for the neighbours of a city. */
@@ -115,7 +116,7 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
     const others = big && m.gun ? sim.bitsNear(m.x, m.y, 600).filter((o) => o !== b && o.quarrel?.with === m && sim.time - o.quarrel.at < 4).length : 0;
     const pain = (damage * (1 + pack * 0.5) * (1 - skill.dodge * (big ? 0.9 : 0.6))) / (1 + others) ** 2;
     if (pain > lifeOf(b) * 0.8 || (big && b.hp < 60)) continue;
-    consider(m, ((fooled ? BUGS.leak.tokens : spoils(b, m)) + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon.id) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
+    consider(m, ((fooled ? BUGS.leak.tokens : spoils(b, m)) + (big ? 90 : 0) + (m.gun && !fooled ? covets(b, m.gun.weapon) * 0.5 : 0) - pain * 0.12) / (1 + Math.max(0, gap(b, m) - reach) / speed + seconds));
   }
   return best;
 }
@@ -208,7 +209,7 @@ const TASTE: Record<'melee' | 'other', AbilityId[]> = {
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
   if (l.kind === 'patch') return b.patches.length < MAX_PATCHES && (l.patch !== 'bullets' || classFor(b) !== null);
-  if (l.kind === 'weapon') return prefers(b, l.weapon.id);
+  if (l.kind === 'weapon') return prefers(b, l.weapon);
   if (l.kind === 'armor') return isBetter(b.armor, { id: l.armor, points: l.points - 5 });
   if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;
   const taste = TASTE[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other'];
@@ -269,7 +270,7 @@ function wish(b: Bit, brain: Brain): ItemId | null {
   // One of each: first what heals, and then what its weapon asks for.
   const more = b.patches.length < stock && (['patch', ...EXTRAS[WEAPONS[b.weapon.id].kind === 'melee' ? 'melee' : 'other']] as const).find((p) => !b.patches.includes(p) && b.tokens >= costOf(p, 'machine')!); if (more) return more;
   // The best it can pay for. Between two that are as good, some bots like one and some the other.
-  const guns = SOLD.filter((w) => WEAPONS[w].tier > tierOf(b) && spare >= costOf(w, 'machine')! * 1.1), top = guns.filter((w) => WEAPONS[w].tier === WEAPONS[guns.at(-1)!].tier); if (top.length) return top[b.id % top.length]!;
+  const guns = SOLD.filter((w) => WEAPONS[w].tier > mightOf(best) && spare >= costOf(w, 'machine')! * 1.1), top = guns.filter((w) => WEAPONS[w].tier === WEAPONS[guns.at(-1)!].tier); if (top.length) return top[b.id % top.length]!;
   if (short) return 'ammo';
   return armour(spare / 1.6);
 }
@@ -278,10 +279,16 @@ function rarity(sim: Sim, b: Bit, brain: Brain): Ware | null {
   const m = sim.market; if (!m?.open || brain.skill.judgement < 0.5) return null; const won = wonOf(b.life, b.tokens);
   return m.stock.filter((w) => won >= MARKET.price[w] * 1.1 && (w === 'heavy' ? !outranks(b.armor, w) : w === 'meteors' || w === 'helper' ? abilityOut(b) === null : tierOf(b) < WEAPONS[w].tier)).sort((x, y) => MARKET.price[y] - MARKET.price[x])[0] ?? null;
 }
+/** Makes its weapon better with what it has won, once there is nothing else that it wants. The easy ones only know about the first step. Returns whether it is on its way. */
+function improve(sim: Sim, b: Bit, brain: Brain): boolean {
+  const own = foundOf(b), step = own && nextFor(own); if (!step || (step.mk > 2 && (brain.skill.judgement < 0.5 || !b.armor)) || wonOf(b.life, b.tokens) < step.price * 1.15) return false;
+  let best = step.middle ? 3400 : 2600; sim.world.machines.forEach((m, i) => { const d = gap(b, m); if (d < best && doesUpgrade(i, step)) { best = d; brain.detour = [m.x, m.y + 44]; } });
+  if (!brain.detour) return false; if (best < 95) { if (b.weapon !== own) sim.swap(b); sim.upgrade(b); } return true;
+}
 function shop(sim: Sim, b: Bit, brain: Brain) {
   const rare = b.boss || brain.shy > 0 || b.order ? null : rarity(sim, b, brain);
   if (rare) { const [x, y] = sim.world.stalls[sim.market!.at]!, d = gap(b, { x, y }); if (d < 2600) { brain.detour = [x, y + 44]; if (d < 95) sim.deal(b, rare); return; } }
-  const want = wish(b, brain), { boss } = b; if (!want || brain.shy > 0 || b.order) return;
+  const want = wish(b, brain), { boss } = b; if (!want && !boss && brain.shy <= 0 && !b.order && improve(sim, b, brain)) return; if (!want || brain.shy > 0 || b.order) return;
   // An ally does not leave its boss alone for a purchase: far enough, it would count as running away.
   if (boss && boss.calm < 4) return;
   let best = want in PATCHES ? 1500 : 2600;

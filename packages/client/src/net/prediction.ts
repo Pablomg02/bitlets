@@ -77,6 +77,6 @@ const bodyOf = (s: Self, vehicle: Drivable | null, passenger: boolean): Body => 
 });
 /** Which of the two is the basic one makes no difference here: they only change places. */
 function gunOf(s: Self): Gunner {
-  const weapon = { id: s.weapon, skin: s.skin, ...(s.trait ? { trait: s.trait } : {}), loaded: s.loaded };
-  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, ...(s.back.trait ? { trait: s.back.trait } : {}), loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait, burst: s.burst };
+  const weapon = { id: s.weapon, skin: s.skin, ...(s.trait ? { trait: s.trait } : {}), ...(s.mk ? { mk: s.mk } : {}), loaded: s.loaded };
+  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, ...(s.back.trait ? { trait: s.back.trait } : {}), ...(s.back.mk ? { mk: s.back.mk } : {}), loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait, burst: s.burst };
 }

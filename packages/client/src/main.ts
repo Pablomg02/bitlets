@@ -31,7 +31,7 @@ const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
 
 /** What each notice sounds like. The rest are silent. */
-const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { friend_in: 'take', took_weapon: 'take', lent_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', market_sold: 'denied', market_won: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied', mega_coming: 'call', mega_share: 'take' };
+const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { friend_in: 'take', upgraded: 'buy', upgrade_most: 'denied', upgrade_middle: 'denied', took_weapon: 'take', lent_weapon: 'take', took_ability: 'take', pact_yes: 'take', bought: 'buy', pact_ready: 'buy', not_enough: 'denied', market_sold: 'denied', market_won: 'denied', patches_full: 'denied', took_armor: 'take', armor_worn: 'denied', armor_none: 'denied', armor_full: 'denied', already_yours: 'denied', team_full: 'denied', no_bullets: 'denied', no_bullets_swap: 'denied', bullets_full: 'denied', bullets_none: 'denied', order_hit: 'denied', order_busy: 'denied', order_upload: 'denied', order_dropped: 'denied', upload_hit: 'denied', upload_moved: 'denied', open_hit: 'denied', open_moved: 'denied', mega_coming: 'call', mega_share: 'take' };
 
 /** What the picture has to itself after being deleted, so that one sees what happened before reading it. */
 const LAST_LOOK_MS = 700;
@@ -70,7 +70,7 @@ function start() {
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
-  const buy = (item: ItemId | Ware) => { if (hud.shop === 'market') connection?.send({ t: 'deal', ware: item as Ware }); else if (hud.shop !== 'portable') connection?.send({ t: 'buy', item: item as ItemId }); else { connection?.send({ t: 'order', item: item as ItemId }); hud.close(); } };
+  const buy = (item: ItemId | Ware | 'upgrade') => { if (item === 'upgrade') connection?.send({ t: 'upgrade' }); else if (hud.shop === 'market') connection?.send({ t: 'deal', ware: item as Ware }); else if (hud.shop !== 'portable') connection?.send({ t: 'buy', item: item as ItemId }); else { connection?.send({ t: 'order', item: item as ItemId }); hud.close(); } };
   /** Where the mouse or the finger points, on the ground. */
   const pointed = () => { if (!view || !input.mouse.seen) return {}; const [x, y] = view.ground(input.mouse.x, input.mouse.y); return { x: Math.round(x), y: Math.round(y) }; };
   const usePatch = (i: number, at: { x?: number; y?: number } = pointed()) => { hud.throwing = null; connection?.send({ t: 'patch', i, ...(match?.me?.patches[i] === 'frost' ? at : {}) }); };
@@ -79,9 +79,9 @@ function start() {
   // With the mouse, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
   /** What gives way to another weapon: whichever of the two is not the basic one. A protected one never leaves the inventory. */
-  const outgoing = ({ weapon, skin, trait, back }: Self) => {
-    const { basic, stored } = menu, held = [{ weapon, skin, trait }, ...(back ? [back] : [])].filter((g) => isWorth({ id: g.weapon, skin: g.skin }) && !(g.weapon === basic.weapon && g.skin === basic.skin)), g = held.find((o) => !isBase(o.weapon)) ?? held[0];
-    return g ? { weapon: g.weapon, skin: g.skin, trait: g.trait, kept: stored?.weapon === g.weapon && stored.skin === g.skin && stored.trait === g.trait } : null;
+  const outgoing = ({ weapon, skin, trait, mk, back }: Self) => {
+    const { basic, stored } = menu, held = [{ weapon, skin, trait, mk }, ...(back ? [back] : [])].filter((g) => isWorth({ id: g.weapon, skin: g.skin, ...(g.mk ? { mk: g.mk } : {}) }) && !(g.weapon === basic.weapon && g.skin === basic.skin)), g = held.find((o) => !isBase(o.weapon)) ?? held[0];
+    return g ? { weapon: g.weapon, skin: g.skin, trait: g.trait, mk: g.mk, kept: stored?.weapon === g.weapon && stored.skin === g.skin && stored.trait === g.trait } : null;
   };
   const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), counts: () => !isPrivate, peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), outgoing, untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
   /** Says that a button can also be aimed, once. */

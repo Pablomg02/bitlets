@@ -44,6 +44,8 @@ export class Match {
   mega: MegaRow | null = null;
   /** Where the black market is or will be. */
   market: MarketRow | null = null;
+  /** Where the strongest weapons are, as in the snapshots. */
+  strong: [number, number, number][] = [];
   /** Of the weapon that it sells. */
   get marketTrait(): TraitId | null { return TRAIT_IDS[(this.market?.[4] ?? 0) - 1] ?? null; }
   /** What is left to buy there. */
@@ -90,7 +92,7 @@ export class Match {
     // One that was already there does not grow again in front of us.
     this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
-    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; this.market = m.market ?? null; this.scene.market = this.market?.[1] ? this.market[0] : null; }
+    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; this.market = m.market ?? null; this.strong = m.strong ?? []; this.scene.market = this.market?.[1] ? this.market[0] : null; }
     this.day = m.day; this.friends = m.friends ?? []; this.mates = new Set(this.friends.map(([id]) => id));
     this.me = m.me;
     if (!m.me) this.prediction = null;
@@ -169,7 +171,7 @@ export class Match {
   }
 
   /** What somebody has in the hands, to know how far it reaches. A shot only says the kind: by now they may hold another. */
-  private gunOf(id: number, w: WeaponId): Gun { const b = this.scene.bits.find((o) => o.id === id), held = b ? { id: b.weapon, trait: b.trait } : this.scene.bugs.find((o) => o.id === id)?.gun; return held?.id === w ? { id: w, ...(held.trait ? { trait: held.trait } : {}) } : w; }
+  private gunOf(id: number, w: WeaponId): Gun { const b = this.scene.bits.find((o) => o.id === id), held = b ? { id: b.weapon, trait: b.trait, mk: b.mk } : this.scene.bugs.find((o) => o.id === id)?.gun; return held?.id === w ? { id: w, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : w; }
 
   /* ---------- Effects ---------- */
   private anim(id: number) { let a = this.anims.get(id); if (!a) this.anims.set(id, (a = newAnim())); return a; }
@@ -257,7 +259,7 @@ export class Match {
       } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
-        id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}) } : unpackFinish(b[6])), ...n,
+        id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : unpackFinish(b[6])), ...n,
         shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), peace: !!(flags & FLAG.peace), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= LEAD,

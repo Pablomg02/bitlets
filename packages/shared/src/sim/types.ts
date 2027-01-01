@@ -1,4 +1,4 @@
-import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Ware, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { Mk, AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Ware, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { ToughBug } from '../errands.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
@@ -211,7 +211,7 @@ export interface SimEvents {
   shot(bit: Bit, weapon: WeaponId): void;
   hit(bit: Bit, weapon: WeaponId, damage: number): void;
   ability(bit: Bit, ability: AbilityId): void;
-  bought(bit: Bit, item: ItemId | Ware, price: number): void;
+  bought(bit: Bit, item: ItemId | Ware | `mk${Mk}`, price: number): void;
   /** `bot` says whose they are: of who deleted the bug, came in, bought, uploaded, or left them on the ground. */
   flow(source: TokenFlow, tokens: number, bot: boolean): void;
   /** Once a second, for every bit on the island. */
