@@ -305,7 +305,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 `packages/shared/src/steps.ts` has which upload opens what, for the server and the page. The [reasons](design.md#the-first-day) are in the design.
 
 - **It is the sum of two totals:** `uploads`, which is kept anyway, and `opened`, the ones that are not in it. Whoever had an account when this came has 99 in `opened`, starting over leaves what was open, something won for the inventory before uploading counts as one, and a new account gets the uploads of the guest that did not come with a haul.
-- **Those come from the browser** (`uploads` in `POST /api/signup`), which may say what it likes: 0 to 5, or 99. They open the menu and are in no statistic, challenge or ranking. The hauls that do come are taken off, so none counts twice.
+- **Those come from the browser** (`uploads` in `POST /api/signup`), which may say what it likes: 0 to 4, or 99. They open the menu and are in no statistic, challenge or ranking. The hauls that do come are taken off, so none counts twice.
 - **The server only uses it for the league.** The page decides the rest, so a changed one can show its owner everything, and there is nothing to win by it.
 - **The browser keeps** the uploads of a guest since the last account (`uploads`), how far that account had got (`far`) and what it has introduced (`met`). With a session only the account counts. Without one, the sum of the first two.
 - **What a life opens goes in `end`** (`opens`), because only the server knows it when the page has just been loaded.
