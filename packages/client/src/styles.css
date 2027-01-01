@@ -45,9 +45,11 @@ canvas.gun { display: block; width: 100%; height: 88px; }
 /* The name of the server. Whoever runs it chose it: up to 40 letters, maybe without a single space. */
 .start h1 img { display: block; width: auto; height: 78px; } @media (max-height: 420px) { .start h1 img { height: 50px; } }
 .start header p { margin-top: 3px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
-button.version { position: relative; isolation: isolate; min-height: 30px; margin-top: 5px; padding: 4px 12px 5px; background: none; font: 400 15px/1.2 var(--title); } button.version::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--gold); clip-path: polygon(3px 2px, 100% 0, calc(100% - 4px) 100%, 0 calc(100% - 2px)); }
+.tags { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 5px; }
+.tags button { position: relative; isolation: isolate; min-height: 30px; padding: 4px 12px 5px; background: none; font: 400 15px/1.2 var(--title); } .tags button::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--gold); clip-path: polygon(3px 2px, 100% 0, calc(100% - 4px) 100%, 0 calc(100% - 2px)); }
+.tags .ideas { padding: 4px 10px 5px; font: 650 14px/1.2 var(--text); } .tags .ideas::before { background: var(--lilac); } .tags .ideas[aria-pressed='true']::before { background: var(--ink); }
 /* A finger needs more room than what is painted. */
-.fingers button.version { margin: 0 0 -7px; } .fingers button.version::before { inset: 7px 0; }
+.fingers .tags { margin: 0 0 -7px; } .fingers .tags button { min-height: 44px; } .fingers .tags button::before { inset: 7px 0; }
 .versions { display: grid; gap: 16px; max-height: min(52dvh, 440px); overflow-y: auto; margin: 0 -8px; padding: 2px 8px; text-align: left; scrollbar-width: thin; scrollbar-color: rgb(43 35 80 / 0.45) transparent; touch-action: pan-y; } .versions:focus-visible { outline: 3px solid var(--red); }
 .versions section { display: grid; gap: 6px; } .versions h3 { font-size: 18px; color: var(--red-dark); } .versions ul { display: grid; gap: 5px; margin: 0; padding-left: 20px; } .versions li { line-height: 1.35; text-wrap: pretty; } .versions li::marker { color: var(--red); }
 @media (max-height: 480px) { .dialog .face:has(.versions) { gap: 9px; padding: 16px 24px 20px; } .versions { max-height: calc(100dvh - 192px); } }
@@ -163,7 +165,9 @@ button.version { position: relative; isolation: isolate; min-height: 30px; margi
 @media (max-width: 860px) { .start .face { max-height: calc(100dvh - clamp(190px, 31dvh, 290px)); } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) and (max-width: 1100px) {
   .menu { grid-template-columns: minmax(250px, 44vw) minmax(0, 1fr); gap: 6px 14px; padding: 8px 12px; } .start { grid-row: 1 / 3; grid-column: 1; align-self: center; } .start .face { grid-template-columns: auto minmax(0, 1fr); gap: 9px 12px; padding: 14px 14px 18px; max-height: calc(100dvh - 18px); } .start .face > :not(header, .bank) { grid-column: 1 / 3; } .start .face > .field { min-width: 0; }
-  .start h1 img { height: 40px; } .bank { align-self: center; gap: 1px; } .bank .tokens { font-size: 22px; } .bank small { overflow-wrap: anywhere; } .bank .saving { display: none; }
+  /* The logo and the tokens share a line, and what goes under the logo has the whole width. */
+  .start header { display: contents; } .start header > :not(h1) { grid-column: 1 / 3; margin-top: -4px; } .tags { gap: 0 4px; } .tags button { padding-inline: 9px; font-size: 14px; } .tags .ideas { padding-inline: 8px; font-size: 13px; }
+  .start h1 img { height: 40px; } .bank { grid-area: 1 / 2; align-self: center; gap: 1px; } .bank .tokens { font-size: 22px; } .bank small { overflow-wrap: anywhere; } .bank .saving { display: none; }
   .ways-in { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .lands { display: contents; } .to-city { grid-column: 1 / 3; grid-auto-flow: column; justify-content: center; align-items: center; gap: 7px; width: auto; min-height: 44px; padding: 4px; } .to-city .icon { width: 28px; height: 28px; } .start .play { min-height: 62px; padding: 6px; font-size: 24px; } .to-plot { grid-template-columns: 30px minmax(0, 1fr); gap: 2px 7px; padding: 5px 8px 6px; min-height: 62px; } .to-plot > .icon { width: 30px; height: 30px; } .to-plot > span > b { font-size: 16px; } .to-plot small { font-size: 12.5px; line-height: 1.15; } .to-plot .there { display: none; }
   .menu nav { grid-column: 2; justify-self: end; justify-content: end; } @media (max-width: 700px) { .to-plot { grid-template-columns: minmax(0, 1fr); } .to-plot > .icon, .bank small { display: none; } .to-plot > span > b { font-size: 15px; } } .with-sheet { grid-template-columns: minmax(0, 1fr); } .with-sheet nav { grid-column: 1; } .with-sheet .sheet { grid-column: 1; }
 }
