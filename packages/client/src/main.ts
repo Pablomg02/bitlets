@@ -2,13 +2,14 @@ import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
 import './touch/touch.css';
-import { AMMO_IDS, PATCH_IDS, RESUME_SECONDS, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type ServerMessage } from '@bitlets/shared';
+import { AMMO_IDS, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { fill, list, setLanguage, t } from './i18n/index.ts';
 import { Input, type Action } from './input.ts';
 import { api } from './net/api.ts';
-import { Connection } from './net/connection.ts';
+import { keepToken, keptToken } from './net/away.ts';
+import { Connection, type JoinOptions } from './net/connection.ts';
 import { Match } from './net/match.ts';
 import { Door } from './plot/door.ts';
 import { Studio } from './render/studio.ts';
@@ -16,6 +17,7 @@ import type { Focus, GameView } from './render/view.ts';
 import { loadSettings, saveSettings } from './settings.ts';
 import { watchHands } from './touch/hands.ts';
 import { Thumbs } from './touch/thumbs.ts';
+import { CutSign, offerReturn } from './ui/away.ts';
 import { Dialog } from './ui/dialog.ts';
 import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
@@ -31,6 +33,9 @@ const NOTICE_SOUNDS: Partial<Record<NoticeCode, UiSound>> = { friend_in: 'take',
 /** What the picture has to itself after being deleted, so that one sees what happened before reading it. */
 const LAST_LOOK_MS = 700;
 
+/** How often the menu looks again for the bit that was left on the island while there is no connection, and how long it gives the server to notice that nobody is with it, a couple of times. */
+const LOOK_AGAIN_MS = 4000, NOTICED_MS = 1500, TIMES = 2;
+
 /** The 3D picture is most of the page. It comes on its own so that the menu does not wait for it. */
 const world = import('./render/view.ts');
 const failed = (e: unknown) => { console.error(e); stage.append(h('div', { class: 'plate dialog' }, h('div', { class: 'face' }, h('h2', null, t().noGraphics), h('p', null, t().noGraphicsText)))); };
@@ -44,19 +49,19 @@ function start() {
   /** An empty island, until the bots of the menu can come out. */
   let nobody: Match | null = null;
   let door: Door | null = null;
-  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000, /** Whether this life came in with something from the inventory. */ wore = false;
+  let attract: Attract | null = null, match: Match | null = null, connection: Connection | null = null, room: string | null = null, isPrivate = false, tokens: number | null = null, /** It has not been told yet who it plays with. */ greeting = false, debt = 0, last = performance.now() / 1000, /** Whether this life came in with something from the inventory. */ wore = false, /** What comes next should be the same life as before: this connection has already been in, or it goes back to what another page left halfway. */ returning = false, search: ReturnType<typeof setTimeout> | undefined;
 
   const hailed = () => { if (!settings.hailed) { settings.hailed = true; saveSettings(settings); } };
   const act = (a: Action): boolean => {
     if (!match || !connection || ((dialog.open || connection.over) && a.k !== 'menu')) return false;
-    if (a.k === 'use') { if (!hud.toggleShop(match)) connection.send({ t: 'use' }); }
+    if (a.k === 'use') { if (!hud.toggleShop(match)) { connection.send({ t: 'use' }); hud.tried(match); } }
     if (a.k === 'upload') connection.send({ t: 'upload' });
     if (a.k === 'peace' && match.me) { connection.send({ t: 'peace' }); hailed(); }
     if (a.k === 'slot') { if (hud.shop === null) usePatch(a.i); else if (hud.stock[a.i]) buy(hud.stock[a.i]!); }
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
-    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); thumbs.release(); dialog.leave(/* In a private match all of it is a copy. */ isPrivate ? [] : menu.carried(match.me), () => toMenu(), menu.session.friends); } }
+    if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over || connection.cut) toMenu(); else if (dialog.open) dialog.close(); else { input.release(); thumbs.release(); dialog.leave(/* In a private match all of it is a copy. */ isPrivate ? [] : menu.carried(match.me), () => toMenu(), menu.session.friends); } }
     return true;
   };
   /** An order leaves the hands free: the list closes and the match goes on. */
@@ -68,7 +73,12 @@ function start() {
   const hands = watchHands(() => { stage.classList.toggle('fingers', hands.fingers); hud.throwing = null; input.release(); thumbs.release(); }); stage.classList.toggle('fingers', hands.fingers); input.fingers = () => hands.fingers;
   // With the mouse, throwing takes two steps: the button and then the place.
   input.onPoint = () => { if (hud.throwing === null) return false; usePatch(hud.throwing); return true; };
-  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
+  /** What gives way to another weapon: whichever of the two is not the basic one. A protected one never leaves the inventory. */
+  const outgoing = ({ weapon, skin, back }: Self) => {
+    const { basic, stored } = menu, held = [{ weapon, skin }, ...(back ? [back] : [])].filter((g) => isWorth({ id: g.weapon, skin: g.skin }) && !(g.weapon === basic.weapon && g.skin === basic.skin)), g = held.find((o) => !isBase(o.weapon)) ?? held[0];
+    return g ? { weapon: g.weapon, skin: g.skin, kept: stored?.weapon === g.weapon && stored.skin === g.skin } : null;
+  };
+  const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), outgoing, untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
   /** Says that a button can also be aimed, once. */
   let told = false;
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
@@ -88,7 +98,8 @@ function start() {
   /** The house behind the menu is a way in too. */
   const homely = (e: MouseEvent) => !match && !menu.busy && !menu.root.hidden && !menu.sheet && !dialog.open && [stage, picture, labels].includes(e.target as HTMLElement) && !!door?.hit(e.clientX - stage.getBoundingClientRect().left, e.clientY - stage.getBoundingClientRect().top);
   stage.addEventListener('click', (e) => { if (homely(e)) void home(); }); stage.addEventListener('mousemove', (e) => { const over = homely(e); if (stage.classList.contains('knock') !== over) stage.classList.toggle('knock', over); });
-  stage.append(thumbs.root, hud.root, menu.root, dialog.root);
+  const cut = new CutSign({ retry: () => connection?.hurry(), menu: () => toMenu() }); addEventListener('online', () => { if (connection) connection.hurry(); else void seek(); });
+  stage.append(thumbs.root, hud.root, cut.root, menu.root, dialog.root);
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   menu.session.friends = /^\/f\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
@@ -116,11 +127,27 @@ function start() {
       // What is known here may be from before the last match. It is better to stop than to start with another weapon without a word.
       const problem = me.ok && me.value ? menu.refresh(me.value) : null; if (problem) { if (match) toMenu(); menu.working(false); menu.say(problem); return; }
     }
-    const friends = code ? null : menu.session.friends; greeting = !!friends; connection = new Connection(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies, ...(friends ? { friends } : {}) }, {
+    const friends = code ? null : menu.session.friends; greeting = !!friends; connect(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.entry, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies, ...(friends ? { friends } : {}) });
+  }
+  function connect(code: string | null, options: JoinOptions, resume?: string) {
+    clearTimeout(search); returning = resume !== undefined; connection = new Connection(code, options, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
-      status: (s, error) => { if (s === 'reconnecting') hud.say(t().reconnecting, RESUME_SECONDS); if (s === 'playing' && match) hud.say('', 0); if (error === 'no_team' || error === 'team_full') befriend(null); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
-    });
+      status: (s, error) => { if (s === 'reconnecting' && !match) { toMenu(t().error.offline); return; } if (error === 'no_team' || error === 'team_full') befriend(null); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
+    }, resume);
+  }
+  /** Back to the bit that is still on the island. It goes in with nothing else: all that it has is there. */
+  function goBack(code: string | null) {
+    dialog.close(); menu.working(true); if (!view) { waiting = () => goBack(code); if (lost) location.reload(); return; }
+    room = code; wore = false; connect(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: 0 }, keptToken() ?? '');
+  }
+  /** From the menu: whether a bit of theirs was left on the island, by a cut or by closing the page, or how it ended without them. */
+  async function seek(opened = false, times = TIMES): Promise<void> {
+    clearTimeout(search); const later = (ms: number) => { search = setTimeout(() => void seek(false, times), ms); }; if (match || connection) return; if (dialog.open) { later(LOOK_AGAIN_MS); return; }
+    const token = keptToken(), r = await api.away(token); if (match || connection) return; if (!r.ok) { if (r.error === 'offline' && (token || !opened)) later(LOOK_AGAIN_MS); return; }
+    const { bit, end } = r.value; if (!bit && !end) { if (times-- > 0) later(NOTICED_MS); else keepToken(null); return; }
+    await menu.load(); if (match || connection || dialog.open) { later(LOOK_AGAIN_MS); return; }
+    if (bit) offerReturn(dialog, bit.seconds, () => goBack(r.value.room), () => void seek()); else { room = r.value.room; isPrivate = room !== null; ended(end!); }
   }
   function heard(e: Parameters<Match['onFx']>[0]) {
     const me = match?.scene.bits.find((b) => b.me); if (me) audio.play(e, Math.hypot(e.x - me.x, e.y - me.y), clamp((e.x - me.x) / 700, -1, 1));
@@ -128,12 +155,13 @@ function start() {
   function receive(m: ServerMessage) {
     // Only the server knows what a new life has taken: this page may be going back to one that had already started.
     if ((m.t === 'welcome' || m.t === 'resume') && m.took) menu.spent(m.took);
+    if ((m.t === 'welcome' && m.guest) || (m.t === 'resume' && !menu.session.profile)) keepToken(m.resume);
     if (m.t === 'resume') wore = menu.taken(isPrivate, m.wears ?? null);
     if (m.t === 'welcome') {
       // The session may have ended in another tab: the server knows better.
       if (m.guest) menu.signedOut();
-      const back = !!match, together = !!match?.friends.length; isPrivate = m.private; const risky = menu.taken(isPrivate, m.wears ?? null); if (!back || risky) wore = risky;
-      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say('', 0); return; } menu.hide(); door?.close(); if (!settings.played) { settings.played = true; saveSettings(settings); } hud.start(); hud.say(greeting && !m.friends ? t().otherMatch : t().notice.welcome, 5); if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
+      const resumed = (): [string, number] => (!returning ? ['', 0] : m.back ? [t().cut.back, 2] : [t().cut.another, 6]), back = !!match, together = !!match?.friends.length; isPrivate = m.private; const risky = menu.taken(isPrivate, m.wears ?? null); if (!back || risky) wore = risky;
+      match = new Match(m.id, true); attract = null; tokens = null; match.onFx = heard; debt = 0; audio.music('match'); if (back) { if (together && !m.friends) { befriend(null); hud.say(t().error.team_full, 5); } else hud.say(...resumed()); returning = true; return; } menu.hide(); door?.close(); if (!settings.played) { settings.played = true; saveSettings(settings); } hud.start(); if (returning) hud.say(...resumed()); else hud.say(greeting && !m.friends ? t().otherMatch : m.back ? t().cut.back : t().notice.welcome, 5); returning = true; if (m.friends) befriend(m.friends); else greeting = false; input.enabled = true; input.release(); thumbs.release();
     }
     if (m.t === 's') {
       match?.receive(m, performance.now() / 1000);
@@ -144,8 +172,9 @@ function start() {
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
     audio.ui(m.how === 'uploaded' ? 'upload' : 'deleted'); tokens = null;
+    if (m.away) void api.awaySeen(keptToken()); keepToken(null);
     hud.over(); if (m.how === 'uploaded' && !m.cut && !settings.home) { settings.home = true; saveSettings(settings); }
-    hud.close(); input.release(); thumbs.release(); const earlier = menu.waiting(), { profile } = menu.session; menu.received(m);
+    hud.close(); input.release(); thumbs.release(); const earlier = menu.waiting(), { profile } = menu.session; /* What was read after opening the page already counts. */ if (match || !profile) menu.received(m);
     // What was brought in went with it. Bringing as much again is for them to say, not for the button to do.
     if (m.how === 'deleted' && settings.entry) menu.setEntry(0); const fresh = profile ? api.me().then((r) => { if (r.ok && r.value && menu.session.profile) menu.refresh(r.value); }) : null;
     const show = () => dialog.ended(m, {
@@ -153,12 +182,12 @@ function start() {
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
       isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
-    if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
+    if (m.how === 'uploaded' || !match) show(); else dialog.later(LAST_LOOK_MS, show);
   }
   function toMenu(error = '') {
-    connection?.leave(); connection = null; match = null; input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
+    const left = !!connection?.cut && !connection.over; if (!left) keepToken(null); connection?.leave(); connection = null; match = null; cut.update(null); input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
     if (error && menu.session.room) { menu.session.room = null; history.replaceState(null, '', '/'); }
-    menu.show(error);
+    menu.show(error); void seek(false, left ? TIMES : 0);
   }
   async function createRoom() {
     dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots); menu.working(false);
@@ -192,10 +221,11 @@ function start() {
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
+    cut.update(match && connection?.cut && !connection.over ? connection.waits : null);
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
   }
-  void document.fonts.load('20px "Titan One"'); menu.show();
+  void document.fonts.load('20px "Titan One"'); menu.show(); void seek(true);
   world.then(({ GameView }) => requestAnimationFrame(() => {
     // Loading it, starting it and the first frame go apart, so that the page can answer in between.
     try { view = new GameView(picture, 2720, 5000); } catch (e) { console.error(e); blind = true; void play(null); return; }

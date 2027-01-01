@@ -16,6 +16,7 @@ export class Fleeting<K, T> {
   get(key: K): T | undefined { const e = this.entries.get(key); return e && e.until > this.now() ? e.value : undefined; }
   /** Its time starts again, and it goes to the end of the queue. */
   set(key: K, value: T) { this.entries.delete(key); this.entries.set(key, { value, until: this.now() + this.ms }); this.wait(this.ms); }
+  keys() { return [...this.entries.keys()]; }
   delete(key: K) { this.entries.delete(key); }
   some(test: (value: T) => boolean) { const now = this.now(); for (const e of this.entries.values()) if (e.until > now && test(e.value)) return true; return false; }
 

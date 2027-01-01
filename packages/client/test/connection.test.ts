@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PRESS, TICK_RATE, type ServerMessage } from '@bitlets/shared';
+import { PRESS, RESUME_SECONDS, TICK_RATE, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../../server/src/config.ts';
 import { startServer, type RunningServer } from '../../server/src/server.ts';
 import type { Player } from '../../server/src/match/room.ts';
@@ -73,6 +73,15 @@ describe('a connection that goes silent without closing', { concurrency: true },
     p.connection.send({ t: 'again', entry: 0 }); await p.until(() => p.page.match!.me, 'started again'); assert.equal(p.player.bit.gone, false); assert.ok(!p.said.some((s) => s.startsWith('closed')));
   });
 
+  test('a cut that lasts longer than the bit waits ends by telling what happened, and not in another life', async (t) => {
+    const p = await play(t); await sleep(200); p.net.cut(); p.player.ws!.terminate(); await p.until(() => p.player.awaySince, 'noticed'); await p.until(() => p.connection.cut, 'noticed here'); assert.ok(p.connection.waits > RESUME_SECONDS - 5 && p.connection.waits <= RESUME_SECONDS);
+    p.player.awaySince! -= RESUME_SECONDS * 1000; await p.until(() => !p.room.players.has(p.player), 'went'); assert.equal(p.connection.alive, true, 'it keeps trying'); p.net.heal(); p.net.reset();
+    await p.until(() => p.log.some((m) => m.t === 'end'), 'heard the end'); const end = p.log.find((m) => m.t === 'end')!; assert.deepEqual([end.t === 'end' && end.away, p.log.filter((m) => m.t === 'welcome').length, p.room.players.size], [1, 1, 0]);
+  });
+  test('leaving during a cut does not delete the bit later', async (t) => {
+    const p = await play(t); await sleep(200); p.net.cut(); await p.until(() => p.connection.cut, 'noticed'); p.connection.leave(); p.net.heal(); await p.until(() => p.player.awaySince, 'closed'); await sleep(200); assert.deepEqual([p.bit.gone, p.room.players.has(p.player)], [false, true]);
+  });
+
   test('two cuts in a row, with the answer lost in the second one', async (t) => {
     const p = await play(t); await sleep(200); p.net.cut(); await sleep(3500);
     // The server lets it in, but the answer stays on the way, and so does everything until the browser drops that connection too.
@@ -94,4 +103,14 @@ test('a hidden tab, which looks at the clock once a second, does not take that f
   now += 60_000; t.mock.timers.tick(250); wait(2000); assert.deepEqual(said, ['connecting', 'playing']); assert.equal(Fake.all.length, 1);
   c.send({ t: 'use' }); assert.equal(Fake.all[0]!.sent.length, 1);
   wait(4000, true); assert.equal(said.at(-1), 'reconnecting', 'a real one is still noticed'); c.send({ t: 'use' }); assert.equal(Fake.all[0]!.sent.length, 1, 'and nothing else is sent'); c.leave();
+});
+
+test('without a network it counts down, tries less often once the bit has gone, and gives up in the end', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] }); let now = 0, up = true; t.mock.method(performance, 'now', () => now);
+  class Fake { static OPEN = 1; static CONNECTING = 0; static all: Fake[] = []; readyState = 1; sent: string[] = []; onopen = () => {}; onmessage = (_: { data: string }) => {}; onclose = () => {}; constructor() { Fake.all.push(this); if (!up) setTimeout(() => this.onclose(), 10); } send(m: string) { this.sent.push(m); } close() { this.readyState = 3; } }
+  const real = globalThis.WebSocket; globalThis.WebSocket = Fake as never; t.after(() => { globalThis.WebSocket = real; }); const said: string[] = [], c = place.run('http://localhost/', () => new Connection(null, {} as never, { message: () => {}, status: (s) => { said.push(s); } }));
+  const wait = (seconds: number) => place.run('http://localhost/', () => { for (let i = 0; i < seconds * 20; i++) { now += 50; t.mock.timers.tick(50); } });
+  Fake.all[0]!.onmessage({ data: JSON.stringify({ t: 'welcome', resume: 'x', room: 'r' }) }); assert.equal(c.waits, RESUME_SECONDS); up = false; Fake.all[0]!.onclose(); wait(25); assert.ok(c.cut); assert.ok(Math.abs(c.waits - (RESUME_SECONDS - 25)) <= 1, `${c.waits}`);
+  const before = Fake.all.length; assert.ok(before > 20); wait(40); assert.equal(c.waits, 0); const then = Fake.all.length; wait(30); assert.ok(Fake.all.length - then < 10, `${Fake.all.length - then} tries`); assert.ok(c.alive);
+  place.run('http://localhost/', () => c.hurry()); assert.equal(Fake.all.at(-1)!.readyState, 1); wait(300); assert.equal(said.at(-1), 'closed'); assert.ok(!c.alive);
 });

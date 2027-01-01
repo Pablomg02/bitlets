@@ -119,6 +119,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (!looked.ok(address)) return refused(res, 'slow_down');
         const team = rooms.friends.find(body.code); return team ? json(res, 200, { names: rooms.friends.members(team).map((p) => p.bit.name) }) : json(res, 404, { error: 'not_found' });
       }
+      // A page that has just been opened asks for the bit it left behind. `seen` is for when they have read how it ended.
+      case 'POST /api/away': {
+        if (!looked.ok(address)) return refused(res, 'slow_down'); const who = session?.account ?? null;
+        if (body.seen === true) { rooms.told(who, body.token); return json(res, 200, {}); } return json(res, 200, rooms.away(who, body.token));
+      }
       case 'POST /api/suggestions': {
         if (!config.suggestions) return json(res, 403, { error: 'suggestions_closed' });
         // `as` is the name that the form showed. It goes with that account or it does not go: they may have signed out, or changed accounts in another tab, and they count on being thanked.
