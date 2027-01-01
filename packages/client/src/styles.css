@@ -177,7 +177,7 @@ canvas.gun { display: block; width: 100%; height: 88px; }
 /* What you carry: icons, cards and rarities */
 .icon { display: block; width: 32px; height: 32px; overflow: visible; }
 .gears { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .gear { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 68px; padding: 7px 4px 5px; font-size: 14px; line-height: 1.15; } .gear .icon { height: 30px; width: 100%; max-width: 52px; }
-.rarity { display: inline-block; padding: 2px 8px 3px; border-radius: 6px; background: #ded8ee; color: var(--ink); font: 700 12.5px/1.25 var(--text); white-space: nowrap; }
+.rarity { display: inline-block; padding: 2px 8px 3px; border-radius: 6px; background: #ded8ee; color: var(--ink); font: 700 12.5px/1.25 var(--text); white-space: nowrap; flex: none; }
 .rarity.common { background: #bfe6c4; } .rarity.rare { background: #a9d3ff; } .rarity.ultra { background: #d3b5ff; } .rarity.legendary { background: var(--gold); }
 .card { position: absolute; z-index: 5; width: 316px; pointer-events: none !important; } .card .face { padding: 12px 12px 16px; } .demo { display: block; width: 100%; aspect-ratio: 1.75; background: #a0d6b0; clip-path: polygon(1% 1.5%, 99% 0, 100% 98%, 0 100%); }
 .about { display: grid; gap: 8px; padding: 11px 5px 0; font-size: 15px; line-height: 1.35; } .about .title { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .about .facts { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px 10px; } .about .facts dt { font-size: 12.5px; } .about .facts dd { font-size: 17px; }
