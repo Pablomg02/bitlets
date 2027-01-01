@@ -22,7 +22,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .fingers .score { left: var(--l); top: var(--t); font-size: 36px; } .fingers .score .coin { width: 38px; height: 38px; }
 .fingers .side { right: var(--r); top: var(--t); width: 116px; }
 .fingers .bar { display: contents; } .fingers .hud .slot b { display: none; } .fingers .slot .what { margin-top: 0; }
-.fingers .hud .bar > * { position: absolute; }
+.fingers .hud .bar > * { position: absolute; margin-left: 0; }
 .fingers .vitals { left: var(--v); bottom: var(--b); width: 128px; min-width: 0; } .fingers .slot.rounds { left: calc(var(--v) + 135px); bottom: var(--b); width: 94px; height: 52px; }
 .fingers .exits { left: var(--l); right: auto; top: calc(var(--t) + 46px); bottom: auto; grid-template-columns: repeat(4, 50px); } .fingers .exit { width: 50px; height: 50px; } .fingers .slot.exit .icon { margin-top: 1px; }
 .fingers .goal { left: calc(var(--l) + 2px); top: calc(var(--t) + 106px); max-width: calc(100% - 28px); font-size: 15px; }
