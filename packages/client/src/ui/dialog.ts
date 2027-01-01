@@ -140,16 +140,17 @@ export class Dialog {
   private same(o: EndingActions, wrong: string, pressed: (wrong: string) => void): HTMLElement[] {
     const x = t(), last = o.outfit(); if (!last) return []; const said = [...new Set([wrong, last.never, last.on ? '' : last.why])].filter(Boolean).join(' ');
     // Without a way of pressing it, it is not a button: it is what they wore and why not.
-    if (last.why && !last.on) return [kit(last.outfit), h('p', { class: 'note', role: 'status' }, said)];
-    return [h('button', { type: 'button', class: 'thing', 'aria-pressed': last.on, onclick: (e) => { (e.currentTarget as HTMLButtonElement).disabled = true; void last.press().then(pressed); } }, kit(last.outfit), h('b', null, last.on ? x.goesAgain : last.cost ? fill(x.armory.againFor, { n: number(last.cost) }) : x.armory.again)), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])];
+    const { weapon, armor } = last.outfit, title = h('h3', null, x.sameTitle), worn = [kit(last.outfit), weapon || armor ? h('span', { 'aria-hidden': 'true' }, [weapon && x.weapon[weapon], armor && itemName(armor)].filter(Boolean).join(', ')) : null];
+    if (last.why && !last.on) return [title, ...worn.filter((e) => e !== null), h('p', { class: 'note', role: 'status' }, said)];
+    return [title, h('button', { type: 'button', class: 'thing', 'aria-pressed': last.on, onclick: (e) => { (e.currentTarget as HTMLButtonElement).disabled = true; void last.press().then(pressed); } }, ...worn, h('b', { class: 'goes-on' }, last.on ? x.sameGoes : last.cost ? fill(x.sameFor, { n: number(last.cost) }) : x.sameTake), last.on ? h('small', null, x.sameLeave) : null), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])];
   }
   /** What is in the inventory, or waits for one. What can go to the next life is chosen right here. */
   private things(m: Ending, o: EndingActions, picked: (note: string) => void): Node[] {
     const x = t(), { weapon: w, ability: a, armor, supplies } = m, rest = supplies ?? noSupplies(), offers = m.cut ? [] : o.offers();
     const gun = (id: WeaponId, skin: WeaponSkin) => [picture('gun', (c) => o.studio.gun(c, id, skin, true)), h('span', null, weaponName(id, skin))], power = (id: AbilityId) => [abilityIcon(id), h('span', null, x.ability[id])], piece = (p: Worn) => [armorIcon(p.id), h('span', null, itemName(p.id)), h('small', null, fill(x.inventory.points, { n: p.points, total: ARMOR[p.id].points }))];
-    const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin) : 'ability' in f ? power(f.ability) : piece(f.armor), h('small', null, f.on ? x.goesAgain : x.takeAgain)))
+    const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin) : 'ability' in f ? power(f.ability) : piece(f.armor), h('b', { class: 'goes-on' }, f.on ? x.goesAgain : x.takeAgain)))
       : [w && !w.sold ? gun(w.id, w.skin) : null, a && !a.sold ? power(a.id) : null, armor && !armor.sold ? piece(armor) : null].filter((f) => f !== null).map((f) => h('figure', null, f));
-    return shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [];
+    return shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), offers.length ? h('p', null, x.takeWhich) : null, shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [];
   }
 
   /** They have gone up to another league. Nothing comes with it: only what they have done, with room. */
