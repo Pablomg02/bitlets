@@ -15,7 +15,7 @@ import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './arm
 import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts';
 import { rests, updateBug } from './bugs.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
-import { blow, cry, isLast, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
+import { blow, cry, isLast, noteHelp, oddsFor, split, thank, tokensOf, wornBy } from './kinds.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
 import { landing, placeBugs } from './places.ts';
 import { chill } from './special.ts';
@@ -192,7 +192,7 @@ export class Sim {
     if (target.gone) return false;
     const from = by.kind === 'bit' ? by : null;
     if (target.kind === 'bug') {
-      const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); target.hp -= through;
+      const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); else if (from) noteHelp(target, from, through); target.hp -= through;
       if (from) { from.quarrel = { with: target, at: this.time }; if (target.owner) target.owner.quarrel = { with: from, at: this.time }; else { target.target = from; target.chase = Math.max(target.chase, 3); cry(this, target, from); } this.events.hit(from, weapon!, dealt); }
       this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(dealt), o: from?.id ?? -1, v: target.id, ...(through > 0 ? {} : { armor: 1 as const }) });
       if (target.hp <= 0) this.deleteBug(target, from);
@@ -255,7 +255,7 @@ export class Sim {
     if (isUnique(bug.type)) this.drop(bug.x - 30, bug.y + 10, { kind: 'weapon', weapon: { id: 'raygun', skin: bug.type } });
     if (gun) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { ...gun.weapon } });
     const piece = wornBy(bug) ?? armorFrom(this.rng, bug.type); if (piece) this.leave(bug.x + 30, bug.y - 12, piece);
-    if (by && last) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
+    thank(bug); if (by && last) { by.life.bugs[bug.type] = (by.life.bugs[bug.type] ?? 0) + 1; if (big) this.events.notice(by, 'big_bug', { bug: bug.type }); }
     const id = by && last && !big && !gun ? lent(this.rng, by) : null, kind = id && ammoOf(id);
     if (id) this.drop(bug.x - 4, bug.y + 22, { kind: 'weapon', weapon: { id, skin: 'stock', given: true } });
     if (kind) { const value = AMMO[kind].pack; this.drop(bug.x + 12, bug.y + 26, { kind: 'ammo', ammo: kind, value, given: value }); }

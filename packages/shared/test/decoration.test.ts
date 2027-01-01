@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHOICE, ERRANDS, ERRAND_IDS, LATE, LEAST_HAUL, NO_ERRANDS, PLOT, Sim, THINGS, THING_IDS, TICK_RATE, WEEKLY, act, backAt, balanceOf, earning, errandDone, heed, isFresh, isWeekly, known, moveOn, newPlot, offered, onSale, putAway, seen, shelfAt, thingOf, uncollected, type ErrandId, type Errands, type Life, type Plot, type PlotAction, type ThingId } from '../src/index.ts';
+import { CHOICE, ERRANDS, ERRAND_IDS, LATE, LEAST_HAUL, NO_ERRANDS, PLOT, Sim, THINGS, THING_IDS, TICK_RATE, WEEKLY, act, backAt, balanceOf, BUGS, HELP, earning, errandDone, goesAt, heed, isFresh, isWeekly, known, moveOn, newPlot, offered, onSale, putAway, seen, shelfAt, thingOf, uncollected, type ErrandId, type Errands, type Life, type Plot, type PlotAction, type ThingId } from '../src/index.ts';
 
 const DAY = 86_400_000, WEEK = 7 * DAY, /** A Monday at midnight UTC. */ MONDAY = Date.UTC(2027, 0, 4), ALL = WEEKLY.flat();
 const put = (kind: ThingId, x: number, y: number): PlotAction => ({ a: 'put', kind, floor: null, x, y, turn: 0 }), bare = (gifts?: ThingId[]): Plot => ({ ...newPlot(), things: [], next: 1, ...(gifts ? { gifts } : {}) });
@@ -22,6 +22,9 @@ test('only what is on the shelf is sold, by the clock that one is given', () => 
 });
 test('whoever presses as the week turns gets it, and for no longer than that', () => {
   const gone = shelfAt(MONDAY - 1).things[0]!, { things } = shelfAt(MONDAY); assert.ok(!things.includes(gone), 'it is not in sight any more'); for (const s of [0, LATE - 1]) assert.equal(go(bare(), put(gone, 0, 6), MONDAY + s * 1000).cost, THINGS[gone].price); assert.equal(act(bare(), put(gone, 0, 6), MONDAY + LATE * 1000), 'not_now'); assert.equal(act(bare(), put(things[0]!, 0, 6), MONDAY - 1), 'not_now', 'nobody gets the next ones before');
+});
+test('it says when it goes, also in the seconds after the week', () => {
+  const k = shelfAt(MONDAY - 1).things[0]!, next = shelfAt(MONDAY).things[0]!; assert.equal(goesAt(k, MONDAY - 1), MONDAY); assert.equal(goesAt(next, MONDAY), MONDAY + WEEK); for (const now of [MONDAY, MONDAY + 20_000]) { const end = goesAt(k, now); assert.equal(end, MONDAY + LATE * 1000); assert.ok(onSale(k, end - 1)); assert.ok(!onSale(k, end)); }
 });
 test('what was bought stays: it moves, and sells as anything else, whatever week it is', () => {
   const k = shelfAt(MONDAY).things[1]!, { plot } = go(bare(), put(k, 0, 6)), { id } = plot.things[0]!, later = MONDAY + 2 * WEEK; assert.equal(go(plot, { a: 'move', id, floor: null, x: 1, y: 8, turn: 1 }, later).cost, 0); assert.equal(go(plot, { a: 'sell', id }, MONDAY + 1).cost, -THINGS[k].price); assert.equal(go(plot, { a: 'sell', id }, later).cost, -Math.floor(THINGS[k].price * PLOT.sale));
@@ -62,3 +65,13 @@ test('a life counts the boxes that it opens and where it uploads from', () => {
   const box = sim.boxes.find((o) => o.ring === 'middle')!; Object.assign(b, { x: box.x + 10, y: box.y + 10, shield: 99 }); assert.equal(b.life.boxes, undefined); sim.use(b); run(3); assert.equal(b.life.boxes, 1); assert.equal(b.life.cloud, undefined, 'it has not uploaded yet');
   b.tokens = LEAST_HAUL; sim.toggleUpload(b); run(60); assert.ok(b.gone); assert.deepEqual([life!.cloud, life!.boxes], ['middle', 1]);
 });
+
+test('helping is enough for the two big bugs, in the life in which one has done it', () => {
+  for (const type of HELP.bugs) {
+    const sim = new Sim({ seed: 7 }), bug = sim.bugs.find((m) => m.type === type)!, put = (name: string, dx: number) => Object.assign(sim.spawn({ name }), { x: bug.x + dx, y: bug.y, shield: 99 }), { hp } = BUGS[type], part = HELP.least * hp, [enough, little, last, again] = [put('a', 200), put('b', 220), put('c', 240), put('d', 260)] as const;
+    sim.hurt(bug, part, enough); sim.hurt(bug, part - 1, little); sim.hurt(bug, part, again); const before = again.life; again.shield = 0; sim.hurt(again, 9999, bug); assert.ok(again.gone); sim.place(again, 0); assert.notEqual(again.life, before); sim.hurt(bug, 9999, last); assert.ok(bug.gone);
+    assert.equal(enough.life.helped?.[type], 1); assert.equal(little.life.helped, undefined, 'not with less'); assert.equal(again.life.helped, undefined, 'nor with what was done in another life'); assert.deepEqual([last.life.helped?.[type], last.life.bugs[type]], [1, 1], 'what is counted is what it had left'); assert.equal(enough.life.bugs[type], undefined, 'for challenges only the last hit counts'); assert.equal(bug.help, null);
+  }
+  const sim = new Sim({ seed: 7 }), leak = sim.bugs.find((m) => m.type === 'leak')!, b = Object.assign(sim.spawn({ name: 'x' }), { x: leak.x + 50, y: leak.y }); sim.hurt(leak, 1, b); assert.equal(leak.help, null, 'nothing is written down for the rest');
+});
+test('an errand of a big bug moves with helping and not with the last hit', () => { for (const id of HELP.bugs) { assert.deepEqual(moveOn(doing(id), { [`help_${id}`]: 1 }), { id, value: 1 }); assert.equal(moveOn(doing(id), { [`bug_${id}`]: 1 }), null); } });

@@ -6,8 +6,12 @@ import { LEAST_HAUL, advance, type TimedStat } from './challenges.ts';
 import type { Stats } from './unlocks.ts';
 import type { Plot, PlotRefusal, THINGS, ThingId } from './plot.ts';
 
-/** What lives count only for errands: boxes opened, and uploads from the middle of the island with at least LEAST_HAUL won. */
-export type ErrandStat = TimedStat | 'boxes' | 'deep';
+/** The big bugs for which helping is enough, and the part of their health that somebody has to take in one life. Challenges only count the last hit. */
+export const HELP = { least: 0.1, bugs: ['overflow', 'ransomware'] } as const;
+export type HelpedBug = (typeof HELP.bugs)[number];
+export const isHelped = (bug: string): bug is HelpedBug => (HELP.bugs as readonly string[]).includes(bug);
+/** What lives count only for errands: boxes opened, uploads from the middle of the island with at least LEAST_HAUL won, and big bugs that fell with their help. */
+export type ErrandStat = TimedStat | 'boxes' | 'deep' | `help_${HelpedBug}`;
 /** What is only given. */
 export type GivenId = { [K in ThingId]: (typeof THINGS)[K] extends { given: true } ? K : never }[ThingId];
 export interface Errand { stat: ErrandStat; goal: number; gives: GivenId }
@@ -20,8 +24,8 @@ export const ERRANDS = {
   pact: { stat: 'pacts', goal: 1, gives: 'flag' },
   monolith: { stat: 'bug_monolith', goal: 1, gives: 'shard' },
   centre: { stat: 'deep', goal: 1, gives: 'cloud' },
-  overflow: { stat: 'bug_overflow', goal: 1, gives: 'goo' },
-  ransomware: { stat: 'bug_ransomware', goal: 1, gives: 'padlock' },
+  overflow: { stat: 'help_overflow', goal: 1, gives: 'goo' },
+  ransomware: { stat: 'help_ransomware', goal: 1, gives: 'padlock' },
 } as const satisfies Record<string, Errand>;
 export type ErrandId = keyof typeof ERRANDS;
 export const ERRAND_IDS = Object.keys(ERRANDS) as ErrandId[];
@@ -39,9 +43,10 @@ export const errandDone = ({ values }: Errands, id: ErrandId) => (values[id] ?? 
 /** The first one that has its thing waiting at the house. */
 export const uncollected = (e: Errands): ErrandId | null => ERRAND_IDS.find((id) => errandDone(e, id)) ?? null;
 
+const isOwn = (stat: ErrandStat): stat is Exclude<ErrandStat, TimedStat> => stat === 'boxes' || stat === 'deep' || stat.startsWith('help_');
 /** What a life adds to the one that they are on, or null if it does not move. */
 export function moveOn(e: Errands, life: Stats): { id: ErrandId; value: number } | null {
-  const id = e.now; if (!id) return null; const { stat, goal } = ERRANDS[id], before = e.values[id] ?? 0, value = Math.min(goal, stat === 'boxes' || stat === 'deep' ? before + Math.max(0, Math.floor(life[stat] ?? 0)) : advance(stat, before, life));
+  const id = e.now; if (!id) return null; const { stat, goal } = ERRANDS[id], before = e.values[id] ?? 0, value = Math.min(goal, isOwn(stat) ? before + Math.max(0, Math.floor(life[stat] ?? 0)) : advance(stat, before, life));
   return value > before ? { id, value } : null;
 }
 

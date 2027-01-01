@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { ERRANDS, ERRAND_IDS, NO_ERRANDS, THINGS, THING_IDS, WEEKLY, act, backAt, heed, isWeekly, newPlot, shelfAt, thingOf, type ErrandAsk, type Errands, type Plot, type PlotState, type ThingId } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
@@ -43,3 +44,6 @@ test('when another tab has taken it, this one shows what is true', async () => {
   f.refuse.push('offline'); s.errand({ e: 'choose', id: 'worms' }); assert.equal(s.errands!.now, 'worms'); await done(s); assert.equal(s.errands!.now, null, 'what was not done is not shown');
 });
 test('whoever is only trying has the shelf but no errands', async () => { const { keeper, purse } = trial(), s = new PlotStore(keeper, purse); await s.load(); assert.equal(s.errands, null); assert.ok(!s.errand({ e: 'choose', id: 'worms' })); const k = shelfAt(s.time).things[0]!, spot = propose(s.plot!, k)!; assert.ok(s.build([{ a: 'put', kind: k, ...spot }], THINGS[k].price)); });
+test('lying down, a tray is never taller than the screen', async () => {
+  const css = await readFile(new URL('../src/plot/plot.css', import.meta.url), 'utf8'), at = css.indexOf('/* Lying down'), block = css.slice(at, css.indexOf('\n}', at)); assert.match(block, /\.foot:has\(\.plate\) \{[^}]*grid-template-rows: minmax\(0, 1fr\)/); assert.match(block, /\.face \{[^}]*grid-auto-rows: max-content[^}]*overflow-y: auto/);
+});

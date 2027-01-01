@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, type ErrandId } from '@bitlets/shared';
+import { act, HELP, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, type ErrandId } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Cities } from './cities.ts';
 import { Claims } from './claims.ts';
@@ -84,7 +84,7 @@ const gainedIn = (life: Life, tokens: number) => Math.max(0, tokens - life.broug
 /** What it adds to the challenges with a deadline. */
 const wonIn = (life: Life, ending: Ending, tokens: number): Stats => {
   const gained = gainedIn(life, tokens);
-  return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, boxes: life.boxes ?? 0, deep: ending === 'uploaded' && life.cloud === 'middle' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
+  return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, boxes: life.boxes ?? 0, ...Object.fromEntries(HELP.bugs.map((b) => [`help_${b}`, life.helped?.[b] ?? 0])), deep: ending === 'uploaded' && life.cloud === 'middle' && gained >= LEAST_HAUL ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
 };
 
 /** `owned` is what the account has unlocked and bought: whatever else it asks for comes off. */

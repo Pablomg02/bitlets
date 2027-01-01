@@ -1,5 +1,6 @@
 /** What makes some bugs different: the armour of the shell, the worm that splits in two, the miner that digs and calls for help and The Overflow that grows. The rest is in bugs.ts. */
 import { ARMOR, BUGS, type BugId, type BugSpec } from '../content.ts';
+import { HELP, isHelped } from '../errands.ts';
 import { angleTo, clamp, lerp } from '../math.ts';
 import { absorb, fullArmor, isBetter, remains, type Worn } from './armor.ts';
 import { newBug } from './bugs.ts';
@@ -18,6 +19,12 @@ export const oddsFor = (m: Bug, chance: number) => chance * share(m);
 
 /** How wide it is with so much of its health, from 0 to 1. Everybody can work it out, so it is never sent. */
 export const girthOf = (type: BugId, hp: number) => { const { radius, grows }: BugSpec = BUGS[type]; return grows ? lerp(grows.radius, radius, clamp(hp, 0, 1)) : radius; };
+
+/* ---------- The Ransomware and The Overflow ---------- */
+/** What somebody has taken from one of the big ones. It is kept for each life, so nobody brings it into the next one. */
+export function noteHelp(m: Bug, by: Bit, damage: number) { if (isHelped(m.type)) { m.help ??= new Map(); m.help.set(by.life, (m.help.get(by.life) ?? 0) + Math.min(m.hp, damage)); } }
+/** It has fallen: it counts for everybody who has done their part. */
+export function thank(m: Bug) { if (m.help && isHelped(m.type)) for (const [life, damage] of m.help) if (damage >= HELP.least * fullHp(m)) { life.helped ??= {}; life.helped[m.type] = (life.helped[m.type] ?? 0) + 1; } m.help = null; }
 
 /* ---------- The shell ---------- */
 export const wearFor = (sim: Sim, spec: BugSpec): Worn | null => (spec.wears ? fullArmor(sim.rng.pick(spec.wears)) : null);

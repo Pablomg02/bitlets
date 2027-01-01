@@ -25,5 +25,7 @@ const inWeek = (week: number): WeeklyId[] => WEEKLY.map((ids, place) => ids[deal
 export const shelfAt = (now: number): { things: WeeklyId[]; ends: number } => { const week = weekOf(now); return { things: inWeek(week), ends: weekEnds(week) }; };
 /** Whether something is on sale. What does not take turns always is. */
 export const onSale = (id: string, now: number) => !isWeekly(id) || inWeek(weekOf(now)).includes(id) || inWeek(weekOf(now - LATE * 1000)).includes(id);
+/** When something that is on sale stops being it: at the end of the week, or of the seconds after the one it was in. */
+export const goesAt = (id: string, now: number) => { const week = weekOf(now); return isWeekly(id) && !inWeek(week).includes(id) ? weekEnds(week - 1) + LATE * 1000 : weekEnds(week); };
 /** The start of the next week in which something is on the shelf, without this one. */
 export function backAt(id: WeeklyId, now: number): number { let week = weekOf(now); while (!inWeek(++week).includes(id)); return weekEnds(week - 1); }

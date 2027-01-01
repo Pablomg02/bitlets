@@ -1,4 +1,5 @@
 import type { AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { HelpedBug } from '../errands.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Worn } from './armor.ts';
 import type { Given } from './given.ts';
@@ -23,6 +24,8 @@ export interface Life {
   held: Set<string>;
   /** Boxes it has opened, if any, and where it uploaded, if it did. */
   boxes?: number; cloud?: RingId;
+  /** Big bugs that fell with its help: see HELP. */
+  helped?: Partial<Record<HelpedBug, number>>;
 }
 
 /** A bot's plans. */
@@ -142,6 +145,8 @@ export interface Bug {
   echo: number;
   /** For half a worm, the whole one; and for the whole one, its halves once it has split. */
   whole: Bug | null; halves: Bug[] | null;
+  /** For those of HELP that somebody has hurt: what each life has taken from it. */
+  help: Map<Life, number> | null;
 }
 
 export interface Vehicle {
