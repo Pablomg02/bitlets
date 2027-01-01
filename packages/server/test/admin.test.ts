@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { PROTOCOL, SnapshotReader } from '@bitlets/shared';
+import { PLOT, PROTOCOL, SnapshotReader } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { openDatabase } from '../src/storage/database.ts';
@@ -128,4 +128,15 @@ test('with the server stopped it works too, and the log hears of it when it star
 test('it neither makes a database nor changes one from another version', async (t) => {
   const empty = mkdtempSync(join(tmpdir(), 'bitlets-admin-')); t.after(() => rmSync(empty, { recursive: true })); const r = await tool('find', ['x'], { DATA_DIR: empty }); assert.equal(r.code, 1); assert.match(r.says, /There are no accounts in/); assert.deepEqual(readdirSync(empty), []);
   const db = openDatabase(empty); db.exec('PRAGMA user_version = 3'); db.close(); const old = await tool('find', ['x'], { DATA_DIR: empty }); assert.equal(old.code, 1); assert.match(old.says, /different versions/); const again = new DatabaseSync(join(empty, 'bitlets.sqlite')); assert.equal(again.prepare('PRAGMA user_version').get()!.user_version, 3); again.close(); assert.ok(existsSync(empty));
+});
+
+test('the host reads what was reported, looks at the plot, and takes it out of sight or not', async () => {
+  const a = await signUp(), b = await signUp(), into = async (who: typeof a) => (await call('POST', '/api/me/city/enter', { as: who.name }, who.cookie)).body, sees = async () => ((await call('GET', '/api/me/city', undefined, a.cookie)).body.people as { name: string }[]).map((p) => p.name);
+  await into(a); const { seat } = await into(b), report = () => call('POST', '/api/me/city/report', { seat, name: b.name, as: a.name }, a.cookie); assert.ok((await sees()).includes(b.name)); assert.match((await works('reports')).says, /Nobody/);
+  assert.equal((await report()).status, 200); const list = await works('reports'); assert.match(list.says, new RegExp(`${b.name}: reported by 1 person`)); assert.ok(!list.says.includes(a.name), 'nor who did it');
+  // From above, with the house and the street.
+  const { says } = await works('look', [b.name]), rows = says.split('\n').filter((l) => /^(Name of the account: )?\S{36}$/.test(l)); assert.equal(rows.length, PLOT.cells); assert.match(says, /##/); assert.match(says, /T tree/);
+  await works('bar', [b.name]); assert.ok(!(await sees()).includes(b.name)); assert.match((await works('reports')).says, /Nobody/); assert.deepEqual((await call('POST', '/api/me/city', { shown: true, as: b.name }, b.cookie)).body, { shown: false }); assert.ok(!(await sees()).includes(b.name)); assert.equal((await report()).status, 404);
+  await works('clear', [b.name]); assert.ok((await sees()).includes(b.name)); assert.equal((await report()).status, 200); assert.match((await works('reports')).says, /Nobody/, 'the same person does not bring back what has been looked at');
+  assert.ok(logged.some((l) => /took a plot out of sight/.test(l))); assert.ok(!logged.some((l) => l.includes(b.name)));
 });

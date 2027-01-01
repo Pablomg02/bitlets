@@ -61,6 +61,8 @@ export const cityIcon = () => draw('32 32', 'M2 29V20l3-3V9l4-3 5 3v5h4V6l5-4 6 
 export const eyeIcon = (open: boolean) => draw('32 32', 'M1 16 8 8l8-3 8 3 7 8-7 8-8 3-8-3Z', [['#ffffff', 'M3 16 9 10l7-3v18l-7-3Z'], ['#eadff5', 'M29 16l-6-6-7-3v18l7-3Z'], ['#7a6aa8', 'M16 10l5 3v6l-5 3-5-3v-6Z'], [INK, 'M16 13l2.500 1.500v3L16 19l-2.500-1.500v-3Z'], ...(open ? [] : [[INK, 'M4 25 25 3l4 4L8 29Z'], ['#ff6a5a', 'M6 25 25 5l2 2L8 27Z']] as const)]);
 /** The key of a house. */
 export const keyIcon = () => draw('32 32', 'M10 3h7l5 5v7l-2 2 9 9v3h-7v-3h-3v-3h-3l-2-3-3 1H8l-5-5V8Z', [['#ffe48a', 'M10 4h6l5 5-5 5-11-4Z'], ['#ffcf4a', 'M5 10l11 4 5-5v6l-5 5H9l-5-5Z'], ['#e9a52c', 'M16 16l3-1 9 11v2h-5v-3h-3v-3h-3Z'], [INK, 'M10 8h4v4h-4Z']]);
+/** To say that something should not be there. */
+export const flagIcon = () => draw('32 32', 'M6 3h5v2h9l8 2-4 6 4 6-8 1h-9v10H6Z', [['#7a6aa8', 'M7 4h3v25H7Z'], ['#ff6a5a', 'M11 6h8l7 2-4 5-11-1Z'], ['#d9443a', 'M11 12l11 1 4 5-7 1h-8Z']]);
 /** A brush with paint. */
 export const paintIcon = () => draw('32 32', 'M24 2l6 6-12 14-2 1c1 5-4 8-13 7 3-2 2-4 3-7 1-4 4-6 7-5l1-3Z', [['#f7c07c', 'M24 4l4 4-11 12-4-4Z'], ['#e6b283', 'M26 6l2 2-11 12-2-2Z'], ['#8f86c4', 'M13 16l4 4-2 2-4-4Z'], ['#ff8f7a', 'M7 24c1-4 4-5 6-4l2 2c1 4-3 6-10 6 2-1 2-2 2-4Z']]);
 export const undoIcon = () => draw('32 32', 'M14 3v6c9 0 15 5 15 12 0 5-3 8-7 9l-2-5c3-1 4-2 4-4 0-3-4-6-10-6v7L2 12Z', [['#7df3ff', 'M13 6v5c9 0 14 4 14 10 0 4-2 6-4 7l-1-2c2-1 4-3 4-5 0-5-5-8-13-8v5L5 12Z']]);

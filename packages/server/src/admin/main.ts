@@ -18,13 +18,18 @@ import { VERSION, openDatabase, transaction } from '../storage/database.ts';
 import { emptyWal } from '../storage/file.ts';
 import { isSame } from '../storage/passwords.ts';
 import { isPending, leave, type Action } from './actions.ts';
+import { drawn } from './drawn.ts';
 
 const HELP = `Looks after the accounts of the server in DATA_DIR (./data by default), one at a time. It works while people play.
 
   find       Says whether there is an account, since when, and when it was last used
   export     Writes all the data of an account, except what protects it
   rename     Gives an account another name, and leaves a note for its owner
-  hide       Takes an account out of the ranking, and its plot out of sight
+  hide       Takes an account out of the ranking, and its plot out of sight. Its owner can go back to both
+  reports    Lists the plots that people have reported. It asks for no name
+  look       Draws the plot of an account
+  bar        Takes a plot out of sight, and its owner cannot undo it
+  clear      Lets a plot be seen again, or says that what was reported is fine
   sign-out   Closes all the sessions of an account
   delete     Deletes an account for good
 
@@ -39,7 +44,7 @@ const day = (at: number) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'long'
 
 function command() { try { const { values, positionals } = parseArgs({ allowPositionals: true, options: { help: { type: 'boolean' } } }); return values.help || !positionals.length ? 'help' : positionals; } catch (e) { return stop(`${(e as Error).message}\n\n${HELP}`); } }
 const typed = command(); if (typed === 'help') { console.log(HELP); process.exit(0); }
-const [what = '', extra] = typed, COMMANDS = ['find', 'export', 'rename', 'hide', 'sign-out', 'delete'];
+const [what = '', extra] = typed, COMMANDS = ['find', 'export', 'rename', 'hide', 'reports', 'look', 'bar', 'clear', 'sign-out', 'delete'];
 if (!COMMANDS.includes(what)) stop(`There is no "${what}"\n\n${HELP}`);
 if (extra) stop('Do not write the name in the command: it would stay in the history of your terminal. Run it without the name and it will ask');
 if (what === 'export' && process.stdout.isTTY) stop('This would fill the screen with the data of somebody. Send it to a file: add "> data.json" to the command, and with podman use "exec -i" instead of "exec -it"');
@@ -55,6 +60,11 @@ async function ask(question: string): Promise<string> { process.stderr.write(que
 const act = <T>(action: Action, work: () => T): T => transaction(db, () => { const r = work(); leave(db, action, Date.now()); return r; });
 /** Whether the server has noticed. If not, it is stopped. */
 async function noticed() { for (const end = Date.now() + NOTICE_MS; Date.now() < end; await pause(100)) if (!isPending(db)) return true; return !isPending(db); }
+
+if (what === 'reports') {
+  const all = accounts.reported(); for (const r of all) say(`${r.name}: reported by ${r.people} ${r.people === 1 ? 'person' : 'people'}, ${r.people === 1 ? `on ${day(r.first)}` : `from ${day(r.first)} to ${day(r.last)}`}`);
+  say(all.length ? '\nUse "look" to see one, and then "bar" or "clear"' : 'Nobody has reported a plot'); db.close(); process.exit(0);
+}
 
 const wanted = await ask('Name of the account: '), found = accounts.find(wanted) ?? stop('No account has that name'), { id, name } = found;
 if (!isSame(name, wanted)) say(`It has another name now: ${name}`);
@@ -74,6 +84,11 @@ if (what === 'rename') {
 }
 
 if (what === 'hide') { act('hidden', () => { accounts.setInRanking(id, false); accounts.setInCity(id, false); }); say(`${name} is not in the ranking any more, and nobody else sees its plot. The owner can go back to both`); }
+if (what === 'look') {
+  const plot = accounts.plotToSee(id); if (!plot) stop(`${name} has no plot yet`); say(`\n${drawn(plot!)}\n`); act('looked at', () => {});
+}
+if (what === 'bar') { act('barred', () => accounts.bar(id, true)); say(`Nobody else sees the plot of ${name} any more. The owner reads it in the city, and only "clear" undoes it`); }
+if (what === 'clear') { act('cleared', () => accounts.bar(id, false)); say(`What was reported of the plot of ${name} is settled, and the others can see it if its owner wants to`); }
 if (what === 'sign-out') { act('signed out', () => accounts.closeSessions(id)); say(`${name} had ${sessions}, and now there are none. If they were playing, the match has ended for them, and they lose what they carried`); }
 
 if (what === 'delete') {
