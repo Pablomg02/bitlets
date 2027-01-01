@@ -11,6 +11,7 @@ import { api } from './net/api.ts';
 import { keepToken, keptToken } from './net/away.ts';
 import { Connection, type JoinOptions } from './net/connection.ts';
 import { LEAD, Match } from './net/match.ts';
+import { Renewal } from './net/renewal.ts';
 import { Door } from './plot/door.ts';
 import { Studio } from './render/studio.ts';
 import type { Focus, GameView } from './render/view.ts';
@@ -23,6 +24,7 @@ import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
 import { Overlay } from './ui/overlay.ts';
+import { UpdateSign } from './ui/updating.ts';
 
 const settings = loadSettings(); setLanguage(settings.language);
 const picture = h('canvas', null), labels = h('canvas', { class: 'labels' }), stage = h('main', { class: 'stage' }, picture, labels); document.body.append(stage);
@@ -35,6 +37,8 @@ const LAST_LOOK_MS = 700;
 
 /** How often the menu looks again for the bit that was left on the island while there is no connection, and how long it gives the server to notice that nobody is with it, a couple of times. */
 const LOOK_AGAIN_MS = 4000, NOTICED_MS = 1500, TIMES = 2;
+/** How often it looks whether there is another version and the page can load again. */
+const RENEW_MS = 1000;
 
 /** The 3D picture is most of the page. It comes on its own so that the menu does not wait for it. */
 const world = import('./render/view.ts');
@@ -94,12 +98,24 @@ function start() {
     // Somebody who has already said that they are going to the island, or to another place, is not to be in two.
     if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } dialog.close(); menu.working(true); if (!view) { waiting = () => void away(go); if (lost) location.reload(); return; }
     const error = await go(); menu.working(false); if (error) menu.say(t().error[error]); else if (door!.inside) menu.hide();
+    // What was missing may be a piece of this page that the server no longer has.
+    if (error === 'offline') void renewal.look();
   }
   /** The house behind the menu is a way in too. */
   const homely = (e: MouseEvent) => !match && !menu.busy && !menu.root.hidden && !menu.sheet && !dialog.open && [stage, picture, labels].includes(e.target as HTMLElement) && !!door?.hit(e.clientX - stage.getBoundingClientRect().left, e.clientY - stage.getBoundingClientRect().top);
   stage.addEventListener('click', (e) => { if (homely(e)) void home(); }); stage.addEventListener('mousemove', (e) => { const over = homely(e); if (stage.classList.contains('knock') !== over) stage.classList.toggle('knock', over); });
   const cut = new CutSign({ retry: () => connection?.hurry(), menu: () => toMenu() }); addEventListener('online', () => { if (connection) connection.hurry(); else void seek(); });
-  stage.append(thumbs.root, hud.root, cut.root, menu.root, dialog.root);
+  const sign = new UpdateSign();
+  stage.append(thumbs.root, hud.root, sign.root, cut.root, menu.root, dialog.root);
+  /** Somebody is writing, or has written a password. What a field of the settings says is already kept. */
+  const writing = () => !!document.activeElement?.matches('input, textarea, select') || [...menu.root.querySelectorAll<HTMLInputElement>('input[type=password]')].some((i) => i.value);
+  const renewal = new Renewal({
+    ask: async () => { const r = await api.info(); if (r.ok) menu.session.info = r.value; return r.ok ? r.value.version : undefined; },
+    // What a guest has uploaded and waits for an account is only known here.
+    free: () => !match && !connection && !dialog.open && !menu.busy && !menu.sheet && !menu.root.hidden && !door!.inside && !menu.waiting() && !writing(), reload: () => location.reload(),
+  });
+  // The menu asks for it each time that it opens, and a page may be left open for days.
+  setInterval(() => { renewal.heard(menu.session.info?.version); renewal.tick(!!match && !connection?.over); }, RENEW_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden && !match) void renewal.look(); });
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   menu.session.friends = /^\/f\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
@@ -170,6 +186,7 @@ function start() {
       if (greeting && match?.friends.length) { greeting = false; hud.say(fill(t().together, { names: list(match.friends.map((f) => f[1])) }), 6); }
     }
     if (m.t === 'notice') { const first = match?.top[0]; if (m.code === 'you_deleted' && first && first[2] >= LEAD && first[1] === m.p?.name && first[0] !== match!.id) { toppled = first[1]; hud.say(fill(t().toppled, { name: toppled }), 5); } else hud.notice(m); const s = NOTICE_SOUNDS[m.code]; if (s) audio.ui(s); }
+    if (m.t === 'updating') renewal.announce(m.seconds);
     if (m.t === 'end') ended(m);
   }
   function ended(m: Extract<ServerMessage, { t: 'end' }>) {
@@ -184,7 +201,7 @@ function start() {
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
-      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
+      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, updating: renewal.coming, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
     if (m.how === 'uploaded' || !match) show(); else dialog.later(LAST_LOOK_MS, show);
   }
@@ -225,6 +242,7 @@ function start() {
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
+    sign.update(match && !connection?.cut && !connection?.over && !dialog.open ? renewal.left : null, isPrivate);
     cut.update(match && connection?.cut && !connection.over && !dialog.open ? connection.waits : null);
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });

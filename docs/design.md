@@ -1158,6 +1158,15 @@ The bit stays where it was for 60 s, still and defenceless, and the page goes ba
 - **It is no way out of a fight.** Left alone among 40 bots, 83% of 135 bits were still standing after 20 s, 78% after 60 and 74% after 120. More than half of those who fall do it in the first ten seconds, whatever the limit is.
 - It was 20 s, and a tunnel cost everything. Most tunnels and lifts take less than a minute. With more, those who never come back would take up the places of a match.
 
+### When a new version comes in
+
+Whoever is playing hears it a minute before (`UPDATE_SECONDS`, in `protocol.ts`), with a countdown that stays in sight.
+
+- **Nobody loses what they carry.** When the time is up everything goes home, as if they had uploaded it, and the sign says so from the start: otherwise everybody would run to upload.
+- **Nobody starts another life** meanwhile, and whoever loses the connection can go back to their bit. If nobody is left alive, it does not wait.
+- **The page loads again by itself** once the new version is there, in the menu and only with nothing to lose: never on top of a final screen, while somebody writes, or while a guest has something waiting for an account.
+- It is only for updates. When the computer restarts or something fails, everything goes home at once and the final screen says so.
+
 ## Bots
 
 They follow the same rules as people and know nothing that a person could not see: a cloaked bit is lost to them too. All of them think

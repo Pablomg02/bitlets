@@ -2,7 +2,7 @@ import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
 import { THING_IDS, type Away, type AbilityId, type ArmorId, type BotChoice, type Good, type Stock, type Reward, type Span, type TimedId, type TimedStat, type Look, type WeaponId, type WeaponSkin, type PlotAction, type PlotRefusal, type PlotState, type ErrandAsk, type Outfit, type LeagueResult, type LeagueState } from '@bitlets/shared';
 
-export interface ServerInfo { name: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number; /** What whoever runs it wants to say in the menu, in each language. */ notice?: { en: string; es: string }; /** Whether the menu has everything from the start: the demo. */ everything?: boolean }
+export interface ServerInfo { name: string; /** Which version of the game it is. Servers from before do not say it. */ version?: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number; /** What whoever runs it wants to say in the menu, in each language. */ notice?: { en: string; es: string }; /** Whether the menu has everything from the start: the demo. */ everything?: boolean }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 /** The guide of the game in a language. The website has English at its root and the others in folders. */
@@ -47,7 +47,7 @@ export interface Profile {
 }
 export interface OpenSession { id: string; created: number; seen: number; device: { browser: string; system: string } | null; /** Whether it stays open after closing the browser. */ kept: boolean; current: boolean }
 export type ApiError =
-  | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'full' | 'playing' | 'signed_out' | 'offline'
+  | 'bad_name' | 'bad_password' | 'name_taken' | 'wrong' | 'slow_down' | 'signup_closed' | 'rooms_closed' | 'rooms_full' | 'updating' | 'full' | 'playing' | 'signed_out' | 'offline'
   | 'need_code' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_code' | 'common_password' | 'too_soon' | 'ticket_expired' | 'not_found' | 'name_removed'
   | 'too_short' | 'too_long' | 'nonsense' | 'sent_many' | 'suggestions_full' | 'suggestions_closed' | 'other_account'
   | 'bad_request' | 'no_space' | 'armory_full' | PlotRefusal;

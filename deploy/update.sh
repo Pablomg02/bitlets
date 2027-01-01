@@ -4,8 +4,8 @@
 #   deploy/update.sh            the last one
 #   deploy/update.sh 0.3.1      that one
 #
-# It builds the version, stops the game, copies the accounts and starts it. If it does not answer, it puts the one from before back. Before
-# the first start there is nothing to copy or to start, so it only builds. docs/self-hosting.md explains it.
+# It builds the version, tells whoever is playing and gives them a minute, stops the game, copies the accounts and starts it. If it does not answer,
+# it puts the one from before back. Before the first start there is nothing to copy or to start, so it only builds. docs/self-hosting.md explains it.
 #
 # It never touches bitlets.env or the key. With --without-copy it goes on when the server keeps no copies of the accounts.
 set -Eeuo pipefail
@@ -43,6 +43,21 @@ answers() {
 		sleep 1
 	done
 	return 1
+}
+# Tells whoever is playing, and waits until the matches have ended: as long as the game says, and nothing if nobody is there. A version that does not
+# know how says nothing of it, and could take the signal as an order to end at once.
+warn() {
+	local i said
+	said=$(health) || return 0
+	[[ $said == *'"updatesIn":'* ]] || return 0
+	podman kill --signal USR2 bitlets >/dev/null 2>&1 || return 0
+	say "Telling whoever is playing. The matches end in a minute at most..."
+	# Longer than it ever takes, in case something goes wrong.
+	for ((i = 0; i < 90; i++)); do
+		sleep 1
+		said=$(health) || return 0
+		[[ $said != *'"updatesIn":0'* ]] || return 0
+	done
 }
 # What builds have in the disk while they work.
 unfinished() { podman ps --all --external --format '{{.ID}} {{.Status}}' | sed -n 's/ Storage$//p'; }
@@ -258,8 +273,10 @@ main() {
 	good=$(id_of "$image:latest")
 	[[ -n $good ]] || stop "Podman could not find the image that there is now, so nothing has changed"
 
-	say "Changing the version. Whoever is playing is out for a few seconds..."
+	# From here on, whatever ends this halfway starts the game again.
 	stage=starting
+	warn
+	say "Changing the version. The game is out for a few seconds..."
 	# When it stops, everybody keeps what they carried. So nothing is lost between this copy and the start.
 	systemctl --user stop bitlets
 	if [[ -n $accounts ]]; then copy_accounts; fi

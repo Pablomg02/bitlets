@@ -49,6 +49,16 @@ browser ──HTTP──> /            static client
 - A page whose token is from another life has been left behind, in another device for example. It is refused with `elsewhere` while somebody is with the bit.
 - The token of a guest is in the session storage of that tab (`net/away.ts`).
 
+### Another version
+
+- `SIGUSR2` tells the server that another version is about to come in (`warn` in `match/rooms.ts`). Everybody who is playing gets `updating` with the seconds left, and so does whoever comes back meanwhile. Another life, another match or a new private room is refused with that same word.
+- When the time is up, or nobody is alive, the matches end as when the server shuts down. The process goes on, because whoever sent the signal still has to stop it. `updatesIn` in `/healthz` says how long is left: `null` if nothing is coming and `0` once they have ended. If nobody
+  stops it in another minute, people can play again.
+- `deploy/update.sh` sends it and waits for that `0`. It looks at `updatesIn` first, because a version that does not know the signal could end at once and lose what people carry.
+- `SIGTERM` waits for nothing, also in the middle of that minute.
+- `/api/config` says the `version` of the server. When it stops being the one of the page, the page loads again (`net/renewal.ts`) as soon as it is free, whether or not they understand each other: the pieces that it has not loaded yet are no longer in the server. After an `updating` it asks
+  every 4 seconds, and otherwise when the menu opens, when the tab comes back to sight and when a piece is missing. A page that was already another version when it opened never does, or it could go on for ever.
+
 ## Bots
 
 `packages/shared/src/sim/bots.ts` decides and acts, `peace.ts` answers the sign of peace, and `tactics.ts` does the sums: who would win, from how far to fight, where to run. A level is a
@@ -509,7 +519,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 
 - **Below 1.0.0, and in `dev`, the game is an alpha** (`isAlpha`). The menu, the form to create an account, the terms and the landing page say so because they ask there, so at 1.0.0 all of it goes with nothing else to change but the date of the legal pages.
 - **The menu shows the version of the page,** not the one of the server, and leads to the releases of the repository in `SOURCE_URL` or, if it is not on GitHub, to the code. A page that is older than the server is told to load again by `PROTOCOL`, which
-  only changes when they would not understand each other.
+  only changes when they would not understand each other. Most pages have loaded again [before that](#another-version).
 
 ## Settings
 
@@ -542,4 +552,4 @@ the options. It only accepts servers on the same computer unless you say the ser
 
 From `INACTIVE_ACCOUNT_DAYS` to `MINIMUM_AGE` they are also what the pages at `/legal` say, and so is `SUGGESTIONS`. [Privacy](privacy.md) explains each one.
 
-`GET /healthz` answers `200` with the version and the number of rooms and players. The process saves and exits on `SIGTERM`.
+`GET /healthz` answers `200` with the version, the number of rooms and players, and the seconds until an [update](#another-version), if there is one. The process saves and exits on `SIGTERM`, and on `SIGUSR2` it ends the matches in a minute.

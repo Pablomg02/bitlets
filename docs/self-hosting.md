@@ -202,14 +202,15 @@ program or an AI reads them for you, make sure that it does not obey them either
 ~/bitlets/deploy/update.sh
 ```
 
-It moves the game to the last of its [versions](https://github.com/Pablomg02/bitlets/releases), which say what has changed. People go on playing while it builds, though the game may stutter, and then
-they are out for a few seconds. In order, it:
+It moves the game to the last of its [versions](https://github.com/Pablomg02/bitlets/releases), which say what has changed. People go on playing while it builds, though the game may stutter. Then
+they are told that the match ends in a minute, and the game is out for a few seconds. In order, it:
 
 1. Copies the accounts, and stops if it cannot.
 2. Builds the new version. If that fails, nothing has changed.
-3. Stops the game, which gives players back what they carry, and copies the accounts again. That is the copy to go back to, because nobody plays after it.
-4. Brings the files that describe the service up to date. It leaves alone `bitlets.env`, the key and whatever you changed yourself, and tells you which ones those are.
-5. Starts the new version and waits until it answers. If it does not, it puts back the one from before. If it does, the one from before stays as `previous`.
+3. Tells whoever is playing, with a countdown of one minute in which nobody starts another life. If nobody is playing it does not wait. The first update to a version that can do this still goes without it, because the one that is running cannot.
+4. Stops the game, which gives players back what they carry, and copies the accounts again. That is the copy to go back to, because nobody plays after it.
+5. Brings the files that describe the service up to date. It leaves alone `bitlets.env`, the key and whatever you changed yourself, and tells you which ones those are.
+6. Starts the new version and waits until it answers. If it does not, it puts back the one from before. If it does, the one from before stays as `previous`.
 
 | To | Do |
 |---|---|
@@ -218,8 +219,10 @@ they are out for a few seconds. In order, it:
 | Update the website too | [Build it again](site.md#next-to-the-game), if it is on this server |
 | Free the space of old versions | `podman image prune`. It also deletes the ones of other programs of this user that have no name |
 
-Do it often, also when the game has nothing new for you: updates bring the security fixes of Node.js and of the proxy. Each player whose page is older than the
-server is told to load it again when the two no longer understand each other.
+Do it often, also when the game has nothing new for you: updates bring the security fixes of Node.js and of the proxy. Pages that were open
+load again by themselves, in the menu.
+
+To stop or restart the game yourself with the same warning, run `podman kill --signal USR2 bitlets`, wait until `/healthz` says `"updatesIn":0` and do it within a minute. Afterwards people can play again.
 
 **If your server is from before the versions,** run `cd ~/bitlets && git checkout main && git pull` once, and then the command. If it is from before the daily copy, `update.sh` has nothing to copy
 with and stops. Then, this once, run `podman exec bitlets node backup.ts > ~/before-update.sqlite`, build with `podman build -t localhost/bitlets .`, write in `bitlets.env` how many
