@@ -80,7 +80,7 @@ export function sessions(a: AccountForms): HTMLElement[] {
 
 export function progress(a: AccountForms): HTMLElement[] {
   const x = t().account;
-  return form(a, { title: x.progressTitle, text: x.progressText, fields: proof(a), button: x.startOver, submit: () => void a.run(() => api.startOver(a.typed.password, codeOf(a)), () => a.to('home', x.progressDone)), links: back(a) });
+  return form(a, { title: x.progressTitle, text: x.progressText, fields: proof(a), button: x.startOver, submit: () => void a.run(() => api.startOver(a.typed.password, codeOf(a)), () => { a.settings.outfit = null; a.to('home', x.progressDone); }), links: back(a) });
 }
 
 export function remove(a: AccountForms): HTMLElement[] {

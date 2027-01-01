@@ -1,7 +1,7 @@
 import { ARMOR, BOT_CHOICES, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
 import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
-import { kit, type Again } from './armory.ts';
+import { kit, type Again, type Entry } from './armory.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, houseIcon } from './icons.ts';
 import type { Ahead } from '../plot/door.ts';
@@ -10,8 +10,6 @@ import { packed, picture, prize, reward } from './reward.ts';
 import { bar } from './wardrobe.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
-/** The tokens for the next life. */
-interface Entry { value: number; options: { value: number; label: string; disabled: boolean }[]; pick(n: number): void }
 export interface EndingActions {
   studio: Studio; look: Look; isPrivate: boolean; guest: boolean;
   entry: (() => Entry) | null; /** What they have saved, or null without an account. */ saved(): number | null; /** Done when the account has been read again: what it brought into this life has left it. */ fresh: Promise<unknown> | null;
@@ -46,10 +44,10 @@ export class Dialog {
   hurry() { const { coming } = this; this.forget(); coming?.(); return !!coming; }
   show(...children: (Node | null)[]) { this.forget(); faceOf(this.root).replaceChildren(...children.filter((c) => c !== null)); this.root.hidden = false; this.root.querySelector<HTMLElement>('input, button.main')?.focus({ preventScroll: true }); }
 
-  /** `friends` is the invitation of its team, if it has one. */
-  leave(carried: number, go: () => void, friends: string | null) {
+  /** `carried` is what would be lost, in words. `friends` is the invitation of its team, if it has one. */
+  leave(carried: string[], go: () => void, friends: string | null) {
     const x = t();
-    this.show(h('h2', null, x.leaveTitle), h('p', null, fill(x.leaveText, { n: number(carried) })), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo), friends ? this.copier(linkOf(friends), x.friendsLink) : null);
+    this.show(h('h2', null, x.leaveTitle), h('p', null, carried.length ? fill(x.leaveText, { what: list(carried) }) : x.leaveNothing), h('button', { class: 'main', type: 'button', onclick: () => this.close() }, x.stay), h('button', { type: 'button', onclick: go }, x.leaveDo), friends ? this.copier(linkOf(friends), x.friendsLink) : null);
   }
 
   ended(m: Ending, o: EndingActions) {
@@ -112,8 +110,10 @@ export class Dialog {
   }
   /** Everything of the last time at once, with what it costs on the button. Nothing is bought nor taken until they press it. */
   private same(o: EndingActions, wrong: string, pressed: (wrong: string) => void): HTMLElement[] {
-    const x = t(), last = o.outfit(); if (!last) return []; const said = [wrong, last.never, last.on ? '' : last.why].filter(Boolean).join(' ');
-    return [h('button', { type: 'button', class: 'thing', 'aria-pressed': last.on, disabled: !!last.why && !last.on, onclick: (e) => { (e.currentTarget as HTMLButtonElement).disabled = true; void last.press().then(pressed); } }, kit(last.outfit), h('b', null, last.on ? x.goesAgain : last.cost ? fill(x.armory.againFor, { n: number(last.cost) }) : x.armory.again)), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])];
+    const x = t(), last = o.outfit(); if (!last) return []; const said = [...new Set([wrong, last.never, last.on ? '' : last.why])].filter(Boolean).join(' ');
+    // Without a way of pressing it, it is not a button: it is what they wore and why not.
+    if (last.why && !last.on) return [kit(last.outfit), h('p', { class: 'note', role: 'status' }, said)];
+    return [h('button', { type: 'button', class: 'thing', 'aria-pressed': last.on, onclick: (e) => { (e.currentTarget as HTMLButtonElement).disabled = true; void last.press().then(pressed); } }, kit(last.outfit), h('b', null, last.on ? x.goesAgain : last.cost ? fill(x.armory.againFor, { n: number(last.cost) }) : x.armory.again)), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])];
   }
   /** What is in the inventory, or waits for one. What can go to the next life is chosen right here. */
   private things(m: Ending, o: EndingActions, picked: (note: string) => void): Node[] {
