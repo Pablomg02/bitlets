@@ -58,13 +58,13 @@ let n = 0; const signUp = async (extra: object = {}) => { const name = `user_${+
 test('accounts: sign up, sign in, recover and delete', async () => {
   const a = await signUp();
   assert.equal(a.status, 200); assert.equal(a.body.profile.tokens, 0); assert.deepEqual(a.body.profile.collection.sort(), ['knife:stock', 'pistol:stock']);
-  assert.match(a.raw, /HttpOnly; SameSite=Lax/); assert.match(a.body.recovery, /^(\w{5}-){3}\w{5}$/);
+  assert.match(a.raw, /HttpOnly; SameSite=Lax/); const { recovery } = (await api('POST', '/api/me/recovery', { password: 'correct horse' }, a.cookie)).body; assert.match(recovery, /^(\w{5}-){3}\w{5}$/);
   assert.equal((await api('GET', '/api/me', undefined, a.cookie)).body.name, a.name);
   assert.equal((await api('GET', '/api/me')).body, null);
   assert.equal((await api('POST', '/api/signup', { name: a.name.toUpperCase(), password: 'another one' })).body.error, 'name_taken');
   assert.equal((await api('POST', '/api/login', { name: a.name, password: 'nope nope' })).status, 401);
   assert.equal((await api('POST', '/api/login', { name: 'nobody_here', password: 'nope nope' })).status, 401);
-  const r = await api('POST', '/api/recover', { name: a.name, code: a.body.recovery.toLowerCase(), password: 'brand new one' });
+  const r = await api('POST', '/api/recover', { name: a.name, code: recovery.toLowerCase(), password: 'brand new one' });
   assert.equal(r.status, 200);
   assert.equal((await api('GET', '/api/me', undefined, a.cookie)).body, null, 'old sessions are closed');
   assert.equal((await api('DELETE', '/api/me', { password: 'correct horse' }, r.cookie)).status, 401);

@@ -7,13 +7,13 @@ import type { Session } from '../menu.ts';
 import { lost, recover, secondStep, signIn, signUp, waiting } from './enter.ts';
 import { idOf, rowOf, type Key } from './form.ts';
 import { keep, type Kept } from './keep.ts';
-import { home, password, progress, recovery, remove, rename, sessions } from './manage.ts';
+import { created, home, password, progress, recovery, remove, rename, sessions } from './manage.ts';
 import { renewOffer } from './notice.ts';
-import { newBackup, offer, twoScan, twoStart, twoStep, twoStop, type Pending } from './two-step.ts';
+import { newBackup, twoScan, twoStart, twoStep, twoStop, type Pending } from './two-step.ts';
 
 /** Screens for someone who has not signed in. */
 const OUTSIDE = { signIn, secondStep, signUp, recover, lost, waiting };
-const INSIDE = { home, rename, password, recovery, sessions, progress, remove, twoStep, twoStart, twoScan, twoStop, newBackup, offer, renewOffer };
+const INSIDE = { home, rename, password, recovery, sessions, progress, remove, twoStep, twoStart, twoScan, twoStop, newBackup, created, renewOffer };
 export type View = keyof typeof OUTSIDE | keyof typeof INSIDE;
 
 /** The account sheet: getting in, and everything about your account once inside. One screen at a time. */
@@ -34,6 +34,10 @@ export class AccountForms {
   kept: Kept | null = null;
   /** Recovering an account that turned out to have two-step verification. */
   needsCode = false;
+  /** They have read what there is to know about their new account, so they can go back to what they were at. */
+  finished = false;
+  /** Their account was created while this was closed, and they have not seen what there is to know about it. */
+  private unread = false;
   ticket = ''; pending: Pending | null = null; open: OpenSession[] = [];
   /** For whoever has just asked for two-step verification to end. */
   wait: Wait | null = null;
@@ -46,12 +50,14 @@ export class AccountForms {
   constructor(session: Session, settings: Settings, refresh: () => void) { this.session = session; this.settings = settings; this.refresh = refresh; }
 
   /** Called when the sheet opens or closes. */
-  reset() { this.stay = false; if (this.kept) this.aim = 'first'; else this.to(this.session.profile ? 'home' : this.session.claims.length ? 'signUp' : 'signIn'); }
+  reset() { this.stay = false; if (this.kept || this.unread) this.aim = 'first'; else this.to(this.session.profile ? 'home' : this.session.claims.length ? 'signUp' : 'signIn'); }
   go(v: View, said = '') { if (this.busy) return; this.to(v, said); this.refresh(); }
+
+  finish() { this.finished = true; this.refresh(); }
 
   /** Moves to another screen without drawing it yet. */
   to(v: View, said = '') {
-    this.visit++; this.from = this.view; this.view = v; this.said = said; this.error = this.blamed = null; this.own = ''; this.aim = 'first'; this.kept = null; this.needsCode = false; this.backup = false; this.forget();
+    this.visit++; this.from = this.view; this.view = v; this.said = said; this.error = this.blamed = null; this.own = ''; this.aim = 'first'; this.kept = null; this.needsCode = false; this.backup = false; this.finished = this.unread = false; this.forget();
     if (v === 'home') this.typed.name = ''; if (v in OUTSIDE) this.typed.name ||= this.settings.name;
     if (v !== 'secondStep') this.ticket = ''; if (v !== 'twoScan') this.pending = null;
   }
@@ -71,11 +77,11 @@ export class AccountForms {
     this.refresh();
   }
 
-  entered({ profile, recovery: code }: Entered, next: View, said = '', note = '') {
+  entered({ profile, recovery: code }: Entered, next: View, said = '') {
     // What the menu has introduced: to whoever had this account already, all that is open in it, and to somebody new, only what they have opened as a guest. Others may have used this browser before.
-    const { met, uploads } = this.settings; this.settings.met = next === 'offer' ? met.filter((s) => hasOpened(s, uploads)) : STEPS.filter((s) => met.includes(s) || hasOpened(s, reached(profile.totals)));
+    const { met, uploads } = this.settings; this.settings.met = next === 'created' ? met.filter((s) => hasOpened(s, uploads)) : STEPS.filter((s) => met.includes(s) || hasOpened(s, reached(profile.totals)));
     this.stay = false; this.session.profile = profile; this.session.claims = []; this.settings.look = profile.look;
-    if (code) this.showRecovery(code, next, said, note); else this.to(next, said);
+    if (code) this.showRecovery(code, next, said); else this.to(next, said); this.unread = next === 'created';
   }
   showRecovery(code: string, next: View, said = '', note = '') { this.show({ what: 'recovery', codes: [code], next, said, note }); }
   left(said = '') { this.session.profile = null; this.to('signIn', said); }
@@ -109,7 +115,7 @@ export class AccountForms {
     const { root } = this, held = root.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null, range = held instanceof HTMLInputElement ? ([held.selectionStart, held.selectionEnd] as const) : null;
     // The session may have started or ended somewhere else, such as in another tab.
     const { profile } = this.session; if (!this.kept && this.view in (profile ? OUTSIDE : INSIDE)) this.to(profile ? 'home' : 'signIn');
-    root.replaceChildren(...(this.kept ? keep(this, this.kept) : { ...OUTSIDE, ...INSIDE }[this.view](this)));
+    this.unread = false; root.replaceChildren(...(this.kept ? keep(this, this.kept) : { ...OUTSIDE, ...INSIDE }[this.view](this)));
     const { aim } = this; this.aim = null;
     // Once the menu has put this on the page.
     queueMicrotask(() => {

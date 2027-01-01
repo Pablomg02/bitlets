@@ -29,6 +29,8 @@ export interface Profile {
   twoFactorEnds: number | null;
   /** Someone knew both the password and the recovery code. It stays until the owner answers or replaces the two. */
   notice: { kind: 'end_requested' | 'ended'; at: number } | null;
+  /** Whether it has a recovery code. Nobody has one until they ask for it. */
+  recovery: boolean;
   /**
    * Until when some recovery code from before the latest changes works, or null. It undoes what someone did with only the password, two-step verification
    * included. It may be the same as the present one, if what changed was the second step.
@@ -64,7 +66,7 @@ async function call<T>(method: string, path: string, body?: object): Promise<Res
   } catch { return { ok: false, error: 'offline' }; }
 }
 
-/** `claimed` comes when signing up: whether all that was uploaded as a guest was still waiting. */
+/** `recovery` is the new code, after getting in with one. `claimed` comes when signing up: whether all that was uploaded as a guest was still waiting. */
 export type Entered = { profile: Profile; recovery?: string; claimed?: boolean };
 /** The password was right, but the account also asks for a code. */
 export type SecondStep = { step: 'code'; ticket: string };

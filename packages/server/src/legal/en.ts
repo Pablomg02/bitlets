@@ -72,7 +72,7 @@ ${f.suggestions ? '<h2>Suggestions</h2>\n<p>If you send us an idea, you let this
 <h2>What we cannot promise</h2>
 ${f.alpha ? '<p>While the game is in alpha, we may set everyone’s progress back to zero. We will say so first in the game.</p>\n' : ''}<p>This server is free. It can fail, lose data or close. If it is going to close for good, we will try to say so first, so that you can download your data. None of this takes away the rights the law gives you.</p>
 <h2>Your account</h2>
-<p>You can delete it whenever you like. Keep your password and your recovery code safe: we ask for no email, so without them we cannot give it back to you. If you go ${f.inactive} without using it, it is deleted.</p>
+<p>You can delete it whenever you like. Keep your password safe, and ask for a recovery code in case you forget it: we ask for no email, so without either of them we cannot give it back to you. If you go ${f.inactive} without using it, it is deleted.</p>
 <h2>The game is free software</h2>
 <p>You can copy Bitlets, change it and open a server of your own. The licences of its code (<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a>) and of its pictures and sounds (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) allow it. These terms are only for using this server and take none of that away. Its code is at ${f.source}.</p>
 <h2>If they change</h2>

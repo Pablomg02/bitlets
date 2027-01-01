@@ -42,7 +42,7 @@ const call = async (method: string, path: string, body?: object, cookie = '') =>
   const r = await fetch(`http://localhost:${server.port}${path}`, { method, headers: { cookie, 'x-forwarded-for': `10.1.0.${people % 250}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? cookie };
 };
-const signUp = async (name = `someone_${++people}`) => { const r = await call('POST', '/api/signup', { name, password: PASSWORD, keep: true }); assert.equal(r.status, 200, JSON.stringify(r.body)); return { name, cookie: r.cookie, recovery: r.body.recovery as string, id: server.accounts.session(r.cookie.split('=')[1]!)!.account }; };
+const signUp = async (name = `someone_${++people}`) => { const r = await call('POST', '/api/signup', { name, password: PASSWORD, keep: true }); assert.equal(r.status, 200, JSON.stringify(r.body)); const code = await call('POST', '/api/me/recovery', { password: PASSWORD }, r.cookie); return { name, cookie: r.cookie, recovery: code.body.recovery as string, id: server.accounts.session(r.cookie.split('=')[1]!)!.account }; };
 const login = (name: string, more: object = {}) => call('POST', '/api/login', { name, password: PASSWORD, ...more });
 const has = (id: number) => server.accounts.nameOf(id) !== null;
 /** The job, as on a server that has done it every day until now. */
