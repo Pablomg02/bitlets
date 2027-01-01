@@ -66,9 +66,17 @@ test('it is Christmas from December until the Three Kings', () => {
 test('the player leaves no gaps, starts nothing late and stops when told to', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
   const starts: number[] = [], levels: number[] = [];
+  /** When each note is struck and, if it is a held one, when it is let go. The others count only as the instant they are struck. */
+  const sounds: { from: number; to: number }[] = [];
   let outs = 0;
   const param = () => ({ value: 0, setTargetAtTime: (v: number) => { levels.push(v); }, setValueAtTime() {}, linearRampToValueAtTime() {} });
-  const node = () => ({ gain: param(), pan: param(), playbackRate: param(), connect: (to: unknown) => to, disconnect() { outs++; }, stop() {}, start(at: number) { assert.ok(at >= ctx.currentTime, 'a note starts late'); starts.push(at); } });
+  const node = () => {
+    const sound = { from: 0, to: 0 };
+    return {
+      gain: param(), pan: param(), playbackRate: param(), connect: (to: unknown) => to, disconnect() { outs++; }, stop(at: number) { sound.to = at - RELEASE; },
+      start(at: number) { assert.ok(at >= ctx.currentTime, 'a note starts late'); starts.push(at); sound.from = sound.to = at; sounds.push(sound); },
+    };
+  };
   const ctx = { currentTime: 0, state: 'running', createGain: node, createStereoPanner: node, createBufferSource: node };
   let unlocked = false, ready = false;
   const bank = { ready: () => ready, get: () => ({}) } as unknown as Bank;
@@ -80,8 +88,11 @@ test('the player leaves no gaps, starts nothing late and stops when told to', (t
   unlocked = true; wait(4);
   assert.equal(starts.length, 0, 'it plays before the band is there');
   ready = true; wait(120);
-  const sorted = [...starts].sort((a, b) => a - b);
-  assert.ok(sorted.at(-1)! > ctx.currentTime && sorted.every((at, i) => i === 0 || at - sorted[i - 1] < 1.6), 'the song falls silent');
+  sounds.sort((a, b) => a.from - b.from);
+  assert.ok(sounds.at(-1)!.from > ctx.currentTime, 'the song runs out');
+  // Chance may leave almost two seconds without a new note, but never without one that is held. A chord is let go a moment before the next, and its release covers that.
+  let until = sounds[0].from;
+  for (const { from, to } of sounds) { assert.ok(from - until < 0.2, `the song falls silent for ${(from - until).toFixed(2)} s`); until = Math.max(until, to); }
   const menu = levels.at(-1)!;
   outs = 0; levels.length = 0; music.play('match', 'normal'); wait(2);
   // The new level, and then the song of the menu fading out.
