@@ -816,15 +816,27 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
 | Place | Asks for | Gives |
 |---|---|---|
 | First of the week | Deletions, sometimes with a certain weapon | A skin of a basic weapon, for ever |
-| Second of the week | Hunting bugs, or a good haul | A shotgun with a skin (common) |
-| Third of the week | Riding, pacts, time, uploads | A rifle with a skin, or repair (rare) |
-| First of the month | A lot of deletions, or the big bugs | A raygun, a sniper rifle, a freezer or a laser with a skin, or blades (ultra rare) |
-| Second of the month | A lot of anything else | A raygun of The Firewall or The Goose, meteors or a helper (legendary) |
+| Second of the week | What adds up by playing: small bugs, riding, pacts, time, uploads | A shotgun with a skin (common) |
+| Third of the week | A risk | A rifle with a skin, or repair (rare) |
+| First of the month | A lot of anything that adds up | A raygun, a sniper rifle, a freezer or a laser with a skin, or blades (ultra rare) |
+| Second of the month | A risk, several times | A raygun of The Firewall or The Goose, meteors or a helper (legendary) |
+
+**What is worth most asks for the most.** The last place of each span always asks for something that is lost if it goes wrong, and has the best reward:
+
+| Risk | In a week | In a month |
+|---|---|---|
+| The Firewall or The Goose | 1 | 4 |
+| Winning a lot in one life and uploading it | 400 | 1,000 |
+| Uploading from the middle with 200 won in that life | 1 | 5 |
+| Buying in [the black market](#the-black-market) and getting out with an upload | 1 | 3 |
+
+- **None asks for deleting a certain person,** such as whoever is in the lead. A friend could bring tokens, get in the lead and let themselves be deleted, and it would send everybody after one.
+- **Nor for lasting a time,** which pays for hiding.
 
 - The reward is shown before starting. Chance decides which challenge comes out, never what someone gets for doing it.
 - They are dealt like cards: none comes out twice in a row, and all of them come out before any does again.
 - None needs playing every day.
-- Only the tokens won in the match count, not the ones that were brought in, and an upload has to take home at least 50 more. Otherwise going in and out would do.
+- Only the tokens won in the match count, not the ones that were brought in, nor the ones that somebody else had brought and dropped, and an upload has to take home at least 50 more. Otherwise going in and out would do.
 - Whoever already has the skin gets a shotgun with a skin instead.
 - A match counts for the week and the month in which it ends. Private matches do not count.
 - What is protected does not leave the inventory when it is taken into a match, is never dropped, cannot be sold and takes up no room. If that ends during a match, it has to be chosen again for the next one. When the 7 days end it is

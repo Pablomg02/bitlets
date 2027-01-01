@@ -22,6 +22,8 @@ export interface Life {
   handed?: number;
   /** Tokens won on the island, also those that it has spent and the part of its team when they are picked up together. They say the step of the bonus. */
   won?: number;
+  /** Things bought in the black market. */
+  deals?: number;
   /** How many of those it brought it has spent. */
   paid?: number;
   bugs: Partial<Record<BugId, number>>;

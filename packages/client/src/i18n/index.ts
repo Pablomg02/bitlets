@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -84,7 +84,7 @@ export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decima
 /** How far along it is. Rounded down, so it never looks finished before it is. */
 export const challengeCount = (id: Unlock, done: number) => { const u = unitOf(id); return fill(t().inventory.count, { n: decimal(Math.floor((done / u) * 10) / 10), total: decimal(CHALLENGES[id].goal / u) }); };
 /** The same for a challenge with a deadline: they are told apart by what they count. */
-export const timedText = ({ stat, goal }: { stat: TimedStat; goal: number }) => { const n = goal / unitOfStat(stat), [one, many] = t().timed[stat as keyof ReturnType<typeof t>['timed']]; return fill(n === 1 ? one! : many!, { n: decimal(n), least: LEAST_HAUL }); };
+export const timedText = ({ stat, goal }: { stat: TimedStat; goal: number }) => { const n = goal / unitOfStat(stat), [one, many] = t().timed[stat as keyof ReturnType<typeof t>['timed']]; return fill(n === 1 ? one! : many!, { n: decimal(n), least: stat === 'deep_haul' ? DEEP_HAUL : LEAST_HAUL }); };
 export const timedCount = ({ stat, goal, value }: { stat: TimedStat; goal: number; value: number }) => { const u = unitOfStat(stat); return fill(t().inventory.count, { n: decimal(Math.floor((value / u) * 10) / 10), total: decimal(goal / u) }); };
 export const rewardName = (r: Reward) => { const p = partsOf(r); return p.kind === 'ability' ? t().ability[p.ability] : weaponName(p.weapon, p.skin); };
 /** The name of anything that a bit can wear or start with. */

@@ -30,6 +30,14 @@ test('every reward exists, can be brought into a match and is as rare as it says
   const rarities = (list: readonly Reward[]) => [...new Set(list.map(rewardRarity))]; assert.deepEqual(REWARDS.week.map(rarities), [['basic'], ['common'], ['rare']]); assert.deepEqual(REWARDS.month.map(rarities), [['ultra'], ['legendary']]);
 });
 
+test('the last place of each span asks for a risk and has the best reward', () => {
+  const RISKS = new Set(['bug_firewall', 'bug_goose', 'best_upload', 'deep_haul', 'market']), order = ['basic', 'common', 'rare', 'ultra', 'legendary'], best = (list: readonly Reward[]) => Math.min(...list.map((r) => order.indexOf(rewardRarity(r))));
+  for (const span of ['week', 'month'] as const) {
+    POOLS[span].forEach((group, i) => { for (const c of Object.values(group)) assert.equal(RISKS.has(c.stat), i === POOLS[span].length - 1, c.stat); });
+    REWARDS[span].forEach((list, i) => { if (i) assert.ok(best(list) > best(REWARDS[span][i - 1]!)); });
+  }
+});
+
 test('whoever has the skin gets something else', () => {
   for (let w = 0; w < 60; w++) { const [first, second] = activeChallenges(at('2027-01-06T00:00:00') + w * 7 * DAY); assert.notEqual(first!.instead, second!.reward, 'not the same twice in a week'); assert.ok(all.includes(first!.instead!)); }
   const c = activeChallenges(at('2027-01-06T00:00:00'))[0]!; assert.match(c.reward, /^skin:/); assert.equal(rewardFor(c, new Set()), c.reward); assert.match(rewardFor(c, new Set([c.reward])), /^weapon:shotgun:/);
