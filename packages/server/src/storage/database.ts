@@ -150,6 +150,8 @@ const MIGRATIONS = [
   // The times that the host has put the progress of everybody back to zero (see reset.ts). `progress_reset` is when that was, until the owner of the account has read it.
   `CREATE TABLE resets (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL) STRICT;
    ALTER TABLE accounts ADD COLUMN progress_reset INTEGER;`,
+  // What sets a weapon apart from the rest of its kind (see TRAITS in the shared package), if anything does.
+  `ALTER TABLE stored ADD COLUMN trait TEXT;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

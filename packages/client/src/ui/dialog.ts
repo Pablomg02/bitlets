@@ -1,4 +1,4 @@
-import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn } from '@bitlets/shared';
+import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn, type TraitId } from '@bitlets/shared';
 import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { leagueBadge } from './badges.ts';
@@ -147,9 +147,9 @@ export class Dialog {
   /** What is in the inventory, or waits for one. What can go to the next life is chosen right here. */
   private things(m: Ending, o: EndingActions, picked: (note: string) => void): Node[] {
     const x = t(), { weapon: w, ability: a, armor, supplies } = m, rest = supplies ?? noSupplies(), offers = m.cut ? [] : o.offers();
-    const gun = (id: WeaponId, skin: WeaponSkin) => [picture('gun', (c) => o.studio.gun(c, id, skin, true)), h('span', null, weaponName(id, skin))], power = (id: AbilityId) => [abilityIcon(id), h('span', null, x.ability[id])], piece = (p: Worn) => [armorIcon(p.id), h('span', null, itemName(p.id)), h('small', null, fill(x.inventory.points, { n: p.points, total: ARMOR[p.id].points }))];
-    const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin) : 'ability' in f ? power(f.ability) : piece(f.armor), h('b', { class: 'goes-on' }, f.on ? x.goesAgain : x.takeAgain)))
-      : [w && !w.sold ? gun(w.id, w.skin) : null, a && !a.sold ? power(a.id) : null, armor && !armor.sold ? piece(armor) : null].filter((f) => f !== null).map((f) => h('figure', null, f));
+    const gun = (id: WeaponId, skin: WeaponSkin, trait?: TraitId) => [picture('gun', (c) => o.studio.gun(c, id, skin, true)), h('span', null, weaponName(id, skin, trait))], power = (id: AbilityId) => [abilityIcon(id), h('span', null, x.ability[id])], piece = (p: Worn) => [armorIcon(p.id), h('span', null, itemName(p.id)), h('small', null, fill(x.inventory.points, { n: p.points, total: ARMOR[p.id].points }))];
+    const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin, f.trait) : 'ability' in f ? power(f.ability) : piece(f.armor), h('b', { class: 'goes-on' }, f.on ? x.goesAgain : x.takeAgain)))
+      : [w && !w.sold ? gun(w.id, w.skin, w.trait) : null, a && !a.sold ? power(a.id) : null, armor && !armor.sold ? piece(armor) : null].filter((f) => f !== null).map((f) => h('figure', null, f));
     return shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), offers.length ? h('p', null, x.takeWhich) : null, shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [];
   }
 

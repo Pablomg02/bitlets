@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, gunStats, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
@@ -162,8 +162,8 @@ function patchUp(sim: Sim, b: Bit, brain: Brain) {
 
 /** Presses the right key at the right moment. */
 function cast(sim: Sim, b: Bit, brain: Brain, t: Foe) {
-  const { rng } = sim, { craft } = brain.skill, w: Weapon = WEAPONS[b.weapon.id], melee = w.kind === 'melee', d = gap(b, t), at = facing(b, t), bit = t.kind === 'bit' ? t : null;
-  const theirs: Weapon | null = bit && WEAPONS[bit.weapon.id], blade = theirs?.kind === 'melee', open = sim.world.sees(b, t);
+  const { rng } = sim, { craft } = brain.skill, w = gunStats(b.weapon), melee = w.kind === 'melee', d = gap(b, t), at = facing(b, t), bit = t.kind === 'bit' ? t : null;
+  const theirs: Weapon | null = bit && gunStats(bit.weapon), blade = theirs?.kind === 'melee', open = sim.world.sees(b, t);
   if (b.ride || brain.trick || b.cloak > 0 || !rng.chance(craft)) return;
   const press = (id: AbilityId) => { const i = slotOf(b, id); return i !== null && sim.ability(b, i); };
   /** They go where the bit aims, so it has to turn first. */
@@ -346,9 +346,9 @@ function distanceTo(b: Bit, t: Foe): number {
   // Reloading is the moment to be further away.
   if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
   if (w.sight && t.kind === 'bit') return w.range * 0.75;
-  if (t.kind === 'bit') return Math.min(bestDistance(b.weapon.id, t.weapon.id) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
+  if (t.kind === 'bit') return Math.min(bestDistance(b.weapon, t.weapon) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
   // From the big ones, out of their blow.
-  if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.max(Math.min(bestDistance(b.weapon.id, t.gun.weapon.id), w.range * 0.6), BUGS[t.type].radius > 30 ? Math.min(blowReach(t) + 45, w.range * 0.7 + t.r) : 0);
+  if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.max(Math.min(bestDistance(b.weapon, t.gun.weapon), w.range * 0.6), BUGS[t.type].radius > 30 ? Math.min(blowReach(t) + 45, w.range * 0.7 + t.r) : 0);
   // Out of the blow around it, if the weapon reaches.
   if (t.type === 'monolith' && w.kind !== 'melee') return Math.min(MEGA.slam.radius + 80, w.range * 0.75 + t.r);
   return w.kind === 'melee' ? w.range * 0.6 + t.r * 0.8 : t.r > 40 ? 215 : 160;
@@ -374,8 +374,8 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   let soon = 0.45, way: number | null = null;
   for (const q of sim.bullets) {
     const dx = b.x - q.x, dy = b.y - q.y; if (q.by === b || dx > 400 || dx < -400 || dy > 400 || dy < -400 || (q.by.kind === 'bit' && sim.sameTeam(q.by, b))) continue;
-    const v = Math.hypot(q.vx, q.vy), w: Weapon = WEAPONS[q.weapon], ux = q.vx / v, uy = q.vy / v, along = dx * ux + dy * uy, off = dy * ux - dx * uy;
-    if (along < 0 || Math.abs(off) > b.r + 10 || along / v > soon || w.range / v - q.left < react * 0.6) continue;
+    const v = Math.hypot(q.vx, q.vy), ux = q.vx / v, uy = q.vy / v, along = dx * ux + dy * uy, off = dy * ux - dx * uy;
+    if (along < 0 || Math.abs(off) > b.r + 10 || along / v > soon || q.age < react * 0.6) continue;
     soon = along / v; way = Math.atan2(uy, ux) + (off >= 0 ? Math.PI / 2 : -Math.PI / 2);
   }
   return way;

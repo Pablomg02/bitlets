@@ -50,7 +50,7 @@ export class Prediction {
     for (const i of [0, 1] as const) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);
     b.overclock -= DT; b.frost -= DT; b.frozen -= DT;
     if (b.still) return;
-    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT, b.frost); else walk(world, b, mx, my, b.frozen > 0 ? 0 : walkSpeed(b.gun.weapon.id, b.overclock > 0, backOf(b.gun)?.id, this.self.armor?.id, b.frost), DT);
+    if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT, b.frost); else walk(world, b, mx, my, b.frozen > 0 ? 0 : walkSpeed(b.gun.weapon, b.overclock > 0, backOf(b.gun), this.self.armor?.id, b.frost), DT);
   }
 
   correct(self: Self, ack: number, vehicle: Drivable | null, passenger: boolean) {
@@ -77,6 +77,6 @@ const bodyOf = (s: Self, vehicle: Drivable | null, passenger: boolean): Body => 
 });
 /** Which of the two is the basic one makes no difference here: they only change places. */
 function gunOf(s: Self): Gunner {
-  const weapon = { id: s.weapon, skin: s.skin, loaded: s.loaded };
-  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait, burst: s.burst };
+  const weapon = { id: s.weapon, skin: s.skin, ...(s.trait ? { trait: s.trait } : {}), loaded: s.loaded };
+  return { weapon, base: weapon, found: s.back && { id: s.back.weapon, skin: s.back.skin, ...(s.back.trait ? { trait: s.back.trait } : {}), loaded: s.back.loaded }, ammo: { ...s.ammo }, reload: s.reload, fireWait: s.fireWait, burst: s.burst };
 }

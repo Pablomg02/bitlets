@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, WEAPONS, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Weapon, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -54,7 +54,7 @@ const patchWords = (id: PatchId) => { const p = PATCHES[id], { frost } = PATCHES
 export const patchDoes = (id: PatchId) => fill(t().patchDoes[id], patchWords(id)), patchMore = (id: PatchId) => fill(t().patchMore[id], patchWords(id));
 /** Descriptions take their numbers from the balance data, so they never go stale. */
 /** The numbers that the texts about a weapon may need. */
-function weaponFacts(id: WeaponId) { const { pellets = 1, magazine = 0, burst, chill }: Weapon = WEAPONS[id]; return { hits: hitsOf(id), pellets, magazine, burst: burst?.shots ?? 1, chills: chill?.hits ?? 0, rate: Math.round(rateOf(id)) }; }
+function weaponFacts(gun: Gun) { const { pellets = 1, magazine = 0, burst, chill } = gunStats(gun); return { hits: hitsOf(gun), pellets, magazine, burst: burst?.shots ?? 1, chills: chill?.hits ?? 0, rate: Math.round(rateOf(gun)) }; }
 export function itemInfo(id: ItemId | Ware, bullets: AmmoId | null = null): string {
   if (id in ABILITIES) return t().abilityInfo[id as AbilityId];
   if (id === 'ammo') return bullets ? fill(t().bulletsInfo, { n: AMMO[bullets].pack * 2, kind: t().ammo[bullets] }) : t().bulletsAny;
@@ -68,7 +68,8 @@ export const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFr
 export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0, heal: a.heal ?? 0, count: a.count ?? 0 }); }
-export const weaponMore = (id: WeaponId) => fill(t().weaponMore[id], weaponFacts(id));
+/** With a trait, only the short one: the long ones tell how the ordinary one is used. */
+export const weaponMore = (id: WeaponId, trait?: TraitId) => (trait ? fill(t().weaponInfo[id], weaponFacts({ id, trait })) : fill(t().weaponMore[id], weaponFacts(id)));
 
 /** How many of each thing there are, in words. */
 export const suppliesNames = ({ patches, ammo }: Supplies) => [
@@ -77,7 +78,9 @@ export const suppliesNames = ({ patches, ammo }: Supplies) => [
 ].filter(Boolean);
 
 /** With its skin, when it has a special one. */
-export const weaponName = (id: WeaponId, skin: WeaponSkin) => `${t().weapon[id]}${skin === 'stock' ? '' : `, ${t().skin[skin]}`}`;
+export const weaponName = (id: WeaponId, skin: WeaponSkin, trait?: TraitId) => [t().weapon[id], ...(skin === 'stock' ? [] : [t().skin[skin]]), ...(trait ? [t().trait[trait]] : [])].join(', ');
+/** What a trait gives and takes away, with its numbers. */
+export const traitDoes = (id: TraitId) => fill(t().traitDoes[id], traitWords(id));
 
 /* ---------- Challenges ---------- */
 export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });

@@ -3,7 +3,7 @@
  * and the less health it has the bigger and the hotter it gets. Everything they do is seen before it hurts: a line where they are about to shoot, and red ground all around before a blow. They turn slowly
  * and stand still to shoot, and reloading is the moment to go for them.
  */
-import { AMMO, BUGS, FROZEN, WEAPONS, WIELD, type BugSpec, type Weapon } from '../content.ts';
+import { AMMO, BUGS, FROZEN, WIELD, gunStats, type BugSpec } from '../content.ts';
 import { MUZZLE, ammoOf, loadedOf, pull, startReload, stepGun } from '../gun.ts';
 import { angleTo, clamp, lerp } from '../math.ts';
 import { BIT_RADIUS, thaw } from '../movement.ts';
@@ -26,7 +26,7 @@ export const blowReach = (m: Bug) => m.r + (specOf(m).blow?.reach ?? 0);
 
 /** What it does with its hands, and where it wants to go: null if nobody is around. */
 export function updateBig(sim: Sim, bug: Bug, dt: number): { dir: number; speed: number } | null {
-  const gun = bug.gun!, { id } = gun.weapon, kind = ammoOf(id)!, w: Weapon = WEAPONS[id], style = WIELD[id]!, spec = specOf(bug), { takes } = spec.blow!, still = { dir: bug.a, speed: 0 };
+  const gun = bug.gun!, { id } = gun.weapon, kind = ammoOf(id)!, w = gunStats(gun.weapon), style = WIELD[id]!, spec = specOf(bug), { takes } = spec.blow!, still = { dir: bug.a, speed: 0 };
   bug.r = girthOf(bug.type, bug.hp / fullHp(bug)); bug.pound -= dt; bug.rush -= dt; gun.ammo[kind] = AMMO[kind].max; stepGun(gun, dt);
   // Whoever hides is lost at once: following it any longer would say where it is.
   const lost = (b: Bit | null) => !b || b.gone || isHidden(b); if (lost(bug.target)) bug.target = null;
@@ -58,7 +58,7 @@ export function updateBig(sim: Sim, bug: Bug, dt: number): { dir: number; speed:
   if (!bug.ahead) bug.a += clamp(angleTo(bug.a, aim) * Math.min(1, dt * style.turn), -most, most);
   if (bug.burst > 0) {
     const done = pull(gun); if (done === 'reload') heard(sim, bug);
-    if (done === 'shot') { if (w.kind === 'ray') burn(sim, bug, (spec.grows?.heat ?? 0) * worn(bug)); else fire(sim, bug, id, clamp(d - BIT_RADIUS, MUZZLE, bug.r)); }
+    if (done === 'shot') { if (w.kind === 'ray') burn(sim, bug, (spec.grows?.heat ?? 0) * worn(bug)); else fire(sim, bug, gun.weapon, clamp(d - BIT_RADIUS, MUZZLE, bug.r)); }
     if (done === 'reload' || (done === 'shot' && --bug.burst <= 0)) { bug.burst = 0; bug.aimedAt = null; bug.recover = style.rest * grown(bug, 'rest') * sim.rng.range(0.85, 1.25); if (sim.rng.chance(0.6)) bug.side = bug.side === 1 ? -1 : 1; }
     return still;
   }

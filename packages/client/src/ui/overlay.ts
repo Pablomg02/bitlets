@@ -144,11 +144,17 @@ export class Overlay {
   /** The small face that marks a bot. The better it plays, the worse it looks at you. */
   private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }
   private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 86 - (1 - k) ** 2 * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
+  /** The lines of a text, cut again where they do not fit. */
+  private fit(text: string): string[] {
+    this.c.font = `13px ${TITLE}`; const out: string[] = [];
+    for (const line of text ? text.split('\n') : []) { let now = ''; for (const word of line.split(' ')) { const next = now ? `${now} ${word}` : word; if (now && this.c.measureText(next).width > this.w - 24) { out.push(now); now = word; } else now = next; } out.push(now); }
+    return out;
+  }
   private key(x: number, y: number, key: string, text: string, more = '') {
     // What is underneath must not fall on the name of somebody.
-    if (more) y = Math.max(60, y - 24);
+    const lines = this.fit(more); if (more) y = Math.max(60, y - 8 - 16 * lines.length);
     const { c } = this; c.font = `17px ${TITLE}`; const left = x - (c.measureText(text).width + 33) / 2;
     this.poly([[-1, -14], [26, -13], [25, 15], [0, 14]], left, y, 1, INK); this.poly([[2, -11], [23, -10], [22, 9], [3, 8]], left, y, 1, '#ffcf4a');
-    c.fillStyle = INK; c.textAlign = 'center'; c.fillText(key, left + 12.5, y); c.textAlign = 'left'; this.outlined(text, left + 33, y + 1, 17); if (more) { c.textAlign = 'center'; c.font = `13px ${TITLE}`; this.outlined(more, clamp(x, c.measureText(more).width / 2 + 8, this.w - c.measureText(more).width / 2 - 8), y + 26, 13, '#ffe48a'); }
+    c.fillStyle = INK; c.textAlign = 'center'; c.fillText(key, left + 12.5, y); c.textAlign = 'left'; this.outlined(text, left + 33, y + 1, 17); if (more) { c.textAlign = 'center'; c.font = `13px ${TITLE}`; lines.forEach((l, i) => { const half = c.measureText(l).width / 2 + 8; this.outlined(l, clamp(x, half, this.w - half), y + 26 + i * 17, 13, '#ffe48a'); }); }
   }
 }

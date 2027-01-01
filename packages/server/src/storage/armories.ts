@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { AMMO_IDS, ARMOR, billFor, boughtWorth, readOutfit, whyNotBuy, type AmmoId, type ArmorId, type Bill, type PatchId, type Stock, type Supplies, type WeaponId } from '@bitlets/shared';
+import { AMMO_IDS, ARMOR, billFor, boughtWorth, ordinary, readOutfit, whyNotBuy, type AmmoId, type ArmorId, type Bill, type PatchId, type Stock, type Supplies, type TraitId, type WeaponId } from '@bitlets/shared';
 
 /** What is at home, as `Accounts` counts it: without what is protected where it says how much room is taken. */
-export interface Kept { weapons: { id: WeaponId; protected: boolean }[]; armor: { id: ArmorId; points: number }[]; supplies: Stock }
+export interface Kept { weapons: { id: WeaponId; trait?: TraitId; protected: boolean }[]; armor: { id: ArmorId; points: number }[]; supplies: Stock }
 /** How each thing goes into the inventory. */
 export interface Chest { weapon(id: WeaponId): void; armor(id: ArmorId): void; count(kind: 'ammo' | 'patch', item: AmmoId | PatchId, n: number): void }
 type Kind = 'weapon' | 'armor' | 'ammo' | 'patch';
@@ -41,7 +41,7 @@ export class Armories {
   /** What it takes to complete an outfit, or why it cannot be. `away` is what was bought and is on the island right now: it may come back. `cost` is the price that the player has seen: at any other nothing is bought. */
   bill(account: number, asked: unknown, cost: unknown, { weapons, armor, supplies }: Kept, away: Marks): Bill | 'bad_request' | 'new_price' | 'no_space' | 'armory_full' {
     const outfit = readOutfit(asked); if (!outfit) return 'bad_request';
-    const bill = billFor(outfit, { weapons: weapons.map((w) => w.id), armor, supplies }); if (!bill.cost || cost !== bill.cost) return 'new_price';
+    const bill = billFor(outfit, { weapons: ordinary(weapons.map((w) => ({ ...w, weapon: w.id }))).map((w) => w.id), armor, supplies }); if (!bill.cost || cost !== bill.cost) return 'new_price';
     return whyNotBuy(bill, { weapons: weapons.filter((w) => !w.protected).length, armor: armor.length, supplies }, this.worth(account) + worthOf(away)) ?? bill;
   }
   /** Call it in the transaction that takes the tokens. */

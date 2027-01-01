@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
 import { ALL_OPEN, CHOICE, CITY, SEATS, WEEKLY,
   ARMORY, LEAGUE, LEAGUES, MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  BONUS, MARKET, WARES, bonusFor, cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Ware, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, TIP, pointsADay, thingOf, tipOf,
+  BONUS, MARKET, WARES, bonusFor, cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, TRAIT_IDS, traitWords, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Ware, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, TIP, pointsADay, thingOf, tipOf,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -35,6 +35,8 @@ export function partsFor(language: Language, words: Words, image: (name: string)
   const gives = (id: Unlock) => { const [kind, name] = id.split(':') as [string, string]; return ({ shape: t.shapes, eyes: t.eyeKinds, hat: t.hats, weapon: t.weapon } as Record<string, Record<string, string>>)[kind]![name]!; };
 
   return {
+    /** The traits of weapons, and what each one gives and takes away. */
+    traits: () => `<ul class="plain">\n${TRAIT_IDS.map((id) => `<li><strong>${t.trait[id][0]!.toUpperCase()}${t.trait[id].slice(1)}:</strong> ${fill(t.traitDoes[id], traitWords(id))}.</li>`).join('\n')}\n</ul>`,
     MARKET, t, words, n, percent, metres, s, tokens, cost, ordered, img, table, cards, facts: FACTS,
     roomSize: place.roomSize, official: place.official, soon: !place.play, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, ALL_OPEN, FRIENDS, league: { ...LEAGUE, count: LEAGUES.length, most: LEAGUES.at(-1)!.worth }, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, goods: { count: GOOD_IDS.length, least: GOODS[GOOD_IDS[0]!], most: GOODS[GOOD_IDS.at(-1)!] }, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, BOX_COUNT, BOX_KINDS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),

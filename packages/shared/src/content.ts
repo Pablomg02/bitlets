@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 23;
+export const BALANCE_VERSION = 24;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -81,6 +81,38 @@ export const WEAPONS = {
 } as const satisfies Record<string, Weapon>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
+
+/**
+ * What a weapon that was won on the island may have of its own: it gives something and takes something away, so it is different and never simply better. The numbers multiply those of the weapon, except
+ * `weight`, which adds to it. `rate` is how long it waits between shots. `never` are the weapons that do not have it: what those are good at, or what keeps them fair, would go.
+ */
+export interface Trait { damage?: number; rate?: number; range?: number; magazine?: number; reload?: number; weight?: number; never: readonly WeaponId[] }
+export const TRAITS = {
+  long: { range: 1.18, weight: -0.03, never: ['sniper'] },
+  deep: { magazine: 2, reload: 2.5, weight: -0.05, never: ['double'] },
+  swift: { weight: 0.14, damage: 0.92, never: ['raygun', 'freezer'] },
+  quick: { rate: 0.88, magazine: 0.7, never: ['double'] },
+  strong: { damage: 1.25, rate: 1.35, never: ['sniper', 'double', 'freezer'] },
+} as const satisfies Record<string, Trait>;
+export type TraitId = keyof typeof TRAITS;
+export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
+/** How often a weapon has one, from 0 to 1, by who brings it to the island. Only where there is a risk: what machines and the armoury sell, what bugs lend and what challenges give never has any. */
+export const TRAIT_ODDS = { trojan: 0.3, sniffer: 0.6, ransomware: 1, overflow: 1, firewall: 1, goose: 1, monolith: 1, chest: 0.5, market: 1 } as const;
+/** A weapon as it is, or one in particular. */
+export type Gun = WeaponId | { readonly id: WeaponId; readonly trait?: TraitId };
+/** The ones that it may have. The basic weapons have none: nobody finds them. */
+export const traitsOf = (id: WeaponId): TraitId[] => (WEAPONS[id].tier > 0 ? TRAIT_IDS.filter((t) => !(TRAITS[t].never as readonly WeaponId[]).includes(id)) : []);
+function altered(w: Weapon, { damage = 1, rate = 1, range = 1, magazine = 1, reload = 1, weight = 0 }: Trait): Weapon {
+  // Whole bullets of its class, or whole bursts.
+  const lot = w.cell ?? w.burst?.shots ?? 1;
+  return {
+    ...w, damage: w.damage * damage, cooldown: w.cooldown * rate, range: w.range * range, weight: w.weight + weight, magazine: Math.max(1, Math.round((w.magazine! * magazine) / lot)) * lot, reload: w.reload! * reload,
+    ...(w.burst ? { burst: { shots: w.burst.shots, gap: w.burst.gap * rate } } : {}), ...(w.heat ? { heat: { ...w.heat, most: w.heat.most * damage } } : {}),
+  };
+}
+const ALTERED = new Map(WEAPON_IDS.flatMap((id) => traitsOf(id).map((t) => [`${id} ${t}`, altered(WEAPONS[id], TRAITS[t])] as const)));
+/** Everything about a weapon, with what its trait changes. Always the same object for the same one. */
+export const gunStats = (g: Gun): Weapon => (typeof g === 'string' ? WEAPONS[g] : (g.trait && ALTERED.get(`${g.id} ${g.trait}`)) ?? WEAPONS[g.id]);
 /** The weapons you can start with and never lose. Some have to be unlocked first: see unlocks.ts. */
 export const BASE_WEAPONS = ['pistol', 'knife', 'katana'] as const satisfies WeaponId[];
 export type BaseWeapon = (typeof BASE_WEAPONS)[number];
@@ -95,14 +127,14 @@ export type WeaponSkin = (typeof WEAPON_SKINS)[number];
 /** Skins that exist for a weapon. Only the two big bugs carry the last two, always on a raygun, and nobody on the island carries a katana with another skin. */
 export const skinsOf = (w: WeaponId): readonly WeaponSkin[] => (w === 'raygun' ? WEAPON_SKINS : WEAPON_SKINS.slice(0, w === 'katana' ? 1 : 4));
 /** Damage of each hit, after so many seconds on the same target. */
-export const damageAt = (w: WeaponId, seconds: number) => { const { damage, heat }: Weapon = WEAPONS[w]; return heat ? damage + (heat.most - damage) * Math.min(1, seconds / heat.seconds) : damage; };
+export const damageAt = (w: Gun, seconds: number) => { const { damage, heat } = gunStats(w); return heat ? damage + (heat.most - damage) * Math.min(1, seconds / heat.seconds) : damage; };
 /** Times it has to hit to delete someone unprotected. */
-export const hitsOf = (w: WeaponId) => { const { cooldown, pellets = 1 }: Weapon = WEAPONS[w]; let n = 0; for (let left = MAX_HP; left > 0.001; n++) left -= damageAt(w, n * cooldown) * pellets; return n; };
+export const hitsOf = (w: Gun) => { const { cooldown, pellets = 1 } = gunStats(w); let n = 0; for (let left = MAX_HP; left > 0.001; n++) left -= damageAt(w, n * cooldown) * pellets; return n; };
 /** Shots per second while the magazine lasts. */
-export const rateOf = (w: WeaponId) => { const { cooldown, burst }: Weapon = WEAPONS[w]; return burst ? burst.shots / ((burst.shots - 1) * burst.gap + cooldown) : 1 / cooldown; };
+export const rateOf = (w: Gun) => { const { cooldown, burst } = gunStats(w); return burst ? burst.shots / ((burst.shots - 1) * burst.gap + cooldown) : 1 / cooldown; };
 /** Seconds from the first shot to the last one of `n`, reloading when it runs out. */
-export function secondsFor(w: WeaponId, n: number): number {
-  const { cooldown, burst, magazine = Infinity, reload = 0, sight = 0 }: Weapon = WEAPONS[w]; let s = 0;
+export function secondsFor(w: Gun, n: number): number {
+  const { cooldown, burst, magazine = Infinity, reload = 0, sight = 0 } = gunStats(w); let s = 0;
   for (let i = 1; i < n; i++) { const used = i % magazine; s += used === 0 ? cooldown + reload + sight : burst && used % burst.shots ? burst.gap : cooldown; }
   return s;
 }

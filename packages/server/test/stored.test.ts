@@ -46,6 +46,12 @@ test('a weapon that is uploaded is kept, goes to the next match and comes back',
   await upload(q); await q.leave(); assert.deepEqual(a.has(), ['raygun:mint']); assert.notEqual(a.first(), id, 'nothing can ask for it with the old number');
 });
 
+test('its trait goes home with it, to the next match and to the account that a guest creates', async () => {
+  const LONG: Held = { ...RAY, trait: 'long' }, trait = (id: number) => loose(server.accounts.stored(id)).map((s) => s.trait), a = await someone(), p = await play(a.cookie); p.bit!.weapon = { ...LONG }; const end = await upload(p); await p.leave();
+  assert.deepEqual([end.weapon, trait(a.id), server.accounts.profile(a.id)!.stored.map((s) => s.trait)], [{ ...LONG, sold: 0 }, ['long'], ['long']]); const q = await play(a.cookie, { stored: a.first() }); assert.deepEqual(q.bit!.weapon, LONG); await upload(q); await q.leave(); assert.deepEqual(trait(a.id), ['long']);
+  const g = await play(); g.bit!.weapon = { ...LONG }; g.bit!.tokens = 20; const mine = await upload(g); await g.leave(); assert.deepEqual(trait((await someone([], 0, mine.claim)).id), ['long']);
+});
+
 test('it is lost by leaving or being deleted, and the next life starts with a basic one', async () => {
   const a = await someone([RAY, RAY]), p = await play(a.cookie, { stored: a.first() }); await p.leave(); assert.equal(a.has().length, 1);
   const q = await play(a.cookie, { stored: a.first() }), foe = q.sim!.spawn({ name: 'Foe' }); q.bit!.shield = 0; q.sim!.hurt(q.bit!, 999, foe); await q.wait('end');

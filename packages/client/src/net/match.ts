@@ -1,7 +1,7 @@
 import {
   ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, WEAPON_SKINS, angleTo, clamp, getWorld, girthOf, isAiming, loadedOf, shoots,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type InputTick, type LootRow, type MarketRow, type MegaRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
@@ -44,6 +44,8 @@ export class Match {
   mega: MegaRow | null = null;
   /** Where the black market is or will be. */
   market: MarketRow | null = null;
+  /** Of the weapon that it sells. */
+  get marketTrait(): TraitId | null { return TRAIT_IDS[(this.market?.[4] ?? 0) - 1] ?? null; }
   /** What is left to buy there. */
   get wares(): Ware[] { const m = this.market; return m && m[1] ? WARES.filter((_, i) => m[3] & (1 << i)) : []; }
   /** The friends it plays with, wherever they are. */
@@ -121,14 +123,14 @@ export class Match {
     this.aim = q[2] / 100; this.seq++;
     const { gun } = this.prediction, reloading = gun.reload > 0, done = this.prediction.press(this.seq, q); this.batch.push(q);
     this.sinceShot += DT; this.sinceReload += DT; this.sinceBurnt += DT; this.firing = shoots(this.prediction.gun, c.fire) && !this.prediction.gun.reload;
-    if (done === 'shot' || done === 'shove') this.fire(gun.weapon.id, done === 'shove', loadedOf(this.prediction.gun.weapon));
+    if (done === 'shot' || done === 'shove') this.fire(gun.weapon, done === 'shove', loadedOf(this.prediction.gun.weapon));
     if (!reloading && gun.reload > 0) { this.sinceReload = 0; this.show({ k: 'reload', x: this.me.x, y: this.me.y, o: this.id }); }
     if (this.batch.length < 2) return null;
     const m = { t: 'in' as const, s: this.seq, q: this.batch }; this.batch = [];
     return m;
   }
-  private fire(id: WeaponId, empty: boolean, loaded: number) {
-    const w: Weapon = WEAPONS[id], at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
+  private fire(held: Held, empty: boolean, loaded: number) {
+    const { id } = held, w = gunStats(held), at = this.scene.bits.find((b) => b.id === this.id); if (!at) return;
     const a = this.aim, x = at.x + Math.cos(a) * 34, y = at.y + Math.sin(a) * 34;
     // A correction from the server may make it look as if the same shot happened twice. With another weapon, or with no bullets left, it is never the same one.
     // The bullets of a burst come so close together that time cannot tell them apart: the ones left in the magazine do.
@@ -166,13 +168,16 @@ export class Match {
     return { length, on };
   }
 
+  /** What somebody has in the hands, to know how far it reaches. A shot only says the kind: by now they may hold another. */
+  private gunOf(id: number, w: WeaponId): Gun { const b = this.scene.bits.find((o) => o.id === id), held = b ? { id: b.weapon, trait: b.trait } : this.scene.bugs.find((o) => o.id === id)?.gun; return held?.id === w ? { id: w, ...(held.trait ? { trait: held.trait } : {}) } : w; }
+
   /* ---------- Effects ---------- */
   private anim(id: number) { let a = this.anims.get(id); if (!a) this.anims.set(id, (a = newAnim())); return a; }
   private show(e: FxEvent) {
     this.onFx(e); if (e.k === 'reload') return;
     const { fx, debris } = this.scene;
     switch (e.k) {
-      case 'shot': { const w: Weapon = WEAPONS[e.w]; this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o, ours: this.sameTeam(e.o, this.id), cold: !!w.chill }); this.anim(e.o).recoil = 1;
+      case 'shot': { const w = gunStats(this.gunOf(e.o, e.w)); this.flying.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * w.speed!, vy: Math.sin(e.a) * w.speed!, left: w.range / w.speed!, by: e.o, ours: this.sameTeam(e.o, this.id), cold: !!w.chill }); this.anim(e.o).recoil = 1;
         // All its pellets come out of one flash.
         const last = fx.at(-1); if (!(last?.e.k === 'flash' && last.e.o === e.o && !last.age)) fx.push({ e: { k: 'flash', x: e.x, y: e.y, a: e.a, o: e.o }, age: 0, life: LIFE.flash, seed: Math.random() * 6 }); return; }
       case 'hurt': {
@@ -252,7 +257,7 @@ export class Match {
       } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
-        id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, skin: held?.skin ?? WEAPON_SKINS[b[6]]!, ...n,
+        id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}) } : unpackFinish(b[6])), ...n,
         shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), peace: !!(flags & FLAG.peace), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= LEAD,
@@ -264,11 +269,11 @@ export class Match {
     const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(), all = [...this.scene.bits, ...this.scene.bugs]; let near = Infinity, threat: BitView | BugView | null = null;
     // Whoever goes out of sight does not come back with the ray that they had.
     const seen = new Set([...this.scene.bits, ...this.scene.bugs].map((b) => b.id)); for (const [id, a] of this.anims) if (!seen.has(id)) a.burning = 0;
-    for (const b of this.scene.bits) if (b.ray) b.ray.length = this.reach(b, WEAPONS[b.weapon].range).length;
-    for (const b of this.scene.bugs) if (b.ray) b.ray.length = this.reach(b, WEAPONS[b.gun!.id].range, true).length;
+    for (const b of this.scene.bits) if (b.ray) b.ray.length = this.reach(b, gunStats(this.gunOf(b.id, b.weapon)).range).length;
+    for (const b of this.scene.bugs) if (b.ray) b.ray.length = this.reach(b, gunStats(b.gun!).range, true).length;
     for (const b of all) {
       if (!b.line) continue;
-      const { range } = WEAPONS['gun' in b ? b.gun!.id : (b as BitView).weapon]; b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || ('ally' in b && b.ally)) continue;
+      const { range } = gunStats('gun' in b ? b.gun! : this.gunOf(b.id, (b as BitView).weapon)); b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || ('ally' in b && b.ally)) continue;
       const dx = me.x - b.x, dy = me.y - b.y, along = dx * Math.cos(b.a) + dy * Math.sin(b.a), off = Math.abs(dy * Math.cos(b.a) - dx * Math.sin(b.a));
       b.line.hot = along > 0 && along < b.line.length + BIT_RADIUS && off < CLOSE_CALL;
       if (b.line.hot && along < near) { near = along; threat = b; }
@@ -283,7 +288,7 @@ export class Match {
     this.scene.bugs = []; const friends = new Set(this.scene.bits.filter((b) => b.ally || b.id === this.id).map((b) => b.id));
     this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
       const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
-      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' || type === 'ransomware' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, skin: WEAPON_SKINS[b[10]]!, drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null, ray: n.burning > 0 ? { length: 0, heat: n.heat } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
+      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' || type === 'ransomware' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, ...unpackFinish(b[10]), drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null, ray: n.burning > 0 ? { length: 0, heat: n.heat } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
     });
     if (this.anims.size > 400) { const alive = new Set([...this.scene.bugs, ...this.scene.bits].map((e) => e.id)); for (const id of this.anims.keys()) if (!alive.has(id)) this.anims.delete(id); }
   }
@@ -292,7 +297,7 @@ export class Match {
     const born = this.lootBorn; this.lootBorn = new Map();
     this.loot.at(t, (id, { a, b, k }) => {
       const age = (born.get(id) ?? 0) + dt, at = { id, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, age }; this.lootBorn.set(id, age);
-      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, skin: WEAPON_SKINS[b[5]]! } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 5 ? { ...at, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
+      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, ...unpackFinish(b[5]) } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 5 ? { ...at, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
     });
   }
 

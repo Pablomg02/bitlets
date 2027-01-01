@@ -6,7 +6,7 @@ import { Trails, type Piece } from './trails.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, stallFront, stallModel, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
 import { bigArm, bigFoot, firewallFire, gooColor, gooEyes, gooModel, ransomwareEyes, ransomwareModel, shackleModel, stageOf, tankModel } from './big.ts';
 import { MONOLITH_SIZE, monolithArm, monolithFace, monolithFoot, monolithModel, poseOf } from './monolith.ts';
-import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS } from './palette.ts';
+import { AMMO_COLORS, PATCH_COLORS, RARITY_COLORS, TRAIT_COLOR } from './palette.ts';
 import { FLASH, type BitView, type BugView, type Line, type SceneState } from './scene.ts';
 
 const TAU = Math.PI * 2;
@@ -285,6 +285,8 @@ export class Actors {
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
       const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
       if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else if (l.kind === 'armor') { m.geometry = armorModel(l.armor); m.position.y += 8; m.scale.setScalar(15); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
+      // A second ring: this one has something of its own.
+      if (l.kind === 'weapon' && l.trait) this.flat(this.ringShape, l.x, 3, l.y, 32 + Math.sin(t * 4 + l.id) * 2, TRAIT_COLOR, 0.9);
       this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : l.kind === 'armor' ? RARITY_COLORS[ARMOR[l.armor].rarity] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
     }
   }

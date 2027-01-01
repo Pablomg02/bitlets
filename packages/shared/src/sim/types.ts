@@ -183,7 +183,7 @@ export interface Mega {
 /** `by` is who is opening it and `done` for how long. `quiet` is the seconds until it can be heard again, whoever tries. `left` is the seconds until it goes, once open, and until there is another one, once `gone`. */
 export interface Box { id: number; ring: RingId; x: number; y: number; by: Bit | null; done: number; quiet: number; open: boolean; gone: boolean; left: number }
 export interface Smoke { id: number; x: number; y: number; left: number }
-export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; damage: number; by: Bit | Bug; weapon: WeaponId }
+export interface Bullet { x: number; y: number; vx: number; vy: number; left: number; /** Seconds since it came out. */ age: number; damage: number; by: Bit | Bug; weapon: WeaponId }
 
 export type Loot = { id: number; x: number; y: number; toX: number; toY: number; age: number; /** Taking one item of a group removes the others. */ group: number; /** Who had earned it: whoever deleted the bug or the bit, or opened the box. */ whose?: number; /** The only one who can see it and take it. */ only?: Bit } & (
   | { kind: 'token'; value: number; /** Whether a bot left them there. Only the counters of tokens use it. */ bot?: boolean; /** How many of them somebody had brought from their account. */ brought?: number }

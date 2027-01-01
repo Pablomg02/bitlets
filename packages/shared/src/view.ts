@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, VEHICLE_IDS, WEAPON_IDS, WEAPON_SKINS, WARES, type BugId } from './content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, TRAIT_IDS, VEHICLE_IDS, WEAPON_IDS, WARES, type BugId } from './content.ts';
 import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
@@ -7,6 +7,7 @@ import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type
 import { hunted } from './sim/given.ts';
 import { fullHp } from './sim/kinds.ts';
 import { sharesOf } from './sim/mega.ts';
+import { packFinish } from './traits.ts';
 import { inSmoke, isHidden } from './sim/patches.ts';
 import type { Sim } from './sim/sim.ts';
 import type { Attack, Bit, Bug, Loot, PlacedFx, Vehicle } from './sim/types.ts';
@@ -22,18 +23,18 @@ const flagsOf = (b: Bit) =>
 
 const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}), ...(b.league ? { league: b.league } : {}) });
 const bitRow = (b: Bit): BitRow => [
-  b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), WEAPON_SKINS.indexOf(b.weapon.skin), flagsOf(b), Math.floor(b.tokens),
+  b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), packFinish(b.weapon), flagsOf(b), Math.floor(b.tokens),
   b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0, packArmor(b.armor),
 ];
 const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : fullHp(m))) * 1000), Math.round(Math.max(0, m.windup) * 100), (m.target || m.prey ? BUG_FLAG.chasing : 0) | (m.drawn ? BUG_FLAG.drawn : 0) | (m.whole ? BUG_FLAG.half : 0) | (showsLine(m) ? BUG_FLAG.aiming : 0), m.owner?.id ?? -1,
-  m.gun ? WEAPON_IDS.indexOf(m.gun.weapon.id) : -1, m.gun ? WEAPON_SKINS.indexOf(m.gun.weapon.skin) : 0, m.worn ? packArmor(m.worn) : Math.floor(m.pile)];
+  m.gun ? WEAPON_IDS.indexOf(m.gun.weapon.id) : -1, m.gun ? packFinish(m.gun.weapon) : 0, m.worn ? packArmor(m.worn) : Math.floor(m.pile)];
 /** What it is doing goes where others say what they carry. */
 const megaRow = (m: Bug, attack: Attack | null): BugRow => { const row: BugRow = [...bugRow(m)]; row[11] = attack ? ATTACKS.indexOf(attack) + 1 : 0; return row; };
 const vehicleRow = (v: Vehicle): VehicleRow => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1, VEHICLE_IDS.indexOf(v.kind)];
 const lootRow = (l: Loot): LootRow => {
   const x = Math.round(l.x), y = Math.round(l.y);
   if (l.kind === 'token') return [l.id, 0, x, y, l.value, 0];
-  if (l.kind === 'weapon') return [l.id, 1, x, y, WEAPON_IDS.indexOf(l.weapon.id), WEAPON_SKINS.indexOf(l.weapon.skin)];
+  if (l.kind === 'weapon') return [l.id, 1, x, y, WEAPON_IDS.indexOf(l.weapon.id), packFinish(l.weapon)];
   if (l.kind === 'armor') return [l.id, 5, x, y, ARMOR_IDS.indexOf(l.armor), Math.ceil(l.points)];
   if (l.kind === 'ammo') return [l.id, 4, x, y, AMMO_IDS.indexOf(l.ammo), l.value];
   return l.kind === 'ability' ? [l.id, 2, x, y, ABILITY_IDS.indexOf(l.ability), 0] : [l.id, 3, x, y, PATCH_IDS.indexOf(l.patch), 0];
@@ -51,11 +52,11 @@ export function selfOf(sim: Sim, b: Bit): Self {
   const back = backOf(b);
   return {
     x: round2(b.x), y: round2(b.y), vx: round2(b.vx), vy: round2(b.vy), kx: round2(b.kx), ky: round2(b.ky), hp: Math.max(0, Math.ceil(b.hp)), tokens: Math.floor(b.tokens + 0.001),
-    weapon: b.weapon.id, skin: b.weapon.skin, abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
+    weapon: b.weapon.id, skin: b.weapon.skin, ...(b.weapon.trait ? { trait: b.weapon.trait } : {}), abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
-    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
+    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, ...(back.trait ? { trait: back.trait } : {}), loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };
 }
 
@@ -95,7 +96,7 @@ export class Lens {
   }
 
   /** Everybody knows where it is and what is left. */
-  private market(): { market?: MarketRow } { const m = this.sim.market; return m ? { market: [m.at, m.open ? 1 : 0, Math.ceil(m.left), WARES.reduce((n, w, i) => n | (m.stock.includes(w) ? 1 << i : 0), 0)] } : {}; }
+  private market(): { market?: MarketRow } { const m = this.sim.market; return m ? { market: [m.at, m.open ? 1 : 0, Math.ceil(m.left), WARES.reduce((n, w, i) => n | (m.stock.includes(w) ? 1 << i : 0), 0), m.trait ? TRAIT_IDS.indexOf(m.trait) + 1 : 0] } : {}; }
 
   /** `known` holds the bits whose name and look this player already has. */
   snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean): Snapshot {

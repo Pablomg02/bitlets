@@ -99,7 +99,7 @@ test('from far enough there is time to walk away from its slide', () => {
 
 test('The Overflow gets bigger, hotter and quicker as it loses health', () => {
   const { overflow } = BUGS; assert.equal(girthOf('overflow', 1), overflow.radius); assert.equal(girthOf('overflow', 0), overflow.grows.radius); assert.equal(girthOf('ransomware', 0.2), BUGS.ransomware.radius);
-  const burns = (hp: number) => { const { sim, bug, me } = meet('overflow', 220); let hurt = 0, first = 0; run(sim, 20, () => { bug.hp = overflow.hp * hp; hurt += MAX_HP - me.hp; first ||= MAX_HP - me.hp; me.hp = MAX_HP; }); assert.ok(Math.abs(bug.r - girthOf('overflow', hp)) < 0.01); return { hurt, first }; };
+  const burns = (hp: number) => { const { sim, bug, me } = meet('overflow', 220); delete bug.gun!.weapon.trait; let hurt = 0, first = 0; run(sim, 20, () => { bug.hp = overflow.hp * hp; hurt += MAX_HP - me.hp; first ||= MAX_HP - me.hp; me.hp = MAX_HP; }); assert.ok(Math.abs(bug.r - girthOf('overflow', hp)) < 0.01); return { hurt, first }; };
   const full = burns(1), low = burns(0.1); assert.equal(full.first, WEAPONS.laser.damage); assert.ok(low.first > full.first * 1.5 && low.first < WEAPONS.laser.heat.most, 'never more than in our hands'); assert.ok(low.hurt > full.hurt * 1.4, `${full.hurt} ${low.hurt}`);
 });
 

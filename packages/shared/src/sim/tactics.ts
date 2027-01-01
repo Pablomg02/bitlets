@@ -1,5 +1,5 @@
 /** What a bot works out before it acts. Pure calculations, with nothing a person on the island could not see too. */
-import { BOMB_VEST, BUGS, PATCHES, WEAPONS, WEAPON_IDS, WIELD, rateOf, type Weapon, type WeaponId } from '../content.ts';
+import { BOMB_VEST, BUGS, PATCHES, WEAPONS, WIELD, rateOf, gunStats, type Gun, type Weapon, type WeaponId } from '../content.ts';
 import { dropOnDeletion } from '../economy.ts';
 import { TAU, clamp } from '../math.ts';
 import { backOf } from '../gun.ts';
@@ -20,10 +20,10 @@ export const hidden = (o: Foe) => o.kind === 'bit' && isHidden(o);
 /** The least a fight lasts. Whoever runs out before has to reload in the middle of it. */
 const FIGHT_SECONDS = 2;
 /** Being frozen is worse than what it hurts, and a ray is seldom on the same one all the time. */
-const power = (id: WeaponId) => { const { damage, pellets = 1, magazine = Infinity, chill, heat }: Weapon = WEAPONS[id]; return (heat ? (damage + heat.most) / 2 : damage) * (chill ? 1.4 : 1) * pellets * Math.min(rateOf(id), magazine / FIGHT_SECONDS); };
+const power = (id: Gun) => { const { damage, pellets = 1, magazine = Infinity, chill, heat } = gunStats(id); return (heat ? (damage + heat.most) / 2 : damage) * (chill ? 1.4 : 1) * pellets * Math.min(rateOf(id), magazine / FIGHT_SECONDS); };
 /** Damage per second that a weapon does on average at that distance to somebody who moves. */
-export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
-  const w: Weapon = WEAPONS[id], most = power(id);
+export function dpsAt(id: Gun, d: number, r = BIT_RADIUS): number {
+  const w = gunStats(id), most = power(id);
   if (w.kind === 'melee') return d < w.range + r ? most * 0.9 : 0;
   if (d > w.range) return 0;
   if (w.kind === 'beam' || w.kind === 'ray') return most * 0.85;
@@ -32,25 +32,25 @@ export function dpsAt(id: WeaponId, d: number, r = BIT_RADIUS): number {
   return (most * Math.min(1, (r + 4) / Math.max(1, d * w.spread!))) / (1 + (d / w.speed!) * 1.5);
 }
 /** The same for whoever suffers it, who also fears a blade that is about to arrive. */
-function dangerAt(id: WeaponId, d: number): number {
-  const w: Weapon = WEAPONS[id]; if (w.kind !== 'melee') return dpsAt(id, d);
+function dangerAt(id: Gun, d: number): number {
+  const w = gunStats(id); if (w.kind !== 'melee') return dpsAt(id, d);
   return (w.damage / w.cooldown) * clamp(1 - (d - w.range - BIT_RADIUS) / 150, 0, 1);
 }
 
-const spots = new Map<string, number>();
+const nameOf = (g: Gun) => (typeof g === 'string' ? g : g.trait ? `${g.id}+${g.trait}` : g.id), spots = new Map<string, number>();
 /** The distance at which `mine` has the greatest advantage over `theirs`. */
-export function bestDistance(mine: WeaponId, theirs: WeaponId): number {
-  const key = `${mine} ${theirs}`, known = spots.get(key); if (known !== undefined) return known;
+export function bestDistance(mine: Gun, theirs: Gun): number {
+  const key = `${nameOf(mine)} ${nameOf(theirs)}`, known = spots.get(key); if (known !== undefined) return known;
   let best = 0, most = -Infinity;
   for (let d = 40; d <= 700; d += 10) { const v = dpsAt(mine, d) * 1.05 - dangerAt(theirs, d); if (dpsAt(mine, d) > 0 && v > most) { most = v; best = d; } }
   // Blades need to be well inside their reach, because the other one moves too.
-  if (WEAPONS[mine].kind === 'melee') best = WEAPONS[mine].range * 0.75;
+  if (gunStats(mine).kind === 'melee') best = gunStats(mine).range * 0.75;
   spots.set(key, best);
   return best;
 }
 /** The most damage per second each weapon does at the distance it likes. */
-const PEAK = Object.fromEntries(WEAPON_IDS.map((w) => [w, Math.max(...[40, 80, 120, 160, 200, 240].map((d) => dpsAt(w, d)))])) as Record<WeaponId, number>;
-export const peak = (w: WeaponId) => PEAK[w];
+const PEAK = new Map<Weapon, number>();
+export function peak(g: Gun) { const w = gunStats(g); let n = PEAK.get(w); if (n === undefined) PEAK.set(w, (n = Math.max(...[40, 80, 120, 160, 200, 240].map((d) => dpsAt(g, d))))); return n; }
 
 /** Health and armour, which everybody can see. */
 export const lifeOf = (b: Bit) => Math.max(1, b.hp) + (b.armor?.points ?? 0);
@@ -66,7 +66,7 @@ export function toughness(b: Bit, own: boolean): number {
 export function edge(b: Bit, o: Bit): number {
   const d = clamp(gap(b, o), 40, 400), rate = (x: Bit, y: Bit) => {
     // Halfway between where they are and where whoever attacks would like to be.
-    const like = bestDistance(x.weapon.id, y.weapon.id); return (dpsAt(x.weapon.id, d) + dpsAt(x.weapon.id, like) * 2) / 3 + 1;
+    const like = bestDistance(x.weapon, y.weapon); return (dpsAt(x.weapon, d) + dpsAt(x.weapon, like) * 2) / 3 + 1;
   };
   return (toughness(b, true) / rate(o, b)) / (toughness(o, false) / rate(b, o));
 }
@@ -74,9 +74,9 @@ export const oddsOf = (e: number) => (e * e) / (1 + e * e);
 
 /** Seconds of shooting that a bug takes, and the damage it does meanwhile to somebody who does not dodge. */
 export function bugCost(b: Bit, m: Bug): { seconds: number; damage: number } {
-  const w = inHands(b), most = w === WEAPONS[b.weapon.id] ? peak(b.weapon.id) : w.damage / w.cooldown, seconds = toughnessOf(m) / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
+  const w = inHands(b), most = w === gunStats(b.weapon) ? peak(b.weapon) : w.damage / w.cooldown, seconds = toughnessOf(m) / Math.max(1, most), spec = BUGS[m.type], big = m.r > 30;
   if (m.gun) {
-    const theirs: Weapon = WEAPONS[m.gun.weapon.id], { burst, rest, draw, line = 0 } = WIELD[m.gun.weapon.id]!, each = theirs.heat ? (theirs.damage + theirs.heat.most) / 2 : theirs.damage;
+    const theirs = gunStats(m.gun.weapon), { burst, rest, draw, line = 0 } = WIELD[m.gun.weapon.id]!, each = theirs.heat ? (theirs.damage + theirs.heat.most) / 2 : theirs.damage;
     return { seconds, damage: Math.max(0, seconds - draw - line) * ((burst * each * (theirs.pellets ?? 1) * 0.6) / (burst * theirs.cooldown + rest + line)) };
   }
   const free = w.kind === 'melee' ? 0 : big ? 6 : 1.6;
@@ -104,4 +104,4 @@ export function escape(sim: Sim, b: Bit, from: readonly Point[], last: number): 
   return best;
 }
 
-export const speedOf = (b: Bit) => walkSpeed(b.weapon.id, b.overclock > 0, backOf(b)?.id, b.armor?.id, b.frost);
+export const speedOf = (b: Bit) => walkSpeed(b.weapon, b.overclock > 0, backOf(b), b.armor?.id, b.frost);

@@ -56,7 +56,7 @@ export interface Player {
 export interface Spawn extends SpawnOptions { marks?: Marks }
 
 /** The weapon that goes with a bit when it uploads, in its hands or on its back. A protected one is already in the account, and so are the basic ones. The one that a bug lent stays on the island. */
-export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !w.given && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin } : null; };
+export const weaponOut = (b: Bit): Held | null => { const w = foundOf(b); return w && !w.given && !b.protected && isStorable(w.id) ? { id: w.id, skin: w.skin, ...(w.trait ? { trait: w.trait } : {}) } : null; };
 /** The armour that goes with it, in whole points. */
 export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id, points: Math.floor(armor.points) };
 /** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */

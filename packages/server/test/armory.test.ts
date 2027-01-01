@@ -95,6 +95,12 @@ test('a server that stops halfway gives the outfit back once, and nothing goes a
   q.bit.shield = 0; await q.die(1); q.send({ t: 'again', entry: 0, ...wearing(a, WHOLE) }); assert.deepEqual((await q.wait('resume', 1)).wears, WHOLE); const r = await play(a.cookie); assert.deepEqual([r.bit, r.welcome.wears], [q.bit, undefined]); await r.leave();
 });
 
+test('a weapon with a trait at home is not the one that an outfit asks for', async () => {
+  const a = await someone(1000), o: Outfit = { ...noOutfit(), weapon: 'shotgun' }, cost = billFor(o, { weapons: [], armor: [], supplies: a.me().supplies }).cost; assert.ok(cost > 0);
+  server.accounts.record(a.id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon: { id: 'shotgun', skin: 'stock', trait: 'deep' } }); assert.equal((await a.buy(o, cost)).status, 200); assert.deepEqual(a.me().stored.map((s) => s.trait), ['deep', undefined]);
+  assert.equal((await a.buy(o, cost)).body.error, 'new_price', 'now there is an ordinary one');
+});
+
 test('what was there before the armoury does not count as bought', () => {
   const at = mkdtempSync(join(dir, 'before-')), old = openDatabase(at); old.exec("INSERT INTO accounts (name, password, recovery, created, look) VALUES ('before', '', '', 0, '{}'); INSERT INTO stored (account, kind, item, skin, since, amount) VALUES (1, 'weapon', 'rifle', 'stock', 0, 1), (1, 'patch', 'patch', 'stock', 0, 4)"); old.exec(BEFORE_ARMORY); old.close();
   const db = openDatabase(at), p = new Accounts(db).profile(1)!; db.close(); assert.deepEqual([p.armory, p.stored.length, p.supplies.patches.patch], [0, 1, 4]);

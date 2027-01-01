@@ -2,10 +2,11 @@
  * The Monolith: the big bug that takes several bits. It is announced, falls from the sky, stays for a while and leaves. It mends all the time, so alone nobody gets anywhere, and everybody who helps to
  * bring it down has loot of their own: around it, meeting others is a reason to get on. What bots make of it is at the end.
  */
-import { ABILITIES, ABILITY_IDS, AMMO, BOT_RAID, BUGS, MAX_HP, MEGA, type AbilityId } from '../content.ts';
+import { ABILITIES, ABILITY_IDS, AMMO, BOT_RAID, BUGS, MAX_HP, MEGA, TRAIT_ODDS, type AbilityId } from '../content.ts';
 import { ammoOf } from '../gun.ts';
 import { TAU, angleTo, clamp } from '../math.ts';
 import { METEOR_SECONDS } from '../protocol.ts';
+import { withTrait } from '../traits.ts';
 import { RING_TILES, TILE_H, TILE_W, ringAt, zoneAt } from '../world.ts';
 import { fullArmor } from './armor.ts';
 import { newBug } from './bugs.ts';
@@ -169,7 +170,7 @@ export function payOut(sim: Sim, m: Mega, bug: Bug) {
   if (!n) return;
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [lucky[i], lucky[j]] = [lucky[j]!, lucky[i]!]; }
   // They do not grow with how many helped. With three or more, nobody gets two.
-  const worn = fullArmor('heavy'), prizes = [{ kind: 'weapon' as const, weapon: { id: rng.pick(MEGA.loot.weapons), skin: sim.botSkin() } }, { kind: 'armor' as const, armor: worn.id, points: worn.points }, { kind: 'ability' as const, ability: rng.pick(LEGENDS) }];
+  const worn = fullArmor('heavy'), prizes = [{ kind: 'weapon' as const, weapon: withTrait(sim.chance, { id: rng.pick(MEGA.loot.weapons), skin: sim.botSkin() }, TRAIT_ODDS.monolith) }, { kind: 'armor' as const, armor: worn.id, points: worn.points }, { kind: 'ability' as const, ability: rng.pick(LEGENDS) }];
   prizes.forEach((what, i) => { const [x, y] = spot(90); keep(sim.drop(x, y, what), lucky[i % n]!); });
 }
 /** Whoever leaves the match takes nothing: the rest share it among them. */
