@@ -144,7 +144,7 @@ ${p.figure('miner', 'A round bug with a yellow helmet and a pick, next to a heap
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
 <p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
-<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too, which nobody sells.</p>
+<p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
 <p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
@@ -326,7 +326,7 @@ ${p.abilities({
   cloak: { alt: 'A bit turns almost invisible inside a cloud of smoke', text: `Your rivals cannot see you for ${p.s(p.facts.cloak)}, not even on the map, and bugs and bots stop chasing you. Shooting gives you away.` },
 })}
 <h2>The ones you have to find</h2>
-<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'the big bugs')}. Some ${to('collection', 'challenges')} give them too. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
+<p>Bugs drop them, and the ${p.t.rarity.legendary.toLowerCase()} ones only come from ${to('bugs', 'the big bugs')} and ${to('machines', 'the black market')}. Some ${to('collection', 'challenges')} give them too. If you upload with one, it stays ${to('collection', 'in your inventory')}.</p>
 ${p.foundAbilities({
   repair: { alt: 'A bit heals, surrounded by green crosses', text: `You recover ${p.ABILITIES.repair.heal} health in ${p.s(p.ABILITIES.repair.seconds)}. Any hit stops it, so hide first or put up a shield.` },
   blades: { alt: 'Three katanas spin around a bit and reach another one', text: `Three katanas spin around you for ${p.s(p.ABILITIES.blades.seconds)}. Each cut takes ${p.ABILITIES.blades.damage} health. They do not go through walls.` },

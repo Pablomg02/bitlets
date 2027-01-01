@@ -357,15 +357,14 @@ export class Sim {
     const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     if (b.opening) return null;
-    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, m = this.machineNear(b);
-    const ride = v && { k: 'ride' as const, vehicle: v.id }, pact = pal && { k: 'pact' as const, bit: pal.id }, shop = m && { k: 'machine' as const, machine: this.world.machines.indexOf(m) };
+    const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, stall = this.market && atMarket(this.market, b) ? this.world.stalls[this.market.at]! : null, m = stall ? { x: stall[0], y: stall[1] } : this.machineNear(b);
+    const ride = v && { k: 'ride' as const, vehicle: v.id }, pact = pal && { k: 'pact' as const, bit: pal.id }, shop = stall ? { k: 'market' as const } : m && { k: 'machine' as const, machine: this.world.machines.indexOf(m as Machine) };
     const far = (o: { x: number; y: number } | null) => (o ? Math.hypot(o.x - b.x, o.y - b.y) : Infinity), wall = m ? fromMachine(m, b) : Infinity, person = far(pal);
     if (ride && (b.calm < ESCAPE || far(v) * CLOSER < Math.min(far(box), wall < TOUCHING ? 0 : wall < AGAINST ? wall : Infinity, person < BESIDE ? person : Infinity))) return ride;
     // What one has walked up to, then any vehicle, and last what is only around.
     if (box) return { k: 'open', box: box.id };
     if (wall < AGAINST) return shop;
     if (person < BESIDE) return pact;
-    if (!ride && this.market && atMarket(this.market, b)) return { k: 'market' };
     return ride ?? pact ?? shop;
   }
   use(b: Bit) {
@@ -612,7 +611,7 @@ export const isWorth = (w: Held) => WEAPONS[w.id].tier > 0 || w.skin !== 'stock'
 const leaves = (b: Bit): Held | null => { const w = foundOf(b); return w && !b.protected && isWorth(w) ? w : b.bot && isWorth(b.base) ? b.base : null; };
 
 /** How far the middle of a bit is from the walls of a machine. */
-const fromMachine = (m: Machine, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
+const fromMachine = (m: { x: number; y: number }, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   // It is asked thousands of times per second, nearly always about somebody who is far.

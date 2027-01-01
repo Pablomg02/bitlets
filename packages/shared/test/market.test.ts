@@ -54,6 +54,12 @@ test('nobody buys from far, from a closed one or what it does not have', () => {
   assert.deepEqual(sim.hint(me), { k: 'market' }); m.open = false; assert.ok(!deal(sim, me, 'heavy')); assert.notEqual(sim.hint(me)?.k, 'market'); assert.equal(me.tokens, 3000);
 });
 
+test('a scooter left next to it does not get in the way of whoever walks up to it', () => {
+  const { sim, m, me } = meet(), [x, y] = getWorld().stalls[m.at]!; me.y = y + 42; me.calm = 99;
+  for (const d of [20, 34, 50]) { sim.vehicles = [{ id: 9, kind: 'scooter', x: x + 10 + d, y: me.y, a: 0, battery: 1, speed: 0, driver: null, passenger: null }]; me.x = x + 10; assert.deepEqual(sim.hint(me), { k: 'market' }, String(d)); }
+  me.y = y + 105; sim.vehicles[0]!.y = me.y; assert.equal(sim.hint(me)?.k, 'ride', 'from further away, the vehicle');
+});
+
 test('everybody sees where it is and what is left', () => {
   const { sim, m, me } = meet(); m.stock = ['laser', 'heavy']; const far = sim.spawn({ name: 'far' }); far.x = 900; const read = () => new SnapshotReader().read(new SnapshotWriter().write(new Lens(sim).snapshot(far, far, 1, 1, new Set(), true)));
   assert.deepEqual(read().market, [m.at, 1, Math.ceil(m.left), (1 << WARES.indexOf('laser')) | (1 << WARES.indexOf('heavy'))]); sim.deal(me, 'laser'); assert.equal(read().market![3], 1 << WARES.indexOf('heavy'));

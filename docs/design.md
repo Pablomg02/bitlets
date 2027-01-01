@@ -685,7 +685,7 @@ Basic, common, rare, ultra rare and legendary. It says how hard something is to 
 - **Weapons:** the ones that are never lost are basic. The rest go by their price, and what only The Firewall and The Goose carry on the island is legendary.
 - **Armour:** the better the piece, the harder it is to find.
 - **Abilities:** bugs drop a common one four times as often as an ultra rare one, and a rare one twice as often. On the island, the legendary ones only come
-  from The Firewall and The Goose, which always drop one, and from The Monolith. The Ransomware and The Overflow always drop a rare or an ultra rare one.
+  from The Firewall and The Goose, which always drop one, from The Monolith and from [the black market](#the-black-market). The Ransomware and The Overflow always drop a rare or an ultra rare one.
 
 ### Abilities
 
