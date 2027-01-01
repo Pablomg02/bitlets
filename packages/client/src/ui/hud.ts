@@ -34,7 +34,7 @@ const TAG = 80;
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** What the `use` key would do and, underneath, what one should know before pressing it. */
-export interface Hint { text: string; more?: string; use: UseHint }
+export interface Hint { text: string; /** In one line or more. */ more?: string; use: UseHint }
 
 /** Everything on screen during a match except the labels that follow characters. */
 export class Hud {
@@ -123,7 +123,7 @@ export class Hud {
       case 'open': return { text: x.openBox, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), more: unwilling(match, use.bit), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
-      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: weaponName(l.weapon, 'stock', l.trait), more: [l.trait ? traitDoes(l.trait) : '', this.swapping(match.me!)].filter(Boolean).join('. '), use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
+      case 'take': { const l = match.scene.loot.find((q) => q.id === use.loot); return !l ? null : l.kind === 'weapon' ? { text: weaponName(l.weapon, 'stock', l.trait), more: [l.trait ? traitDoes(l.trait) : '', this.swapping(match.me!)].filter(Boolean).join('\n'), use } : l.kind === 'ability' ? { text: x.ability[l.ability], use } : null; }
     }
   }
 
@@ -244,15 +244,15 @@ export class Hud {
     this.wearing.hidden = !me.armor; if (me.armor) { this.wearing.title = fill(x.wearing, { points: me.armor.points }); const { points } = ARMOR[me.armor.id]; this.armour.style.width = `${points}%`; this.plates.style.width = `${(me.armor.points / points) * 100}%`; }
     this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
     if (match.prediction) {
-      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = weaponName(id, twins ? skin : 'stock', gun.weapon.trait), other = !back ? '' : weaponName(back.id, twins ? back.skin : 'stock', back.trait);
+      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = weaponName(id, twins ? skin : 'stock'), { trait } = gun.weapon, whole = weaponName(id, twins ? skin : 'stock', trait), other = !back ? '' : weaponName(back.id, twins ? back.skin : 'stock');
       this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / gunStats(gun.weapon).reload!) * 100}%` : '0';
-      if (kind) this.when(this.gun, [name, loaded, spareOf(gun, id), gun.reload > 0, x.play].join(), () => {
-        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.textContent = gun.reload > 0 ? x.reloading : name;
-        this.gun.classList.toggle('low', loaded <= magazineOf(gun.weapon) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${name}, ${loaded} / ${spareOf(gun, id)}`);
+      if (kind) this.when(this.gun, [whole, loaded, spareOf(gun, id), gun.reload > 0, x.play].join(), () => {
+        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.replaceChildren(gun.reload > 0 ? x.reloading : name, ...(trait && gun.reload <= 0 ? [h('small', null, x.trait[trait])] : [])); this.gun.classList.toggle('special', !!trait); this.gun.title = trait ? traitDoes(trait) : '';
+        this.gun.classList.toggle('low', loaded <= magazineOf(gun.weapon) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${whole}, ${loaded} / ${spareOf(gun, id)}`);
       });
       this.other.hidden = !back;
-      if (back) this.when(this.other, [other, loadedOf(back), backKind && spareOf(gun, back.id), x.play].join(), () => {
-        this.other.replaceChildren(h('b', null, 'X'), h('span', { class: 'what' }, other, h('small', null, backKind ? `${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''))); this.other.setAttribute('aria-label', fill(x.otherWeapon, { weapon: other }) + (backKind ? `, ${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''));
+      if (back) this.when(this.other, [other, back.trait, loadedOf(back), backKind && spareOf(gun, back.id), x.play].join(), () => {
+        this.other.replaceChildren(h('b', null, 'X'), h('span', { class: 'what' }, other, h('small', null, backKind ? `${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''))); this.other.setAttribute('aria-label', fill(x.otherWeapon, { weapon: weaponName(back.id, twins ? back.skin : 'stock', back.trait) }) + (backKind ? `, ${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''));
       });
     }
     const cool = match.prediction?.cooldowns ?? me.cooldowns;
