@@ -542,7 +542,7 @@ ${p.figure('city-en', 'A hillside by the sea with three streets of houses, from 
 <p>There are ${p.league.count} leagues, from ${p.t.league.names.abacus} to ${p.t.league.names.singularity}. When the week ends, the first ${p.league.up} go up and the last ${p.league.down} go down. If you have not finished a public match that week, you stay where you are. What you win is the badge, which the others see next to your name in a match.</p>
 <p>It is all under <strong>${p.t.tabRanking}</strong>. The others in your group see your name, your bit, your points and your place, and what you win on the island only shows up the next day. If you leave the ranking in <strong>${p.t.tabAccount}</strong>, they see a bot instead of you.</p>
 <h2>Without an account</h2>
-<p>You can try the plot with ${p.plot.trial} that are not real, and see it in a city where all the neighbours are bots. Nothing of it is kept.</p>`,
+<p>There is a trial plot, with ${p.plot.trial} that are lent, to see what yours could be like. You can also see it in a city where all the neighbours are bots. Nothing of it is kept.</p>`,
     },
   },
 };

@@ -44,6 +44,7 @@ export const ammoIcon = (id: AmmoId) => draw('32 32', 'M4 14l3-6 3 6v14H4ZM13 9l
 export const armorIcon = (id: ArmorId) => { const [plate, strap] = ARMOR_COLORS[id]; return draw('32 32', 'M9 4l4 3h6l4-3 6 5-3 6v13H6V15L3 9Z', [[plate, 'M9 4l4 3h3v21H6V15L3 9Z'], [strap, 'M23 4l-4 3h-3v21h10V15l3-6Z'], ['rgb(255 255 255 / 0.4)', 'M9 11h6v6H9Z'], ['rgb(255 255 255 / 0.2)', 'M17 11h6v6h-6Z'], [INK, 'M6 21h20v2H6Z']]); };
 /** What each bar of the match measures. */
 export const heart = () => draw('32 32', 'M16 28 4 17V9l5-5h4l3 4 3-4h4l5 5v8Z', [['#d9ffe9', 'M4 9l5-5h4l3 4v7l-12 2Z'], ['#a5f0c6', 'M16 8l3-4h4l5 5v8l-12-2Z'], ['#7ef0b0', 'M4 17l12-2v13Z'], ['#4fcf8d', 'M28 17l-12-2v13Z']]);
+export const bulbIcon = () => draw('32 32', 'M10 3h12l6 7-1 6-6 6v7H11v-7l-6-6-1-6Z', [['#fff4c2', 'M10 4h7l-4 9-9-3Z'], ['#ffe48a', 'M17 4h5l6 6-15 3Z'], ['#ffcf4a', 'M4 10l9 3-1 9-7-6Z'], ['#e9a52c', 'M13 13l15-3-1 6-6 6h-9Z'], ['#8f86c4', 'M11 23h10v3H11Z'], ['#5d5590', 'M11 26h10v3H11Z']]);
 export const bolt = () => draw('32 32', 'M19 3 6 18h8l-2 11 14-16h-8Z', [['#ffe48a', 'M19 3 6 18h8Z'], ['#ffcf4a', 'M14 18l5-15-1 10-6 16Z'], ['#e9a52c', 'M18 13h8L12 29Z']]);
 /** The ways out of the picture: the portable shop, uploading and the menu. */
 export const shopIcon = () => draw('32 32', 'M5 5h22l3 8-3 3v12H5V16l-3-3Z', [['#ff8f7a', 'M5 5h5l-2 11H5l-3-3Z'], ['#fff4e2', 'M10 5h6v11H8Z'], ['#ff8f7a', 'M16 5h6l2 11h-8Z'], ['#fff4e2', 'M22 5h5l3 8-3 3h-3Z'], ['#cdb8f2', 'M6 17h20v10H6Z'], ['#7a6aa8', 'M9 19h7v8H9Z'], ['#c4f0ff', 'M18 19h6v5h-6Z']]);

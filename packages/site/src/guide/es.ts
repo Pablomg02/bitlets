@@ -542,7 +542,7 @@ ${p.figure('city-es', 'Una ladera junto al mar con tres calles de casas, desde p
 <p>Hay ${p.league.count} ligas, de ${p.t.league.names.abacus} a ${p.t.league.names.singularity}. Al acabar la semana, los ${p.league.up} primeros suben y los ${p.league.down} últimos bajan. Si esa semana no has terminado ninguna partida pública, te quedas donde estás. Lo que ganas es la insignia, que los demás ven junto a tu nombre en las partidas.</p>
 <p>Todo está en <strong>${p.t.tabRanking}</strong>. Los demás de tu grupo ven tu nombre, tu bit, tus puntos y tu puesto, y lo que ganas en la isla no les aparece hasta el día siguiente. Si sales de la clasificación en <strong>${p.t.tabAccount}</strong>, ven un bot en tu lugar.</p>
 <h2>Sin cuenta</h2>
-<p>Puedes probar la parcela con ${p.plot.trial} de mentira, y verla en una ciudad donde todos los vecinos son bots. No se guarda nada.</p>`,
+<p>Hay una parcela de prueba, con ${p.plot.trial} prestados, para que veas cómo sería la tuya. También puedes verla en una ciudad donde todos los vecinos son bots. No se guarda nada.</p>`,
     },
   },
 };

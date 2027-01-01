@@ -46,7 +46,7 @@ test('without an account it is the same', async () => {
 });
 
 test('the browser remembers what it has explained, and the week in which it saw each thing of the shelf', () => {
-  for (const odd of [undefined, null, 7, 'x', [], {}, { told: 1, shelf: 'x' }, { shelf: { bench: 3, fountain: 'x', __proto__: 3 } }]) assert.deepEqual(readNotes(odd), { told: false, tried: false, shelf: {} });
+  for (const odd of [undefined, null, 7, 'x', [], {}, { told: 1, shelf: 'x' }, { shelf: { bench: 3, fountain: 'x', __proto__: 3 } }]) assert.deepEqual(readNotes(odd), { told: false, tried: false, folded: false, turned: false, shelf: {} });
   const notes = readNotes({ told: true }), { things, ends } = shelfAt(NOW), [id] = things; assert.ok(look(notes, things, NOW)); assert.ok(!look(notes, things, NOW), 'nothing else to write'); assert.ok(isNew(notes, id!, NOW)); assert.ok(isNew(notes, id!, ends - 1), 'all the week'); const again = readNotes(JSON.parse(JSON.stringify(notes))); assert.deepEqual(again, notes); assert.ok(!isNew(again, id!, ends), 'and not when it comes back');
 });
 
