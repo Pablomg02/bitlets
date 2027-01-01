@@ -82,7 +82,7 @@ function start() {
   /** To the plot or to the city. */
   async function away(go: () => ReturnType<Door['enter']>): Promise<void> {
     // Somebody who has already said that they are going to the island, or to another place, is not to be in two.
-    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } menu.working(true); if (!view) { waiting = () => void away(go); if (lost) location.reload(); return; }
+    if (menu.busy) return; if (blind) { dialog.message(t().noGraphics, t().noGraphicsText, t().close); return; } dialog.close(); menu.working(true); if (!view) { waiting = () => void away(go); if (lost) location.reload(); return; }
     const error = await go(); menu.working(false); if (error) menu.say(t().error[error]); else if (door!.inside) menu.hide();
   }
   /** The house behind the menu is a way in too. */
@@ -151,7 +151,7 @@ function start() {
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
       entry: profile ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
-      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
+      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
     if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }

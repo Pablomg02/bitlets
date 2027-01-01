@@ -26,7 +26,7 @@ export interface EndingActions {
   /** What a guest had uploaded in other lives and still waits for an account. */
   earlier: { tokens: number; minutes: number } | null;
   /** What comes next in their plot, if they have one. */
-  ahead(): Ahead | null; toPlot(): void; /** Who was in the lead when this life deleted them. */ toppled: string | null;
+  ahead(): Ahead | null; toPlot(): void; /** Who was in the lead when this life deleted them. */ toppled: string | null; /** What this upload has opened in the menu, in words. */ opened: string;
   again(): void; menu(): void; keep(): void;
 }
 /** What the tokens of an upload take to go up. */
@@ -42,7 +42,9 @@ export class Dialog {
   close() { this.forget(); this.root.hidden = true; }
   /** Whether the rest of the end of a match is unfolded. Whoever wants it finds it so the next time. */ private more = false;
   private coming: (() => void) | null = null; private due: ReturnType<typeof setTimeout> | undefined;
-  private forget() { clearTimeout(this.due); this.coming = null; }
+  private forget() { clearTimeout(this.due); this.coming = this.away = null; }
+  /** What Escape does, in the ones that can be put away like that. */ private away: (() => void) | null = null;
+  constructor() { addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open && this.away) { e.preventDefault(); this.away(); } }); }
   /** Closes what there is and shows something else in a moment. Until then there is nothing to press. */
   later(ms: number, show: () => void) { this.close(); this.coming = show; this.due = setTimeout(() => this.hurry(), ms); }
   /** Shows now what was coming. False when nothing was. */
@@ -76,7 +78,7 @@ export class Dialog {
     draw(); const menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
     this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o, kept)), up ? h('p', null, kept) : null, things, same,
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
-      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, goal, fold, rest, bring),
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, goal, fold, rest, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
       h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut ? null : again(!up || !claim), !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, menu(!!m.cut && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });
@@ -148,7 +150,7 @@ export class Dialog {
   /** They have gone up to another league. Nothing comes with it: only what they have done, with room. */
   promoted(r: LeagueResult, done: (look: boolean) => void) {
     const x = t(), to = r.league + r.moved, leave = (look: boolean) => { this.close(); done(look); };
-    this.show(h('div', { class: 'promoted' }, leagueBadge(to, false), h('h2', null, fill(x.league.promoted, { league: leagueTitle(to) })), h('p', null, placeText(r)), h('p', { class: 'note' }, x.league.newStart)), h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: () => leave(true) }, x.league.see), h('button', { type: 'button', onclick: () => leave(false) }, x.close)));
+    this.show(h('div', { class: 'promoted' }, leagueBadge(to, false), h('h2', null, fill(x.league.promoted, { league: leagueTitle(to) })), h('p', null, placeText(r)), h('p', { class: 'note' }, x.league.newStart)), h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: () => leave(true) }, x.league.see), h('button', { type: 'button', onclick: () => leave(false) }, x.close))); this.away = () => leave(false);
   }
 
   /** What the match to create will be like. */

@@ -75,7 +75,8 @@ export const api = {
   me: () => call<Profile | null>('GET', '/api/me'),
   leaderboard: () => call<{ name: string; tokens: number }[]>('GET', '/api/leaderboard'),
   // In every way in, `keep` is whether to stay signed in after closing the browser. The second step goes by what was said with the password.
-  signUp: (name: string, password: string, keep: boolean, look: Look, claim: string[]) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim }),
+  /** `uploads` is how many times they have uploaded as a guest, with the ones of `claim`. */
+  signUp: (name: string, password: string, keep: boolean, look: Look, claim: string[], uploads: number) => call<Entered>('POST', '/api/signup', { name, password, keep, look, claim, uploads }),
   signIn: (name: string, password: string, keep: boolean) => call<Entered | SecondStep>('POST', '/api/login', { name, password, keep }),
   secondStep: (ticket: string, code: string) => call<Entered>('POST', '/api/login/code', { ticket, code }),
   recover: (name: string, code: string, password: string, keep: boolean, second?: string) => call<Entered>('POST', '/api/recover', { name, code, password, keep, second }),

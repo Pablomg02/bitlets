@@ -3,6 +3,7 @@
  * wire.ts. The server ignores binary messages, so nothing a client sends reaches that code.
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
+import type { Step } from './steps.ts';
 import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
@@ -206,6 +207,8 @@ export type ServerMessage =
       next?: Nearest;
       /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
       supplies?: Supplies & { full?: 1 };
+      /** What this life has opened in the menu of the account: an upload, or something that it has won for the inventory. */
+      opens?: Step;
       /** What it has added to the weekly league, and the place where it leaves one, once the league has opened for the account. `ahead` is who comes before, and the points that it takes to pass them. */
       league?: { league: number; points: number; place: number; ahead?: { name: string; points: number } };
       /** Challenges with a deadline completed with this match, and what each one gave. */

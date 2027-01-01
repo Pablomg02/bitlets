@@ -20,10 +20,12 @@ export class Box {
   /** Presses it, as whoever looks at the page would: what holds it hears it first. */
   press() { if (this.disabled) throw new Error('it cannot be pressed'); const up: Box[] = []; for (let b: Box | null = this; b; b = b.parentElement) up.unshift(b); const e = { target: this, currentTarget: this, detail: 1 }; for (const b of up) for (const f of b.heard.click ?? []) f(e); this.onclick?.(e); }
 }
-const kept = new Map<string, string>();
+const kept = new Map<string, string>(), keys: ((e: object) => void)[] = [];
+/** Presses a key, wherever one is. */
+export const key = (k: string) => { for (const f of [...keys]) f({ key: k, preventDefault() {} }); };
 /** What the browser remembers. */
 export const memory = kept;
 Object.assign(globalThis, {
-  document: { hidden: false, activeElement: null, body: new Box('body'), documentElement: {}, createElement: (tag: string) => new Box(tag), createElementNS: (_: string, tag: string) => new Box(tag), addEventListener() {} }, requestAnimationFrame: () => 0, addEventListener() {}, matchMedia: () => ({ matches: false }), Element: Box, HTMLElement: Box, HTMLInputElement: class {},
+  document: { hidden: false, activeElement: null, body: new Box('body'), documentElement: {}, createElement: (tag: string) => new Box(tag), createElementNS: (_: string, tag: string) => new Box(tag), addEventListener() {} }, requestAnimationFrame: () => 0, addEventListener: (k: string, f: (e: object) => void) => { if (k === 'keydown') keys.push(f); }, CSS: { escape: (s: string) => s }, matchMedia: () => ({ matches: false }), Element: Box, HTMLElement: Box, HTMLInputElement: class {},
 });
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) } });

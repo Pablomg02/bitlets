@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { memory, type Box } from './page.ts';
-import { ALL_OPEN, ARMORY, DEFAULT_LOOK, MAX_ENTRY, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
+import { key, memory, type Box } from './page.ts';
+import { ALL_OPEN, ARMORY, BEFORE, DEFAULT_LOOK, MAX_ENTRY, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
 import type { Studio } from '../src/render/studio.ts';
@@ -11,10 +11,10 @@ setLanguage('en');
 const INFO = { name: 'Bitlets', signup: true, privateRooms: true, friends: true, suggestions: true, source: '', guide: 'https://example.org', players: 0, operator: '' } as ServerInfo;
 const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0, look: { ...DEFAULT_LOOK }, rank: 3, created: 7, weapons: [], collection: ['pistol:stock', 'knife:stock'], bought: [], totals: {}, challenges: [], stored: [], storedAbilities: [], storedArmor: [], supplies: noStock(), armory: 0, twoFactor: false, backupLeft: 0, twoFactorEnds: null, notice: null, previousRecoveryUntil: null, nameChange: null, nameRemoved: null, inRanking: true, league: null, ...o });
 /** The real menu, with a server that says this. */
-async function open(profile: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = []) {
-  const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
+async function open(who: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = []) {
+  let profile = who; const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
   const settings = loadSettings(), menu = new Menu(settings, { ready: false } as unknown as Studio, { play: () => void went.push('play'), createRoom() {}, invite() {}, alone() {}, changed() {}, plot: () => void went.push('plot'), city: () => void went.push('city'), plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted: (r, done) => { said.push(r); done(false); } }), root = menu.root as unknown as Box;
-  const all = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; }), page = { menu, settings, asked, went, all, tabs: () => all('nav button').filter((b) => b.dataset.item?.startsWith('tab ')).map((b) => b.dataset.item!.slice(4)), count: () => all('button, input, a').length, intro: () => all('.intro')[0]?.dataset.item?.slice(6) ?? null, left: () => all('.start')[0]!.text, get: (item: string) => all(`[data-item="${item}"]`)[0] ?? null, back: async () => { menu.show(); await new Promise((r) => setTimeout(r, 5)); } };
+  const all = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; }), page = { menu, settings, serve: (p: Profile) => { profile = p; }, asked, went, all, tabs: () => all('nav button').filter((b) => b.dataset.item?.startsWith('tab ')).map((b) => b.dataset.item!.slice(4)), count: () => all('button, input, a').length, intro: () => all('.intro')[0]?.dataset.item?.slice(6) ?? null, left: () => all('.start')[0]!.text, get: (item: string) => all(`[data-item="${item}"]`)[0] ?? null, back: async () => { menu.show(); await new Promise((r) => setTimeout(r, 5)); } };
   await page.back(); return page;
 }
 const TABS = { armory: 'inventory', league: 'ranking', shop: 'shop' } as const;
@@ -37,13 +37,12 @@ test('several uploads in a row open everything that they have to, and it is intr
 
 test('whoever had an account before sees all of it, as it was, and nothing is introduced', async () => {
   memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.bring, en.baseWeapon, en.twoAbilities, en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
-  memory.clear(); const over = await open(person({ totals: { opened: 5, uploads: 1 } })); assert.equal(over.tabs().length, 6, 'also after starting over'); assert.equal(over.intro(), null);
 });
 
 test('a guest opens the same with their uploads, and takes it along to an account', async () => {
   memory.clear(); const page = await open(null), end = (o: object = {}) => page.menu.received({ t: 'end', how: 'uploaded', saved: false, balance: null, summary: { tokens: 9 }, ...o } as unknown as Extract<ServerMessage, { t: 'end' }>); assert.deepEqual(page.tabs(), ['bit', 'options', 'account']); assert.ok(page.left().includes(en.steps.first.split('{')[0]!));
   page.menu.taken(true, null); end(); assert.equal(page.settings.uploads, 0, 'a private match'); page.menu.taken(false, null); end({ how: 'deleted' }); assert.equal(page.settings.uploads, 0); end(); await page.back(); assert.equal(page.intro(), 'armory'); assert.ok(page.all('.intro')[0]!.text.includes(en.steps.guest.armory)); end(); await page.back(); assert.ok(page.tabs().includes('ranking'));
-  const mine = await open(person({ totals: { uploads: 1 } })); assert.ok(mine.tabs().includes('ranking'), 'what they had seen does not close'); assert.ok(mine.tabs().includes('inventory'));
+  const mine = await open(person({ totals: { uploads: 1, opened: 1 } })); assert.ok(mine.tabs().includes('ranking'), 'the server adds the one that it did not know of'); assert.ok(mine.left().includes(en.steps.names.city)); assert.equal(mine.settings.uploads, 0, 'they are of the account by now');
   // Somebody who had uploaded in this browser before there were steps.
   memory.set('bitlets', JSON.stringify({ home: true })); const old = await open(null); assert.equal(old.tabs().length, 6); assert.equal(old.intro(), null);
 });
@@ -54,6 +53,33 @@ test('the introductions are for whoever is new, and not for whoever signs in', a
 });
 
 test('the demo has everything from the start', async () => { memory.clear(); const page = await open(null, { everything: true, signup: false }); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!)); });
+
+type End = Extract<ServerMessage, { t: 'end' }>;
+const ending = (o: object = {}) => ({ t: 'end', how: 'uploaded', saved: true, balance: 9, summary: { tokens: 9 }, ...o }) as unknown as End;
+test('whoever plays one match after another still meets what has opened, and the end of each says it', async () => {
+  memory.clear(); const p = person(), page = await open(p); page.menu.taken(false, null); page.menu.hide();
+  for (const [i, step] of STEPS.slice(0, 3).entries()) { p.totals = { uploads: i + 1 }; page.menu.received(ending({ opens: step })); assert.equal(page.menu.opened, fill(en.steps.opened, { what: en.steps.names[step] })); page.menu.refresh(structuredClone(p)); page.menu.render(); page.menu.taken(false, null); }
+  assert.deepEqual(page.settings.met, []); page.menu.received(ending({ how: 'deleted' })); assert.equal(page.menu.opened, ''); for (const step of STEPS.slice(0, 3)) { await page.back(); assert.equal(page.intro(), step); page.menu.taken(false, null); page.menu.hide(); } assert.equal(page.settings.met.length, 3);
+  // What is under a sheet has not been read.
+  p.totals = { uploads: 4 }; await page.back(); page.menu.open('bit'); page.menu.taken(false, null); await page.back(); if (page.menu.sheet) page.menu.open(null); assert.equal(page.intro(), 'shop');
+  memory.clear(); const guest = await open(null); guest.menu.taken(false, null); guest.menu.received(ending({ saved: false, claim: 'k' })); assert.ok(guest.menu.opened.includes(en.steps.names.armory)); guest.menu.received(ending({ saved: false, claim: 'k' })); assert.deepEqual([guest.menu.opened, guest.settings.uploads], ['', 1], 'the same end twice');
+});
+
+test('a session that ends does not close the menu, and another account in the same browser starts from its own beginning', async () => {
+  memory.clear(); const ada = person({ totals: { uploads: 5 } }), six = ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']; await open(ada); const out = await open(null); assert.deepEqual(out.tabs(), six); assert.ok(out.get('city')); assert.equal(loadSettings().uploads, 0);
+  const bob = await open(person({ name: 'Bob', created: 9 })); assert.deepEqual(bob.tabs(), ['bit', 'options', 'account']); assert.deepEqual((await open(ada)).tabs(), six); assert.deepEqual((await open(null)).tabs(), six);
+  // A guest goes on from there, and what they say when they sign up is only what they have uploaded since.
+  memory.clear(); await open(person({ totals: { uploads: 2 } })); const on = await open(null); assert.ok(on.left().includes(en.steps.names.city)); on.menu.taken(false, null); on.menu.received(ending({ saved: false, claim: 'q' })); await on.back(); assert.ok(on.get('city')); assert.deepEqual([on.settings.far, on.settings.uploads], [2, 1]);
+});
+
+test('the last step does not bring a long menu, and what one starts with is one press away', async () => {
+  memory.clear(); const four = await open(person({ totals: { uploads: 4 }, tokens: 300 })), before = four.count(); const page = await open(person({ totals: { uploads: 5 }, tokens: 300 })); assert.ok(page.count() <= before, `${page.count()}`); assert.ok(!page.left().includes(en.twoAbilities)); page.get('goes')!.press(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.twoAbilities) && page.left().includes(en.baseWeapon) && page.left().includes(en.armory.open)); assert.equal(page.get('goes')!.attributes['aria-expanded'], 'true'); page.get('goes')!.press(); assert.ok(!page.left().includes(en.twoAbilities));
+});
+
+test('two-step verification is offered the first time that they open the account, also after loading the page', async () => {
+  memory.clear(); await open(person()); memory.set('bitlets', JSON.stringify({ ...JSON.parse(memory.get('bitlets')!), offer: 7 })); const other = await open(person({ created: 8 })), sheet = (p: typeof other) => p.all('.sheet')[0]!.text; other.menu.open('account'); assert.ok(!sheet(other).includes(en.account.offerText), 'it is for another account');
+  const page = await open(person()); page.menu.open('account'); assert.ok(sheet(page).includes(en.account.offerText)); page.menu.open(null); page.menu.open('account'); assert.ok(!sheet(page).includes(en.account.offerText)); const again = await open(person()); again.menu.open('account'); assert.ok(!sheet(again).includes(en.account.offerText));
+});
 
 test('what is not open yet cannot be reached from elsewhere', async () => {
   memory.clear(); const page = await open(person()); assert.equal(page.menu.first.has('city'), false); page.menu.toArmory(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.steps.names.armory)); page.menu.open('bit'); const sheet = page.all('.sheet')[0]!; assert.equal(sheet.querySelectorAll('.closed, .ware').length, 0, 'no wall of locks'); assert.ok(!sheet.text.includes(en.effects) && !sheet.text.includes(en.paint));
@@ -74,7 +100,7 @@ test('something that was protected when it was chosen does not go by itself when
   const again = await open(guard(Date.now() - 5)); assert.equal(again.menu.stored, null); assert.ok(again.left().includes(en.inventory.ended));
 });
 
-test('a broken memory chooses nothing', () => { for (const going of [1, 'x', {}, { of: 'a' }, { of: 7, weapon: 'x', supplies: 3, safe: 'no' }]) { memory.set('bitlets', JSON.stringify({ going, entry: 500, uploads: 1e9, met: ['x', 'shop'] })); const s = loadSettings(); assert.equal(s.entry, 0); assert.ok(s.uploads <= ALL_OPEN); assert.deepEqual(s.met, ['shop']); if (s.going) assert.deepEqual(s.going, { of: 7, weapon: null, ability: null, armor: null, safe: [], supplies: noSupplies(), worth: 0 }); } });
+test('a broken memory chooses nothing', () => { for (const going of [1, 'x', {}, { of: 'a' }, { of: 7, weapon: 'x', supplies: 3, safe: 'no' }]) { memory.set('bitlets', JSON.stringify({ going, entry: 500, uploads: 1e9, met: ['x', 'shop'] })); const s = loadSettings(); assert.equal(s.entry, 0); assert.ok(s.uploads <= BEFORE); assert.equal(s.far, 0); assert.equal(s.offer, null); assert.deepEqual(s.met, ['shop']); if (s.going) assert.deepEqual(s.going, { of: 7, weapon: null, ability: null, armor: null, safe: [], supplies: noSupplies(), worth: 0 }); } });
 
 test('the armoury says one limit, marks what does not fit and explains itself where one has pressed', async () => {
   memory.clear(); const page = await open(armed({ stored: [], storedArmor: [], tokens: 2000 })); page.get('armory')!.press(); page.get('sale rifle')!.press(); const bar = () => page.all('.outfit')[0]!.text; assert.ok(bar().includes(fill(en.armory.bought, { n: 180, max: ARMORY.most }))); assert.ok(!bar().includes(String(MAX_ENTRY)));
@@ -87,6 +113,12 @@ test('the armoury says one limit, marks what does not fit and explains itself wh
 test('going up is told once, and the rest of the ways a week ends stay where they were', async () => {
   const last = { week: 1, league: 1, place: 2, points: 50, played: true }, told = async (moved: -1 | 0 | 1) => { memory.clear(); const said: unknown[] = [], page = await open(person({ totals: { opened: 99 }, league: { league: 1, last: { ...last, moved } } }), {}, said); await page.menu.load(); return { n: said.length, asked: page.asked.filter((a) => a === '/api/me/league').length, line: page.all('.last-week').length }; };
   const up = await told(1); assert.ok(up.n >= 1 && up.asked === up.n); assert.equal(up.line, 0); assert.deepEqual(await told(0), { n: 0, asked: 0, line: 1 }); assert.equal((await told(-1)).line, 1);
+  // Somebody who is on their way to a match is not stopped: it waits for the next time.
+  memory.clear(); const said: unknown[] = [], page = await open(person({ totals: { opened: 99 } }), {}, said), late = person({ totals: { opened: 99 }, league: { league: 1, last: { ...last, moved: 1 } } }); page.serve(late); page.menu.working(true); await page.menu.load(); assert.equal(said.length, 0); await page.back(); assert.equal(said.length, 1);
+});
+
+test('Escape puts the card of a new league away, and nothing else', async () => {
+  const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), said: boolean[] = []; key('Escape'); dialog.promoted({ week: 1, league: 0, place: 2, points: 5, played: true, moved: 1 }, (look) => said.push(look)); assert.ok(dialog.open); key('Enter'); assert.ok(dialog.open); key('Escape'); assert.deepEqual([dialog.open, said], [false, [false]]); key('Escape'); dialog.message('a', 'b', 'c'); key('Escape'); assert.ok(dialog.open); assert.equal(said.length, 1);
 });
 
 test('the closest goal is the one that takes the fewest lives', () => {
@@ -95,11 +127,11 @@ test('the closest goal is the one that takes the fewest lives', () => {
 
 test('the end of a match has one goal and the rest behind one press, and what does not happen every day has room', async () => {
   const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), root = dialog.root as unknown as Box, seen = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; });
-  const show = (m: object, o: object = {}) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, ...m } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [{ value: 0, label: 'None', disabled: false }, { value: 100, label: '100', disabled: false }], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [], outfit: () => null, wore: false, earlier: null, toppled: null, ahead: () => ({ text: 'the house', have: 90, total: 900, can: false }), toPlot() {}, again() {}, menu() {}, keep() {}, ...o } as never);
+  const show = (m: object, o: object = {}) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, ...m } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [{ value: 0, label: 'None', disabled: false }, { value: 100, label: '100', disabled: false }], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [], outfit: () => null, wore: false, earlier: null, toppled: null, opened: '', ahead: () => ({ text: 'the house', have: 90, total: 900, can: false }), toPlot() {}, again() {}, menu() {}, keep() {}, ...o } as never);
   const end = { league: { league: 0, points: 80, place: 6, ahead: { name: 'Vim', points: 20 } }, errand: { id: 'boxes', value: 0 }, next: { id: 'shape:mushroom', value: 2 } }; delete (end as { errand?: object }).errand; show(end);
   const told = () => seen('.told')[0]!.text, goals = () => seen('.next, .moved-on').length; assert.equal(goals(), 1); assert.ok(told().includes(fill(en.league.ahead, { n: 20, name: 'Vim' }))); assert.ok(!told().includes('the house') && !told().includes(en.survived) && !told().includes(en.bring)); assert.equal(seen('button').length, 3, 'more, again and the menu');
   seen('.fold')[0]!.press(); assert.equal(goals(), 3); assert.ok(told().includes('the house') && told().includes(en.survived) && told().includes(en.bring)); seen('.fold')[0]!.press(); assert.equal(goals(), 1);
   // What can already be bought goes before anything else, and nobody is told of a league that has not opened.
   show({ next: end.next }, { ahead: () => ({ text: 'buy it', have: 90, total: 80, can: true }) }); assert.ok(told().includes('buy it')); assert.ok(!told().includes(en.league.goal)); show({ how: 'deleted', balance: null, by: { bit: 'Zip' } }, { toppled: 'Yaml', ahead: () => null }); assert.ok(told().includes(fill(en.toppled, { name: 'Yaml' }))); assert.equal(goals(), 0);
-  show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
+  show({}, { opened: 'New here' }); assert.ok(told().includes('New here')); show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
 });

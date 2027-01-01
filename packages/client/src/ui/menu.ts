@@ -43,7 +43,7 @@ export class Menu {
   /** Whether they went to sign in from the form for suggestions, and whether they came for it. */
   private returning = false; private wanted = false;
   /** Whether they came for an account from their plot, and go back there with it. */
-  private homeward = false; /** Whether two-step verification has still to be offered, the next time that they look at their account. */ private second = false;
+  private homeward = false; /** Whether what one starts with is unfolded, for whoever is new. */ private unfolded = false; /** What the last upload has opened, in words. */ opened = '';
   /** What is open, for whoever is new. */ readonly first: FirstDay; /** What was pressed last in the sheet, for what has gone wrong to be said right there. */ private pressed: string | null = null;
   private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' });
   private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
@@ -52,7 +52,7 @@ export class Menu {
     this.settings = settings; this.act = act; this.first = new FirstDay(settings, this.session);
     this.forms = new AccountForms(this.session, settings, () => {
       // With an account, back to what they were at. The second step is for the next time that they open this.
-      if (this.session.profile && !this.forms.kept && (this.forms.view === 'offer' || (this.homeward && this.forms.view === 'home'))) { const { homeward, returning } = this; this.second ||= this.forms.view === 'offer'; this.error = ''; this.open(null); this.changed(); if (homeward) this.act.plot(); else if (returning) this.open('suggest'); else this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); return; }
+      if (this.session.profile && !this.forms.kept && (this.forms.view === 'offer' || (this.homeward && this.forms.view === 'home'))) { const { homeward, returning } = this; if (this.forms.view === 'offer') this.settings.offer = this.session.profile.created; this.error = ''; this.open(null); this.changed(); if (homeward) this.act.plot(); else if (returning) this.open('suggest'); else this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); return; }
       if (this.session.profile) this.error = ''; else this.signedOut(); this.changed(); if (this.returning && this.session.profile && this.forms.view === 'home' && !this.forms.kept) { const { said } = this.forms; this.open('suggest'); this.ideas.say(said); } this.render(); });
     this.ideas = new SuggestForm(this.session, { enter: (view) => { this.open('account'); this.forms.go(view); this.returning = true; }, signedOut: () => { this.signedOut(); this.changed(); }, look: () => void this.load(), redraw: () => this.render() });
     this.card = new Card(studio, () => this.settings.look, () => this.owned); const redraw = () => this.render();
@@ -90,7 +90,7 @@ export class Menu {
   }
   /** They have gone up to another league, and nobody has told them: once, and before anything else. */
   private promoted() {
-    const p = this.session.profile, last = p?.league?.last; if (!p || !last || last.moved <= 0 || this.sheet || this.root.hidden || !this.first.has('league')) return;
+    const p = this.session.profile, last = p?.league?.last; if (!p || !last || last.moved <= 0 || this.sheet || this.busy || this.root.hidden || !this.first.has('league')) return;
     this.act.promoted(last, (look) => { if (p.league) p.league.last = null; void api.league(p.name, last.week); if (look && !this.root.hidden) this.open('ranking'); else this.render(); });
   }
   /** Straight to what one goes in with. */
@@ -100,7 +100,7 @@ export class Menu {
   show(error = '') { this.first.visit(); this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.pressed = null; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') this.first.meet('armory'); this.returning = this.homeward = false; this.held = null; this.forms.reset(); if (this.sheet === 'account' && this.second && this.session.profile && !this.forms.kept) { this.second = false; this.forms.to('offer'); } this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
+  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.pressed = null; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') this.first.meet('armory'); this.returning = this.homeward = false; this.held = null; this.forms.reset(); const { offer } = this.settings; if (this.sheet === 'account' && offer !== null && this.session.profile?.created === offer && !this.forms.kept) { this.settings.offer = null; saveSettings(this.settings); if (!this.session.profile.twoFactor) this.forms.to('offer'); } this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul or, with `homeward`, to have a plot. */
@@ -134,8 +134,8 @@ export class Menu {
   /** A life has ended: what it leaves in the account, or what waits for one. The rest is read again with the menu. */
   received(m: Extract<ServerMessage, { t: 'end' }>) {
     const { profile: p, claims } = this.session, { weapon, ability, armor, supplies } = m;
-    if (m.claim && !claims.some((c) => c.token === m.claim)) claims.push({ token: m.claim, tokens: m.summary.tokens, things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
-    if (!p && !this.copy && m.how === 'uploaded') { this.settings.uploads++; saveSettings(this.settings); } if (!p || !m.saved) return; if (m.balance !== null) { for (const g of GOOD_IDS) if (GOODS[g] > p.tokens && GOODS[g] <= m.balance && !p.bought.includes(g)) this.fresh.add(g); p.tokens = m.balance; }
+    const known = claims.some((c) => c.token === m.claim); if (m.claim && !known) claims.push({ token: m.claim, tokens: m.summary.tokens, things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
+    this.opened = this.first.says(p ? m.opens : !this.copy && m.how === 'uploaded' && !known ? this.first.upload() : null); if (!p || !m.saved) return; if (m.balance !== null) { for (const g of GOOD_IDS) if (GOODS[g] > p.tokens && GOODS[g] <= m.balance && !p.bought.includes(g)) this.fresh.add(g); p.tokens = m.balance; }
     const there = (list: { id: number }[], id: number) => list.some((s) => s.id === id); this.back = {};
     if (m.stored && weapon) { this.back.chosen = m.stored; if (!there(p.stored, m.stored)) p.stored.push({ id: m.stored, weapon: weapon.id, skin: weapon.skin, until: 0 }); }
     if (m.storedAbility && ability) { this.back.chosenAbility = m.storedAbility; if (!there(p.storedAbilities, m.storedAbility)) p.storedAbilities.push({ id: m.storedAbility, ability: ability.id, until: 0 }); }
@@ -272,7 +272,7 @@ export class Menu {
   render() {
     // Everything is painted again, so whoever uses the keyboard has to find themselves where they were.
     const at = document.activeElement, place = [this.start, this.nav, this.panel].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, name = i >= 0 ? nameOf(at as HTMLElement) : at === document.body ? this.held : null;
-    this.paint(); this.remember(); this.card.follow();
+    this.first.keep(); this.paint(); this.remember(); this.card.follow();
     // While something is being bought its button cannot have the focus: it gets it back afterwards.
     this.held = null; if (at?.isConnected && at !== document.body) return;
     if (name) { const same = stops(place ?? this.panel).find((e) => nameOf(e) === name); if (same) { same.focus({ preventScroll: true }); return; } if (name === 'act') { this.held = name; return; } }
@@ -282,7 +282,7 @@ export class Menu {
     this.renderStart(); const x = t(), { first } = this, guide = first.has('league') ? guideIn(this.session.info, language()) : null;
     const tabs: [Sheet, string][] = [['bit', x.tabBit], ...(first.has('shop') ? [['shop', `${x.tabShop}${this.fresh.size ? ` (${this.fresh.size})` : ''}`] as [Sheet, string]] : []), ...(first.has('armory') ? [['inventory', x.tabInventory] as [Sheet, string]] : []), ...(first.has('league') ? [['ranking', x.tabRanking] as [Sheet, string]] : []), ['options', x.tabOptions], ['account', this.session.profile ? `${x.tabAccount}${warning(this.session.profile) ? ' (1)' : ''}` : x.signIn]];
     this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'data-item': `tab ${s}`, 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)), ...(guide ? [h('a', { href: guide, target: '_blank', rel: 'noopener' }, x.guide)] : []));
-    const { news } = first; if (news && news !== 'city' && !this.sheet) { const of = news === 'league' ? 'tab ranking' : news === 'shop' ? 'tab shop' : 'tab inventory'; this.nav.querySelector(`[data-item="${of}"]`)!.classList.add('new'); this.nav.append(h('div', { class: 'hang', 'data-of': of }, first.says(news, () => this.introduce(news)))); this.point(); }
+    const news = first.show(!this.sheet && !this.root.hidden); if (news && news !== 'city') { const of = news === 'league' ? 'tab ranking' : news === 'shop' ? 'tab shop' : 'tab inventory'; this.nav.querySelector(`[data-item="${of}"]`)!.classList.add('new'); this.nav.append(h('div', { class: 'hang', 'data-of': of }, first.introduce(news, () => this.introduce(news)))); this.point(); }
     this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet || this.settings.played; this.root.classList.toggle('with-sheet', !!this.sheet);
     if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': x.close }, '✕'), ...this[this.sheet]());
     if (this.sheet && this.error && this.pressed) { const e = [...this.panel.querySelectorAll<HTMLElement>('.thing[data-item]')].find((b) => b.dataset.item === this.pressed); e?.append(h('small', { class: 'why' }, this.error)); }
@@ -299,16 +299,16 @@ export class Menu {
     const x = t().shop, g = this.wished; if (!g) return null;
     const can = GOODS[g] <= p.tokens; return h('button', { type: 'button', class: can ? 'saving can' : 'saving', onclick: () => { if (this.sheet !== 'shop') this.open('shop'); this.wardrobe.try(g); this.render(); } }, h('span', null, fill(can ? x.canHave : x.saving, { name: partName(g) })), can ? null : savings(g, p.tokens));
   }
-  /** What goes from home to the next match, next to the button that goes, and whether it can be lost. While not everything is open, also what one starts with: it takes the place of the buttons to choose it, which are in the inventory too. */
+  /** What goes from home to the next match, next to the button that goes, and whether it can be lost. For whoever is new, also what one starts with: pressing it brings out the buttons to choose it, which for the rest are always there. */
   private goes(): HTMLElement | null {
-    const x = t(), y = x.inventory, { first, stored, found, armor, supplies } = this, more = !!armor || suppliesPrice(supplies) > 0, any = !!stored || !!found || more, whole = first.has('armory') && !first.all; if (!any && !whole) return null; const safe = [stored, found].filter((s) => isProtected(s)).length, all = Number(!!stored) + Number(!!found) + Number(more);
-    return h('div', { class: 'goes' }, h('button', { type: 'button', 'data-item': 'goes', onclick: () => this.toArmory() }, h('small', null, y.goes), kit({ weapon: stored?.weapon ?? (whole ? this.basic.weapon : null), armor: armor?.armor ?? null, ...supplies }, undefined, whole ? this.abilities : found ? [found.ability] : [])), any && h('p', { class: 'note' }, this.session.room ? y.gearCopy : safe === all ? y.gearSafe : safe ? y.gearSome : y.gear));
+    const x = t(), y = x.inventory, { first, stored, found, armor, supplies } = this, more = !!armor || suppliesPrice(supplies) > 0, any = !!stored || !!found || more, whole = first.has('armory') && !first.before; if (!any && !whole) return null; const safe = [stored, found].filter((s) => isProtected(s)).length, all = Number(!!stored) + Number(!!found) + Number(more);
+    return h('div', { class: 'goes' }, h('button', { type: 'button', 'data-item': 'goes', ...(whole ? { 'aria-expanded': this.unfolded } : {}), onclick: () => { if (!whole) { this.toArmory(); return; } this.unfolded = !this.unfolded; this.render(); } }, h('small', null, y.goes), kit({ weapon: stored?.weapon ?? (whole ? this.basic.weapon : null), armor: armor?.armor ?? null, ...supplies }, undefined, whole ? this.abilities : found ? [found.ability] : [])), any && h('p', { class: 'note' }, this.session.room ? y.gearCopy : safe === all ? y.gearSafe : safe ? y.gearSome : y.gear));
   }
   private renderStart() {
     const x = t(), { profile: p, info, room, friends, mates } = this.session, s = this.settings;
     const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, extras = p ? p.storedArmor.length + Object.values(p.supplies.patches).reduce((a, b) => a + b, 0) + AMMO_IDS.filter((k) => p.supplies.ammo[k]).length : 0, pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
     const name = h('input', { value: s.name, maxLength: 16, placeholder: x.namePlaceholder, 'aria-label': x.name, autocomplete: 'off', spellcheck: false, oninput: () => { s.name = name.value.replace(/[^\p{L}\p{N}_-]/gu, ''); if (name.value !== s.name) name.value = s.name; saveSettings(s); } });
-    const { first } = this, arm = first.has('armory'), entries = this.entryOptions(), last = p?.league?.last, shown = this.sheet === 'inventory' && this.pressed !== null && this.bag.preparing && !!p;
+    const { first } = this, arm = first.has('armory'), choose = first.before || (arm && this.unfolded), news = first.show(!this.sheet && !this.root.hidden), going = this.goes(), entries = this.entryOptions(), last = p?.league?.last, shown = this.sheet === 'inventory' && this.pressed !== null && this.bag.preparing && !!p;
     const late = p ? null : this.waiting(), line = this.act.plotLine(!!p && !!this.wished), { ahead } = line;
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
@@ -319,18 +319,18 @@ export class Menu {
       h('div', { class: 'ways-in' },
         h('button', { type: 'button', class: 'main play', disabled: this.busy, onclick: () => { if (this.armory.ready()) this.act.play(); } }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : friends ? (mates.length ? fill(x.playWith, { names: list(mates) }) : x.playWithFriends) : x.play, !this.busy && this.entry ? tokens(this.entry) : null),
         this.error && !shown ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
-        this.goes() ?? (arm && p && (kept || extras || p.tokens >= CHEAPEST) ? h('button', { type: 'button', class: 'plain', 'data-item': 'armory', onclick: () => this.toArmory() }, x.armory.open) : null),
+        going, (!going || (this.unfolded && !first.before)) && arm && p && (kept || extras || p.tokens >= CHEAPEST) ? h('button', { type: 'button', class: 'plain', 'data-item': 'armory', onclick: () => this.toArmory() }, x.armory.open) : null,
         h('div', { class: 'lands' }, h('button', { type: 'button', class: line.ready || ahead?.can ? 'to-plot can' : 'to-plot', 'data-item': 'plot', disabled: this.busy, onclick: () => this.act.plot() }, houseIcon(), h('span', null, h('b', null, x.plot.title), h('small', null, line.text), ahead && !ahead.can ? h('i', { class: 'meter' }, h('b', { style: `width:${(ahead.have / ahead.total) * 100}%` })) : null), line.ready && ahead ? h('span', { class: 'there' }, tokens(line.ready), h('span', { class: 'unseen' }, fill(x.plot.waits, { n: number(line.ready) }))) : null), first.has('city') ? h('button', { type: 'button', class: 'to-city', 'data-item': 'city', disabled: this.busy, onclick: () => { first.meet('city'); this.act.city(); }, 'aria-label': x.city.enter }, cityIcon(), h('b', null, x.city.title)) : null),
-        first.news === 'city' ? first.says('city', () => this.introduce('city')) : null),
+        news === 'city' ? first.introduce('city', () => this.introduce('city')) : null),
       info?.friends && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.invite() }, friends ? x.friendsLink : x.withFriend) : null,
       friends && !room ? h('button', { type: 'button', class: 'plain', disabled: this.busy, onclick: () => { this.act.alone(); this.act.play(); } }, x.playAlone) : null,
       first.next ? h('p', { class: 'note opens' }, first.next) : null,
       info?.suggestions && first.has('league') ? h('button', { type: 'button', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       // Whoever has no tokens for it does not need to know yet.
-      first.all || (arm && p && entries.some((o) => o.value && !o.disabled)) ? h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, entries, this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)) : null,
-      first.all ? h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
+      first.before || (arm && p && entries.some((o) => o.value && !o.disabled)) ? h('div', { class: 'field' }, h('small', null, x.bring), choice(x.bring, entries, this.entry, (n) => { this.setEntry(n); this.render(); }), h('p', { class: 'note' }, p ? x.bringHelp : x.bringGuest)) : null,
+      choose ? h('div', { class: 'field' }, h('small', null, x.baseWeapon), h('div', { class: 'gears', role: 'group', 'aria-label': x.baseWeapon }, weapons.map((w) => this.card.on(h('button', { ...pressed(!stored && this.weapon === w), onclick: () => { if (this.stored || this.weapon !== w) this.arm(w); } }, weaponIcon(w), h('span', null, this.basic.weapon === w ? weaponName(w, skin) : x.weapon[w])), { weapon: w })),
         stored ? this.card.on(h('button', { ...pressed(true), onclick: () => this.toArmory() }, weaponIcon(stored.weapon), h('span', null, weaponName(stored.weapon, stored.skin))), { weapon: stored.weapon }) : null)) : null,
-      first.all ? h('div', { class: 'field' }, h('small', null, x.twoAbilities), h('div', { class: 'gears', role: 'group', 'aria-label': x.twoAbilities }, FREE_ABILITIES.map((a) => this.card.on(h('button', { ...pressed(abilities.includes(a)), onclick: () => this.choose(a) }, abilityIcon(a), h('span', null, x.ability[a])), { ability: a })),
+      choose ? h('div', { class: 'field' }, h('small', null, x.twoAbilities), h('div', { class: 'gears', role: 'group', 'aria-label': x.twoAbilities }, FREE_ABILITIES.map((a) => this.card.on(h('button', { ...pressed(abilities.includes(a)), onclick: () => this.choose(a) }, abilityIcon(a), h('span', null, x.ability[a])), { ability: a })),
         found ? this.card.on(h('button', { ...pressed(true), onclick: () => this.toArmory() }, abilityIcon(found.ability), h('span', null, x.ability[found.ability])), { ability: found.ability }) : null),
         !found && waiting ? h('button', { type: 'button', class: 'plain', onclick: () => this.toArmory() }, fill(x.inventory.fromInventory, { n: waiting })) : null) : null,
       info?.privateRooms && !room && first.has('league') ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.createRoom() }, x.createRoom) : null,
