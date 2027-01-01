@@ -90,12 +90,48 @@ which and when.
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
+| You upload | All of them go to your account, with [a bonus](#the-bonus-for-staying) if you have won a lot. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
 | You buy in [the armoury](#the-armoury) | It comes out of the saved ones |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
 You also take the victim's consumables and half of their bullets, and choose **one** thing: the weapon they had found or one of their abilities. Their [armour](#armour) comes on top.
+
+### The bonus for staying
+
+Every token is worth the same and being deleted costs them all, so without anything else the best thing to do is to leave with a little and come back. Uploading adds something to what was won in that life. The steps are in `BONUS`, in `economy.ts`:
+
+| Won in that life | Adds | At that moment |
+|---|---|---|
+| 200 | 10% | 20 |
+| 400 | 25% | 100 |
+| 800 | 50% | 400 |
+
+- **It is always in sight.** The line under the tokens says what uploading would add and how much is missing for the next step, from half of the first one on. Until the first upload, that place is for [what to go for next](#the-first-weapon).
+- **Only for what was won on the island.** Tokens brought from an account are told apart wherever they go, as in [the leagues](#weekly-leagues), so handing them to a friend adds nothing. What one spends comes first out of those.
+- **It is never on the island.** Whoever is deleted loses it with the rest, and half of what they had won drops, as always. Nobody gets it for picking that up until they upload it.
+- **It only goes to the saved tokens.** Leagues, challenges, errands and records count what was won. Private matches save nothing, so they give none.
+- **When a match stops by itself it counts as an upload,** also for this.
+
+Where it comes from: 24 matches of 20 minutes with 40 bots, half of them with bots that do not upload before about 1,200.
+
+| Carrying | Wins per 10 min | Is deleted per 10 min |
+|---|---|---|
+| 0 to 50 | 690 | 1.8 |
+| 200 to 300 | 1,100 | 2.7 |
+| 500 to 800 | 1,430 | 3.0 |
+
+Whoever carries more is also better armed and further in, so not all of the difference comes from the tokens. With these figures, and 25 s from one life to the next, this is what somebody who always uploads with the same amount would save every 10 minutes:
+
+| Uploads with | 100 | 200 | 400 | 800 |
+|---|---|---|---|---|
+| Without the bonus | 433 | 487 | 441 | 298 |
+| With it | 433 | 536 | 551 | 446 |
+| Without it, deleted half as often | 477 | 579 | 623 | 582 |
+| With it, deleted half as often | 477 | 636 | 778 | 873 |
+
+- **The best moment to leave goes from 200 to 400,** and for whoever is deleted half as often from 400 to 800. A bit more does not pay for everybody, and that is the decision.
+- **More tokens are saved:** about 13% more for whoever plays like a bot, and 40% for whoever is much better. Watch it in the [balance report](telemetry.md), which tells it apart.
 
 ### Machines and the portable shop
 

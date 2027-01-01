@@ -27,7 +27,7 @@ ${p.steps([
 ${p.keys()}
 <h2>Four tips</h2>
 <ul class="plain">
-<li><strong>Upload early and often.</strong> Several small uploads beat a big one that never makes it.</li>
+<li><strong>Upload before it is too late.</strong> At first, several small uploads beat a big one that never makes it. Once you hold your own, ${to('upload', 'staying pays')}.</li>
 <li><strong>Stay off the road when you carry a lot.</strong> Everybody uses it.</li>
 <li><strong>Save an ability for running away.</strong> ${p.t.ability.dash}, ${p.t.ability.blink} or ${p.t.ability.cloak} get you out of almost anything.</li>
 <li><strong>Leave the big bugs alone</strong> while you only have a pistol. Come back with something better, or with company.</li>
@@ -39,7 +39,7 @@ ${p.keys()}
       body: (p, to) => `
 <h2>What you see while playing</h2>
 ${p.tour('hud-en', 'Game screen during a match', [
-  { x: 14.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted. Until your first upload, a line below says what to go for next.' },
+  { x: 14.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted. Until your first upload, a line below says what to go for next. Later, what you would get for staying.' },
   { x: 88, y: 4.5, title: 'Map and ranking', text: `The red dot is you, the green ones are your friends and the allies nearby, and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below is who carries the most tokens right now, and your place.` },
   { x: 42, y: 34, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
   { x: 14, y: 31, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The small face next to the name marks a bot.' },
@@ -241,6 +241,10 @@ ${p.uploads()}
 <li><strong>Your bullets, consumables and armour,</strong> which also go to ${to('collection', 'your inventory')}. The bullets that everybody starts with do not count.</li>
 <li><strong>Whatever you discovered,</strong> which goes to your ${to('collection', 'collection')}. You keep this even if you get deleted.</li>
 </ul>
+<h2>The bonus for staying</h2>
+<p>The more you win in one life, the more uploading adds. It is for the tokens that you have won on the island, not for the ones you brought, and the line under your tokens says how many are missing for the next step.</p>
+${p.bonus()}
+<p>It is only yours once you have uploaded: if you get deleted you lose it all, and the bonus does not even drop. It does not count for the league nor for challenges, and there is none in private matches.</p>
 <h2>Not getting caught</h2>
 <ul class="plain">
 <li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>

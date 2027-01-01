@@ -13,7 +13,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 24;
+export const PROTOCOL = 25;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -154,6 +154,8 @@ export interface Self {
   opening: number;
   /** Bugs deleted towards the weapon that they lend: see FIRST_WEAPON. */
   hunted: number;
+  /** How many of its tokens somebody had brought from an account: the bonus of uploading is only for the rest. */
+  brought: number;
   /** What the `use` key would do right now. */
   use: UseHint | null;
 }
@@ -212,6 +214,8 @@ export type ServerMessage =
       armor?: Worn & { sold: number };
       /** The ids in the inventory of the weapon, the ability and the armour above, to ask for them in `again`. */
       stored?: number; storedAbility?: number; storedArmor?: number;
+      /** What uploading so much has added, which is not in the tokens of the summary. */
+      bonus?: number;
       /** It beats every upload that the account had made before. */
       best?: 1;
       /** The challenge that is closest to being done. For a guest, as if this life had been the first one of an account. */

@@ -1,4 +1,4 @@
-import { ABILITIES, ARMOR, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type WeaponId, type WeaponSkin, type ZoneId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BONUS, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type UseHint, type WeaponId, type WeaponSkin, type ZoneId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
@@ -11,7 +11,7 @@ import { abilityIcon, armorIcon, bolt, heart, menuIcon, peaceIcon, shopIcon, upl
 import { BigMap, drawMap } from './map.ts';
 
 const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -77,6 +77,8 @@ export class Hud {
   private knows = false;
   /** Its own sign of peace: whether it is up, and seconds until it can make another one. */
   private signed = false; private signWait = 0;
+  /** The step of the bonus that it has reached, and seconds left of saying so. */
+  private step = -1; private goalFor = 0;
 
   constructor(act: HudActions) {
     this.act = act;
@@ -88,7 +90,7 @@ export class Hud {
   /** Like the slots. It takes no focus, or the space bar would press it again. */
   private exit(go: () => void) { return h('button', { type: 'button', class: 'slot exit', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: go }); }
 
-  start() { this.done = false; this.named.clear(); this.lesson = this.zoneFor = this.lastBody = 0; this.calm = CALM; this.about = null; this.signed = false; this.signWait = 0; this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
+  start() { this.done = false; this.named.clear(); this.lesson = this.zoneFor = this.lastBody = 0; this.calm = CALM; this.about = null; this.signed = false; this.signWait = this.goalFor = 0; this.step = -1; this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
   /** The life has ended: takes away what the match was saying. */
   over() { this.say('', 0); this.zoneFor = 0; this.done = true; this.close(); }
@@ -148,7 +150,7 @@ export class Hud {
   get stock(): readonly ItemId[] { return this.shop === null ? [] : this.shop === 'portable' ? PORTABLE : SHELVES[this.shelf]; }
 
   update(match: Match, view: GameView, dt: number, firing: boolean) {
-    this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
+    this.goalFor -= dt; this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
     const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
     const body = me.hp + (me.armor?.points ?? 0); this.calm = firing || match.threat || body < this.lastBody ? 0 : this.calm + dt; this.lastBody = body;
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
@@ -201,7 +203,14 @@ export class Hud {
     const x = t(), armed = !isBase(me.weapon) || (!!me.back && !isBase(me.back.weapon));
     const text = !this.act.newcomer() || this.done || this.busy || me.upload || this.lesson > 0 || (this.fighting && this.company) ? ''
       : !armed ? (me.tokens < FIRST_GUN ? fill(x.nextWeapon, { n: me.hunted, total: FIRST_WEAPON.bugs }) : x.buyWeapon) : !me.armor ? (me.tokens < FIRST_ARMOR ? fill(x.nextArmor, { n: number(me.tokens), total: number(FIRST_ARMOR) }) : x.buyArmor) : me.tokens >= WORTH_KEEPING && !this.act.untaught() ? x.nextUpload : '';
-    if (text) this.goal.textContent = text; this.goal.classList.toggle('on', !!text);
+    // What staying is worth takes the same place, once there is nothing to learn first.
+    const won = me.tokens - me.brought, step = this.done ? -1 : bonusStep(won), line = text || this.bonus(won, step); if (step > this.step && line !== text) this.goalFor = 2; this.step = step;
+    if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.toggle('reached', this.goalFor > 0);
+  }
+  /** What uploading now would add, and how much is missing for more. A private match saves nothing. */
+  private bonus(won: number, step: number): string {
+    if (this.done || this.busy || !this.act.counts() || won < BONUS[0].from / 2) return ''; const x = t(), now = BONUS[step], next = BONUS[step + 1], p = (b: { part: number }) => Math.round(b.part * 100);
+    return !now ? fill(x.bonusFirst, { n: number(next!.from - won), p: p(next!) }) : next ? fill(x.bonusNext, { p: p(now), n: number(next.from - won), q: p(next) }) : fill(x.bonusTop, { p: p(now) });
   }
 
   private score(me: Self, dt: number) {

@@ -27,7 +27,7 @@ ${p.steps([
 ${p.keys()}
 <h2>Cuatro consejos</h2>
 <ul class="plain">
-<li><strong>Sube pronto y a menudo.</strong> Varias subidas pequeñas valen más que una grande que no llega.</li>
+<li><strong>Sube antes de que sea tarde.</strong> Al principio, varias subidas pequeñas valen más que una grande que no llega. Cuando ya te defiendas, ${to('upload', 'quedarte tiene premio')}.</li>
 <li><strong>No vayas por la carretera si llevas mucho.</strong> Es por donde pasa todo el mundo.</li>
 <li><strong>Guarda una habilidad para huir.</strong> ${p.t.ability.dash}, ${p.t.ability.blink} o ${p.t.ability.cloak} te sacan de casi cualquier apuro.</li>
 <li><strong>No ataques a los bugs grandes</strong> con la pistola. Vuelve cuando tengas algo mejor, o compañía.</li>
@@ -39,7 +39,7 @@ ${p.keys()}
       body: (p, to) => `
 <h2>Lo que ves al jugar</h2>
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
-  { x: 14.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran. Hasta que subas a la nube por primera vez, debajo pone qué buscar ahora.' },
+  { x: 14.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran. Hasta que subas a la nube por primera vez, debajo pone qué buscar ahora. Después, qué ganas si te quedas.' },
   { x: 88, y: 4.5, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son tus amigos y los aliados que tengas cerca, y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo sale quien más tokens lleva ahora mismo, y tu puesto.` },
   { x: 42, y: 34, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. Encima ves su vida y, si llevas armadura, otra barra azul. La corona la lleva quien va primero.' },
   { x: 14, y: 31, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida, su armadura en azul y los tokens que lleva, si ya tiene unos cuantos. La carita junto al nombre indica que es un bot.' },
@@ -241,6 +241,10 @@ ${p.uploads()}
 <li><strong>Las balas, los consumibles y la armadura,</strong> que también se quedan en ${to('collection', 'tu inventario')}. Las balas con las que empieza todo el mundo no cuentan.</li>
 <li><strong>Lo que hayas descubierto,</strong> que pasa a tu ${to('collection', 'colección')}. Esto lo conservas aunque te borren.</li>
 </ul>
+<h2>El extra por quedarte</h2>
+<p>Cuanto más ganas en una misma vida, más añade subirlo. Cuentan los tokens que has ganado en la isla, no los que traías, y la línea debajo de tus tokens dice cuántos te faltan para el siguiente tramo.</p>
+${p.bonus()}
+<p>Solo es tuyo cuando lo has subido: si te borran lo pierdes todo, y el extra ni siquiera se cae al suelo. No cuenta para la liga ni para los desafíos, y en las partidas privadas no lo hay.</p>
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>

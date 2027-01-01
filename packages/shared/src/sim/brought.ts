@@ -2,10 +2,12 @@
  * Tokens that somebody brought from their account, wherever they go on the island. In a weekly league only what is won there counts, so they have to be told apart also in the hands of somebody else, on the
  * ground and inside The Ransomware. Every way in which tokens change hands goes through here.
  */
-import type { Bit, Bug } from './types.ts';
+import type { Bit, Bug, Life } from './types.ts';
 
 /** How many of the tokens that it has came from an account, its own or another one. */
-export const broughtIn = ({ life: { brought, paid = 0, handed = 0 } }: Bit) => Math.max(0, brought - paid + handed);
+export const broughtIn = ({ life: { brought, paid = 0, handed = 0 } }: Pick<Bit, 'life'>) => Math.max(0, brought - paid + handed);
+/** How many of so many tokens it has won on the island. */
+export const wonOf = (life: Life, tokens: number) => Math.max(0, Math.floor(tokens + 0.001) - Math.ceil(broughtIn({ life }) - 0.001));
 /** The same as a part of them all. */
 export const broughtPart = (b: Bit) => (b.tokens >= 1 ? Math.min(1, broughtIn(b) / b.tokens) : 0);
 /** It gets some that somebody had brought. */

@@ -24,7 +24,7 @@ const loose = <T extends { until: number }>(list: T[]) => list.filter((s) => !s.
 /** Someone with weapons in the inventory and tokens in the account. */
 async function someone(weapons: Held[] = [], tokens = 0, claim?: string) {
   const { cookie, body } = await call('POST', '/api/signup', { name: `keeper_${++n}`, password: 'correct horse', claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account;
-  for (const weapon of weapons) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon }); if (tokens) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens });
+  for (const weapon of weapons) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon }); if (tokens) server.accounts.record(id, { /* As if it had brought them, so that there is no bonus. */ life: newLife(tokens), ending: 'uploaded', tokens });
   return { cookie, id, claimed: body.claimed, has: () => loose(server.accounts.stored(id)).map((s) => `${s.weapon}:${s.skin}`), first: () => loose(server.accounts.stored(id))[0]!.id, tokens: () => server.accounts.profile(id)!.tokens };
 }
 async function play(cookie = '', o: Partial<Extract<ClientMessage, { t: 'join' }>> = {}, room = '') {

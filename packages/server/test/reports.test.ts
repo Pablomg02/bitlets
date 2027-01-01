@@ -106,6 +106,11 @@ test('what luck could explain is not called a result', (t) => {
   assert.match(r.tokens.answer, /^Saved tokens went up, but it could be luck: 100 more for each hour played/); assert.match(r.entry.people.answer, /^Whether bringing 100 pays is too close to call\./);
 });
 
+test('the bonus for uploading a lot counts as taken home, and is told apart', (t) => {
+  const db = memory(t); hold(db, 'pistol', PERSON, 10, 0, 0); put(db, 't_life', { brought: 0, ending: 'uploaded', bot: PERSON, count: 100, tokens: 10_000 }); put(db, 't_flow', { source: 'bonus', bot: PERSON, tokens: 1500 });
+  const r = buildReport(db, 30); assert.deepEqual([r.tokens.saved.home, r.tokens.saved.bonus], [11_500, 1500]); assert.match(toMarkdown(r), /bonus for uploading a lot at once *\| *1,500/);
+});
+
 test('what goes into plots, comes back and is given by servers is told apart', (t) => {
   const db = memory(t); hold(db, 'pistol', PERSON, 10, 0, 0); put(db, 't_life', { brought: 0, ending: 'uploaded', bot: PERSON, count: 100, tokens: 10_000 });
   for (const [source, tokens] of [['looks', 1000], ['plot', 5000], ['plot_sale', 600], ['tip', 400]] as const) put(db, 't_flow', { source, bot: PERSON, tokens });
