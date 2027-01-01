@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHOICE, ERRANDS, ERRAND_IDS, LATE, LEAST_HAUL, NO_ERRANDS, PLOT, Sim, THINGS, THING_IDS, TICK_RATE, WEEKLY, act, backAt, balanceOf, BUGS, HELP, earning, errandDone, goesAt, heed, isFresh, isWeekly, known, moveOn, newPlot, offered, onSale, putAway, seen, shelfAt, thingOf, uncollected, type ErrandId, type Errands, type Life, type Plot, type PlotAction, type ThingId } from '../src/index.ts';
+import { CHOICE, ERRANDS, ERRAND_IDS, LATE, LEAST_HAUL, NO_ERRANDS, PLOT, Sim, THINGS, THING_IDS, TICK_RATE, WEEKLY, act, backAt, balanceOf, BUGS, TOUGH, earning, errandDone, goesAt, heed, isFresh, isWeekly, known, moveOn, newPlot, offered, onSale, putAway, seen, shelfAt, thingOf, uncollected, type ErrandId, type Errands, type Life, type Plot, type PlotAction, type ThingId } from '../src/index.ts';
 
 const DAY = 86_400_000, WEEK = 7 * DAY, /** A Monday at midnight UTC. */ MONDAY = Date.UTC(2027, 0, 4), ALL = WEEKLY.flat();
 const put = (kind: ThingId, x: number, y: number): PlotAction => ({ a: 'put', kind, floor: null, x, y, turn: 0 }), bare = (gifts?: ThingId[]): Plot => ({ ...newPlot(), things: [], next: 1, ...(gifts ? { gifts } : {}) });
@@ -66,12 +66,12 @@ test('a life counts the boxes that it opens and where it uploads from', () => {
   b.tokens = LEAST_HAUL; sim.toggleUpload(b); run(60); assert.ok(b.gone); assert.deepEqual([life!.cloud, life!.boxes], ['middle', 1]);
 });
 
-test('helping is enough for the two big bugs, in the life in which one has done it', () => {
-  for (const type of HELP.bugs) {
-    const sim = new Sim({ seed: 7 }), bug = sim.bugs.find((m) => m.type === type)!, put = (name: string, dx: number) => Object.assign(sim.spawn({ name }), { x: bug.x + dx, y: bug.y, shield: 99 }), { hp } = BUGS[type], part = HELP.least * hp, [enough, little, last, again] = [put('a', 200), put('b', 220), put('c', 240), put('d', 260)] as const;
-    sim.hurt(bug, part, enough); sim.hurt(bug, part - 1, little); sim.hurt(bug, part, again); const before = again.life; again.shield = 0; sim.hurt(again, 9999, bug); assert.ok(again.gone); sim.place(again, 0); assert.notEqual(again.life, before); sim.hurt(bug, 9999, last); assert.ok(bug.gone);
-    assert.equal(enough.life.helped?.[type], 1); assert.equal(little.life.helped, undefined, 'not with less'); assert.equal(again.life.helped, undefined, 'nor with what was done in another life'); assert.deepEqual([last.life.helped?.[type], last.life.bugs[type]], [1, 1], 'what is counted is what it had left'); assert.equal(enough.life.bugs[type], undefined, 'for challenges only the last hit counts'); assert.equal(bug.help, null);
+test('what one takes from the two big bugs is counted, and nothing else', () => {
+  for (const type of TOUGH) {
+    const sim = new Sim({ seed: 7 }), bug = sim.bugs.find((m) => m.type === type)!, put = (name: string, dx: number) => Object.assign(sim.spawn({ name }), { x: bug.x + dx, y: bug.y, shield: 99 }), { hp } = BUGS[type], [a, b] = [put('a', 200), put('b', 220)] as const;
+    sim.hurt(bug, 100, a); sim.hurt(bug, 50, a); assert.equal(a.life.hurt?.[type], 150); assert.equal(b.life.hurt, undefined, 'each one their own'); const before = a.life; a.shield = 0; sim.hurt(a, 9999, bug); assert.ok(a.gone); assert.equal(before.hurt?.[type], 150, 'being deleted takes nothing away');
+    sim.place(a, 0); assert.equal(a.life.hurt, undefined, 'another life starts from nothing'); sim.hurt(bug, 9999, b); assert.ok(bug.gone); assert.equal(b.life.hurt?.[type], hp - 150, 'no more than the health that it had'); sim.hurt(bug, 100, b); assert.equal(b.life.hurt?.[type], hp - 150, 'nor after it has fallen'); assert.deepEqual([before.bugs[type], b.life.bugs[type]], [undefined, 1], 'for challenges only the last hit counts');
   }
-  const sim = new Sim({ seed: 7 }), leak = sim.bugs.find((m) => m.type === 'leak')!, b = Object.assign(sim.spawn({ name: 'x' }), { x: leak.x + 50, y: leak.y }); sim.hurt(leak, 1, b); assert.equal(leak.help, null, 'nothing is written down for the rest');
+  const sim = new Sim({ seed: 7 }), leak = sim.bugs.find((m) => m.type === 'leak')!, b = Object.assign(sim.spawn({ name: 'x' }), { x: leak.x + 50, y: leak.y }); sim.hurt(leak, 1, b); assert.equal(b.life.hurt, undefined);
 });
-test('an errand of a big bug moves with helping and not with the last hit', () => { for (const id of HELP.bugs) { assert.deepEqual(moveOn(doing(id), { [`help_${id}`]: 1 }), { id, value: 1 }); assert.equal(moveOn(doing(id), { [`bug_${id}`]: 1 }), null); } });
+test('an errand of a big bug adds up over lives, in whole numbers, and the last hit is nothing to it', () => { for (const id of TOUGH) { const { goal } = ERRANDS[id]; assert.deepEqual(moveOn(doing(id, 120), { [`hurt_${id}`]: 80.7 }), { id, value: 200 }); assert.deepEqual(moveOn(doing(id, goal - 1), { [`hurt_${id}`]: 900 }), { id, value: goal }); assert.equal(moveOn(doing(id), { [`bug_${id}`]: 1 }), null); } });

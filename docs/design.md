@@ -239,12 +239,12 @@ The house asks for something from the island and gives a thing that is not sold 
 | Make a pact | The flag of the pact | They only accept |
 | Help to bring down The Monolith | Its screen | 0.6 |
 | Upload from the middle of the island, with at least 50 won | A cloud of one's own | 0.2 to 0.6 |
-| Help to bring down The Overflow | It, in a jar | Less than 0.1 |
-| Help to bring down The Ransomware | Its padlock | Less than 0.1 |
+| Take 500 health from The Overflow | It, in a jar | 20 to 110 of health |
+| Take 500 health from The Ransomware | Its padlock | 60 to 110 of health |
 
 - **One at a time, chosen out of three,** with no deadline. Changing it loses nothing of what was done. Each one is done once, and when it gives its thing the next one on the list comes.
-- **Bugs count as in the challenges:** The Monolith for everybody who has taken part in bringing it down, and the others for whoever gives the last hit. The Overflow and The Ransomware are different from the challenges: as with The Monolith, helping is enough, which is taking 10% of their health in one life and being there when they fall (`HELP`).
-- **The last two are for whoever goes looking for them.** Bots that walk to the closest one whenever they are well help to bring down The Overflow once every 1.4 hours and The Ransomware once every 3. Those that only meet them by chance, every 9 and 11 hours. They are seldom two against one, so helping counts only a fifth more often than the last hit.
+- **Bugs count as in the challenges:** The Monolith for everybody who has taken part in bringing it down, and the others for whoever gives the last hit. Of The Overflow and The Ransomware it does not matter who deletes them: what one takes from them by oneself adds up, over as many lives as it takes, and no more than the health they had.
+- **The last two are for one or two evenings of half an hour,** for whoever goes looking for them. Bots that walk to the one of their errand whenever they are well take 28 minutes for The Overflow and 25 for The Ransomware, half of them between 12 and 47, and they know where it is. Those that only meet them by chance take 6.5 and 4 hours.
 - **Only public matches with an account count,** and only while the errand is the one chosen. Being deleted does not take away what was done in that life. The final screen says it when it has moved.
 - **What the house gives cannot be bought or sold.** There is one of each. It can be put away and out again as often as one likes, for nothing, and starting over keeps it.
 - Guests see the nine things that the house gives, and that it takes an account to get them.

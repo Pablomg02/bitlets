@@ -18,7 +18,7 @@ export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_RE
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
   hp: BUGS[type].hp, gone: false, respawn: 0, owed: 0, alone: false, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0, frost: 0,
-  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, line: 0, rush: 0, pound: 0, mark: null, ahead: 0, lead: 0, heat: null, worn: wearFor(sim, BUGS[type]), pile: 0, robbed: true, called: 0, echo: 0, whole: null, halves: null, help: null,
+  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, line: 0, rush: 0, pound: 0, mark: null, ahead: 0, lead: 0, heat: null, worn: wearFor(sim, BUGS[type]), pile: 0, robbed: true, called: 0, echo: 0, whole: null, halves: null,
 });
 
 /**
