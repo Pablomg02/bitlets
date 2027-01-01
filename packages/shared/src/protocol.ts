@@ -206,8 +206,8 @@ export type ServerMessage =
       next?: Nearest;
       /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
       supplies?: Supplies & { full?: 1 };
-      /** What it has added to the weekly league, and the place where it leaves one. */
-      league?: { league: number; points: number; place: number };
+      /** What it has added to the weekly league, and the place where it leaves one, once the league has opened for the account. `ahead` is who comes before, and the points that it takes to pass them. */
+      league?: { league: number; points: number; place: number; ahead?: { name: string; points: number } };
       /** Challenges with a deadline completed with this match, and what each one gave. */
       won?: { id: TimedId; reward: Reward }[];
       /** The errand that this life has moved on, and how much of it is done now. */
