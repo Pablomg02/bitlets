@@ -2,6 +2,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
+import { VERSION } from '@bitlets/shared';
 import { createApi } from './api/api.ts';
 import { json, ownAddress, protect, takes } from './api/request.ts';
 import type { Config } from './config.ts';
@@ -52,7 +53,7 @@ export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, 
   function answer(req: IncomingMessage, res: ServerResponse) {
     protect(req, res, config.trustProxy);
     let path: string; try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-    if (path === '/healthz') { json(res, 200, { ok: true, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
+    if (path === '/healthz') { json(res, 200, { ok: true, version: VERSION, rooms: rooms.rooms.size, players: rooms.playerCount, tickMs: Math.round(rooms.load * 100) / 100 }); return; }
     if (path.startsWith('/api/')) { void api(req, res, path); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     const page = legal(path, new URL(req.url ?? '/', 'http://x').searchParams, req.headers['accept-language']);

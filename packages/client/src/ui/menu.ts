@@ -1,4 +1,4 @@
-import { AMMO_IDS, isBase, isFree, startBullets, type Self, PATCHES, PATCH_IDS, askedFor, isBare, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Step, CLAIM_MINUTES } from '@bitlets/shared';
+import { AMMO_IDS, isBase, isFree, startBullets, type Self, PATCHES, PATCH_IDS, askedFor, isBare, BASE_WEAPONS, FREE_ABILITIES, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Step, CLAIM_MINUTES, VERSION, changesIn, isAlpha } from '@bitlets/shared';
 import { LANGUAGES, fill, itemName, language, list, partName, suppliesNames, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import type { Ahead } from '../plot/door.ts';
@@ -304,6 +304,14 @@ export class Menu {
     const x = t(), y = x.inventory, { first, stored, found, armor, supplies } = this, more = !!armor || suppliesPrice(supplies) > 0, any = !!stored || !!found || more, whole = first.has('armory') && !first.before; if (!any && !whole) return null; const safe = [stored, found].filter((s) => isProtected(s)).length, all = Number(!!stored) + Number(!!found) + Number(more);
     return h('div', { class: 'goes' }, h('button', { type: 'button', 'data-item': 'goes', ...(whole ? { 'aria-expanded': this.unfolded } : {}), onclick: () => { if (!whole) { this.toArmory(); return; } this.unfolded = !this.unfolded; this.render(); } }, h('small', null, y.goes), kit({ weapon: stored?.weapon ?? (whole ? this.basic.weapon : null), armor: armor?.armor ?? null, ...supplies }, undefined, whole ? this.abilities : found ? [found.ability] : [])), any && h('p', { class: 'note' }, this.session.room ? y.gearCopy : safe === all ? y.gearSafe : safe ? y.gearSome : y.gear));
   }
+  /** Which version this page is, and the way to what has changed. Until the server says where its code is, there is nowhere to go. */
+  private version() { const name = fill(isAlpha() ? t().alpha : t().version, { version: VERSION }), source = this.session.info?.source; return source ? h('a', { class: 'version', href: changesIn(source), target: '_blank', rel: 'noopener', title: t().changes }, name) : h('span', { class: 'version' }, name); }
+  /** What whoever runs the server has to say, one line for each thing, until they put it away. */
+  private news(): HTMLElement[] {
+    const { info, profile: p } = this.session, { notice } = info ?? {}, x = t(), s = this.settings, line = (text: string, item: string, away: () => void) => h('div', { class: 'news' }, h('p', null, text), h('button', { type: 'button', class: 'plain', 'data-item': item, 'aria-label': x.close, onclick: () => { away(); this.render(); this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); } }, '✕'));
+    const both = notice ? `${notice.en}\n${notice.es}` : '';
+    return [...(p?.progressReset ? [line(x.wasReset, 'reset', () => { p.progressReset = null; void api.dismissReset(); })] : []), ...(notice && s.heard !== both ? [line(notice[language()], 'notice', () => { s.heard = both; saveSettings(s); })] : [])];
+  }
   private renderStart() {
     const x = t(), { profile: p, info, room, friends, mates } = this.session, s = this.settings;
     const weapons = BASE_WEAPONS.filter((w) => canStartWith(w, this.owned)), { skin } = this.basic, { stored, found, abilities } = this, kept = p?.stored.length ?? 0, waiting = p?.storedAbilities.length ?? 0, extras = p ? p.storedArmor.length + Object.values(p.supplies.patches).reduce((a, b) => a + b, 0) + AMMO_IDS.filter((k) => p.supplies.ammo[k]).length : 0, pressed = (b: boolean) => ({ type: 'button' as const, class: 'gear', 'aria-pressed': b });
@@ -311,8 +319,9 @@ export class Menu {
     const { first } = this, arm = first.has('armory'), choose = first.before || (arm && this.unfolded), news = first.show(!this.sheet && !this.root.hidden), going = this.goes(), entries = this.entryOptions(), last = p?.league?.last, shown = this.sheet === 'inventory' && this.pressed !== null && this.bag.preparing && !!p;
     const late = p ? null : this.waiting(), line = this.act.plotLine(!!p && !!this.wished), { ahead } = line;
     faceOf(this.start).replaceChildren(...[
-      h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null),
+      h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null, this.version()),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, p.league ? leagueBadge(p.league.league) : null, first.has('league') ? `${p.name}, ${fill(x.rank, { n: p.rank })}` : p.name), first.has('shop') ? this.goal(p) : null) : h('div', { class: 'field' }, name),
+      ...this.news(),
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       last && last.moved <= 0 ? h('button', { type: 'button', class: 'plain last-week', onclick: () => { if (this.sheet !== 'ranking') this.open('ranking'); } }, resultText(last)) : null,
       late ? h('button', { type: 'button', class: 'plain warn', onclick: () => this.keep() }, fill(late.tokens ? x.waitsFor : x.waitsForThings, { n: number(late.tokens), m: late.minutes })) : null,

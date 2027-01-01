@@ -3,7 +3,7 @@ import type { Rooms } from '../match/rooms.ts';
 
 const EVERY_MS = 1000, AFTER_A_FAILURE_MS = 60_000;
 /** What the log of the server says of each thing that the host can do. Never to whom: logs last longer than accounts, and more people read them. */
-const SAID = { exported: 'downloaded the data of an account', renamed: 'gave an account another name', hidden: 'took an account out of the ranking and out of sight in its city', 'looked at': 'looked at the plot of an account', barred: 'took a plot out of sight', cleared: 'settled what was reported of a plot', 'signed out': 'closed the sessions of an account', deleted: 'deleted an account' };
+const SAID = { exported: 'downloaded the data of an account', renamed: 'gave an account another name', hidden: 'took an account out of the ranking and out of sight in its city', 'looked at': 'looked at the plot of an account', barred: 'took a plot out of sight', cleared: 'settled what was reported of a plot', 'signed out': 'closed the sessions of an account', deleted: 'deleted an account', reset: 'put the progress of everybody back to zero' };
 export type Action = keyof typeof SAID;
 
 /**

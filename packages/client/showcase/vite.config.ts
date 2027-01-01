@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { versionFrom } from '../../shared/src/version.ts';
 
 /** The room only takes one thing from Node: the token to return to a match, which here nobody uses. */
 const withoutNode: Plugin = {
@@ -16,7 +17,7 @@ export default defineConfig({
   base: './',
   // The logo and the icons.
   publicDir: '../public',
-  define: { __COMMIT__: JSON.stringify((process.env.GITHUB_SHA ?? '').slice(0, 7)) },
+  define: { __COMMIT__: JSON.stringify((process.env.GITHUB_SHA ?? '').slice(0, 7)), __VERSION__: JSON.stringify(versionFrom(process.env.VERSION)) },
   build: { target: 'es2022', chunkSizeWarningLimit: 900, outDir: '../dist-showcase', emptyOutDir: true },
   plugins: [withoutNode],
 });

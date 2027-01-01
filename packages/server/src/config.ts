@@ -14,6 +14,8 @@ const MOST_TEXT = 200;
 export interface Config {
   port: number; dataDir: string; serverName: string; roomSize: number; maxRooms: number;
   allowPrivateRooms: boolean; allowSignup: boolean; /** Whether players can send suggestions. */ suggestions: boolean; trustProxy: boolean; maxPerAddress: number; signupsPerHour: number; sourceUrl: string; /** Website with the guide of the game, without a slash at the end, or an empty text if there is none. */ guideUrl: string; clientDir: string;
+  /** One line for the menu in each language, or null. It is text, like the rest: whoever shows it does not make a page of it. */
+  notice: { en: string; es: string } | null;
   /** Seals the secrets of two-step verification. Without it, the server makes one and keeps it in `dataDir`. */
   secretKey: string | null;
   /** Days without signing in or playing after which an account is deleted, and days that the counters of each day are kept. */
@@ -21,7 +23,7 @@ export interface Config {
   /** Who is responsible for this server and how to reach them, or an empty text. It is text, not HTML: escape it before showing it. */
   operatorName: string; operatorContact: string;
   /** The rest of what the pages at /legal say. An empty text or null means that the host has not said it, and the pages do not hide it. */
-  operatorDetails: string; hostingProvider: string; serverCountry: string;
+  operatorDetails: string; hostingProvider: string; serverCountry: string; /** The company that the connections pass through before they get here, such as Cloudflare. */ networkProvider: string;
   backupDays: number | null; logDays: number | null; minimumAge: number;
 }
 
@@ -62,6 +64,9 @@ function website(value = ''): string {
   return (url.origin + url.pathname).replace(/\/+$/, '').replace(/(\/es)?\/guide$/, '');
 }
 
+/** What the host says in the menu. In one language it is better than nothing for whoever reads the other. */
+function notice(env: NodeJS.ProcessEnv): Config['notice'] { const en = line(env, 'NOTICE_EN'), es = line(env, 'NOTICE_ES'); return en || es ? { en: en || es, es: es || en } : null; }
+
 export function readConfig(env: NodeJS.ProcessEnv, clientDir: string): Config {
   return {
     port: number(env.PORT, 8080, 0, 65535), dataDir: resolve(env.DATA_DIR || './data'), serverName: (env.SERVER_NAME || 'Bitlets').slice(0, 40),
@@ -71,7 +76,8 @@ export function readConfig(env: NodeJS.ProcessEnv, clientDir: string): Config {
     secretKey: secret(env.SECRET_KEY),
     inactiveDays: days(env, 'INACTIVE_ACCOUNT_DAYS', LEAST_INACTIVE_DAYS), telemetryDays: days(env, 'TELEMETRY_DAYS', LEAST_TELEMETRY_DAYS),
     operatorName: line(env, 'OPERATOR_NAME'), operatorContact: line(env, 'OPERATOR_CONTACT'),
-    operatorDetails: line(env, 'OPERATOR_DETAILS', 2 * MOST_TEXT), hostingProvider: line(env, 'HOSTING_PROVIDER'), serverCountry: country(env.SERVER_COUNTRY),
+    notice: notice(env),
+    operatorDetails: line(env, 'OPERATOR_DETAILS', 2 * MOST_TEXT), hostingProvider: line(env, 'HOSTING_PROVIDER'), networkProvider: line(env, 'NETWORK_PROVIDER'), serverCountry: country(env.SERVER_COUNTRY),
     backupDays: daysIfSaid(env.BACKUP_DAYS), logDays: daysIfSaid(env.LOG_DAYS), minimumAge: number(env.MINIMUM_AGE, 14, 13, 18),
   };
 }

@@ -1,5 +1,5 @@
 import { list, rows } from './html.ts';
-import type { Facts, LegalTexts } from './index.ts';
+import { CLOUDFLARE, type Facts, type LegalTexts } from './index.ts';
 
 const age = (f: Facts) => `Para crear una cuenta hay que tener al menos ${f.minimumAge} años, o el permiso de tu madre, tu padre o tu tutor.${f.signup ? '' : ' Ahora mismo este servidor no admite cuentas nuevas.'}`;
 const operator = (f: Facts) => (f.operator ? `<b>${f.operator}</b>` : 'quien lleva el servidor');
@@ -16,7 +16,7 @@ ${list([
     'En <b>Cuenta</b> puedes descargar o borrar todo.',
   ])}
 <h2>Quién responde de tus datos</h2>
-${f.operator && f.contact ? `<p><b>${f.operator}</b> lleva este servidor y decide sobre tus datos. Escríbele a ${f.contact}. Lo que guarda este servidor no llega a ningún otro.</p>`
+${f.operator && f.contact ? `<p><b>${f.operator}</b> lleva este servidor y decide sobre tus datos. Escríbele a ${f.contact}.${f.network ? '' : ' Lo que guarda este servidor no llega a ningún otro.'}</p>`
     : `<p class="missing">${f.operator ? `<b>${f.operator}</b> lleva este servidor, pero no ha dicho cómo escribirle` : f.contact ? `Quien lleva este servidor no ha dicho cómo se llama. Su contacto es ${f.contact}` : 'Quien lleva este servidor no ha dicho cómo se llama ni cómo escribirle'}. La ley le pide las dos cosas. Mientras falten, es mejor que no crees una cuenta aquí.</p>`}
 <h2>Qué guardamos, para qué y hasta cuándo</h2>
 ${rows([
@@ -25,19 +25,19 @@ ${rows([
     ['Seguridad', 'Con la verificación en dos pasos, la clave de tu aplicación, cifrada, y tus códigos de reserva, hasta que la desactives. Tu código de recuperación anterior, <b>7 días</b>. Tu nombre anterior, <b>30 días</b> desde que sabes que cambió. Los avisos de seguridad, hasta que los cierres.'],
     f.suggestions ? ['Tus sugerencias', 'Lo que escribes y cuándo, para mejorar el juego. Si la envías con la sesión iniciada, con tu cuenta, para poder agradecértelo. Solo la lee quien lleva el servidor, que puede contar la idea, sin tu nombre, a quienes hacen el juego. <b>1 año</b>, o hasta que borres tu cuenta.'] : null,
     ['Avisos de parcelas', 'Quién avisa, de qué parcela y cuándo, para que la mire quien lleva el servidor. <b>90 días</b>, o hasta que se borre una de las dos cuentas.'],
-    ['Tu dirección IP', 'Para frenar a quien prueba contraseñas o satura el servidor. Solo en memoria, mientras juegas y <b>una hora</b> más como mucho.'],
+    ['Tu dirección IP', `Para frenar a quien prueba contraseñas o satura el servidor. ${f.network ? 'Aquí, solo' : 'Solo'} en memoria, mientras juegas y <b>una hora</b> más como mucho.`],
     ['Las partidas', 'En la memoria mientras duran, y hasta <b>un día</b> cómo acabó la tuya sin ti; nadie las graba. Lo que subas sin cuenta te espera <b>15 minutos</b>, sin tu nombre, por si creas una.'],
     ['Contadores', `Totales de cada día sin nombres, para equilibrar el juego: por dónde va la gente, qué armas se usan y cuántas personas las usan. Si un día juega una sola persona, son los suyos. Se guardan <b>${f.telemetry}</b>. Para contarte una sola vez, tu cuenta queda apuntada en la memoria hasta que acaba el día.`],
     ['Copias de seguridad', f.noBackups ? 'No hay: si el servidor se estropea, las cuentas se pierden.' : `De las cuentas, por si algo se rompe. Lo que borras sigue en ellas ${f.backups ? `<b>${f.backups}</b>` : 'un tiempo que quien lleva el servidor no ha dicho'}. El número de tu cuenta, sin tu nombre, se queda hasta que ninguna la tenga, para que no vuelva con ellas.`],
-    ['Registros', f.noLogs ? 'Ninguno guarda tu dirección IP.' : `El programa que recibe las conexiones puede anotar tu dirección IP para encontrar fallos. ${f.logs ? `Se guardan <b>${f.logs}</b>` : 'Quien lleva el servidor no ha dicho cuánto tiempo'}.`],
+    ['Registros', f.noLogs ? `Ninguno${f.network ? ' de los nuestros' : ''} guarda tu dirección IP.` : `El programa que recibe las conexiones puede anotar tu dirección IP para encontrar fallos. ${f.logs ? `Se guardan <b>${f.logs}</b>` : 'Quien lleva el servidor no ha dicho cuánto tiempo'}.`],
   ])}
 ${f.changed ? '<p>Este servidor usa una versión cambiada del juego. Si guarda algo más, tiene que decírtelo quien lo lleva.</p>' : ''}
 <h2>Por qué nos lo permite la ley</h2>
 <p>Tu cuenta, porque sin esos datos no podemos dártela (artículo 6.1.b del RGPD, la ley europea). ${f.contact ? 'Lo que nos escribas sobre tus datos, porque la ley obliga a contestarlo y a demostrarlo (6.1.c). ' : ''}Lo demás, por un interés legítimo (6.1.f): proteger las cuentas y el servidor, las clasificaciones, la ciudad, un juego equilibrado${f.suggestions ? ', mejorarlo con tus sugerencias' : ''}${f.contact ? ', no perder datos y contestar a los demás mensajes' : ' y no perder datos'}.</p>
 <h2>Quién más los ve</h2>
-<p>En la partida, los demás ven tu nombre, aspecto y liga. Salvo que te ocultes, la clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, los de tu liga ven tus puntos y tu puesto, y tus vecinos de la ciudad, tu parcela. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
+<p>En la partida, los demás ven tu nombre, aspecto y liga. Salvo que te ocultes, la clasificación enseña a cualquiera el nombre y los tokens de los 20 primeros, los de tu liga ven tus puntos y tu puesto, y tus vecinos de la ciudad, tu parcela. ${where(f)}${f.hosting ? ' Esa empresa trata los datos solo para que la máquina funcione.' : ''}${f.network ? `</p>\n<p>${network(f)}` : ''}${f.byEmail ? ' Lo que nos escribas pasa también por la empresa que lleva nuestro correo.' : ''}${f.hosting || f.country ? ' Nadie más recibe nada, salvo que una ley obligue.' : ''}</p>
 <h2>Qué queda en tu navegador</h2>
-<p>Si inicias sesión, la cookie <code>bitlets_session</code>, o <code>__Host-bitlets_session</code> con HTTPS, te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Al jugar o cambiar algo en el menú, <code>bitlets</code> guarda tus opciones, tu último equipo y el próximo, lo que el juego te ha enseñado y abierto, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. Si juegas sin cuenta, <code>bitlets-back</code> te deja volver a tu partida hasta que acabe o cierres la pestaña. Nada de esto te sigue, y por eso no hay aviso de cookies.</p>
+<p>Si inicias sesión, la cookie <code>bitlets_session</code>, o <code>__Host-bitlets_session</code> con HTTPS, te mantiene dentro hasta que cierres el navegador, o 60 días si marcas «Mantener la sesión abierta». Al jugar o cambiar algo en el menú, <code>bitlets</code> guarda tus opciones, tu último equipo y el próximo, lo que el juego te ha enseñado y abierto, tu nombre de invitado y tu aspecto hasta que borres los datos de esta web. Si juegas sin cuenta, <code>bitlets-back</code> te deja volver a tu partida hasta que acabe o cierres la pestaña.${cookies(f)} Nada de esto te sigue, y por eso no hay aviso de cookies.</p>
 <h2>Tus derechos y dónde usarlos</h2>
 <p><b>Puedes oponerte</b> en cualquier momento a lo que hacemos por un interés legítimo, por motivos de tu situación particular. ${f.contact ? `Escribe a ${f.contact}.` : 'Salvo para la clasificación, hace falta un contacto, y este servidor no lo da.'}</p>
 ${rows([
@@ -69,7 +69,7 @@ ${list([
 ${f.suggestions ? '<h2>Sugerencias</h2>\n<p>Si nos mandas una idea, dejas que la usen este servidor y quienes hacen Bitlets, gratis y sin volver a preguntarte. No prometemos hacerla, ni ninguna recompensa. No mandes nada que sea de otra persona.</p>\n' : ''}<h2>Si alguien no cumple</h2>
 <p>Según lo grave que sea, ${operator(f)} puede cambiarle el nombre, borrarle la cuenta o cerrarle el paso. Si te pasa y crees que es un error, escribe${f.contact ? ` a ${f.contact}` : ''}: te dirá por qué y lo mirará otra vez.</p>
 <h2>Lo que no podemos prometer</h2>
-<p>Este servidor es gratis. Puede fallar, perder datos o cerrar. Si va a cerrar para siempre, intentaremos avisar antes para que descargues tus datos. Nada de esto te quita los derechos que te da la ley.</p>
+${f.alpha ? '<p>Mientras el juego esté en alfa, podemos poner a cero el progreso de todos. Avisaremos antes en el juego.</p>\n' : ''}<p>Este servidor es gratis. Puede fallar, perder datos o cerrar. Si va a cerrar para siempre, intentaremos avisar antes para que descargues tus datos. Nada de esto te quita los derechos que te da la ley.</p>
 <h2>Tu cuenta</h2>
 <p>Puedes borrarla cuando quieras. Guarda bien la contraseña y el código de recuperación: no pedimos correo, así que sin ellos no podemos devolvértela. Si pasas ${f.inactive} sin usarla, se borra.</p>
 <h2>El juego es libre</h2>
@@ -95,3 +95,8 @@ function where(f: Facts): string {
   if (f.country) return `El servidor está en ${f.country}${f.hosting ? `, en una máquina de ${f.hosting}` : ''}.${outside}`;
   return f.hosting ? `El servidor está en una máquina de ${f.hosting}. No ha dicho en qué país.` : 'Quien lleva el servidor no ha dicho en qué país está ni de quién es la máquina.';
 }
+/** The company that the connections pass through before they get here. */
+const network = (f: Facts) => `Tu conexión pasa por ${f.network}, que ve tu dirección IP y lo que envías al juego y recibes de él, también tu contraseña cuando entras. Trabaja para nosotros: lleva las conexiones al servidor y lo protege. ${f.cloudflare
+  ? `Guarda tu dirección en sus registros un tiempo que no concreta. Puede tratar los datos en Estados Unidos y otros países de fuera del Espacio Económico Europeo, con las garantías de <a href="${CLOUDFLARE.contract}">su contrato</a>: el Marco de Privacidad de Datos y las cláusulas tipo europeas. Con el tráfico también hace estadísticas para proteger su red, y <a href="${CLOUDFLARE.policy}">de eso responde ella</a>.`
+  : 'Quien lleva el servidor no ha dicho cuánto tiempo guarda esa empresa tu dirección, ni en qué países.'}`;
+const cookies = (f: Facts) => (f.network ? ` ${f.network} puede añadir cookies suyas para distinguir a las personas de los ataques${f.cloudflare ? ', como <code>__cf_bm</code>, que caduca a la media hora sin actividad' : ''}.` : '');

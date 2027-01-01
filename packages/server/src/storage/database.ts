@@ -147,6 +147,9 @@ const MIGRATIONS = [
   `ALTER TABLE stored ADD COLUMN bought INTEGER NOT NULL DEFAULT 0 CHECK (bought >= 0);`,
   // The menu opens one thing after each of the first uploads (see steps.ts in the shared package). Whoever had an account before keeps all of it: this counts as more uploads than any of it asks for.
   `INSERT OR REPLACE INTO totals SELECT id, 'opened', 99 FROM accounts;`,
+  // The times that the host has put the progress of everybody back to zero (see reset.ts). `progress_reset` is when that was, until the owner of the account has read it.
+  `CREATE TABLE resets (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL) STRICT;
+   ALTER TABLE accounts ADD COLUMN progress_reset INTEGER;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
