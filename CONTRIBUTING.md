@@ -22,6 +22,12 @@ If you take an issue and cannot finish it, say so. Someone else can pick it up f
 GitHub runs the same checks on every pull request. On those from forks, they start once a maintainer approves them. The maintainer
 decides what is merged.
 
+## Versions
+
+Each pull request that enters `main` gets a version and a [release](https://github.com/Pablomg02/bitlets/releases) with its title, so write the title for whoever plays. Whoever merges puts the label `size: medium` if it brings
+something that players will notice, and the second number goes up; otherwise the third does. Below 1.0.0 the game is an alpha, and the maintainer decides when that ends,
+in **Actions > Version > Run workflow**.
+
 ## Code
 
 - TypeScript with erasable syntax only: no `enum`, no parameter properties. Imports carry the `.ts` extension.

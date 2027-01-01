@@ -1,0 +1,40 @@
+# The tunnel, for a computer that does not have one yet. It goes in /etc/systemd/system, and docs/cloudflare-tunnel.md says how.
+[Unit]
+Description=Cloudflare Tunnel for Bitlets
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+User=bitlets-tunnel
+# The token opens the tunnel, so only root can read the file, and systemd gives this service a copy that nobody else sees.
+LoadCredential=token:/etc/bitlets-tunnel/token
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --token-file %d/token
+Restart=always
+RestartSec=5
+
+# It only talks to the network.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectProc=invisible
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

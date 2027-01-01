@@ -1,0 +1,16 @@
+# Loads bitlets.nft when the computer starts. It goes in /etc/systemd/system. The nftables service of the system is not used, because in
+# many systems it begins by deleting the rules of everybody else.
+[Unit]
+Description=Who can reach the port of Bitlets inside this computer
+Wants=network-pre.target
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/sbin/nft -f /etc/bitlets-tunnel/bitlets.nft
+ExecReload=/usr/sbin/nft -f /etc/bitlets-tunnel/bitlets.nft
+ExecStop=/usr/sbin/nft delete table inet bitlets
+
+[Install]
+WantedBy=multi-user.target

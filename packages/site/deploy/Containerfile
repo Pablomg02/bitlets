@@ -14,6 +14,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund && rm -rf /root/.npm
 COPY tsconfig.base.json ./
 COPY packages packages
 # Whose website it is: its addresses, and who runs it for the privacy page. They come from bitlets.env, and without them it is the official one.
+ARG VERSION
 ARG SITE_DOMAIN
 ARG DOMAIN
 ARG SOURCE_URL
@@ -22,6 +23,7 @@ ARG SUGGESTIONS
 ARG OPERATOR_NAME
 ARG OPERATOR_CONTACT
 ARG HOSTING_PROVIDER
+ARG NETWORK_PROVIDER
 ARG SERVER_COUNTRY
 ARG LOG_DAYS
 RUN npm run site

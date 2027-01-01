@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { WebSocketServer, type ServerOptions } from 'ws';
 import { getWorld } from '@bitlets/shared';
 import { listenToHost } from './admin/actions.ts';
+import { Crowd } from './api/crowd.ts';
 import type { Config } from './config.ts';
 import { addressOf, createHandler, sameOrigin, sessionOf } from './http.ts';
 import { Rooms } from './match/rooms.ts';
@@ -40,6 +41,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); };
   accounts.claims.startOver();
   const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now));
+  const crowd = new Crowd(config.trustProxy, config.maxPerAddress); rooms.onCrowded = () => crowd.refused();
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
     forgetTelemetry: () => telemetry.forget(new Date(now() - config.telemetryDays * DAY).toISOString().slice(0, 10)), file: join(config.dataDir, 'bitlets.sqlite'), emptier: script('storage/empty-wal'),
@@ -51,7 +53,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
     // Closed on both sides: one that only we have closed stays open for as long as the other end likes, and nobody counts them.
     if (!/^\/ws(\?|$)/.test(req.url ?? '') || !sameOrigin(req, config.trustProxy)) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n', () => socket.destroy()); return; }
     // As in http.ts, an error here would end every match.
-    try { const session = accounts.session(sessionOf(req, config.trustProxy)); sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, addressOf(req, config.trustProxy), session)); } catch (e) { console.error('A connection to a match failed:', e); socket.destroy(); }
+    try { const session = accounts.session(sessionOf(req, config.trustProxy)), address = addressOf(req, config.trustProxy); crowd.from(address); sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, address, session)); } catch (e) { console.error('A connection to a match failed:', e); socket.destroy(); }
   });
   await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });
   retention.start();

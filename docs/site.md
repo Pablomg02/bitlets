@@ -18,8 +18,7 @@ The result is in `packages/site/dist`. Links are relative, so any static host wo
 | `/privacy/` | What the website does with the data of its visitors. The game server has its own page |
 | `/es/…` | The same pages in Spanish |
 
-The official website will be `bitlets.io`, with its game at `play.bitlets.io`. Until there is a
-server, [GitHub Pages](#before-the-game-opens) serves the website. The site is not in the server's container: people who host a
+The official website is `bitlets.io`, on [GitHub Pages](#before-the-game-opens), and its game goes at `play.bitlets.io`. The site is not in the server's container: people who host a
 server get the game and nothing else. If they want a website, they can link to the official one with `GUIDE_URL=https://bitlets.io`, or
 [have their own](#put-it-online).
 
@@ -71,7 +70,7 @@ so that the menu of the game links to the guide. The game reads it when it resta
 copied to a volume, `bitlets-site`, from where the proxy reads it.
 
 ```bash
-podman build -t localhost/bitlets-site -f packages/site/deploy/Containerfile --ignorefile packages/site/deploy/Containerfile.ignore --build-arg-file ~/.config/containers/systemd/bitlets/bitlets.env .
+podman build -t localhost/bitlets-site -f packages/site/deploy/Containerfile --ignorefile packages/site/deploy/Containerfile.ignore --build-arg "VERSION=$(git describe --tags --abbrev=0 | cut -c 2-)" --build-arg-file ~/.config/containers/systemd/bitlets/bitlets.env .
 podman run --rm --network none --security-opt label=level:s0 -v bitlets-site:/srv/site localhost/bitlets-site
 ```
 
@@ -116,16 +115,31 @@ If another company serves the files, it probably writes down the addresses of th
 
 ### Before the game opens
 
-After every change in `main`, `.github/workflows/pages.yml` publishes the official website on GitHub Pages with `COMING_SOON=true`. The
-[game without a server](architecture.md#without-a-server) goes with it, in `/demo/`, and no page links to it.
+`.github/workflows/pages.yml` publishes the official website on GitHub Pages after every change in `main`, once the change has its version. The [game without a server](architecture.md#without-a-server) goes
+with it, in `/demo/`, and no page links to it. What changes without touching the code are variables of the repository, in **Settings > Secrets and variables > Actions > Variables**:
 
-- `OPERATOR_NAME` and `OPERATOR_CONTACT` are variables of the repository (**Settings > Secrets and variables > Actions > Variables**). The
-  privacy page shows both, so they are public.
-- With `HOSTING_PROVIDER=GitHub Pages`, the privacy page says what GitHub does with the addresses of visitors.
-- The domain is in **Settings > Pages** of the repository, and its DNS records point to GitHub without a proxy in between. A proxy would be
-  one more company that sees the visitors, and the page does not mention any.
-- To move the website to the server, follow [Next to the game](#next-to-the-game), point the records there and take the domain out of
-  **Settings > Pages**. Then take the website out of the workflow, or it goes on publishing a second one that says "Coming soon".
+| Variable | Without it | What to write |
+|---|---|---|
+| `COMING_SOON` | `true`: the pages say "Coming soon", and nothing leads to the game | `false` to open the game |
+| `DOMAIN` | The Play buttons go to `play.bitlets.io` | Where the game is, without `https://`, if it is somewhere else |
+| `SUGGESTIONS` | No button for suggestions | `true`, if the server has them on too |
+| `OPERATOR_NAME`, `OPERATOR_CONTACT` | The privacy page says that they are missing | Who answers for the website. Both are public |
+
+#### Open the game
+
+1. Play a match at the address of the game, from outside your network.
+2. Set `COMING_SOON` to `false`, and the others if you need them.
+3. In **Actions > Pages**, press **Run workflow**. In a couple of minutes the Play buttons are there.
+
+To close it again, delete `COMING_SOON` or set it to `true`, and run it again. The game goes on for whoever knows its address.
+
+The website stays on GitHub Pages and only the game is on the server:
+
+- With `HOSTING_PROVIDER=GitHub Pages`, which the workflow sets, the privacy page says what GitHub does with the addresses of visitors.
+- The domain is in **Settings > Pages** of the repository, and its DNS records point to GitHub without a proxy in between: in Cloudflare, **DNS only**. A proxy would be one more company that sees the
+  visitors, and the page does not mention any. The name of the game does go through one if it is behind [a tunnel](cloudflare-tunnel.md).
+- To move the website to the server some day, follow [Next to the game](#next-to-the-game), point the records there, take the domain out of
+  **Settings > Pages** and disable the workflow.
 
 ## The privacy page
 

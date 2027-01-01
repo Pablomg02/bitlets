@@ -1,8 +1,11 @@
 name: Pages
 # Publishes the website and, in /demo/, the game as it is in `main`, without a server. docs/site.md explains it.
 # Never run this for pull requests: it can write to the public page.
+# It waits for the version of each change, because the pages say it. It runs even if giving one has failed.
 on:
-  push:
+  workflow_run:
+    workflows: [Version]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 permissions: { contents: read }
@@ -19,12 +22,17 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      # The last version there is. With none, the pages say that they are from development.
+      - run: echo "VERSION=$(git ls-remote --tags --refs origin 'v*' | sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' | sort -V | tail -n 1)" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run site
         env:
           SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
-          COMING_SOON: 'true'
-          # For the privacy page. The last two are variables of the repository, and the page shows them.
+          # Variables of the repository, to open the game without touching this file: see "Open the game" in docs/site.md.
+          COMING_SOON: ${{ vars.COMING_SOON || 'true' }}
+          DOMAIN: ${{ vars.DOMAIN }}
+          SUGGESTIONS: ${{ vars.SUGGESTIONS }}
+          # For the privacy page. The last two are variables too, and the page shows them.
           HOSTING_PROVIDER: GitHub Pages
           OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
           OPERATOR_CONTACT: ${{ vars.OPERATOR_CONTACT }}

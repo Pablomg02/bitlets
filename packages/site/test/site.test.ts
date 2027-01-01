@@ -103,13 +103,17 @@ test('the build takes the settings, and warns when the Play button goes to anoth
 });
 
 test('on GitHub Pages, before the game opens, it is still the official one and sends nobody to a server', () => {
-  // The settings of the workflow. What GitHub fills in is the address of this repository.
-  const flow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/pages.yml'), 'utf8'), settings = Object.fromEntries([...flow.matchAll(/^ {10}([A-Z_]+): (.+)$/gm)].map(([, k, v]) => [k!, v!.includes('github.repository') ? REPOSITORY : v!.includes('${{') ? '' : v!.replaceAll("'", '')]));
+  // The settings of the workflow. What GitHub fills in is the address of this repository and its variables, if they have been set.
+  const flow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/pages.yml'), 'utf8');
+  const given = (vars: Record<string, string>) => Object.fromEntries([...flow.matchAll(/^ {10}([A-Z_]+): (.+)$/gm)].map(([, k, v]) => { const [, name, otherwise] = /^\$\{\{ vars\.(\w+)(?: \|\| '(.*)')? \}\}$/.exec(v!) ?? []; return [k!, v!.includes('github.repository') ? REPOSITORY : name ? vars[name] || (otherwise ?? '') : v!]; }));
+  const settings = given({});
   const soon = pages(false, settings), landing = { en: 'you will be able to create a private match', es: 'podrás crear una partida privada' };
   assert.equal(settings.HOSTING_PROVIDER, PAGES); assert.ok(placeFrom(settings).original); assert.equal(placeFrom({ ...settings, SUGGESTIONS: 'true' }).suggest, null);
   for (const { path, html } of soon) { assert.ok(!html.includes(PLAY) && !/>(Play|Jugar)<\/a>/.test(html) && !html.includes('demo/'), path); assert.match(html, /<span class="play soon">(Coming soon|Próximamente)<\/span>/, path); }
   for (const l of LANGUAGES) assert.ok(soon.find((p) => p.path === folder(l))!.html.includes(landing[l]));
   for (const { path, html } of all) assert.ok(!html.includes('soon"'), path);
+  // Opening it is only a matter of variables.
+  const open = placeFrom(given({ COMING_SOON: 'false', SUGGESTIONS: 'true' })); assert.equal(open.play, PLAY); assert.equal(open.suggest, `${PLAY}suggest`); assert.ok(open.original); assert.equal(placeFrom(given({ COMING_SOON: 'false', DOMAIN: 'play.example.com' })).play, 'https://play.example.com/');
 });
 
 test('the landing page asks for suggestions only when the server takes them', () => {

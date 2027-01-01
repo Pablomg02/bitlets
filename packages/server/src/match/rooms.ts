@@ -66,6 +66,8 @@ export class Rooms implements RoomHost {
   private closed = false;
   /** Average milliseconds of work per tick, for the health report. */
   load = 0;
+  /** When somebody is refused because of how many connections their address has. */
+  onCrowded: () => void = () => {};
 
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
     this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.watch = setInterval(() => this.look(), lookEvery);
@@ -236,7 +238,7 @@ export class Rooms implements RoomHost {
     // First of all: an error without a listener would take the whole server down.
     ws.on('error', () => ws.terminate());
     const refuse = (code: Refused) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'error', code } satisfies ServerMessage)); ws.close(4000); };
-    if (!this.connections.take(address)) { refuse('full'); return; }
+    if (!this.connections.take(address)) { this.onCrowded(); refuse('full'); return; }
     const line = { ws, quiet: 0 }; this.lines.add(line); ws.on('pong', () => { line.quiet = 0; });
     const code = new URL(req.url ?? '/', 'http://x').searchParams.get('room');
     let seat: { room: Room; player: Player } | null = null, chosen: Join | null = null, /** What it chose has not been used yet. */ waits = false, budget = MESSAGES_PER_SECOND, refill = Date.now();

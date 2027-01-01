@@ -49,6 +49,9 @@ Whoever opens a pull request merges it, with `gh pr merge --squash`, as soon as:
 - The checks pass on a branch that is up to date with `main`. GitHub enforces this.
 - For anything beyond a small change, an agent that did not write it has reviewed the diff and its findings are settled.
 
+Every pull request that enters `main` becomes a version by itself. Put the label `size: medium` on yours before merging if players will notice something new; without it the change counts as small.
+The maintainer alone decides 1.0.0 and the other versions made by hand. See [CONTRIBUTING.md](CONTRIBUTING.md#versions).
+
 After merging, look at the issues labelled `blocked`. If yours was the last thing one was waiting for, swap `blocked` for `ready` and
 comment what it can build on now.
 
