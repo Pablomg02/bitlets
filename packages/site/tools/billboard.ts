@@ -55,7 +55,7 @@ const POSTERS: Record<string, Poster> = {
   // What people see when a link to the website is shared. Without words, so that it does not get old, and only drawn by `brand.ts`.
   share: { w: 1200, h: 630, x: 2885, y: 5080, dist: 640, tilt: 19, up: 40, fov: 42, down: 0.12, name: 0.215, at: 0.16, line: 0, sun: 0.33, cloud: [1030, 78, 112], cast: wide },
 };
-const TEXT: Record<string, [soon: string, address: string]> = { es: ['Próximamente en ', 'bitlets.io'], en: ['Coming soon to ', 'bitlets.io'] };
+const TEXT: Record<string, [call: string, address: string]> = { es: ['Juega en ', 'bitlets.io'], en: ['Play at ', 'bitlets.io'] };
 const INK = '#2b2350', GOLD = '#ffd75e', HORIZON = '#ffd3a6', ZENITH = '#ff9d86';
 
 /** The ray of the raygun and the burst where it lands. */
@@ -81,7 +81,7 @@ function ascend(c: CanvasRenderingContext2D, [x, y]: Point, [cx, cy, size]: Post
 }
 
 /** Sky, sun, battle and letters. */
-function compose(p: Poster, battle: HTMLCanvasElement, spots: Record<'muzzle' | 'hit' | 'lift', Point>, words?: [soon: string, address: string]): HTMLCanvasElement {
+function compose(p: Poster, battle: HTMLCanvasElement, spots: Record<'muzzle' | 'hit' | 'lift', Point>, words?: [call: string, address: string]): HTMLCanvasElement {
   const out = document.createElement('canvas'), c = out.getContext('2d')!, { w, h } = p; out.width = w; out.height = h;
   const sky = c.createLinearGradient(0, 0, 0, h * 0.45); sky.addColorStop(0, ZENITH); sky.addColorStop(1, HORIZON); c.fillStyle = sky; c.fillRect(0, 0, w, h);
   // A sun with facets, like everything else on the island.
@@ -97,8 +97,8 @@ function compose(p: Poster, battle: HTMLCanvasElement, spots: Record<'muzzle' | 
   const name = p.name * h, line = p.line * h, y = p.at * h, next = y + name * 0.6 + line * 0.72, high = (name * TITLE.height) / 1000, wide = (name * TITLE.width) / 1000;
   c.drawImage(TITLE, (w - wide) / 2, y - high / 2, wide, high);
   if (!words) return out;
-  const [soon, address] = words;
-  if (p.split) { write([[soon.trim(), '#ffffff']], line, next, 0.2); write([[address, GOLD]], line * 1.5, next + line * 1.45, 0.18); } else write([[soon, '#ffffff'], [address, GOLD]], line, next, 0.22);
+  const [call, address] = words;
+  if (p.split) { write([[call.trim(), '#ffffff']], line, next, 0.2); write([[address, GOLD]], line * 1.5, next + line * 1.45, 0.18); } else write([[call, '#ffffff'], [address, GOLD]], line, next, 0.22);
   return out;
 }
 
