@@ -34,6 +34,6 @@ test('if the version goes back to the same one there is nothing to load, and it 
 });
 
 test('the sign says when, and that nothing is lost where there is something to lose', () => {
-  setLanguage('es'); const sign = new UpdateSign(), root = sign.root as unknown as Box; assert.equal(root.hidden, true); sign.update(60); assert.equal(root.hidden, false); assert.ok(root.text.includes('Nueva versión en 1:00')); assert.ok(root.text.includes(es.updating.keeps)); sign.update(9); assert.ok(root.text.includes('en 0:09'));
+  setLanguage('es'); const sign = new UpdateSign(), root = sign.root as unknown as Box; assert.equal(root.hidden, true); sign.update(60); assert.equal(root.hidden, false); assert.ok(root.text.includes('Nueva versión en 1:00')); assert.ok(root.text.includes(es.updating.keeps)); sign.update(51); assert.ok(!root.classList.contains('brief')); sign.update(50); assert.ok(root.classList.contains('brief'), 'by now they have read it'); sign.update(9); assert.ok(root.text.includes('en 0:09'));
   sign.update(9, true); assert.ok(!root.text.includes(es.updating.keeps) && root.text.includes(es.updating.ends)); sign.update(null); assert.equal(root.hidden, true);
 });
