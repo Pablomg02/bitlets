@@ -41,10 +41,10 @@ export class PlotStore {
   /** Nobody's any more: whoever was here has left. */
   forget() { this.turn++; this.steps = []; this.going = false; this.plot = this.known = null; this.errands = this.asked = null; this.there = 0; }
 
-  /** False if the rules do not let it or there are not enough tokens. `shown` is the price that was on the button: at another one, because the ten minutes have ended meanwhile, nothing happens and it says so. */
-  build(actions: readonly PlotAction[], shown?: number): boolean {
+  /** False if the rules do not let it or there are not enough tokens. `shown` is the price that was on the button: at another one, because the ten minutes have ended meanwhile, nothing happens and it says so. They are undone at once, and with `joins` together with what was done just before. */
+  build(actions: readonly PlotAction[], shown?: number, joins = false): boolean {
     if (!this.plot) return false; const steps: Step[] = []; let { plot } = this, left = this.tokens; const had = this.now();
-    for (const o of actions) { const r = act(plot, o, this.time); if (typeof r === 'string' || (r.cost > 0 && r.cost > left)) return false; plot = r.plot; left -= r.cost; steps.push({ o, cost: r.cost }); } if (shown !== undefined && steps.reduce((n, s) => n + s.cost, 0) !== shown) { this.onChange('new_price'); return false; }
+    for (const [i, a] of actions.entries()) { const n = i || joins ? plot.past?.n : undefined, o = n === undefined ? a : { ...a, on: n }, r = act(plot, o, this.time); if (typeof r === 'string' || (r.cost > 0 && r.cost > left)) return false; plot = r.plot; left -= r.cost; steps.push({ o, cost: r.cost }); } if (shown !== undefined && steps.reduce((n, s) => n + s.cost, 0) !== shown) { this.onChange('new_price'); return false; }
     this.settle(had); this.plot = plot; this.steps.push(...steps); this.onChange(null); void this.send(); return true;
   }
   /** Returns how many there were. */
