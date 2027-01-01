@@ -1,0 +1,23 @@
+# The game without our proxy: something else on this computer, such as a Cloudflare Tunnel, talks to the visitors and hands them over.
+# docs/cloudflare-tunnel.md explains it.
+[Unit]
+Description=Bitlets
+
+[Pod]
+PodName=bitlets-pod
+Network=bitlets.network
+# Only this computer can reach it. LOCAL_PORT is in bitlets.env.
+PublishPort=127.0.0.1:${LOCAL_PORT}:8080
+# The pod stays when the game ends unexpectedly, so systemd can start the game again.
+PodmanArgs=--exit-policy=continue
+
+[Service]
+Environment=LOCAL_PORT=8080
+EnvironmentFile=%h/.config/containers/systemd/bitlets/bitlets.env
+# If it cannot start, for example because another program holds the port, it tries again every five seconds until it can.
+RestartMode=direct
+RestartSec=5
+
+[Install]
+# Starts with the computer. The user needs "loginctl enable-linger".
+WantedBy=default.target

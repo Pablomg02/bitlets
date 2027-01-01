@@ -1,0 +1,16 @@
+#!/usr/sbin/nft -f
+# Any program of this computer can reach a port of 127.0.0.1, whoever runs it, and tell the game that it comes from any address.
+# This leaves only the tunnel, root and the user of the game. Change these three to yours.
+define PORT = 8080
+define GAME = "bitlets"
+define TUNNEL = "bitlets-tunnel"
+
+# A table of its own, which touches no other rule. The first two lines let this file be loaded again after a change.
+table inet bitlets
+delete table inet bitlets
+table inet bitlets {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		oifname "lo" tcp dport $PORT ct state new meta skuid != { root, $GAME, $TUNNEL } reject with tcp reset
+	}
+}

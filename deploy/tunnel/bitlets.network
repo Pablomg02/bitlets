@@ -1,0 +1,6 @@
+# A network that leads nowhere. Visitors come in through the port of the pod, and the game never needs to go out. So whoever broke into it
+# could not reach the Internet, the rest of this computer or the other devices of your network.
+[Network]
+NetworkName=bitlets
+Internal=true
+DisableDNS=true

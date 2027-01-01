@@ -1,0 +1,14 @@
+[Unit]
+Description=Load every minute who can reach the port of Bitlets
+# A timer goes before what it starts, and that goes before the network.
+DefaultDependencies=no
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -12,10 +12,14 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 RUN npm ci --ignore-scripts --no-audit --no-fund && rm -rf /root/.npm
 COPY tsconfig.base.json ./
 COPY packages packages
+# The one it is, such as 0.1.0. deploy/update.sh says it. Without it, the game calls itself a development version.
+ARG VERSION
 RUN npm run build
 
 FROM base
+ARG VERSION
 LABEL org.opencontainers.image.title="Bitlets" \
+      org.opencontainers.image.version="${VERSION:-dev}" \
       org.opencontainers.image.source="https://github.com/Pablomg02/bitlets" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV NODE_ENV=production DATA_DIR=/data

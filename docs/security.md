@@ -5,14 +5,16 @@ How this server protects accounts and matches, what whoever runs it has to do, a
 
 ## What you have to do
 
-If you follow [Run your own server](self-hosting.md), all of this is already done except the last two.
+If you follow [Run your own server](self-hosting.md) or [A server behind a Cloudflare Tunnel](cloudflare-tunnel.md), all of this is already done except the last two.
 
 - **Put it behind HTTPS.** Without it anyone on the way can read passwords and cookies. From the first visit over HTTPS, browsers refuse to open that domain without it
   for a year. Its subdomains are left alone.
 - **`TRUST_PROXY=true` with a proxy in front, and only then.** With it, the server believes what the headers say about who is asking. Without a proxy anyone could write
-  them, and would have no limits. If the server is behind a proxy, nobody should be able to reach it in any other way.
+  them, and would have no limits. If the server is behind a proxy, nobody should be able to reach it in any other way: with a [tunnel](cloudflare-tunnel.md#the-firewall), its port is only open on `127.0.0.1`, and there is a firewall for the rest of the
+  programs of that computer. What a visitor writes in `X-Forwarded-For` does not count, because only the last address does, which is the one the proxy adds.
 - **Make the proxy say `X-Forwarded-Proto: https`.** The strict cookie and the header that asks for HTTPS depend on it. The
   [list](self-hosting.md#use-another-proxy) has the rest of what it has to send.
+- **Listen to the log.** It says when players cannot be [told apart](cloudflare-tunnel.md#check-that-players-are-told-apart), and never who they are.
 - **Keep the key apart from the backups**, as [The key](self-hosting.md#the-key) says.
 - **Update often.** Security fixes only go to the latest version.
 - **Close the computer.** Whoever gets into it, or into the backups, has everything the game knows. Nothing here can help with that.

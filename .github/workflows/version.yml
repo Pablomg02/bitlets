@@ -1,0 +1,73 @@
+name: Version
+# Gives a version to every change that enters `main`: a tag and a release with its list of changes. CONTRIBUTING.md says what decides the number.
+# It can write releases. So never run it for pull requests, and do not check out the repository or run anything of it here. Titles, labels and
+# messages are text from strangers: the script reads them as data, and nothing of theirs goes in `${{ }}` inside a script.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Version for the last change in main, higher than the ones before, such as 1.0.0', required: true, type: string }
+permissions: {}
+# One at a time. If several wait, GitHub only keeps the last one, which also does what the others had to do. But nobody would do again a version
+# asked for by hand, so those wait apart, and can run at the same time as one of these.
+concurrency: { group: 'version-${{ github.event_name }}', cancel-in-progress: false }
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, pull-requests: read }
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env: { ASKED: '${{ inputs.version }}' }
+        with:
+          # tools/version/version.test.ts runs this against a GitHub that is not real.
+          script: |
+            const { repo, sha, eventName } = context, { repos } = github.rest;
+            const read = (name) => /^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.exec(name)?.slice(1).map(Number);
+            const order = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+            const tags = (await github.paginate(repos.listTags, { ...repo, per_page: 100 }))
+              .map((t) => ({ name: t.name, v: read(t.name), sha: t.commit.sha })).filter((t) => t.v).sort((a, b) => order(b.v, a.v));
+
+            // The tag first: GitHub lets nobody here make a release for a commit without a tag when that commit changes the workflows.
+            const tag = async (v, at) => {
+              const name = `v${v.join('.')}`; await github.rest.git.createRef({ ...repo, ref: `refs/tags/${name}`, sha: at });
+              tags.unshift({ name, v, sha: at }); core.notice(`${name} is ${at}`);
+            };
+            /** The release of the newest tag. GitHub writes the list of changes. */
+            const release = async () => {
+              const { name, v, sha: at } = tags[0], since = tags.find((t) => t.sha !== at);
+              const body = since ? (await repos.generateReleaseNotes({ ...repo, tag_name: name, previous_tag_name: since.name })).data.body : 'The first version.';
+              // Another run may have seen the tag without its release and made it first.
+              await repos.createRelease({ ...repo, tag_name: name, name, body, prerelease: v[0] === 0 }).catch((e) => repos.getReleaseByTag({ ...repo, tag: name }).catch(() => { throw e; }));
+            };
+            // A run that was cut halfway may have left a tag without its release.
+            if (tags[0]) await repos.getReleaseByTag({ ...repo, tag: tags[0].name }).catch((e) => { if (e.status !== 404) throw e; return release(); });
+
+            if (eventName === 'workflow_dispatch') {
+              const v = read(`v${process.env.ASKED.trim().replace(/^v/, '')}`);
+              if (!v) return core.setFailed('A version has three numbers, such as 1.0.0');
+              if (tags[0] && order(v, tags[0].v) <= 0) return core.setFailed(`The version has to be higher than ${tags[0].name}`);
+              await tag(v, sha); return release();
+            }
+            if (!tags[0]) { await tag([0, 1, 0], sha); return release(); }
+
+            // All the changes since the last version, from the oldest: a run that failed or was cancelled leaves some behind. If this commit has one already, or
+            // a later one does, there are none. Following the first parent leaves out the commits inside a merge.
+            const commits = await github.paginate(repos.compareCommitsWithBasehead, { ...repo, basehead: `${tags[0].sha}...${sha}`, per_page: 100 }, (r) => r.data.commits);
+            const known = new Map(commits.map((c) => [c.sha, c])), changes = [];
+            for (let c = known.get(sha); c; c = known.get(c.parents[0]?.sha)) if (!tags.some((t) => t.sha === c.sha)) changes.unshift(c);
+            let medium = false;
+            for (const c of changes) {
+              // GitHub may take a moment to say which pull request a new commit comes from.
+              let pull; for (let tries = 0; !pull && tries < 3; tries++) {
+                if (tries) await new Promise((ok) => setTimeout(ok, 5000));
+                pull = (await repos.listPullRequestsAssociatedWithCommit({ ...repo, commit_sha: c.sha })).data.find((p) => p.merged_at && p.merge_commit_sha === c.sha);
+              }
+              medium ||= !!pull?.labels.some((l) => l.name === 'size: medium');
+              const [x, y, z] = tags[0].v;
+              // GitHub may also refuse a tag for an old commit, when the workflows have changed since. Then its changes go in the next version.
+              try { await tag(medium ? [x, y + 1, 0] : [x, y, z + 1], c.sha); } catch (e) { if (c.sha === sha) throw e; core.warning(`${c.sha} goes in the next version: ${e.message}`); continue; }
+              medium = false; await release();
+            }
