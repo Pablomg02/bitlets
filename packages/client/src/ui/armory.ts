@@ -154,7 +154,7 @@ export class Armory {
   /** What they go in with, what it is worth and the button that pays for what is missing. Always in sight. */
   bar(p: Profile): HTMLElement {
     const y = t().armory, o = this.outfit(), again = this.again(); if (isBare(o) && !has(o)) {
-      if (!again) return h('div', { class: 'outfit' }, h('p', null, y.help));
+      if (!again) return h('div', { class: 'outfit unworn' }, h('p', null, y.help));
       return h('div', { class: 'outfit' }, h('div', { class: 'wearing' }, h('small', null, y.last), kit(again.outfit, billFor(again.outfit, this.home(p)))), again.why ? null : h('button', { type: 'button', class: 'main pay', 'data-item': 'act', disabled: this.busy, onclick: () => void again.press() }, again.cost ? fill(y.againFor, { n: number(again.cost) }) : y.again), again.never || again.why ? h('p', { class: 'note why' }, [again.never, again.why].filter(Boolean).join(' ')) : null);
     }
     const bill = this.bill(p), short = bill.cost - p.tokens, { entry, bets, shown, says } = this.goes(p), label = t().bring;
