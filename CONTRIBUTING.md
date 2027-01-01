@@ -28,6 +28,10 @@ Each pull request that enters `main` gets a version and a [release](https://gith
 something that players will notice, and the second number goes up; otherwise the third does. Below 1.0.0 the game is an alpha, and the maintainer decides when that ends,
 in **Actions > Version > Run workflow**.
 
+Players read what has changed in the game itself, by pressing the version in the menu. With `size: medium`, add the next version, such as `'0.5'`, on top of `news` in `packages/client/src/i18n/en.ts` and `es.ts`: one to
+three short sentences about what they can do now, without the insides of it. Something small that they will notice goes as one more line of the version on top, and the rest is not told. If another pull request takes your
+number first, yours moves to the next one.
+
 ## Code
 
 - TypeScript with erasable syntax only: no `enum`, no parameter properties. Imports carry the `.ts` extension.
