@@ -20,7 +20,7 @@ export const SUGGESTIONS_PER_HOUR = 5;
 export const BUILDS_PER_MINUTE = 300;
 /** Times that one address may ask for a city in a minute. It is the biggest answer, and nothing in it changes that often. */
 export const VISITS_PER_MINUTE = 60;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, biggest: 409, plot_full: 409, no_thing: 404, slow_down: 429 };
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, no_thing: 404, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
@@ -132,6 +132,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'PUT /api/me/look': accounts.setLook(id, body); return json(res, 200, {});
       case 'POST /api/me/stored/sell': return accounts.sell(id, body.id) ? json(res, 200, { profile: accounts.profile(id) }) : json(res, 404, { error: 'not_found' });
       case 'POST /api/me/bought': { const no = accounts.buy(who, body.item, body.price); return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) }); }
+      // Only for whose page it is: another tab may have changed the account, and these are its tokens.
+      case 'POST /api/me/armory': {
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); const no = accounts.equip(who, body.outfit, body.cost);
+        return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) });
+      }
       case 'POST /api/me/plot': case 'POST /api/me/plot/collect': {
         if (!built.ok(address)) return refused(res, 'slow_down');
         const r = path.endsWith('/collect') ? accounts.collect(who) : accounts.build(who, body.do, body.cost);

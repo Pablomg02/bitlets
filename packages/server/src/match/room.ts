@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import {
-  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isStorable, makePeace, saleValue, suppliesOut, suppliesValue,
-  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type NoticeCode, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
+  COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
+  type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -137,8 +137,11 @@ export class Room {
     this.welcome(p);
   }
   /** What its account has less of now. In a private match it is a copy. */
-  private took(p: Player, { supplies }: SpawnOptions) { return p.account !== null && !this.isPrivate && supplies && hasSupplies(supplies) ? { took: supplies } : {}; }
-  private welcome(p: Player, took: { took?: Supplies } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
+  private took(p: Player, { supplies = noSupplies(), weapon, armor }: SpawnOptions) {
+    const wears: Outfit = { weapon: weapon && isStorable(weapon.id) ? weapon.id : null, armor: armor?.id ?? null, ...supplies }; if (p.account === null || this.isPrivate || isBare(wears)) return {};
+    return { wears, ...(hasSupplies(supplies) ? { took: supplies } : {}) };
+  }
+  private welcome(p: Player, took: { took?: Supplies; wears?: Outfit } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
 
   /** A dropped connection leaves the bit standing, and vulnerable, for a while. If its life has ended, it only waits for whoever may not know. */
   detach(p: Player, ws: WebSocket, code: number) {

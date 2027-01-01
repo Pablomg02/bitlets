@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { act, ABILITIES, AMMO_IDS, ARMOR, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState } from '@bitlets/shared';
+import { act, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
+import { Armories } from './armories.ts';
 import { Cities } from './cities.ts';
 import { Claims } from './claims.ts';
 import { transaction } from './database.ts';
@@ -54,6 +55,8 @@ export interface Profile {
   challenges: Pending[];
   /** What is kept between matches. */
   stored: Stored[]; storedAbilities: StoredAbility[]; storedArmor: StoredArmor[]; supplies: Stock;
+  /** What the things bought in the armoury that are still at home are worth. */
+  armory: number;
   twoFactor: boolean; backupLeft: number;
   /** Someone with the password and the recovery code asked to end two-step verification: when it may happen, or null. */
   twoFactorEnds: number | null;
@@ -69,7 +72,7 @@ export interface Profile {
 }
 
 export type Refusal =
-  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_request' | PlotRefusal | Paused;
+  | 'bad_name' | 'bad_password' | 'common_password' | 'name_taken' | 'name_removed' | 'wrong' | 'need_code' | 'bad_code' | 'slow_down' | 'ticket_expired' | 'too_soon' | 'playing' | 'signed_out' | 'not_found' | 'not_enough' | 'already_bought' | 'new_price' | 'bad_request' | 'no_space' | 'armory_full' | PlotRefusal | Paused;
 /** Someone signed in, and what they sent to prove that it is them: `code` only counts when two-step verification is on. */
 export interface Signed extends Browser { session: Session }
 export interface Proof { password?: unknown; code?: unknown }
@@ -92,18 +95,20 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities; private cityTurn: Promise<unknown> = Promise.resolve();
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private cities: Cities; private armories: Armories; private cityTurn: Promise<unknown> = Promise.resolve();
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
   onBought: (tokens: number) => void = () => {};
   /** Told about tokens that go into plots, come back from selling there, or are collected from the servers. */
   onPlot: (flow: 'plot' | 'plot_sale' | 'tip', tokens: number) => void = () => {};
+  /** Told about tokens spent in the armoury. */
+  onArmed: (tokens: number) => void = () => {};
   /** Its owner has deleted it. What the host deletes from another program does not come through here: see `refresh` in rooms.ts. */
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.cities = new Cities(db, now);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.cities = new Cities(db, now); this.armories = new Armories(db);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -343,7 +348,7 @@ export class Accounts {
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, waiting, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount, bought FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -424,6 +429,20 @@ export class Accounts {
   bought(id: number): string[] { return (this.db.prepare('SELECT item FROM bought WHERE account = ? ORDER BY since, item').all(id) as { item: string }[]).map((r) => r.item); }
   /** What it can wear and start with: everything it has unlocked or bought. */
   owned(id: number): Set<string> { return new Set([...this.collection(id), ...this.bought(id)]); }
+
+  /**
+   * Buys what is missing of an outfit, all of it or nothing. It does not count as spent for the ranking: it can be sold again, and then going round would raise it. Like the tokens
+   * that are brought into a match, it is a bet.
+   */
+  equip({ session }: Pick<Signed, 'session'>, outfit: unknown, cost: unknown): Refusal | null {
+    const r = transaction(this.db, (): Refusal | number => {
+      if (!this.sessions.isOpen(session)) return 'signed_out'; const id = session.account;
+      const bill = this.armories.bill(id, outfit, cost, { weapons: this.stored(id).map((s) => ({ id: s.weapon, protected: this.isProtected(s) })), armor: this.storedArmor(id).map((s) => ({ id: s.armor, points: s.points })), supplies: this.supplies(id) }); if (typeof bill === 'string') return bill;
+      if (!this.pay(id, bill.cost)) return 'not_enough';
+      this.armories.put(id, bill, { weapon: (w) => this.insert(id, 'weapon', w, 'stock'), armor: (a) => this.insert(id, 'armor', a, 'stock', 0, fullArmor(a).points), count: (kind, item, n) => this.count(id, kind, item, n) }); return bill.cost;
+    });
+    if (typeof r !== 'number') return r; this.onArmed(r); return null;
+  }
 
   /* ---------- The plot ---------- */
   /** Opens the plot of whoever is signed in, in one transaction with their tokens. `work` gives how the plot is left, or the same one if it has not changed it. */
@@ -575,7 +594,7 @@ export class Accounts {
   /** Adds or takes away some of a kind. The database refuses to go below zero, and nothing is left of what runs out. */
   private count(id: number, kind: 'ammo' | 'patch', item: string, n: number) {
     if (n > 0) this.db.prepare("INSERT INTO stored (account, kind, item, skin, since, amount) VALUES (?, ?, ?, 'stock', ?, ?) ON CONFLICT (account, kind, item) WHERE kind IN ('ammo', 'patch') DO UPDATE SET amount = amount + excluded.amount").run(id, kind, item, this.now(), n);
-    if (n < 0) { this.db.prepare('UPDATE stored SET amount = amount + ? WHERE account = ? AND kind = ? AND item = ?').run(n, id, kind, item); this.db.prepare('DELETE FROM stored WHERE account = ? AND kind = ? AND item = ? AND amount = 0').run(id, kind, item); }
+    /* What was bought goes first, so that it leaves room to buy more. */ if (n < 0) { this.db.prepare('UPDATE stored SET amount = amount + ?1, bought = max(0, bought + ?1) WHERE account = ?2 AND kind = ?3 AND item = ?4').run(n, id, kind, item); this.db.prepare('DELETE FROM stored WHERE account = ? AND kind = ? AND item = ? AND amount = 0').run(id, kind, item); }
   }
   /** Keeps what fits and returns it. */
   private storeSupplies(id: number, { patches, ammo }: Supplies): Supplies {
@@ -618,7 +637,7 @@ export class Accounts {
       name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), new Set([...collection, ...bought])), rank: n + 1, created: a.created, bought,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
-      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id),
+      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
       challenges: this.pending(id, collection),
       twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, inRanking: !!a.shown,
     };

@@ -5,6 +5,7 @@
  */
 import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Look, PatchId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
+import type { Outfit } from './armory.ts';
 import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
@@ -173,9 +174,9 @@ export type ServerMessage =
    * `resume` lets the same player come back within RESUME_SECONDS if the connection drops. When the match of a guest ended meanwhile with something to keep, the answer to
    * it is an `end` and not a `welcome`.
    */
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies }
-  /** Another life has started. The token to return with from now on, because each one has its own, and `took` as in `welcome`. */
-  | { t: 'resume'; resume: string; took?: Supplies }
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies; /** All that this life has come in with from the inventory, to put it together again. At the same times as `took`. */ wears?: Outfit }
+  /** Another life has started. The token to return with from now on, because each one has its own, and the rest as in `welcome`. */
+  | { t: 'resume'; resume: string; took?: Supplies; wears?: Outfit }
   | {
       t: 's'; n: number; ack: number; day: number; me: Self | null;
       info?: BitInfo[]; bits: BitRow[]; bugs: BugRow[]; vehicles: VehicleRow[]; loot: LootRow[]; smokes: SmokeRow[]; boxes: BoxRow[]; fx: FxEvent[];

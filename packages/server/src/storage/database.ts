@@ -127,6 +127,8 @@ const MIGRATIONS = [
    CREATE INDEX seats_taken ON seats (city) WHERE until IS NOT NULL;
    CREATE INDEX seats_by_end ON seats (until) WHERE until IS NOT NULL;
    ALTER TABLE accounts ADD COLUMN in_city INTEGER NOT NULL DEFAULT 1;`,
+  // How many of them were bought in the armoury and have not been to the island yet (see armories.ts): it has a limit.
+  `ALTER TABLE stored ADD COLUMN bought INTEGER NOT NULL DEFAULT 0 CHECK (bought >= 0);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
