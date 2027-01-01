@@ -15,6 +15,7 @@ export const es: Texts = {
   privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
   alpha: 'Alfa {version}', version: 'Versión {version}', changes: 'Qué ha cambiado', wasReset: 'Hemos puesto a cero el progreso de todos. Tu cuenta, tu nombre y tu aspecto siguen aquí.',
   news: {
+    '0.10': ['Las máquinas mejoran el arma que llevas en la mano, de MK2 a MK5, con lo que ganes en esa vida.', 'Las dos últimas mejoras solo las hacen en el centro. Si borras a quien lleve un arma mejorada, te la quedas como está.'],
     '0.9': ['Algunas armas tienen ahora un rasgo: son mejores en algo y peores en otra cosa.', 'Búscalas en los bugs que llevan armas, los cofres dorados, El Monolito y el mercado negro. En el suelo las marca un anillo azul.'],
     '0.8': ['Los desafíos están ahora en el menú, debajo de Jugar, y se abren con tu segunda subida a la nube.', 'Al terminar una partida se entiende mejor qué te llevas a la próxima.'],
     '0.7': ['Los mejores desafíos de la semana y del mes ahora te piden arriesgar.', 'Lo que un amigo trae de su cuenta ya no cuenta para tus desafíos.'],

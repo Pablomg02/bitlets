@@ -197,11 +197,16 @@ ${p.table(['What you do', 'What happens to the tokens'], [
     machines: {
       title: 'Machines and shop', lead: 'Where to spend your tokens. The machines have what you need, the portable shop the basics, and the black market the strongest things.', alt: 'Two bits in front of two machines, at sunset',
       body: (p, to) => `
-<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same: the red one opens at the consumables and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
+<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same, except the last upgrades: the red one opens at the consumables and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
 ${p.figure('shop-en', 'Game screen with the list of a machine', 'The list opens on one side and the match goes on.')}
 <h2>Weapons</h2>
 ${p.shelf('hardware', { smg: 'A lot of bullets in a moment, up close.', shotgun: 'For fighting up close.', double: 'Two blasts almost at once, then a long reload.', rifle: 'A lot of steady damage, but heavy.', burst: `${p.WEAPONS.burst.burst.shots} accurate bullets each time you shoot.`, raygun: 'Goes through everyone in its way.', ammo: `They fit every weapon of the same kind as the one you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
 <p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}.</p>
+<h2 id="upgrades">Upgrades</h2>
+<p>Under upgrades, the machine improves <strong>the weapon in your hands</strong>, a basic one too, step by step:</p>
+${p.upgrades(['Step', 'Shoots and reloads', 'Damage', 'Where', 'Price'], ['Any machine', 'Only in the middle'])}
+<p>It only takes tokens that you have won on the island in that life. <strong>The upgrade is only for that life too:</strong> if you upload the weapon, it is kept as you found it. If you get deleted, it falls to the ground with its upgrades and somebody else takes it.</p>
+<p>With an MK5 you beat nearly anybody who has the same weapon. Not two at once. And everybody sees on the map who carries one.</p>
 <h2>Defence</h2>
 ${p.shelf('armor', { light: `Absorbs ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Restores ${p.CHARGE.points} points of the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
 <p>How armour works is in ${to('fights', 'Fights and loot')}, and the bomb vest in ${to('pacts', 'Pacts')}.</p>

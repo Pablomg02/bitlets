@@ -197,11 +197,16 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
     machines: {
       title: 'Máquinas y tienda', lead: 'Dónde gastar los tokens. En las máquinas hay lo que necesitas, en la tienda portátil lo justo y en el mercado negro, lo más fuerte.', alt: 'Dos bits delante de dos máquinas, al atardecer',
       body: (p, to) => `
-<p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números, y cambia de estante con <kbd>Tab</kbd>. Todas venden lo mismo: la roja se abre por los consumibles y la azul, por las armas. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
+<p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números, y cambia de estante con <kbd>Tab</kbd>. Todas venden lo mismo, menos las últimas mejoras: la roja se abre por los consumibles y la azul, por las armas. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
 ${p.figure('shop-es', 'Pantalla del juego con el catálogo de una máquina', 'El catálogo se abre a un lado, sin parar la partida.')}
 <h2>Armas</h2>
 ${p.shelf('hardware', { smg: 'Muchas balas en un momento, de cerca.', shotgun: 'Para pelear de cerca.', double: 'Dos tiros casi a la vez y una recarga larga.', rifle: 'Mucho daño seguido, pero pesa.', burst: `${p.WEAPONS.burst.burst.shots} balas certeras cada vez que disparas.`, raygun: 'Atraviesa a todos los que pille en línea.', ammo: `Sirven para todas las armas del mismo tipo que la que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
 <p>Al comprar un arma sueltas la que hubieras encontrado antes. La básica se queda contigo. Tienes todos los números en ${to('weapons', 'Armas')}.</p>
+<h2 id="upgrades">Mejoras</h2>
+<p>En la pestaña de mejoras, la máquina mejora <strong>el arma que llevas en la mano</strong>, también la básica, paso a paso:</p>
+${p.upgrades(['Paso', 'Dispara y recarga', 'Daño', 'Dónde', 'Precio'], ['Cualquier máquina', 'Solo en el centro'])}
+<p>Solo valen los tokens que hayas ganado en la isla en esa vida. <strong>La mejora también es solo para esa vida:</strong> si subes el arma a la nube, se guarda como la encontraste. Si te borran, el arma cae al suelo ya mejorada y la coge otro.</p>
+<p>Con una MK5 ganas a casi cualquiera que lleve la misma arma. Contra dos a la vez, no. Además, todos ven en el mapa a quien lleva una.</p>
 <h2>Defensa</h2>
 ${p.shelf('armor', { light: `Absorbe ${p.ARMOR.light.points} de daño antes que tu vida.`, medium: `Lo mismo, con ${p.ARMOR.medium.points}.`, charge: `Repone ${p.CHARGE.points} puntos de la armadura que llevas.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.' })}
 <p>Cómo funciona la armadura está en ${to('fights', 'Peleas y botín')}, y el chaleco bomba en ${to('pacts', 'Pactos')}.</p>

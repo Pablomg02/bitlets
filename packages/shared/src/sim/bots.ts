@@ -238,7 +238,7 @@ function errands(sim: Sim, b: Bit, brain: Brain) {
   const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
   const box = boxFor(sim, b, 200 + skill.sight * 0.6, skill.judgement > 0.5); if (box) { if (box === boxNear(sim, b)) openBox(sim, b, box); else brain.detour = [box.x, box.y]; return; }
   shop(sim, b, brain); if (brain.detour) return;
-  if (!b.boss && b.tokens > skill.bank * (0.8 + brain.temper * 0.5) && !b.upload && b.calm > 3 && !sim.bitsNear(b.x, b.y, 600 * skill.judgement).some((o) => o !== b && !hidden(o))) { sim.toggleUpload(b); return; }
+  if (!b.boss && !saves(b, brain) && b.tokens > skill.bank * (0.8 + brain.temper * 0.5) && !b.upload && b.calm > 3 && !sim.bitsNear(b.x, b.y, 600 * skill.judgement).some((o) => o !== b && !hidden(o))) { sim.toggleUpload(b); return; }
   if (gap(b, { x: brain.goalX, y: brain.goalY }) < 60 || rng.chance(0.016 * skill.react) || !brain.goalX) roam(sim, b, brain);
 }
 /** How far in it dares to go, as an index of RINGS. With nothing it hunts by the sea, with something to spend it looks for a machine, and what it carries takes it inwards: more so whoever looks for trouble. */
@@ -279,6 +279,8 @@ function rarity(sim: Sim, b: Bit, brain: Brain): Ware | null {
   const m = sim.market; if (!m?.open || brain.skill.judgement < 0.5) return null; const won = wonOf(b.life, b.tokens);
   return m.stock.filter((w) => won >= MARKET.price[w] * 1.1 && (w === 'heavy' ? !outranks(b.armor, w) : w === 'meteors' || w === 'helper' ? abilityOut(b) === null : tierOf(b) < WEAPONS[w].tier)).sort((x, y) => MARKET.price[y] - MARKET.price[x])[0] ?? null;
 }
+/** Whether it goes on risking what it has to get to the next step: the bold ones that have already come far with their weapon. */
+const saves = (b: Bit, { skill, temper }: Brain) => { const own = foundOf(b), step = own && nextFor(own); return !!step?.middle && skill.judgement >= 0.5 && temper > 0.5 && b.tokens < step.price * 1.2; };
 /** Makes its weapon better with what it has won, once there is nothing else that it wants. The easy ones only know about the first step. Returns whether it is on its way. */
 function improve(sim: Sim, b: Bit, brain: Brain): boolean {
   const own = foundOf(b), step = own && nextFor(own); if (!step || (step.mk > 2 && (brain.skill.judgement < 0.5 || !b.armor)) || wonOf(b.life, b.tokens) < step.price * 1.15) return false;

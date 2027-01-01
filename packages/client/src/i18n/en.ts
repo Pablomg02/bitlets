@@ -15,6 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
+    '0.10': ['The machines improve the weapon in your hands, from MK2 to MK5, with what you win in that life.', 'The last two steps are only done in the middle. Delete somebody with an upgraded weapon and you get it as it is.'],
     '0.9': ['Some weapons now have a trait: better at one thing and worse at another.', 'Look for them on bugs that carry weapons, in golden chests, on The Monolith and in the black market. A blue ring marks them on the ground.'],
     '0.8': ['Challenges are now in the menu, under Play, and they open with your second upload.', 'The end of a match says more clearly what you take to the next one.'],
     '0.7': ['The best weekly and monthly challenges now ask you to take a risk.', 'What a friend brings from their account no longer counts for your challenges.'],
