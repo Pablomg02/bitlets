@@ -122,7 +122,8 @@ Gone when the server stops, and never written to the disk by the game.
 | Addresses, to limit tries, sign-ups, private rooms, invitations, suggestions and connections. An IPv6 address loses its second half | The connection, the private room or the invitation ends, or an hour after the last try |
 | Invitations to play with friends: a random code, and who is playing with it | 15 minutes after the last of them leaves |
 | The plots of a city as the others see them, to answer sooner | A minute |
-| The match: name, look, position, what each player presses | It ends for that player, or 20 seconds after the connection drops |
+| The match: name, look, position, what each player presses | It ends for that player, or a minute after the connection drops |
+| How a life ended with nobody connected, and what was lost with it: by the number of the account or, for a guest, by a random code | They have read it, a day, or the account is deleted |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |
 | The same for guests: a mark on their bit | They leave. What stays is one more in the count |
 | Proof of a correct password while the code is typed | 5 minutes |
@@ -138,8 +139,9 @@ not enough: we tried it.
 |---|---|---|
 | Cookie `__Host-bitlets_session`, or `bitlets_session` without HTTPS: a random key, out of reach of scripts, `SameSite=Lax` and, with HTTPS, `Secure` | Signing in or creating an account | Closing the browser or signing out. 60 days if the player ticks "Keep me signed in" |
 | Local storage, `bitlets`: guest name, look, weapon, abilities and tokens to bring, what they last took into a match from the inventory, the look they are saving for, camera, picture quality, names, shake, volume, music, language, whether it has explained what uploading is for, whether it has explained the sign of peace and whether anything has been uploaded yet | Changing something in the menu, when the game lowers the picture quality by itself, when it has given one of those explanations, when making the sign of peace for the first time, or with the first upload | The player clears it |
+| Session storage, `bitlets-back`: for a guest who is playing, the random code to return to their bit | Entering a match without an account | The match ends, they leave it, or the tab is closed |
 
-Nothing else: no session storage, no other databases, no service worker, and no request to any other site. The files with codes or data are
+Nothing else: no other databases, no service worker, and no request to any other site. The files with codes or data are
 only saved if the player asks for them.
 
 ### Backups and logs

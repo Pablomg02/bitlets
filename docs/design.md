@@ -234,7 +234,7 @@ The house asks for something from the island and gives a thing that is not sold 
 | Errand | It gives | How often a bot does it in 30 minutes |
 |---|---|---|
 | Delete 5 worms | A pet worm | 9 to 20 worms |
-| Open 4 boxes | A box of flowers | 0.4 to 5 boxes |
+| Open 4 chests | A box of flowers | 0.4 to 5 chests |
 | Ride 1.5 km | A retired scooter | They do not ride |
 | Delete 3 miners | A mine cart | 1 to 2 miners |
 | Make a pact | The flag of the pact | They only accept |
@@ -385,7 +385,7 @@ Bots aim worse with a pistol than people do, so compare the katana with the knif
 ### Two weapons
 
 The basic weapon always stays with you. Besides it you can carry another one: bought, taken from the ground or stored. Taking a new one drops the one you had
-found before. Changing takes a moment, and both share the wait between shots, so it is never a way to shoot sooner.
+found before, and the key and the machine say which one before it is pressed. Changing takes a moment, and both share the wait between shots, so it is never a way to shoot sooner.
 
 ### The first weapon
 
@@ -416,7 +416,7 @@ With 40 bots, over 20 rooms of 14 minutes for each column, how many bugs it take
 - Bots delete five bugs much sooner than somebody who is learning: watch how long people take.
 
 **The truce.** For 10 s bots do not start a fight with whoever has just landed. It ends with the first shot at a bit, with anything else that hurts one, and when taking what somebody else had earned: what falls from their bugs, from
-whoever they delete or from their boxes. So it is no way of robbing them. Bugs know nothing about it, and people do as they like. Nobody is told how long is left.
+whoever they delete or from their chests. So it is no way of robbing them. Bugs know nothing about it, and people do as they like. Nobody is told how long is left.
 
 With bots it changes hardly anything, because everybody already lands far from the rest: about 4 out of 100 are gone after in those 10 s, too few to tell the difference. It is there for the unlucky ones.
 
@@ -556,7 +556,7 @@ Points that are spent before health. Everybody can see what somebody wears and h
 
 | Piece | Points | Rarity | Where it comes from |
 |---|---|---|---|
-| Light | 25 | Common | Machines, shells, boxes, Trojans and, now and then, daemons |
+| Light | 25 | Common | Machines, shells, chests, Trojans and, now and then, daemons |
 | Medium | 50 | Rare | Machines, Trojans, Sniffers, The Ransomware, The Overflow and one shell out of three |
 | Heavy | 75, and walks 5% slower | Ultra rare | The Firewall, The Goose and The Monolith. Never sold |
 
@@ -819,6 +819,9 @@ each column:
 
 A team is one boss and up to four allies. The boss buys a bomb vest and offers it to another bit, who has 10 seconds to accept.
 
+- **A bot says yes unless it does much better:** more than 60 tokens above the boss, or a weapon two tiers better. It only counts what is in sight, so the screen can say it first: the machine says who is around and what they would
+  answer once the vest is paid, and the key says it again before the offer. A person decides, and nobody can know. The vest is only spent when somebody accepts.
+- Whoever presses the key next to somebody without a vest is told that it takes one and where to get it.
 - The ally takes 25% less damage and shares what the team earns.
 - The vest explodes only on betrayal: attacking the boss, or running more than 25 m away while the boss is under attack. The first
   hit on the boss only brings a warning, so a stray bullet is forgiven.
@@ -889,9 +892,9 @@ Up to 400 × 280 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 
 | Ring | Bugs | What there is | How it looks |
 |---|---|---|---|
-| Coast | Leaks and worms, always one close by. None with a weapon | Where one lands. Simple boxes, and a scooter at the end of each road | Green: farms, lakes and woods |
-| Inland | Packs of daemons, Trojans, shells, miners and The Goose | The machines, in villages by the roads, and better boxes | Orange, with some darker woods |
-| Middle | More daemons, Sniffers, The Firewall, The Ransomware, The Overflow and the rest | The best boxes and most tokens, and one pair of machines | Violet: ruins and crystals, deeper towards the centre |
+| Coast | Leaks and worms, always one close by. None with a weapon | Where one lands. Simple chests, and a scooter at the end of each road | Green: farms, lakes and woods |
+| Inland | Packs of daemons, Trojans, shells, miners and The Goose | The machines, in villages by the roads, and better chests | Orange, with some darker woods |
+| Middle | More daemons, Sniffers, The Firewall, The Ransomware, The Overflow and the rest | The best chests and most tokens, and one pair of machines | Violet: ruins and crystals, deeper towards the centre |
 
 - **Every bug belongs to a ring** and comes back in it. It may follow somebody out of it, but not for long. The Goose never goes to the coast by itself.
 - **The colour of the ground says where one is,** and the map has a dotted line around the inland and another around the middle.
@@ -1017,7 +1020,7 @@ It answers whoever hits it from up to 25 m, further than any weapon reaches. Who
 - **The prizes** go to three of them at random, or to fewer if they are fewer.
 - **Each one can only see and take their own.** It waits for 90 s, with a mark on their map.
 - **Whoever is deleted during the fight keeps their share,** and can come back for it. Otherwise deleting the others just before the end would be the best way to get more. Whoever has left the match has none, and the rest share it. A connection that
-  drops has the usual 20 s to come back.
+  drops has the usual minute to come back.
 - **In a team,** each one has a share, and the tokens are split between those close by, as always.
 - It counts as a deleted bug for all of them.
 
@@ -1047,13 +1050,13 @@ In 16 simulated matches of 25 minutes with 40 bots, and as many without it:
 - A bit is deleted 2.4 times every 10 minutes, against 2.3 without it. Bugs drop 3% more tokens.
 - A step takes about 5% longer, measured side by side on a busy computer.
 
-### Boxes
+### Chests
 
-Twenty-five at once, in 200 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
+Purple or golden, with straps, so that nobody takes the wooden crates for them. The code calls them boxes. Twenty-five at once, in 186 places next to houses, in ruins and in farms. The `use` key opens one: 2 s of standing still.
 
 | Inside | Coast | Inland | Middle |
 |---|---|---|---|
-| Boxes at once | 9 | 9 | 7 |
+| Chests at once | 9 | 9 | 7 |
 | Bullets, usually of a class that whoever opens it is short of | 80% | 80% | 90% |
 | A consumable, always when there is nothing else | 70% | 70% | 80% |
 | Armour | 15%, light | 25%, light | 60%, two out of three medium |
@@ -1061,15 +1064,15 @@ Twenty-five at once, in 200 places next to houses, in ruins and in farms. The `u
 
 The ones in the middle are golden with dark straps, and the rest the other way round.
 
-- **Never tokens or special weapons.** Boxes are for getting ready, not for getting rich.
+- **Never tokens or special weapons.** Chests are for getting ready, not for getting rich.
 - **It all falls to the ground,** where anyone can take it.
-- **Everybody hears it,** also when whoever opens it is cloaked or inside smoke. The noise says where the box is, never who is there.
+- **Everybody hears it,** also when whoever opens it is cloaked or inside smoke. The noise says where the chest is, never who is there.
 - **Walking, shooting, a dash or any hit stop it,** and it has to start again. A shield keeps it going, as with an upload. Nobody does both things at once.
 - **One bit at a time.** Whoever comes later has to stop the first one.
-- With a vehicle or somebody to offer a pact to around, the key does what is closest.
+- **From any side.** They only stand where whoever walks straight to one gets close enough to open it. Against the thin walls of the ruins, 3% of the walks ended on the other side, out of reach and without a word. Nobody opens one through a wall.
 - **Nobody can wait for one.** It goes 4 s after it is opened. Another one turns up 100 s later in some other place of the same ring, chosen at random among those with nobody within 22 m.
 
-When the three new bugs and the boxes came, still on the smaller island, over 40 rooms of 12 minutes with 40 bots, before and after:
+When the three new bugs and the chests came, still on the smaller island, over 40 rooms of 12 minutes with 40 bots, before and after:
 
 | | Before | After |
 |---|---|---|
@@ -1080,12 +1083,40 @@ When the three new bugs and the boxes came, still on the smaller island, over 40
 | Wearing armour | 53% of the time | 58% |
 
 - Chance alone moves the deletions by a tenth, so the island is as violent as before.
-- In an hour, bots delete 481 worms, 117 shells and 71 miners, and open 301 boxes. At 8% that is 24 weapons, when bugs bring about 200.
+- In an hour, bots delete 481 worms, 117 shells and 71 miners, and open 301 chests. At 8% that is 24 weapons, when bugs bring about 200.
 - A miner has 21 tokens next to it when a bot gets to it. Bots leave alone the ones that have hardly any. With fewer bits around the heaps should be bigger: watch it with people.
 - A step takes 0.25 ms against 0.27 before. The new things cost 12% more, and looking first at whether anybody is close to what is on the ground saves more than that.
 
 Vehicles: electric scooters run out of battery and recharge next to a machine. Motorbikes are faster and carry a passenger, who can
 shoot; the driver cannot.
+
+### What the key does
+
+`F` does one thing at a time, and the label says which. The order is the one of what somebody means:
+
+1. Accept a pact, take a weapon or an ability from the ground, and get off a vehicle.
+2. **What one has walked up to:** a chest, a machine within a step of its walls, and somebody to offer a pact to within 2 m.
+3. A vehicle.
+4. What is only around: somebody to offer a pact to, and a machine a bit further.
+
+**For 3 s after being hurt a vehicle goes before 2,** because it is the way out. Before, the closest won and a machine was always the last:
+
+| Walking up to it from 16 sides | Before | Now |
+|---|---|---|
+| A machine with vehicles where they start: the machine opens | 73% | 99% |
+| A machine or a chest that one has ridden to: it opens, and one does not ride off | 11% | 97% and 100% |
+| A vehicle next to a machine: one can ride it on the way there | 95% | 93% |
+| The same, just hurt | 95% | 95% |
+
+### When the connection drops
+
+The bit stays where it was for 60 s, still and defenceless, and the page goes back to it by itself (`RESUME_SECONDS`, in `protocol.ts`).
+
+- **The page says so:** that the bit is there, the seconds left and, afterwards, that it has probably gone. It never stops trying in the first five minutes. Whoever goes to the menu, closes the page or reloads it is offered to go back as soon as it opens
+  with a connection.
+- **Nothing is lost in silence.** Whoever is late reads once what went with the bit and why, also the next day, with an account or without one if the page is the same.
+- **It is no way out of a fight.** Left alone among 40 bots, 83% of 135 bits were still standing after 20 s, 78% after 60 and 74% after 120. More than half of those who fall do it in the first ten seconds, whatever the limit is.
+- It was 20 s, and a tunnel cost everything. Most tunnels and lifts take less than a minute. With more, those who never come back would take up the places of a match.
 
 ## Bots
 
