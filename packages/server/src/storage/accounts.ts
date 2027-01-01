@@ -475,7 +475,7 @@ export class Accounts {
 
   plot({ session }: Pick<Signed, 'session'>) { return this.withPlot(session, (kept) => kept); }
   /**
-   * Builds, moves, changes or sells. `cost` is what the page has shown: at any other nothing happens. What goes into the plot counts as spent for the ranking. Selling takes away from there
+   * Builds, moves, changes, sells or undoes the last of that. `cost` is what the page has shown: at any other nothing happens. What goes into the plot counts as spent for the ranking. Selling takes away from there
    * what was paid, and gives all of it back during the first minutes and half of it later. So going round in circles never gains.
    */
   build({ session }: Pick<Signed, 'session'>, asked: unknown, cost: unknown): PlotState | Refusal {
@@ -484,7 +484,9 @@ export class Accounts {
       if (typeof o === 'string') return o;
       const id = session.account, r = act(kept.plot, o, this.now()); if (typeof r === 'string') return r; if (cost !== r.cost) return 'new_price';
       if (r.cost > 0) { if (!this.pay(id, r.cost)) return 'not_enough'; tell('plot', r.cost); } else if (r.cost < 0) { this.add(id, -r.cost); tell('plot_sale', -r.cost); }
-      const more = o.a === 'grow' || o.a === 'paint' ? r.cost : paidFor(r.plot) - paidFor(kept.plot); if (more > 0) this.db.prepare('UPDATE accounts SET spent = spent + ? WHERE id = ?').run(more, id);
+      const more = o.a === 'grow' ? r.cost : paidFor(r.plot) - paidFor(kept.plot); if (more > 0) this.db.prepare('UPDATE accounts SET spent = spent + ? WHERE id = ?').run(more, id);
+      // If less than that counted as spent, undoing it would make more of it count than there was.
+      if (more < 0 && kept.spent + more < 0) r.plot.past = { n: r.plot.past!.n, done: [] };
       return { ...kept, plot: r.plot, spent: more < 0 ? this.unspend(id, kept.spent, -more) : kept.spent + more };
     });
   }
