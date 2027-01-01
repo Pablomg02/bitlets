@@ -52,6 +52,7 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
   all of them are hard.
 - `npm run arena` compares levels, or a level with something changed: `npm run arena -- hard hard:dodge=0`. Each change to how they think went through it,
   and many that sounded good did not pass. Run it again when the balance changes.
+- What comes after a `+` is what one starts each life with in the matches: `npm run arena -- normal+rifle+light+2patch normal+nothing`. It also says what that costs and how often each one deletes the others.
 - The duels say who fights better, and the matches who does better on the island. Look at both, and at how often bits are deleted: bots that are
   too eager win more duels and ruin the match for people.
 
@@ -198,6 +199,12 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   shows its answer and the server asks it again with what there really is, in the transaction that
   takes everything out. `welcome` and `resume` say what has left (`took`), because a page cannot know whether it went back to a life that had already started. A piece of armour is a row like those of weapons, and its `amount` is
   the points it has left.
+- **The armoury** (`packages/shared/src/armory.ts`) sells what is missing of an outfit. `POST /api/me/armory` says the whole outfit, by kinds, the cost that the page has shown and whose page it is, never what to buy. The server works out with
+  `billFor` what is not at home at that moment, in the transaction that takes the tokens and writes the rows (`src/storage/armories.ts`). So of two tabs, or of an answer that got lost and is asked for again, the second finds another price and nothing is sold.
+  - `bought` in `stored` is how many of each row came from there and have not been to the island. What they are worth has a limit, which is only looked at when buying. It goes with the row when the thing is taken into a match, and comes back as 0 after uploading. Of
+    bullets and consumables, the bought ones go first.
+  - It does not count in `spent`. It can be sold for half, so if it did, buying and selling would raise a place in the ranking.
+  - `welcome` and `resume` say what a new life has come in with (`wears`), and the page keeps it as the outfit of the last time, in `settings.outfit`, without looking at what it had asked for. It is only offered. Nothing of the inventory goes to another life unless it is chosen again.
 - What cannot be kept is counted in the bit (`packages/shared/src/sim/given.ts`): the bullets it started with, and the given ones it has picked up from others. The loot
   on the ground says how much of it was given. A weapon that a bug has lent says so itself (`given` in `Held`), wherever it goes: in the hands, on the back and on the ground.
 - Weekly and monthly challenges (`packages/shared/src/challenges.ts`) are drawn from the date alone, so there is nothing to schedule and the browser of a guest
@@ -353,7 +360,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/net` | Connection, prediction of our own bit and interpolation of the rest. Produces a plain scene |
 | `src/render` | Draws that scene. Every model is built in code; knows nothing about the network |
 | `src/audio` | The music and the effects, all made with code |
-| `src/ui` | Menu, match interface and the labels over characters |
+| `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
@@ -392,6 +399,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
   material does, in three groups. When a match starts it is all disposed of.
 - `camera.ts`, `clock.ts`, `layout.ts`, `place.ts`, `goals.ts` and `walk.ts` are plain numbers, and are tested without a picture. `page.ts` is the only one that touches the page. Its
   styles stay loaded during a match, so its classes need names that nothing else has.
+- `house.ts` also shows what its owner has in the inventory, and `rackOf` is where pressing on it opens the armoury of the menu. The houses of the city are drawn without any of it, because the server does not say it.
 - `things.ts` and `house.ts` are the models. A new thing needs its line in `THINGS`, its shape, and its name in both languages. It also needs a simple shape in `src/city/far.ts`, or it goes to the city as it is.
 
 ### The city on the page

@@ -181,6 +181,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>Starting with saved tokens</h2>
 <p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
+<p>You can also get ready at home, in ${to('collection', 'the armoury')}: it is dearer than a machine, but you land with it.</p>
 <p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one. So do the bullets, the consumables and the armour that you bring from the inventory.</p>
 <h2>What to save for</h2>
 <p>Above all, ${to('plot', 'your house')}. With an account you have a plot of land with a small one and an old computer in it, and saved tokens turn it into a data centre: a bigger house, better servers and something to give them energy. All your servers together give you computing capacity, and that is what you build for.</p>
@@ -464,9 +465,12 @@ ${p.figure('scooter', 'Two scooters parked next to the machines')}
 <li><strong>Armour</strong> works the same way, with ${p.MAX_STORED} places of its own. It keeps the points it had left, and is worth less without them.</li>
 <li><strong>Bullets and consumables</strong> too, but they cannot be sold. Up to ${p.MAX_STORED_PATCHES} consumables fit, and ${p.STORED_RESERVES} times the bullets of each kind that a bit can carry. What does not fit is lost.</li>
 <li><strong>Some things are only for that match:</strong> the bullets everybody starts with, the ${p.t.patch.patch.toLowerCase()} of the first bug and the weapon that bugs lend you. You take home the bullets you have over the ones you started with.</li>
-<li><strong>The menu remembers</strong> the bullets and consumables you chose the last time, and takes them again while there are any left.</li>
+<li><strong>Nothing goes by itself.</strong> You choose what to take each time, or press one button for the same as the last time.</li>
 <li><strong>In private matches</strong> you use a copy, so nothing comes in or goes out.</li>
 </ul>
+<h2>The armoury</h2>
+<p>What you keep is in the armoury, in your inventory and on the wall of ${to('plot', 'your house')}. There you put together what you go in with: a weapon, armour, up to ${p.MAX_PATCHES} consumables and more bullets. What you do not have yet can be bought with saved tokens, all at once and with the price on the button. It asks for what each thing is worth, more than a machine, and it has nothing that machines do not sell.</p>
+<p>Everything counts towards the ${p.n(p.ENTRY.at(-1)!)} that you can bring in. Of what you buy, at most ${p.n(p.ARMORY.most)} tokens’ worth can wait at home. If you get deleted you lose it, so bring what you can afford to lose: with bots, no outfit paid for itself.</p>
 <h2>Weekly and monthly challenges</h2>
 <p>There are three new ones every Monday, and two more on the first of each month. They are in your inventory, with how far you are and what each one gives. You need an account.</p>
 <ul class="plain">
@@ -507,7 +511,7 @@ ${p.machines(['Station', 'Price', 'Energy it gives', 'Squares'], 'give')}
 <h2>A bigger house</h2>
 ${p.houses(['House', 'Price', 'Floors', 'Servers that fit'])}
 ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on top, with a reactor and a garden', 'The biggest one, with a megaserver next to it.')}
-<p>The ground that the next house will take is marked while you build. Small things move out of its way by themselves, and the game shows you what else has to move. Your saved tokens fill the tanks on the ground floor, and the weapons of your inventory hang on the wall, or in the loft once you have one.</p>
+<p>The ground that the next house will take is marked while you build. Small things move out of its way by themselves, and the game shows you what else has to move. Your saved tokens fill the tanks on the ground floor, and your weapons, armour and consumables are on show on the wall, and more of them in the loft once you have one. Press there to get ready for a match.</p>
 <h2>Colours</h2>
 <p>In <strong>${p.t.plot.paint}</strong> you choose the roof and the walls, and you see them on your house before you pay. Three of each are free. The rest cost up to ${p.plot.paint}, once, and then you can change back and forth.</p>
 <h2>Building</h2>

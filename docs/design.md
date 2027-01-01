@@ -29,7 +29,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 
 ## A match
 
-1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, what to [buy for the match](#the-armoury), and how many of your saved tokens to bring in: 0, 100, 250 or 500.
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -59,6 +59,7 @@ Both ways out should leave you wanting another match, so both let you start agai
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
 | You upload | All of them go to your account. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
+| You buy in [the armoury](#the-armoury) | It comes out of the saved ones |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
 
@@ -83,8 +84,8 @@ deleted as often, 4.1 times. They upload less, 92 tokens against 140, because th
 
 ### Bringing tokens in
 
-Weapons are never sold before a match. What you can do is bring tokens and spend them at a machine once inside, where others can
-stop you, or bring [what you have stored](#inventory). The amount is capped at 500 because it buys power, and what everything from the inventory is worth counts too. Simulated over 8 rooms of one hour with bots:
+There are two ways of coming in with more than a basic weapon: bring tokens and spend them at a machine once inside, where others can
+stop you, or bring what you have [stored](#inventory) or [bought at home](#the-armoury). The amount is capped at 500 because it buys power, and what everything from the inventory is worth counts too. Simulated over 8 rooms of one hour with bots:
 
 | Tokens brought in | Deletions per 10 min | Times deleted per 10 min |
 |---|---|---|
@@ -195,7 +196,7 @@ instead of the island. Every number is in `packages/shared/src/plot.ts`.
   of the plot.
 - **There can be 160 things outside, and 200 paths apart from them.** Servers have the places of the house.
 - **The house has a colour for the roof and another for the walls.** Three of each are free. The rest are bought once, from 200 to 3,000 tokens, and stay with the plot.
-- **What one owns is there.** Saved tokens fill the tanks, stored weapons hang on the wall and one's own bit walks around. With no loft only the best two weapons fit.
+- **What one owns is there.** Saved tokens fill the tanks, what one keeps for matches is on the wall and one's own bit walks around. Pressing on the wall opens [the armoury](#the-armoury). With no loft only the best of it fits.
 - **Decoration helps in nothing.**
 
 What the page adds to those rules:
@@ -680,8 +681,61 @@ They follow the same rules as weapons, so the inventory is where the next match 
   bug is not kept either, nor [the weapon that bugs lend](#the-first-weapon). Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
   them into something to keep.
 - **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
-- **The menu remembers** which consumables and classes of bullets went the last time, and takes them again while there are any left. After being deleted, the final screen shows them
-  and lets one leave them at home, and so it does after uploading. Weapons, abilities and armour are chosen each time, in the menu or on the final screen.
+- **Nothing goes by itself.** All of it is chosen each time, in the menu or on the final screen, because it can be lost and may have been bought. One button puts together [the same as the last time](#the-armoury).
+
+### The armoury
+
+The first tab of the inventory, and the wall of one's [house](#the-plot). There one puts together an outfit, which is a weapon, armour, consumables and bullets, and goes to the island wearing it. What is not at home can be bought with saved tokens. It is a
+bet, like bringing tokens: what goes can be lost. Every number is in `ARMORY`, in `packages/shared/src/armory.ts`.
+
+- **It sells what machines sell,** and never what is only found. The raygun does not go in, because it alone is over the limit.
+- **It asks for what a thing is worth,** the same number that counts towards the 500. A machine asks for three quarters, so walking to one is still the cheap way. At home one pays for landing with it.
+- **What is bought and still at home can be worth 250 at most.** That is the limit of an outfit made only with tokens. What was brought out of the island does not count, also if it had been bought before, so an outfit can go up to 500 with what one has won.
+- **Nothing is spent until one presses a button with the whole price on it.** Choosing something that is not at home only adds it to the outfit. Pressing Play with something chosen and not bought says so once.
+- **The same again.** The menu and the final screen offer the outfit of the last time in one press: what is at home goes, and the button says what the rest costs. Then there is still Play to press. Armour with less than half of its points is changed for a new piece. What nobody
+  sells stays out, and it says so.
+- **It never pays to buy and sell.** Weapons and armour give back half, and the rest nothing. It does not count as spent in the ranking either, or going round would raise a place.
+- **A bigger house shows more and gives nothing else.** The small ones have a board with the two best weapons, three consumables and a piece of armour, and the loft has room for nearly everything. What one can keep is the same for everybody: more room would be strength for whoever
+  has a tower. Neighbours never see any of it.
+- **Whoever ignores it plays as before.** The menu has one line for it, and only once there is something at home or tokens for the cheapest thing. Guests read that it needs an account.
+
+With 8 of the 40 bots starting every life with each outfit and 8 more like them with a basic weapon, over 36 rooms of 14 minutes for each row. What is left over is the tokens and the things that they take home, less what coming in like that costs each time:
+
+| Comes in with | Worth | Deletions per 10 min | Times deleted per 10 min | Left over per 10 min |
+|---|---|---|---|---|
+| A basic weapon | 0 | 1.9 | 2.0 | 390 |
+| Machine pistol and Patch | 95 | 2.2 | 1.7 | 248 |
+| Light armour, Patch and Overclock | 100 | 2.6 | 1.8 | 246 |
+| Medium armour and Encryption | 135 | 2.1 | 1.5 | 223 |
+| Machine pistol, light armour and Patch | 140 | 2.0 | 1.6 | 161 |
+| Shotgun, light armour and 10 shells | 150 | 1.9 | 1.9 | 90 |
+| Medium armour and three Encryptions | 225 | 1.9 | 1.5 | 34 |
+| Rifle, light armour and Patch | 250 | 2.3 | 1.5 | -54 |
+| Double barrel and medium armour | 250 | 2.1 | 1.7 | -135 |
+| Rifle, medium armour, three Encryptions and 60 bullets | 430 | 1.7 | 1.4 | -286 |
+| Burst rifle, medium armour and three Encryptions | 445 | 1.9 | 1.0 | 54 |
+| Raygun, medium armour and two Encryptions | 500 | 2.4 | 1.0 | 153 |
+| 250 tokens, to compare | 250 | 2.4 | 2.6 | 60 |
+
+Chance moves the first two figures by two or three tenths, and what is left over by about 50.
+
+- **No outfit pays for itself.** The best way of saving is still going in with nothing, so nobody has to buy. It is for whoever wants to fight better, or to feel like it.
+- **Up to 250 it makes one a bit harder to delete, and with much more it can be twice as hard.** That is where the limit comes from. In two of the three outfits above 400 a good weapon and good armour came together, and those bits uploaded two or three times as many tokens as with nothing.
+- **From 140 to 250 there is hardly any difference,** so a cheap outfit is nearly as good. The dearer one is for trying other weapons.
+
+Whether newcomers suffer, with easy bots that start with a basic weapon among others. First 8 of the 40 came in with each outfit, and nothing could be told apart: newcomers were deleted between 2.6 and 3.0 times whatever the others wore. Then 24 of the 40 did, in every life, over 48 rooms for
+each column:
+
+| Newcomers, when 24 of the 40 come in with | A basic weapon | 140 | 250 | 500 |
+|---|---|---|---|---|
+| Times deleted per 10 min | 3.0 | 3.1 | 3.3 | 3.0 |
+| Deletions per 10 min | 1.4 | 1.2 | 1.2 | 0.8 |
+| Lives that end in the first minute | 24% | 25% | 29% | 23% |
+
+- **They are deleted about as often,** because of the coast, the truce and [the first weapon](#the-first-weapon). What they lose is the chance of beating somebody, and that gets clearly worse with 500 and not before. The 29% with 250 may be chance, since with 500 there is nothing like it, but it is a reason not to go higher.
+- **How big the bet is.** Whoever is learning makes about 300 tokens in half an hour, and whoever plays well 825. Wearing one of 100 in every life costs them about 430 in that time, compared with going in with nothing, and one of 250 about 1,450. So whoever is learning can wear a cheap one in
+  two or three lives of an evening, whoever plays well always, and one of 250 is for a special occasion.
+- Bots do not plan around what they wear. People will get more out of it, and the better ones will wear it more often: watch in the [balance report](telemetry.md) how much goes into the armoury and how newcomers do. If it is too much, `ARMORY.most` is the first number to lower.
 
 ## Pacts
 
