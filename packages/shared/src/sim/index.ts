@@ -10,6 +10,7 @@ export { sharesOf } from './mega.ts';
 export { isHidden } from './patches.ts';
 export { refuses, type Might } from './pact.ts';
 export { atPeace, goodwill, makePeace } from './peace.ts';
+export { aliveIn, isOutside, uploadsLeft, type Round } from './elimination.ts';
 export { atMarket, deal, type Market } from './market.ts';
 export { machineBeside, type Order } from './shop.ts';
 export { isWorkshop, bestMk, nextFor, refundOf } from './upgrades.ts';

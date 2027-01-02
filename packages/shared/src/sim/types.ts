@@ -38,6 +38,8 @@ export interface Life {
   held: Set<string>;
   /** Boxes it has opened, if any, and where it uploaded, if it did. */
   boxes?: number; cloud?: RingId;
+  /** Only in an elimination: how many started, the place once it has one, and what that place takes home of what it carried. Whoever uploads before has no place. */
+  round?: { of: number; place?: number; home?: number };
   /** Health that it has taken from the big bugs, if any. */
   hurt?: Partial<Record<ToughBug, number>>;
 }
@@ -205,14 +207,14 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'armor'; armor: ArmorId; points: number }
 );
 
-export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | null;
+export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | /** The edge of an elimination. */ { kind: 'edge' } | null;
 /**
  * Where tokens come from (the first line) and where they go. Between them they explain every token on the island. The last line never touches it: what accounts spend on
  * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, the tip of the servers, what the armoury sells, and the bonus for uploading a lot.
  */
 export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
   | 'machine' | 'vanished' | 'removed' | 'upload'
-  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund';
+  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund' | 'prize';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {
