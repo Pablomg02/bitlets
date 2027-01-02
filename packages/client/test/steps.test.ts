@@ -146,6 +146,13 @@ test('what is not paid for is said before going, with the way to pay for it', as
   memory.clear(); const page = await open(armed()); page.menu.toArmory(); page.get('sale medium')!.press(); await getReady(page); assert.ok(sheet(page).text.includes(en.armory.unpaid)); page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); assert.ok(page.get('sale medium')!.attributes['aria-pressed'] === 'true');
 });
 
+test('what no longer fits once the trait counts stays at home, and it says so', async () => {
+  memory.clear(); const laser = (trait?: 'long') => armed({ stored: [{ id: 11, weapon: 'laser', skin: 'stock', until: 0, ...(trait ? { trait } : {}) }] }), first = await open(laser()); first.menu.toArmory(); for (const item of ['take 11', 'take 12']) first.get(item)!.press(); assert.deepEqual([first.menu.stored?.id, first.menu.armor?.id], [11, 12], '465 of 500');
+  // The workbench of the plot has put one on it meanwhile, in this page or in another one.
+  first.serve(laser('long')); await first.back(); assert.deepEqual([first.menu.stored?.id, first.menu.armor], [11, null]); const again = await open(laser('long')); assert.deepEqual([again.menu.stored?.id, again.menu.armor], [11, null]); const plain = await open(laser()); assert.equal(plain.menu.stored?.id, 11);
+  memory.clear(); const last = await open(laser()); last.menu.toArmory(); for (const item of ['take 11', 'take 12']) last.get(item)!.press(); const next = await open(laser('long')); assert.ok(next.left().includes(fill(en.prepare.leftHome, { what: en.armor.light, max: MAX_ENTRY })), next.left());
+});
+
 test('what was chosen stays chosen when the page is loaded again, and the tokens do not', async () => {
   memory.clear(); const first = await open(armed()); first.menu.toArmory(); for (const item of ['take 11', 'take 12', 'one patch', 'one patch']) first.get(item)!.press(); first.menu.setEntry(100); assert.equal(first.menu.entry, 100);
   const again = await open(armed()), goes = (m: InstanceType<typeof Menu>): [string | undefined, string | undefined, Supplies['patches']] => [m.stored?.weapon, m.armor?.armor, m.supplies.patches]; assert.deepEqual(goes(again.menu), ['rifle', 'light', ['patch', 'patch']]); assert.equal(again.menu.entry, 0); assert.ok(!again.left().includes(en.inventory.gone));

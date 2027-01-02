@@ -44,6 +44,11 @@ test('the same again says its price, buys what is missing once and chooses it, a
   later += 1000; await again.press(); assert.deepEqual([p.tokens, a.outfit()], [230, last], 'an old button sells nothing more'); later += 1000; await a.again()!.press(); assert.deepEqual([chosen.weapon, chosen.armor, chosen.patches, p.tokens], [null, null, [], 230], 'pressing again leaves it at home'); later += 1000; assert.equal(await a.again()!.press(), ''); assert.deepEqual([a.outfit(), p.tokens], [last, 230]);
 });
 
+test('the same again takes a plain one before one with a trait, and counts the trait if there is no other', async () => {
+  const { a, p, chosen, give } = menu(500, outfit({ weapon: 'laser', armor: 'light' })), plain = give('laser'), good = give('laser'); p.stored = p.stored.map((s) => (s.id === good ? { ...s, trait: 'long' as const } : s)); p.storedArmor = [{ id: 90, armor: 'light', points: fullArmor('light').points }]; later += 1000;
+  assert.equal(a.again()!.why, ''); await a.again()!.press(); assert.equal(chosen.weapon, plain); p.stored = p.stored.filter((s) => s.id === good); assert.ok(a.again()!.why.includes(String(MAX_ENTRY)), a.again()!.why);
+});
+
 test('the same again without tokens, or with something that nobody sells', async () => {
   const poor = menu(60, outfit({ weapon: 'rifle' })); assert.ok(poor.a.again()!.why.includes('120')); await poor.a.again()!.press(); assert.deepEqual([poor.p.tokens, poor.asked.length], [60, 0]);
   const rare = menu(500, outfit({ weapon: 'laser', armor: 'light' })), again = rare.a.again()!; assert.ok(again.never.includes(en.weapon.laser)); assert.deepEqual([again.cost, again.outfit.weapon], [45, null]); assert.equal(menu(500, outfit({ weapon: 'laser' })).a.again(), null); assert.equal(menu(500).a.again(), null);
