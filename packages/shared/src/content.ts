@@ -500,9 +500,9 @@ export const BOT_CALM = { sure: 1.25, temper: 0.6, rich: 0.25 } as const;
 export const BOT_RAID = { keen: 0.5, poor: 0.1, far: 5500, loyal: 0.9, peace: 1100, forgives: { over: 30, odds: 0.96 } } as const;
 /**
  * How bots go after whoever has a lot, people and bots alike: whoever is in the lead, if that is `from` tokens or more, from as far as `far`, and whoever uploads that much, from `beam`. At most `most` of them at
- * a time, and one more from `more` tokens on, and nobody else for `rest` seconds after the last call. They are bold, from `temper` on, have a weapon that they have found and are in good health.
+ * a time, and one more from `more` tokens on, who give up after `gives` seconds, and nobody else for `rest` seconds after the last one of them. They are bold, from `temper` on, have a weapon that they have found and are in good health.
  */
-export const HUNT = { from: 600, more: 1200, far: 3000, beam: 1500, most: 1, rest: 60, temper: 0.35, hp: 70 } as const;
+export const HUNT = { from: 600, more: 1200, far: 3000, beam: 1500, most: 1, rest: 60, gives: 45, temper: 0.35, hp: 70 } as const;
 /** Bots of each level in a match that mixes them, out of ten. */
 export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
 /** What whoever creates a match can choose. */

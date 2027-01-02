@@ -33,7 +33,7 @@ export function botName(sim: Sim) {
 }
 export const newBrain = (rng: Rng, level: BotLevel): Brain => ({
   level, skill: BOT_LEVELS[level], wait: rng.range(0, 0.3), side: rng.chance(0.5) ? 1 : -1, goalX: 0, goalY: 0, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: rng.next(),
-  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, raid: false, prey: null, manners: newManners(),
+  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, raid: false, prey: null, hunting: 0, manners: newManners(),
 });
 
 /** The direction closest to `dir` that is not blocked right ahead. */

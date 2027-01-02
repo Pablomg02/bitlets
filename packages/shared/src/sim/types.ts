@@ -71,7 +71,7 @@ export interface Brain {
   /** It goes to The Monolith. */
   raid: boolean;
   /** Whoever it is after because of what they carry. See hunt.ts. */
-  prey: Bit | null;
+  prey: Bit | null; /** Seconds that it has been after them. */ hunting: number;
   manners: Manners;
 }
 

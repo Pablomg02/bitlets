@@ -165,18 +165,18 @@ The map says who is in the lead and the beam of an upload is seen from far away,
 - **From 600 tokens on, a bot goes after whoever is in the lead,** and after whoever uploads that much close to it. From 1,200 on, two. People and bots alike.
 - **They are bold, have a weapon that they have found and are well.** The easy ones never go. They do not stop for bugs on their way.
 - **Whoever is hunted is told.** There is time to get ready: they come from up to 75 m away.
-- **After that, a minute of peace.** So there is a way to play it: deal with whoever comes, and upload then.
-- **They respect a white flag and the peace around The Monolith,** and lose whoever hides.
+- **Once they fall or give up, a minute of peace.** They give up after 45 s. So there is a way to play it: deal with whoever comes, and upload then.
+- **A pact, a white flag and the peace around The Monolith call them off,** and they lose whoever hides.
 
 | | Before | Now |
 |---|---|---|
-| Uploading 2,000 in any place, without ever shooting back | 10 of 18 get out | 3 of 18 |
-| The same in the emptiest place of the island | 17 of 18 | 7 of 18 |
-| Deleted every 10 minutes with 600 or more: normal bot | 3.9 | 4.6 |
-| The same: normal bot that takes half of the damage | 1.4 | 2.8 |
-| The same one wins 2,000 in a life, if it does not upload before | 12% | 9% |
+| Uploading 2,000 in any place, without ever shooting back | 10 of 18 get out | 5 of 18 |
+| The same in the emptiest place of the island | 17 of 18 | 8 of 18 |
+| Deleted every 10 minutes with 600 or more: normal bot | 3.9 | 6.1 |
+| The same: normal bot that takes half of the damage | 1.4 | 2.0 |
+| The same one wins 2,000 in a life, if it does not upload before | 12% | 8% |
 
-Everybody together is deleted as often as before, 158 times against 152 in matches of 18 minutes. With two from the beginning and half a minute of peace, 2,000 was out of reach: 5%. People are not bots: watch how many hauls of each step get out, in `t_haul`.
+These figures move a lot from one measurement to another: in the one before, with nearly the same rules, the two deletions were 4.6 and 2.8. Everybody together is deleted hardly more than before, 161 times against 152 in matches of 18 minutes. With two from the beginning and half a minute of peace, 2,000 was out of reach: 5%. People are not bots: watch how many hauls of each step get out, in `t_haul`.
 
 ### Machines and the portable shop
 
@@ -1202,7 +1202,7 @@ Somebody with a pistol who only walked backwards deleted The Firewall every time
 | The Firewall, dodging what it throws | Always, no damage | Always, no damage |
 | The Goose, walking backwards | Always, 10 of damage | 96%, 33 of damage |
 
-Among bots nothing changes much: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.3 (3.9), The Overflow 0.9 (0.9) and The Ransomware 1.0 (0.8).
+Among bots nothing changes much: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
 
 ### The Ransomware and The Overflow
 
