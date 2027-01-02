@@ -4,7 +4,7 @@
  */
 import { ABILITIES, isBase, rarityOf, type AbilityId, type BaseWeapon, type Rarity, type WeaponId, type WeaponSkin } from './content.ts';
 import { Rng } from './math.ts';
-import { CHALLENGES, UNLOCK_IDS, progress, type Stat, type Stats, type Unlock } from './unlocks.ts';
+import { CHALLENGES, CHALLENGE_LEVELS, UNLOCK_IDS, challengeLevel, goalOf, progress, type Stat, type Stats, type Unlock } from './unlocks.ts';
 
 const DAY = 86_400_000;
 /** A skin of a basic weapon is for ever. The rest is protected for PROTECTED_DAYS, and then can be lost like anything else. */
@@ -93,15 +93,17 @@ export const rewardFor = (c: TimedChallenge, owned: ReadonlySet<string>): Reward
 export const advance = (stat: TimedStat, before: number, life: Stats) => { const n = Math.max(0, Math.floor(life[stat] ?? 0)); return stat === 'best_upload' ? Math.max(before, n) : before + n; };
 
 /* ---------- What is closest to being done ---------- */
-/** A challenge that is still to be won and how much of it is done. The ones with a deadline also say what they would give. */
-export type Nearest = { id: Unlock; value: number } | { id: TimedId; value: number; reward: Reward };
+/** A challenge that is still to be won and how much of it is done. The ones with a deadline also say what they would give. `level` is the one that comes next, for those that have given their thing already. */
+export type Nearest = { id: Unlock; value: number; level?: number } | { id: TimedId; value: number; reward: Reward };
 /** A match starts a record from zero however close the last one came, so while it is not beaten anything else is closer. */
 const closeness = (stat: TimedStat, goal: number, value: number) => { const part = value / goal; return stat === 'best_upload' && part < 1 ? part - 1 : part; };
+/** What one of those asks for. */
+export const goalNow = (c: Nearest): number => ('reward' in c ? TIMED[c.id].goal : goalOf(c.id, c.level));
 /** The challenge with the largest part done, or null when there is nothing left to win. In a tie, the one that ends goes first. */
 export function nearest(stats: Stats, owned: ReadonlySet<string>, timed: readonly { id: TimedId; value: number; reward: Reward; done: boolean }[]): Nearest | null {
   const all = [
     ...timed.filter((c) => !c.done).map(({ id, value, reward }) => ({ part: closeness(TIMED[id].stat, TIMED[id].goal, value), is: { id, value, reward } as Nearest })),
-    ...UNLOCK_IDS.filter((id) => !owned.has(id)).map((id) => { const value = progress(id, stats); return { part: closeness(CHALLENGES[id].stat, CHALLENGES[id].goal, value), is: { id, value } as Nearest }; }),
+    ...UNLOCK_IDS.map((id) => ({ id, level: owned.has(id) ? challengeLevel(id, stats, owned) + 1 : 1 })).filter(({ level }) => level <= CHALLENGE_LEVELS).map(({ id, level }) => { const value = progress(id, stats, level); return { part: closeness(CHALLENGES[id].stat, goalOf(id, level), value), is: { id, value, ...(level > 1 ? { level } : {}) } as Nearest }; }),
   ];
   return all.reduce<(typeof all)[number] | null>((best, c) => (best && best.part >= c.part ? best : c), null)?.is ?? null;
 }

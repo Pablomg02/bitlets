@@ -1,4 +1,4 @@
-import { AMMO_IDS, MAX_PATCHES, PATCHES, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, mostIn, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Mode, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId } from '@bitlets/shared';
+import { AMMO_IDS, MAX_PATCHES, PATCHES, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, mostIn, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, type Stats, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Mode, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId, levelOf, type Part } from '@bitlets/shared';
 import type { Install } from '../install/index.ts';
 import { LANGUAGES, fill, itemName, language, list, partName, suppliesNames, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
@@ -91,7 +91,7 @@ export class Menu {
   }
   async load() {
     void this.look().then((names) => { if (names) this.render(); });
-    const before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
+    const { look } = this.settings, unsaved = this.keeping, before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
     if (info.ok) this.session.info = info.value; else this.error = t().error.offline;
     if (this.wanted && info.ok) { this.wanted = false; if (info.value.suggestions && !this.sheet) this.askForIdeas(); }
     // Signing in or out while this was on its way is newer than what it says.
@@ -99,7 +99,7 @@ export class Menu {
     if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
     // Without an account there is nothing unlocked, whatever this browser remembers.
     if (me.ok && !me.value) { this.signedOut(); this.changed(); }
-    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.settings.look = me.value.look; this.changed(); }
+    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; /* What they have just put on is newer than what it says, also if it has been saved meanwhile. */ if (!unsaved && !this.keeping && this.settings.look === look) this.settings.look = me.value.look; this.changed(); }
     this.render(); this.promoted();
   }
   /** They have gone up to another league, and nobody has told them: once, and before anything else. */
@@ -315,6 +315,10 @@ export class Menu {
   get weapon(): WeaponId { return this.stored?.weapon ?? this.basic.weapon; }
   private get player(): Player { const p = this.session.profile; return { look: this.settings.look, weapon: this.weapon, skin: this.basic.skin, owned: this.owned, stats: statsOf(p?.totals ?? {}, p?.weapons ?? []), guest: !p, name: p?.name || this.settings.name || t().guest, tokens: p?.tokens ?? 0, wish: this.settings.wish, fresh: this.fresh, sells: this.first.has('shop'), dares: this.first.has('challenges') }; }
 
+  /** Puts on something that has just been won. */
+  putOn(id: Part) { this.wear(withPart(this.settings.look, id)); }
+  /** What the account has done, for its levels. Null for a guest. */
+  get done(): Stats | null { return this.session.profile && this.player.stats; }
   private wear(look: Settings['look']) { this.settings.look = look; this.changed(); this.render(); if (this.session.profile) { clearTimeout(this.saving); const mine = (this.saving = setTimeout(() => void api.saveLook(this.settings.look).then(() => { if (this.saving === mine) this.saving = undefined; }), 700)); } }
   /** A change of look that the server does not have yet. */
   get keeping() { return this.saving !== undefined; }
@@ -375,7 +379,7 @@ export class Menu {
     faceOf(this.start).replaceChildren(...[
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null,
         h('div', { class: 'tags' }, this.version(), info?.suggestions && first.has('league') ? h('button', { type: 'button', class: 'ideas', 'data-item': 'suggest', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null)),
-      p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, p.league ? leagueBadge(p.league.league) : null, first.has('league') ? `${p.name}, ${fill(x.rank, { n: p.rank })}` : p.name), first.has('shop') ? this.goal(p) : null) : h('div', { class: 'field' }, name),
+      p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, p.league ? leagueBadge(p.league.league) : null, [p.name, ...(levelOf(this.player.stats) > 1 ? [fill(x.levels.short, { n: levelOf(this.player.stats) })] : []), ...(first.has('league') ? [fill(x.rank, { n: p.rank })] : [])].join(', ')), first.has('shop') ? this.goal(p) : null) : h('div', { class: 'field' }, name),
       ...this.news(), this.installable(),
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       last && last.moved <= 0 ? h('button', { type: 'button', class: 'plain last-week', onclick: () => { if (this.sheet !== 'ranking') this.open('ranking'); } }, resultText(last)) : null,

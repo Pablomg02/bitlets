@@ -46,7 +46,7 @@ const ENDS_MS = 250, FORGOTTEN_MS = 60_000;
 type Refused = Extract<ServerMessage, { t: 'error' }>['code'];
 type Join = Extract<ClientMessage, { t: 'join' }>;
 /** What each life says that it brings. A browser wrote it, so it can be anything. */
-type Wanted = { entry: unknown; supplies?: unknown; stored?: unknown; storedAbility?: unknown; storedArmor?: unknown };
+type Wanted = { entry: unknown; look?: unknown; supplies?: unknown; stored?: unknown; storedAbility?: unknown; storedArmor?: unknown };
 /** What an account would get for uploading so much at once. */
 const extra = (life: Life, tokens: number) => { const bonus = life.round ? 0 : bonusOf(life, tokens), { refund, round } = life, prize = round?.place ? prizeFor(round.place, reachedIn(life)) : 0; return { ...(round ? { of: round.of, ...(round.place ? { place: round.place } : {}) } : {}), ...(prize ? { prize } : {}), ...(bonus ? { bonus } : {}), ...(refund ? { refund } : {}), ...(isAllIn(life.mk ?? 0, reachedIn(life), bonus) ? { trophy: 1 as const } : {}) }; };
 /** The part of the final screen about armour and supplies. `asked` is what was uploaded, and `kept` what fitted. */
@@ -262,7 +262,7 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();
-    if (p.account !== null) { const { unlocked, won, bonus, prize, refund, most, trophy, sold, abilitySold, armorSold, supplies: kept, best, next, errand, opens, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies, marks: p.marks }); const balance = this.accounts.balance(p.account), league = balance === null ? null : this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }); return { saved: true, balance, ...(bonus ? { bonus } : {}), ...(prize ? { prize } : {}), ...(refund ? { refund } : {}), ...(most ? { most: 1 as const } : {}), ...(trophy ? { trophy: 1 as const } : {}), ...(league ? { league } : {}), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(errand ? { errand } : {}), ...(opens ? { opens } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
+    if (p.account !== null) { const { unlocked, won, bonus, prize, refund, most, trophy, levels, stand, sold, abilitySold, armorSold, supplies: kept, best, next, errand, opens, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies, marks: p.marks }); const balance = this.accounts.balance(p.account), league = balance === null ? null : this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }); return { saved: true, balance, ...(bonus ? { bonus } : {}), ...(prize ? { prize } : {}), ...(refund ? { refund } : {}), ...(most ? { most: 1 as const } : {}), ...(trophy ? { trophy: 1 as const } : {}), ...(levels ? { levels } : {}), ...(stand ? { stand: 1 as const } : {}), ...(league ? { league } : {}), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(errand ? { errand } : {}), ...(opens ? { opens } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
     if (!this.config.allowSignup) return { saved: false, balance: null };
     const next = this.nextFor(p.bit.life, ending, tokens), { life } = p.bit, prized = !!life.round?.place && prizeFor(life.round.place, reachedIn(life)) > 0;
@@ -298,7 +298,7 @@ export class Rooms implements RoomHost {
     if (account !== null) return this.accounts.nameOf(account)!; const name = isNewName(asked) ? asked : `Guest-${randomInt(1000, 9999)}`;
     return this.accounts.exists(name) ? `${[...name].slice(0, 11).join('')}-${randomInt(1000, 9999)}` : name;
   }
-  private takeWhat(account: number | null, m: Join, { entry: asked, supplies: extra }: Wanted, isPrivate: boolean, mode: Mode): SpawnOptions {
+  private takeWhat(account: number | null, m: Join, { entry: asked, look = m.look, supplies: extra }: Wanted, isPrivate: boolean, mode: Mode): SpawnOptions {
     const { accounts } = this, most = mostIn(mode), mine = account !== null ? accounts.stored(account).find((s) => s.id === m.stored) : undefined, gun = mine && entryWith(mine.weapon, null, 0, most) >= 0 ? accounts.takeOut(account!, mine.id, isPrivate) : null, stored = gun?.weapon ?? null;
     const waiting = account !== null ? accounts.storedAbilities(account).find((s) => s.id === m.storedAbility) : undefined, taken = waiting && entryWith(stored?.id ?? null, waiting.ability, 0, most) >= 0 ? accounts.takeOutAbility(account!, waiting.id, isPrivate) : null, found = taken?.ability ?? null;
     const owned = account !== null ? this.accounts.owned(account) : undefined, base: WeaponId = canStartWith(m.weapon, owned) ? m.weapon : 'pistol', left = (rest = 0) => entryWith(stored?.id ?? null, found, rest, most);
@@ -309,9 +309,9 @@ export class Rooms implements RoomHost {
     const name = this.nameFor(account, m.name);
     const free: [AbilityId, AbilityId] = ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'];
     return {
-      name, look: cleanLook(m.look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0) + (armor ? armorSale(armor.id, armor.points) : 0), armor, supplies, weapon: stored ?? { id: base, skin }, base: { id: base, skin },
+      name, look: cleanLook(look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0) + (armor ? armorSale(armor.id, armor.points) : 0), armor, supplies, weapon: stored ?? { id: base, skin }, base: { id: base, skin },
       protected: !!gun?.safe, protectedAbility: !!taken?.safe,
-      abilities: found ? [free[0], found] : free, league: account === null ? null : accounts.badge(account),
+      abilities: found ? [free[0], found] : free, league: account === null ? null : accounts.badge(account), levels: account === null ? null : accounts.levels(account),
     };
   }
 

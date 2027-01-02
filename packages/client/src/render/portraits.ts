@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ExtraId, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 import { Actors } from './actors.ts';
-import { Mesher, matte } from './geometry.ts';
+import { Mesher, matte, releaseBuffers, releaseModels } from './geometry.ts';
 import { weaponModel } from './models.ts';
 import { GROUND, PALETTE } from './palette.ts';
 import { emptyScene, type SceneState } from './scene.ts';
@@ -17,19 +17,22 @@ export class Portraits {
   constructor() {
     const sun = new THREE.DirectionalLight('#ffe6c0', 0.8); sun.position.set(-260, 620, 420);
     this.scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.6), this.weapon); this.weapon.visible = false;
+    this.renderer.domElement.addEventListener('webglcontextlost', () => {
+      releaseBuffers(this.scene); if (this.set) releaseBuffers(this.set.scene); releaseModels();
+    });
   }
 
-  bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false) {
+  bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false, marks = 0) {
     // From the side, a weapon is seen whole.
     const a = (side ? 0.8 : Math.PI / 2) + Math.sin(t * 0.7) * (side ? 0.25 : 0.5);
     this.actors.visible = true; this.weapon.visible = false;
-    this.actors.draw({ ...emptyScene(), bits: [{ id: 1, name: '', bot: false, look, x: 0, y: 0, a, vx: 0, vy: 0, hp: 100, tokens: 0, weapon, skin, phase: 0, recoil: 0, squash: 1 + Math.sin(t * 2.4) * 0.015, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' }] }, t);
+    this.actors.draw({ ...emptyScene(), bits: [{ id: 1, name: '', bot: false, look, x: 0, y: 0, a, vx: 0, vy: 0, hp: 100, tokens: 0, weapon, skin, marks, phase: 0, recoil: 0, squash: 1 + Math.sin(t * 2.4) * 0.015, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' }] }, t);
     this.camera.position.set(0, 112, 158); this.camera.lookAt(0, 27, 0); this.shoot(canvas);
   }
 
   /** Undiscovered weapons are drawn as a dark shape. */
-  gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, known: boolean) {
-    const m = this.weapon, g = weaponModel(id, skin, false); if (!g.boundingBox) g.computeBoundingBox();
+  gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, known: boolean, marks = 0) {
+    const m = this.weapon, g = weaponModel(id, skin, false, marks); if (!g.boundingBox) g.computeBoundingBox();
     const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), k = 168 / Math.max(size.z, size.y * 2.1);
     this.actors.visible = false; m.visible = true; m.geometry = g; m.material = known ? this.lit : this.dark; m.scale.setScalar(k); m.rotation.set(0, Math.PI / 2 - 0.35, 0.22, 'ZYX');
     m.position.copy(middle).multiplyScalar(-k).applyEuler(m.rotation);
