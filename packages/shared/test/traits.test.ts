@@ -73,6 +73,8 @@ test('it travels in the snapshots: in the hands, on the back, on others and on t
   sim.swap(me); const after = look(me).me!; assert.deepEqual([after.trait, after.back!.trait, after.back!.weapon], [undefined, 'swift', 'laser']);
 });
 
-test('bots fight from the same distance whatever the trait, theirs or of the other one', () => {
+test('the best distance for a bot does not depend on the trait, neither its own nor the one of the other', () => {
   for (const w of every) for (const o of WEAPON_IDS) { assert.equal(bestDistance(w, o), bestDistance(w.id, o), `${w.id} ${w.trait} against ${o}`); assert.equal(bestDistance(o, w), bestDistance(o, w.id), `${o} against ${w.id} ${w.trait}`); }
+  // Distances are remembered, so what whoever asks first gets has to be right too: two that carry the same fight from close by.
+  for (const w of every) assert.ok(bestDistance(w, w.id) < 100, `${w.id} ${w.trait}: ${bestDistance(w, w.id)}`);
 });
