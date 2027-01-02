@@ -15,6 +15,8 @@ interface Bullet { x: number; y: number; vx: number; vy: number; left: number; b
 interface Anim { phase: number; recoil: number; squash: number; flash: number; /** Seconds left of its ray, and how hot it is. */ burning: number; heat: number }
 
 const DT = 1 / TICK_RATE;
+/** Seconds by which the estimated clock can trail the latest sample, and how far behind it the picture can be. */
+const CLOCK_RESET = 1, MAX_DELAY = 0.25;
 /** Seconds that a ray stays in sight after each moment of it: a bit more than what the next one takes. */
 const RAY = 0.16;
 /** Seconds in which the pellets of one shot arrive, some on a snapshot and some on the next ones. Less than what any weapon that has them takes to shoot again. */
@@ -31,6 +33,19 @@ const lifeOf = (e: FxEvent) => (e.k === 'warn' ? e.left : e.k === 'fall' && !e.r
 const radiusOf = (b: BugView) => girthOf(b.type, b.hp) * (b.half ? BUGS.worm.splits : 1);
 const newAnim = (): Anim => ({ phase: 0, recoil: 0, squash: 1, flash: -1, burning: 0, heat: 0 });
 const mixAngle = (a: number, b: number, k: number) => a + angleTo(a, b) * k;
+
+/** Usually things have the same place in two frames. Index the previous one only if the order changes. */
+function previous<T extends { id: number }>(rows: T[]) {
+  let index: Map<number, T> | undefined;
+  return (id: number, i: number) => {
+    if (rows[i]?.id === id) return rows[i];
+    if (!index) {
+      if (i >= rows.length) return undefined;
+      index = new Map(); for (const row of rows) index.set(row.id, row);
+    }
+    return index.get(id);
+  };
+}
 
 /** The match as this browser knows it: turns snapshots into a scene that moves at the screen's own pace. */
 export class Match {
@@ -78,14 +93,15 @@ export class Match {
 
   private controlled: boolean; private mates = new Set<number>();
   private bits = new Timeline<BitRow>(1, 2); private bugs = new Timeline<BugRow>(2, 3); private vehicles = new Timeline<VehicleRow>(1, 2); private loot = new Timeline<LootRow>(2, 3);
-  private anims = new Map<number, Anim>();
-  private lootBorn = new Map<number, number>();
+  private anims = new Map<number, { id: number; visible: boolean; state: Anim }>();
   /** How far it is with the box that it is opening, from 0 to 1. The server only says which one: the seconds are counted here. */
   opening = 0;
-  private boxes: Snapshot['boxes'] = []; private lids = new Map<number, number>();
-  private smokes = new Map<number, { x: number; y: number; born: number; until: number }>();
+  private boxes: Snapshot['boxes'] = [];
+  private smokes: { id: number; x: number; y: number; born: number; until: number }[] = [];
   private flying: Bullet[] = [];
-  private waiting: { t: number; e: FxEvent }[] = [];
+  private radii: number[] = [];
+  /** Effects held until the picture catches up. Keep their times beside them, without wrapping every event. */
+  private waiting: FxEvent[] = []; private due: number[] = [];
   private seq = 0; private batch: InputTick[] = []; private sinceShot = 9; private lastShot = ''; private lastLoaded = 0; private sinceReload = 9; private aim = 0; private firing = false;
   private clock: number | null = null; private jitter = 0; private delay = 0.1; private behind = 0;
 
@@ -95,15 +111,20 @@ export class Match {
   receive(m: Snapshot, now: number) {
     const t = m.n / TICK_RATE, sample = t - now;
     // The fastest message ever seen tells the real difference between both clocks; the rest are late by some amount.
-    if (this.clock === null || Math.abs(sample - this.clock) > 1) { this.clock = sample; this.jitter = 0; } else this.clock += (sample - this.clock) * (sample > this.clock ? 0.2 : 0.002);
+    if (this.clock === null || Math.abs(sample - this.clock) > CLOCK_RESET) { this.clock = sample; this.jitter = 0; } else this.clock += (sample - this.clock) * (sample > this.clock ? 0.2 : 0.002);
     this.jitter = Math.max(this.jitter * 0.985, this.clock - sample);
     for (const i of m.info ?? []) this.people.set(i.id, i);
-    this.bits.push(t, m.bits); this.bugs.push(t, m.bugs); this.vehicles.push(t, m.vehicles); this.loot.push(t, m.loot);
+    // Frames never run backwards. Even with no frames for a while, the next one cannot predate both clock limits.
+    const before = Math.max(this.behind, t - CLOCK_RESET - MAX_DELAY);
+    this.bits.push(t, m.bits, before); this.bugs.push(t, m.bugs, before); this.vehicles.push(t, m.vehicles, before); this.loot.push(t, m.loot, before);
     // One that was already there does not grow again in front of us.
-    this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
+    if (m.smokes.length) {
+      const prior = previous(this.smokes);
+      this.smokes = m.smokes.map(([id, x, y, left], i) => ({ id, x, y, born: prior(id, i)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }));
+    } else this.smokes.length = 0;
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
     if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; this.market = m.market ?? null; this.strong = m.strong ?? []; this.round = m.round ?? null; this.roundAt = now; this.scene.market = this.market?.[1] ? this.market[0] : null; }
-    this.day = m.day; this.friends = m.friends ?? []; this.mates = new Set(this.friends.map(([id]) => id));
+    this.day = m.day; this.friends = m.friends ?? []; this.mates.clear(); for (const f of this.friends) this.mates.add(f[0]);
     this.me = m.me;
     if (!m.me) this.prediction = null;
     else if (this.controlled) {
@@ -116,7 +137,7 @@ export class Match {
       if (this.controlled && own && (e.k === 'shot' || e.k === 'beam' || e.k === 'ray' || e.k === 'slash' || (e.k === 'reload' && this.sinceReload < 0.9))) continue;
       // It started for something that only the server knew, such as an upload that has just been cancelled.
       if (own && e.k === 'reload') this.sinceReload = 0;
-      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn' || e.k === 'frost' || e.k === 'fall' || e.k === 'lane')) this.show(e); else this.waiting.push({ t, e });
+      if (this.controlled && (own || onMe || e.k === 'meteor' || e.k === 'warn' || e.k === 'frost' || e.k === 'fall' || e.k === 'lane')) this.show(e); else { this.waiting.push(e); this.due.push(t); }
     }
   }
   private drivable(me: Self): Drivable | null {
@@ -184,7 +205,11 @@ export class Match {
   private gunOf(id: number, w: WeaponId): Gun { const b = this.scene.bits.find((o) => o.id === id), held = b ? { id: b.weapon, trait: b.trait, mk: b.mk } : this.scene.bugs.find((o) => o.id === id)?.gun; return held?.id === w ? { id: w, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : w; }
 
   /* ---------- Effects ---------- */
-  private anim(id: number) { let a = this.anims.get(id); if (!a) this.anims.set(id, (a = newAnim())); return a; }
+  private anim(id: number, visible = false) {
+    let a = this.anims.get(id);
+    if (!a) this.anims.set(id, (a = { id, visible, state: newAnim() })); else if (visible) a.visible = true;
+    return a.state;
+  }
   private show(e: FxEvent) {
     this.onFx(e); if (e.k === 'reload') return;
     const { fx, debris } = this.scene;
@@ -234,40 +259,48 @@ export class Match {
   /** `k` is how far the frame falls between two ticks. */
   update(now: number, dt: number, k: number) {
     if (this.clock === null) return;
-    this.delay += (clamp(0.06 + this.jitter, 0.07, 0.25) - this.delay) * Math.min(1, dt * 2);
+    this.delay += (clamp(0.06 + this.jitter, 0.07, MAX_DELAY) - this.delay) * Math.min(1, dt * 2);
     const t = Math.max(this.behind, now + this.clock - this.delay); this.behind = t;
-    this.waiting = this.waiting.filter((w) => { if (w.t > t) return true; this.show(w.e); return false; });
+    let kept = 0;
+    for (let i = 0; i < this.waiting.length; i++) {
+      if (this.due[i]! > t) { this.due[kept] = this.due[i]!; this.waiting[kept++] = this.waiting[i]!; }
+      else this.show(this.waiting[i]!);
+    }
+    this.waiting.length = this.due.length = kept;
 
-    const s = this.scene; s.vehicles = []; const rides = new Map<number, VehicleView>();
-    this.vehicles.at(t, (id, { a, b, k: q }) => {
+    const s = this.scene; s.vehicles = [];
+    this.vehicles.visit(t, (id, a, b, q) => {
       const v: VehicleView = { id, kind: VEHICLE_IDS[b[7]]!, x: a[1] + (b[1] - a[1]) * q, y: a[2] + (b[2] - a[2]) * q, a: mixAngle(a[3] / 100, b[3] / 100, q), battery: b[4] / 100, driver: b[5], passenger: b[6] };
-      s.vehicles.push(v); rides.set(id, v);
+      s.vehicles.push(v);
     });
-    this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLines(dt); this.addLoot(t, dt);
+    this.addBits(t, dt, k); this.addBugs(t, dt); this.addLines(dt); this.addLoot(t, dt);
     // Whoever is hidden is not sent: if there is a bit in it, it is us, an ally or somebody who has given themselves away, and has to be seen.
-    s.smokes = [...this.smokes].map(([id, { x, y, born, until }]) => ({ id, x, y, k: clamp(Math.min((now - born) / 0.35, (until - now) / 0.5), 0, 1), thin: s.bits.some((b) => Math.hypot(b.x - x, b.y - y) < PATCHES.smoke.radius) }));
+    s.smokes = this.smokes.map(({ id, x, y, born, until }) => ({ id, x, y, k: clamp(Math.min((now - born) / 0.35, (until - now) / 0.5), 0, 1), thin: s.bits.some((b) => Math.hypot(b.x - x, b.y - y) < PATCHES.smoke.radius) }));
     const edge = this.edgeAt(now), o = this.round; s.edge = edge && o ? { x: edge.x, y: edge.y, r: edge.r, to: { x: o[3], y: o[4], r: o[5] } } : null;
     this.addBoxes(dt); this.fly(dt);
     for (const f of s.fx) f.age += dt; s.fx = s.fx.filter((f) => f.age < f.life);
-    for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.exp(-dt * 3); d.vy *= Math.exp(-dt * 3); } s.debris = s.debris.filter((d) => d.age < d.life);
+    const drag = s.debris.length ? Math.exp(-dt * 3) : 1;
+    for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= drag; d.vy *= drag; } s.debris = s.debris.filter((d) => d.age < d.life);
     for (const n of this.numbers) n.age += dt; this.numbers = this.numbers.filter((n) => n.age < 0.7);
     this.shake *= Math.exp(-dt * 9);
   }
 
-  private settle(id: number, speed: number, dt: number): Anim { const a = this.anim(id); a.phase += speed * dt * 0.06; a.recoil *= Math.exp(-dt * 14); a.flash -= dt; a.burning -= dt; a.squash += (1 - a.squash) * Math.min(1, dt * 12); return a; }
+  private settle(id: number, speed: number, dt: number): Anim { const a = this.anim(id, true); a.phase += speed * dt * 0.06; a.recoil *= Math.exp(-dt * 14); a.flash -= dt; a.burning -= dt; a.squash += (1 - a.squash) * Math.min(1, dt * 12); return a; }
 
-  private addBits(t: number, dt: number, k: number, rides: Map<number, VehicleView>) {
+  private ride(id: number) { if (id >= 0) for (const v of this.scene.vehicles) if (v.id === id) return v; return null; }
+
+  private addBits(t: number, dt: number, k: number) {
     const s = this.scene; s.bits = []; const best = this.top[0];
-    this.bits.at(t, (id, m) => {
+    this.bits.visit(t, (id, from, b, mix, vx, vy) => {
       const who = this.people.get(id); if (!who) return;
       const mine = id === this.id && this.controlled; if (mine && !this.prediction) return;
-      const b = m.b, flags = b[7], allied = id !== this.id && this.sameTeam(id, this.id);
-      let x = b[1], y = b[2], a = b[3] / 100, { vx, vy } = m, ride = b[9] >= 0 ? rides.get(b[9]) ?? null : null;
+      const flags = b[7], allied = id !== this.id && this.sameTeam(id, this.id);
+      let x = b[1], y = b[2], a = b[3] / 100, ride = this.ride(b[9]);
       if (mine) {
         const p = this.prediction!, at = p.position(k, dt), angle = p.vehicleAngle; [vx, vy] = p.velocity; ({ x, y } = at); a = angle ?? this.aim;
-        ride = this.me!.vehicle >= 0 ? rides.get(this.me!.vehicle) ?? null : null;
+        ride = this.ride(this.me!.vehicle);
         if (ride && angle !== null) { ride.x = x; ride.y = y; ride.a = angle; } else if (ride) { x = ride.x - Math.cos(ride.a) * 20; y = ride.y - Math.sin(ride.a) * 20; }
-      } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
+      } else { x = from[1] + (b[1] - from[1]) * mix; y = from[2] + (b[2] - from[2]) * mix; a = mixAngle(from[3] / 100, a, mix); }
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : unpackFinish(b[6])), ...n,
@@ -279,12 +312,19 @@ export class Match {
     });
   }
   private addLines(dt: number) {
-    const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld(), all = [...this.scene.bits, ...this.scene.bugs]; let near = Infinity, threat: BitView | BugView | null = null;
+    const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld();
+    let near = Infinity, threat: BitView | BugView | null = null, same: BitView | BugView | null = null;
     // Whoever goes out of sight does not come back with the ray that they had.
-    const seen = new Set([...this.scene.bits, ...this.scene.bugs].map((b) => b.id)); for (const [id, a] of this.anims) if (!seen.has(id)) a.burning = 0;
+    const crowded = this.anims.size > 400;
+    for (const a of this.anims.values()) {
+      if (a.visible) a.visible = false;
+      else if (crowded) this.anims.delete(a.id);
+      else a.state.burning = 0;
+    }
     for (const b of this.scene.bits) if (b.ray) b.ray.length = this.reach(b, gunStats(this.gunOf(b.id, b.weapon)).range).length;
     for (const b of this.scene.bugs) if (b.ray) b.ray.length = this.reach(b, gunStats(b.gun!).range, true).length;
-    for (const b of all) {
+    for (const group of [this.scene.bits, this.scene.bugs]) for (const b of group) {
+      if (b.id === this.threat?.id) same = b;
       if (!b.line) continue;
       const { range } = gunStats('gun' in b ? b.gun! : this.gunOf(b.id, (b as BitView).weapon)); b.line.length = world.cast(b.x, b.y, b.a, range + MUZZLE); if (!me || b === me || ('ally' in b && b.ally)) continue;
       const dx = me.x - b.x, dy = me.y - b.y, along = dx * Math.cos(b.a) + dy * Math.sin(b.a), off = Math.abs(dy * Math.cos(b.a) - dx * Math.sin(b.a));
@@ -292,55 +332,87 @@ export class Match {
       if (b.line.hot && along < near) { near = along; threat = b; }
     }
     // Between two, the picture stays with the one it already shows.
-    const same = all.find((b) => b.id === this.threat?.id) ?? null; if (same?.line?.hot) threat = same;
+    if (same?.line?.hot) threat = same;
     // A hand that shakes must not make the picture shake too.
     if (threat) this.threatAge = 0; else if ((this.threatAge += dt) < CALM_DOWN) threat = same;
     this.threat = threat;
   }
   private addBugs(t: number, dt: number) {
-    this.scene.bugs = []; const friends = new Set(this.scene.bits.filter((b) => b.ally || b.id === this.id).map((b) => b.id));
-    this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
+    this.scene.bugs = [];
+    this.bugs.visit(t, (id, a, b, k, vx, vy) => {
       const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
-      this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' || type === 'ransomware' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, ...unpackFinish(b[10]), drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null, ray: n.burning > 0 ? { length: 0, heat: n.heat } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
+      const bug: BugView = {
+        id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k),
+        hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash,
+        armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' || type === 'ransomware' ? b[11] : 0,
+        attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half),
+      };
+      if (b[9] >= 0) {
+        bug.gun = { id: WEAPON_IDS[b[9]]!, ...unpackFinish(b[10]), drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil };
+        bug.line = b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null;
+        bug.ray = n.burning > 0 ? { length: 0, heat: n.heat } : null;
+      }
+      if (b[8] >= 0) bug.helper = this.scene.bits.some((bit) => bit.id === b[8] && (bit.ally || bit.id === this.id)) ? 'ours' : 'theirs';
+      this.scene.bugs.push(bug);
     });
-    if (this.anims.size > 400) { const alive = new Set([...this.scene.bugs, ...this.scene.bits].map((e) => e.id)); for (const id of this.anims.keys()) if (!alive.has(id)) this.anims.delete(id); }
   }
   private addLoot(t: number, dt: number) {
-    this.scene.loot = [];
-    const born = this.lootBorn; this.lootBorn = new Map();
-    this.loot.at(t, (id, { a, b, k }) => {
-      const age = (born.get(id) ?? 0) + dt, at = { id, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, age }; this.lootBorn.set(id, age);
-      this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, ...unpackFinish(b[5]) } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 5 ? { ...at, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
+    const prior = previous(this.scene.loot), loot: SceneState['loot'] = [];
+    this.loot.visit(t, (id, a, b, k) => {
+      const age = (prior(id, loot.length)?.age ?? 0) + dt, x = a[2] + (b[2] - a[2]) * k, y = a[3] + (b[3] - a[3]) * k;
+      switch (b[1]) {
+        case 0: loot.push({ id, x, y, age, kind: 'token', value: b[4] }); break;
+        case 1: loot.push({ id, x, y, age, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, ...unpackFinish(b[5]) }); break;
+        case 2: loot.push({ id, x, y, age, kind: 'ability', ability: ABILITY_IDS[b[4]]! }); break;
+        case 5: loot.push({ id, x, y, age, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] }); break;
+        case 4: loot.push({ id, x, y, age, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] }); break;
+        default: loot.push({ id, x, y, age, kind: 'patch', patch: PATCH_IDS[b[4]]! });
+      }
     });
+    this.scene.loot = loot;
   }
 
   private addBoxes(dt: number) {
     if (this.me?.opening) this.opening = Math.min(1, this.opening + dt / BOXES.seconds);
-    const lids = this.lids; this.lids = new Map();
-    this.scene.boxes = this.boxes.map(([id, x, y, state]) => {
+    const prior = previous(this.scene.boxes);
+    this.scene.boxes = this.boxes.map(([id, x, y, state], i) => {
       // One that was already open when it came into view does not open again.
-      const before = lids.get(id) ?? (state === 2 ? 1 : 0), k = state === 2 ? Math.min(1, before + dt / 0.25) : 0; this.lids.set(id, k); return { id, x, y, k, busy: state === 1 };
+      const before = prior(id, i)?.k ?? (state === 2 ? 1 : 0), k = state === 2 ? Math.min(1, before + dt / 0.25) : 0;
+      return { id, x, y, k, busy: state === 1 };
     });
   }
   /** Bullets are only for show here: the server decides who was hit. */
   private fly(dt: number) {
     const world = getWorld(), s = this.scene; s.bullets = [];
-    this.flying = this.flying.filter((q) => {
-      if ((q.left -= dt) <= 0) return false;
-      const n = Math.max(1, Math.ceil((Math.hypot(q.vx, q.vy) * dt) / 10));
+    if (!this.flying.length) return;
+    // The targets stay put during every substep of every bullet on this frame.
+    for (let i = 0; i < s.bugs.length; i++) this.radii[i] = radiusOf(s.bugs[i]!) + 4;
+    let kept = 0;
+    bullets: for (const q of this.flying) {
+      if ((q.left -= dt) <= 0) continue;
+      const n = Math.max(1, Math.ceil((Math.hypot(q.vx, q.vy) * dt) / 10)), dx = (q.vx * dt) / n, dy = (q.vy * dt) / n;
+      const bug = s.bugs.some((b) => b.id === q.by);
       for (let i = 0; i < n; i++) {
-        q.x += (q.vx * dt) / n; q.y += (q.vy * dt) / n;
-        if (world.insideWall(q.x, q.y) || this.touches(q)) { s.fx.push({ e: { k: 'spark', x: q.x, y: q.y }, age: 0, life: LIFE.spark, seed: Math.random() * 6 }); return false; }
+        q.x += dx; q.y += dy;
+        if (world.insideWall(q.x, q.y) || this.touches(q, bug)) {
+          s.fx.push({ e: { k: 'spark', x: q.x, y: q.y }, age: 0, life: LIFE.spark, seed: Math.random() * 6 });
+          continue bullets;
+        }
       }
       s.bullets.push({ x: q.x, y: q.y, a: Math.atan2(q.vy, q.vx), mine: q.by === this.id, ours: q.ours, cold: q.cold });
-      return true;
-    });
+      this.flying[kept++] = q;
+    }
+    this.flying.length = kept;
   }
-  private touches(q: Bullet): boolean {
-    for (const b of this.scene.bits) if (b.id !== q.by && !(b.ally && q.by === this.id) && Math.hypot(b.x - q.x, b.y - q.y) < 24) return true;
+  private touches(q: Bullet, bug: boolean): boolean {
+    const { bits, bugs } = this.scene, reach = BIT_RADIUS + 4;
+    for (const b of bits) if (Math.abs(b.x - q.x) < reach && b.id !== q.by && !(b.ally && q.by === this.id) && Math.hypot(b.x - q.x, b.y - q.y) < reach) return true;
     // Bugs do not hurt each other.
-    const bug = this.scene.bugs.some((b) => b.id === q.by);
-    for (const b of this.scene.bugs) { if (b.id === q.by || (bug && !b.helper) || (b.helper === 'ours' && q.by === this.id)) continue; const r = radiusOf(b) + 4; if (Math.abs(b.x - q.x) < r && Math.hypot(b.x - q.x, b.y - q.y) < r) return true; }
+    for (let i = 0; i < bugs.length; i++) {
+      const b = bugs[i]!, r = this.radii[i]!;
+      if (Math.abs(b.x - q.x) >= r || b.id === q.by || (bug && !b.helper) || (b.helper === 'ours' && q.by === this.id)) continue;
+      if (Math.hypot(b.x - q.x, b.y - q.y) < r) return true;
+    }
     return false;
   }
 }
