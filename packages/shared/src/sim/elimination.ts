@@ -60,7 +60,7 @@ function closeIn(sim: Sim, round: Round, dt: number) {
 
 /** Being outside hurts everybody the same: no armour, shield nor vest helps. Whoever is more hurt falls first, so there is always one left. */
 function wipe(sim: Sim, round: Round, dt: number) {
-  const { hurts } = ELIMINATION.edge[Math.min(round.stage, ELIMINATION.edge.length - 1)]!, out = aliveIn(sim).filter((b) => isOutside(round, b)).sort((a, b) => a.hp - b.hp);
+  const { hurts } = ELIMINATION.edge[Math.min(round.stage, ELIMINATION.edge.length - 1)]!, out = sim.bits.filter((b) => !b.gone && isOutside(round, b)).sort((a, b) => a.hp - b.hp);
   for (const b of out) {
     if (round.winner) return;
     b.hp -= hurts * dt; b.calm = 0; b.repair = 0; cancelOrder(sim, b, 'order_hit'); stopOpening(sim, b, 'open_hit'); if (b.upload) { b.upload = null; sim.events.notice(b, 'upload_edge'); }
@@ -73,10 +73,16 @@ export function stepRound(sim: Sim, round: Round, dt: number) {
   if (round.winner) { round.winner.shield = 1; if ((round.victory -= dt) <= 0) leave(sim, round); return; }
   closeIn(sim, round, dt); wipe(sim, round, dt);
   // What is outside has been wiped. None of it comes back.
-  for (const m of sim.bugs) if (!m.owner && (m.gone ? isOutside(round, { x: m.homeX, y: m.homeY }) : outOf(round.now, m) > m.r)) {
+  const { x, y, r } = round.now;
+  for (const m of sim.bugs) {
+    if (m.owner || (m.gone && m.respawn === Infinity)) continue;
+    const dx = x - (m.gone ? m.homeX : m.x), dy = y - (m.gone ? m.homeY : m.y);
+    // The sum of both distances is already inside for most of the island at the start.
+    if (Math.abs(dx) + Math.abs(dy) < r || Math.hypot(dx, dy) - r <= (m.gone ? 0 : m.r)) continue;
     // What The Ransomware had taken goes with it.
     if (!m.gone) { sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); if (m.type === 'ransomware' && m.pile) { sim.events.flow('vanished', m.pile, m.robbed); m.pile = 0; } }
-    m.gone = true; m.respawn = Infinity; }
+    m.gone = true; m.respawn = Infinity;
+  }
 }
 /** The last one goes home with everything. */
 function leave(sim: Sim, round: Round) { round.over = true; if (round.winner && !round.winner.gone) sim.finishUpload(round.winner); }

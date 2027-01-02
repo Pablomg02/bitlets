@@ -86,27 +86,31 @@ export function coast(x: number, y: number): number {
 const CELL = 200;
 const COLS = Math.ceil(WORLD_W / CELL);
 const ROWS = Math.ceil(WORLD_H / CELL);
+const col = (x: number) => clamp(Math.floor(x / CELL), 0, COLS - 1);
+const row = (y: number) => clamp(Math.floor(y / CELL), 0, ROWS - 1);
 
 /** Buckets shapes by area so collision checks only look at what is close. */
 class Grid<T> {
-  private cells: T[][] = Array.from({ length: COLS * ROWS }, () => []);
-  add(item: T, x: number, y: number, w: number, h: number) { this.visit(x, y, w, h, (c) => void c.push(item)); }
+  private cells: (T[] | undefined)[] = new Array(COLS * ROWS);
+  add(item: T, x: number, y: number, w: number, h: number) {
+    const x0 = col(x), x1 = col(x + w), y0 = row(y), y1 = row(y + h);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) (this.cells[j * COLS + i] ??= []).push(item);
+  }
+  at(x: number, y: number) { return this.cells[row(y) * COLS + col(x)]; }
   /** Calls `f` for each shape near the area. Stops, and returns false, as soon as `f` returns false. */
   near(x: number, y: number, r: number, f: (item: T) => boolean | void): boolean {
-    let ok = true;
-    this.visit(x - r, y - r, r * 2, r * 2, (c) => { for (const item of c) if (f(item) === false) { ok = false; return false; } });
-    return ok;
-  }
-  private visit(x: number, y: number, w: number, h: number, f: (cell: T[]) => boolean | void) {
-    const x0 = clamp(Math.floor(x / CELL), 0, COLS - 1), x1 = clamp(Math.floor((x + w) / CELL), 0, COLS - 1);
-    const y0 = clamp(Math.floor(y / CELL), 0, ROWS - 1), y1 = clamp(Math.floor((y + h) / CELL), 0, ROWS - 1);
-    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) if (f(this.cells[j * COLS + i]!) === false) return;
+    const left = x - r, top = y - r, x0 = col(left), x1 = col(left + 2 * r), y0 = row(top), y1 = row(top + 2 * r);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      const cell = this.cells[j * COLS + i]; if (cell) for (const item of cell) if (f(item) === false) return false;
+    }
+    return true;
   }
 }
 
 /** Side of the squares of ground remembered as open, and the biggest circle they answer for: nobody who moves is wider. */
 const PLOT = 50, OPEN_RADIUS = 34;
 const PLOTS_X = WORLD_W / PLOT, PLOTS_Y = WORLD_H / PLOT;
+const OPEN = 1, WALL = 2, ROUND = 4, SHORE = 8, ALL = WALL | ROUND | SHORE;
 
 export class World {
   readonly houses: House[] = [];
@@ -128,24 +132,23 @@ export class World {
   private rects = new Grid<Rect>();
   private circles = new Grid<Circle>();
 
-  /** For each plot: 0 not looked at yet, 1 open ground, 2 something is close. Missing while the island is being built. */
+  /** One byte per plot. Zero until first visited, then what has to be checked. Missing while the island is being built. */
   private plots: Uint8Array | null = null;
 
   constructor() { this.generate(new Rng(77)); this.plots = new Uint8Array(PLOTS_X * PLOTS_Y); }
 
-  /**
-   * True when a circle is surely away from everything solid and from the sea. It only saves time: most of the island is open ground, and
-   * whoever walks asks several times per tick. False means that it has to be measured.
-   */
-  private open(x: number, y: number, r: number): boolean {
-    if (!this.plots || r > OPEN_RADIUS || !(x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H)) return false;
+  /** Most of the island is open. Even near a tree there is usually no wall or sea to look for. */
+  private obstacles(x: number, y: number, r: number): number {
+    if (!this.plots || r > OPEN_RADIUS || !(x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H)) return ALL;
     const i = Math.floor(y / PLOT) * PLOTS_X + Math.floor(x / PLOT);
-    return (this.plots[i] || (this.plots[i] = this.survey(i))) === 1;
+    return this.plots[i] || (this.plots[i] = this.survey(i));
   }
   /** Open means that the circle fits on any point of the plot, not only in the middle. `coast` never changes faster than 2.1 per unit. */
-  private survey(i: number): 1 | 2 {
+  private survey(i: number) {
     const x = ((i % PLOTS_X) + 0.5) * PLOT, y = (Math.floor(i / PLOTS_X) + 0.5) * PLOT, corner = PLOT * Math.SQRT1_2 + 0.01;
-    return coast(x, y) >= OPEN_RADIUS + corner * 2.1 && this.free(x, y, OPEN_RADIUS + corner) ? 1 : 2;
+    const r = OPEN_RADIUS + corner;
+    const checks = (coast(x, y) < OPEN_RADIUS + corner * 2.1 ? SHORE : 0) | (this.awayFromWalls(x, y, r) ? 0 : WALL) | (this.awayFromRounds(x, y, r) ? 0 : ROUND);
+    return checks || OPEN;
   }
 
   inPond(x: number, y: number, k = 1): boolean {
@@ -154,18 +157,27 @@ export class World {
 
   /** Whether a circle fits without touching anything solid or the sea. */
   free(x: number, y: number, r: number): boolean {
-    if (this.open(x, y, r)) return true;
-    if (coast(x, y) < r) return false;
+    const checks = this.obstacles(x, y, r);
+    return (!(checks & SHORE) || coast(x, y) >= r) && (!(checks & WALL) || this.awayFromWalls(x, y, r)) && (!(checks & ROUND) || this.awayFromRounds(x, y, r));
+  }
+  private awayFromWalls(x: number, y: number, r: number) {
     return this.rects.near(x, y, r, (s) => {
       const dx = x - clamp(x, s[0], s[0] + s[2]), dy = y - clamp(y, s[1], s[1] + s[3]);
       return dx * dx + dy * dy >= r * r;
-    }) && this.circles.near(x, y, r + 60, (c) => Math.hypot(x - c[0], y - c[1]) >= r + c[2]);
+    });
+  }
+  private awayFromRounds(x: number, y: number, r: number) {
+    // Each circle is in every cell it covers.
+    return this.circles.near(x, y, r, (c) => {
+      const dx = x - c[0], dy = y - c[1], reach = r + c[2];
+      return Math.abs(dx) >= reach || Math.abs(dy) >= reach || Math.hypot(dx, dy) >= reach;
+    });
   }
 
   /** Moves a circle out of whatever it is touching. */
   pushOut(e: { x: number; y: number }, r: number): void {
-    if (this.open(e.x, e.y, r)) return;
-    this.rects.near(e.x, e.y, r, (s) => {
+    const { x, y } = e, checks = this.obstacles(x, y, r); if (checks === OPEN) return;
+    if (checks & WALL) this.rects.near(x, y, r, (s) => {
       const cx = clamp(e.x, s[0], s[0] + s[2]), cy = clamp(e.y, s[1], s[1] + s[3]);
       const dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy);
       if (d === 0) {
@@ -177,10 +189,13 @@ export class World {
         else e.y = s[1] + s[3] + r;
       } else if (d < r) { e.x = cx + (dx / d) * r; e.y = cy + (dy / d) * r; }
     });
-    this.circles.near(e.x, e.y, r + 60, (c) => {
-      const dx = e.x - c[0], dy = e.y - c[1], d = Math.hypot(dx, dy) || 1, reach = r + c[2];
+    // A push can take it out of the original plot. Check everything that comes after it then.
+    if ((checks & ROUND) || e.x !== x || e.y !== y) this.circles.near(e.x, e.y, r + 60, (c) => {
+      const dx = e.x - c[0], dy = e.y - c[1], reach = r + c[2]; if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) return;
+      const d = Math.hypot(dx, dy) || 1;
       if (d < reach) { e.x = c[0] + (dx / d) * reach; e.y = c[1] + (dy / d) * reach; }
     });
+    if (!(checks & SHORE) && e.x === x && e.y === y) return;
     const shore = coast(e.x, e.y);
     if (shore < r - 10) {
       const gx = coast(e.x + 8, e.y) - coast(e.x - 8, e.y), gy = coast(e.x, e.y + 8) - coast(e.x, e.y - 8);
@@ -190,8 +205,9 @@ export class World {
   }
 
   insideWall(x: number, y: number): boolean {
-    if (this.open(x, y, 0)) return false;
-    return !this.rects.near(x, y, 0, (s) => !(x > s[0] && x < s[0] + s[2] && y > s[1] && y < s[1] + s[3]));
+    const cell = this.rects.at(x, y);
+    if (cell) for (const s of cell) if (x > s[0] && x < s[0] + s[2] && y > s[1] && y < s[1] + s[3]) return true;
+    return false;
   }
 
   /** Distance along a ray until the first wall, or `max`. */
