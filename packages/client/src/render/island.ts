@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, SQUARE, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, farIn, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
-import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
+import { Mesher, matte, mix, releaseBuffers, releaseModels, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 import { moodAt } from './sky.ts';
 
@@ -50,6 +50,7 @@ export class Island {
       this.clearShadows();
       for (const piece of this.pieces) { this.scene.remove(piece); piece.geometry.dispose(); }
       for (const { mesh } of this.ponds) { this.scene.remove(mesh); mesh.geometry.dispose(); }
+      releaseBuffers(this.scene); releaseModels();
       this.ponds = []; this.pieces = []; this.warm = this.drawn = 0; this.pending = [];
       this.plan(this.sun.target.position.x, this.sun.target.position.z);
     });
