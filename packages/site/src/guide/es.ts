@@ -40,7 +40,7 @@ ${p.keys()}
 <h2>Lo que ves al jugar</h2>
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 14.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran. Hasta que subas a la nube por primera vez, debajo pone qué buscar ahora. Después, qué ganas si te quedas.' },
-  { x: 88, y: 4.5, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son tus amigos y los aliados que tengas cerca, y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo sale quien más tokens lleva ahora mismo, y tu puesto.` },
+  { x: 82.5, y: 15, title: 'Mapa y clasificación', text: `La flecha roja eres tú, las caritas verdes son tus amigos y los aliados que tengas cerca, y la corona es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. También salen las máquinas. Con el botón de al lado o la <kbd>N</kbd> pasa a ser un radar que te sigue y enseña lo que tienes cerca, pero no a tus rivales, salvo a quien va primero o lleva una MK5. Haz clic en el mapa o pulsa la <kbd>M</kbd> para verlo en grande, con los nombres y una leyenda. Debajo sale quien más tokens lleva ahora mismo, y tu puesto.` },
   { x: 42, y: 34, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. Encima ves su vida y, si llevas armadura, otra barra azul. La corona la lleva quien va primero.' },
   { x: 14, y: 31, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida, su armadura en azul y los tokens que lleva, si ya tiene unos cuantos. La carita junto al nombre indica que es un bot.' },
   { x: 18.8, y: 91.5, title: 'Vida y armadura', text: `La barra azul es la armadura y se gasta antes. Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
@@ -257,7 +257,7 @@ ${p.bonus()}
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>
-<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, como un punto amarillo. A partir de ${p.n(p.HUNT.from)} van a por él, y también a por quien suba tanto. Te avisamos: encárgate de quien venga y sube después, que tardan un rato en volver.</li>
+<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, con una corona. A partir de ${p.n(p.HUNT.from)} van a por él, y también a por quien suba tanto. Te avisamos: encárgate de quien venga y sube después, que tardan un rato en volver.</li>
 <li>Borra primero los bugs que tengas cerca. Una fuga despistada también interrumpe la subida.</li>
 <li>Guarda el escudo para los últimos segundos. Para todo el daño, y con él la subida no se corta.</li>
 <li>Si has hecho un pacto, que te cubran. Subir por turnos es de lo mejor que tiene ir en grupo.</li>

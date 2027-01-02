@@ -7,11 +7,11 @@ import { ARMOR_BLUE, HEALTH } from '../render/palette.ts';
 import type { Skill } from '../touch/thumbs.ts';
 import { needsVest, prospect, unwilling } from './pacts.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
-import { abilityIcon, armorIcon, bolt, heart, menuIcon, peaceIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
-import { BigMap, drawMap } from './map.ts';
+import { abilityIcon, armorIcon, bolt, heart, islandIcon, menuIcon, peaceIcon, radarIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
+import { BigMap, FAINT, GROUND, drawMap } from './map.ts';
 
-const MAP_W = 356, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
-export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId | Ware | 'upgrade'): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; mk?: Mk; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
+const MAP_W = 480, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
+export interface HudActions { ability(i: 0 | 1): void; reload(): void; swap(): void; patch(i: number): void; /** Something has been picked up. */ found(): void; buy(item: ItemId | Ware | 'upgrade'): void; use(): void; upload(): void; /** Whether what it uploads is saved. */ counts(): boolean; peace(): void; /** Whether it still has to say what the sign of peace is, and that it has. */ unhailed(): boolean; hailed(): void; menu(): void; shop(): void; map(): void; /** Changes the small map between the whole island and what is around, and which of them it shows. */ turn(): void; radar(): boolean; /** Whether it still has to say what uploading is for, and that it has. */ untaught(): boolean; taught(): void; /** The weapon that taking or buying another one would leave behind, if any, and whether it is safe at home instead. */ outgoing(me: Self): { weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; mk?: Mk; kept: boolean } | null; /** Whether it has never taken anything home. */ newcomer(): boolean; /** Whether it is played with the fingers. */ fingers(): boolean }
 
 /** The ones that help somebody who is being attacked, the most obvious first. */
 const HELPS: readonly PatchId[] = ['patch', 'encrypt', 'smoke', 'frost', 'overclock'];
@@ -52,7 +52,10 @@ export class Hud {
   /** It neither shoots nor takes the keyboard, or the space bar would press it again. A double click counts as one. */
   private mapButton = h('button', { type: 'button', class: 'minimap', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: (e) => { if (e.detail < 2) this.act.map(); } }, this.map);
   private bigMap = new BigMap(() => this.act.map());
+  private turnButton = h('button', { type: 'button', class: 'turn', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: () => this.act.turn() });
   private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.mapButton, this.ranking);
+  /** How much of the ground the small map shows now. */
+  private ground: number = GROUND; /** How wide it is on the screen. */ private wide = MAP_W;
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('span', null); private health = h('b', { style: `background:${HEALTH.ours}` }); private plates = h('b', { style: `background:${ARMOR_BLUE}` }); private armour = h('div', { class: 'meter' }, this.plates); private charge = h('b', { style: 'background:var(--gold)' });
   private wearing = h('div', { class: 'gauge thin', hidden: true }, armorIcon('medium'), this.armour); private ride = h('span', null); private battery = h('div', { class: 'gauge thin', hidden: true }, bolt(), h('div', { class: 'meter' }, this.charge));
@@ -83,7 +86,7 @@ export class Hud {
   private step = -1; private goalFor = 0;
 
   constructor(act: HudActions) {
-    this.act = act;
+    this.act = act; this.side.append(this.turnButton);
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.goal, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, this.wearing, h('div', { class: 'gauge' }, heart(), h('div', { class: 'meter' }, this.health)), this.ride, this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       this.exits, this.store, this.bigMap.root);
@@ -164,7 +167,9 @@ export class Hud {
     this.wares = match.wares; if (this.shop === 'market') { const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
     this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt); this.peace(match, bit, dt); this.next(me);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
-    drawMap(this.map, match, view.map); this.bigMap.draw(match, view.map);
+    const radar = this.act.radar(); this.when(this.turnButton, `${radar}${t().play}`, () => { this.turnButton.replaceChildren(h('b', null, 'N'), radar ? islandIcon() : radarIcon()); this.turnButton.title = this.turnButton.ariaLabel = radar ? t().showIsland : t().showRadar; });
+    this.ground += ((this.side.classList.contains('clear') ? FAINT : GROUND) - this.ground) * Math.min(1, dt * 12); this.side.classList.toggle('under', this.bigMap.open);
+    if (!this.busy) drawMap(this.map, match, view.map, radar, this.ground, this.wide); this.bigMap.draw(match, view.map);
   }
 
   private get fighting() { return this.calm < CALM; }
@@ -173,13 +178,13 @@ export class Hud {
     if (zone !== this.lastZone) { this.lastZone = zone; this.inZone = 0; } this.inZone += dt;
     if (this.fighting || busy) this.zoneFor = 0; else if (zone !== 'sea' && this.inZone > SETTLED && !this.named.has(zone)) { this.named.add(zone); this.zoneFor = 2.4; this.zone.textContent = t().zone[zone]; }
   }
-  /** What is in a corner lets see whoever is behind it. In a fight, or with somebody close, a click there is a shot. A finger has no other way to open the map, so it only waits for the end of the fight. */
+  /** What is in a corner lets see whoever is behind it. In a fight, or with a rival right behind, a click there is a shot. With somebody who is only close it still opens the map, or that would fail too often. A finger has no other way to open it, so it only waits for the end of the fight. */
   private uncover(match: Match, view: GameView, dt: number) {
-    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); }
+    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); this.wide = this.corners[0]!.at.width || this.wide; }
     const fingers = this.act.fingers(), { bits, bugs } = match.scene, points = [...bits, ...bugs].map((b) => ({ at: view.project(b.x, b.y, 35), rival: !('me' in b) || (!b.me && !b.ally) }));
     for (const { e, at } of this.corners) {
       const behind = points.filter(({ at: [x, y] }) => x > at.left - 25 && x < at.right + 25 && y > at.top - 25 && y < at.bottom + TAG), rival = behind.some((p) => p.rival);
-      e.classList.toggle('clear', behind.length > 0); e.classList.toggle('through', e === this.side ? this.fighting || (!fingers && (this.company || rival)) : this.fighting && rival && !fingers);
+      e.classList.toggle('clear', behind.length > 0); e.classList.toggle('through', e === this.side ? this.fighting || (!fingers && rival) : this.fighting && rival && !fingers);
     }
   }
   /** What uploading is for, once in the life of a player: with something to lose, and when nobody is about to take it. */

@@ -20,7 +20,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 
 /* Everything of the match has its own place. No letters: there are no keys. */
 .fingers .score { left: var(--l); top: var(--t); font-size: 36px; } .fingers .score .coin { width: 38px; height: 38px; }
-.fingers .side { right: var(--r); top: var(--t); width: 116px; }
+.fingers .side { right: var(--r); top: var(--t); width: 168px; } @media (orientation: portrait) { .fingers .side { width: clamp(116px, calc(100% - 244px), 168px); } }
 .fingers .bar { display: contents; } .fingers .hud .slot b { display: none; } .fingers .slot .what { margin-top: 0; }
 .fingers .hud .bar > * { position: absolute; margin-left: 0; }
 .fingers .vitals { left: var(--v); bottom: var(--b); width: 128px; min-width: 0; } .fingers .slot.rounds { left: calc(var(--v) + 135px); bottom: var(--b); width: 94px; height: 52px; } .fingers .slot.rounds.special { padding-top: 2px; line-height: 1.05; } .fingers .slot.rounds.special > span:last-child, .fingers .slot.rounds.special small { font-size: 11.5px; }
@@ -37,10 +37,10 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .fingers .use .icon { flex: none; width: 30px; height: 26px; }
 /* Between the bit and the thumbs: whoever comes from above has to be in sight. */
 .fingers .toast { left: 45%; bottom: calc(var(--b) + 84px); max-width: min(46%, 400px); font-size: 18px; }
-@media (orientation: portrait) { .fingers .use { right: auto; left: var(--l); bottom: calc(var(--cy) + 84px); max-width: calc(100% - var(--cx) - var(--l) - 145px); } .fingers .toast { left: 50%; bottom: calc(var(--cy) + 182px); max-width: 84%; } .fingers .zone { top: calc(var(--t) + 118px); } }
+@media (orientation: portrait) { .fingers .use { right: auto; left: var(--l); bottom: calc(var(--cy) + 84px); max-width: calc(100% - var(--cx) - var(--l) - 145px); } .fingers .toast { left: 50%; bottom: calc(var(--cy) + 182px); max-width: 84%; } .fingers .zone { top: calc(var(--t) + 168px); } .fingers .goal { max-width: calc(100% - 190px); } }
 /* Small phones. */
 @media (orientation: landscape) and (max-width: 830px) { .fingers { --v: calc(var(--l) + 126px); } .fingers .use { right: calc(var(--cx) + 184px); bottom: calc(var(--b) + 62px); max-width: 220px; font-size: 16px; } .fingers .toast { bottom: calc(var(--b) + 120px); } }
-@media (orientation: landscape) and (max-height: 370px) { .fingers .side { width: 96px; } .fingers .side .ranking { display: none; } .fingers .start .face { gap: 9px; padding-top: 14px; } }
+@media (orientation: landscape) and (max-height: 370px) { .fingers .side { width: 150px; } .fingers .side .ranking { display: none; } .fingers .start .face { gap: 9px; padding-top: 14px; } }
 @media (orientation: portrait) and (max-width: 350px) { .fingers .exits { grid-template-columns: repeat(2, 50px); } .fingers .goal { top: calc(var(--t) + 161px); } .fingers .shop .tabs button { padding: 5px 8px; } .fingers .use { bottom: calc(var(--cy) + 178px); max-width: 200px; } .fingers .slot.small.p0 { --x: -118px; --y: 112px; } .fingers .slot.small.p1 { --x: -44px; --y: 146px; } .fingers .slot.small.p2 { --x: 14px; --y: 156px; } }
 
 /* The shop takes the place of what cannot be used meanwhile, and what the game says goes between it and the bar. */
@@ -49,6 +49,6 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 @media (orientation: portrait) { .fingers:has(.shop:not([hidden])) .stick { display: none; } .fingers .shop { right: var(--r); left: var(--l); width: auto; bottom: calc(var(--b) + 108px); } .fingers .shop .face { max-height: calc(100dvh - var(--b) - var(--t) - 112px); } }
 
 /* Nothing smaller than a finger, in the menu either. */
-.fingers :is(button, .links a, .menu nav a) { min-height: 44px; } .fingers .links a { display: inline-flex; align-items: center; } .fingers .minimap { min-height: 0; } .fingers :is(.sheet, .atlas) .close { width: 44px; } .fingers .help { display: none; }
+.fingers :is(button, .links a, .menu nav a) { min-height: 44px; } .fingers .links a { display: inline-flex; align-items: center; } .fingers .minimap { min-height: 0; } .fingers .turn { width: 46px; padding: 6px 6px 4px 8px; } .fingers .turn b { display: none; } .fingers :is(.sheet, .atlas) .close { width: 44px; } .fingers .help { display: none; }
 .fingers .choice.colors { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } .fingers .choice button { min-width: 44px; }
 .fingers .option { gap: 10px; } .fingers .option .choice { width: min(310px, 72%); }
