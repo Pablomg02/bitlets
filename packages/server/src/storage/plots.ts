@@ -41,7 +41,7 @@ function before({ was, at }: Record<string, unknown>, now: number): Pick<Thing, 
 /** How many levels one of a kind can have, or 0 if it has none. */
 const levels = (kind: Thing['kind']) => (kind === 'workbench' ? BENCH_LEVELS.length : isDefence(kind) ? DEFENCES[kind].length : 0);
 /** A stored thing as it is used, if its kind is still in the game. Whether it fits is another matter. */
-function thingFrom(t: Record<string, unknown>, now: number): Thing | null { return Number.isSafeInteger(t.id) && (t.id as number) >= 1 && isThing(t.kind) ? { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...receipt(t, now), ...before(t, now), ...(levels(t.kind) && Number.isInteger(t.level) && (t.level as number) > 1 ? { level: Math.min(levels(t.kind), t.level as number) } : {}) } : null; }
+function thingFrom(t: Record<string, unknown>, now: number): Thing | null { return Number.isSafeInteger(t.id) && (t.id as number) >= 1 && isThing(t.kind) ? { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...receipt(t, now), ...before(t, now), ...(levels(t.kind) && Number.isInteger(t.level) && (t.level as number) > 1 && (t.level as number) <= levels(t.kind) ? { level: t.level as number } : {}) } : null; }
 
 /** What was done in the last minutes. One that is too old, or that cannot be read any more, goes with everything from before it. */
 function pastFrom({ n, done }: Record<string, unknown>, now: number): Past | undefined {

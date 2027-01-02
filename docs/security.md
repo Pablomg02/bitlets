@@ -47,6 +47,7 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | Looking at the city | 60 a minute |
 | Looking at one's league, or at the board of the firing range | 60 a minute |
 | Rounds of the firing range | 10 started and 10 sent a minute. 12 wait for their turn to be played again, and the rest are told to come back |
+| Rounds against the waves | 6 started and 6 sent a minute. 3 wait, in the same line |
 | Private rooms, the waiting rooms of eliminations included | 2 open. Also 2 for a /56, and 4 for a /48 |
 
 When too many passwords arrive at once, those who have asked for least go first. **Nobody can lock another player out by failing on purpose**, and so there is no limit for a name from all
@@ -62,6 +63,7 @@ The server decides everything. A changed browser can only say which keys are pre
 - **Aim cannot be checked.** A program that aims for somebody looks like somebody who aims well.
 - **The firing range** is played in the browser. The server gives the seed, takes only what was pressed, and plays the round again to count the points. It has to arrive between 2 seconds early and 30 late, once, and for the last round that the account has started. A program can still aim for somebody, or
   slow the game down by those 30 seconds: that is why a record gives nothing but a place on a board.
+- **The waves** work in the same way, with the plot that the server has. A round may arrive up to 15 minutes after the longest one there can be, because a phone may have been in a pocket, so somebody can play it slowly or have a program play it. It gives a record that nobody else sees and four things for the garden.
 - **What goes into a match leaves the account at that moment,** in one step with everything else, so there are never two of anything.
 - **Messages** are 4 KB at most and 90 a second. Whoever sends many more, or does not read the answers, is cut.
 - **Whoever is out of an elimination** is sent what the bit that they watch could see. They could tell somebody outside the game, as in any other.

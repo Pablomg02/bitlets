@@ -26,7 +26,7 @@ export const WAVES = {
   /** Health of all the bugs of the first wave, and how many times as much each one has as the one before. */ health: 210, grows: 1.19,
   /** At once, at most. From `tough` on they do not come in greater numbers as much as with more health, and bite harder. */ alive: 40, tough: 7, tougher: 1.1, bites: 1.035,
   /** The part of their speed on the island that they have here: a plot is small. */ pace: 0.55,
-  /** Seconds until one is back after being deleted. */ back: 6,
+  /** Seconds until one is back after being deleted. */ back: 4,
   /** The part of all that it stands that what one is next to gets back each second, and from how close. */ repair: 0.1, reach: 62,
   /** Every so many waves there is a big one, with this part of the health of the wave. */ big: 5, share: 0.45,
 } as const;
@@ -66,7 +66,7 @@ export function waveOf(yard: Yard, seed: number, wave: number): Wave {
   let left = healthOf(wave); const tough = toughness(wave), list: { kind: FoeId; hp: number }[] = [], big: FoeId | null = wave % WAVES.big ? null : wave % (WAVES.big * 2) ? 'firewall' : 'goose';
   if (big) { const hp = Math.round(left * WAVES.share); left -= hp; list.push({ kind: big, hp }); }
   // A worm is two more halves, which have as much as it does between them.
-  while (left > 0 && list.length < 90) { const kind = rng.pick(chosen), hp = Math.round(BUGS[kind].hp * tough); list.push({ kind, hp }); left -= hp * (kind === 'worm' ? 2 : 1); }
+  while (left > 0 && list.length < 200) { const kind = rng.pick(chosen), hp = Math.round(BUGS[kind].hp * tough); list.push({ kind, hp }); left -= hp * (kind === 'worm' ? 2 : 1); }
   const lasts = Math.min(20, 5 + wave * 0.8), foes = list.map(({ kind, hp }, i): Coming => ({ kind, hp, gate: gates[i % gates.length]!, at: kind === big ? lasts * 0.5 : Math.round(((i + rng.next()) / list.length) * lasts * 100) / 100 })).sort((a, b) => a.at - b.at);
   return { gates, foes };
 }
@@ -84,8 +84,8 @@ export interface DefenceOptions {
 const LONGEST = WAVES.minutes * 60 * TICK_RATE;
 /** The most steps that a round can have. */
 export const MOST_TICKS = LONGEST;
-/** Browsers do not agree on the last digit of a sine, and in some minutes that would change who falls. After each step everything that moves goes to the closest place of a grid so fine that nobody can see it. */
-const GRID = 4096, even = (v: number) => Math.round(v * GRID) / GRID;
+/** Browsers do not agree on the last digit of a sine, and in some minutes that would change who falls. After each step everything that moves goes to the closest place of a grid so fine that nobody can see it. What is pressed comes in hundredths, so a speed often falls exactly halfway between two places, where the last digit decides: the border is a little to one side. */
+const GRID = 4096, even = (v: number) => Math.floor(v * GRID + 0.4876543) / GRID;
 
 export class Defence implements Playable {
   readonly sim: Sim; readonly yard: Yard; readonly me: Bit; readonly posts: Post[] = [];
@@ -93,6 +93,7 @@ export class Defence implements Playable {
   /** The one that is here or about to come, from 1, and how many have been held out against. */ wave = 1; held = 0;
   /** Seconds until it comes, or null while it is here. */ wait: number | null = WAVES.ready;
   /** What the servers have just lost, for whoever draws it. */ bitten = 0;
+  /** Seconds until whoever defends is back, once deleted. */ back = 0;
   ticks = 0; foes: Foe[] = []; /** What has broken in this round. */ readonly broken: number[] = [];
   private seed: number; private leaves: number; private coming: Wave; private since = 0; private shells: Shell[] = []; private slow = new Float32Array(PLOT.cells ** 2); private left = false; private known = new Map<Bug, Foe>(); /** Nobody bites a captcha: they are all busy with it. Only what hits everything around breaks one. */ private ignored = new Set<Bit>();
 
@@ -121,7 +122,7 @@ export class Defence implements Playable {
   /** What makes them stand more only counts for what is built: whoever fights takes from each one the same part of it in the last wave as in the first, so there is always something to do. */
   private press(b: Bit, damage: number) { const q = b.quarrel?.with; if (b !== this.me || q?.kind !== 'bug') return; const f = this.known.get(q); if (f) q.hp -= damage * (toughness(f.wave) - 1); }
   private fell(b: Bit) {
-    if (b === this.me) { b.respawn = WAVES.back; return; } const post = this.posts.find((p) => p.bit === b); if (!post) return; this.broken.push(post.id); this.muddle();
+    if (b === this.me) { this.back = WAVES.back; return; } const post = this.posts.find((p) => p.bit === b); if (!post) return; this.broken.push(post.id); this.muddle();
   }
   /** How much slower it is in each cell. */
   private muddle() {
@@ -131,7 +132,7 @@ export class Defence implements Playable {
 
   tick(q: InputTick) {
     if (this.over) return; const { sim, me } = this; this.bitten = 0; this.clock();
-    if (me.gone) { if ((me.respawn -= STEP) <= 0) { sim.place(me, 0, 0, undefined, { at: this.door }); this.arm(); } } else steer(sim, me, q);
+    if (me.gone) { if ((this.back -= STEP) <= 0) { sim.place(me, 0, 0, undefined, { at: this.door }); this.arm(); } } else steer(sim, me, q);
     sim.step(STEP); this.ticks++; for (const p of this.posts) if (!p.bit.gone) this.defend(p); this.land(); this.tend();
     // Nothing that falls stays there, and there are always bullets, but one has to reload.
     sim.loot.length = 0; const kind = ammoOf(KIT.weapon)!; me.ammo[kind] = AMMO[kind].max; this.settle();

@@ -19,8 +19,8 @@ export interface Hands { on(on: boolean): void; read(match: Match, screen: Scree
 export interface Judged { held: number; given: readonly FeatId[]; /** The best one of before. */ best: number }
 export interface WavesActions { home(): void; again(): void; /** Sends a round that counts. */ send(tape: string): Promise<Result<Judged>> }
 export interface WavesPageOptions { world: PlotWorld; audio: Audio; hands: Hands; act: WavesActions; round: DefenceOptions; /** Whether it goes to the server. */ counts: boolean }
-/** How many times it sends a round that has not arrived, and the milliseconds between two. */
-const TRIES = 8, AGAIN_MS = 3000;
+/** Milliseconds until it sends again a round that has not arrived, each time. The server takes only so many a minute. */
+const AGAIN_MS = [3000, 6000, 12_000, 24_000, 30_000];
 const STEP = 1 / TICK_RATE, PITCH = 1.02, /** Seconds of a round that go by at most in a frame. */ MOST = STEP * 8, TITLE = '"Titan One", "Figtree Variable", sans-serif', RED = '#ff6a5a';
 type Doing = 'playing' | 'paused' | 'done';
 type Key = 'swap' | 'gun' | 'first' | 'second';
@@ -53,9 +53,9 @@ export class WavesPage implements Screen {
     const { game } = this.siege; this.o.audio.ui(game.servers > 0 ? 'call' : 'denied'); this.judged = this.o.counts ? 'asking' : null; this.go('done'); this.spoken.textContent = this.held(game.held); if (this.o.counts) void this.send();
   }
   private async send() {
-    const { tape } = this.siege; for (let i = 0; i < TRIES; i++) {
+    const { tape } = this.siege; for (const wait of [...AGAIN_MS, null]) {
       const r = await this.o.act.send(tape); if (this.gone) return; if (r.ok) { this.judged = r.value; this.o.audio.ui(r.value.given.length || r.value.held > r.value.best ? 'upload' : 'take'); this.render(); return; }
-      this.judged = r.error; if (r.error !== 'slow_down' && r.error !== 'offline') break; await new Promise((ok) => setTimeout(ok, AGAIN_MS)); if (this.gone) return;
+      this.judged = r.error; if (wait === null || (r.error !== 'slow_down' && r.error !== 'offline')) break; await new Promise((ok) => setTimeout(ok, wait)); if (this.gone) return;
     } this.render();
   }
   private held(n: number) { const x = t().plot.defence; return n === 0 ? x.heldNone : n === 1 ? x.heldOne : fill(x.held, { n: number(n) }); }
@@ -93,7 +93,7 @@ export class WavesPage implements Screen {
     const x = t().plot.defence, { game, match } = this.siege, { wait, wave, me } = game, n = wait === null ? 0 : Math.ceil(wait); this.set(this.title, n ? fill(x.coming, { n: number(wave), s: n }) : fill(x.wave, { n: number(wave) })); this.set(this.left, n ? '' : fill(x.left, { n: number(game.toFall) }));
     if (!n && this.wave !== wave) { this.wave = wave; this.o.audio.ui('call'); this.spoken.textContent = fill(x.wave, { n: number(wave) }); } const beat = n <= 3 ? n : 0; if (beat !== this.beat) { this.beat = beat; if (beat) this.o.audio.ui('coin'); }
     this.stand += (game.servers - this.stand) * Math.min(1, dt * 12); const part = this.stand / game.whole; this.meter.style.width = `${Math.max(0, part) * 100}%`; this.top.classList.toggle('low', part < 0.35); this.top.classList.toggle('bitten', game.bitten > 0);
-    const mends = !me.gone && game.posts.some((p) => !p.bit.gone && p.bit.hp < p.whole && Math.hypot(p.bit.x - me.x, p.bit.y - me.y) < WAVES.reach + p.bit.r); this.set(this.note, me.gone ? fill(x.back, { n: Math.ceil(me.respawn) }) : mends && me.calm >= 1.5 ? x.mending : '');
+    const mends = !me.gone && game.posts.some((p) => !p.bit.gone && p.bit.hp < p.whole && Math.hypot(p.bit.x - me.x, p.bit.y - me.y) < WAVES.reach + p.bit.r); this.set(this.note, me.gone ? fill(x.back, { n: Math.ceil(game.back) }) : mends && me.calm >= 1.5 ? x.mending : '');
     const gun = match.prediction?.gun, { swap, gun: held, first, second } = this.keys; if (gun) {
       const { magazine, reload } = gunStats(gun.weapon); this.set(held.text, magazine ? `${loadedOf(gun.weapon)} / ${magazine}` : '–'); held.fill.style.height = gun.reload > 0 && reload ? `${Math.round((gun.reload / reload) * 100)}%` : '0'; const other = gun.weapon.id === KIT.weapon ? KIT.other : KIT.weapon; if (swap.root.dataset.of !== other) { swap.root.dataset.of = other; swap.root.querySelector('i')!.replaceChildren(weaponIcon(other)); swap.root.title = t().weapon[other]; swap.root.setAttribute('aria-label', t().weapon[other]); }
     }

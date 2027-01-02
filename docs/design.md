@@ -580,9 +580,51 @@ The house asks for something from the island and gives a thing that is not sold 
 - **The last step needs a bonus.** Whoever wins 2,000 and spends them all uploads nothing that it adds to, so it only counts with an MK5.
 - **Whoever does not have it sees it in the garden, with how it is won.** The last screen says it when it comes, also to guests, who get it with the account.
 - It is like the rest in everything else: there is one, it is not sold, and starting over keeps it.
+- **[Four more](#waves)** come with holding out against the waves.
 - **The weapon stand** is the other one that nobody asks for. It comes with the first weapon at [mastery 6](#the-mastery-of-a-weapon).
 
 The collection keeps two records more, the biggest bonus and the best upgrade that one has uploaded. Accounts from before 0.13 start them from zero, because what they had was not kept. They show once there is something to show, and go with the rest of the totals when starting over.
+
+### Waves
+
+Somebody can defend their own plot, alone, from bugs that come for the servers. Numbers are in `WAVES`, `KIT` and `FOES`, in `packages/shared/src/waves.ts`, and those of what one builds in `packages/shared/src/defences.ts`.
+
+- **Waves come one after another, each one with 19% more health than the last,** from the street or from the sides. There are 8 seconds to get ready and 7 between two, and a red ring says where the next one comes in. Every fifth brings a big one. It ends when the servers fall, or when one leaves.
+- **One fights with one's own bit, a pistol, a knife, Dash and Pulse.** Everybody has the same and nothing that is kept goes in, so nothing can be lost and what makes the difference is the plot. Bullets never end, but one has to reload. Whoever is deleted is back in 4 seconds.
+- **Turrets, mortars and captchas** have four levels each. They need neither energy nor capacity, but take up ground, and 24 fit at most.
+
+| | First level | Best level | What for |
+|---|---|---|---|
+| Turret, 1 by 1 | 250 | 8,950 in all | Shoots at whoever is closest to the servers |
+| Mortar, 2 by 2 | 700 | 20,500 in all | Hits everybody where it falls. It reaches far, and not what is right next to it |
+| Captcha, 1 by 1 | 150 | 5,300 in all | Whoever attacks goes 40 to 70% slower around it. Nobody bites it: it only breaks when something meant for others hits it |
+
+- **Whatever breaks is missing for the rest of that day,** and at 00:00 UTC it is whole again, for nothing. Nothing that is built is ever lost, and only defences break. Somebody who stands next to one that is damaged mends it, so there is something to do besides shooting.
+- **The house and the biggest machines stop bullets and bugs.** The rest of the garden does not get in anybody's way, or a full plot would be a worse place to fight than an empty one.
+- **The servers of a bigger house stand more,** because it has more walls to look after. What is on the racks changes nothing, and neither does what is short of energy.
+- **From wave 7 on bugs stand more against turrets, and not against who fights.** So one's own shots are worth something in the last waves too.
+- **It gives a record, and four things for the garden,** once each: a scarecrow for 5 waves, a siren for 10, a cannon for 15 and a golem for 20. Never tokens, points for the league, statistics or anything for the island.
+- **Without an account, or to practise with everything whole,** the same round can be played and nothing is kept.
+- **Pets** will fight here too. Each one is one more that defends, next to `posts` in `Defence`.
+
+Somebody simulated, 24 rounds of each, in plots as bots build them with so many tokens, and with more for defences. "Away" presses nothing. These are the waves in the middle, and the minutes of whoever plays well:
+
+| Tokens in the plot | In defences | Away | Still learning | Plays well | Minutes | Broken |
+|---|---|---|---|---|---|---|
+| 0 | 0 | 0 | 5 | 6 | 3 | |
+| 0 | 500 | 0 | 6 | 7 | 3 | 0 of 2 |
+| 5,000 | 800 | 0 | 7 | 9 | 4 | 1 of 4 |
+| 22,000 | 2,500 | 5 | 11 | 12 | 5 | 4 of 7 |
+| 45,000 | 5,000 | 11 | 15 | 16 | 7 | 9 of 14 |
+| 135,000 | 15,000 | 15 | 19 | 20 | 8 | 16 of 24 |
+| 135,000 | 50,000 | 19 | 22 | 23 | 10 | 15 of 24 |
+| 600,000 | 120,000 | 22 | 25 | 26 | 11 | 15 of 24 |
+| 600,000 | 330,000 | 26 | 29 | 30 | 13 | 13 of 24 |
+
+- **With nothing built there are some minutes of game,** and each level of defence is worth some waves, more and more slowly. The fullest plot stays 10 waves short of the last one, number 40.
+- **The second round of a day is shorter,** with what broke in the first one missing: 9 waves instead of 16 with 5,000 in defences. That is what makes one come back tomorrow instead of playing it ten times.
+- Turrets only, mortars only and some of each hold out about as much for the same tokens.
+- `npm run waves -- 22000:2500 --players learning,good --rounds 24` measures it again. None of it has been tried with people: if they get far less, look first at `health` and `grows`.
 
 ### What it costs
 

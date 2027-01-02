@@ -363,7 +363,7 @@ from 3 to 23 ms on a busy laptop: as much as 60 requests for `/api/config`, whic
 
 ### Played alone, and checked
 
-Something that somebody plays alone runs in their browser, and the server plays it again to know how it went. The [firing range](design.md#the-firing-range) is the first one.
+Something that somebody plays alone runs in their browser, and the server plays it again to know how it went. That is how the [firing range](design.md#the-firing-range) and [the waves](design.md#waves) work.
 
 - **`packages/shared/src/tape.ts`** writes down what is pressed on each step, in four letters whatever it is: a tape. What is played is what the tape says and not what was pressed, so rounding is the same on both sides. Anything that only depends on how it starts and on those steps, and that ends by
   itself, is a `Playable`.
@@ -375,6 +375,15 @@ Something that somebody plays alone runs in their browser, and the server plays 
   shown.
 
 A tape of the firing range is 15 KB, and playing it again takes from 11 to 14 ms of one laptop core (Ryzen AI 7 350, Node 22, with other work going on), and 50 the first time after starting. With the pauses it is an answer in about 0.4 s, and 12 at once are all done in 5.
+
+The waves are the same with a longer round, and a plot:
+
+- **`packages/shared/src/yard.ts`** turns a plot into ground for a simulation, and knows the way to the servers from every cell. **`waves.ts`** is the round: a `Sim` on that ground, with what attacks led by its own code. Turrets are bits that do not move, and shoot at whoever the simulation says is against them, so what attacks does not have to be a bug.
+- **`src/waves.ts`** gives the seed and remembers the plot as it was. A round ends where its tape does, because anybody can leave, but the time has to have gone by. 3 wait at most, in the same line as those of the firing range, and a tape that has not arrived is sent again for a minute or so.
+- **Everything that moves is rounded after each step,** to a 4,096th of a unit. With several minutes of game the last digit of a sine would end up changing who falls. The border between two places is not in the middle: what is pressed comes in hundredths, so speeds fall exactly there again and again. 192 rounds with that digit changed at random came to the same.
+- **`src/storage/waves.ts`** keeps the best round and what broke on the last day. The next day it is not read, so nobody has to mend anything.
+
+Playing a round again takes 26 ms of the same core for 4 minutes, 60 to 90 for 7, and 190 for 12 and a half with a full plot, in pieces of 2 ms: 1.5 s until the answer. None can be longer than 18 minutes. An address can send 6 a minute, and however many there are they share the eighth of the thread that the judge takes.
 
 ### Two-step verification
 
@@ -452,7 +461,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
 | `src/install` | Putting the game on the home screen: which browsers can, how, and what the menu says about it |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
-| `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
+| `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next. `siege.ts` is a round against the waves and `waves-page.ts` what one sees of it, drawn in the same picture with a match in it |
 | `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours. `range-page.ts` is the firing range, which is drawn as a match, and `shots.ts` the round that goes on in the page |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
