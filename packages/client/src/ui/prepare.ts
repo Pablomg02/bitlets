@@ -1,4 +1,4 @@
-import { AMMO, AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, MAX_ENTRY, PATCHES, PATCH_IDS, abilityPrice, armorPrice, bulletsPrice, canStartWith, hasSkin, priceOf, skinsOf, startBullets, suppliesPrice, type AbilityId, type AmmoId, type PatchId, type Supplies, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, PATCHES, PATCH_IDS, abilityPrice, armorPrice, bulletsPrice, canStartWith, hasSkin, priceOf, skinsOf, startBullets, suppliesPrice, type AbilityId, type AmmoId, type PatchId, type Supplies, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { fill, itemName, number, t, weaponName } from '../i18n/index.ts';
 import type { Profile, Stored, StoredAbility, StoredArmor } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
@@ -14,6 +14,7 @@ const DAY = 86_400_000;
 /** What there is to choose from and what is chosen. */
 export interface Packing {
   profile: Profile | null; owned: ReadonlySet<string>; base: { weapon: WeaponId; skin: WeaponSkin }; abilities: readonly AbilityId[]; stored: Stored | null; found: StoredAbility | null; armor: StoredArmor | null; supplies: Supplies; entry: Entry;
+  /** What everything may be worth together in this way of playing, and its name when it is not the usual one. Tokens only go to the endless one. */ limit: number; title: string; bets: boolean;
   /** A private match only has a copy, so nothing can be lost. */ lent: boolean; /** Something has been chosen in the armoury and not paid for. */ unpaid: boolean; busy: boolean; /** Why the last thing was not taken. */ wrong: string; /** What had to make room for it. */ note: string;
 }
 export interface PrepareActions {
@@ -32,7 +33,7 @@ export class Prepare {
 
   render(o: Packing): HTMLElement[] {
     const x = t().prepare, sum = worthOf(o);
-    return [h('h2', null, x.title), h('p', { class: 'room-for' }, fill(x.help, { max: MAX_ENTRY })), h('div', { class: 'sides' }, this.safe(o), this.risky(o, sum)), this.foot(o, sum)];
+    return [h('h2', null, o.title || x.title), h('p', { class: 'room-for' }, fill(o.bets ? x.help : x.helpOnce, { max: o.limit })), h('div', { class: 'sides' }, this.safe(o), this.risky(o, sum)), this.foot(o, sum)];
   }
 
   private gun(id: WeaponId, skin: WeaponSkin) { return picture('gun', (c) => this.studio.gun(c, id, skin, true)); }
@@ -49,14 +50,14 @@ export class Prepare {
   private safe(o: Packing) {
     const x = t(), y = x.prepare, { profile: p, base, found } = o, sum = worthOf(o), left = (until: number) => { const n = Math.ceil((until - Date.now()) / DAY); return n > 1 ? fill(x.protectedDays, { n }) : x.protectedDay; };
     const basics = BASE_WEAPONS.filter((w) => canStartWith(w, o.owned)).flatMap((w) => skinsOf(w).filter((s) => hasSkin(w, s, o.owned)).map((s) => this.thing({ item: `base ${w} ${s}`, on: base.weapon === w && base.skin === s, pick: () => this.act.base(w, s), art: this.gun(w, s), name: weaponName(w, s), card: { weapon: w } })));
-    const kept = [...(p?.stored ?? []).filter(isProtected).map((s) => this.weapon(o, s, MAX_ENTRY - sum.things + sum.gun, left(s.until))), ...(p?.storedAbilities ?? []).filter(isProtected).map((s) => this.power(o, s, MAX_ENTRY - sum.things + sum.power, left(s.until)))];
+    const kept = [...(p?.stored ?? []).filter(isProtected).map((s) => this.weapon(o, s, o.limit - sum.things + sum.gun, left(s.until))), ...(p?.storedAbilities ?? []).filter(isProtected).map((s) => this.power(o, s, o.limit - sum.things + sum.power, left(s.until)))];
     return h('section', { class: 'bag safe' }, h('header', null, h('h3', null, y.safe), h('p', null, y.safeHelp)), this.group(y.base, y.baseHelp, basics),
       this.group(found ? fill(y.oneAbility, { name: x.ability[found.ability] }) : x.twoAbilities, '', FREE_ABILITIES.map((a) => this.thing({ item: `ability ${a}`, on: o.abilities.includes(a), pick: () => this.act.ability(a), art: abilityIcon(a), name: x.ability[a], card: { ability: a } }))),
       kept.length ? this.group(x.inventory.kept, y.keptHelp, kept) : null);
   }
 
   private risky(o: Packing, sum: ReturnType<typeof worthOf>) {
-    const x = t(), y = x.prepare, { profile: p, supplies, entry } = o, room = MAX_ENTRY - sum.things, stock = p?.supplies, worn = o.armor ? armorPrice(o.armor.armor, o.armor.points) : 0;
+    const x = t(), y = x.prepare, { profile: p, supplies, entry } = o, room = o.limit - sum.things, stock = p?.supplies, worn = o.armor ? armorPrice(o.armor.armor, o.armor.points) : 0;
     // What would go of each class: no more than what fits with the bullets that everybody starts with.
     const start = startBullets([...(o.stored ? [o.stored.weapon] : []), o.base.weapon]), most = (k: AmmoId) => Math.min(stock?.ammo[k] ?? 0, AMMO[k].max - start[k]);
     const things = !p || !stock ? [] : [
@@ -69,8 +70,8 @@ export class Prepare {
       }),
       ...AMMO_IDS.filter((k) => stock.ammo[k]).map((k) => { const n = supplies.ammo[k], total = stock.ammo[k]; return this.thing({ item: `bullets ${k}`, on: n > 0, pick: () => this.act.bullets(k), art: ammoIcon(k), name: fill(x.forKind, { kind: x.ammo[k] }), says: n ? fill(x.inventory.taking, { n: number(n), total: number(total) }) : fill(x.inventory.have, { n: number(total) }), worth: bulletsPrice(k, n || most(k)), over: !n && room < 1 }); }),
     ];
-    const bets = !!p && entry.options.some((e) => e.value > 0 && (!e.disabled || e.value <= p.tokens));
-    return h('section', { class: o.lent ? 'bag safe' : 'bag risky' }, h('header', null, h('h3', null, o.lent ? y.lent : y.risky), h('p', null, o.lent ? x.inventory.gearCopy : y.riskyHelp)),
+    const bets = !!p && o.bets && entry.options.some((e) => e.value > 0 && (!e.disabled || e.value <= p.tokens));
+    return h('section', { class: o.lent ? 'bag safe' : 'bag risky' }, h('header', null, h('h3', null, o.lent ? y.lent : y.risky), h('p', null, o.lent ? x.inventory.gearCopy : o.bets ? y.riskyHelp : y.riskyOnce)),
       things.length ? h('div', { class: 'things' }, things) : h('p', { class: 'note' }, p ? y.empty : y.guest),
       bets ? h('div', { class: 'group' }, h('h4', null, x.bring), h('p', { class: 'note' }, o.lent ? fill(x.savedNow, { n: number(p.tokens) }) : `${fill(x.savedNow, { n: number(p.tokens) })} ${x.bringHelp}`), choice(x.bring, entry.options, entry.value, (n) => entry.pick(n))) : null,
       o.unpaid ? h('p', { class: 'note' }, x.armory.unpaid) : null, p ? h('button', { type: 'button', class: 'plain', 'data-item': 'armory', onclick: () => this.act.armory() }, o.unpaid ? y.pay : y.buy) : null);
@@ -80,7 +81,7 @@ export class Prepare {
   private foot(o: Packing, sum: ReturnType<typeof worthOf>) {
     const x = t(), y = x.prepare;
     return h('div', { class: 'way-out' }, o.wrong ? h('p', { class: 'error', role: 'alert' }, o.wrong) : o.note ? h('p', { class: 'made-room', role: 'status' }, o.note) : null,
-      h('div', { class: 'full' }, h('b', null, fill(y.full, { n: number(sum.all), max: number(MAX_ENTRY) })), h('i', { class: 'meter' }, h('b', { style: `width:${Math.min(100, (sum.all / MAX_ENTRY) * 100)}%` })), h('small', { class: sum.risked ? 'stake' : '' }, sum.risked ? fill(y.stake, { n: number(sum.risked) }) : y.nothing)),
+      h('div', { class: 'full' }, h('b', null, fill(y.full, { n: number(sum.all), max: number(o.limit) })), h('i', { class: 'meter' }, h('b', { style: `width:${Math.min(100, (sum.all / o.limit) * 100)}%` })), h('small', { class: sum.risked ? 'stake' : '' }, sum.risked ? fill(y.stake, { n: number(sum.risked) }) : y.nothing)),
       h('button', { type: 'button', class: 'main', 'data-item': 'go', disabled: o.busy, onclick: () => this.act.go() }, o.busy ? x.connecting : y.go));
   }
 }

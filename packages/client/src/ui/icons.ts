@@ -77,3 +77,8 @@ export const skyIcon = (now: 'day' | 'sunset' | 'night') => now === 'night' ? dr
   : now === 'sunset' ? draw('32 32', 'M14 4h4v5l5-3 3 3-3 5h6v5h1v9H2v-9h1v-5h6L6 9l3-3 5 3Z', [['#ffb35a', 'M9 19 10 14 14 11h4l4 3 1 5Z'], ['#ff8f7a', 'M9 19h14l-7-8-2 0-4 3Z'], ['#ffcf4a', 'M15 5h2v4h-2ZM8 9l1-1 4 3-1 1ZM24 9l-1-1-4 3 1 1Z'], ['#8f86c4', 'M4 21h24v5H4Z']])
     : draw('32 32', 'M14 1h4v5l5-3 4 4-3 5h6v8h-6l3 5-4 4-5-3v5h-4v-5l-5 3-4-4 3-5H1v-8h6L4 7l4-4 6 3Z', [['#ffcf4a', 'M11 9h10l3 7-3 7H11l-3-7Z'], ['#ffe48a', 'M11 9h10l-5 6-8 1Z'], ['#ffb02e', 'M15 3h2v4h-2ZM15 25h2v4h-2ZM3 14h4v4H3ZM25 14h4v4h-4ZM6 7l2-2 3 3-2 2ZM24 5l2 2-3 3-2-2ZM6 25l3-3 2 2-3 3ZM26 25l-3-3-2 2 3 3Z']]);
 export const gardenIcon = () => draw('32 32', 'M16 2l7 4 4 7-3 7-6 2v7h-4v-7l-6-2-3-7 4-7Z', [['#a5e6b4', 'M16 2l7 4-7 7-7-7Z'], ['#7cc9a4', 'M9 6l7 7-8 7-3-7Z'], ['#5fb3a6', 'M23 6l4 7-3 7-8-7Z'], ['#4f9c86', 'M16 13l8 7-6 2h-4l-6-2Z'], ['#a8776a', 'M14 22h4v7h-4Z']]);
+/** For the ways of playing: the crown of whoever is in the lead, and the one that is left. */
+export const crownIcon = () => draw('32 32', 'M3 9l7 6 6-11 6 11 7-6-3 16H6Z', [['#ffe48a', 'M16 4v21H6L3 9l7 6Z'], ['#ffcf4a', 'M16 4l6 11 7-6-3 16H16Z'], ['#e9a52c', 'M5.5 21h21L26 25H6Z'], ['#ff6f61', 'M16 16l3 3-3 3-3-3Z']]);
+export const lastIcon = () => draw('32 32', 'M16 3l9 6 1 12-5 8H11l-5-8 1-12Z', [['#ffb0cd', 'M16 3v26h-5l-5-8 1-12Z'], ['#ff7fae', 'M16 3l9 6 1 12-5 8h-5Z'], [INK, 'M11 13h3v5h-3ZM18 13h3v5h-3Z'], [INK, 'M12 22h8v2h-8Z']]);
+/** It points to the right, and is turned to where it has to. */
+export const arrowIcon = () => draw('32 32', 'M4 12h12V5l13 11-13 11v-7H4Z', [['#ffffff', 'M4 12h12V5l13 11H4Z'], ['#ffd1e2', 'M4 16h25L16 27v-7H4Z']]);

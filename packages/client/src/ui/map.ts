@@ -52,7 +52,7 @@ function drawMarks(c: CanvasRenderingContext2D, match: Match, f: Frame, s: numbe
   const all = isWhole(f), me = match.scene.bits.find((b) => b.me);
   /** What is out of the radar is at its edge, smaller. */
   const put = (mark: MarkId, x: number, y: number, size = s) => { const at = spot(f, x, y, s * 0.62); paintMark(c, mark, at.x, at.y, at.out ? size * 0.72 : size); return at; };
-  const { machines } = getWorld();
+  drawEdge(c, match, f, s); const { machines } = getWorld();
   if (all) {
     // The workshop stands for its whole square: from so far away, the machines around it would cover it.
     for (const m of machines) if (m.kind === 'upgrades') put('workshop', m.x, m.y, s * 1.15); else if (Math.hypot(m.x - SQUARE.x, m.y - SQUARE.y) > SQUARE.r) put('machine', m.x, m.y);
@@ -71,6 +71,14 @@ function drawMarks(c: CanvasRenderingContext2D, match: Match, f: Frame, s: numbe
   if (match.market) drawMarket(c, match.market, put, s);
   if (match.mega) drawMega(c, match.mega, put, s);
   if (me) { const { x, y } = spot(f, me.x, me.y, 0); paintMark(c, 'me', x, y, s * 1.1, me.a); }
+}
+/** What an elimination has already wiped, and a white circle where the edge stops next. */
+function drawEdge(c: CanvasRenderingContext2D, match: Match, f: Frame, s: number) {
+  const { edge } = match.scene, o = match.round; if (!edge || !o) return; const at = (x: number, y: number) => [(x - f.x) * f.k, (y - f.y) * f.k] as const, [x, y] = at(edge.x, edge.y), [tx, ty] = at(o[3], o[4]);
+  c.save(); c.beginPath(); c.rect(0, 0, f.w, f.h); c.arc(x, y, Math.max(0, edge.r * f.k), 0, Math.PI * 2, true); c.fillStyle = INK; c.globalAlpha = 0.58; c.fill(); c.globalAlpha = 1;
+  c.beginPath(); c.arc(x, y, Math.max(0, edge.r * f.k), 0, 7); c.lineWidth = s * 0.16; c.strokeStyle = '#ff5fae'; c.stroke();
+  if (o[5] > 0) { c.beginPath(); c.arc(tx, ty, o[5] * f.k, 0, 7); c.lineWidth = s * 0.26; c.strokeStyle = INK; c.stroke(); c.lineWidth = s * 0.13; c.strokeStyle = '#fff'; c.stroke(); }
+  c.restore();
 }
 type Put = (mark: MarkId, x: number, y: number, size?: number) => { x: number; y: number; out: boolean };
 
@@ -114,7 +122,8 @@ export class BigMap {
   constructor(close: () => void) { this.root = plate({ class: 'atlas', hidden: true, onclick: close, onpointerdown: (e) => e.stopPropagation() }); }
 
   get open() { return !this.root.hidden; }
-  show() {
+  /** In an elimination there is no Monolith. */
+  show(round = false) {
     const x = t(), at = (px: number, py: number) => `left:${((px / WORLD_W) * 100).toFixed(1)}%;top:${((py / WORLD_H) * 100).toFixed(1)}%`, mark = (id: MarkId, text: string) => h('span', null, markIcon(id), text); this.stock = null;
     this.share.replaceChildren(markIcon('share'), x.mapShare);
     faceOf(this.root).replaceChildren(
@@ -122,7 +131,7 @@ export class BigMap {
       h('div', { class: 'island' }, this.island,
         PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
       h('div', { class: 'key' },
-        h('div', { class: 'legend' }, mark('me', x.mapMe), mark('ally', x.mapAlly), mark('first', x.mapFirst), mark('strong', x.mapStrong), mark('machine', x.machine), mark('workshop', x.workshop), mark('market', x.market), mark('mega', x.bug.monolith), this.share),
+        h('div', { class: 'legend' }, mark('me', x.mapMe), mark('ally', x.mapAlly), mark('first', x.mapFirst), mark('strong', x.mapStrong), mark('machine', x.machine), mark('workshop', x.workshop), mark('market', x.market), ...(round ? [] : [mark('mega', x.bug.monolith)]), this.share),
         h('div', { class: 'legend' }, RINGS.map((ring) => h('span', null, h('i', { style: `background:${RING_COLORS[ring]}`, 'aria-hidden': 'true' }), x.ring[ring])),
           h('div', { class: 'legend' }, h('b', null, x.onRadar), mark('chest', x.mapChest), mark('ride', x.mapRide), mark('bug', x.mapBug), mark('thing', x.mapThing))),
         this.market, this.ranking));

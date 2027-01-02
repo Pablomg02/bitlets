@@ -8,6 +8,7 @@ import type { Skill } from '../touch/thumbs.ts';
 import { needsVest, prospect, unwilling } from './pacts.ts';
 import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, bolt, heart, islandIcon, menuIcon, peaceIcon, radarIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
+import { prizeLine } from './round.ts';
 import { BigMap, FAINT, GROUND, drawMap } from './map.ts';
 
 const MAP_W = 480, MAP_H = Math.round((MAP_W * WORLD_H) / WORLD_W);
@@ -95,7 +96,7 @@ export class Hud {
   /** Like the slots. It takes no focus, or the space bar would press it again. */
   private exit(go: () => void) { return h('button', { type: 'button', class: 'slot exit', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: go }); }
 
-  start() { this.done = false; this.named.clear(); this.lesson = this.zoneFor = this.lastBody = 0; this.calm = CALM; this.about = null; this.signed = false; this.signWait = this.goalFor = 0; this.step = -1; this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
+  start() { this.done = false; this.named.clear(); this.lesson = this.zoneFor = this.lastBody = 0; this.calm = CALM; this.about = null; this.signed = false; this.signWait = this.goalFor = 0; this.step = -1; this.mapButton.title = this.mapButton.ariaLabel = t().openMap; this.zone.classList.remove('won'); this.root.hidden = false; this.shown = this.lastTokens = 0; this.lastZone = ''; this.toastFor = 0; this.popFor = 0; this.carried = []; this.lastHp = 0; this.nudge = null; this.close(); this.keys.clear(); }
   stop() { this.root.hidden = true; this.close(); }
   /** The life has ended: takes away what the match was saying. */
   over() { this.say('', 0); this.zoneFor = 0; this.done = true; this.close(); }
@@ -110,7 +111,7 @@ export class Hud {
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
-    this.say(fill(code === 'pact_ready' && this.act.fingers() ? x.pact.readyTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') ? 6 : 2.8);
+    this.say(fill(code === 'pact_ready' && this.act.fingers() ? x.pact.readyTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') || code === 'round_won' ? 6 : 2.8);
   }
 
   /** Repaints an element only when what it shows has changed. */
@@ -140,7 +141,7 @@ export class Hud {
   /** What the map and the buttons take in their corners. */
   get covered(): DOMRect[] { return this.corners.map((c) => c.at); }
   get busy() { return this.shop !== null || this.bigMap.open; }
-  toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(); }
+  toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(this.alone); }
   /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
   toggleShop(match: Match): boolean {
     if (this.shop !== null) { this.close(); return true; }
@@ -157,23 +158,26 @@ export class Hud {
   nextShelf() { this.shelf = TABS[(TABS.indexOf(this.shelf) + 1) % TABS.length]!; }
   /** The next step for the weapon in the hands, when what is open does them. */
   private get better() { return typeof this.shop === 'number' && this.shelf === 'upgrades' && this.me ? nextFor(this.me) : null; }
-  get stock(): readonly (ItemId | Ware | 'upgrade')[] { return this.shop === null ? [] : this.shop === 'market' ? this.wares : this.shop === 'portable' ? PORTABLE : this.shelf === 'upgrades' ? (this.better ? ['upgrade'] : []) : SHELVES[this.shelf]; }
+  get stock(): readonly (ItemId | Ware | 'upgrade')[] { return this.shop === null ? [] : this.shop === 'market' ? this.wares : this.shop === 'portable' ? PORTABLE : this.shelf === 'upgrades' ? (this.better ? ['upgrade'] : []) : SHELVES[this.shelf].filter((id) => id !== 'bomb' || !this.alone); }
+  /** There are no pacts in an elimination. */ private alone = false;
 
   update(match: Match, view: GameView, dt: number, firing: boolean) {
     this.goalFor -= dt; this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
     const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
     const body = me.hp + (me.armor?.points ?? 0); this.calm = firing || match.threat || body < this.lastBody ? 0 : this.calm + dt; this.lastBody = body;
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
-    this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
+    if (match.won) this.triumph(); else this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.wares = match.wares; if (this.shop === 'market') { const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
-    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt); this.peace(match, bit, dt); this.next(me);
+    this.alone = !!match.round; this.root.classList.toggle('with-round', this.alone); this.wares = match.wares; if (this.shop === 'market') { const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt, match.round?.[11] !== 0); this.peace(match, bit, dt); this.next(me, match);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     const radar = this.act.radar(); this.when(this.turnButton, `${radar}${t().play}`, () => { this.turnButton.replaceChildren(h('b', null, 'N'), radar ? islandIcon() : radarIcon()); this.turnButton.title = this.turnButton.ariaLabel = radar ? t().showIsland : t().showRadar; });
     this.ground += ((this.side.classList.contains('clear') ? FAINT : GROUND) - this.ground) * Math.min(1, dt * 12); this.side.classList.toggle('under', this.bigMap.open);
     if (!this.busy) drawMap(this.map, match, view.map, radar, this.ground, this.wide); this.bigMap.draw(match, view.map);
   }
 
+  /** The last one of an elimination. Where it is does not matter any more. */
+  private triumph() { this.zoneFor = 1; this.zone.classList.add('won'); const { won } = t().round; if (this.zone.textContent !== won) this.zone.textContent = won; }
   private get fighting() { return this.calm < CALM; }
   /** Says the name of a zone the first time that it stays there, unless it has something better to look at. */
   private arrive(zone: ZoneId, dt: number, busy: boolean) {
@@ -190,14 +194,14 @@ export class Hud {
     }
   }
   /** What uploading is for, once in the life of a player: with something to lose, and when nobody is about to take it. */
-  private explain(me: Self, dt: number) {
+  private explain(me: Self, dt: number, /** In an elimination, only until the cloud closes. */ can: boolean) {
     if (me.upload && this.act.untaught()) this.act.taught();
     if (this.lesson > 0) {
       // Whoever has had the time to read it does not need it again.
       const cut = this.fighting || this.busy || this.about !== 'upload'; this.lesson -= dt;
       if (this.lesson <= 0 || (cut && this.lesson < LESSON - READ)) this.act.taught();
       if (cut || this.lesson <= 0 || me.upload) { this.lesson = 0; if (this.about === 'upload') this.say('', 0); }
-    } else if (me.tokens >= WORTH_KEEPING && !this.fighting && !this.company && !this.busy && this.toastFor <= 0 && this.act.untaught()) {
+    } else if (can && me.tokens >= WORTH_KEEPING && !this.fighting && !this.company && !this.busy && this.toastFor <= 0 && this.act.untaught()) {
       this.lesson = LESSON; this.say(this.act.fingers() ? t().uploadWhyTouch : t().uploadWhy, LESSON, 'upload');
     }
     this.uploadButton.classList.toggle('nudge', this.lesson > 0);
@@ -212,7 +216,9 @@ export class Hud {
   }
 
   /** What to go for next, one thing at a time, until it has gone home once. It says nothing while there is something better to look at, nor how to upload: that is what `explain` is for. */
-  private next(me: Self) {
+  private next(me: Self, match: Match) {
+    // In an elimination there are other things to go for.
+    if (match.round) { const line = this.done || this.busy || !this.act.counts() || (this.fighting && this.company) ? '' : prizeLine(match); if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.remove('reached'); return; }
     const x = t(), armed = !isBase(me.weapon) || (!!me.back && !isBase(me.back.weapon));
     const text = !this.act.newcomer() || this.done || this.busy || me.upload || this.lesson > 0 || (this.fighting && this.company) ? ''
       : !armed ? (me.tokens < FIRST_GUN ? fill(x.nextWeapon, { n: me.hunted, total: FIRST_WEAPON.bugs }) : x.buyWeapon) : !me.armor ? (me.tokens < FIRST_ARMOR ? fill(x.nextArmor, { n: number(me.tokens), total: number(FIRST_ARMOR) }) : x.buyArmor) : me.tokens >= WORTH_KEEPING && !this.act.untaught() ? x.nextUpload : '';
@@ -285,7 +291,9 @@ export class Hud {
       const n = me.order && Math.max(1, Math.ceil(me.order.left)); this.shopButton.classList.toggle('coming', !!me.order);
       this.label(this.shopButton, 'B', shopIcon(), n === null ? x.portable : seconds(n), me.order && n !== null ? fill(x.arriving, { item: itemName(me.order.item), n }) : x.shopKey);
     });
-    this.when(this.uploadButton, `${!!me.upload} ${x.play}`, () => this.label(this.uploadButton, 'T', uploadIcon(), me.upload ? x.cancelUpload : x.upload, me.upload ? x.cancelUpload : x.uploadKey));
+    // Only until a certain moment in an elimination: the last minute of it says how long is left.
+    const until = match.round?.[11] ?? null, closed = until === 0 && !me.upload, hurry = until !== null && until > 0 && until <= 60 ? seconds(until) : '';
+    this.when(this.uploadButton, `${!!me.upload} ${closed} ${hurry} ${x.play}`, () => { this.label(this.uploadButton, 'T', uploadIcon(), me.upload ? x.cancelUpload : closed ? x.round.shut : hurry || x.upload, me.upload ? x.cancelUpload : closed ? x.notice.upload_closed : x.uploadKey); this.uploadButton.classList.toggle('shut', closed); });
     this.when(this.peaceButton, x.play, () => { this.label(this.peaceButton, 'G', peaceIcon(), x.peace, x.peaceKey); this.peaceButton.prepend(this.peaceShade); });
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
     // Next to the thumb and not in the corner.

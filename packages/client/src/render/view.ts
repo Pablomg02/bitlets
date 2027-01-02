@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WORLD_H, WORLD_W, lerp } from '@bitlets/shared';
 import { Actors } from './actors.ts';
+import { Edge } from './edge.ts';
 import { Island } from './island.ts';
 import { FOV, distanceFor, lowered, towards, zoomFor } from './frame.ts';
 import { LEVELS, Pace, type Quality } from './quality.ts';
@@ -23,7 +24,7 @@ export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   private camera = new THREE.PerspectiveCamera(FOV, 1.6, 120, 9000);
   private island: Island;
-  private actors: Actors;
+  private actors: Actors; private edge: Edge;
   private x: number; private y: number; private zoom = 1; private width = 1; private height = 1;
   private v = new THREE.Vector3();
   private level = 0; private pace: Pace | null = null; private before = 0;
@@ -33,7 +34,7 @@ export class GameView {
   constructor(canvas: HTMLCanvasElement, x: number, y: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.x = x; this.y = y; this.island = new Island(x, y); this.actors = new Actors(this.island.scene);
+    this.x = x; this.y = y; this.island = new Island(x, y); this.actors = new Actors(this.island.scene); this.edge = new Edge(this.island.scene);
   }
   resize(width: number, height: number) {
     this.width = width; this.height = height; const { sharpness, most } = LEVELS[this.level]!;
@@ -60,7 +61,7 @@ export class GameView {
   /** Goes on with the island, also while something else is on screen. False when there is nothing left to do. */
   build(): boolean {
     if (!this.island.ready) { const end = performance.now() + BUILDING; do this.island.buildNext(); while (!this.island.ready && performance.now() < end); return true; }
-    if (this.map) return false; this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = !hidden; }); return true;
+    if (this.map) return false; this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = this.edge.visible = !hidden; }); return true;
   }
   draw(scene: SceneState, focus: Focus | null, day: number, o: ViewOptions, t: number, dt: number) {
     this.ready ||= !this.actors.rehearse();
@@ -82,7 +83,7 @@ export class GameView {
     if (o.aside) c.setViewOffset(aspect * 1000, 1000, -o.aside * aspect * 1000, 0, aspect * 1000, 1000); else c.clearViewOffset();
     c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.island.setDay(day); this.island.follow(this.x, this.y, t, D); this.actors.glow = this.island.glow; this.actors.kick = o.kick;
-    this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
+    this.edge.draw(scene, t, !this.ready); this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
   }
 
   /** From the world to the screen, in CSS pixels. `z` is the height above the ground. */

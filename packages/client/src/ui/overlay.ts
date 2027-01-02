@@ -115,7 +115,7 @@ export class Overlay {
   /** The same arrows as for friends, for the places that are out of the picture. They are faint until what we carry pays for something there. */
   private places(match: Match, me: { x: number; y: number }, view: GameView, corners: readonly DOMRect[]) {
     const { c, w, h } = this, x = t(), names: Record<PlaceKind, string> = { workshop: x.workshop, market: x.market, machine: x.machine }, [across, down] = this.oval();
-    const out = destinations(me, match.me!, match.market, match.wares).filter((p) => !this.inPicture(p, me, view)), way = (p: { x: number; y: number }) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
+    const out = destinations(me, match.me!, match.market, match.wares, match.scene.edge).filter((p) => !this.inPicture(p, me, view)), way = (p: { x: number; y: number }) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
     // On a phone there is no room for the names next to the buttons: the drawing and the colour are those of the place.
     const low = h < LOW, friends = this.away(match, me, view).map((f) => way(f)); spread(out.map(way), across, down, low ? 60 : ARROWS, friends, (dx, dy) => corners.some((r) => r.width > 0 && w / 2 + dx > r.left - 34 && w / 2 + dx < r.right + 34 && h / 2 + dy > r.top - 22 && h / 2 + dy < r.bottom + 22)).forEach((a, i) => {
       const p = out[i]!, to = way(p), ca = Math.cos(to), sa = Math.sin(to), px = w / 2 + Math.cos(a) * across, py = Math.min(h / 2 + Math.sin(a) * down, h - (low ? 104 : 128)), size = (p.worth ? 1.15 : 0.9) * (low ? 0.85 : 1), color = PLACE_COLORS[p.kind];

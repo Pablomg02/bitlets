@@ -28,10 +28,100 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Portable shop | The basics from anywhere, dearer and with a wait |
 | Upload to the cloud | Leaving the match with what you carry |
 
+## Modes
+
+Play asks [how to play](#the-window-of-modes) first. What the rest of this document says is about the endless match, **King of the island**, unless it names another.
+
+**What a mode pays goes by what one risks in it.** Each one decides what may be brought, what is lost, and then what it gives:
+
+- Not every mode lets one bring things from the inventory or tokens, and one where nothing is at stake pays little or nothing.
+- No prize for only being there or for the time spent. Otherwise hiding, or leaving the computer alone, would be the best way to earn.
+- What one has at home never makes one much stronger in a mode where people fight each other.
+
+| | King of the island | [Elimination](#elimination) |
+|---|---|---|
+| Lasts | For ever | Six or seven minutes |
+| Lives | As many as one likes | One |
+| May be brought | 500 in tokens and things | 250 in things |
+| Lost when deleted | All that one carries | The same. The winner loses nothing, and places 2 to 5 only part of the tokens |
+| Pays | What one uploads, with [a bonus](#the-bonus-for-staying) for staying | What one uploads in time or carries at the end, and a prize for the first five |
+
+### The window of modes
+
+- **One card for each,** with how long it lasts, what one keeps and how many people are in it now. With somebody waiting it says how long is left, so that others come in.
+- **Below, a match of one's own:** writing the code that a friend has given, or creating one of either kind. Nothing that happens there is saved.
+- **Whoever has not uploaded anything yet goes straight to the endless one,** which has room to learn. The window comes with [the first upload](#the-first-day).
+- **Friends who play together** go to the endless one. In an elimination a team against people on their own would be unfair, and only one can win.
+
+## Elimination
+
+Everybody starts at once, whoever is deleted is out, and the island is wiped from the sea inwards until there is one left. The endless match has no beginning, no end and no winner: this one has the three. The numbers are in `packages/shared/src/modes.ts`.
+
+1. **Wait** about 15 seconds for other people, a little more if somebody comes at the last moment. Bots take the places that are left, up to 24.
+2. **Land on the coast,** all around and away from each other. At random over the island, those deleted in the first minute went from 15% to 24%.
+3. **Hunt and buy** as always. The closer to the middle, the better, and the edge pushes everybody there.
+4. **Leave or stay.** One can start to upload until 4:45, before the last three circles. Afterwards the cloud is closed.
+5. **Be the last one.** The winner has 6 seconds to pick up what is around, and then goes home with everything.
+
+### The edge
+
+| Circle | Waits | Closes in | Radius | Takes each second outside |
+|---|---|---|---|---|
+| 1 | 2:05 | 50 s | 125 m | 4 |
+| 2 | 55 s | 40 s | 73 m | 6 |
+| 3 | 40 s | 35 s | 38 m | 10 |
+| 4 | 35 s | 30 s | 16 m | 15 |
+| 5 | 25 s | 30 s | Nothing | 25 |
+
+- **The next circle is always on the map,** and the sign on top says how long is left and, for whoever is outside of it, how far it is and which way. Arrows lead to no machine that has been wiped.
+- **It takes health, whatever one wears.** Armour and shields stop nothing, and outside one cannot upload.
+- **Each circle is inside the one before,** anywhere in it, so the end is not always in the same place.
+- **Bugs that are wiped do not come back.** The Monolith does not come.
+- **It never takes the last one.** There is always a winner.
+
+### What it pays
+
+| Place | Takes home of what it carries | Prize, at most |
+|---|---|---|
+| 1 | Everything, and all its things | 400 |
+| 2 | Half | 200 |
+| 3 | Half | 120 |
+| 4 and 5 | Half | 60 |
+| The rest | Nothing | |
+
+- **The prize is never more than what one has won in the match.** Hiding until the end gives nothing, and playing gives all of it.
+- **The half that goes home is the one that would have disappeared.** Whoever deletes them finds on the ground what they always would.
+- **Tokens stay at home.** With everybody in from the start and one winner, bringing them would only be a bet.
+- **Things up to 250.** With 500, a quarter of the bits won 44% of the matches. With 250 it is what it should be:
+
+| Brought by 6 of the 24 | They win |
+|---|---|
+| Nothing, or what would be fair | 25% |
+| Fast rifle, light armour and a Patch | 30%, give or take 8 |
+| Light armour, a Patch and an Overclock | 23%, give or take 8 |
+| Medium armour and three Encrypts | 23%, give or take 7 |
+
+- **No bonus for uploading.** The place is the bonus.
+- **No pacts.** Only one can win. The [sign of peace](#the-sign-of-peace) stays: it promises nothing.
+- **Nobody is hunted** for going first. There is no need to push anybody towards anybody.
+
+In 48 matches with only bots there was always a winner, after 6:19 in the middle one and between 5:22 and 7:08. Of those deleted, 59% were by another bit, 30% by a bug and 1% by the edge, and 5% left in time. The winner went home with about 900, prize included, and a bit on average with 105.
+Hard bots are 17% of them and win 35%. With `npm run arena -- --eliminations 48` it can be measured again.
+
+### After falling
+
+- **The final screen says the place** before anything else, what goes home and why.
+- **Whoever is out can watch** the others, starting with whoever deleted them, or go to another match at once. Nobody has to wait. They see what the one they follow could see, and can tell nobody in the game.
+- **A cut in the connection** works as in [the endless one](#when-the-connection-drops). When [a new version](#when-a-new-version-comes-in) comes in, everybody alive goes home with what they carry, without a prize unless they had already won.
+
+### Matches of one's own
+
+Whoever came in first says when it starts, and sees who is there. Whoever comes late waits for the next one, which starts from the same code.
+
 ## A match
 
 1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, what to [buy for the match](#the-armoury), and how many of your saved tokens to bring in: 0, 100, 250 or 500.
-   Pressing Play opens [one window](#what-to-take) for all of it.
+   Pressing Play and choosing a [mode](#modes) opens [one window](#what-to-take) for all of it.
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -69,7 +159,7 @@ which and when.
 
 | With upload | Opens | Why then |
 |---|---|---|
-| 1 | Inventory and armoury | There is something to keep. From then on Play opens [the window to choose what to take](#what-to-take): before, there is nothing to choose and it goes straight in |
+| 1 | Inventory and armoury | There is something to keep. From then on Play asks [how to play](#modes) and [what to take](#what-to-take): before, there is nothing to choose and it goes straight in |
 | 2 | Weekly league and ranking, creating a match, suggestions and the guide | Points need tokens |
 | 2 | Challenges and collection | They are a reason to play another one, and what each one gives can be seen |
 | 3 | The city | By then the plot has something of one's own |

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { DEEP_HAUL, STEPS, bonusFor, bonusOf, isAllIn, reachedIn, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId, isTrait, type TraitId } from '@bitlets/shared';
+import { DEEP_HAUL, STEPS, bonusFor, bonusOf, prizeFor, PRIZED, isAllIn, reachedIn, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId, isTrait, type TraitId } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Reports, type Reported } from './reports.ts';
 import { Armories, noMarks, type Marks } from './armories.ts';
@@ -36,7 +36,7 @@ type Kind = 'weapon' | 'ability' | 'armor';
 export type Ending = 'deleted' | 'uploaded' | 'left';
 export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null; armor?: Worn | null; supplies?: Supplies; /** What of what it came in with had been bought in the armoury. */ marks?: Marks }
 /** What a finished life left. `sold`, `abilitySold` and `armorSold` are what the weapon, the ability and the armour were sold for because there was no room for them. `supplies` is what did fit: the rest is lost. */
-export interface Saved { unlocked: Unlock[]; won: Won[]; /** What uploading so much has added. */ bonus: number; /** What came back of the upgrades of its weapons. */ refund: number; /** It is the biggest bonus that it has had, and not the first one. */ most: boolean; /** The house gives the trophy. */ trophy: boolean; sold: number; abilitySold: number; armorSold: number; supplies: Supplies;
+export interface Saved { unlocked: Unlock[]; won: Won[]; /** What uploading so much has added. */ bonus: number; /** What its place in an elimination has added. */ prize: number; /** What came back of the upgrades of its weapons. */ refund: number; /** It is the biggest bonus that it has had, and not the first one. */ most: boolean; /** The house gives the trophy. */ trophy: boolean; sold: number; abilitySold: number; armorSold: number; supplies: Supplies;
   /** The ids of what is in the inventory now. */
   stored?: number; storedAbility?: number; storedArmor?: number;
   /** Whether it beats every upload from before. The first one has nothing to beat. */
@@ -91,7 +91,10 @@ export interface Proof { password?: unknown; code?: unknown }
 const sumsOf = (life: Life, ending: Ending, tokens: number): Record<string, number> => ({
   matches: 1, seconds: life.seconds, kills: life.kills, metres: Math.round(life.metres), pacts: life.pacts, deaths: ending === 'deleted' ? 1 : 0, uploads: ending === 'uploaded' ? 1 : 0, tokens_uploaded: tokens,
   ...Object.fromEntries(Object.entries(life.bugs).map(([bug, n]) => [`bug_${bug}`, n])),
+  ...(life.round ? { rounds: 1, round_wins: life.round.place === 1 ? 1 : 0, round_top: life.round.place && life.round.place <= PRIZED ? 1 : 0 } : {}),
 });
+/** The tokens with which it has a record. Whoever is deleted near the end of an elimination takes some home, and that is not an upload. */
+const recordIn = (life: Life, ending: Ending, tokens: number) => (ending === 'uploaded' ? gainedIn(life, tokens) : 0);
 /** What was won in the match: bringing tokens or a weapon in and taking them out again is neither a record nor a challenge, and nor is picking up what somebody else had brought, also if it is spent and what it paid for is sold. */
 const gainedIn = (life: Life, tokens: number) => Math.max(0, Math.floor(tokens - life.brought - life.gear - (life.handed ?? 0) - (life.spare ?? 0) + 0.001));
 /** What counts for the league: only tokens that were won there, and not what it brought nor what it picked up after somebody else had brought it. What the weapons and the rest sell for does not count. */
@@ -99,7 +102,7 @@ const wonForLeague = (life: Life, carried: number) => Math.max(0, Math.floor(car
 /** What it adds to the challenges with a deadline. */
 const wonIn = (life: Life, ending: Ending, tokens: number): Stats => {
   const gained = gainedIn(life, tokens);
-  return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: gained, uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, boxes: life.boxes ?? 0, ...Object.fromEntries(TOUGH.map((b) => [`hurt_${b}`, life.hurt?.[b] ?? 0])), deep: ending === 'uploaded' && life.cloud === 'middle' && gained >= LEAST_HAUL ? 1 : 0, deep_haul: ending === 'uploaded' && life.cloud === 'middle' && gained >= DEEP_HAUL ? 1 : 0, market: ending === 'uploaded' && life.deals ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
+  return { ...sumsOf(life, ending, tokens), tokens_uploaded: gained, best_upload: recordIn(life, ending, tokens), uploads: ending === 'uploaded' && gained >= LEAST_HAUL ? 1 : 0, boxes: life.boxes ?? 0, ...Object.fromEntries(TOUGH.map((b) => [`hurt_${b}`, life.hurt?.[b] ?? 0])), deep: ending === 'uploaded' && life.cloud === 'middle' && gained >= LEAST_HAUL ? 1 : 0, deep_haul: ending === 'uploaded' && life.cloud === 'middle' && gained >= DEEP_HAUL ? 1 : 0, market: ending === 'uploaded' && life.deals ? 1 : 0, ...Object.fromEntries(Object.entries(life.weapons).map(([w, s]) => [`kills_${w}`, s.kills])) };
 };
 
 /** `owned` is what the account has unlocked and bought: whatever else it asks for comes off. */
@@ -140,7 +143,7 @@ export class Accounts {
       const now = this.now(), { lastInsertRowid } = this.db.prepare("INSERT INTO accounts (name, name_key, password, recovery, created, look, used) VALUES (?, ?, ?, '', ?, ?, ?)").run(name, nameKey(name), hash, now, JSON.stringify(cleanLook(look)), now);
       const id = Number(lastInsertRowid), asked = [...new Set<unknown>(Array.isArray(claim) ? claim : [claim])].slice(0, MOST_CLAIMS), hauls = asked.map((c) => this.claims.take(c)).filter((c) => c !== null); this.discoverBasics(id);
       // The hauls count by themselves, so only the rest is added. Before them, because one may be what opens the league.
-      this.open(id, opening(Number.isSafeInteger(uploads) ? (uploads as number) - hauls.length : 0)); for (const haul of hauls) this.write(id, { ...haul, ending: 'uploaded' }); if (hauls.length) this.award(id);
+      this.open(id, opening(Number.isSafeInteger(uploads) ? (uploads as number) - hauls.length : 0)); for (const haul of hauls) this.write(id, { ...haul, ending: haul.life.round?.home !== undefined ? 'deleted' : 'uploaded' }); if (hauls.length) this.award(id);
       return { ...this.sessions.open(id, browser), claimed: hauls.length === asked.length };
     });
   }
@@ -581,33 +584,34 @@ export class Accounts {
   private next(id: number): Nearest | null { const owned = this.collection(id); return nearest(this.stats(id), owned, this.pending(id, owned)); }
   /** The challenge that a guest would be closest to with an account that had only this life. */
   nextFor(life: Life, ending: Ending, tokens: number): Nearest | null {
-    const none = new Set<string>(), won = wonIn(life, ending, tokens), sums: Stats = { ...sumsOf(life, ending, tokens), best_upload: gainedIn(life, tokens) };
+    const none = new Set<string>(), won = wonIn(life, ending, tokens), sums: Stats = { ...sumsOf(life, ending, tokens), best_upload: recordIn(life, ending, tokens) };
     return nearest(statsOf(sums, Object.entries(life.weapons).map(([id, { kills }]) => ({ id, kills }))), none, activeChallenges(this.now()).map((c) => ({ id: c.id, reward: rewardFor(c, none), value: Math.min(c.goal, advance(c.stat, 0, won)), done: false })));
   }
   /** Returns what did not fit was sold for. */
   private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome): Omit<Saved, 'unlocked' | 'next' | 'opens'> {
-    if (!this.nameOf(id)) return { best: false, bonus: 0, refund: 0, most: false, trophy: false, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
+    if (!this.nameOf(id)) return { best: false, bonus: 0, prize: 0, refund: 0, most: false, trophy: false, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
     const stored = gun ? this.store(id, 'weapon', gun.id, gun.skin, 1, gun.trait) : null, storedAbility = ability ? this.store(id, 'ability', ability) : null, storedArmor = armor ? this.store(id, 'armor', armor.id, 'stock', armor.points) : null;
     const sold = gun && !stored ? saleValue(gun.id) : 0, abilitySold = ability && !storedAbility ? abilitySale(ability) : 0, armorSold = armor && !storedArmor ? armorSale(armor.id, armor.points) : 0, tokens = carried + sold + abilitySold + armorSold, kept = supplies ? this.storeSupplies(id, supplies) : noSupplies();
     // Only the saved tokens get it: a record, a challenge and the league count what was won.
-    const bonus = ending === 'uploaded' ? bonusOf(life, carried) : 0, refund = ending === 'uploaded' ? life.refund ?? 0 : 0;
-    this.add(id, tokens + bonus + refund); this.touch(id);
+    const bonus = ending === 'uploaded' && !life.round ? bonusOf(life, carried) : 0, prize = life.round?.place ? prizeFor(life.round.place, reachedIn(life)) : 0, refund = ending === 'uploaded' ? life.refund ?? 0 : 0;
+    this.add(id, tokens + bonus + prize + refund); this.touch(id);
     for (const item of life.held) this.discover(id, item);
     const weapon = this.db.prepare('INSERT INTO weapon_stats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET seconds = seconds + excluded.seconds, kills = kills + excluded.kills, deaths = deaths + excluded.deaths');
     for (const [w, s] of Object.entries(life.weapons)) weapon.run(id, w, s.seconds, s.kills, s.deaths);
     const add = this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = value + excluded.value');
-    const { best_upload: before = 0, best_bonus = 0 } = this.totals(id), gained = gainedIn(life, tokens);
+    const { best_upload: before = 0, best_bonus = 0 } = this.totals(id), gained = recordIn(life, ending, tokens);
     // What has won something has been used. What only went and came back has not. What is in the inventory now counts at what it sells for, because what it came in with is taken off at that.
     const home = tokens + (gun && stored ? saleValue(gun.id) : 0) + (ability && storedAbility ? abilitySale(ability) : 0) + (armor && storedArmor ? armorSale(armor.id, armor.points) : 0);
     if (marks && gainedIn(life, home) < LEAST_HAUL) this.armories.back(id, marks, { weapon: gun && stored && gun.skin === 'stock' && !gun.trait ? { row: stored, id: gun.id } : null, armor: armor && storedArmor ? { row: storedArmor, id: armor.id } : null, supplies: kept });
     for (const [k, v] of Object.entries(sumsOf(life, ending, tokens))) if (v) add.run(id, k, v);
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', gained);
+    if (life.round?.place) this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = min(value, excluded.value)').run(id, 'round_best', life.round.place);
     // Records of their own, and the trophy. None of it counts for anything else. An account from before they were kept may have had a bigger bonus: at least what its best upload gives today, so less than that is not called a record.
     const mk = ending === 'uploaded' ? life.mk ?? 0 : 0, top = this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)'); if (bonus) top.run(id, 'best_bonus', bonus); if (mk) top.run(id, 'best_mk', mk);
     const trophy = isAllIn(mk, reachedIn(life), bonus) && this.errands.feat(id, 'risk');
     // After the totals: this upload may be the one that opens it.
     this.leagues.add(id, wonForLeague(life, carried), this.inLeague(id));
-    const did = wonIn(life, ending, tokens); return { won: this.push(id, did), bonus, refund, most: best_bonus > 0 && bonus > Math.max(best_bonus, bonusFor(before, before)), trophy, errand: this.errands.push(id, did), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
+    const did = wonIn(life, ending, tokens); return { won: this.push(id, did), bonus, prize, refund, most: best_bonus > 0 && bonus > Math.max(best_bonus, bonusFor(before, before)), trophy, errand: this.errands.push(id, did), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
   }
 
   /* ---------- Challenges with a deadline ---------- */

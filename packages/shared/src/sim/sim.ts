@@ -6,6 +6,7 @@ import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } fr
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
+import { ELIMINATION, type Mode } from '../modes.ts';
 import { TICK_RATE, type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
 import { withTrait } from '../traits.ts';
@@ -15,6 +16,7 @@ import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts'
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
 import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts';
 import { rests, updateBug, stepLobs } from './bugs.ts';
+import { begin, leavesFirst, newRound, placeOf, settle, stepRound, type Round } from './elimination.ts';
 import { stepHunt } from './hunt.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
 import { broughtPart, hand } from './brought.ts';
@@ -56,7 +58,7 @@ const silent: SimEvents = {
   notice() {}, deleted() {}, uploaded() {}, shot() {}, hit() {}, ability() {}, bought() {}, flow() {}, sample() {},
 };
 
-export interface SimOptions { seed: number; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
+export interface SimOptions { seed: number; /** The endless one unless told otherwise. */ mode?: Mode; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
 export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel; /** Its badge. */ league?: number | null }
 
 export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 0, kills: 0, brought, gear, packed, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
@@ -85,6 +87,8 @@ export class Sim {
   mega: Mega | null = null;
   /** There is none without bugs either. */
   market: Market | null = null;
+  /** Only in an elimination. */
+  round: Round | null = null;
   loot: Loot[] = [];
   vehicles: Vehicle[] = [];
   /** Effects since the list was last emptied by its reader. */
@@ -102,7 +106,9 @@ export class Sim {
     this.rng = new Rng(options.seed); this.chance = new Rng(options.seed ^ 0x51f3); this.bots = options.bots ?? 'mixed';
     this.events = { ...silent, ...options.events };
     this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
-    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = newMega(); this.market = newMarket(options.seed); }
+    if (options.mode === 'elimination') this.round = newRound(this, options.seed);
+    // The Monolith takes more bits than an elimination has to spare, and its haul would count for more than the rest of the match.
+    if (options.bugs !== false) { placeBugs(this); placeBoxes(this); this.mega = this.round ? null : newMega(); this.market = newMarket(options.seed); }
   }
 
   id() { return this.nextId++; }
@@ -164,7 +170,11 @@ export class Sim {
   }
 
   /** The player is gone for good: the bit falls on the spot, so leaving is never a way out of a fight. */
-  forfeit(b: Bit) { if (!b.gone) this.deleteBit(b, null); }
+  forfeit(b: Bit) { if (!b.gone && !leavesFirst(this, b)) this.deleteBit(b, null); }
+  /** The edge has reached it. */
+  wiped(b: Bit) { if (!b.gone) this.deleteBit(b, { kind: 'edge' }); }
+  /** Everybody has landed, and an elimination starts: from now on nobody else comes in. */
+  begin() { begin(this); }
 
   remove(b: Bit) { b.gone = true; this.leaveTeam(b); if (b.ride) this.dismount(b); this.takeAway(b); leaveShare(this, b); this.bits = this.bits.filter((o) => o !== b); }
   private takeAway(b: Bit) { if (b.tokens) this.events.flow('removed', b.tokens, b.bot); b.tokens = 0; }
@@ -286,9 +296,9 @@ export class Sim {
     if (b.ride) this.dismount(b);
     const wipe = by?.kind === 'bit' && by.bit !== b && !isHidden(by.bit) ? by.bit.look.wipe : undefined;
     this.emit(b.x, b.y, { k: 'boom', x: b.x, y: b.y, r: 34, c: COLORS[b.look.color] ?? COLORS[0], ...(wipe ? { wipe } : {}) });
-    const lost = Math.floor(b.tokens), blast = by?.kind === 'vest', dropped = blast ? 0 : by ? dropOnDeletion(lost) : Math.floor(lost * DROP_SHARE), group = this.id();
+    const lost = Math.floor(b.tokens), home = placeOf(this, b), blast = by?.kind === 'vest', dropped = blast ? 0 : by ? dropOnDeletion(lost) : Math.floor(lost * DROP_SHARE), group = this.id();
     // In a team tokens are shared in fractions, which nobody can drop or take home: they vanish too.
-    this.events.flow('vanished', b.tokens - dropped, b.bot);
+    this.events.flow('vanished', b.tokens - dropped - home, b.bot); if (home) this.events.flow('upload', home, b.bot);
     const before = this.loot.length; if (!blast) {
       this.spill(b.x, b.y, dropped, b.bot, broughtPart(b));
       leaves(b).forEach((weapon, i) => this.drop(b.x - 26 - i * 30, b.y + 8 + i * 18, { kind: 'weapon', weapon }, group));
@@ -302,7 +312,7 @@ export class Sim {
     if (by?.kind === 'bit' && by.bit !== b) { by.bit.life.kills++; this.weaponLife(by.bit, by.weapon).kills++; this.events.notice(by.bit, 'you_deleted', { name: b.name }); }
     this.leaveTeam(b);
     b.gone = true; b.hp = 0; b.upload = null; b.order = null; b.opening = null; b.tokens = 0; b.respawn = b.bot ? 6 : Infinity;
-    this.events.deleted(b, by, lost);
+    this.events.deleted(b, by, lost); settle(this);
   }
 
   private leaveTeam(b: Bit) {
@@ -434,19 +444,21 @@ export class Sim {
   toggleUpload(b: Bit) {
     if (b.gone) return;
     if (b.upload) { b.upload = null; return; }
+    if (this.round && (this.round.winner || this.time > ELIMINATION.uploads)) { this.events.notice(b, 'upload_closed'); return; }
     cancelOrder(this, b, 'order_dropped'); stopOpening(this, b, null);
     if (b.ride) this.dismount(b);
     if (b.reload > 0) { b.reload = 0; takeAim(b); }
     b.upload = { done: 0, total: uploadSeconds(b.tokens) };
   }
-  private finishUpload(b: Bit) {
+  /** It goes home with what it has. */
+  finishUpload(b: Bit) {
     this.ring(b.x, b.y, 120, '#ffffff', true);
     b.upload = null; b.life.cloud = ringAt(b.x, b.y);
     if (b.bot && !b.protected && !foundOf(b)?.given) { b.life.sold = saleValue((foundOf(b) ?? b.base).id); b.tokens += b.life.sold; this.events.flow('sale', b.life.sold, true); }
     const tokens = Math.floor(b.tokens);
     this.events.flow('upload', tokens, b.bot); this.events.flow('vanished', b.tokens - tokens, b.bot);
     this.leaveTeam(b); b.gone = true; b.tokens = 0; b.respawn = b.bot ? 6 : Infinity;
-    this.events.uploaded(b, tokens);
+    this.events.uploaded(b, tokens); settle(this);
   }
 
   /* ---------- Weapons and abilities ---------- */
@@ -482,8 +494,9 @@ export class Sim {
     // The helpers and the halves that have gone do not come back.
     if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
     if (this.meteors.length) stepMeteors(this, dt);
-    if (this.lobs.length) stepLobs(this, dt); if (this.ticks % TICK_RATE === 0) stepHunt(this);
+    if (this.lobs.length) stepLobs(this, dt); if (this.ticks % TICK_RATE === 0 && !this.round) stepHunt(this);
     this.separate(); if (this.mega) stepMega(this, this.mega, dt);
+    if (this.round) stepRound(this, this.round, dt);
     if (this.market) stepMarket(this.market, dt); stepPatches(this, dt);
     this.stepBullets(dt);
     this.stepLoot(dt); stepBoxes(this, dt);
@@ -493,7 +506,7 @@ export class Sim {
 
   private stepBit(b: Bit, dt: number) {
     if (b.gone) {
-      if ((b.respawn -= dt) <= 0) { b.weapon = this.botWeapon(); this.place(b, 0); }
+      if (!this.round && (b.respawn -= dt) <= 0) { b.weapon = this.botWeapon(); this.place(b, 0); }
       return;
     }
     if (b.brain) think(this, b, b.brain, dt);

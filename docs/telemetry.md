@@ -13,7 +13,7 @@ We record what is needed to balance the game, not what each person did.
 
 ## Tables
 
-All rows are grouped by `day` (UTC) and `version` (the balance version). In `t_haul` and `t_visit` the day is the Monday of the week: they say how people take to the game, and with few of them the total of one day would nearly say who. In `bot` and `victim_bot`, 0 is a person and 1 a bot.
+All rows are grouped by `day` (UTC) and `version` (the balance version). In `t_haul`, `t_visit` and `t_round` the day is the Monday of the week: they say how people take to the game, and with few of them the total of one day would nearly say who. In `bot` and `victim_bot`, 0 is a person and 1 a bot.
 
 | Table | Key | Values |
 |---|---|---|
@@ -26,7 +26,10 @@ All rows are grouped by `day` (UTC) and `version` (the balance version). In `t_h
 | `t_flow` | `source`, `bot` | `tokens` |
 | `t_life` | `brought` (tokens and what the things from the inventory would sell for), `ending` (`deleted`, `uploaded`, `left`, or `stopped` if the match ended first), `bot` | `count`, `seconds`, `kills`, `tokens` |
 | `t_haul` | `won` (tokens won in that life and carried at the end, as the least of its step: 0, 100 and then those of the bonus), `ending`, `bot` | `count` |
+| `t_round` | `place` in an elimination, as the last one of its step (1, 2, 3, 5, 12 or 100, and 0 for whoever left before the end), `bot` | `count`, `seconds`, `kills`, `tokens` that went home without the prize, `prize` |
 | `t_visit` | `life` (which one of the visit it was, and 4 for that one and all the later ones), `uploaded` (1 if one before had got something out), `ending` | `count`. Only of people |
+
+Eliminations count in every table but `t_zone` and `t_heat`: the edge pushes everybody to the same place, so they say nothing about the island.
 
 ### Counting people
 
@@ -79,13 +82,14 @@ many as on its best day.
 | `tip` | Collected from the servers of a plot | People |
 | `armory` | Spent in the armoury. Half of it is what those things would sell for, and counts again as `gear` when they go to a match, so the report only takes the other half | People |
 | `bonus` | Added to an upload for winning a lot in one life. It never touches the island, and `t_life` does not have it | People |
+| `prize` | For the place in an elimination. The same as `bonus` in everything else | People |
 | `refund` | Given back for the upgrades of the weapons that somebody uploads with. The same as `bonus` in everything else | People |
 | `gear` | What the weapons, abilities, armour, bullets and consumables that they bring from the inventory would sell for. Nobody buys the last two, so they count as half of what they are worth, like the rest. Not what a challenge has given and is still protected, which never leaves the account | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. What The Ransomware has taken is still on the island: it only counts as `removed` if the match ends with it. For people alone, or for bots, they are not: each pick
 up what the others drop. A deleted bit drops 5 tokens even if it had none, and `vanished` is that much lower.
 
-The last seven never touch the island, and neither do the things that a person uploads: they go to their inventory. `t_life` does count them, as what
+The last eight never touch the island, and neither do the things that a person uploads: they go to their inventory. `t_life` does count them, as what
 they would sell for, in `brought` and in `tokens`. So `brought` has more values than the ones of the menu, and the report puts each life in the first of those that
 covers it.
 

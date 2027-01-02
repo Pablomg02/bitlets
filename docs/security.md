@@ -46,7 +46,7 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | Bits in matches, those that wait for somebody who has lost the connection included | `MAX_PER_ADDRESS`. Coming back to one is never refused |
 | Looking at the city | 60 a minute |
 | Looking at one's league | 60 a minute |
-| Private rooms | 2 open. Also 2 for a /56, and 4 for a /48 |
+| Private rooms, the waiting rooms of eliminations included | 2 open. Also 2 for a /56, and 4 for a /48 |
 
 When too many passwords arrive at once, those who have asked for least go first. **Nobody can lock another player out by failing on purpose**, and so there is no limit for a name from all
 addresses together: guessing from thousands of them is slowed down and not stopped. A good password or the second step do stop it.
@@ -61,6 +61,7 @@ The server decides everything. A changed browser can only say which keys are pre
 - **Aim cannot be checked.** A program that aims for somebody looks like somebody who aims well.
 - **What goes into a match leaves the account at that moment,** in one step with everything else, so there are never two of anything.
 - **Messages** are 4 KB at most and 90 a second. Whoever sends many more, or does not read the answers, is cut.
+- **Whoever is out of an elimination** is sent what the bit that they watch could see. They could tell somebody outside the game, as in any other.
 - **People can agree to help each other** in a public match, or play with several accounts. The game does not try to find out.
 
 ## What a neighbour can find out

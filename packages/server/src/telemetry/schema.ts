@@ -12,15 +12,18 @@ export const TABLES = {
   t_flow: { keys: ['source', 'bot'], sums: ['tokens'], least: [] },
   t_life: { keys: ['brought', 'ending', 'bot'], sums: ['count', 'seconds', 'kills', 'tokens'], least: [] },
   t_haul: { keys: ['won', 'ending', 'bot'], sums: ['count'], least: [] },
+  t_round: { keys: ['place', 'bot'], sums: ['count', 'seconds', 'kills', 'tokens', 'prize'], least: [] },
   t_visit: { keys: ['life', 'uploaded', 'ending'], sums: ['count'], least: [] },
 } as const;
 export type TableName = keyof typeof TABLES;
 /** These say how people take to the game, and with few of them the total of a day would nearly say who. They go by week: their `day` is the Monday. */
-export const WEEKLY: ReadonlySet<TableName> = new Set<TableName>(['t_haul', 't_visit']);
+export const WEEKLY: ReadonlySet<TableName> = new Set<TableName>(['t_haul', 't_visit', 't_round']);
 /** The Monday of the week of a day such as 2027-01-31. */
 export const mondayOf = (day: string) => { const d = new Date(`${day}T00:00:00Z`); return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10); };
 /** From how many tokens each step of `won` in `t_haul` goes: the ones of the bonus and one before them. */
 export const HAULS: readonly number[] = [0, 100, ...BONUS.map((b) => b.from)];
+/** The places of an elimination that are counted apart in `t_round`: each says up to which one. 0 is for whoever leaves before the end with something. */
+export const ROUND_PLACES: readonly number[] = [0, 1, 2, 3, 5, 12, 100];
 /** The last life of a visit that is counted apart: this one and all that come after. */
 export const LAST_LIFE = 4;
 /** Metres on each side of the squares that `x` and `y` count in `t_heat`. */
@@ -32,7 +35,7 @@ export const FEWEST_PEOPLE = 5;
 /** Rows of one table: the keys joined with "|", then the sums and the `least` in order. */
 export type Batch = { day: string; version: number; tables: Partial<Record<TableName, [string, (number | null)[]][]>> };
 
-const NUMERIC = new Set(['x', 'y', 'bot', 'victim_bot', 'brought', 'won', 'life', 'uploaded']);
+const NUMERIC = new Set(['x', 'y', 'bot', 'victim_bot', 'brought', 'won', 'life', 'uploaded', 'place']);
 const names = Object.keys(TABLES) as TableName[], quoted = (columns: readonly string[]) => columns.map((c) => `"${c}"`).join(', ');
 const columnsOf = (name: TableName) => { const { keys, sums, least } = TABLES[name]; return { keys: ['day', 'version', ...keys], sums, least, all: ['day', 'version', ...keys, ...sums, ...least] }; };
 function create(name: TableName): string {

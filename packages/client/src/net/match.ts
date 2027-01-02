@@ -1,7 +1,7 @@
 import {
   ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
@@ -46,6 +46,16 @@ export class Match {
   market: MarketRow | null = null;
   /** Where the strongest weapons are, as in the snapshots. */
   strong: [number, number, number][] = [];
+  /** What an elimination says, and when it said it. */
+  round: RoundRow | null = null; private roundAt = 0;
+  /** We are the last one. */
+  get won() { return !!this.round && this.round[13] === this.id; }
+  /** It has ended, and who won it. */
+  over = false; champion = '';
+  /** Who the camera goes with: us or, once we are out of an elimination, somebody who is still in. */
+  get followed() { return this.round && !this.me ? this.round[12] || this.id : this.id; }
+  /** Where the edge is right now and the seconds until it moves or stops. Between two words of the server it goes on as it was going. */
+  edgeAt(now: number) { const o = this.round; if (!o) return null; const said = o[6] / 10, left = Math.max(0, said - Math.min(2, now - this.roundAt)), k = o[7] && said > 0 ? 1 - left / said : 0, mix = (i: number) => o[i]! + (o[i + 3]! - o[i]!) * k; return { x: mix(0), y: mix(1), r: mix(2), left }; }
   /** Of the weapon that it sells. */
   get marketTrait(): TraitId | null { return TRAIT_IDS[(this.market?.[4] ?? 0) - 1] ?? null; }
   /** What is left to buy there. */
@@ -92,7 +102,7 @@ export class Match {
     // One that was already there does not grow again in front of us.
     this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
-    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; this.market = m.market ?? null; this.strong = m.strong ?? []; this.scene.market = this.market?.[1] ? this.market[0] : null; }
+    if (m.top) { this.top = m.top; this.rank = m.rank ?? 0; this.mega = m.mega ?? null; this.market = m.market ?? null; this.strong = m.strong ?? []; this.round = m.round ?? null; this.roundAt = now; this.scene.market = this.market?.[1] ? this.market[0] : null; }
     this.day = m.day; this.friends = m.friends ?? []; this.mates = new Set(this.friends.map(([id]) => id));
     this.me = m.me;
     if (!m.me) this.prediction = null;
@@ -236,6 +246,7 @@ export class Match {
     this.addBits(t, dt, k, rides); this.addBugs(t, dt); this.addLines(dt); this.addLoot(t, dt);
     // Whoever is hidden is not sent: if there is a bit in it, it is us, an ally or somebody who has given themselves away, and has to be seen.
     s.smokes = [...this.smokes].map(([id, { x, y, born, until }]) => ({ id, x, y, k: clamp(Math.min((now - born) / 0.35, (until - now) / 0.5), 0, 1), thin: s.bits.some((b) => Math.hypot(b.x - x, b.y - y) < PATCHES.smoke.radius) }));
+    const edge = this.edgeAt(now), o = this.round; s.edge = edge && o ? { x: edge.x, y: edge.y, r: edge.r, to: { x: o[3], y: o[4], r: o[5] } } : null;
     this.addBoxes(dt); this.fly(dt);
     for (const f of s.fx) f.age += dt; s.fx = s.fx.filter((f) => f.age < f.life);
     for (const d of s.debris) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.exp(-dt * 3); d.vy *= Math.exp(-dt * 3); } s.debris = s.debris.filter((d) => d.age < d.life);

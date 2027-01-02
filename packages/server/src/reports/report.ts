@@ -1,6 +1,6 @@
 /** Turns the counters of docs/telemetry.md into answers about the balance. The method is explained there too. */
 import type { DatabaseSync } from 'node:sqlite';
-import { BALANCE_VERSION, ENTRY_OPTIONS, METRE, WEAPON_IDS, WORLD_H, WORLD_W, ZONES, coast, costOf, priceOf, zoneAt, type TokenFlow, type WeaponId, type ZoneId } from '@bitlets/shared';
+import { BALANCE_VERSION, ENTRY_OPTIONS, METRE, WEAPON_IDS, WORLD_H, WORLD_W, ZONES, coast, costOf, priceOf, zoneAt, type TokenFlow, type WeaponId, type ZoneId, PRIZED } from '@bitlets/shared';
 import { HEAT_CELL_METRES, TABLES, WEEKLY, type TableName } from '../telemetry/schema.ts';
 import { hauls, returns, visits, type HaulSum, type Hauls, type Returns, type VisitSum, type Visits } from './stay.ts';
 import { CLEAR, MOST_UNCOUNTED, STREAK, UNKNOWN, above, countRange, enough, limitOf, needed, perTenMinutes, ratioRange, scale, streakOf, type Range } from './luck.ts';
@@ -30,7 +30,7 @@ export interface Tokens {
   island: Both<Record<OnIsland, number>>;
 }
 /** What `t_flow` has on the island. The rest happens in the accounts. */
-export type OnIsland = Exclude<TokenFlow, 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund'>;
+export type OnIsland = Exclude<TokenFlow, 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'prize' | 'refund'>;
 export interface EntryRow { /** Up to that much, and more than in the row before. */ brought: number; /** What they really brought. */ average: number; lives: number; uploads: number; /** Tokens taken home per life, counting those that end in nothing. */ home: Range; kills: Range; deaths: Range; missing: Missing }
 export interface Entry { answer: string; rows: EntryRow[] }
 
@@ -162,10 +162,11 @@ type LifeSum = { brought: number; ending: string; bot: number; count: number; se
 
 type FlowSum = { source: TokenFlow; bot: number; tokens: number };
 const ISLAND = ['bug', 'entry', 'start', 'sale', 'machine', 'vanished', 'removed', 'upload'] as const satisfies readonly OnIsland[];
-function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd): Tokens {
+type RoundSum = { place: number; count: number; tokens: number };
+function tokens(flows: FlowSum[], lives: LifeSum[], rounds: RoundSum[], hours: number, crowd: Crowd): Tokens {
   // Bots never bring anything and have no accounts, so in these there is nothing to tell apart.
   const flow = (s: 'entry' | Exclude<TokenFlow, OnIsland>) => total(flows.filter((f) => f.source === s), (f) => f.tokens), most = limitFor('people', crowd), saves = lives.filter((l) => l.bot === 0 && (l.ending === 'uploaded' || l.ending === 'stopped'));
-  const bonus = flow('bonus'), home = total(saves, (l) => l.tokens) + bonus + flow('refund'), uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), looks = flow('looks'), plots = flow('plot'), sold = flow('plot_sale'), tips = flow('tip'), arms = flow('armory'), out = brought + gear + looks + plots + arms / 2 - sold - tips, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
+  const bonus = flow('bonus'), /* Of an elimination, those with a prize and those who left in time take something home. */ rounded = rounds.filter((r) => r.place <= PRIZED), home = total(saves, (l) => l.tokens) + total(rounded, (r) => r.tokens) + bonus + flow('prize') + flow('refund'), uploads = total(saves, (l) => l.count) + total(rounded, (r) => r.count), brought = flow('entry'), gear = flow('gear'), looks = flow('looks'), plots = flow('plot'), sold = flow('plot_sale'), tips = flow('tip'), arms = flow('armory'), out = brought + gear + looks + plots + arms / 2 - sold - tips, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
   const used: Range = home ? { value: out / home, low: out / range.high, high: range.low ? out / range.low : Infinity } : UNKNOWN, perHour = per(home - out, hours);
   const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours), raygun = costOf('raygun', 'machine')!;
   let answer = nobody('people');
@@ -224,6 +225,7 @@ export function buildReport(db: DatabaseSync, days: number, version?: number, ac
     const { from } = db.prepare(`SELECT min(day) AS "from" FROM (${daily.map((t) => `SELECT day FROM ${t} WHERE version = ?1 AND day > date(?2, ?3)`).join(' UNION ')})`).get(chosen, last, `-${days} days`) as { from: string | null };
     const held = rows<WeaponDay>('t_weapon', 'day, weapon, bot', 'seconds kills deaths'), duels = rows<DuelSum>('t_duel', 'weapon, victim, bot, victim_bot', 'kills'), zones = rows<ZoneDay>('t_zone', 'zone, bot', 'seconds deaths');
     const heat = rows<HeatSum>('t_heat', 'x, y, bot', 'seconds deaths'), flows = rows<FlowSum>('t_flow', 'source, bot', 'tokens'), lives = rows<LifeSum>('t_life', 'brought, ending, bot', 'count seconds kills tokens');
+    const rounds = rows<RoundSum & { bot: number }>('t_round', 'place, bot', 'count tokens').filter((r) => r.bot === 0);
     // A week counts if any of its days is in the period, and its Monday may be up to six days before.
     const won = rows<HaulSum>('t_haul', 'won, ending, bot', 'count', days + 6), came = rows<VisitSum>('t_visit', 'life, uploaded, ending', 'count', days + 6);
 
@@ -238,7 +240,7 @@ export function buildReport(db: DatabaseSync, days: number, version?: number, ac
     return {
       version: chosen, current: BALANCE_VERSION, others: all.map((v) => v.version).filter((v) => v !== chosen), from: from ?? '', to: last, hours, people: crowd, apart: { since, before: before > 0 },
       weapons: both((who) => weapons(who, held, duels, hours[who], crowds)), places: both((who) => places(who, zones, heat, land.zones, hours[who], crowd)),
-      tokens: tokens(flows, lives, hours.people, crowd), entry: both((who) => entry(who, lives, hours[who], crowd)),
+      tokens: tokens(flows, lives, rounds, hours.people, crowd), entry: both((who) => entry(who, lives, hours[who], crowd)),
       hauls: both((who) => hauls(won, who === 'people' ? 0 : 1)), visits: visits(came), returns: accounts && returns(accounts),
       grid: { metres: HEAT_CELL_METRES, columns: COLUMNS, rows: ROWS, land: land.land },
     };

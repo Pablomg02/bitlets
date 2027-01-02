@@ -1,4 +1,4 @@
-import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
+import { ELIMINATION, MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const es: GuideTexts = {
@@ -13,7 +13,7 @@ export const es: GuideTexts = {
     start: {
       title: 'Guía rápida', lead: 'Lo que necesitas para tu primera partida, en dos minutos. El resto lo irás viendo en los demás capítulos.', alt: 'Siete bits junto al lago del pueblo, con unos cuantos tokens en el suelo',
       body: (p, to) => `
-<p>Juegas con un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Las partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello.</p>
+<p>Juegas con un <strong>bit</strong> y luchas por los recursos de Isla Caché contra otros ${p.roomSize - 1}, entre personas y bots. Esos recursos son los tokens. Tus primeras partidas no acaban y nadie gana: entras en una que ya está en marcha, consigues lo que puedas y te vas cuando quieras. Lo difícil es irte con ello. Más adelante también puedes jugar ${to('modes', 'eliminaciones')}, en las que solo queda uno.</p>
 <p>Lo que saques es tuyo. Con una cuenta, sirve para construir ${to('plot', 'la casa')} de la IA para la que juegas, que empieza con un solo ordenador viejo.</p>
 <h2>Tu primera partida</h2>
 ${p.steps([
@@ -33,6 +33,29 @@ ${p.keys()}
 <li><strong>No ataques a los bugs grandes</strong> con la pistola. Vuelve cuando tengas algo mejor, o compañía.</li>
 </ul>
 <p>¿Quieres saber más? Empieza por ${to('bugs', 'los bugs')}, que es de donde salen los tokens, o por ${to('upload', 'cómo subir a la nube')} sin que te pillen.</p>`,
+    },
+    modes: {
+      title: 'Modos de juego', lead: 'Una partida sin fin, o una que acaba cuando solo queda un bit. Lo eliges cada vez que pulsas Jugar.', alt: '',
+      body: (p, to) => `
+${p.figure('modes-es', 'Ventana para elegir cómo jugar', 'Los dos modos de juego. Debajo, una partida propia.')}
+<p>Esta ventana sale a partir de tu primera subida. Antes, <strong>${p.t.play}</strong> te lleva directamente a rey de la isla, donde es más fácil aprender.</p>
+<h2>${p.t.modes.king.name}</h2>
+<p>La partida no acaba nunca y ya está en marcha cuando entras. Gana tokens, ${to('upload', 'súbelos')} cuando quieras y vuelve todas las veces que te apetezca. Los demás capítulos hablan de este modo, y casi todo vale también para una eliminación.</p>
+<h2>${p.t.modes.elimination.name}</h2>
+${p.figure('elimination-es', 'Pantalla del juego durante una eliminación: una pared de luz cruza la isla', 'El borde. Lo que queda detrás se ha borrado.')}
+<p>Empezáis ${p.n(ELIMINATION.size)} bits a la vez, con una sola vida cada uno, y gana el último en pie. Dura seis o siete minutos. Antes esperas unos ${p.n(ELIMINATION.wait)} segundos a que llegue más gente, y los bots ocupan los huecos.</p>
+<ul class="plain">
+<li><strong>La isla se va borrando</strong> desde el mar hacia dentro, en ${p.n(ELIMINATION.edge.length)} pasos. El círculo blanco del mapa es donde se parará el borde la próxima vez, y una flecha te lleva hasta allí. Fuera pierdes vida, más en cada paso, y ninguna armadura te protege.</li>
+<li><strong>Puedes llevar menos:</strong> cosas por valor de hasta ${p.n(ELIMINATION.most)} tokens. Los tokens guardados se quedan en casa.</li>
+<li><strong>Puedes subir a la nube e irte</strong> solo durante los primeros ${p.n(Math.floor(ELIMINATION.uploads / 60))} minutos y ${p.n(ELIMINATION.uploads % 60)} segundos, y sin el ${to('upload', 'extra por quedarte')}. Ahí acaba tu partida. Después, la nube se cierra.</li>
+<li><strong>Cada uno va por su cuenta.</strong> No hay ${to('pacts', 'pactos')} ni equipos de amigos. Tampoco viene El Monolito.</li>
+</ul>
+<h3>Qué se llevan los últimos</h3>
+${p.table(['Puesto', 'De lo que llevabas', 'Premio, hasta'], ELIMINATION.prizes.map((v, i) => [p.n(i + 1), i ? `El ${p.percent(ELIMINATION.keeps)} de los tokens que habías ganado` : 'Todo, también las cosas', p.tokens(v)]))}
+<p>El premio nunca es mayor que lo que hayas ganado tú en esa partida, así que esconderte hasta el final no te da nada. Del puesto ${p.n(ELIMINATION.prizes.length + 1)} para abajo pierdes lo que llevabas, como siempre.</p>
+<p>Si te borran, puedes quedarte a ver cómo acaba o irte a jugar otra.</p>
+<h2>Una partida propia</h2>
+<p>Los dos modos se pueden jugar también en ${to('friends', 'una partida privada')}, con tus amigos o solo con bots. Ahí no se guarda nada, así que es un buen sitio para practicar.</p>`,
     },
     screen: {
       title: 'Pantalla y controles', lead: 'Qué es cada cosa que ves mientras juegas y qué hace cada tecla.', alt: 'Dos bits frente a frente junto a un lago',
@@ -59,13 +82,13 @@ ${p.keys()}
 <p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, aquello a lo que te has acercado (un cofre, una máquina o alguien a quien proponerle un pacto), un vehículo y, por último, lo que solo está cerca. Si te acaban de hacer daño, el vehículo va antes que el cofre, la máquina y el pacto, para que puedas escapar.</p>
 <h2>Antes de entrar</h2>
 ${p.figure('menu-es', 'Menú principal del juego', 'El menú: jugar, los desafíos, tu parcela y la ciudad.')}
-<p>Al pulsar <strong>${p.t.play}</strong> se abre una ventana para elegir qué te llevas a la isla. Aparece a partir de tu primera subida: antes no hay nada que elegir y entras directamente.</p>
+<p>Al pulsar <strong>${p.t.play}</strong> eliges primero ${to('modes', 'cómo quieres jugar')} y después qué te llevas a la isla. Las dos ventanas aparecen a partir de tu primera subida: antes no hay nada que elegir y entras directamente.</p>
 ${p.figure('prepare-es', 'Ventana para elegir qué llevarse a la isla', 'A la izquierda, lo que no pierdes. A la derecha, lo que puedes perder y lo que vale.')}
-<p>A un lado está lo que no pierdes y al otro lo que pierdes si te borran. Cada cosa dice lo que vale, y caben hasta ${p.n(p.ENTRY.at(-1)!)} tokens entre todas:</p>
+<p>A un lado está lo que no pierdes y al otro lo que pierdes si te borran. Cada cosa dice lo que vale, y caben hasta ${p.n(p.ENTRY.at(-1)!)} tokens entre todas, o ${p.n(ELIMINATION.most)} en una eliminación:</p>
 <ul class="plain">
 <li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Va siempre contigo y no la pierdes aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}, y las balas, los consumibles y la armadura que te quedaran de otras partidas.</li>
 <li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>
-<li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
+<li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado, salvo en una eliminación. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>
 <p>Arriba tienes el aspecto de tu bit, ${to('tokens', 'la tienda')}, ${to('collection', 'tu inventario')} y la clasificación. Al principio hay menos: cada una de tus primeras ${p.ALL_OPEN} subidas abre algo nuevo, y el menú te dice qué toca después.</p>
 <p>En <strong>Opciones</strong> puedes cambiar el volumen del sonido y de la música, bajar la calidad de imagen si el juego va a tirones, inclinar más la cámara, quitar el temblor o esconder los nombres.</p>`,
@@ -97,19 +120,19 @@ ${p.table(['', 'Invitado', 'Con cuenta'], [
 <li>En el menú, pulsa <strong>${p.t.withFriend}</strong>. El enlace se copia solo: mándalo.</li>
 <li>Entra cuando quieras, antes o después que tus amigos. Quien abra el enlace aparece lo más cerca de ti que se pueda.</li>
 </ol>
-<p>Podéis ser hasta ${p.FRIENDS.most}, en una partida pública. No os podéis hacer daño, os repartís los tokens que cojáis cerca y siempre veis dónde están los demás. Lo que subáis a la nube se guarda, como siempre.</p>
+<p>Podéis ser hasta ${p.FRIENDS.most}, en una partida pública de rey de la isla. No os podéis hacer daño, os repartís los tokens que cojáis cerca y siempre veis dónde están los demás. Lo que subáis a la nube se guarda, como siempre.</p>
 <p>Todo el mundo aparece en la costa, aunque los demás estéis más adentro. Si acabas de pelear con otro bit, tus amigos aparecen a unos ${p.metres(p.FRIENDS.away)}: para venir a ayudarte hay que andar un poco.</p>
 <p>Si os borran o subís a la nube, podéis volver con vuestros amigos. El enlace vale mientras juegue alguno de vosotros, y ${p.FRIENDS.minutes} minutos más.</p>
 <h2>Una partida privada</h2>
 <ol class="plain">
-<li>En el menú, pulsa <strong>${p.t.createRoom}</strong>, que sale tras tus primeras subidas, y elige cómo de bien juegan los bots.</li>
-<li>Copia el enlace y mándaselo a tus amigos.</li>
-<li>Entra tú también: una partida vacía se cierra al minuto. Quien abra el enlace solo tiene que pulsar <strong>Entrar</strong>.</li>
+<li>Pulsa <strong>${p.t.play}</strong> y, debajo de los ${to('modes', 'modos de juego')}, <strong>${p.t.createRoom}</strong>. Sale tras tus primeras subidas. Elige cómo vais a jugar y cómo de bien lo hacen los bots.</li>
+<li>Copia el enlace y mándaselo a tus amigos. También pueden escribir el código en esa misma ventana.</li>
+<li>Entra tú también: una partida vacía se cierra al minuto. Quien abra el enlace solo tiene que pulsar <strong>Entrar</strong>. Una eliminación empieza cuando lo dice el primero que entró.</li>
 </ol>
 <p>La isla es la misma y tiene los mismos bugs. Los huecos se llenan con bots. Pueden ser una mezcla, como en las partidas públicas, o todos fáciles, normales o difíciles.</p>
 ${p.tip('<strong>En una partida privada no se guarda nada.</strong> Ni los tokens, ni las armas que descubras, ni las estadísticas. Si no fuera así, dos amigos podrían dejarse ganar por turnos para hacerse ricos. Si metes tokens de tu cuenta, los recuperas al salir.')}
 <h2>Si sois más</h2>
-<p>Al pulsar Jugar entras en la partida pública con más gente que tenga sitio, así que es fácil coincidir. Quien no sea de tu equipo es un rival hasta que ${to('pacts', 'hacéis un pacto')}.</p>
+<p>En rey de la isla entras en la partida pública con más gente que tenga sitio, así que es fácil coincidir. En una eliminación, quienes pulsáis más o menos a la vez jugáis la misma. Quien no sea de tu equipo es un rival hasta que ${to('pacts', 'hacéis un pacto')}.</p>
 <h2>Vuestro propio servidor</h2>
 <p>El código de Bitlets es libre. Si queréis vuestras propias normas, con otro número de bits o sin cuentas nuevas, cualquiera puede montar un servidor. Se explica en la guía para desarrolladores.</p>`,
     },
@@ -181,7 +204,7 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
 <h2>¿Gastar o ahorrar?</h2>
 <p>Cada compra te hace más fuerte y te baja en la clasificación. No hay una respuesta buena: un ${p.t.weapon.rifle.toLowerCase()} de ${p.cost('rifle')} se paga solo si sabes usarlo, y es dinero tirado si te borran al minuto.</p>
 <h2>Empezar con tokens guardados</h2>
-<p>Si tienes cuenta, puedes entrar en la partida con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
+<p>Si tienes cuenta, puedes entrar en una partida de rey de la isla con ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} o ${p.n(p.ENTRY.at(-1)!)} de tus tokens. No te dan ventaja al aparecer: tienes que llegar vivo a una máquina para gastarlos, y si te borran los pierdes.</p>
 <p>El máximo son ${p.n(p.ENTRY.at(-1)!)} para que nadie pueda comprar la victoria. Lo hemos probado con bots durante horas y, de media, <strong>entrar sin nada es lo que mejor sale</strong>. Mete tokens si tienes un plan, no por si acaso.</p>
 <p>También puedes prepararte en casa, en ${to('collection', 'la armería')}: es más cara que una máquina, pero apareces con ello puesto.</p>
 <p>Si entras con un arma guardada, lo que vale cuenta para ese máximo. Es más de lo que cuesta en una máquina: con un ${p.t.weapon.raygun.toLowerCase()} puedes meter hasta ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. Las habilidades que hay que encontrar cuentan igual: ${p.n(p.ABILITIES.repair.price)} una de tipo «${p.t.rarity.rare.toLowerCase()}», ${p.n(p.ABILITIES.blades.price)} una de tipo «${p.t.rarity.ultra.toLowerCase()}» y ${p.n(p.ABILITIES.meteors.price)} una de tipo «${p.t.rarity.legendary.toLowerCase()}». También cuentan las balas, los consumibles y la armadura que saques del inventario.</p>
@@ -255,7 +278,7 @@ ${p.uploads()}
 <h2>El extra por quedarte</h2>
 <p>Cuanto más ganas en una misma vida, más añade subirlo. El máximo, con ${p.n(p.BONUS.at(-1)!.from)} tokens, lo dobla. Gastar no te hace bajar de tramo. Lo que traías no cuenta. La línea debajo de tus tokens dice cuántos te faltan para el siguiente.</p>
 ${p.bonus()}
-<p>Solo es tuyo cuando lo has subido: si te borran, lo pierdes con el resto. No cuenta para la liga ni para los desafíos, y en las partidas privadas no lo hay.</p>
+<p>Solo es tuyo cuando lo has subido: si te borran, lo pierdes con el resto. No cuenta para la liga ni para los desafíos, y no lo hay en las partidas privadas ni en las ${to('modes', 'eliminaciones')}, que en su lugar tienen premios.</p>
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>

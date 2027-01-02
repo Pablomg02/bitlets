@@ -29,7 +29,7 @@ function refusal(sim: Sim, b: Bit, item: ItemId, cost: number, bullets: AmmoId |
   if (item in PATCHES) return b.patches.length >= MAX_PATCHES ? 'patches_full' : null;
   if (item in ARMOR) return outranks(b.armor, item as ArmorId) ? 'armor_worn' : null;
   if (item === 'charge') return !b.armor ? 'armor_none' : b.armor.points >= ARMOR[b.armor.id].points ? 'armor_full' : null;
-  if (item === 'bomb') return b.boss || b.bombs >= teamLeft(sim, b) ? 'team_full' : null;
+  if (item === 'bomb') return sim.round ? 'pact_none' : b.boss || b.bombs >= teamLeft(sim, b) ? 'team_full' : null;
   if (item === 'ammo') return hasRoom(b, bullets!) ? null : 'bullets_full';
   // Buying the one that was lent is the way to keep it.
   const found = foundOf(b); return found?.id === item && !found.given ? 'already_yours' : null;

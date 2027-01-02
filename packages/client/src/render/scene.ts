@@ -37,5 +37,5 @@ export interface SmokeView { id: number; x: number; y: number; k: number; thin: 
 /** `k` is how open the lid is, from 0 to 1, and `busy` whether somebody is opening it. */
 export interface BoxView { id: number; x: number; y: number; k: number; busy: boolean }
 
-export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; smokes: SmokeView[]; boxes: BoxView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[]; /** The stall of the black market that is open, if any. */ market?: number | null }
+export interface SceneState { bits: BitView[]; bugs: BugView[]; vehicles: VehicleView[]; loot: LootView[]; bullets: BulletView[]; smokes: SmokeView[]; boxes: BoxView[]; fx: FxView[]; debris: Bit3[]; machines: readonly Machine[]; /** The stall of the black market that is open, if any. */ market?: number | null; /** In an elimination, where the island ends now and where the edge stops next. */ edge?: { x: number; y: number; r: number; to: { x: number; y: number; r: number } } | null }
 export const emptyScene = (): SceneState => ({ bits: [], bugs: [], vehicles: [], loot: [], bullets: [], smokes: [], boxes: [], fx: [], debris: [], machines: [] });

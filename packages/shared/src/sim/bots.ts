@@ -19,6 +19,7 @@ import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, mightOf, needs, prefers, tierOf } from './weapons.ts';
 import { nextFor } from './upgrades.ts';
+import { inwards, isFinal, isSafe, refuge } from './elimination.ts';
 import { preyInSight } from './hunt.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
@@ -73,18 +74,20 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   if (!foe || (foe.kind === 'bug' && foe.r > 30)) foe = raidTarget(sim, b, brain) ?? foe;
   // Whoever is uploading does not go looking for trouble.
   // Nor does whoever has in sight a weapon that nobody sells, better than its own.
-  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && !isSold(l.weapon.id) && !isBase(l.weapon.id) && fetches(b, brain, l))) {
+  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && !isSold(l.weapon.id) && !isBase(l.weapon.id) && fetches(sim, b, brain, l))) {
     const wanted = pickFight(sim, b, brain);
     if (wanted && (!foe || wanted.kind === 'bit')) { foe = wanted; if (foe.kind === 'bit') { brain.foe = foe; brain.foeFor = 6; } }
   }
   // On its way to somebody it does not stop for a bug.
   if (brain.prey && !b.upload && (!foe || foe.kind === 'bug')) { foe = preyInSight(sim, b, brain); brain.foe = foe; if (foe) brain.foeFor = 6; }
   brain.target = foe && !foe.gone && (brain.foe === foe || sim.world.sees(b, foe)) ? foe : null;
+  // With the edge about to reach it nothing else matters, except for somebody who is already on top of it.
+  const way = refuge(sim, b); if (way?.now && brain.target && !(brain.target.kind === 'bit' && gap(b, brain.target) < 260)) { brain.target = null; brain.foe = null; }
   if (brain.target !== before) { brain.watched = 0; brain.trick = null; }
   brain.fleeing = !!brain.target && !b.traitor && losing(sim, b, brain, brain.target);
   if (brain.fleeing) brain.exit = escape(sim, b, dangers(sim, b, brain.target!), brain.exit);
   patchUp(sim, b, brain);
-  if (brain.target) cast(sim, b, brain, brain.target); else if (!b.opening && (!b.upload || !stay(sim, b, brain))) errands(sim, b, brain);
+  if (brain.target) cast(sim, b, brain, brain.target); else if (way) { b.upload = null; if (b.opening) stopOpening(sim, b, null); brain.detour = [way.x, way.y]; } else if (!b.opening && (!b.upload || !stay(sim, b, brain))) errands(sim, b, brain);
   const l = sim.nearLoot(b);
   if (l && worth(b, brain, l)) sim.take(b, l);
 }
@@ -102,10 +105,10 @@ function pickFight(sim: Sim, b: Bit, brain: Brain): Foe | null {
     if (!armed || o === b || sim.sameTeam(o, b) || hidden(o) || o.shield > 0 || o.truce > 0 || shareRaid(sim, b, o) || holdsBack(sim, b, o)) continue;
     const e = lerp(edge(b, o), b.hp > 60 ? 1.2 : 0.6, blind * 0.7), win = oddsOf(e), eager = 0.5 + brain.temper;
     // Peaceful ones only fight when it is easy or worth a lot.
-    if (win < BOT_CALM.sure - brain.temper * BOT_CALM.temper - Math.min(BOT_CALM.rich, o.tokens / 1200)) continue;
+    if (!isFinal(sim) && win < BOT_CALM.sure - brain.temper * BOT_CALM.temper - Math.min(BOT_CALM.rich, o.tokens / 1200)) continue;
     consider(o, (win * prizeOf(b, o) * eager - (1 - win) * mine) / (3 + Math.max(0, gap(b, o) - reach) / speed + 4 / Math.max(0.3, e)));
   }
-  const near = sim.bugsNear(b.x, b.y, skill.sight * 1.2);
+  const near = sim.bugsNear(b.x, b.y, skill.sight * 1.2).filter((m) => isSafe(sim, m));
   for (const m of near) {
     // The helpers of other bits are worth nothing.
     if (m.owner || m.type === 'monolith' || (!armed && m.type !== 'leak')) continue;
@@ -220,7 +223,7 @@ function worth(b: Bit, brain: Brain, l: Loot): boolean {
 }
 
 /** Whether it would go for it: close enough, for somebody who needs bullets twice as far, and worth it. */
-const fetches = (b: Bit, brain: Brain, l: Loot) => gap(b, l) < (200 + brain.skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2) && (!l.only || l.only === b) && worth(b, brain, l);
+const fetches = (sim: Sim, b: Bit, brain: Brain, l: Loot) => isSafe(sim, l) && gap(b, l) < (200 + brain.skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2) && (!l.only || l.only === b) && worth(b, brain, l);
 
 /** Still uploading, unless somebody comes too close. */
 function stay(sim: Sim, b: Bit, brain: Brain): boolean {
@@ -236,7 +239,7 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
 function errands(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain;
   let l: Loot | null = null, near = Infinity;
-  for (const o of sim.loot) { const d = gap(b, o); if (d < near && fetches(b, brain, o)) { near = d; l = o; } }
+  for (const o of sim.loot) { const d = gap(b, o); if (d < near && fetches(sim, b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
   const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
   if (brain.prey && !b.boss) { brain.detour = [brain.prey.x, brain.prey.y]; return; }
@@ -259,7 +262,7 @@ function roam(sim: Sim, b: Bit, brain: Brain) {
   // Somewhere around that is no further from where it wants to be. Anywhere else if there is no such place.
   for (let i = 0; i < 12; i++) {
     brain.goalX = clamp(b.x + sim.rng.range(-1500, 1500), 120, WORLD_W - 120); brain.goalY = clamp(b.y + sim.rng.range(-1100, 1100), 120, WORLD_H - 120);
-    if (sim.world.free(brain.goalX, brain.goalY, 40) && (i > 8 || off(brain.goalX, brain.goalY) <= Math.max(0, here - 1))) return;
+    if (sim.world.free(brain.goalX, brain.goalY, 40) && isSafe(sim, { x: brain.goalX, y: brain.goalY }) && (i > 8 || off(brain.goalX, brain.goalY) <= Math.max(0, here - 1))) return;
   }
 }
 
@@ -354,7 +357,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   if (aside !== null) { dir = aside; speed = 1; if (!brain.trick && !b.ride && b.dash <= 0 && rng.chance(skill.craft * dt * 20)) { const slot = slotOf(b, 'dash'); if (slot !== null) brain.trick = { slot, a: dir, left: 0.5 }; } }
   // Stuck against something: go round it by the other side.
   if ((brain.markFor -= dt) <= 0) { if (gap(b, { x: brain.markX, y: brain.markY }) < 30 && (!t || gap(b, t) > 200)) { brain.side = brain.side === 1 ? -1 : 1; if (brain.detour) { brain.detour = null; brain.shy = 10; } roam(sim, b, brain); } brain.markX = b.x; brain.markY = b.y; brain.markFor = 1; }
-  dir = steer(sim, b, dir, brain.side);
+  dir = steer(sim, b, inwards(sim, b, dir), brain.side);
   b.mx = Math.cos(dir) * speed; b.my = Math.sin(dir) * speed;
 }
 
