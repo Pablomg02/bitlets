@@ -121,12 +121,15 @@ export class CityWorld {
   }
 
   /* ---------- Drawing ---------- */
-  draw(renderer: THREE.WebGLRenderer, t: number, dt: number) {
+  draw(renderer: THREE.WebGLRenderer, t: number, dt: number, shadows = this.sun.shadow.mapSize.x) {
     if (!this.canvas) {
       this.canvas = renderer.domElement;
       this.canvas.addEventListener('webglcontextlost', this.lost);
       this.canvas.addEventListener('webglcontextrestored', this.again);
     }
+    // The map stays in use between frames, so update both the target and what it shows.
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x !== shadows) { shadow.mapSize.set(shadows, shadows); shadow.map?.setSize(shadows, shadows); this.dirty = true; }
     this.move(dt); this.choose(); const { now, want, time } = this, up = Math.min(now.k, 1) > 0.5 && want.k > 0.5 ? hop(want.x - now.x, want.row - now.row) : 0; let eye = this.lens.eye({ ...now, k: now.k - up * Math.min(1, now.k) }), frame = this.aims;
     // A panel that opens or closes moves the picture softly to the part that is left.
     const h = this.shift; if (h) { h.k = Math.min(1, h.k + dt / 0.3); const k = this.calm ? 1 : h.k * h.k * (3 - 2 * h.k), { eye: e, frame: f } = h.from, n = (a: number, b: number) => lerp(a, b, k); eye = { u: n(e.u, eye.u), v: n(e.v, eye.v), far: n(e.far, eye.far), pitch: n(e.pitch, eye.pitch), yaw: 0 }; frame = { ...frame, x: n(f.x, frame.x), y: n(f.y, frame.y), w: n(f.w, frame.w), h: n(f.h, frame.h) }; if (k >= 1) this.shift = null; } this.seen = { eye, frame };
@@ -148,7 +151,11 @@ export class CityWorld {
   private animate(t: number, dt: number) {
     const d = this.dummy, still = this.calm; for (const h of this.houses) { if (!h.far) continue; if (h.age < RISE) { h.age += dt; const k = still ? 1 : Math.min(1, h.age / RISE), y = 1 - (1 - k) ** 3 + Math.sin(k * Math.PI) * 0.1; h.root.scale.set(1, Math.max(0.01, y), 1); this.dirty = true; if (k >= 1) h.root.scale.set(1, 1, 1); } }
     const n: Partial<Record<Moving, number>> = {}; for (const h of this.houses) for (const q of h.movers) { const i = n[q.what] ?? 0, p = h.root.position; if (i >= 400) continue; pose(d, { ...q, x: p.x + q.x, y: p.y + q.y * h.root.scale.y, z: p.z + q.z }, t, still); d.updateMatrix(); for (const m of this.turning.get(q.what) ?? []) m.setMatrixAt(i, d.matrix); n[q.what] = i + 1; }
-    for (const [what, list] of this.turning) for (const m of list) { m.count = n[what] ?? 0; if (m.count) m.instanceMatrix.needsUpdate = true; } d.rotation.order = 'XYZ'; if (this.clouds && !still) this.clouds.position.x = Math.sin(t * 0.006) * 900; if (this.beam) this.beam.rotation.y = still ? 0.5 : t * 0.32;
+    for (const [what, list] of this.turning) for (const m of list) {
+      m.count = n[what] ?? 0;
+      if (m.count) { m.instanceMatrix.updateRange.count = m.count * m.instanceMatrix.itemSize; m.instanceMatrix.needsUpdate = true; }
+    }
+    d.rotation.order = 'XYZ'; if (this.clouds && !still) this.clouds.position.x = Math.sin(t * 0.006) * 900; if (this.beam) this.beam.rotation.y = still ? 0.5 : t * 0.32;
     if (this.boats) { for (const [i, [x, z, s, a]] of ([[-1500, 1250, 1.5, 0.3], [700, 1900, 1.7, 2.7], [2700, 1500, 1.4, 0.6]] as const).entries()) { d.position.set(x + (still ? 0 : Math.sin(t * 0.03 + i * 2) * 320), SEA - 6 + (still ? 0 : Math.sin(t * 0.9 + i) * 4), z); d.rotation.set(still ? 0 : Math.sin(t * 0.7 + i) * 0.05, a, 0); d.scale.setScalar(s); d.updateMatrix(); this.boats.setMatrixAt(i, d.matrix); } this.boats.instanceMatrix.needsUpdate = true; }
   }
   /** Leaves nothing in the graphics card. */

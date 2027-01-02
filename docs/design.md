@@ -1594,6 +1594,8 @@ that aims shoots when it is pushed further, and a tap shoots once. One button sa
 the frost grenade) is aimed by dragging from its button, and coming back to it cancels. With just a tap, what moves the bit goes where it walks and
 the rest where it aims.
 
+A tablet held upright and an unfolded phone are between the two shapes, and the camera goes further away in them so that they see about as much of the island as a small phone.
+
 Thumbs get a little help to aim, because they cover what they aim at. The browser gives it, with what the player can see:
 
 - It never looks at whoever is hidden, out of the picture, behind a wall or out of reach.
