@@ -1,4 +1,4 @@
-import type { Mk, AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Ware, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
+import type { Mk, AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Ware, Look, PatchId, PetId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { ToughBug } from '../errands.ts';
 import type { Gunner, Held } from '../gun.ts';
 import type { Levels } from '../mastery.ts';
@@ -41,6 +41,8 @@ export interface Life {
   boxes?: number; cloud?: RingId;
   /** Only in an elimination: how many started, the place once it has one, and what that place takes home of what it carried. Whoever uploads before has no place. */
   round?: { of: number; place?: number; home?: number };
+  /** The bugs that it has gone home with, alive. */
+  caught?: PetId[];
   /** Health that it has taken from the big bugs, if any. */
   hurt?: Partial<Record<ToughBug, number>>;
 }
@@ -92,7 +94,7 @@ export interface Bit extends Gunner {
   /** The same with its second ability. */
   protectedAbility: boolean;
   abilities: [AbilityId, AbilityId]; cooldowns: [number, number];
-  patches: PatchId[]; bombs: number;
+  patches: PatchId[]; /** The bugs that it carries in jars. They take up the same room as consumables. */ caught: PetId[]; bombs: number;
   /** What cannot go to the inventory. */
   given: Given;
   /** The bomb vest of an ally. */
@@ -204,6 +206,8 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
   | { kind: 'weapon'; weapon: Held }
   | { kind: 'ability'; ability: AbilityId }
   | { kind: 'patch'; patch: PatchId; /** See given.ts. */ given?: boolean }
+  /** A jar with somebody inside. */
+  | { kind: 'pet'; pet: PetId }
   | { kind: 'ammo'; ammo: AmmoId; value: number; /** How many of them were given: see given.ts. */ given?: number }
   | { kind: 'armor'; armor: ArmorId; points: number }
 );

@@ -258,6 +258,12 @@ export const patchModel = (k: PatchId) => model(`patch:${k}`, (m) => {
   if (k === 'bullets') { m.box(0, -0.6, 0, 1.5, 1, 1.05, c).box(0, -0.25, 0, 1.58, 0.3, 1.13, cream).box(0, 0.4, 0, 1.6, 0.22, 1.15, PALETTE.dark); for (const x of [-0.4, 0, 0.4]) m.add('cylinder', '#ffcf5a', { x, y: -0.1, z: 0.62, sx: 0.14, sy: 0.74, sz: 0.14 }); return; }
   if (k === 'frost') { m.add('ico1', c, { y: -0.05, s: 0.72, jitter: 0.1 }).box(0, 0.55, 0, 0.42, 0.26, 0.42, PALETTE.dark).box(0.3, 0.5, 0, 0.16, 0.5, 0.2, cream, { rz: 0.5 }); for (let i = 0; i < 6; i++) m.add('octahedron', '#e9f9ff', { x: Math.cos(i * 1.05) * 0.66, y: -0.05 + (i % 2) * 0.24, z: Math.sin(i * 1.05) * 0.66, sx: 0.17, sy: 0.4, sz: 0.17, rz: -Math.cos(i * 1.05) * 0.8, rx: Math.sin(i * 1.05) * 0.8 }); return; }
   if (k === 'smoke') { m.add('cylinder', PALETTE.dark, { y: -0.15, sx: 0.48, sy: 1.3, sz: 0.48 }).add('cylinder', c, { y: -0.15, sx: 0.52, sy: 0.6, sz: 0.52 }).add('ico0', '#eef0fb', { y: 0.72, s: 0.36, jitter: 0.08 }).add('ico0', '#dfe3f6', { x: 0.36, y: 0.98, s: 0.27, jitter: 0.08 }).add('ico0', '#ffffff', { x: -0.22, y: 1.12, s: 0.24, jitter: 0.08 }); return; }
+  // Only its edges, so that whoever is inside can be seen from every side.
+  if (k === 'jar') {
+    m.add('cylinder', c, { y: -0.78, sx: 0.74, sy: 0.14, sz: 0.74 }).add('cylinder', cream, { y: 0.52, sx: 0.66, sy: 0.12, sz: 0.66 }).add('cylinder', '#ffb52e', { y: 0.68, sx: 0.72, sy: 0.24, sz: 0.72 }).add('cylinder', PALETTE.dark, { y: 0.8, sx: 0.2, sy: 0.06, sz: 0.2 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; m.add('box', i % 3 ? '#d9fff0' : '#ffffff', { x: Math.cos(a) * 0.68, y: -0.13, z: Math.sin(a) * 0.68, sx: 0.07, sy: 1.24, sz: 0.07, ry: -a }); }
+    return;
+  }
   m.add('cylinder', c, { y: -0.1, sx: 0.5, sy: 1, sz: 0.5 }).add('cylinder', c, { y: 0.5, sx: 0.28, sy: 0.5, sz: 0.28 }).add('cylinder', cream, { y: 0.82, sx: 0.32, sy: 0.2, sz: 0.32 }).add('cylinder', cream, { y: -0.1, sx: 0.53, sy: 0.36, sz: 0.53 });
 });
 /** A cloud of smoke of radius 1. */

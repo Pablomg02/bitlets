@@ -2,13 +2,14 @@
  * Buying, from a machine or from anywhere. What is ordered from anywhere takes a while and any hit cancels it, so it is for getting ready and never for being
  * saved in the middle of a fight. It is paid when it arrives: until then there is nothing to give back.
  */
-import { ARMOR, CHARGE, FRIENDS, MAX_PATCHES, PATCHES, PORTABLE, SHELVES, SHOP, type AmmoId, type ArmorId, type ItemId, type PatchId } from '../content.ts';
+import { ARMOR, CHARGE, FRIENDS, PATCHES, PORTABLE, SHELVES, SHOP, type AmmoId, type ArmorId, type ItemId, type PatchId } from '../content.ts';
 import { MAX_TEAM, costOf } from '../economy.ts';
 import { foundOf, supply, type Held } from '../gun.ts';
 import type { NoticeCode } from '../protocol.ts';
 import { getWorld } from '../world.ts';
 import { fullArmor, outranks } from './armor.ts';
 import { spend } from './brought.ts';
+import { hasPocket } from './jar.ts';
 import type { Sim } from './sim.ts';
 import type { Bit } from './types.ts';
 import { classFor, hasRoom, sellBullets } from './weapons.ts';
@@ -26,7 +27,7 @@ export const teamLeft = (sim: Sim, b: Bit) => Math.max(0, MAX_TEAM - (b.crew ? F
 /** Why it cannot have it, if there is a reason. */
 function refusal(sim: Sim, b: Bit, item: ItemId, cost: number, bullets: AmmoId | null): NoticeCode | null {
   if (b.tokens < cost) return 'not_enough';
-  if (item in PATCHES) return b.patches.length >= MAX_PATCHES ? 'patches_full' : null;
+  if (item in PATCHES) return hasPocket(b) ? null : 'patches_full';
   if (item in ARMOR) return outranks(b.armor, item as ArmorId) ? 'armor_worn' : null;
   if (item === 'charge') return !b.armor ? 'armor_none' : b.armor.points >= ARMOR[b.armor.id].points ? 'armor_full' : null;
   if (item === 'bomb') return sim.round ? 'pact_none' : b.boss || b.bombs >= teamLeft(sim, b) ? 'team_full' : null;

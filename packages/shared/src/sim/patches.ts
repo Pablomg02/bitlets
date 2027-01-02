@@ -3,6 +3,7 @@ import { addBullets } from '../gun.ts';
 import type { Rng } from '../math.ts';
 import { FROST_SECONDS } from '../protocol.ts';
 import { alarm } from './bots.ts';
+import { useJar } from './jar.ts';
 import { breakPeace } from './peace.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Frost } from './types.ts';
@@ -11,7 +12,7 @@ import { classFor } from './weapons.ts';
 type Point = { x: number; y: number };
 /** Once it has given itself away, how long it takes for the smoke to hide it again. */
 const EXPOSED_SECONDS = 1;
-const COLOR: Record<Exclude<PatchId, 'frost' | 'smoke'>, string> = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a' };
+const COLOR: Record<Exclude<PatchId, 'frost' | 'smoke' | 'jar'>, string> = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a' };
 
 /** Uses the consumable in one of its places. `at` is where to throw it, for the ones that are thrown: without it, as far as it goes in front. One that would do nothing is kept. */
 export function usePatch(sim: Sim, b: Bit, i: number, at?: Point) {
@@ -21,6 +22,8 @@ export function usePatch(sim: Sim, b: Bit, i: number, at?: Point) {
     if (!kind || !room) { sim.events.notice(b, kind ? 'bullets_full' : 'bullets_none'); return; }
     addBullets(b, kind, room);
   }
+  // With nobody inside, it is not spent either.
+  if (p === 'jar') { if (useJar(sim, b)) b.patches.splice(b.patches.indexOf('jar'), 1); return; }
   b.patches.splice(i, 1);
   // The one that was given goes first.
   if (p === 'patch' && b.given.patches > 0) b.given.patches--;

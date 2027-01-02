@@ -1,6 +1,6 @@
 import {
-  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MAX_PATCHES, MEGA, PACT, PATCHES, BOMB_VEST, TRAIT_ODDS, WEAPONS, WIDEST_BUG, isBase, isUnique,
-  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Ware, type Look, type PatchId, type WeaponId, type WeaponSkin,
+  ABILITIES, ABILITY_IDS, ABILITY_ODDS, AMMO, AMMO_IDS, BOT_LEVEL_IDS, BOT_MIX, BUGS, FREE_ABILITIES, COLORS, FREE_COLORS, DEFAULT_LOOK, MAX_HP, TRUCE, MEGA, PACT, PATCHES, BOMB_VEST, TRAIT_ODDS, WEAPONS, WIDEST_BUG, isBase, isUnique,
+  type AbilityId, type AmmoId, type ArmorId, type BotChoice, type BotLevel, type BugId, type BugSpec, type ItemId, type Ware, type Look, type PatchId, type PetId, type WeaponId, type WeaponSkin,
 } from '../content.ts';
 import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } from '../economy.ts';
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
@@ -22,6 +22,7 @@ import { stepHunt } from './hunt.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
 import { broughtPart, hand } from './brought.ts';
 import { blow, cry, isLast, noteHurt, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
+import { hasPocket, setFree } from './jar.ts';
 import { helped, leaveShare, newMega, payOut, stepMega } from './mega.ts';
 import { atMarket, deal, newMarket, stepMarket, type Market } from './market.ts';
 import { landing, placeBugs } from './places.ts';
@@ -140,7 +141,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot, ...(o.league ? { league: o.league } : {}), ...(o.levels ? { levels: o.levels } : {}),
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
-      patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], caught: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, order: null, opening: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -155,7 +156,7 @@ export class Sim {
     // Nothing from the life before counts for this one.
     callOff(this, b);
     Object.assign(b, {
-      hp: MAX_HP, tokens, patches: [...(supplies?.patches ?? [])], bombs: 0, vest: false, armor: armor && { ...armor }, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, truce: TRUCE, sign: noSign(), repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, pull: null, ride: null, upload: null, order: null, opening: null,
+      hp: MAX_HP, tokens, patches: [...(supplies?.patches ?? [])], caught: [], bombs: 0, vest: false, armor: armor && { ...armor }, boss: null, traitor: false, strayed: 0, warned: -1, offer: null, shield: 2.5, truce: TRUCE, sign: noSign(), repair: 0, blades: 0, cuts: new Map(), quarrel: null, cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, pull: null, ride: null, upload: null, order: null, opening: null,
       calm: 9, gone: false, respawn: 0, cooldowns: [0, 0], fireWait: 0, burst: 0, vx: 0, vy: 0, kx: 0, ky: 0, mx: 0, my: 0, firing: false, life: newLife(tokens, gear, packed), lastAbility: null,
     });
     // It comes back with the same character and no memory of whoever deleted it.
@@ -305,6 +306,7 @@ export class Sim {
       leaves(b).forEach((weapon, i) => this.drop(b.x - 26 - i * 30, b.y + 8 + i * 18, { kind: 'weapon', weapon }, group));
       this.drop(b.x + 26, b.y + 10, { kind: 'ability', ability: this.rng.pick(b.protectedAbility ? b.abilities.slice(0, 1) : b.abilities) }, group);
       b.patches.forEach((patch, i) => this.drop(b.x - 20 + i * 20, b.y + 34, { kind: 'patch', patch, given: patch === 'patch' && b.given.patches-- > 0 }));
+      b.caught.forEach((pet, i) => this.drop(b.x - 20 + (b.patches.length + i) * 20, b.y + 34, { kind: 'pet', pet }));
       if (b.armor) this.leave(b.x + 4, b.y - 38, remains(b.armor));
       AMMO_IDS.forEach((ammo, i) => { const half = bulletsLeft(b, ammo); if (half.value) this.drop(b.x - 24 + i * 16, b.y - 30, { kind: 'ammo', ammo, ...half }); });
     }
@@ -330,7 +332,7 @@ export class Sim {
   }
 
   /* ---------- Loot ---------- */
-  drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean; brought?: number } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId; given: boolean } | { kind: 'ammo'; ammo: AmmoId; value: number; given?: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y): Loot {
+  drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean; brought?: number } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId; given: boolean } | { kind: 'pet'; pet: PetId } | { kind: 'ammo'; ammo: AmmoId; value: number; given?: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y): Loot {
     const l: Loot = { id: this.id(), x, y, toX, toY, age: 0, group, ...what }; this.loot.push(l); return l;
   }
   /** Everything on the ground since there were `before` things there belongs to whoever has earned it. Anybody can take it, but not without ending its truce. */
@@ -441,6 +443,7 @@ export class Sim {
   order(b: Bit, item: ItemId) { return order(this, b, item); }
 
   usePatch(b: Bit, i: number, at?: { x: number; y: number }) { usePatch(this, b, i, at); }
+  setFree(b: Bit, i: number, pet: PetId) { setFree(this, b, i, pet); }
 
   toggleUpload(b: Bit) {
     if (b.gone) return;
@@ -615,7 +618,7 @@ export class Sim {
       const d = Math.hypot(dx, dy); if (d >= (hides ? TOUCH : LOOT_PULL)) continue;
       // Columns can put bits in a different order. A tie still goes to whoever came into the match first.
       if (best && hidden === hides && (d > distance || (d === distance && this.bits.indexOf(b) >= this.bits.indexOf(best)))) continue;
-      if (l.kind === 'patch' && b.patches.length >= MAX_PATCHES) continue;
+      if ((l.kind === 'patch' || l.kind === 'pet') && !hasPocket(b)) continue;
       if (l.kind === 'ammo' && b.ammo[l.ammo] >= AMMO[l.ammo].max) continue;
       if (l.kind === 'armor' && !isBetter(b.armor, { id: l.armor, points: l.points })) continue;
       best = b; hidden = hides; distance = d;
@@ -639,7 +642,7 @@ export class Sim {
           if (!same) this.events.notice(b, 'took_armor', { armor: worn.id });
           // The one it wore stays there for somebody else, unless it is empty, as long as anything that has just fallen.
           if (left && left.points >= 1) { Object.assign(l, { armor: left.id, points: left.points, age: 0, toX: l.x, toY: l.y }); return true; }
-        } else if (l.kind === 'ammo') return takeBullets(b, l); else { b.patches.push(l.patch); if (l.given) b.given.patches++; } return false; }
+        } else if (l.kind === 'ammo') return takeBullets(b, l); else if (l.kind === 'pet') { b.caught.push(l.pet); this.events.notice(b, 'took_pet', { pet: l.pet }); } else { b.patches.push(l.patch); if (l.given) b.given.patches++; } return false; }
       }
       if (l.age < (l.only ? MEGA.loot.seconds : 40)) return true;
       if (l.kind === 'token') this.events.flow('vanished', l.value, l.bot ?? true);

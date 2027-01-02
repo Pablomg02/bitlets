@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
-  WARES, bestMk, infoOf, refundOf,
+  WARES, bestMk, infoOf, isPet, refundOf,
 } from '@bitlets/shared';
 import { ELIMINATION, aliveIn, type Mode } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
@@ -234,6 +234,7 @@ export class Room {
       case 'buy': if (typeof m.item === 'string') sim.buy(b, m.item); return;
       case 'order': if (typeof m.item === 'string') sim.order(b, m.item); return;
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
+      case 'free': if (Number.isInteger(m.i) && isPet(m.pet)) sim.setFree(b, m.i, m.pet); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'peace': makePeace(sim, b); return;
       case 'watch': this.watchNext(p); return;

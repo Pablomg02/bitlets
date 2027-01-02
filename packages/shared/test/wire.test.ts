@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITY_IDS, Lens, PATCH_IDS, Rng, Sim, SnapshotReader, SnapshotWriter, VIEW_RADIUS, WEAPON_IDS, WEAPON_SKINS, type Bit, type FxEvent, type Snapshot } from '../src/index.ts';
+import { ABILITY_IDS, Lens, PATCH_IDS, PET_IDS, Rng, Sim, SnapshotReader, SnapshotWriter, VIEW_RADIUS, WEAPON_IDS, WEAPON_SKINS, type Bit, type FxEvent, type Snapshot } from '../src/index.ts';
 
 const byId = <T extends readonly unknown[]>(rows: T[]) => [...rows].sort((a, b) => (a[0] as number) - (b[0] as number));
 /** Snapshots carry positions of effects in full: the format rounds them. Through JSON, so that 0 and -0 are the same. */
@@ -19,7 +19,7 @@ function match(seed: number, seconds: number, each: (p: { bit: Bit; writer: Snap
       if (rng.chance(0.03)) { const a = rng.range(-9, 9); b.mx = Math.cos(a); b.my = Math.sin(a); b.a = rng.range(-30, 30); b.firing = rng.chance(0.6); }
       if (rng.chance(0.02)) sim.ability(b, rng.chance(0.5) ? 0 : 1);
       if (rng.chance(0.02)) sim.use(b);
-      if (rng.chance(0.005)) { b.weapon = { id: rng.pick(WEAPON_IDS), skin: rng.pick(WEAPON_SKINS) }; b.abilities = [rng.pick(ABILITY_IDS), rng.pick(ABILITY_IDS)]; b.patches = Array.from({ length: Math.floor(rng.range(0, 4)) }, () => rng.pick(PATCH_IDS)); b.bombs = 1; }
+      if (rng.chance(0.005)) { b.weapon = { id: rng.pick(WEAPON_IDS), skin: rng.pick(WEAPON_SKINS) }; b.abilities = [rng.pick(ABILITY_IDS), rng.pick(ABILITY_IDS)]; b.patches = Array.from({ length: Math.floor(rng.range(0, 4)) }, () => rng.pick(PATCH_IDS)); b.caught = Array.from({ length: Math.floor(rng.range(0, 4)) }, () => rng.pick(PET_IDS)); b.bombs = 1; }
       if (rng.chance(0.004)) sim.usePatch(b, 0);
       if (rng.chance(0.001)) sim.toggleUpload(b);
       if (rng.chance(0.002)) { const v = rng.pick(sim.vehicles); if (!v.driver) { b.x = v.x; b.y = v.y; } }

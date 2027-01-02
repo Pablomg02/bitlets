@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, gunStats, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, gunStats, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
@@ -10,6 +10,7 @@ import { wonOf } from './brought.ts';
 import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { blowReach } from './big.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
+import { catchable, hasPocket } from './jar.ts';
 import { spoils, tokensOf } from './kinds.ts';
 import { forgives, isRaiding, outOfBlow, raidTarget, raidWay, shareRaid } from './mega.ts';
 import { inSmoke } from './patches.ts';
@@ -150,12 +151,15 @@ const ready = (b: Bit, ...ids: AbilityId[]) => ids.some((id) => slotOf(b, id) !=
 /** Whether smoke would hide it: not right after giving itself away, nor with blades, nor twice in the same place. */
 const smokes = (sim: Sim, b: Bit) => b.exposed <= 0 && b.blades <= 0 && !inSmoke(sim, b);
 function patchUp(sim: Sim, b: Bit, brain: Brain) {
-  const { craft } = brain.skill, t = brain.target, use = (p: PatchId, at?: { x: number; y: number }) => { const i = b.patches.indexOf(p), now = i >= 0 && sim.rng.chance(craft); if (now) sim.usePatch(b, i, at); return now; };
-  if (b.hp <= MAX_HP - PATCHES.patch.heal + (b.patches.length === MAX_PATCHES ? 10 : 0)) use('patch');
-  const kind = classFor(b); if (kind && b.ammo[kind] < AMMO[kind].pack && (t || b.patches.length === MAX_PATCHES)) use('bullets');
+  const { craft } = brain.skill, t = brain.target, full = !hasPocket(b), use = (p: PatchId, at?: { x: number; y: number }) => { const i = b.patches.indexOf(p), now = i >= 0 && sim.rng.chance(craft); if (now) sim.usePatch(b, i, at); return now; };
+  if (b.hp <= MAX_HP - PATCHES.patch.heal + (full ? 10 : 0)) use('patch');
+  const kind = classFor(b); if (kind && b.ammo[kind] < AMMO[kind].pack && (t || full)) use('bullets');
   // Any hit stops it, so it takes a moment of peace.
   const mend = slotOf(b, 'repair'); if (mend !== null && b.hp <= 65 && b.calm > 1 && (!t || gap(b, t) > 420 || !sim.world.sees(b, t)) && sim.rng.chance(craft)) sim.ability(b, mend);
   if (!t) return;
+  // One at a time, and never somebody whose weapon it could take: what is in the jar is worth nothing to a bot, but whoever deletes it finds it.
+  if (t.kind === 'bug' && !t.gun && !b.caught.length && catchable(sim, b) === t) use('jar');
+  if (t.gone) return;
   const d = gap(b, t), { reach, radius } = PATCHES.frost;
   // To get away from whoever is close, or to catch up with whoever keeps away from its blade. It aims where the other one will be.
   if (t.frost <= 0 && !(b.fogged && brain.fleeing) && d < reach + radius * 0.5 && (t.kind === 'bug' ? t.r > 30 && brain.fleeing : t.shield <= 0 && (brain.fleeing ? d < 260 : inHands(b).kind === 'melee' ? d > 130 : d < 200 && WEAPONS[t.weapon.id].kind === 'melee')) && sim.world.sees(b, t)) {
@@ -215,7 +219,8 @@ const TASTE: Record<'melee' | 'other', AbilityId[]> = {
 };
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
-  if (l.kind === 'patch') return b.patches.length < MAX_PATCHES && (l.patch !== 'bullets' || classFor(b) !== null);
+  if (l.kind === 'patch') return hasPocket(b) && (l.patch !== 'bullets' || classFor(b) !== null);
+  if (l.kind === 'pet') return false;
   if (l.kind === 'weapon') return prefers(b, l.weapon);
   if (l.kind === 'armor') return isBetter(b.armor, { id: l.armor, points: l.points - 5 });
   if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;

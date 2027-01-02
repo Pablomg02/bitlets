@@ -85,7 +85,7 @@ export function createAudio(): Audio {
         case 'spark': engine.play('impact', at); break;
         case 'guard': engine.play('guard', at); break;
         case 'pry': engine.play('pry', at); break;
-        case 'lid': engine.play('lid', at); break;
+        case 'lid': case 'jar': engine.play('lid', at); break;
         case 'call': engine.play('call', at); break;
         case 'fall': case 'lane': engine.play('firewall', at); break;
         case 'hurt': engine.play('hurt', at); break;

@@ -8,7 +8,7 @@
  *
  * Numbers take from one to five bytes, seven bits in each (LEB128). Signed ones are folded first, so small negatives are short too.
  */
-import { ABILITY_IDS, AMMO_IDS, ARMOR_IDS, EXTRAS, PATCH_IDS, WEAPON_IDS, type ItemId } from './content.ts';
+import { ABILITY_IDS, AMMO_IDS, ARMOR_IDS, EXTRAS, PATCH_IDS, PET_IDS, WEAPON_IDS, type ItemId } from './content.ts';
 import { angleTo } from './math.ts';
 import { packArmor, unpackArmor } from './sim/armor.ts';
 import { packFinish, unpackFinish } from './traits.ts';
@@ -18,7 +18,7 @@ type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4, boxes: 8, mega: 16, friends: 32, market: 64, round: 128 } as const;
 /** Position of the first ammunition count in the gear row. */
-const AMMO_FROM = 15;
+const AMMO_FROM = 16;
 /** How many numbers each kind of row has, ids included. */
 const COLUMNS = { me: 30, gear: AMMO_FROM + AMMO_IDS.length, bits: 13, bugs: 12, vehicles: 8, loot: 6, smokes: 4, boxes: 4, top: 4, strong: 3, mega: 6, market: 5, round: 14, friends: 4 } as const;
 
@@ -37,24 +37,26 @@ const selfRow = (s: Self): Row => [
 ];
 /** What hardly ever changes goes apart, and takes a single byte while it does not. */
 function gearRow(s: Self): Row {
-  // Up to three patches in one number, in base 8: there is room for seven kinds. Zero is an empty place.
-  let patches = 0; for (let i = s.patches.length - 1; i >= 0; i--) patches = patches * 8 + PATCH_IDS.indexOf(s.patches[i]) + 1;
+  // Up to three patches in one number, in base 16: there is room for fifteen kinds. Zero is an empty place. The same for what is in the jars, in base 8.
+  let patches = 0; for (let i = s.patches.length - 1; i >= 0; i--) patches = patches * 16 + PATCH_IDS.indexOf(s.patches[i]) + 1;
+  let caught = 0; for (let i = s.caught.length - 1; i >= 0; i--) caught = caught * 8 + PET_IDS.indexOf(s.caught[i]) + 1;
   const row = [
     WEAPON_IDS.indexOf(s.weapon), packFinish(s), ABILITY_IDS.indexOf(s.abilities[0]), ABILITY_IDS.indexOf(s.abilities[1]), patches, s.bombs, s.vest ? 1 : 0, s.team,
-    s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? packFinish(s.back) : 0, s.back?.loaded ?? 0, to(s.frozen, 100), s.opening, s.hunted, s.won,
+    s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? packFinish(s.back) : 0, s.back?.loaded ?? 0, to(s.frozen, 100), s.opening, s.hunted, s.won, caught,
   ];
   for (const id of AMMO_IDS) row.push(s.ammo[id]);
   return row;
 }
 function selfOfRow(r: Row, gear: Row): Self {
   const [x, y, vx, vy, first, second, shield, kx, ky, hp, armor, tokens, fireWait, reload, loaded, burst, overclock, encrypt, cloak, frost, left, dx, dy, done, total, vehicle, use, n, arrives, item] = r, k = USES[use - 1];
-  const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, frozen, opening, hunted, won] = gear;
-  const ammo = {} as Self['ammo'], carried: Self['patches'] = [];
+  const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, frozen, opening, hunted, won, jars] = gear;
+  const ammo = {} as Self['ammo'], carried: Self['patches'] = [], caught: Self['caught'] = [];
   for (let i = 0; i < AMMO_IDS.length; i++) ammo[AMMO_IDS[i]] = gear[AMMO_FROM + i];
-  for (let n = patches, i = 0; n && i < 3; i++, n >>>= 3) { const patch = PATCH_IDS[(n & 7) - 1]; if (patch) carried.push(patch); }
+  for (let n = patches, i = 0; n && i < 3; i++, n >>>= 4) { const patch = PATCH_IDS[(n & 15) - 1]; if (patch) carried.push(patch); }
+  for (let n = jars, i = 0; n && i < 3; i++, n >>>= 3) { const pet = PET_IDS[(n & 7) - 1]; if (pet) caught.push(pet); }
   return {
     x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, armor: unpackArmor(armor), tokens, weapon: WEAPON_IDS[weapon], abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
-    cooldowns: [first / 100, second / 100], patches: carried, bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null, order: item ? { item: ITEMS[item - 1], left: arrives / 100 } : null,
+    cooldowns: [first / 100, second / 100], patches: carried, caught, bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null, order: item ? { item: ITEMS[item - 1], left: arrives / 100 } : null,
     overclock: overclock / 100, encrypt: encrypt / 100, shield: shield / 100, cloak: cloak / 100, frost: frost / 100, frozen: frozen / 100, dash: left ? [left / 1000, dx / 1000, dy / 1000] : null, team,
     fireWait: fireWait / 10000, reload: reload / 10000, loaded, burst, back: back ? { weapon: WEAPON_IDS[back - 1], ...unpackFinish(backSkin), loaded: backLoaded } : null, opening, hunted, won, ammo,
     use: !k ? null : k === 'take' ? { k, loot: n } : k === 'ride' ? { k, vehicle: n } : k === 'dismount' ? { k } : k === 'machine' ? { k, machine: n } : k === 'open' ? { k, box: n } : k === 'market' ? { k } : { k, bit: n },
@@ -64,7 +66,7 @@ function selfOfRow(r: Row, gear: Row): Self {
 
 /* ---------- Effects ---------- */
 const FX = {
-  shot: ['x', 'y', 'a', 'w', 'o'], beam: ['x', 'y', 'x2', 'y2', 'o'], hook: ['x', 'y', 'x2', 'y2', 'o'], slash: ['x', 'y', 'a', 'o'], flash: ['x', 'y', 'a', 'o'], spark: ['x', 'y'], guard: ['x', 'y'], puff: ['x', 'y'], pry: ['x', 'y'], lid: ['x', 'y'], call: ['x', 'y'], fall: ['x', 'y', 'r'], lane: ['x', 'y', 'x2', 'y2', 'r'],
+  shot: ['x', 'y', 'a', 'w', 'o'], beam: ['x', 'y', 'x2', 'y2', 'o'], hook: ['x', 'y', 'x2', 'y2', 'o'], jar: ['x', 'y', 'x2', 'y2', 'o'], slash: ['x', 'y', 'a', 'o'], flash: ['x', 'y', 'a', 'o'], spark: ['x', 'y'], guard: ['x', 'y'], puff: ['x', 'y'], pry: ['x', 'y'], lid: ['x', 'y'], call: ['x', 'y'], fall: ['x', 'y', 'r'], lane: ['x', 'y', 'x2', 'y2', 'r'],
   boom: ['x', 'y', 'r', 'c', 'wipe'], ring: ['x', 'y', 'r', 'c', 'wide'], warn: ['x', 'y', 'r', 'c', 'left'], ghost: ['x', 'y', 'o'], freeze: ['x', 'y', 'o'], ray: ['x', 'y', 'x2', 'y2', 'r', 'o'], reload: ['x', 'y', 'o'], hurt: ['x', 'y', 'n', 'o', 'v', 'armor'], meteor: ['x', 'y', 'r'], frost: ['x', 'y', 'x2', 'y2', 'r', 'o'],
 } as const satisfies Record<FxEvent['k'], readonly string[]>;
 const FX_KINDS = Object.keys(FX) as FxEvent['k'][];

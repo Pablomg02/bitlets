@@ -1,4 +1,4 @@
-import { FROST_SECONDS, Lens, SNAPSHOT_RATE, Sim, TICK_RATE, WEAPONS, type AbilityId, type Bit, type Look, type PatchId, type TraitId, type Weapon, type WeaponId } from '@bitlets/shared';
+import { FROST_SECONDS, Lens, SNAPSHOT_RATE, Sim, TICK_RATE, WEAPONS, newBug, type AbilityId, type Bit, type Look, type PatchId, type TraitId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { Match } from './net/match.ts';
 
 export type Shown = { ability: AbilityId } | { weapon: WeaponId; trait?: TraitId } | { patch: PatchId };
@@ -16,7 +16,7 @@ interface Scene {
   /** Part of its health with which it starts. */
   hurt?: number;
   /** Anything else it has to start with. */
-  set?(me: Bit): void;
+  set?(me: Bit, sim: Sim): void;
   /** What everybody does, each tick. They look at each other unless told otherwise. */
   play(t: number, me: Bit, rivals: Bit[], sim: Sim): void;
 }
@@ -41,6 +41,8 @@ const PATCH: Record<PatchId, Scene> = {
   bullets: { seconds: 4.4, me: [-110, 0], rivals: [[120, 0]], cast: 1.7, set: (me) => { me.weapon.loaded = 1; me.ammo.pistol = 0; }, play: (t, me) => { me.firing = t > 0.4 && t < 1.3 || t > 1.8 && t < 4; } },
   frost: { seconds: 3.8, me: [-190, 50], rivals: [[-30, -30], [10, 30]], cast: 0.8, play: (t, _me, [a, b]) => { a!.a = b!.a = 0; walk(a!, t < 3.2 ? 0.45 : 0); walk(b!, t < 3.2 ? 0.45 : 0, 0.05); } },
   smoke: { seconds: 4, me: [-70, 40], rivals: [[190, 0]], cast: 0.9, play: (t, me, [r]) => { r!.firing = t > 0.2 && t < 0.9; if (t > 0.9) { r!.a = Math.PI + Math.sin((t - 0.9) * 2.6) * 0.8; walk(me, t > 1.2 && t < 2 ? 0.4 : 0, t > 1.2 && t < 1.9 ? -0.6 : 0); } } },
+  // A shot leaves the leak weak enough, and then it only takes going up to it.
+  jar: { seconds: 3.6, me: [-170, 0], rivals: [], cast: 2, set: (_me, sim) => { const m = newBug(sim, 'leak', PLACE.x + 60, PLACE.y); m.wait = 99; m.a = Math.PI; sim.bugs.push(m); }, play: (t, me) => { me.a = 0; me.firing = t > 0.4 && t < 0.5; walk(me, t > 0.9 && t < 1.85 ? 0.75 : 0); } },
 };
 function weapon(id: WeaponId): Scene {
   const w: Weapon = WEAPONS[id];
@@ -61,7 +63,7 @@ export class Demo {
     const { shown, scene } = this, sim = (this.sim = new Sim({ seed: 4, bugs: false })); sim.vehicles = [];
     const put = (look: Look, [x, y]: [number, number], id: WeaponId, trait?: TraitId) => { const b = sim.spawn({ name: '', look, weapon: { id, skin: 'stock', ...(trait ? { trait } : {}) }, ...('ability' in shown ? { abilities: [shown.ability, shown.ability] } : {}) }); Object.assign(b, { x: PLACE.x + x, y: PLACE.y + y, shield: 0 }); return b; };
     this.me = put(this.look, scene.me, 'weapon' in shown ? shown.weapon : 'pistol', 'weapon' in shown ? shown.trait : undefined); this.rivals = scene.rivals.map((p, i) => put(RIVALS[i]!, p, 'pistol'));
-    if ('patch' in shown) this.me.patches = [shown.patch]; scene.set?.(this.me);
+    if ('patch' in shown) this.me.patches = [shown.patch]; scene.set?.(this.me, sim);
     if (scene.hurt) { this.me.hp = 100 * (1 - scene.hurt); this.me.calm = 0; } sim.fx = []; this.known.clear(); this.ticks = 0; this.time = 0; this.done = false; this.match = new Match(this.me.id, false);
     // What is drawn is always a little in the past, so let the beginning reach it.
     for (let i = 0; i < 12; i++) this.tick(false);
