@@ -119,8 +119,8 @@ Somebody seems to be about to come when they are looking at the window of modes 
 - **No pacts.** Only one can win. The [sign of peace](#the-sign-of-peace) stays: it promises nothing.
 - **Nobody is hunted** for going first. There is no need to push anybody towards anybody.
 
-In 48 matches with only bots there was always a winner, after 6:19 in the middle one and between 5:22 and 7:08. Of those deleted, 59% were by another bit, 30% by a bug and 1% by the edge, and 5% left in time. The winner went home with about 900, prize included, and a bit on average with 105.
-Hard bots are 17% of them and win 35%. With `npm run arena -- --eliminations 48` it can be measured again.
+In 96 matches with only bots there was always a winner, after 6:25 in the middle one and between 5:37 and 7:18 in nine out of ten. Of all the bits, 59% were deleted by another bit, 29% by a bug and 1% by the edge, and 7% left in time. The winner went home with about 860, prize included, and a bit on average with 100.
+Hard bots are 17% of them and win 39%, give or take 10. With `npm run arena -- --eliminations 96` it can be measured again.
 
 ### After falling
 
@@ -1720,23 +1720,24 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 - They [make peace](#the-sign-of-peace), but do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
 
 `npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 79% of the time,
-hard beats normal 77% and hard beats easy 91%. In 40 matches of 15 minutes with the mix of the public ones:
+hard beats normal 76% and hard beats easy 90%. In 40 matches of 15 minutes with the mix of the public ones:
 
 | Every 10 minutes | Deletes | Is deleted | Tokens uploaded |
 |---|---|---|---|
-| Easy | 1.4 ± 0.1 | 2.9 ± 0.1 | 92 ± 12 |
-| Normal | 2.2 ± 0.1 | 2.1 ± 0.1 | 184 ± 20 |
-| Hard | 2.4 ± 0.2 | 1.7 ± 0.1 | 214 ± 25 |
+| Easy | 1.3 | 3.1 | 55 ± 11 |
+| Normal | 2.0 | 2.1 | 167 ± 18 |
+| Hard | 3.2 | 1.4 | 496 ± 31 |
 
-On average a bit is deleted 2.4 times, and 2.5 with hard ones only. On the smaller island that there was before [the rings](#what-changed-with-the-rings) it was between 4 and 5.
+On average a bit is deleted 2.4 times, and 2.0 with hard ones only. On the smaller island that there was before [the rings](#what-changed-with-the-rings) it was between 4 and 5.
 
-**In a whole match a hard bot is hardly better than a normal one,** although it wins three duels out of four. It is deleted less, but it does not delete more or upload more beyond what chance gives. On the smaller island, just before
-the rings, hard ones deleted 6.8 times and uploaded 380 tokens, against 4.7 and 120 for the normal ones.
+**Hard bots see no further than normal ones** (`sight`, in `BOT_LEVELS`). They used to, and since the rings that left them hardly better than the normal ones in a whole match, although they won as many duels: they deleted 2.4 times, were deleted 1.7 and
+uploaded 214 tokens.
 
-- **The rings changed it.** A bot buys, uploads and goes further in only when it has nobody to attack. There are more bugs now, and hard bots see the furthest, so they nearly always have one in sight: they spend 82% of the time after bugs, when it was 48%,
-  and 10% with nobody to attack, when it was 38%. The normal ones spend 62% and 31%.
-- **So they carry tokens and do not use them.** They spend 70 every 10 minutes, against 333 for the normal ones, and have a weapon that they have bought or found, not counting [the one that is lent](#the-first-weapon), 25% of the time, against 36%.
-- **It is not how they fight.** With the sight of an easy bot and nothing else changed, in 12 matches, hard ones delete 3.3 times, are deleted 1.5 and upload 528.
+- **A bot buys, uploads and goes further in only when it has nobody to attack.** There are more bugs on the bigger island, and whoever sees far always has one in sight. Hard ones spent 82% of the time after bugs and 10% with nobody to attack, when before the rings it was
+  48% and 38%. Now it is 57% and 35%.
+- **So they carried tokens and did not use them.** They spent 70 every 10 minutes, and now 379.
+- **The easy ones pay for it.** They upload 55 tokens instead of 92 and are deleted 3.1 times instead of 2.9. The normal ones hardly notice, and the island is no more violent than it was.
+- Measure them again in whole matches when the island or its bugs change: duels do not show this.
 
 ## Phones and tablets
 
