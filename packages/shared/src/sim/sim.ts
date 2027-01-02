@@ -578,7 +578,7 @@ export class Sim {
   }
   /** Who is in each column of the island, so that bullets and loot only look at whoever is more or less there. It is only good until the next call. */
   private inColumns(...lists: (Bit | Bug)[][]) {
-    const { columns } = this; for (const c of columns) if (c.length) c.length = 0;
+    const { columns } = this; for (const c of columns) clearTargets(c);
     for (const list of lists) for (const o of list) if (!o.gone) { if (o.r <= WIDEST) columns[columnOf(o.x)]!.push(o); else for (let c = columnOf(o.x - o.r), end = columnOf(o.x + o.r); c <= end; c++) columns[c]!.push(o); }
     return columns;
   }
@@ -588,7 +588,7 @@ export class Sim {
     this.bullets = this.bullets.filter((q) => {
       q.age += dt; if ((q.left -= dt) <= 0) return false;
       // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
-      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5; if (close.length) close.length = 0;
+      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5; clearTargets(close);
       for (let c = columnOf(q.x - WIDEST - span), end = columnOf(q.x + WIDEST + span); c <= end; c++) for (const o of columns[c]!) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
       for (let i = 0; i < 2; i++) {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
@@ -662,6 +662,9 @@ function letsGo(b: Bit): Held | null { const w = foundOf(b); return !w || !isWor
 
 /** How far the middle of a bit is from the walls of a machine. */
 const fromMachine = (m: { x: number; y: number }, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
+
+/** Popping the few targets in each list lets the engine reuse its space on the next pass. */
+function clearTargets(list: (Bit | Bug)[]) { while (list.length) list.pop(); }
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   // It is asked thousands of times per second, nearly always about somebody who is far.
