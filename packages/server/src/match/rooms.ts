@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
   ABILITIES, AMMO_IDS, CLAIM_MINUTES, FRIENDS, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice, UPDATE_SECONDS,
-  type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn, bonusOf,
+  type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn, bonusOf, isAllIn, reachedIn,
 } from '@bitlets/shared';
 import { Limiter, Places, shares } from '../api/limiter.ts';
 import { networksOf } from '../api/request.ts';
@@ -46,7 +46,7 @@ type Join = Extract<ClientMessage, { t: 'join' }>;
 /** What each life says that it brings. A browser wrote it, so it can be anything. */
 type Wanted = { entry: unknown; supplies?: unknown; stored?: unknown; storedAbility?: unknown; storedArmor?: unknown };
 /** What an account would get for uploading so much at once. */
-const extra = (life: Life, tokens: number) => { const bonus = bonusOf(life, tokens), { refund } = life; return { ...(bonus ? { bonus } : {}), ...(refund ? { refund } : {}) }; };
+const extra = (life: Life, tokens: number) => { const bonus = bonusOf(life, tokens), { refund } = life; return { ...(bonus ? { bonus } : {}), ...(refund ? { refund } : {}), ...(isAllIn(life.mk ?? 0, reachedIn(life), bonus) ? { trophy: 1 as const } : {}) }; };
 /** The part of the final screen about armour and supplies. `asked` is what was uploaded, and `kept` what fitted. */
 const report = (armor: Worn | null, sold: number, asked: Supplies, kept = asked) => { const many = ({ patches, ammo }: Supplies) => patches.length + AMMO_IDS.reduce((n, id) => n + ammo[id], 0), full = many(kept) < many(asked); return { ...(armor ? { armor: { ...armor, sold } } : {}), ...(full || hasSupplies(kept) ? { supplies: { ...kept, ...(full ? { full: 1 as const } : {}) } } : {}) }; };
 
@@ -204,7 +204,7 @@ export class Rooms implements RoomHost {
     // Private rooms are for fun: whatever was brought in comes back, and nothing else is saved.
     if (!counts) { if (p.account !== null && p.bit.life.brought) this.accounts.refund(p.account, p.bit.life.brought); return { saved: false, balance: null }; }
     const weapon = ending === 'uploaded' ? weaponOut(p.bit) : null, ability = ending === 'uploaded' ? abilityOut(p.bit) : null, armor = ending === 'uploaded' ? armorOut(p.bit) : null, supplies = ending === 'uploaded' ? suppliesOut(p.bit) : noSupplies();
-    if (p.account !== null) { const { unlocked, won, bonus, refund, sold, abilitySold, armorSold, supplies: kept, best, next, errand, opens, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies, marks: p.marks }); const balance = this.accounts.profile(p.account)?.tokens ?? null, league = balance === null ? null : this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }); return { saved: true, balance, ...(bonus ? { bonus } : {}), ...(refund ? { refund } : {}), ...(league ? { league } : {}), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(errand ? { errand } : {}), ...(opens ? { opens } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
+    if (p.account !== null) { const { unlocked, won, bonus, refund, most, trophy, sold, abilitySold, armorSold, supplies: kept, best, next, errand, opens, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies, marks: p.marks }); const balance = this.accounts.profile(p.account)?.tokens ?? null, league = balance === null ? null : this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }); return { saved: true, balance, ...(bonus ? { bonus } : {}), ...(refund ? { refund } : {}), ...(most ? { most: 1 as const } : {}), ...(trophy ? { trophy: 1 as const } : {}), ...(league ? { league } : {}), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(errand ? { errand } : {}), ...(opens ? { opens } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
     if (!this.config.allowSignup) return { saved: false, balance: null };
     const next = this.nextFor(p.bit.life, ending, tokens);

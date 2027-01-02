@@ -535,6 +535,7 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <h2>Un jardín a tu gusto</h2>
 <p>Los árboles, los bancos, una valla, las tiras de luces o un huerto no ayudan en nada, pero hacen que el sitio sea tuyo. En <strong>${p.t.plot.week.week}</strong> hay otras ${p.plot.shelf} cosas que cambian cada lunes. Todas vuelven alguna otra semana al mismo precio, y lo que has comprado es tuyo para siempre.</p>
 <p>La casa también te pide cosas de la isla, como abrir cofres, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
+<p><strong>Si vas a por todas, hay un trofeo.</strong> Te lo da la casa, sin pedirte ningún encargo, la primera vez que subes a la nube con un arma MK5 o con el ${to('upload', 'extra')} de +${p.percent(p.BONUS.at(-1)!.part)}.</p>
 <h2>Construir</h2>
 <ul>
 <li>Pulsa <strong>${p.t.plot.build}</strong>, elige algo y luego su sitio. El suelo te dice dónde cabe: un borde blanco si cabe y rayas si no. Dentro de casa, los huecos se iluminan.</li>

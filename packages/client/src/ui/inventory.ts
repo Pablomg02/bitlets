@@ -111,7 +111,7 @@ export class Inventory {
     const bestSkin = (w: WeaponId) => skinsOf(w).filter((s) => have.has(`${w}:${s}`)).at(-1) ?? 'stock';
     return [
       p ? h('div', { class: 'favourite' }, top ? this.gun(top.id, bestSkin(top.id), true, 'gun large') : null, h('div', null, h('small', null, x.mostUsed), h('h3', null, top ? x.weapon[top.id] : x.none), top ? h('p', { class: 'note' }, fill(x.weaponStats, { kills: number(top.kills), time: duration(top.seconds) })) : null),
-        h('dl', { class: 'facts' }, fact(x.kills, number(n.kills ?? 0)), fact(x.deaths, number(n.deaths ?? 0)), fact(x.bugsKilled, number(Object.entries(n).reduce((q, [k, v]) => q + (k.startsWith('bug_') ? v : 0), 0))), fact(x.played, duration(n.seconds ?? 0)), fact(x.bestUpload, number(n.best_upload ?? 0)), fact(x.driven, n.metres && n.metres >= 1000 ? `${(n.metres / 1000).toFixed(1)} km` : `${n.metres ?? 0} m`)))
+        h('dl', { class: 'facts' }, fact(x.kills, number(n.kills ?? 0)), fact(x.deaths, number(n.deaths ?? 0)), fact(x.bugsKilled, number(Object.entries(n).reduce((q, [k, v]) => q + (k.startsWith('bug_') ? v : 0), 0))), fact(x.played, duration(n.seconds ?? 0)), fact(x.bestUpload, number(n.best_upload ?? 0)), ...(n.best_bonus ? [fact(x.bestBonus, `+${number(n.best_bonus)}`)] : []), ...(n.best_mk ? [fact(x.bestMk, `MK${n.best_mk}`)] : []), fact(x.driven, n.metres && n.metres >= 1000 ? `${(n.metres / 1000).toFixed(1)} km` : `${n.metres ?? 0} m`)))
         : this.pitch(x.collectionGuest),
       h('p', { class: 'count' }, h('b', null, `${foundWeapons.length}/${WEAPON_IDS.length}`), ` ${x.weaponsFound}`, h('b', null, `${found.length}/${all.length}`), ` ${x.skinsFound}`), h('p', { class: 'note' }, x.howFound),
       ...WEAPON_IDS.map((w) => {

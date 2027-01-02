@@ -167,6 +167,15 @@ export const GARDEN: Partial<Record<ThingId, (k: Kit, kind: number, who?: Look) 
     const face = new THREE.Vector3(0, 2, 14.4).applyEuler(new THREE.Euler(...r, 'YXZ')); k.shine(monolithFace('low'), face.x, 32 + face.y, face.z, s, r); for (const [x, c, ry] of [[31, '#ff7a6a', 0.4], [-31, '#5fc8f0', -0.5]] as const) k.m.add('torus', c, { x, y: 8, z: -6, ry: Math.PI / 2 + ry, s: 13 }); k.m.add('cylinder', '#8b93ad', { x: 20, y: 58, z: -10, rz: -0.8, sx: 1.6, sy: 28, sz: 1.6 }).add('ico0', '#ff6a5a', { x: 30, y: 68, z: -10, s: 4 });
     for (const [x, z, c] of [[-30, 20, '#ff9d8a'], [26, 24, '#fff1b8'], [-6, 31, '#c7a8f2']] as const) { k.m.add('cone4', GRASS, { x, y: 8, z, s: 4, sy: 12 }).add('cone4', LEAF, { x: x + 5, y: 7, z: z - 1, s: 3.4, sy: 10 }); bloom(k, x, 16, z, c, 4.4); } k.pool(0, 20, 84, '#3f5fd0');
   },
+  trophy(k) {
+    // Full of what was at stake. Somebody has put a flower in it all the same.
+    k.m.box(0, 0, 0, 34, 5, 34, PALE).box(0, 5, 0, 27, 15, 27, CASE).box(0, 20, 0, 31, 4, 31, LID).box(0, 8, 13.8, 16, 8, 1.4, GOLD); k.m.add('octahedron', '#7df3ff', { y: 12, z: 15, sx: 3, sy: 3, sz: 1.4, jitter: 0 });
+    k.m.add('cylinder', AMBER, { y: 26, sx: 9, sy: 4, sz: 9 }).add('cylinder', GOLD, { y: 33, sx: 3.4, sy: 12, sz: 3.4 }).add('ico0', AMBER, { y: 36, s: 5, jitter: 0 });
+    const cup = [[3, 40], [11, 45], [15, 54], [16, 67]] as const, n = 10; for (let j = 0; j < cup.length - 1; j++) for (let i = 0; i < n; i++) { const [r, y] = cup[j]!, [s, z] = cup[j + 1]!, a = (i / n) * TAU, b = ((i + 1) / n) * TAU; k.m.quad([Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(b) * r, y, Math.cos(b) * r], [Math.sin(b) * s, z, Math.cos(b) * s], [Math.sin(a) * s, z, Math.cos(a) * s], GOLD, 0.05); }
+    disc(k, 0, 63, 0, 15.4, AMBER); around(n, 16, (x, z, a) => k.m.box(x, 65, z, 11, 4, 3, '#ffe08a', { ry: a })); for (const s of [-1, 1]) k.m.add('torus', AMBER, { x: s * 18, y: 56, s: 9, sz: 10 });
+    for (const [x, y, z, r] of [[-6, 67, 4, 0.4], [6, 68, 3, -0.5], [0, 71, -4, 0.2], [-1, 69, 8, 1.1]] as const) k.g.add('octahedron', '#ffd95c', { x, y, z, rx: r, rz: r, sx: 6, sy: 6, sz: 3, jitter: 0.05 });
+    k.m.add('cone4', GRASS, { x: 9, y: 74, z: -4, s: 2.4, sy: 14 }); bloom(k, 10, 83, -4, PINK, 4.6); k.pool(0, 6, 78, '#c98a2e');
+  },
 };
 /** Whether it looks like its owner. */
 export const isPortrait = (kind: ThingId) => kind === 'statue';

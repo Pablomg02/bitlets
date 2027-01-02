@@ -16,6 +16,9 @@ export function doesUpgrade(machine: number, step: Upgrade): boolean { const m =
 /** What uploading with its weapons gives back. It is paid to whoever has them, like selling them. */
 export const refundOf = (b: Bit) => UPGRADES.reduce((n, u) => n + [b.weapon, backOf(b)].reduce((q, w) => q + (w?.mk && u.mk <= w.mk ? u.price * UPGRADE_BACK : 0), 0), 0);
 
+/** The best step among its weapons, or 0. */
+export const bestMk = (b: Bit) => Math.max(b.weapon.mk ?? 0, backOf(b)?.mk ?? 0);
+
 /** The weapon and the step that somebody had in front of them when they asked. */
 export interface Asked { weapon: WeaponId; mk: Mk }
 

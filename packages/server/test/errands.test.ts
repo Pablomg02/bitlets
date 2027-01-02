@@ -82,3 +82,17 @@ test('a page from before sees the plots without what it does not know, and nothi
   const more = await call('POST', '/api/me/plot', { do: put('lamp', 2), cost: THINGS.lamp.price }, a.cookie); assert.equal(more.status, 200); assert.deepEqual(kinds(more.body.plot), []); assert.deepEqual(kinds((await a.plot()).plot), ['fence']);
 });
 test('a stored plot never has two of what there is one of', () => { const at = (id: number, x: number) => ({ id, kind: 'padlock', floor: null, x, y: 8, turn: 0, paid: 0 }), { plot, back } = mend(0, [at(30, 0), at(31, 3)], 40, {}, time); assert.deepEqual(plot.things.map((t) => t.id), [30]); assert.equal(back, 0); });
+test('going all in gives the trophy once, whatever the errand, and keeps the records', async () => {
+  const a = await someone(), up = (life: Partial<Life>, tokens: number, ending: 'uploaded' | 'deleted' = 'uploaded') => { const { trophy, most } = server.accounts.record(a.id, { life: { ...newLife(), ...life }, ending, tokens }); return [trophy, most]; }, records = async () => { const { totals } = (await call('GET', '/api/me', undefined, a.cookie)).body; return [totals.best_bonus, totals.best_mk]; }; await a.ask('choose', 'worms');
+  assert.deepEqual(up({ won: 1999 }, 1000), [false, false], 'the first bonus beats nothing'); assert.deepEqual(up({ won: 2500, mk: 5 }, 0, 'deleted'), [false, false]); assert.deepEqual(up({ mk: 4 }, 10), [false, false]); assert.deepEqual(await records(), [800, 4]); assert.equal((await a.plot()).plot.gifts, undefined);
+  assert.deepEqual(up({ won: 2000 }, 1200), [true, true]); assert.deepEqual(up({ won: 2000, mk: 5 }, 1200), [false, false], 'once, and the same bonus is no record'); assert.deepEqual(await records(), [1200, 5]); const { plot, errands } = await a.plot(); assert.deepEqual([plot.gifts, errands], [['trophy'], { now: 'worms', values: {} }]);
+  assert.deepEqual((await call('GET', `/api/me/plot?knows=${THING_IDS.indexOf('trophy')}`, undefined, a.cookie)).body.plot.gifts, [], 'a page from before does not know it');
+  assert.equal((await a.build(put('trophy', 2, 10), 0)).status, 200); assert.equal((await a.build(put('trophy', 4, 10), 0)).body.error, 'not_yours'); assert.equal((await a.ask('collect', 'risk')).body.error, 'no_thing');
+  assert.equal((await call('DELETE', '/api/me/progress', proof, a.cookie)).status, 200); assert.deepEqual((await a.plot()).plot.gifts, ['trophy'], 'starting over keeps it'); assert.deepEqual(await records(), [undefined, undefined]); assert.deepEqual(up({ mk: 5 }, 10), [false, false]);
+});
+test('an account from before the records is not told that a small bonus is its biggest', async () => {
+  const a = await someone(), up = (won: number) => server.accounts.record(a.id, { life: { ...newLife(), won }, ending: 'uploaded', tokens: won }); up(1900); const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare("DELETE FROM totals WHERE account = ? AND stat = 'best_bonus'").run(a.id); db.close(); up(250); assert.equal(up(300).most, false); assert.equal(up(1950).most, true);
+});
+test('uploading with an MK5 in a match says it on the last screen, and an MK5 that is lost does not', async () => {
+  const a = await someone(), m = await play(a.cookie); m.bit.weapon.mk = 5; m.falls(); assert.equal((await m.wait('end')).trophy, undefined); await m.leave(); const q = await play(a.cookie); q.bit.weapon.mk = 5; q.sim.toggleUpload(q.bit); q.bit.upload!.done = q.bit.upload!.total; assert.equal((await q.wait('end')).trophy, 1); await q.leave(); assert.deepEqual((await a.plot()).plot.gifts, ['trophy']);
+});

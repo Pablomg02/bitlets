@@ -24,6 +24,8 @@ export interface Life {
   won?: number;
   /** What it gets back for the upgrades of the weapons that it has uploaded with. */
   refund?: number;
+  /** The best upgrade among those weapons. */
+  mk?: number;
   /** What it has spent of the tokens that others had brought. */
   spare?: number;
   /** Things bought in the black market. */

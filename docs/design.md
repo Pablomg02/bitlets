@@ -403,7 +403,17 @@ The house asks for something from the island and gives a thing that is not sold 
 - **The last two are for one or two evenings of half an hour,** for whoever goes looking for them. Bots that walk to the one of their errand whenever they are well take 28 minutes for The Overflow and 25 for The Ransomware, half of them between 12 and 47, and they know where it is. Those that only meet them by chance take 6.5 and 4 hours.
 - **Only public matches with an account count,** and only while the errand is the one chosen. Being deleted does not take away what was done in that life. The final screen says it when it has moved.
 - **What the house gives cannot be bought or sold.** There is one of each. It can be put away and out again as often as one likes, for nothing, and starting over keeps it.
-- Guests see the nine things that the house gives, and that it takes an account to get them.
+- Guests see what the house gives, and that it takes an account to get it.
+
+**The risk trophy** comes without being asked for. The house gives it the first time that somebody uploads with an MK5, whoever paid for it, or with the last step of [the bonus](#the-bonus-for-staying). It is in `FEATS`, next to the errands.
+
+- **It is not an errand,** because those are one at a time: who gets there once in a hundred lives should not lose it for being on the one of the worms.
+- **One has to get out with it.** An MK5 that is lost gives nothing, like everything on the island. If the server has to stop, it counts as having got out, as for the tokens. As in the errands, only public matches count.
+- **The last step needs a bonus.** Whoever wins 2,000 and spends them all uploads nothing that it adds to, so it only counts with an MK5.
+- **Whoever does not have it sees it in the garden, with how it is won.** The last screen says it when it comes, also to guests, who get it with the account.
+- It is like the rest in everything else: there is one, it is not sold, and starting over keeps it.
+
+The collection keeps two records more, the biggest bonus and the best upgrade that one has uploaded. Accounts from before 0.13 start them from zero, because what they had was not kept. They show once there is something to show, and go with the rest of the totals when starting over.
 
 ### What it costs
 

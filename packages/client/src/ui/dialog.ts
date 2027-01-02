@@ -6,7 +6,7 @@ import { endedAlone } from './away.ts';
 import { closest, livesAway, type Goal } from './closest.ts';
 import { kit, type Again, type Entry } from './armory.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
-import { abilityIcon, armorIcon, houseIcon } from './icons.ts';
+import { abilityIcon, armorIcon, houseIcon, trophyIcon } from './icons.ts';
 import type { Ahead } from '../plot/door.ts';
 import { leagueTitle, placeText } from './league.ts';
 import { errandCount, errandText } from '../plot/errand.ts';
@@ -71,7 +71,7 @@ export class Dialog {
       const saved = o.saved(), ahead = o.ahead(); kept.hidden = saved === null || (up && m.saved && m.balance !== null); kept.textContent = fill(x.savedNow, { n: number(saved ?? 0) }); 
       // The closest one in sight, and the others with the rest. What they could pay and is not on sale now goes last.
       const goals: Goal[] = closest([...(ahead ? [{ near: ahead.can ? 1 : ahead.have >= ahead.total ? 0 : livesAway(ahead.total - ahead.have, s.tokens, LEAST_HAUL), draw: () => this.ahead(ahead) }] : []), ...(m.league?.ahead ? [this.league(m.league)] : []), ...(m.errand ? [{ near: Math.min(1, m.errand.value / ERRANDS[m.errand.id].goal), draw: () => this.errand(m.errand!) }] : []), ...(next ? [{ near: this.part(m.next!), draw: () => next }] : [])]);
-      goal.replaceChildren(...goals.slice(0, 1).map((g) => g.draw())); others.replaceChildren(...goals.slice(1).map((g) => g.draw())); toPlot.hidden = !ahead?.can && !errandReady;
+      goal.replaceChildren(...goals.slice(0, 1).map((g) => g.draw())); others.replaceChildren(...goals.slice(1).map((g) => g.draw())); toPlot.hidden = !ahead?.can && !errandReady && !(m.trophy && m.saved);
       const row = [things, same, bring].find((b) => b.contains(document.activeElement)), at = row ? [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
       bring.hidden = !this.more && !o.entry?.().value; things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) { const e = o.entry(), packs = this.bringing(e, o, draw); /* Without tokens for it there is nothing to choose. */ bring.replaceChildren(...(e.options.some((p) => p.value && !p.disabled) ? packs : packs.slice(1))); same.replaceChildren(...this.same(o, wrong, (no) => { wrong = no; draw(); })); } const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up ? x.playAgain : x.again;
       if (row) [...row.querySelectorAll('button')][at]?.focus({ preventScroll: true });
@@ -94,7 +94,7 @@ export class Dialog {
     const text = [m.cut ? (updating ? x.updating.overText : x.cutText) : updating ? x.error.updating : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
         m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut || updating ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
     // The best one there has been takes the place of the usual words, and more room.
-    return [h('h2', { class: m.best ? 'great' : '' }, m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.refund ?? 0), !!m.best), m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
+    return [h('h2', { class: m.best ? 'great' : '' }, m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.refund ?? 0), !!m.best), m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, m.most ? h('p', { class: 'best' }, x.mostBonus) : null, m.trophy ? this.trophy(!m.saved) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
   }
   /** Who did it, what with and how close it was. */
   private lost(m: Ending, { studio, wore, isPrivate, toppled, updating }: EndingActions, kept: Node): (Node | null)[] {
@@ -119,6 +119,8 @@ export class Dialog {
     return h('div', { class: 'next' }, h('h3', null, x.nextChallenge), timed ? prize(studio, c.reward) : reward(studio, c.id, look), h('div', null, h('b', null, timed ? timedText(TIMED[c.id]) : challengeText(c.id)), h('small', null, timed ? rewardName(c.reward) : partName(c.id)),
       bar(c.value / goal, [timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value), guest ? x.nextGuest : ''].filter(Boolean).join('. '))));
   }
+  /** What the house gives for going all the way. A guest gets it with the account. */
+  private trophy(guest: boolean) { const x = t().plot; return h('div', { class: 'next feat' }, h('h3', null, x.feats.won), trophyIcon(), h('div', null, h('b', null, x.what.trophy), h('small', null, guest ? x.feats.guest : x.feats.waits))); }
   private topple(name: string) { return h('p', { class: 'best' }, fill(t().toppled, { name })); }
   /** How much of a challenge is done. */
   private part(c: Nearest) { return c.value / ('reward' in c ? TIMED[c.id].goal : CHALLENGES[c.id].goal); }
