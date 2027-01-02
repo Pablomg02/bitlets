@@ -362,7 +362,7 @@ Something that somebody plays alone runs in their browser, and the server plays 
 - **`packages/shared/src/tape.ts`** writes down what is pressed on each step, in four letters whatever it is: a tape. What is played is what the tape says and not what was pressed, so rounding is the same on both sides. Anything that only depends on how it starts and on those steps, and that ends by
   itself, is a `Playable`.
 - **`src/judge.ts`** plays a tape again, one at a time and in pieces of 2 ms with 15 of rest, so it never takes more than an eighth of the thread of the matches, however many wait. It knows nothing of what is played. It takes 12 at most, and the rest are told to come back.
-- **`src/rounds.ts`** gives the seed and the weapon, remembers since when, and takes each round once, on time and with all its steps. It is in memory: if the server stops, the rounds on their way are lost. The answer is kept for a minute, for a page that has not heard it.
+- **`src/rounds.ts`** gives the seed and the weapon, remembers since when, and takes each round once, on time and with all its steps. It is in memory: if the server stops, the rounds on their way are lost. The answer is kept for a minute, for a page that has not heard it. Starting over forgets all of it, also what is being played again at that moment, so nothing comes back.
 - **`src/storage/ranges.ts`** keeps the best round of each account, of one week. The daily job deletes those of the weeks before.
 - **`POST /api/me/range/start`** refuses a page of another version, because with other rules the same steps would come to something else. **`POST /api/me/range/score`** is the only request that may be longer than 4 KB, and only with a session. **`GET /api/me/range`** gives the board: only people, as in the city.
 - **Browsers do not agree on the last digit** of `Math.sin`, `Math.hypot` and the like. It makes no difference to the points, and a test changes that digit at random to make sure. Firefox and Node gave exactly the same in 40 rounds. If it ever made a difference, the number of the server is the one that counts and the one that is
@@ -444,6 +444,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/audio` | The music and the effects, all made with code |
 | `src/ui` | Menu, match interface and the labels over characters. `armory.ts` keeps what is chosen and not bought yet, `steps.ts` what is open for somebody new, and `closest.ts` picks the goal of the final screen |
 | `src/touch` | Playing with the fingers: the two sticks, the buttons of the match and where everything goes on a small screen |
+| `src/install` | Putting the game on the home screen: which browsers can, how, and what the menu says about it |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
 | `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours. `range-page.ts` is the firing range, which is drawn as a match, and `shots.ts` the round that goes on in the page |
@@ -453,6 +454,11 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - `src/input.ts` and `src/touch` give the same `Controls`, so the rest does not know what is being used. `hands.ts` decides it from what was touched last and puts
   the class `fingers` on the page, which is what the styles follow: not the size of the screen, because there are tablets with a mouse and computers with a touch screen.
   Browsers only click for the first finger, so during a match every button answers to its own pointer.
+- `src/back.ts` keeps a few more pages in the history while something is open, so that the way back of a phone closes that instead of leaving the game. Chrome skips the ones added without a touch since the last time that somebody went back. It does what Escape does, so whatever can be
+  put away has to answer to Escape.
+- `public/manifest.webmanifest` is what makes the game something to install. Chrome and those made from it ask for nothing else, not even a service worker, and give the page a button of their own. Where there is none,
+  `install/ways.ts` works out from the name of the browser what can be done there, and its test has an example of each. Browsers change their menus: look at the steps now and then.
+- On an iPhone or an iPad the installed game keeps its own things, apart from Safari. Only cookies are copied when it is added, since iOS 17.2, so an account goes along and what a guest has does not. The guide says so.
 - The pages at `/legal` are the exception: they need the settings of the server and no JavaScript, so the server writes them
   (`packages/server/src/legal`), texts included. The build of the client only gives them `src/legal.css`.
 - The menu comes first, in a small script that must not import three.js, not even indirectly. The 3D world loads afterwards
@@ -532,9 +538,20 @@ One core can go over 100% because the garbage collector and telemetry have threa
 - **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
 - Telemetry costs about 0.1 ms of work per second for each room of 40, too little to notice in those figures.
 
-To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
-simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
-the options. It only accepts servers on the same computer unless you say the server is yours.
+Run `npm run loadtest -- --local --players 200 --seconds 60` on a quiet computer. It starts a server in a separate process on a free
+port on `127.0.0.1`, with the usual rooms of 40 and enough places for the simulated players. It ignores the host's server settings and
+removes the temporary data when it finishes. Increase the players in steps and watch the gaps between snapshots and the time per tick.
+Leave some room for busy moments.
+
+After the players join, `--local` measures the server's average CPU use as a percentage of one core and the highest observed resident
+memory in MiB. It samples RSS at the start, every second and at the end, so short peaks can be missed. With `--json` these are
+`server.cpuPercent` and `server.peakRssMiB`. The process includes the fixed cost of running the source with `tsx`. A bundled server
+can use less memory. The simulated players compete for CPU on the same computer, so check the tool's own load before drawing
+conclusions about how many players fit.
+
+To measure an existing server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`.
+Use `--url` for another address. It only accepts servers on the same computer unless you say the server is yours.
+Both modes report how evenly snapshots arrive and how much they weigh, and fail when a limit is exceeded. `--help` lists the options.
 
 ## Versions
 

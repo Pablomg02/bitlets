@@ -112,7 +112,7 @@ export const api = {
   range: () => call<RangeState & { name: string }>('GET', '/api/me/range'),
   /** A round that counts: what it starts from is for the server to say, and so are the points. `tape` is what has been pressed. */
   startRound: (as: string) => call<{ id: string; seed: number; weapon: RangeWeapon }>('POST', '/api/me/range/start', { as, version: VERSION }),
-  sendRound: (round: string, tape: string, as: string) => call<RangeState & { name: string; points: number }>('POST', '/api/me/range/score', { round, tape, as }),
+  sendRound: (round: string, tape: string, as: string) => call<RangeState & { name: string; points: number; counted: boolean }>('POST', '/api/me/range/score', { round, tape, as }),
   saveLook: (look: Look) => call<object>('PUT', '/api/me/look', look),
   showInRanking: (show: boolean) => call<object>('PUT', '/api/me/ranking', { show }),
   // In all of these, `code` is only needed when two-step verification is on.

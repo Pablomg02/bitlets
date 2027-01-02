@@ -1,4 +1,5 @@
 import { AMMO_IDS, MAX_PATCHES, PATCHES, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, mostIn, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Mode, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId } from '@bitlets/shared';
+import type { Install } from '../install/index.ts';
 import { LANGUAGES, fill, itemName, language, list, partName, suppliesNames, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import type { Ahead } from '../plot/door.ts';
@@ -23,7 +24,7 @@ import { ChallengesPlace } from './challenges.ts';
 import { Wardrobe, savings, type Player } from './wardrobe.ts';
 
 export type Sheet = 'modes' | 'prepare' | 'bit' | 'shop' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
-export interface MenuActions { play(): void; createRoom(): void; /** Into the private match with that code. */ enter(code: string): void; /** Shows the link for friends, and makes one if there is none. */ invite(): void; /** Forgets it. */ alone(): void; changed(): void; /** Goes to their plot. */ plot(): void; city(): void; /** Tells what has changed in the game. `done` is for when they have put it away. */ news(done: () => void): void; /** What there is to say about it. */ plotLine(other: boolean): { text: string; ready: number; ahead: Ahead | null }; /** There is no sheet over the house any more. */ uncovered(): void; /** They have gone up to another league. `done` says whether they want to see it. */ promoted(r: LeagueResult, done: (look: boolean) => void): void }
+export interface MenuActions { install: Install; play(): void; createRoom(): void; /** Into the private match with that code. */ enter(code: string): void; /** Shows the link for friends, and makes one if there is none. */ invite(): void; /** Forgets it. */ alone(): void; changed(): void; /** Goes to their plot. */ plot(): void; city(): void; /** Tells what has changed in the game. `done` is for when they have put it away. */ news(done: () => void): void; /** What there is to say about it. */ plotLine(other: boolean): { text: string; ready: number; ahead: Ahead | null }; /** There is no sheet over the house any more. */ uncovered(): void; /** They have gone up to another league. `done` says whether they want to see it. */ promoted(r: LeagueResult, done: (look: boolean) => void): void }
 export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** The invitation to play with friends that it has made or opened, and who is playing with it. */ friends: string | null; mates: string[]; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
 export interface Claim { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean; until: number }
 /** A place for something stored that goes to a match. */
@@ -48,7 +49,7 @@ export class Menu {
   /** Whether they came for an account from their plot, and go back there with it. */
   private homeward = false; /** What the last upload has opened, in words. */ opened = '';
   /** What is open, for whoever is new. */ readonly first: FirstDay; /** What was pressed last in the sheet, for what has gone wrong to be said right there. */ private pressed: string | null = null;
-  private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' });
+  private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' }); /** What goes next to the panel when a phone lies on its side, where it has no room left. */ private beside = h('div', { class: 'beside' });
   private challenges: ChallengesPlace; private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private window: Prepare; private ways: ModesSheet; /** How they are going to play. What one can take depends on it. */ mode: Mode = 'king'; /** Where closing the window to prepare goes back to, for a match that they have just created. */ private before: { room: string | null; go(): void } | null = null; /** What had to make room for what was chosen last. */ private yielded = ''; private openedAt = -Infinity; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
@@ -74,10 +75,10 @@ export class Menu {
     });
     this.ways = new ModesSheet({ pick: (mode) => this.depart(null, mode), enter: (code) => this.act.enter(code), create: () => this.act.createRoom(), busy: () => this.busy });
     this.league = new LeagueSheet(studio, { profile: () => this.session.profile, open: () => !!this.session.info?.signup, signUp: () => { this.open('account'); this.forms.go('signUp'); }, redraw, signedOut: () => { this.signedOut(); this.changed(); this.render(); } });
-    this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
+    this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.beside, this.card.root);
     for (const [e, inside] of [[this.start, false], [this.panel, true]] as const) e.addEventListener('click', (c) => { this.pressed = inside ? (c.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item ?? '' : null; }, true);
     addEventListener('resize', () => this.point());
-    addEventListener('keydown', (e) => { if (e.key === 'Escape' && (this.sheet === 'prepare' || this.sheet === 'modes') && !this.root.hidden && !this.root.parentElement?.querySelector('.dialog:not([hidden])')) { e.preventDefault(); this.stay(); } });
+    addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || !this.sheet || this.root.hidden || this.root.parentElement?.querySelector('.dialog:not([hidden])')) return; if (this.sheet === 'prepare' || this.sheet === 'modes') { e.preventDefault(); this.stay(); } else if (!(e.target as Element | null)?.closest?.('input, textarea')) { e.preventDefault(); this.open(null); } });
     // Whoever holds Enter on Play has not pressed what it opens.
     this.root.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter' && (this.sheet === 'prepare' || this.sheet === 'modes')) e.preventDefault(); });
   }
@@ -159,6 +160,11 @@ export class Menu {
   keep(homeward = false) { this.enter('signUp'); this.homeward = homeward; }
   private enter(view: 'signIn' | 'signUp') { this.sheet = null; this.open('account'); this.forms.go(view); }
   private forgetLate() { this.session.claims = this.session.claims.filter((c) => c.until > Date.now()); }
+  /** That the game can be installed, until they put it away. */
+  private installable() {
+    const { install } = this.act, x = t(); if (!install.offered) return null; const back = () => this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true });
+    return h('div', { class: 'news to-install' }, h('p', null, x.install.hint), h('button', { type: 'button', 'data-item': 'install', onclick: () => void install.open(back) }, install.label), h('button', { type: 'button', class: 'plain', 'data-item': 'no-install', 'aria-label': x.close, onclick: () => { install.told(); this.render(); back(); } }, '✕'));
+  }
   /** What a guest had uploaded before and still waits, with the minutes left for the first of it that goes. */
   waiting(): { tokens: number; things: boolean; minutes: number } | null {
     this.forgetLate(); const { claims } = this.session; if (!claims.length) return null;
@@ -337,9 +343,10 @@ export class Menu {
     this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'data-item': `tab ${s}`, 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)), ...(guide ? [h('a', { href: guide, target: '_blank', rel: 'noopener' }, x.guide)] : []));
     const news = first.show(!this.sheet && !this.root.hidden); if (news && news !== 'city' && news !== 'challenges') { const of = news === 'league' ? 'tab ranking' : news === 'shop' ? 'tab shop' : 'tab inventory'; this.nav.querySelector(`[data-item="${of}"]`)!.classList.add('new'); this.nav.append(h('div', { class: 'hang', 'data-of': of }, first.introduce(news, () => this.introduce(news)))); this.point(); }
     this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet || this.settings.played; this.root.classList.toggle('with-sheet', !!this.sheet); const asks = this.sheet === 'prepare' || this.sheet === 'modes'; this.root.classList.toggle('preparing', asks); if (asks) { this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-label', this.sheet === 'modes' ? x.modes.title : x.prepare.title); } else { this.panel.removeAttribute('role'); this.panel.removeAttribute('aria-label'); }
-    if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => { if (this.sheet === 'prepare' || this.sheet === 'modes') this.stay(); else this.open(null); }, 'aria-label': x.close }, '✕'), ...this[this.sheet]());
+    this.panel.querySelector(':scope > .close')?.remove();
+    if (this.sheet) { faceOf(this.panel).replaceChildren(...this[this.sheet]()); this.panel.append(h('button', { type: 'button', class: 'close', 'data-item': 'close', onclick: () => { if (this.sheet === 'prepare' || this.sheet === 'modes') this.stay(); else this.open(null); }, 'aria-label': x.close }, '✕')); }
     if (this.sheet && this.error && this.pressed) { const e = [...this.panel.querySelectorAll<HTMLElement>('.thing[data-item]')].find((b) => b.dataset.item === this.pressed); e?.append(h('small', { class: 'why' }, this.error)); }
-    this.help.replaceChildren(...this.keys());
+    this.help.replaceChildren(...this.keys()); const more = this.sheet ? null : this.installable(); this.beside.replaceChildren(...(more ? [more] : []));
   }
   /** Puts what hangs from the top under the name that it is about. */
   private point() { const e = this.nav.querySelector<HTMLElement>('.hang'), tab = e && this.nav.querySelector<HTMLElement>(`[data-item="${e.dataset.of}"]`); if (!e || !tab) return; const at = tab.offsetLeft + tab.offsetWidth / 2, room = this.nav.offsetWidth - e.offsetWidth, left = Math.max(Math.min(0, room), Math.min(at - e.offsetWidth / 2, Math.max(0, room))); e.style.left = `${left}px`; e.style.top = `${this.nav.offsetHeight + 8}px`; /* With other names in between it would point at one of them. */ e.classList.toggle('apart', tab.offsetTop + tab.offsetHeight < this.nav.offsetHeight - 4); e.style.setProperty('--at', `${at - left}px`); }
@@ -369,7 +376,7 @@ export class Menu {
       h('header', null, h('h1', null, h('img', { src: `${import.meta.env?.BASE_URL ?? '/'}brand/logo.svg`, alt: 'Bitlets', width: 3720, height: 1222 })), ownName(info) ? h('p', null, ownName(info)) : null,
         h('div', { class: 'tags' }, this.version(), info?.suggestions && first.has('league') ? h('button', { type: 'button', class: 'ideas', 'data-item': 'suggest', 'aria-pressed': this.sheet === 'suggest', onclick: () => this.open('suggest') }, x.suggest.title) : null)),
       p ? h('div', { class: 'bank' }, tokens(p.tokens), h('small', null, p.league ? leagueBadge(p.league.league) : null, first.has('league') ? `${p.name}, ${fill(x.rank, { n: p.rank })}` : p.name), first.has('shop') ? this.goal(p) : null) : h('div', { class: 'field' }, name),
-      ...this.news(),
+      ...this.news(), this.installable(),
       warning(p) ? h('button', { type: 'button', class: 'plain warn', onclick: () => { if (this.sheet !== 'account') this.open('account'); } }, warning(p)) : null,
       last && last.moved <= 0 ? h('button', { type: 'button', class: 'plain last-week', onclick: () => { if (this.sheet !== 'ranking') this.open('ranking'); } }, resultText(last)) : null,
       late ? h('button', { type: 'button', class: 'plain warn', onclick: () => this.keep() }, fill(late.tokens ? x.waitsFor : x.waitsForThings, { n: number(late.tokens), m: late.minutes })) : null,
@@ -411,6 +418,7 @@ export class Menu {
       row(x.sound, choice<number>(x.sound, levels, s.volume, (v) => this.set('volume', v))),
       row(x.music, choice<number>(x.music, levels, s.music, (v) => this.set('music', v))),
       row(x.names, choice(x.names, yes, Number(s.names), (v) => this.set('names', !!v))), row(x.shake, choice(x.shake, yes, Number(s.shake), (v) => this.set('shake', !!v))),
+      this.act.install.possible ? h('button', { type: 'button', 'data-item': 'install', onclick: () => void this.act.install.open(() => {}) }, x.install.title) : null,
       this.session.info?.suggestions ? h('button', { type: 'button', onclick: () => this.open('suggest') }, x.suggest.title) : null,
       h('p', { class: 'note' }, x.optionsKept),
       h('p', { class: 'note links' }, legal('privacy', x.privacy), legal('terms', x.terms), legal('notice', x.legalNotice), this.session.info ? h('a', { href: this.session.info.source, target: '_blank', rel: 'noopener' }, x.source) : null, guideIn(this.session.info, language()) ? h('a', { href: guideIn(this.session.info, language())!, target: '_blank', rel: 'noopener' }, x.guide) : null)].filter((e) => e !== null);

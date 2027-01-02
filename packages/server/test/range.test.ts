@@ -24,7 +24,7 @@ async function visitor(lives = true) {
   const read = async <T>(r: Response) => ({ status: r.status, ...((await r.json()) as T) });
   return {
     name, cookie, id: server.accounts.find(name)!.id, board: async () => (await (await ask('GET', '/api/me/range', cookie)).json()) as RangeState & { name: string }, hide: (shown: boolean) => ask('POST', '/api/me/city', cookie, { as: name, shown }),
-    start: async (as = name, version = VERSION) => read<Round & { error?: string }>(await ask('POST', '/api/me/range/start', cookie, { as, version })), send: async (round: string, tape: unknown, as = name, more: object = {}) => read<RangeState & { points: number; error?: string }>(await ask('POST', '/api/me/range/score', cookie, { round, tape, as, ...more })),
+    start: async (as = name, version = VERSION) => read<Round & { error?: string }>(await ask('POST', '/api/me/range/start', cookie, { as, version })), send: async (round: string, tape: unknown, as = name, more: object = {}) => read<RangeState & { points: number; counted: boolean; error?: string }>(await ask('POST', '/api/me/range/score', cookie, { round, tape, as, ...more })),
   };
 }
 /** Goes straight for the closest target, and returns what was pressed and what it came to in the browser. */
@@ -40,7 +40,7 @@ const IDLE = packTick({ mx: 0, my: 0, a: 0, press: 0 }).repeat(ROUND_TICKS);
 
 test('a round comes to what the server sees, whatever the page says', async () => {
   const a = await visitor(), { id, seed, week, weapon } = await a.start(); assert.deepEqual([week, weapon], [weekOf(time), rangeWeapon(weekOf(time))]); const { tape, points } = shoot({ seed, weapon }); assert.ok(points > 15, String(points));
-  time += LASTS; const r = await a.send(id, tape, a.name, { points: 9999, best: 9999, score: 9999 }); assert.deepEqual([r.status, r.points, r.best], [200, points, points]); assert.equal((await a.board()).best, points);
+  time += LASTS; const r = await a.send(id, tape, a.name, { points: 9999, best: 9999, score: 9999 }); assert.deepEqual([r.status, r.points, r.best, r.counted], [200, points, points, true]); assert.equal((await a.board()).best, points);
   // A page that did not hear the answer asks again, and it is not another round.
   assert.equal((await a.send(id, IDLE)).points, points);
   // A worse one changes nothing.
@@ -84,7 +84,20 @@ test('the record starts again on Monday, goes away by itself and is in what one 
   const old = await a.start(); time = weekStart(week + 1) + HOUR; assert.equal((await a.board()).best, null); accounts.addRound(a.id, { week, points: 50 }); assert.deepEqual(stored(), [{ week, points: 30 }], 'one of last week does not count any more'); assert.ok(old.id);
   while (accounts.forgetExpired(2).more); assert.deepEqual(stored(), []); accounts.addRound(a.id, { week: week + 1, points: 5 }); assert.equal((await a.board()).best, 5);
   // Starting over takes it, and so does deleting the account, with a round on its way.
-  assert.equal((await ask('DELETE', '/api/me/progress', a.cookie, proof)).status, 200); assert.equal((await a.board()).best, null); time += 61_000; const r = await a.start(); time += LASTS; const [sent, gone] = await Promise.all([a.send(r.id, IDLE), ask('DELETE', '/api/me', a.cookie, proof)]); assert.equal(gone.status, 200); assert.ok(sent.status === 401 || sent.points === 0); assert.equal(accounts.addRound(a.id, { week: week + 1, points: 5 }), false);
+  assert.equal((await ask('DELETE', '/api/me/progress', a.cookie, proof)).status, 200); assert.equal((await a.board()).best, null); time += 61_000; const r = await a.start(); time += LASTS; const [sent, gone] = await Promise.all([a.send(r.id, IDLE), ask('DELETE', '/api/me', a.cookie, proof)]); assert.equal(gone.status, 200); assert.ok([401, 409].includes(sent.status) || sent.points === 0); assert.equal(accounts.addRound(a.id, { week: week + 1, points: 5 }), null);
+});
+
+test('a round that ends on another Monday has its points, but does not count', async () => {
+  const a = await visitor(), week = weekOf(time); server.accounts.addRound(a.id, { week, points: 90 }); time = weekStart(week + 1) - 20_000; const { id, seed, weapon } = await a.start(), { tape, points } = shoot({ seed, weapon }); time += LASTS; const r = await a.send(id, tape); assert.deepEqual([r.status, r.points, r.counted, r.best], [200, points, false, null]);
+});
+
+test('what somebody has played does not come back after starting over', async () => {
+  time += 61_000; const a = await visitor(), again = async (round: string, tape: string) => { const r = await a.send(round, tape); assert.deepEqual([r.status, r.error], [409, 'no_round']); assert.equal((await a.board()).best, null); }, over = async () => assert.equal((await ask('DELETE', '/api/me/progress', a.cookie, proof)).status, 200);
+  const { id, seed, weapon } = await a.start(), { tape, points } = shoot({ seed, weapon }); time += LASTS; assert.equal((await a.send(id, tape)).best, points); await over(); await again(id, tape);
+  // Nor the one that they were in the middle of.
+  const b = await a.start(); time += LASTS; await over(); await again(b.id, IDLE);
+  // Nor while the server is playing it again, and the same when it is everybody who starts over.
+  let era = 0, at = 0; const rounds = new Rounds(() => at, () => era), one = rounds.start(1), two = rounds.start(2), three = rounds.start(3); at += LASTS; const ends = [rounds.finish(1, one.id, IDLE), rounds.finish(2, two.id, IDLE)]; rounds.forget(1); assert.equal(await ends[0], 'no_round'); era++; assert.deepEqual([await ends[1], await rounds.finish(2, two.id, IDLE), await rounds.finish(3, three.id, IDLE)], ['no_round', 'no_round', 'no_round']);
 });
 
 test('rounds have a limit for each address', async () => {

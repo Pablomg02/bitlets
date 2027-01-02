@@ -20,9 +20,9 @@ export interface RunningServer { port: number; rooms: Rooms; accounts: Accounts;
 
 /**
  * What tests replace: the clock of the accounts and their limits, so they can move it (matches keep the real one), how passwords are checked, so it is quick,
- * and every how many milliseconds it looks for connections that have gone quiet.
+ * and every how many milliseconds it looks for connections that have gone quiet. A local load test listens only on this computer.
  */
-export interface Inside { now?: () => number; passwords?: Passwords; lookEvery?: number }
+export interface Inside { now?: () => number; passwords?: Passwords; lookEvery?: number; loopback?: boolean }
 
 const DAY = 86_400_000;
 /** How long a connection that we close has to say goodbye. Until then it takes up room, and the ones that are refused have no other limit. */
@@ -32,7 +32,7 @@ const REQUEST_TIMES = { headersTimeout: 15_000, requestTimeout: 30_000, connecti
 /** A script for another thread. Once built they are JavaScript, in the same folders. */
 const script = (name: string) => new URL(import.meta.url.endsWith('.ts') ? `./${name}.ts` : `./${name}.js`, import.meta.url);
 
-export async function startServer(config: Config, { now = Date.now, passwords = new Passwords(), lookEvery }: Inside = {}): Promise<RunningServer> {
+export async function startServer(config: Config, { now = Date.now, passwords = new Passwords(), lookEvery, loopback }: Inside = {}): Promise<RunningServer> {
   getWorld();
   const db = openDatabase(config.dataDir), accounts = new Accounts(db, now, new Vault(readKey(config.dataDir, config.secretKey)), passwords);
   const telemetry = new Telemetry(config.dataDir, script('telemetry/writer'));
@@ -41,7 +41,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.onArmed = (n) => telemetry.flow('armory', n, false);
   accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); rounds.forget(id); };
   accounts.claims.startOver();
-  const rooms = new Rooms(config, accounts, telemetry, lookEvery), rounds = new Rounds(now), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now, rounds));
+  const rooms = new Rooms(config, accounts, telemetry, lookEvery), rounds = new Rounds(now, () => accounts.resets()), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now, rounds));
   const crowd = new Crowd(config.trustProxy, config.maxPerAddress); rooms.onCrowded = () => crowd.refused();
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
@@ -56,7 +56,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
     // As in http.ts, an error here would end every match.
     try { const session = accounts.session(sessionOf(req, config.trustProxy)), address = addressOf(req, config.trustProxy); crowd.from(address); sockets.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, req, address, session)); } catch (e) { console.error('A connection to a match failed:', e); socket.destroy(); }
   });
-  await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen(config.port, ok); });
+  await new Promise<void>((ok, fail) => { http.once('error', fail); http.listen({ port: config.port, host: loopback ? '127.0.0.1' : undefined }, ok); });
   retention.start();
   const deaf = listenToHost(db, rooms);
 

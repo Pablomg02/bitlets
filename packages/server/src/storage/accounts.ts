@@ -550,8 +550,8 @@ export class Accounts {
     const now = this.now(), place = this.cities.placeOf(id), people = place ? this.cities.shooters(place.city, id, weekOf(now)) : [], { shown } = this.db.prepare('SELECT in_city = 1 AND barred IS NULL AS shown FROM accounts WHERE id = ?').get(id) as { shown: number };
     return { city: place?.city ?? null, seat: place?.seat ?? null, shown: !!shown, best: this.ranges.best(id), people: people.map((p) => ({ seat: p.seat, name: p.name, look: cleanLook(JSON.parse(p.look), this.owned(p.account)), points: p.points })), now };
   }
-  /** Keeps a round that the server has seen from the beginning to the end, unless its week is over. */
-  addRound(id: number, { week, points }: { week: number; points: number }): boolean { if (!this.nameOf(id)) return false; this.ranges.add(id, week, points); return true; }
+  /** Keeps a round that the server has seen from the beginning to the end. False if its week is over, and null if there is no such account any more. */
+  addRound(id: number, { week, points }: { week: number; points: number }): boolean | null { return this.nameOf(id) ? this.ranges.add(id, week, points) : null; }
 
   /* ---------- The leagues ---------- */
   /** Their group of this week, where they get a place if they had none. `told` is the week whose end they have been told. Null when they are no longer signed in. */

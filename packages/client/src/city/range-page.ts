@@ -11,7 +11,7 @@ import { weaponIcon } from '../ui/icons.ts';
 import './range.css';
 import { Shots } from './shots.ts';
 
-type Scored = RangeState & { points: number };
+type Scored = RangeState & { points: number; /** Whether its week was still going on. */ counted: boolean };
 export interface RangeActions {
   /** Back to the city. */ city(): void; signUp(): void; look(): Look;
   /** Whether the keys, the mouse and the thumbs move the bit. */ hands(on: boolean): void;
@@ -25,10 +25,10 @@ const TITLE = '"Titan One", "Figtree Variable", sans-serif';
 type Doing = 'lobby' | 'choosing' | 'starting' | 'round' | 'judging' | 'practice';
 
 export class RangePage {
-  readonly root = h('div', { class: 'range' }); shots: Shots;
+  readonly root = h('div', { class: 'range-page' }); shots: Shots;
   private o: RangePageOptions; private doing: Doing = 'lobby'; private gone = false; private round: string | null = null; private state: RangeState | null = null; private error: ApiError | null = null;
-  /** What the last round came to, and whether it is the best one of the week. */
-  private last: { points: number; best: boolean } | null = null; private weapon: WeaponId; private trait: TraitId | undefined; private beat = 0;
+  /** What the last round came to, and whether it is the best one of the week, or has ended when that was over. */
+  private last: { points: number; how: 'best' | 'less' | 'late' } | null = null; private weapon: WeaponId; private trait: TraitId | undefined; private beat = 0;
   private card = h('div', { class: 'range-card' }); private spoken = h('p', { class: 'spoken', role: 'status' }); private clock = h('b', null); private points = h('span', null); private top = h('div', { class: 'range-top' }, this.clock, this.points); private big = h('div', { class: 'range-count', 'aria-hidden': 'true' });
   private rounds = h('strong', null); private held = h('span', null); private fill = h('u', null); private reload = false;
   private gun = h('button', { type: 'button', class: 'slot range-gun' }, this.fill, h('b', null, 'R'), h('i', null), this.rounds, this.held);
@@ -50,7 +50,7 @@ export class RangePage {
 
   begin() { addEventListener('keydown', this.keys); this.go('lobby'); void this.ask(); }
   end() { this.gone = true; removeEventListener('keydown', this.keys); this.o.act.hands(false); this.root.remove(); }
-  private keys = (e: KeyboardEvent) => { if (e.code !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); this.back(); };
+  private keys = (e: KeyboardEvent) => { if (e.code !== 'Escape' || /* It was for a dialog in front. */ e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); this.back(); };
   /** One step back: out of what one is doing, and then to the city. */
   private back() { if (this.doing === 'choosing' || this.doing === 'round' || this.doing === 'practice') { this.round = null; this.shots = this.practice(); this.go('lobby'); } else this.o.act.city(); }
 
@@ -68,17 +68,20 @@ export class RangePage {
     this.beat = 0; this.shots = this.open(new Shots({ seed, weapon, look: this.o.act.look(), timed: true })); this.go('round');
   }
   private async finish() {
-    const { shots, round, o } = this, { points } = shots.game; o.audio.ui('call'); if (!round) { this.told(points, false); return; } this.go('judging');
+    const { shots, round, o } = this, { points } = shots.game; o.audio.ui('call'); if (!round) { this.told(points, 'less'); return; } this.go('judging');
     // The number that counts is the one of the server. An answer that has been lost is asked for again, and it is still the same.
     for (let i = 0; i < TRIES; i++) {
-      const r = await o.act.send(round, shots.tape); if (this.gone) return; if (r.ok) { const before = this.state?.best ?? null; this.hear(r.value); this.told(r.value.points, r.value.best === r.value.points && (before === null || r.value.points > before)); return; }
+      const r = await o.act.send(round, shots.tape); if (this.gone) return; if (r.ok) { const { value } = r, before = this.state && weekOf(this.state.now) === weekOf(value.now) ? this.state.best : null; this.hear(value); this.told(value.points, !value.counted ? 'late' : value.best === value.points && (before === null || value.points > before) ? 'best' : 'less'); return; }
       this.error = r.error; if (r.error !== 'slow_down' && r.error !== 'offline') break; await new Promise((ok) => setTimeout(ok, AGAIN_MS)); if (this.gone) return;
     }
     o.audio.ui('denied'); this.shots = this.practice(); this.go('lobby');
   }
-  private told(points: number, best: boolean) { this.round = null; this.error = null; this.last = { points, best }; if (best) this.o.audio.ui('upload'); this.spoken.textContent = fill(t().range.got, { n: number(points) }); this.shots = this.practice(); this.go('lobby'); }
+  private told(points: number, how: 'best' | 'less' | 'late') { this.round = null; this.error = null; this.last = { points, how }; if (how === 'best') this.o.audio.ui('upload'); this.spoken.textContent = fill(t().range.got, { n: number(points) }); this.shots = this.practice(); this.go('lobby'); }
   private hear(s: RangeState) { this.state = s; this.heard = performance.now(); }
   private async ask() { if (!this.o.name) return; const r = await this.o.act.board(); if (this.gone) return; if (r.ok) this.hear(r.value); else this.error = r.error; if (this.doing === 'lobby') this.render(); }
+
+  /** When a week ends with the page open, nobody has a round any more. Who lives there now is asked again. */
+  private turn() { const { state, now } = this; if (!state || weekOf(state.now) === weekOf(now)) return; this.hear({ ...state, best: null, people: state.people.map((p) => ({ ...p, points: null })), now }); this.last = null; this.render(); void this.ask(); }
 
   /** One step of what is pressed. Without hands the bit stays still and looks where it did. */
   tick(c: Controls) {
@@ -95,7 +98,7 @@ export class RangePage {
   private lobby() {
     const x = t().range, { last, error, state } = this, { name } = this.o, weapon = t().weapon[this.weekly];
     return plate({ class: 'range-lobby' }, h('div', { class: 'range-about' },
-      last ? h('div', { class: 'range-got' }, h('h2', null, fill(x.got, { n: number(last.points) })), h('p', null, !name ? x.gotGuest : last.best ? x.gotBest : fill(x.gotLess, { n: number(state?.best ?? last.points) }))) : h('h2', null, x.title),
+      last ? h('div', { class: 'range-got' }, h('h2', null, fill(x.got, { n: number(last.points) })), h('p', null, !name ? x.gotGuest : last.how === 'best' ? x.gotBest : last.how === 'late' ? x.gotLate : fill(x.gotLess, { n: number(state?.best ?? last.points) }))) : h('h2', null, x.title),
       h('div', { class: 'range-week' }, weaponIcon(this.weekly), h('div', null, h('b', null, fill(x.week, { weapon })), h('p', null, x.weekText))),
       error ? h('p', { class: 'error', role: 'alert' }, t().error[error]) : null,
       h('div', { class: 'range-ways' }, this.button('start', this.doing === 'starting' ? x.starting : last ? x.again : x.start, () => void this.start(), true), this.button('practice', x.practice, () => this.go('choosing')), name ? null : this.button('sign', t().signUp, () => this.o.act.signUp()))),
@@ -119,6 +122,7 @@ export class RangePage {
 
   /** Called every frame. */
   animate() {
+    if (this.doing === 'lobby') this.turn();
     const { game, match } = this.shots; if (this.doing === 'round') {
       const n = Math.ceil(game.wait), left = Math.ceil(Math.max(0, game.left)), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (this.clock.textContent !== clock) this.clock.textContent = clock; this.clock.classList.toggle('last', left <= 10);
       const points = number(game.points); if (this.points.textContent !== points) this.points.textContent = points; const big = n ? String(n) : ''; if (this.big.textContent !== big) this.big.textContent = big;

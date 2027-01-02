@@ -189,6 +189,6 @@ export class CityPage {
       this.seat = to; world.go({ x: SITES[to]!.x, row: SITES[to]!.row }); this.spoken.textContent = this.described(this.home); this.render();
     } else if ((code === 'Enter' || code === 'Space') && !button) { e.preventDefault(); this.visit(this.seat, this.street && !close ? CLOSER : 1); } else if (code === 'Home') { e.preventDefault(); this.visit(this.o.seat); }
     else if (e.key === '+' || e.key === '=') this.visit(this.seat, this.street ? Math.min(CLOSEST, world.goal.k + 0.3) : 1); else if (e.key === '-') { if (close) this.visit(this.seat); else this.rise(); }
-    else if (code === 'Escape') { e.preventDefault(); if (this.asking) this.ask(null); else if (close) this.visit(this.seat); else if (this.street) this.rise(); else this.goodbye(); }
+    else if (code === 'Escape') { /* It was for a dialog in front. */ if (e.defaultPrevented) return; e.preventDefault(); if (this.asking) this.ask(null); else if (close) this.visit(this.seat); else if (this.street) this.rise(); else this.goodbye(); }
   };
 }

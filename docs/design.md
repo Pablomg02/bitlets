@@ -611,7 +611,7 @@ A place to go to from the city. It is a match with nobody else in it, so a weapo
   run 3. All four kinds come out as many times, so no round is luckier than another. One walks inside a small box, and the picture does not move: every target is in it on any screen.
 - **The weapon of the round is the same for everybody** and changes every Monday. All of them come out before any does again, but for the blades, which would not reach.
 - **Practice has no clock,** with any weapon and any trait that it can have, also for whoever has never had it. The targets have the health of a bit. Bullets never end, but one has to reload.
-- **It gives nothing:** no tokens, no points for the league, and no statistics, challenges or discoveries. Nothing is spent or lost either. Only the best round of the week is kept, for the board.
+- **It gives nothing:** no tokens, no points for the league, and no statistics, challenges or discoveries. Nothing is spent or lost either. Only the best round of the week is kept, for the board. A round that ends after its week has, on Monday, does not count, and says so.
 - **The board is the one of the city,** with the neighbours who have a round this week. Whoever is not seen in the city is not seen there. Without a place in a city one is among bots, and nobody else sees it.
 - **Bots have theirs, and say that they are bots.** Each one has its skill, from a third of what somebody who shoots well gets to a bit more, and plays from one to six rounds over the week. So the board moves with nobody else around, and the first place is within reach.
 - **Without an account** there are rounds and practice, and the board is an example.
@@ -1610,12 +1610,22 @@ that aims shoots when it is pushed further, and a tap shoots once. One button sa
 the frost grenade) is aimed by dragging from its button, and coming back to it cancels. With just a tap, what moves the bit goes where it walks and
 the rest where it aims.
 
+A tablet held upright and an unfolded phone are between the two shapes, and the camera goes further away in them so that they see about as much of the island as a small phone.
+
 Thumbs get a little help to aim, because they cover what they aim at. The browser gives it, with what the player can see:
 
 - It never looks at whoever is hidden, out of the picture, behind a wall or out of reach.
 - It turns the weapon by at most 60% of what is missing, within 11 degrees, so the thumb is always in charge.
 - It has to stay behind a mouse. In a model of three players shooting at somebody who dodges, over the pistol, the fast rifle and the freezer at 150, 250 and 380
   units, a thumb goes from 21.6 to 25.6 of damage per second. An ordinary mouse makes 30.0 and a good one 36.7. It is a model: watch it with people.
+
+The menu, the plot and the city work both ways too, in any size from 320 x 568 and away from the notch of the phone. Going back, with the button of the phone or with a finger from the edge, closes what was
+opened last, and in a match it asks before leaving.
+
+### Installing it
+
+There is no app in any store. The game can be put on the home screen from the browser, and then it opens without bars. On a phone or a tablet the menu says so until it is put away, and afterwards it stays among the options. What it
+offers is what can be done there: the button of the browser if it has one, the steps to follow by hand, or which browser to open it in. It never gets in the way of playing, and nothing in the game depends on having done it.
 
 ## Look
 

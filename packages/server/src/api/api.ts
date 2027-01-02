@@ -191,7 +191,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (!shot.ok(address, 'score')) return refused(res, 'slow_down');
         const r = await rounds.finish(id, body.round, body.tape); if (typeof r === 'string') return refused(res, r);
         // The account may have gone meanwhile.
-        return accounts.addRound(id, r) ? json(res, 200, { name, points: r.points, ...accounts.range(id) }) : refused(res, 'signed_out');
+        const counted = accounts.addRound(id, r); return counted === null ? refused(res, 'signed_out') : json(res, 200, { name, points: r.points, counted, ...accounts.range(id) });
       }
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));
@@ -227,7 +227,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'DELETE /api/me/name/notice': accounts.nameSeen(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
-        return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
+        if (typeof r !== 'string') rounds.forget(id); return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
       }
       case 'DELETE /api/me': {
         const r = await guarded(name, () => accounts.erase(who, body, playing));

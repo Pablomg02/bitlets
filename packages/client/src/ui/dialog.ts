@@ -48,6 +48,8 @@ export class Dialog {
   private forget() { clearTimeout(this.due); this.coming = this.away = null; }
   /** What Escape does, in the ones that can be put away like that. */ private away: (() => void) | null = null;
   constructor() { addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open && this.away) { e.preventDefault(); this.away(); } }); }
+  /** Whether it can be put away like that. */
+  get leavable() { return !!this.away; }
   /** What Escape does in the one that has just been shown. */
   leaves(away: () => void) { this.away = away; }
   /** Closes what there is and shows something else in a moment. Until then there is nothing to press. */
@@ -168,12 +170,12 @@ export class Dialog {
   create(bots: BotChoice, pick: (bots: BotChoice) => void, mode: Mode, play: (mode: Mode) => void, go: () => void) {
     const x = t(), way = h('div', { class: 'field' }), ways = (value: Mode) => way.replaceChildren(h('small', null, x.modes.which), choice(x.modes.which, MODES.map((m) => ({ value: m, label: x.modes[m].name })), value, (m) => { play(m); ways(m); way.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); })), box = h('div', { class: 'field' }), draw = (value: BotChoice) => box.replaceChildren(h('small', null, x.botLevel), choice(x.botLevel, BOT_CHOICES.map((b) => ({ value: b, label: x.botLevels[b] })), value, (b) => { pick(b); draw(b); box.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); }), h('p', { class: 'note' }, x.botLevelHelp));
     draw(bots); ways(mode);
-    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomBots), way, box, h('button', { class: 'main', type: 'button', onclick: go }, x.createRoom), h('button', { type: 'button', onclick: () => this.close() }, x.back));
+    this.show(h('div', { class: 'told making' }, h('h2', null, x.roomTitle), h('p', null, x.roomBots), way, box), h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: go }, x.createRoom), h('button', { type: 'button', onclick: () => this.close() }, x.back))); this.leaves(() => this.close());
   }
 
   /** A button that copies a link and says so. */
-  private copier(link: string, text = t().copyLink) { const b = h('button', { type: 'button', onclick: () => { void navigator.clipboard?.writeText(link).then(() => { b.textContent = t().copied; }, () => {}); } }, text); return b; }
-  private linkField = (link: string) => h('input', { readOnly: true, value: link, 'aria-label': t().copyLink, onfocus: (e) => (e.target as HTMLInputElement).select() });
+  copier(link: string, text = t().copyLink) { const b = h('button', { type: 'button', onclick: () => { void navigator.clipboard?.writeText(link).then(() => { b.textContent = t().copied; }, () => {}); } }, text); return b; }
+  linkField = (link: string) => h('input', { readOnly: true, value: link, 'aria-label': t().copyLink, onfocus: (e) => (e.target as HTMLInputElement).select() });
 
   /** The invitation to play in the same team. `look` says who is already playing with it, or null when it could not find out. */
   friends(code: string, look: () => Promise<string[] | null>, enter: () => void) {
@@ -182,7 +184,7 @@ export class Dialog {
     const send = matchMedia('(pointer: coarse)').matches && navigator.share ? h('button', { type: 'button', onclick: () => { void navigator.share({ title: 'Bitlets', text: x.friendsMessage, url: link }).catch(() => {}); } }, x.friendsSend) : null;
     this.show(h('div', { class: 'told' }, h('h2', null, x.withFriend), h('p', null, fill(x.friendsText, { n: FRIENDS.most })), this.linkField(link), send ? h('div', { class: 'pair' }, send, copy) : copy, h('p', { class: 'note' }, fill(x.friendsLasts, { n: FRIENDS.minutes })), who),
       // On a phone lying on its side, always in sight.
-      h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: enter }, x.play), h('button', { type: 'button', onclick: () => this.close() }, x.back)));
+      h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: enter }, x.play), h('button', { type: 'button', onclick: () => this.close() }, x.back))); this.leaves(() => this.close());
     // It has just been asked for with a click, so most browsers let it be copied at once.
     copy.click();
     const ask = async () => { if (!who.isConnected || !this.open) return; const names = await look(); if (names) who.textContent = names.length ? fill(x.friendsIn, { names: list(names) }) : x.friendsNone; setTimeout(() => void ask(), LOOK_MS); };
@@ -191,7 +193,7 @@ export class Dialog {
 
   room(code: string, enter: () => void, leave: () => void) {
     const x = t(), link = `${location.origin}/r/${code}`;
-    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), this.linkField(link), this.copier(link), h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: leave }, x.back));
+    this.show(h('div', { class: 'told' }, h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), this.linkField(link), this.copier(link)), h('div', { class: 'ways' }, h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: leave }, x.back))); this.leaves(leave);
   }
 
   /** Waiting for an elimination to start: how long is left and who else has come. The same one is painted again with each word of the server. */
@@ -206,5 +208,5 @@ export class Dialog {
     const tick = () => { if (!count.isConnected || !this.open) return; const left = Math.max(0, Math.ceil((until - performance.now()) / 1000)); if (count.textContent !== String(left)) count.textContent = String(left); setTimeout(tick, 200); }; if (m.seconds !== null) tick();
   }
 
-  message(title: string, text: string, button: string) { this.show(h('h2', null, title), text ? h('p', null, text) : null, h('button', { class: 'main', type: 'button', onclick: () => this.close() }, button)); }
+  message(title: string, text: string, button: string) { this.show(h('h2', null, title), text ? h('p', null, text) : null, h('button', { class: 'main', type: 'button', onclick: () => this.close() }, button)); this.leaves(() => this.close()); }
 }
