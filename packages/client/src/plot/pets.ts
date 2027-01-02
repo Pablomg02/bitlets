@@ -23,7 +23,7 @@ export class Herd {
   }
   private walker({ kind }: SeenPet): Walker {
     const { way, pace } = PETS[kind], side = this.rng.chance(0.5) ? 0 : 1, goal = (): Spot | null => {
-      const { x, z } = w; if (way === 'guard') { const at = POSTS[side]!; return Math.hypot(at.x - x, at.z - z) > METRE ? at : null; } if (way !== 'follow') return null; const o = this.owner, d = Math.hypot(o.x - x, o.z - z); return d > NEAR ? { x: o.x + ((x - o.x) / d) * 50, z: o.z + ((z - o.z) / d) * 50 } : { x, z };
+      const { x, z } = w; if (way === 'guard') { const at = POSTS[side]!; return Math.hypot(at.x - x, at.z - z) > METRE ? at : { x, z }; } if (way !== 'follow') return null; const o = this.owner, d = Math.hypot(o.x - x, o.z - z); return d > NEAR ? { x: o.x + ((x - o.x) / d) * 50, z: o.z + ((z - o.z) / d) * 50 } : { x, z };
     }, w: Walker = new Walker(this.plot, new Rng(Math.floor(this.rng.next() * 1e9)), { ...GAITS[way], pace, goal }); w.scatter(); return w;
   }
   /** `owner` is where the bit of the plot is now. */
