@@ -51,6 +51,26 @@ test('what does not change takes no room', () => {
   assert.ok(size(3) > 200); assert.ok(size(6) <= 12, 'a quiet moment');
 });
 
+test('switching weapons sends only the traits, upgrades and introductions that apply', () => {
+  const sim = new Sim({ seed: 2, bugs: false }), me = sim.spawn({ name: 'me' }), known = new Set<number>(), writer = new SnapshotWriter(), reader = new SnapshotReader();
+  let n = 0;
+  const check = (trait: boolean, mk: boolean, info = false) => {
+    const sent = new Lens(sim).snapshot(me, me, ++n, 0, known, false), received = reader.read(writer.write(sent));
+    for (const s of [sent, received]) {
+      assert.equal(Object.hasOwn(s, 'info'), info);
+      assert.equal(Object.hasOwn(s.me!, 'trait'), trait);
+      assert.equal(Object.hasOwn(s.me!, 'mk'), mk);
+    }
+    assert.deepEqual(received.me, sent.me); assert.deepEqual(received.info, sent.info);
+  };
+  check(false, false, true);
+  sim.hold(me, { id: 'rifle', skin: 'mint', trait: 'strong' }); check(true, false);
+  me.weapon.mk = 2; check(true, true);
+  sim.swap(me); check(false, false);
+  me.weapon.mk = 3; check(false, true);
+  sim.swap(me); check(true, true);
+});
+
 test('a shared view checks each player before giving them a row, and keeps the simulation in its own order', () => {
   const sim = new Sim({ seed: 2, bugs: false }), owner = sim.spawn({ name: 'driver', crew: 1 }), passenger = sim.spawn({ name: 'passenger', crew: 1 }), other = sim.spawn({ name: 'stranger' });
   const x = VIEW_RADIUS * 4, y = VIEW_RADIUS * 2, ride = sim.vehicles[0]!;
