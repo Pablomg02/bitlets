@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHALLENGES, UNLOCK_IDS, MAX_ENTRY, POOLS, REWARDS, TIMED, activeChallenges, advance, dealt, entryWith, hasSkin, isBase, isFree, nearest, partsOf, rewardFor, rewardRarity, skinsOf, type Reward, type TimedChallenge, type TimedId } from '../src/index.ts';
+import { CHALLENGES, CHALLENGE_LEVELS, goalNow, goalOf, UNLOCK_IDS, MAX_ENTRY, POOLS, REWARDS, TIMED, activeChallenges, advance, dealt, entryWith, hasSkin, isBase, isFree, nearest, partsOf, rewardFor, rewardRarity, skinsOf, type Reward, type TimedChallenge, type TimedId } from '../src/index.ts';
 
 const DAY = 86_400_000, at = (s: string) => Date.parse(`${s}Z`), ids = (now: number, span: string) => activeChallenges(now).filter((c) => c.span === span).map((c) => c.id), all = Object.values(REWARDS).flat(2);
 
@@ -48,16 +48,19 @@ test('progress adds up, except for the best haul', () => {
   assert.equal(advance('kills', 3, { kills: 2 }), 5); assert.equal(advance('kills', 3, {}), 3); assert.equal(advance('kills', 3, { kills: -4 }), 3); assert.equal(advance('best_upload', 200, { best_upload: 150 }), 200); assert.equal(advance('best_upload', 200, { best_upload: 350 }), 350);
 });
 
+/** Every level of every permanent challenge done. */
+const ALL = Object.fromEntries(UNLOCK_IDS.map((id) => [CHALLENGES[id].stat, goalOf(id, CHALLENGE_LEVELS)]));
 test('the closest challenge is the one with the largest part done', () => {
   const none = new Set<string>(), week = (id: TimedId, part: number, done = false) => ({ id, value: Math.floor(TIMED[id].goal * part), reward: 'ability:repair' as Reward, done });
-  assert.deepEqual(nearest({ kills: 20, bug_leak: 20 }, none, []), { id: 'hat:pirate', value: 20 }); assert.deepEqual(nearest({ kills: 20, bug_leak: 20 }, new Set(['hat:pirate']), []), { id: 'shape:mushroom', value: 20 }, 'what is already won does not count');
+  assert.deepEqual(nearest({ kills: 20, bug_leak: 20 }, none, []), { id: 'hat:pirate', value: 20 }); assert.deepEqual(nearest({ kills: 20, bug_leak: 25 }, new Set(['hat:pirate']), []), { id: 'shape:mushroom', value: 25 }, 'what is already won goes for its next level');
+  assert.deepEqual(nearest({ kills: 90, bug_leak: 25 }, new Set(['hat:pirate']), []), { id: 'hat:pirate', value: 90, level: 2 }); assert.equal(goalNow({ id: 'hat:pirate', value: 90, level: 2 }), goalOf('hat:pirate', 2));
   assert.deepEqual(nearest({ kills: 5 }, none, [week('w_leaks', 0.5), week('w_kills', 1, true)]), { id: 'w_leaks', value: 50, reward: 'ability:repair' }, 'the ones with a deadline say what they give');
   assert.equal(nearest({ bug_leak: 25 }, none, [week('w_leaks', 0.5)])?.id, 'w_leaks', 'in a tie, first the one that ends');
-  assert.equal(nearest({}, new Set(UNLOCK_IDS), [week('w_kills', 1, true)]), null, 'nothing left');
+  assert.equal(nearest(ALL, new Set(UNLOCK_IDS), [week('w_kills', 1, true)]), null, 'nothing left');
 });
 
 test('a record that is almost beaten is not close, because each match starts it from zero', () => {
   const { goal } = CHALLENGES['shape:star'], none = new Set<string>(), others = new Set(UNLOCK_IDS.filter((id) => id !== 'shape:star'));
-  assert.equal(nearest({ best_upload: goal - 1, deaths: 1 }, none, [])?.id, 'shape:toast'); assert.deepEqual(nearest({ best_upload: goal - 1 }, others, []), { id: 'shape:star', value: goal - 1 }, 'unless there is nothing else');
+  assert.equal(nearest({ best_upload: goal - 1, deaths: 1 }, none, [])?.id, 'shape:toast'); assert.deepEqual(nearest({ ...ALL, best_upload: goal - 1 }, others, []), { id: 'shape:star', value: goal - 1 }, 'unless there is nothing else');
   assert.equal(nearest({ best_upload: goal, deaths: 9 }, none, [])?.id, 'shape:star', 'and once it is beaten, it is done');
 });
