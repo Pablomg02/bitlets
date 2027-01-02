@@ -562,7 +562,7 @@ ${p.bench(['Level', 'Price', 'Capacity it asks for', 'Wait after each weapon'])}
 <ul>
 <li><strong>To learn a trait,</strong> take apart a stored weapon that has it. You lose the weapon, and the bench knows the trait for ever.</li>
 <li><strong>To put it on,</strong> choose a stored weapon without any. It costs ${p.plot.bench.cost}, and then the bench has to wait.</li>
-<li><strong>It does not work with everything.</strong> Basic weapons and protected ones stay as they are. ${p.plot.bench.never ? `Some traits would be too strong if you could choose them, so it does not do this one: ${p.plot.bench.never}. ` : ''}It tells you before you lose anything.</li>
+<li><strong>It does not work with everything.</strong> Basic weapons and protected ones stay as they are. ${p.plot.bench.never ? `Some traits would be too strong if you could choose them, so it does not do this one: ${p.plot.bench.never}. ` : ''}A few others do not go on every weapon. It tells you before you lose anything.</li>
 <li><strong>A weapon with a trait takes ${p.plot.bench.worth} more</strong> of the ${p.n(p.ENTRY.at(-1)!)} that you can bring in, wherever the trait comes from.</li>
 </ul>
 <h2>Colours</h2>

@@ -3,7 +3,8 @@
  * tokens and a wait. Pure functions: the page uses them to show what can be done and the server to decide it. Every number of it is here. How they were chosen is in "The workbench" in docs/design.md.
  */
 import { TRAIT_IDS, WEAPON_IDS, isBase, traitsOf, type TraitId, type WeaponId } from './content.ts';
-import { TRAIT_WORTH } from './economy.ts';
+import { TRAIT_WORTH, gunWorth } from './economy.ts';
+import { ELIMINATION } from './modes.ts';
 import type { Plot, Thing } from './plot.ts';
 
 /** What the step up to each level costs, the capacity that it asks for and the hours to wait after putting a trait on a weapon. No two prices are the same: that is what tells two presses of the same button from two steps. */
@@ -13,8 +14,12 @@ export const BENCH_LEVELS = [
   { price: 6000, compute: 260, hours: 10 },
   { price: 15_000, compute: 540, hours: 6 },
 ] as const;
-/** What the bench does not do, whoever asks: on every weapon, or only on some. Those of quick trigger win too much with nearly every weapon, and big calibre with the raygun does when both wear light armour. A weapon with a trait that goes on none is never taken apart. */
-export const NOT_AT_BENCH: Partial<Record<TraitId, 'any' | readonly WeaponId[]>> = { quick: 'any', strong: ['raygun'] };
+/**
+ * What the bench does not do, whoever asks: on every weapon, or only on some. The rule: a trait stays out where it wins 60% or more of its duels against the same weapon without it, with normal bots and with hard ones
+ * too. Quick trigger does with all the weapons together, so it goes on none. Big calibre on the raygun is out for another reason: not in general, but when both wear light armour, it needs one hit less. The
+ * figures are in "The workbench" in docs/design.md. A weapon with a trait that goes on none is never taken apart.
+ */
+export const NOT_AT_BENCH: Partial<Record<TraitId, 'any' | readonly WeaponId[]>> = { quick: 'any', strong: ['raygun', 'burst'], swift: ['sniper'] };
 /** What putting one on costs: what it is worth, as everything that is bought at home. */
 export const TRAIT_COST = TRAIT_WORTH;
 
@@ -43,6 +48,8 @@ export interface BenchGun { weapon: WeaponId; trait?: TraitId; safe: boolean }
 export function whyNotLearn({ weapon, trait, safe }: BenchGun, { traits }: BenchState): BenchRefusal | null { return safe || isBase(weapon) || !trait ? 'not_that_weapon' : !LEARNABLE.includes(trait) ? 'not_that_trait' : traits.includes(trait) ? 'known_trait' : null; }
 /** What the bench knows and can put on a weapon. */
 export const canPut = ({ weapon, trait, safe }: BenchGun, { traits }: BenchState): TraitId[] => (safe || trait || isBase(weapon) ? [] : benchTraits(weapon).filter((t) => traits.includes(t)));
+/** With a trait it is worth too much for an elimination, and without one it is not. A trait cannot be taken off, so whoever is about to put it on has to know. */
+export const leavesElimination = (id: WeaponId) => gunWorth({ id }) <= ELIMINATION.most && gunWorth({ id }) + TRAIT_WORTH > ELIMINATION.most;
 /** Does it, or says why not. Nothing of this takes the weapon or the tokens: that is for whoever calls. */
 export function useBench(plot: Plot, state: BenchState, gun: BenchGun, ask: BenchAsk, now: number): { plot: Plot; state: BenchState; cost: number } | BenchRefusal {
   const bench = benchOf(plot); if (!bench) return 'no_bench';

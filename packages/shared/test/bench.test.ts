@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ARMOR, BENCH_LEVELS, LEARNABLE, MAX_ENTRY, NOT_AT_BENCH, NO_BENCH, PLOT, THINGS, TRAIT_COST, TRAIT_IDS, TRAIT_WORTH, WEAPON_IDS, act, balanceOf, benchOf, benchTraits, benchWait, canPut, entryWith, giveBack, gunWorth, isBase, keepBench, leftOf, levelOf, newPlot, priceOf, saleValue, traitsOf, useBench, whyNotLearn, type BenchGun, type BenchState, type Plot, type PlotAction, type Thing } from '../src/index.ts';
+import { ARMOR, BENCH_LEVELS, LEARNABLE, MAX_ENTRY, NOT_AT_BENCH, NO_BENCH, PLOT, THINGS, TRAIT_COST, TRAIT_IDS, TRAIT_WORTH, WEAPON_IDS, act, balanceOf, benchOf, benchTraits, benchWait, canPut, entryWith, giveBack, gunWorth, isBase, keepBench, leavesElimination, leftOf, levelOf, newPlot, priceOf, saleValue, traitsOf, useBench, whyNotLearn, type BenchGun, type BenchState, type Plot, type PlotAction, type Thing } from '../src/index.ts';
 
 const HOUR = 3_600_000, NEW = PLOT.undo * 60_000, NOW = 1_800_000_000_000, PUT: PlotAction = { a: 'put', kind: 'workbench', floor: null, x: 4, y: 10, turn: 0 };
 /** A plot with so many blades, and all the energy that they need. */
@@ -37,8 +37,10 @@ test('what it does not do is refused before the weapon is lost', () => {
   assert.equal(ask(gun({ trait: 'long' }), knows('long')), 'known_trait'); assert.equal(ask(gun(), NO_BENCH), 'not_that_weapon'); assert.equal(ask(gun({ trait: 'long', safe: true }), NO_BENCH), 'not_that_weapon'); assert.equal(whyNotLearn(gun({ weapon: 'pistol' }), NO_BENCH), 'not_that_weapon');
   assert.equal(ask(gun(), knows('deep'), 'long'), 'not_that_weapon', 'one that it does not know'); assert.equal(ask(gun({ safe: true }), knows('long'), 'long'), 'not_that_weapon'); assert.equal(ask(gun({ trait: 'deep' }), knows('long'), 'long'), 'not_that_weapon'); assert.equal(ask(gun({ weapon: 'pistol' }), knows('long'), 'long'), 'not_that_weapon'); assert.equal(ask(gun({ weapon: 'raygun' }), knows('strong'), 'strong'), 'not_that_trait'); assert.equal(ask(gun(), { traits: ['quick'], used: null }, 'quick'), 'not_that_trait', 'even if it had learned it before');
   assert.deepEqual(canPut(gun({ weapon: 'raygun' }), knows(...TRAIT_IDS)), ['long', 'deep']);
+  const on = (w: 'sniper' | 'burst' | 'rifle') => canPut(gun({ weapon: w }), knows(...TRAIT_IDS)); assert.deepEqual([on('sniper'), on('burst'), on('rifle')].map((l) => [...l].sort()), [['deep'], ['deep', 'long', 'swift'], ['deep', 'long', 'strong', 'swift']]); assert.ok(typeof ask(gun({ weapon: 'sniper', trait: 'swift' }), NO_BENCH) !== 'string', 'it can still be learned from one');
 });
 test('a trait counts for what can be brought in, and neither sells nor changes anything else', () => {
   assert.equal(TRAIT_WORTH, ARMOR.light.price); for (const id of WEAPON_IDS) for (const trait of traitsOf(id)) { assert.equal(gunWorth({ id, trait }), priceOf(id)! + TRAIT_WORTH); assert.ok(entryWith({ id, trait }) >= 0, `${id} ${trait} goes in by itself`); }
   assert.deepEqual([entryWith('laser'), entryWith({ id: 'laser' }), entryWith({ id: 'laser', trait: 'long' }), entryWith(null)], [80, 80, 35, MAX_ENTRY]); assert.equal(saleValue('rifle'), 90);
 });
+test('only the burst rifle stops fitting in an elimination because of a trait', () => { assert.deepEqual(WEAPON_IDS.filter((w) => !isBase(w) && leavesElimination(w)), ['burst']); assert.equal(gunWorth({ id: 'burst', trait: 'long' }), 265); });

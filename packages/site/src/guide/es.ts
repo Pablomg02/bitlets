@@ -562,7 +562,7 @@ ${p.bench(['Nivel', 'Precio', 'Capacidad que pide', 'Espera después de cada arm
 <ul>
 <li><strong>Para aprender un rasgo,</strong> desmonta un arma guardada que lo tenga. Te quedas sin el arma, y el banco conoce el rasgo para siempre.</li>
 <li><strong>Para ponerlo,</strong> elige un arma guardada que no tenga ninguno. Cuesta ${p.plot.bench.cost}, y después el banco tiene que esperar.</li>
-<li><strong>No vale para todo.</strong> Las armas básicas y las protegidas se quedan como están. ${p.plot.bench.never ? `Hay rasgos que serían demasiado fuertes si pudieras elegirlos, así que con este no trabaja: ${p.plot.bench.never}. ` : ''}Te avisa antes de que pierdas nada.</li>
+<li><strong>No vale para todo.</strong> Las armas básicas y las protegidas se quedan como están. ${p.plot.bench.never ? `Hay rasgos que serían demasiado fuertes si pudieras elegirlos, así que con este no trabaja: ${p.plot.bench.never}. ` : ''}Algún otro no vale para todas las armas. Te avisa antes de que pierdas nada.</li>
 <li><strong>Un arma con rasgo ocupa ${p.plot.bench.worth} más</strong> de los ${p.n(p.ENTRY.at(-1)!)} que puedes meter, venga de donde venga el rasgo.</li>
 </ul>
 <h2>Colores</h2>

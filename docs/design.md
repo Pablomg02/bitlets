@@ -517,10 +517,14 @@ On which day each one comes, in [the same simulation as the rest of the plot](#w
 | 3 | 179 (later) | 146 (174) | 73 (88) | 45 (54) |
 | 4 | Later than 180 | Later than 180 | 152 (180) | 93 (113) |
 
-**Not every trait can be chosen.** On the island one takes the trait that comes. At the bench everybody would take the best one, so one that wins too much is not there, and the bench says so before anybody loses a weapon. They are in `NOT_AT_BENCH`, in that same file, and they come from duels of bots with the same weapon, one with the trait and the other without, which are good to within five points:
+**Not every trait can be chosen.** On the island one takes the trait that comes. At the bench everybody would take the best one, so one that wins too much is not there, and the bench says so before anybody loses a weapon. **The rule: a trait stays out where it wins 60% or more of its duels against the same weapon without it, both with normal bots and with hard ones.** What is out is in `NOT_AT_BENCH`, in that same file. The figures are good to within five points:
 
-- **Quick trigger, on any weapon.** It won 65% of them against normal bots and 61% against hard ones, all weapons together, and up to 73% with the laser. That is as much as an MK2. The other four traits are about even, from 45 to 51%. If its numbers change, it can come in.
-- **Big calibre on the raygun.** It loses in general, but when both wear light armour it won from 59 to 75%, because it takes one hit less. Whoever can choose it would wear it then.
+- **Quick trigger, on any weapon.** It wins 65% with normal bots and 61% with hard ones, all weapons together, and up to 73% on the laser. That is as much as an MK2. The other four traits are about even, from 45 to 52%. If its numbers change, it can come in.
+- **Featherweight on the sniper rifle:** 60% and 65%.
+- **Big calibre on the burst rifle:** 64% and 61%.
+- **Big calibre on the raygun,** which is not out because of the rule. It loses in general, but when both wear light armour it won from 59 to 75%, because it takes one hit less. Whoever can choose it would wear it then.
+
+A trait cannot be taken off, so before paying the bench says that the weapon will take 45 more of what can be brought in. It also says when that leaves it out of [eliminations](#elimination), where the most is 250: a burst rifle goes from 220 to 265.
 
 Whether newcomers suffer, measured as with [the armoury](#the-armoury): 16 easy bots with a basic weapon among 24 normal ones that start every life with a rifle, a shotgun or a burst rifle and light armour. In the last column each of those weapons has a trait of the bench: double magazine, long barrel and big calibre. 48 rooms of 14 minutes for each column:
 
@@ -614,7 +618,7 @@ When the capacity for the next level of [the workbench](#the-workbench) is there
 | After 180 | 265 (256) | 666 (546) | 1,095 (921) |
 | The longest time without buying anything, in the first month and in the third | 4 and 10 days (5 and 9) | 3 and 7 (3 and 9) | 3 and 10 (3 and 3) |
 
-- **Servers gave a few tokens a day until the workbench came,** and that was 13 to 26% of what people got. Without them, and with the bench to pay for, capacity is about a tenth lower after a month and from a fifth to a third lower after half a year.
+- **Servers gave a few tokens a day until the workbench came,** and that was 13 to 26% of what people got. Without them, and with the bench to pay for, after a month capacity is about a tenth lower for the first two and a fifth with The Monolith, and it is from a fifth to a third lower after half a year.
 - **The long waits of the third month are for the bench:** 6,000 tokens are a week of whoever plays well, and 15,000 are ten days with The Monolith. It is the goal that was missing once the houses are over.
 - **Energy goes where it computes the most,** out of all the ways of sharing it out, so one more server or station never leaves anybody with less, unless it takes the wind away from a windmill. The street gives 5 for nothing: the first rack can run in place of the
   old computer, and a panel brings that one back.
