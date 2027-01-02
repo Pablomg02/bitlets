@@ -29,7 +29,7 @@ export class Portraits {
 
   /** Undiscovered weapons are drawn as a dark shape. */
   gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, known: boolean, marks = 0) {
-    const m = this.weapon, g = weaponModel(id, skin, false, marks); g.computeBoundingBox();
+    const m = this.weapon, g = weaponModel(id, skin, false, marks); if (!g.boundingBox) g.computeBoundingBox();
     const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), k = 168 / Math.max(size.z, size.y * 2.1);
     this.actors.visible = false; m.visible = true; m.geometry = g; m.material = known ? this.lit : this.dark; m.scale.setScalar(k); m.rotation.set(0, Math.PI / 2 - 0.35, 0.22, 'ZYX');
     m.position.copy(middle).multiplyScalar(-k).applyEuler(m.rotation);
@@ -58,7 +58,8 @@ export class Portraits {
   private shoot(canvas: HTMLCanvasElement, scene = this.scene) {
     const ratio = Math.min(2, devicePixelRatio || 1), w = Math.round((canvas.clientWidth || 120) * ratio), h = Math.round((canvas.clientHeight || 80) * ratio), c = this.camera;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    this.renderer.setSize(w, h, false); c.aspect = w / h; c.fov = c.aspect < 1.4 ? 24 * (1.4 / c.aspect) : 24; c.updateProjectionMatrix(); this.renderer.render(scene, c);
+    const image = this.renderer.domElement; if (image.width !== w || image.height !== h) this.renderer.setSize(w, h, false);
+    c.aspect = w / h; c.fov = c.aspect < 1.4 ? 24 * (1.4 / c.aspect) : 24; c.updateProjectionMatrix(); this.renderer.render(scene, c);
     const x = canvas.getContext('2d')!; x.clearRect(0, 0, w, h); x.drawImage(this.renderer.domElement, 0, 0);
   }
 }
