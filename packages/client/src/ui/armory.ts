@@ -36,11 +36,11 @@ export function kit(o: Outfit, lacks: Outfit = noOutfit(), abilities: readonly A
  * the whole price on it, and the server only sells at that price.
  */
 export class Armory {
-  private extra = { weapon: null as WeaponId | null, armor: null as ArmorId | null, patches: [] as PatchId[], ammo: [] as AmmoId[] }; private act: ArmoryActions; /** Something is being bought. */ private busy = false; private warned = false; private asked = -Infinity; /** What was being bought when the answer did not come. */ private lost: Outfit | null = null;
+  private extra = { weapon: null as WeaponId | null, armor: null as ArmorId | null, patches: [] as PatchId[], ammo: [] as AmmoId[] }; private act: ArmoryActions; /** Something is being bought. */ private busy = false; private asked = -Infinity; /** What was being bought when the answer did not come. */ private lost: Outfit | null = null;
   constructor(act: ArmoryActions) { this.act = act; }
 
   /** Forgets what was not bought. */
-  reset() { this.extra = { weapon: null, armor: null, patches: [], ammo: [] }; this.warned = false; this.lost = null; }
+  reset() { this.extra = { weapon: null, armor: null, patches: [], ammo: [] }; this.lost = null; }
   private home(p: Profile): Home { return { weapons: ordinary(p.stored).map((s) => s.weapon), armor: p.storedArmor.map((s) => ({ id: s.armor, points: s.points })), supplies: p.supplies }; }
   /** Bullets of a class that fit on top of the ones that come with those weapons. */
   private room(k: AmmoId, weapon: WeaponId | null) { const { base } = this.act.now(); return AMMO[k].max - startBullets(weapon ? [weapon, base] : [base])[k]; }
@@ -68,7 +68,7 @@ export class Armory {
   over(what: 'weapon' | 'armor' | 'patch', id: WeaponId | ArmorId | PatchId) { return !!this.against(what === 'patch' ? { patches: [...this.extra.patches, id as PatchId] } : { [what]: id }); }
   /** Changes what is to be bought, unless there is a reason not to. */
   private change(next: Partial<Armory['extra']>): boolean {
-    const p = this.act.profile(); if (!p || this.busy) return false; const no = this.against(next); this.warned = false; if (no) { this.act.say(no); return false; } this.extra = { ...this.extra, ...next }; return true;
+    const p = this.act.profile(); if (!p || this.busy) return false; const no = this.against(next); if (no) { this.act.say(no); return false; } this.extra = { ...this.extra, ...next }; return true;
   }
   /** Something from home takes the place of what was going to be bought. What no longer fits with it is not bought. */
   instead(what: 'weapon' | 'armor' | null) {
@@ -113,12 +113,12 @@ export class Armory {
     const p = this.act.profile(), { extra } = this; if (!p || this.busy) return false; if (this.lost) { const { lost } = this; if (billFor(lost, this.home(p)).cost) return false; this.asked = performance.now(); this.wear(lost, null); return true; }
     const bill = this.bill(p), whole = this.outfit(), { weapon, armor } = this.act.now(), gun = extra.weapon && !bill.weapon ? this.gun(p, extra.weapon) : null, piece = extra.armor && !bill.armor ? this.piece(p, extra.armor) : null, there = extra.ammo.filter((k) => this.used(k, whole.weapon) && !bill.ammo[k]);
     if (!gun && !piece && bill.patches.length === extra.patches.length && !there.length) return false; const patches = [...whole.patches]; for (const q of bill.patches) patches.splice(patches.lastIndexOf(q), 1); for (const k of AMMO_IDS) if (bill.ammo[k]) whole.ammo[k] = this.act.now().supplies.ammo[k];
-    this.extra = { weapon: gun ? null : extra.weapon, armor: piece ? null : extra.armor, patches: bill.patches, ammo: extra.ammo.filter((k) => !there.includes(k)) }; this.warned = false; this.asked = performance.now();
+    this.extra = { weapon: gun ? null : extra.weapon, armor: piece ? null : extra.armor, patches: bill.patches, ammo: extra.ammo.filter((k) => !there.includes(k)) }; this.asked = performance.now();
     this.act.wear(gun?.id ?? (extra.weapon ? null : weapon?.id ?? null), piece?.id ?? (extra.armor ? null : armor?.id ?? null), patches, this.upTo(whole.ammo, whole.weapon)); return true;
   }
 
-  /** Whether to go without what was chosen and not bought: it is said once, and then it is an answer. */
-  ready(): boolean { const p = this.act.profile(); if (!p || this.warned || !this.bill(p).cost) return true; this.warned = true; this.act.say(t().armory.unpaid); return false; }
+  /** Whether something was chosen and not bought. It does not go, and the window to prepare says so. */
+  unpaid(p: Profile): boolean { return this.bill(p).cost > 0; }
 
   /** Buys what is missing of an outfit at the price that they have seen. Returns what has gone wrong, or nothing. */
   private async buy(outfit: Outfit, cost: number): Promise<string | null> {

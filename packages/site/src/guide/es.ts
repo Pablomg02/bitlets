@@ -58,10 +58,12 @@ ${p.keys()}
 <h3>La tecla F hace lo que toca</h3>
 <p><kbd>F</kbd> sirve para casi todo, y el juego muestra qué hará junto a lo que vayas a usar. Si hay varias cosas a mano, este es el orden: aceptar un pacto, coger algo del suelo, bajarte del vehículo, aquello a lo que te has acercado (un cofre, una máquina o alguien a quien proponerle un pacto), un vehículo y, por último, lo que solo está cerca. Si te acaban de hacer daño, el vehículo va antes que el cofre, la máquina y el pacto, para que puedas escapar.</p>
 <h2>Antes de entrar</h2>
-${p.figure('menu-es', 'Menú principal del juego', 'El menú: con qué sales, tu parcela y los tokens que metes en la partida.')}
-<p>En el menú eliges con qué sales a la isla. Si no ves los botones, pulsa <strong>${p.t.inventory.goes}</strong>:</p>
+${p.figure('menu-es', 'Menú principal del juego', 'El menú: jugar, los desafíos, tu parcela y la ciudad.')}
+<p>Al pulsar <strong>${p.t.play}</strong> se abre una ventana para elegir qué te llevas a la isla. Aparece a partir de tu primera subida: antes no hay nada que elegir y entras directamente.</p>
+${p.figure('prepare-es', 'Ventana para elegir qué llevarse a la isla', 'A la izquierda, lo que no pierdes. A la derecha, lo que puedes perder y lo que vale.')}
+<p>A un lado está lo que no pierdes y al otro lo que pierdes si te borran. Cada cosa dice lo que vale, y caben hasta ${p.n(p.ENTRY.at(-1)!)} tokens entre todas:</p>
 <ul class="plain">
-<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Siempre es tuya, aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}, y las balas, los consumibles y la armadura que te quedaran de otras partidas.</li>
+<li><strong>Un arma básica:</strong> pistola o cuchillo, o la katana cuando la ganes. Va siempre contigo y no la pierdes aunque te borren. Tienes la comparación en ${to('weapons', 'Armas')}. También puedes llevarte una de las armas ${to('collection', 'que tengas guardadas')}, y las balas, los consumibles y la armadura que te quedaran de otras partidas.</li>
 <li><strong>Dos habilidades</strong> de las seis que hay siempre, o una de las que hayas encontrado en lugar de la segunda. Están todas en ${to('abilities', 'Habilidades')}.</li>
 <li><strong>Tokens para gastar:</strong> si tienes cuenta, puedes meter parte de los que has guardado. Lee antes ${to('tokens', 'cuándo merece la pena')}.</li>
 </ul>

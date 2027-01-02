@@ -30,6 +30,7 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 ## A match
 
 1. **Prepare.** Choose a basic or stored weapon, two abilities, of which one may be stored, what to take of your bullets, consumables and armour, what to [buy for the match](#the-armoury), and how many of your saved tokens to bring in: 0, 100, 250 or 500.
+   Pressing Play opens [one window](#what-to-take) for all of it.
 2. **Spawn on the coast**, away from everyone, with small bugs in sight and a short shield. Bots [leave you alone](#the-first-weapon) for a moment.
 3. **Hunt bugs** for tokens, [a first weapon](#the-first-weapon) and the odd ability. The further inland, the better they pay and the harder they are.
 4. **Spend or save.** Spending makes you stronger and lowers your score.
@@ -52,7 +53,7 @@ Both ways out should leave you wanting another match, so both let you start agai
 - **What does not happen every day has more room:** the best upload, having deleted whoever was in the lead, and going up to another league, which is told once when one comes back. Nothing comes with any of them.
 - **The closest challenge** is the one with the largest part done. Records, such as the best upload, only count when there is nothing else, because each match starts them from zero. Guests see the
   one that this match would have left them closest to. Private matches do not count for any, so they show none.
-- **What one brings is chosen each time that it is lost.** After being deleted the amount goes back to none, and so it does when the page is loaded again, the button to play says how much would go in, and the final screen always says how much is saved.
+- **What one brings is chosen each time that it is lost.** After being deleted the amount goes back to none, and so it does when the page is loaded again, the window before going in says how much would be lost, and the final screen always says how much is saved.
 - **A guest can play again without losing the haul.** Everything uploaded in the last 15 minutes waits, and one account gets it all. The final screens and the menu say how long is left.
 
 ## While it is an alpha
@@ -67,7 +68,7 @@ which and when.
 
 | With upload | Opens | Why then |
 |---|---|---|
-| 1 | Inventory and armoury | There is something to keep. What one goes in with is one line next to Play, and pressing it brings out the weapons and the abilities |
+| 1 | Inventory and armoury | There is something to keep. From then on Play opens [the window to choose what to take](#what-to-take): before, there is nothing to choose and it goes straight in |
 | 2 | Weekly league and ranking, creating a match, suggestions and the guide | Points need tokens |
 | 2 | Challenges and collection | They are a reason to play another one, and what each one gives can be seen |
 | 3 | The city | By then the plot has something of one's own |
@@ -80,11 +81,22 @@ which and when.
 - **The challenges are right under Play,** with the closest one, how much of it is done and what it gives. Pressing it brings out all of them, which are a tab of the inventory. Until they open, their place is there and says that they come with getting further in the game. It is the only one that
   shows itself before, so that whoever is new knows that there is something to aim for.
 - **The rest of what has not opened is not there.** No locks: the menu only says what comes with the next upload, and one's bit only has the parts that can be worn. The plot has no button to the city nor to the armoury before the menu does.
-- **The tokens to bring in** are in the menu from when there are enough for the first amount.
+- **The tokens to bring in** are in that window from when there are enough for the first amount.
 - **Guests open the same** with what they upload in that browser, and an account created there starts with it, also with what was lost for waiting too long. That only opens the menu: no tokens come with it.
 - **A session that ends closes nothing:** the browser remembers how far the account had got. Somebody else who creates an account there has their own first day. What needs an account says so, as always.
 - **Whoever had an account before has the menu as it was,** with everything in sight, and starting over closes nothing. The demo has everything too, because it is there to show what there is.
 - **Creating an account** ends with one short notice: under **Account** there is a recovery code to get, and two-step verification to turn on. Nobody has to write anything down before playing, and it is not said again, but **Account** shows who has no code what that means.
+
+## What to take
+
+Pressing Play opens one window, and everything that goes to the island is chosen there. Before, it was in four places of the menu and nobody could tell what could be lost.
+
+- **Two sides.** What is never lost: the basic weapon, two abilities and whatever is still protected. And what is lost when one is deleted: everything else that there is at home, and the saved tokens.
+- **Each thing says what it is worth,** and a bar always in sight says how much of the 500 is taken, how much would be lost and has the button to go. What is protected cannot be lost, but it counts for the limit.
+- **What does not fit says so,** and nothing that was chosen is taken out to make room for it. Only the tokens go down, which the window says, and they do not go up again by themselves.
+- **The basic weapon goes along with any other,** so choosing one does not take out the other.
+- **It is only for choosing.** Buying is in [the armoury](#the-armoury), one press away. What was chosen there and not paid for stays behind, and the window says so.
+- **Every way in from the menu goes through it:** with friends, a private match, where nothing can be lost because it is a copy, and the plot. The final screen has its own way of choosing, so playing again is as quick as before. So is going from the armoury, which already says what goes.
 
 ## Tokens
 
@@ -1010,7 +1022,7 @@ They follow the same rules as weapons, so the inventory is where the next match 
   bug is not kept either, nor [the weapon that bugs lend](#the-first-weapon). Otherwise going in and out would make them out of nothing. They are still given when somebody else picks them up: a friend who drops them does not turn
   them into something to keep.
 - **Buying to keep never pays in tokens.** Consumables and bullets cannot be sold, and armour sells for less than it costs, charges included.
-- **Nothing goes by itself after a match.** All of it is chosen each time, in the menu or on the final screen, because it can be lost and may have been bought. What was chosen and has not gone yet stays chosen, also if the page is loaded again, as far as it is still at home, and the menu shows it next to Play. One button puts together [the same as the last time](#the-armoury).
+- **Nothing goes by itself after a match.** All of it is chosen each time, in the menu or on the final screen, because it can be lost and may have been bought. What was chosen and has not gone yet stays chosen, also if the page is loaded again, as far as it is still at home, and the window that Play opens has it chosen. One button puts together [the same as the last time](#the-armoury).
 
 ### The armoury
 

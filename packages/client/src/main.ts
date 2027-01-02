@@ -90,7 +90,7 @@ function start() {
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, () => void createRoom()), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), news: (done) => tellNews(dialog, done), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
-    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => { if (menu.risks) menu.say(t().armory.chosen); else void play(menu.session.room); }, armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
+    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => menu.depart(), armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
     owner: () => { const { weapon, skin } = menu.basic, p = menu.session.profile, stored = p?.stored ?? []; return { look: settings.look, weapon, skin, guns: [...stored.map((s) => ({ id: s.weapon, skin: s.skin })), { id: weapon, skin }], gear: p ? { armor: p.storedArmor.map((s) => s.armor), patches: PATCH_IDS.flatMap((k) => Array<PatchId>(p.supplies.patches[k]).fill(k)), ammo: AMMO_IDS.filter((k) => p.supplies.ammo[k]) } : { armor: [], patches: [], ammo: [] } }; },
   });
   const home = () => away(() => door!.enter()), town = () => away(() => door!.toCity());
@@ -129,7 +129,7 @@ function start() {
     // The one from before may not be good any more.
     if (code) { const r = await api.friends(code); if (!r.ok && r.error === 'not_found') code = null; }
     if (!code) { const r = await api.invite(); if (!r.ok) { menu.working(false); menu.say(t().error[r.error]); return; } befriend((code = r.value.code)); }
-    menu.working(false); dialog.friends(code, () => menu.look(), () => void play(null));
+    menu.working(false); dialog.friends(code, () => menu.look(), () => { dialog.close(); menu.depart(() => void play(null), { lent: false }); });
   }
 
   async function play(code: string | null) {
@@ -214,7 +214,9 @@ function start() {
   }
   async function createRoom() {
     dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots); menu.working(false);
-    if (r.ok) dialog.room(r.value.code, () => void play(r.value.code)); else menu.show(t().error[r.error]);
+    // Whoever closes the window without going in would lose the match that they have just created: it goes back to it.
+    const show = (code: string) => dialog.room(code, () => { dialog.close(); menu.depart(() => void play(code), { lent: true, back: () => show(code) }); });
+    if (r.ok) show(r.value.code); else menu.show(t().error[r.error]);
   }
 
   const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); thumbs.release(); };
