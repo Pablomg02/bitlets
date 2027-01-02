@@ -81,6 +81,8 @@ export const THINGS = {
   shard: { price: 0, w: 2, d: 2, given: true },
   // Only for going all the way on the island: see FEATS in errands.ts.
   trophy: { price: 0, w: 1, d: 1, given: true },
+  // For knowing a weapon well: see mastery.ts.
+  armstand: { price: 0, w: 2, d: 1, given: true },
   // Add at the end: a page from before says how many of these it knows. See `known`.
 } as const satisfies Record<string, ThingSpec>;
 export type ThingId = keyof typeof THINGS;
