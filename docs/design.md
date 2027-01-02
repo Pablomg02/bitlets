@@ -110,6 +110,9 @@ Every token is worth the same and being deleted costs them all, so without anyth
 | 400 | 20% | 80 |
 | 600 | 30% | 180 |
 | 800 | 40% | 320 |
+| 1,200 | 60% | 720 |
+| 1,600 | 80% | 1,280 |
+| 2,000 | 100% | 2,000 |
 
 - **The step goes by everything won in that life,** also what has been spent, and the part is of what is left. Otherwise buying a Patch at 205 would cost the step, and nobody with a lot would ever spend.
 - **Going with somebody helps, up to a point.** What is picked up together counts for the step as twice one's own share at most. Two get to it as if each were alone, so it does not pay to walk apart. With the whole haul, three friends
@@ -120,9 +123,10 @@ Every token is worth the same and being deleted costs them all, so without anyth
 - **What The Ransomware takes has to be won again,** also for the step.
 - **It only goes to the saved tokens.** Leagues, challenges, errands and records count what was won. Private matches save nothing, so they give none.
 - **One line under the tokens** says what uploading would add and how much is missing for the next step, from 100 on and never with somebody close in a fight. Until the first upload, that place is for [what to go for next](#the-first-weapon).
-- **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s.
+- **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s and 2,000, 28 s.
+- **What is big is the reward, and not the strength.** The last steps are there so that there is always something left to bet for, next to [the upgrades](#upgrades), which take the same tokens: whoever buys an MK5 goes up to the last step and has nothing left to add it to.
 
-Where it comes from: 14 matches of 28 minutes with bots, 4,438 lives, each one always uploading at its own fixed amount and 25 s from one life to the next. Tokens saved every 10 minutes, give or take 15 to 50, with a last step of 50%:
+Where the first four steps come from: 14 matches of 28 minutes with bots, 4,438 lives, each one always uploading at its own fixed amount and 25 s from one life to the next. Tokens saved every 10 minutes, give or take 15 to 50, with a last step of 50%:
 
 | Uploads at | 100 | 200 | 300 | 400 | 800 |
 |---|---|---|---|---|---|
@@ -135,10 +139,24 @@ Where it comes from: 14 matches of 28 minutes with bots, 4,438 lives, each one a
 
 - **It makes staying cost less, and it does not make it a sure thing.** The best moment to leave goes from about 100 to 150 for the normal ones and from 150 to 300 for the hard ones. For the easy ones it is still 100. Whoever goes for 800 is betting, and the
   better they are the better the bet: people who are deleted less than bots gain more by staying.
-- **The last step is 40% and not 50%** because the best moments are the same with both, and it puts fewer tokens into the accounts.
+- **At 800 it is 40% and not 50%** because the best moments are the same with both, and it puts fewer tokens into the accounts.
 - **More tokens are saved.** With 50% at the end, and everybody playing as before, it was 36% more: 67 on top of 184 every 10 minutes, and no more for the good ones than for the rest. With 40% it is less. Prices stay as they are for now: watch the
   [balance report](telemetry.md), which tells it apart. If saved tokens pile up, lower the steps before raising any price.
 - **Those who are learning could be lured.** Only 41% of the lives of the easy bots get to 200 and 6% to 800. That is why the line says nothing until the first upload.
+
+Above 800, measured again with the upgrades in the game: 12 matches of 20 minutes in which nobody uploads, 2,253 lives, half of them without upgrades, which changes little. How many get to the next step, and how many would have to for the bet to be worth it:
+
+| From | To | Get there, normal bots | Breaks even at | With nothing above 40% |
+|---|---|---|---|---|
+| 400 | 800 | 38% | 43% | 43% |
+| 800 | 1,200 | 49% | 58% | 67% |
+| 1,200 | 1,600 | 47% | 67% | 75% |
+| 1,600 | 2,000 | 35%, of only 23 lives | 72% | 80% |
+
+- **It is a bet that an average bot loses, by less than before.** So leaving with 200 goes on being sensible, and whoever plays better than a bot has a reason to stay. What the upload itself costs, standing still, comes on top.
+- **Hardly anybody gets to the end:** 1% of the lives of normal bots win 2,000 and 6% win 1,200, if they never upload before.
+- **It puts few more tokens into the accounts:** 3.5% more if everybody plays as the bots do now. People who are deleted less gain more, so watch the bonus in the balance report.
+- **Two friends get to the last step with 1,000 each,** by the same rule as for the others.
 
 ### Machines and the portable shop
 

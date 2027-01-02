@@ -25,7 +25,7 @@ export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = n
 export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
 export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
 /** What uploading adds to the tokens won in that life, from so many on: a reason to stay on the island with a good haul. See "The bonus for staying" in docs/design.md. */
-export const BONUS = [{ from: 200, part: 0.1 }, { from: 400, part: 0.2 }, { from: 600, part: 0.3 }, { from: 800, part: 0.4 }] as const;
+export const BONUS = [{ from: 200, part: 0.1 }, { from: 400, part: 0.2 }, { from: 600, part: 0.3 }, { from: 800, part: 0.4 }, { from: 1200, part: 0.6 }, { from: 1600, part: 0.8 }, { from: 2000, part: 1 }] as const;
 /** With somebody, what is picked up together counts for the step as so many times one's own share, at most: no less than it would alone for two, and not the whole haul of a group for a small part of the risk. */
 export const BONUS_SHARED = 2;
 /** The step that winning so many tokens in a life reaches, or -1. */

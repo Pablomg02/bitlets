@@ -15,8 +15,8 @@ test('uploading takes longer the more you carry', () => {
 });
 
 test('winning more in a life adds more when uploading, in steps, and only to what was won on the island', () => {
-  assert.deepEqual([0, 199, 200, 399, 400, 600, 800, 2000].map((n) => bonusFor(n, n)), [0, 0, 20, 39, 80, 180, 320, 800]);
-  assert.deepEqual([0, ...BONUS.map((b) => b.from)].map(bonusStep), [-1, ...BONUS.keys()]); for (let n = 1; n < 1200; n++) assert.ok(bonusFor(n, n) >= bonusFor(n - 1, n - 1), 'winning more never adds less');
+  assert.deepEqual([0, 199, 200, 399, 400, 600, 800, 1199, 1200, 1600, 2000, 3000].map((n) => bonusFor(n, n)), [0, 0, 20, 39, 80, 180, 320, 479, 720, 1280, 2000, 3000]);
+  assert.deepEqual([0, ...BONUS.map((b) => b.from)].map(bonusStep), [-1, ...BONUS.keys()]); for (let n = 1; n < 2500; n++) assert.ok(bonusFor(n, n) >= bonusFor(n - 1, n - 1), 'winning more never adds less');
   const life = (won: number, more = {}) => ({ ...newLife(), won, ...more });
   assert.equal(bonusOf(life(0, { brought: 500 }), 500), 0, 'in and out again'); assert.equal(bonusOf(life(200, { brought: 500 }), 700), 20); assert.equal(bonusOf(life(0, { handed: 400 }), 400), 0, 'what a friend had brought');
   assert.equal(bonusOf(life(800), 400), 160, 'having spent half of it does not lower the step'); assert.equal(bonusOf(life(800, { brought: 500, paid: 500 }), 300), 120, 'nor what it brought and has spent');
