@@ -35,7 +35,9 @@ const repeat = ([x, y, a, press]: InputTick): InputTick => [x, y, a, press & PRE
 type End = Extract<ServerMessage, { t: 'end' }>;
 
 export interface Player {
-  ws: WebSocket | null; bit: Bit; account: number | null; address: string;
+  ws: WebSocket | null; bit: Bit; account: number | null;
+  /** The place counts against the networks it came from, even while away or after coming back. */
+  readonly address: string; networks?: readonly string[];
   /** The session it plays with, also while the connection is down: closing the session ends the match. */
   session: string | null;
   /** The invitation it came with. */
