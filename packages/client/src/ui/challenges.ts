@@ -1,10 +1,11 @@
 /** The challenges of now, and the place that they have in the menu. */
-import { CHALLENGES, TIMED, activeChallenges, nearest, rewardFor, type Nearest } from '@bitlets/shared';
-import { challengeCount, challengeText, partName, rewardName, t, timedCount, timedText } from '../i18n/index.ts';
+import { TIMED, activeChallenges, goalNow, nearest, rewardFor, type Nearest } from '@bitlets/shared';
+import { challengeCount, challengeText, fill, partName, rewardName, t, timedCount, timedText } from '../i18n/index.ts';
 import type { Pending, Profile } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import { h } from './dom.ts';
 import { lock, trophyIcon } from './icons.ts';
+import { medal } from './levels.ts';
 import { prize, reward } from './reward.ts';
 import type { Player } from './wardrobe.ts';
 
@@ -24,12 +25,13 @@ export class ChallengesPlace {
     if (!me.dares) return h('div', { class: 'to-dares closed' }, lock(), said(x.steps.closed));
     const c = nearest(me.stats, me.owned, pending(profile, me.owned)), button = (...inside: Node[]) => h('button', { type: 'button', class: 'to-dares', 'data-item': 'challenges', onclick: this.go }, trophyIcon(), ...inside);
     if (!c) return button(said(y.allDone));
-    const timed = 'reward' in c, goal = timed ? TIMED[c.id].goal : CHALLENGES[c.id].goal, count = timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value);
-    return button(said(timed ? timedText(TIMED[c.id]) : challengeText(c.id), /* Nothing is kept for a guest. */ me.guest ? null : h('i', { class: 'meter', role: 'img', 'aria-label': count }, h('b', { style: `width:${(c.value / goal) * 100}%` })),
-      h('span', { class: 'unseen' }, `${y.gives}: ${timed ? rewardName(c.reward) : partName(c.id)}`)), this.picture(c, me));
+    const timed = 'reward' in c, goal = goalNow(c), count = timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value, c.level);
+    return button(said(timed ? timedText(TIMED[c.id]) : challengeText(c.id, c.level), /* Nothing is kept for a guest. */ me.guest ? null : h('i', { class: 'meter', role: 'img', 'aria-label': count }, h('b', { style: `width:${(c.value / goal) * 100}%` })),
+      h('span', { class: 'unseen' }, `${y.gives}: ${timed ? rewardName(c.reward) : c.level ? fill(x.levels.mark, { n: c.level }) : partName(c.id)}`)), this.picture(c, me));
   }
   /** One that is not on the page may not have been painted. */
   private picture(c: Nearest, me: Player): HTMLElement {
+    if (!('reward' in c) && c.level) return h('span', { class: 'prize' }, medal(c.level));
     const of = 'reward' in c ? c.reward : `${c.id} ${JSON.stringify(me.look)}`; if (this.art?.of === of && this.art.e.isConnected) return this.art.e;
     const e = 'reward' in c ? prize(this.studio, c.reward) : reward(this.studio, c.id, me.look); this.art = { of, e }; return e;
   }

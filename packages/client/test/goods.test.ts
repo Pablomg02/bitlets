@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BIT_RADIUS, COLORS, DEFAULT_LOOK, EXTRAS, FREE_COLORS, HATS, SHAPES, isGood, type ExtraId, type Hat, type Shape } from '@bitlets/shared';
+import { BIT_RADIUS, COLORS, DEFAULT_LOOK, EXTRAS, FREE_COLORS, HATS, SHAPES, WEAPON_IDS, isGood, type ExtraId, type Hat, type Shape } from '@bitlets/shared';
 import { MOODS, GROUND } from '../src/render/palette.ts';
 import { bodyModel, hatModel, weaponModel } from '../src/render/models.ts';
 import { Trails, type Piece } from '../src/render/trails.ts';
@@ -74,5 +74,15 @@ test('what is left behind is small, goes at once and never gives away whoever hi
     const pieces = walk(2); assert.ok(pieces.length >= 5 && pieces.length <= 24, `${trail}: ${pieces.length}`); for (const p of pieces) { assert.ok(p.z <= 16 && (p.kind === 'cord' || p.s <= 9), `${trail}: ${p.s} at ${p.z}`); assert.ok(Math.hypot(p.x - b.x, p.y - b.y) < 260, 'close to whoever leaves it'); }
     b.cloak = true; assert.equal(walk(0.02).length, 0, `${trail} while hidden`); b.cloak = false; assert.ok(walk(0.02).length <= 4, 'and what was there before does not come back');
     b.vx = 0; walk(1.2); assert.equal(walk(0.02).length, 0, `${trail} goes`);
+  }
+});
+
+test('the marks of a weapon are told apart by how many there are, and hardly change its shape', () => {
+  for (const id of WEAPON_IDS) {
+    const bare = weaponModel(id, 'stock', false); bare.computeBoundingBox(); const count = (g: THREE.BufferGeometry) => g.attributes.position!.count, seen = new Set([count(bare)]);
+    for (const n of [1, 2, 3]) {
+      const g = weaponModel(id, 'stock', false, n); g.computeBoundingBox(); assert.ok(!seen.has(count(g)), `${id} ${n}`); seen.add(count(g));
+      for (const k of ['x', 'y', 'z'] as const) { assert.ok(g.boundingBox!.max[k] <= bare.boundingBox!.max[k] + 0.12 && g.boundingBox!.min[k] >= bare.boundingBox!.min[k] - 0.06, `${id} ${n}, ${k}`); if (k === 'z') assert.equal(g.boundingBox!.max.z, bare.boundingBox!.max.z, 'it reaches as far'); }
+    }
   }
 });

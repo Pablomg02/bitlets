@@ -1,6 +1,6 @@
 import {
   ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, marksOn, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -303,7 +303,7 @@ export class Match {
       } else { x = from[1] + (b[1] - from[1]) * mix; y = from[2] + (b[2] - from[2]) * mix; a = mixAngle(from[3] / 100, a, mix); }
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
-        id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : unpackFinish(b[6])), ...n,
+        id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, lv: who.lv, marks: marksOn(held?.id ?? WEAPON_IDS[b[5]]!, who.marks), x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : unpackFinish(b[6])), ...n,
         shield: !!(flags & FLAG.shield), cloak: !!(flags & FLAG.cloak), vest: !!(flags & FLAG.vest), armor: me ? me.armor : unpackArmor(b[12]), overclock: !!(flags & FLAG.overclock), encrypt: !!(flags & FLAG.encrypt), repair: !!(flags & FLAG.repair), blades: !!(flags & FLAG.blades), frost: !!(flags & FLAG.frost), frozen: !!(flags & FLAG.frozen), peace: !!(flags & FLAG.peace), ray: n.burning > 0 ? { length: 0, heat: n.heat } : null,
         firing: mine ? this.firing : !!(flags & FLAG.firing), traitor: !!(flags & FLAG.traitor), ride, upload: me?.upload ? clamp(me.upload[0] / me.upload[1], 0.001, 1) : b[11] ? clamp(1 - b[11] / 12, 0.05, 1) : 0,
         me: id === this.id && this.controlled, ally: allied, crown: !!best && best[0] === id && best[2] >= LEAD,

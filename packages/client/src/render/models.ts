@@ -83,8 +83,18 @@ function painter(skin: WeaponSkin | ExtraId<'paint'>): (c: string) => string {
   const [dark, middle, light] = SKIN_TONES[skin];
   return (c) => { const { r, g, b } = color(c), l = 0.3 * r + 0.59 * g + 0.11 * b; return l < 0.5 ? mix(dark, middle, Math.max(0, l - 0.3) * 2) : l < 0.78 ? mix(middle, light, (l - 0.5) * 1.2) : light; };
 }
-/** `skin` is one that the weapon has, or a paint of whoever holds it. */
-export const weaponModel = (id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, hand = true) => model(`weapon:${id}:${skin}:${hand}`, (m) => {
+/** Where the marks of a weapon go: the low side, the width and the height of the part that they go around, and how far along it each one is. */
+const BANDS: Record<WeaponId, readonly [y: number, w: number, h: number, at: readonly [number, number, number]]> = {
+  pistol: [0.02, 0.24, 0.26, [0.5, 0.62, 0.74]], knife: [-0.07, 0.1, 0.24, [0.5, 0.62, 0.74]], katana: [-0.08, 0.07, 0.2, [0.52, 0.64, 0.76]], shotgun: [0.02, 0.34, 0.17, [1.26, 1.38, 1.5]], rifle: [-0.06, 0.3, 0.24, [1, 1.16, 1.32]], raygun: [-0.1, 0.32, 0.36, [0.36, 0.48, 0.6]],
+  sniper: [0.02, 0.1, 0.1, [1.3, 1.44, 1.58]], smg: [0.02, 0.3, 0.32, [0.34, 0.47, 0.6]], double: [-0.1, 0.56, 0.28, [1.06, 1.15, 1.24]], freezer: [-0.19, 0.34, 0.34, [0.84, 0.98, 1.12]], laser: [-0.08, 0.3, 0.38, [0.3, 0.41, 0.52]], burst: [-0.04, 0.28, 0.36, [0.46, 0.59, 0.72]],
+};
+/** What shows that somebody knows a weapon: a golden ring, two, and three with a light on the one in the middle. They are told apart by how many there are, and hardly stick out, so the weapon is as easy to recognise. */
+function mark(m: Mesher, id: WeaponId, n: number) {
+  const [y, w, h, at] = BANDS[id]; for (const z of at.slice(0, n)) m.box(0, y - 0.02, z, w + 0.04, h + 0.04, 0.085, INK, { jitter: 0 }).box(0, y - 0.035, z, w + 0.07, h + 0.07, 0.045, '#ffcf4a', { jitter: 0.02 });
+  if (n === at.length) m.add('octahedron', '#7df3ff', { y: y + h + 0.05, z: at[1], sx: 0.05, sy: 0.05, sz: 0.07, jitter: 0 });
+}
+/** `skin` is one that the weapon has, or a paint of whoever holds it, and `marks` how many they have with it: see mastery.ts. */
+export const weaponModel = (id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, hand = true, marks = 0) => model(`weapon:${id}:${skin}:${hand}:${marks}`, (m) => {
   const p = painter(skin), G = p('#6a6796'), L = p('#a7a4cf');
   if (id === 'knife') m.box(0, -0.1, 0.1, 0.16, 0.2, 0.5, p('#a8776a')).box(0, -0.13, 0.36, 0.34, 0.26, 0.1, p('#f6cf7a')).box(0, -0.07, 0.78, 0.1, 0.24, 0.8, p('#dfeaf8')).add('cone4', p('#eef5ff'), { z: 1.3, rx: Math.PI / 2, sx: 0.075, sy: 0.34, sz: 0.17 });
   if (id === 'pistol') m.box(0, 0.02, 0.42, 0.24, 0.26, 0.84, G).box(0, 0.2, 0.42, 0.16, 0.08, 0.7, L).box(0, -0.34, 0.14, 0.2, 0.44, 0.24, p('#ee8d79'), { rx: -0.2 });
@@ -98,7 +108,7 @@ export const weaponModel = (id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, h
   if (id === 'freezer') { m.box(0, -0.04, 0.25, 0.42, 0.42, 1.0, p('#cfeaf7')).add('cylinder', p('#7cc4e8'), { y: 0.3, z: 0.12, rx: Math.PI / 2, sx: 0.24, sy: 0.9, sz: 0.24 }).add('cylinder', p('#e8f8ff'), { y: 0.3, z: 0.6, rx: Math.PI / 2, sx: 0.26, sy: 0.1, sz: 0.26 }).add('cylinder', G, { y: -0.02, z: 1.0, rx: Math.PI / 2, sx: 0.17, sy: 0.6, sz: 0.17 }).add('cylinder', p('#7cc4e8'), { y: -0.02, z: 1.36, rx: Math.PI / 2, sx: 0.27, sy: 0.18, sz: 0.27 }).box(0, -0.4, 0.05, 0.2, 0.36, 0.24, L); for (const [x, y, k] of [[0.18, 0.12, 0.3], [-0.16, 0.16, 0.24], [0.02, -0.2, 0.26]] as const) m.add('octahedron', '#eafaff', { x, y: y - 0.02, z: 1.5, sx: 0.07, sy: k, sz: 0.07, rx: 1.3, jitter: 0 }); }
   if (id === 'laser') { m.box(0, -0.08, 0.1, 0.3, 0.38, 0.9, p('#4d4778')).box(0, 0.14, 0.2, 0.2, 0.1, 0.8, p('#e03aa8')).box(0, -0.4, -0.05, 0.2, 0.36, 0.24, G); for (const x of [-0.13, 0.13]) m.box(x, -0.02, 1.15, 0.09, 0.16, 1.3, p('#6a6796')); for (let i = 0; i < 4; i++) m.box(0, -0.02, 0.75 + i * 0.3, 0.38, 0.24, 0.07, L); m.box(0, -0.02, 1.1, 0.08, 0.08, 1.2, '#ff9ad8', { jitter: 0 }).add('ico1', '#ffd9f1', { y: -0.02, z: 1.82, s: 0.15, jitter: 0 }); }
   if (id === 'burst') { m.box(0, -0.04, 0.2, 0.28, 0.36, 1.2, p('#9ccf72')).box(0, -0.12, -0.55, 0.24, 0.42, 0.4, p('#7fb35a')).box(0, 0.28, 0.24, 0.1, 0.08, 0.72, G).box(0, 0.2, -0.06, 0.1, 0.14, 0.1, G).box(0, 0.2, 0.54, 0.1, 0.14, 0.1, G).box(0, 0.02, 1.16, 0.13, 0.13, 0.86, G); for (const z of [1.02, 1.24, 1.46]) m.box(0, 0.02, z, 0.24, 0.22, 0.1, p('#f7cd74')); m.box(0, -0.4, -0.2, 0.15, 0.44, 0.26, p('#f7cd74'), { rx: 0.15 }).box(0, -0.34, 0.34, 0.16, 0.36, 0.2, G, { rx: -0.2 }); }
-  if (isPaint(skin)) decorate(m, skin); if (hand) m.add('ico1', '#fff4e2', { y: -0.1, z: 0.1, s: 0.22, jitter: 0.02 });
+  if (isPaint(skin)) decorate(m, skin); if (marks) mark(m, id, marks); if (hand) m.add('ico1', '#fff4e2', { y: -0.1, z: 0.1, s: 0.22, jitter: 0.02 });
 }, false, 9);
 
 /* ---------- Bugs ---------- */

@@ -32,6 +32,7 @@ const NONE: readonly Away[] = [];
 const ARROW_EDGE: Shape = [[33, 0], [15, -15], [15, 15]], ARROW: Shape = [[28, 0], [17, -9], [17, 9]];
 const SIGN_EDGE: Shape = [[-15, -16], [16, -15], [15, 16], [-16, 15]], SIGN: Shape = [[-12, -13], [13, -12], [12, 13], [-13, 12]];
 const FRIEND_EDGE: Shape = [[17, 0], [-10, -14], [-5, 0], [-10, 14]], FRIEND: Shape = [[11, 0], [-5, -8], [-1, 0], [-5, 8]];
+const LEVEL_EDGE: Shape = [[0, -7.5], [7, 0], [7, 5.5], [0, -0.5], [-7, 5.5], [-7, 0]], LEVEL: Shape = [[0, -4.5], [4.5, 0.4], [4.5, 2.6], [0, -1.6], [-4.5, 2.6], [-4.5, 0.4]];
 const CIRCLE: Shape = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; });
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, market: 150, open: 62 };
 /** Hats that would hide the health if it were not higher. */
@@ -67,6 +68,7 @@ export class Overlay {
         if (b.me || !b.name) continue;
         const wide = writeName(c, b.name, b.look.tag, x, top - 13, 14, b.ally ? TEAM : '#fff');
         if (b.league) paintBadge(c, b.league, x - wide / 2 - 12, top - 13, 18);
+        if (b.lv) this.level(x - wide / 2 - (b.league ? 24 : 5), top - 13, b.lv);
         if (b.bot) this.face(x + wide / 2 + 4, top - 19, b.level);
         if (b.mk) { c.textAlign = 'left'; c.font = `13px ${TITLE}`; this.outlined(`MK${b.mk}`, x + wide / 2 + (b.bot ? 28 : 6), top - 13, 13, b.mk >= SEEN_MK ? '#ffcf4a' : '#8df2ff'); }
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
@@ -212,6 +214,8 @@ export class Overlay {
     const { c } = this; c.font = `${size}px ${TITLE}`; c.textAlign = 'left'; const r = size * 0.5, left = x - (c.measureText(String(n)).width + r * 2.3) / 2;
     for (const [p, f] of COIN) this.poly(p, left + r, y, r, f); this.outlined(String(n), left + r * 2.4, y + size * 0.05, size);
   }
+  /** The level of an account ends at `x`, before the name. With its arrow, or it would look like part of it. */
+  private level(x: number, y: number, n: number) { const { c } = this; c.textAlign = 'right'; this.outlined(String(n), x, y, 12, '#d9c8ff'); const left = x - c.measureText(String(n)).width - 7; this.poly(LEVEL_EDGE, left, y, 1, INK); this.poly(LEVEL, left, y, 1, '#b79bf5'); }
   private bar(x: number, y: number, w: number, k: number, fill: string) {
     const { c } = this, half = w / 2;
     if (x + half < -5 || x - half > this.w + 5 || y < -7 || y > this.h + 7) return;

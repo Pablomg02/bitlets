@@ -1,4 +1,4 @@
-import { AMMO_IDS, ARMOR, MAX_PATCHES, MAX_STORED_PATCHES, PATCHES, PATCH_IDS, priceOf, armorSale, type ArmorId, type Rarity, type AmmoId, type PatchId, type Supplies, PROTECTED_DAYS, isSold, hasSkin, partsOf, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO_IDS, ARMOR, MAX_PATCHES, MAX_STORED_PATCHES, PATCHES, PATCH_IDS, priceOf, armorSale, type ArmorId, type Rarity, type AmmoId, type PatchId, type Supplies, PROTECTED_DAYS, isSold, hasSkin, partsOf, rewardRarity, type Span, ABILITIES, BASE_WEAPONS, FOUND_ABILITIES, FREE_ABILITIES, abilitySale, MAX_STORED, UNLOCK_IDS, saleValue, WEAPON_IDS, canStartWith, isUnlock, rarityOf, skinsOf, type AbilityId, type Unlock, type WeaponId, type WeaponSkin, CHALLENGE_LEVELS, challengeLevel, marksAt, masteryOf, STAND_AT, HAUL_POINTS, MASTERY_MOST } from '@bitlets/shared';
 import { pending } from './challenges.ts';
 import { challengeText, duration, fill, itemName, number, rewardName, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Pending, Profile, Stored, StoredAbility, StoredArmor } from '../net/api.ts';
@@ -7,6 +7,7 @@ import type { Shown } from '../demo.ts';
 import type { Armory } from './armory.ts';
 import { rarityTag, type Card } from './card.ts';
 import { bottle, h, tabs } from './dom.ts';
+import { accountLevel, medal, weaponLevel } from './levels.ts';
 import { abilityIcon, ammoIcon, armorIcon, lock } from './icons.ts';
 import { picture, prize, reward } from './reward.ts';
 import { bar, meter, type Player } from './wardrobe.ts';
@@ -34,10 +35,10 @@ export class Inventory {
   render(me: Player, profile: Profile | null, abilities: readonly AbilityId[], chosen: Stored | null, found: StoredAbility | null, armor: StoredArmor | null, supplies: Supplies, wrong = ''): HTMLElement[] {
     const x = t(), y = x.inventory; if (!me.dares) this.tab = 'ready';
     return [h('h2', null, x.tabInventory), ...(me.dares ? [tabs(x.tabInventory, (['ready', 'collection', 'challenges'] as const).map((value) => ({ value, label: y.tabs[value] })), this.tab, (v) => { this.tab = v; this.reset(); this.card.hide(); this.act.redraw(); })] : []),
-      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen, found, armor, supplies, wrong) : this.tab === 'collection' ? this.collection(profile) : this.challenges(me, profile))];
+      ...(this.tab === 'ready' ? this.ready(me, profile, abilities, chosen, found, armor, supplies, wrong) : this.tab === 'collection' ? this.collection(profile, me) : this.challenges(me, profile))];
   }
 
-  private gun(id: WeaponId, skin: WeaponSkin, known: boolean, className = 'gun') { return picture(className, (c) => this.studio.gun(c, id, skin, known)); }
+  private gun(id: WeaponId, skin: WeaponSkin, known: boolean, className = 'gun', marks = 0) { return picture(className, (c) => this.studio.gun(c, id, skin, known, marks)); }
   private section(title: string, help: string, ...items: HTMLElement[]) { return h('section', { class: 'shelf' }, h('h3', null, title), h('p', { class: 'note' }, help), h('div', { class: 'things' }, items)); }
 
   /* ---------- What you can use now ---------- */
@@ -103,21 +104,23 @@ export class Inventory {
   }
 
   /* ---------- Everything you have ever held ---------- */
-  private collection(p: Profile | null): HTMLElement[] {
+  private collection(p: Profile | null, me: Player): HTMLElement[] {
     const x = t(), have = new Set(p?.collection ?? BASE_WEAPONS.filter((w) => canStartWith(w)).map((w) => `${w}:stock`)), stats = new Map((p?.weapons ?? []).map((w) => [w.id, w])), top = p?.weapons.find((w) => w.seconds > 0), n = p?.totals ?? {};
     const all = WEAPON_IDS.flatMap((w) => skinsOf(w).map((s) => `${w}:${s}`)), foundWeapons = WEAPON_IDS.filter((w) => skinsOf(w).some((s) => have.has(`${w}:${s}`))), found = all.filter((i) => have.has(i));
     const how = (w: WeaponId, s: WeaponSkin) => { const id = `weapon:${w}`; return s === 'firewall' ? x.howFirewall : s === 'goose' ? x.howGoose : s !== 'stock' ? '' : isUnlock(id) ? challengeText(id) : isSold(w) ? x.howStock : x.howRare[w as keyof typeof x.howRare]; };
     const fact = (k: string, v: string) => h('div', null, h('dt', null, k), h('dd', null, v));
+    const marks = (w: WeaponId) => marksAt(masteryOf(w, me.stats));
     const bestSkin = (w: WeaponId) => skinsOf(w).filter((s) => have.has(`${w}:${s}`)).at(-1) ?? 'stock';
     return [
-      p ? h('div', { class: 'favourite' }, top ? this.gun(top.id, bestSkin(top.id), true, 'gun large') : null, h('div', null, h('small', null, x.mostUsed), h('h3', null, top ? x.weapon[top.id] : x.none), top ? h('p', { class: 'note' }, fill(x.weaponStats, { kills: number(top.kills), time: duration(top.seconds) })) : null),
+      p ? h('div', { class: 'favourite' }, top ? this.gun(top.id, bestSkin(top.id), true, 'gun large', marks(top.id)) : null, h('div', null, h('small', null, x.mostUsed), h('h3', null, top ? x.weapon[top.id] : x.none), top ? h('p', { class: 'note' }, fill(x.weaponStats, { kills: number(top.kills), time: duration(top.seconds) })) : null),
         h('dl', { class: 'facts' }, fact(x.kills, number(n.kills ?? 0)), fact(x.deaths, number(n.deaths ?? 0)), fact(x.bugsKilled, number(Object.entries(n).reduce((q, [k, v]) => q + (k.startsWith('bug_') ? v : 0), 0))), fact(x.played, duration(n.seconds ?? 0)), fact(x.bestUpload, number(n.best_upload ?? 0)), ...(n.best_bonus ? [fact(x.bestBonus, `+${number(n.best_bonus)}`)] : []), ...(n.best_mk ? [fact(x.bestMk, `MK${n.best_mk}`)] : []), ...(n.rounds ? [fact(x.round.played, number(n.rounds)), fact(x.round.wins, number(n.round_wins ?? 0)), ...(n.round_best ? [fact(x.round.best, fill(x.round.nth, { n: n.round_best }))] : [])] : []), fact(x.driven, n.metres && n.metres >= 1000 ? `${(n.metres / 1000).toFixed(1)} km` : `${n.metres ?? 0} m`)))
         : this.pitch(x.collectionGuest),
+      ...(p ? [accountLevel(me.stats), h('p', { class: 'note' }, fill(x.levels.help, { most: MASTERY_MOST, haul: HAUL_POINTS, stand: STAND_AT }))] : []),
       h('p', { class: 'count' }, h('b', null, `${foundWeapons.length}/${WEAPON_IDS.length}`), ` ${x.weaponsFound}`, h('b', null, `${found.length}/${all.length}`), ` ${x.skinsFound}`), h('p', { class: 'note' }, x.howFound),
       ...WEAPON_IDS.map((w) => {
         const s = stats.get(w), known = foundWeapons.includes(w);
         return h('section', { class: 'weapon' }, h('div', { class: 'title' }, h('h3', null, known ? x.weapon[w] : '???'), rarityTag(rarityOf(w)), s ? h('small', null, fill(x.weaponStats, { kills: number(s.kills), time: duration(s.seconds) })) : null),
-          h('div', { class: 'skins' }, skinsOf(w).map((k) => { const mine = have.has(`${w}:${k}`); return h('figure', { class: mine ? '' : 'unknown' }, this.gun(w, k, mine), h('figcaption', null, mine ? x.skin[k] : how(w, k), rarityOf(w, k) === 'legendary' ? rarityTag('legendary') : null)); })));
+          p && known ? weaponLevel(w, me.stats) : null, h('div', { class: 'skins' }, skinsOf(w).map((k) => { const mine = have.has(`${w}:${k}`); return h('figure', { class: mine ? '' : 'unknown' }, this.gun(w, k, mine, 'gun', mine ? marks(w) : 0), h('figcaption', null, mine ? x.skin[k] : how(w, k), rarityOf(w, k) === 'legendary' ? rarityTag('legendary') : null)); })));
       }),
       // Always in sight, so everybody knows what there is to look for. The card says where.
       this.section(x.inventory.toFind, x.inventory.toFindHelp, ...FOUND_ABILITIES.map((a) => this.card.on(h('button', { type: 'button', class: 'thing' }, abilityIcon(a), h('b', null, x.ability[a]), rarityTag(ABILITIES[a].rarity)), { ability: a }))),
@@ -136,9 +139,13 @@ export class Inventory {
     })));
   }
   private challenges(me: Player, profile: Profile | null): HTMLElement[] {
-    const x = t(), y = x.inventory, look = me.look, row = (id: Unlock) => { const done = me.owned.has(id); return h('li', { class: done ? 'done' : '' }, reward(this.studio, id, look), h('div', null, h('b', null, partName(id)), h('p', null, challengeText(id)), done ? h('small', { class: 'won' }, y.done) : me.guest ? null : meter(id, me.stats))); };
+    const x = t(), y = x.inventory, look = me.look, row = (id: Unlock) => {
+      // What it gives comes with the first level. The next ones only leave their mark on it.
+      const level = challengeLevel(id, me.stats, me.owned), next = Math.min(CHALLENGE_LEVELS, level + 1), all = level === CHALLENGE_LEVELS;
+      return h('li', { class: all ? 'done' : '' }, h('span', { class: 'medalled' }, reward(this.studio, id, look), level ? medal(level) : null), h('div', null, h('b', null, partName(id)), h('p', null, challengeText(id, next)), level ? h('small', { class: 'won' }, `${y.done}. ${fill(x.levels.step, { n: level, total: CHALLENGE_LEVELS })}`) : null, all || me.guest ? null : meter(id, me.stats, next)));
+    };
     const all = pending(profile, me.owned), of = (span: Span) => all.filter((c) => c.span === span), block = (title: string, span: Span) => (of(span).length ? [this.timed(title, of(span), me.guest)] : []);
     return [...(me.guest ? [this.pitch(y.guest)] : []), ...block(y.week, 'week'), ...block(y.month, 'month'), h('p', { class: 'note' }, fill(y.timedHelp, { n: PROTECTED_DAYS })),
-      h('section', { class: 'shelf' }, h('h3', null, y.always), h('p', { class: 'note' }, y.challengesHelp), h('ul', { class: 'challenges' }, [...UNLOCK_IDS].sort((a, b) => Number(me.owned.has(a)) - Number(me.owned.has(b))).map(row)))];
+      h('section', { class: 'shelf' }, h('h3', null, y.always), h('p', { class: 'note' }, y.challengesHelp), h('ul', { class: 'challenges' }, [...UNLOCK_IDS].sort((a, b) => challengeLevel(a, me.stats, me.owned) - challengeLevel(b, me.stats, me.owned)).map(row)))];
   }
 }
