@@ -30,8 +30,8 @@ test('it never looks done before it is', () => { assert.equal(errandCount('pact'
 
 /** A server with an errand done. */
 function house(errands: Errands, gifts?: ThingId[]) {
-  let plot = bare(gifts), is = errands; const asked: string[] = [], refuse: ApiError[] = [], state = (): Result<PlotState> => ({ ok: true, value: { plot, waiting: 0, now: MONDAY, errands: is } });
-  const keeper: Keeper = { load: async () => state(), collect: async () => ({ ok: false, error: 'offline' }), build: async (o) => { await soon(); asked.push(o.a); const r = act(plot, o, MONDAY); if (typeof r === 'string') return { ok: false, error: r }; plot = r.plot; return state(); }, errand: async (a: ErrandAsk) => { await soon(); asked.push(a.e); const no = refuse.shift(), r = no ?? heed(plot, is, a); if (typeof r === 'string') return { ok: false, error: r }; plot = r.plot; is = r.errands; return state(); } };
+  let plot = bare(gifts), is = errands; const asked: string[] = [], refuse: ApiError[] = [], state = (): Result<PlotState> => ({ ok: true, value: { plot, now: MONDAY, errands: is } });
+  const keeper: Keeper = { load: async () => state(), build: async (o) => { await soon(); asked.push(o.a); const r = act(plot, o, MONDAY); if (typeof r === 'string') return { ok: false, error: r }; plot = r.plot; return state(); }, errand: async (a: ErrandAsk) => { await soon(); asked.push(a.e); const no = refuse.shift(), r = no ?? heed(plot, is, a); if (typeof r === 'string') return { ok: false, error: r }; plot = r.plot; is = r.errands; return state(); } };
   return { s: new PlotStore(keeper, { tokens: () => 0, take: () => {} }), asked, refuse, other: (a: ErrandAsk) => { const r = heed(plot, is, a); assert.ok(typeof r !== 'string'); plot = r.plot; is = r.errands; }, get plot() { return plot; } };
 }
 const done = async (s: PlotStore) => { for (let i = 0; i < 50 && s.busy; i++) await soon(); assert.ok(!s.busy); }, READY: Errands = { now: 'boxes', values: { boxes: ERRANDS.boxes.goal } };

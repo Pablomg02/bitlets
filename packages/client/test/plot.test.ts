@@ -121,15 +121,14 @@ test('the light goes with the clock, and changes forwards', () => {
 /* ---------- Keeping it ---------- */
 const soon = () => new Promise((r) => setTimeout(r, 0));
 test('without an account one can build with tokens that are not real, by the same rules', async () => {
-  let now = 0; const { keeper, purse } = trial(() => now), s = new PlotStore(keeper, purse, () => now); assert.equal(await s.load(), null); assert.equal(s.tokens, PLOT.trial);
-  const first = s.ready; assert.ok(first > 0); assert.equal(s.collect(), first); assert.equal(s.tokens, PLOT.trial + first); assert.equal(s.collect(), 0, 'not twice'); await soon(); assert.equal(s.tokens, PLOT.trial + first); assert.equal(s.ready, 0); now += 86_400; assert.equal(s.ready, first, 'a day later there is as much again');
-  assert.ok(s.build([{ a: 'put', kind: 'solar', floor: null, x: 4, y: 6, turn: 0 }])); assert.equal(s.tokens, PLOT.trial + first - THINGS.solar.price, 'it shows at once'); assert.ok(!s.build([{ a: 'put', kind: 'reactor', floor: null, x: 11, y: 6, turn: 0 }]), 'not with more than there is'); assert.ok(!s.build([{ a: 'put', kind: 'solar', floor: null, x: 4, y: 6, turn: 0 }]), 'nor on top of something'); await soon(); assert.ok(!s.busy); assert.equal(s.plot!.things.length, 21);
+  const { keeper, purse } = trial(), s = new PlotStore(keeper, purse); assert.equal(await s.load(), null); assert.equal(s.tokens, PLOT.trial);
+  assert.ok(s.build([{ a: 'put', kind: 'solar', floor: null, x: 4, y: 6, turn: 0 }])); assert.equal(s.tokens, PLOT.trial - THINGS.solar.price, 'it shows at once'); assert.ok(!s.build([{ a: 'put', kind: 'reactor', floor: null, x: 11, y: 6, turn: 0 }]), 'not with more than there is'); assert.ok(!s.build([{ a: 'put', kind: 'solar', floor: null, x: 4, y: 6, turn: 0 }]), 'nor on top of something'); await soon(); assert.ok(!s.busy); assert.equal(s.plot!.things.length, 21);
 });
 /** A server that does what it is told, in order, and can refuse. */
 function far() {
   /** How much later it is there. */
-  const clock = { late: 0 }, now = () => Date.now() + clock.late; let plot = newPlot(), tokens = 5000; const refuse: ApiError[] = [], asked: PlotAction[] = [], state = (): Result<PlotState & { profile: any }> => ({ ok: true, value: { plot, waiting: 0, now: now(), profile: { tokens } } }); let shown = tokens;
-  const keeper: Keeper = { load: async () => state(), collect: async () => ({ ok: false, error: 'offline' }), build: async (o, cost) => { await soon(); asked.push(o); const e = refuse.shift(); if (e) return { ok: false, error: e }; const r = act(plot, o, now()); if (typeof r === 'string') return { ok: false, error: r }; if (r.cost !== cost) return { ok: false, error: 'new_price' }; plot = r.plot; tokens -= r.cost; return state(); } };
+  const clock = { late: 0 }, now = () => Date.now() + clock.late; let plot = newPlot(), tokens = 5000; const refuse: ApiError[] = [], asked: PlotAction[] = [], state = (): Result<PlotState & { profile: any }> => ({ ok: true, value: { plot, now: now(), profile: { tokens } } }); let shown = tokens;
+  const keeper: Keeper = { load: async () => state(), build: async (o, cost) => { await soon(); asked.push(o); const e = refuse.shift(); if (e) return { ok: false, error: e }; const r = act(plot, o, now()); if (typeof r === 'string') return { ok: false, error: r }; if (r.cost !== cost) return { ok: false, error: 'new_price' }; plot = r.plot; tokens -= r.cost; return state(); } };
   return { store: new PlotStore(keeper, { tokens: () => shown, take: (p) => { shown = p.tokens; } }), refuse, asked, set late(n: number) { clock.late = n; }, get late() { return clock.late; }, get plot() { return plot; }, get tokens() { return tokens; }, other(o: PlotAction) { plot = go(plot, o); } };
 }
 const done = async (s: PlotStore) => { for (let i = 0; i < 50 && s.busy; i++) await soon(); assert.ok(!s.busy); };

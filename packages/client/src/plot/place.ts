@@ -110,7 +110,7 @@ export const windsOf = (plot: Plot, t: Thing) => energyOf(plot, t) - thingOf(t.k
 export const isServer = (kind: ThingId) => !!thingOf(kind).compute;
 export type Shelf = 'servers' | 'energy' | 'garden';
 export const SHELVES: Record<Shelf, ThingId[]> = { servers: [], energy: [], garden: [] };
-for (const id of Object.keys(THINGS)) if (isThing(id)) SHELVES[thingOf(id).compute ? 'servers' : thingOf(id).give ? 'energy' : 'garden'].push(id);
+/* The workbench is with the house: see page.ts. */ for (const id of Object.keys(THINGS)) if (isThing(id) && id !== 'workbench') SHELVES[thingOf(id).compute ? 'servers' : thingOf(id).give ? 'energy' : 'garden'].push(id);
 /** The garden in parts, so that one finds things on a phone. What the week brings and what the house gives are apart. */
 export type Part = 'week' | 'plants' | 'things' | 'given';
 export const PARTS: readonly Part[] = ['week', 'plants', 'things', 'given'];

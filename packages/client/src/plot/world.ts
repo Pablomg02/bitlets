@@ -176,8 +176,8 @@ export class PlotWorld {
   private boxOf(t: Thing): Box { const { x, y, z } = placeOf(t.kind, t, this.plot.house), a = areaOf(t.kind, t), h = Math.max(6, this.piece(t.kind, true, looks(t.kind, t.id)).height); return t.floor === null ? { x, y, z, w: a.w * METRE * 0.92, h, d: a.d * METRE * 0.92 } : { x, y, z, w: 42, h: FLOOR - SLAB, d: 40 }; }
   /** The tanks where the tokens are, seen through the front. */
   private jars(): Box { const [x, , z] = this.vault(), few = this.plot.house < 3; return { x, y: floorAt(0), z, w: few ? 46 : 124, h: few ? 46 : 76, d: 44 }; }
-  /** Where the tokens are, for the button that collects them and for the ones that fly. */
-  vault(): Point { const r = rooms(this.plot.house); return [r.right - (this.plot.house < 3 ? 31 : 70), floorAt(0) + (this.plot.house < 3 ? 30 : 48), r.front - 40]; }
+  /** Where the tokens are. */
+  private vault(): Point { const r = rooms(this.plot.house); return [r.right - (this.plot.house < 3 ? 31 : 70), floorAt(0) + (this.plot.house < 3 ? 30 : 48), r.front - 40]; }
 
   /* ---------- Drawing ---------- */
   look(e: Eye, now = false) { const k = kept(e, this.plot.house, this.room); if (now || this.calm) { this.eye = k; this.want = null; } else this.want = k; }

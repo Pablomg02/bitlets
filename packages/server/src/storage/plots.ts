@@ -92,13 +92,14 @@ export class Plots {
   open(account: number): Kept & { back: number } {
     const row = this.db.prepare('SELECT house, things, next, spent, paint FROM plots WHERE account = ?').get(account) as Row | undefined;
     if (!row) {
-      const plot = newPlot(), now = this.now(); this.db.prepare('INSERT INTO plots (account, house, things, next, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, ?)').run(account, plot.house, JSON.stringify(plot.things), plot.next, now, JSON.stringify(plot.paint));
+      const plot = newPlot(), now = this.now(); this.db.prepare('INSERT INTO plots (account, house, things, next, at, spent, since, paint) VALUES (?, ?, ?, ?, ?, 0, ?, ?)').run(account, plot.house, JSON.stringify(plot.things), plot.next, now, now, JSON.stringify(plot.paint));
       return { plot, spent: 0, back: 0 };
     }
     const { plot, back } = mend(row.house, JSON.parse(row.things), row.next, JSON.parse(row.paint), this.now());
     return { plot, spent: row.spent, back };
   }
+  /** With when that was: the leagues count what its servers have computed since then. */
   save(account: number, { plot, spent }: Kept) {
-    this.db.prepare('UPDATE plots SET house = ?, things = ?, next = ?, spent = ?, paint = ? WHERE account = ?').run(plot.house, packed(plot), plot.next, spent, JSON.stringify(plot.paint), account);
+    this.db.prepare('UPDATE plots SET house = ?, things = ?, next = ?, at = ?, spent = ?, paint = ? WHERE account = ?').run(plot.house, packed(plot), plot.next, this.now(), spent, JSON.stringify(plot.paint), account);
   }
 }

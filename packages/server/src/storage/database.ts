@@ -153,11 +153,10 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN progress_reset INTEGER;`,
   // What sets a weapon apart from the rest of its kind (see TRAITS in the shared package), if anything does.
   `ALTER TABLE stored ADD COLUMN trait TEXT;`,
-  // Servers stop giving tokens. What each plot had waiting is paid here, once and to everybody, and `last_tip` (see last-tip.ts) says how much that is. `daily` is the last day, counted from 1970, in which an upload
+  // Servers stop giving tokens. What each plot had waiting is paid here, once and to everybody, and `last_tip` (see last-tip.ts) says how much that is. `at` stays: it is when the plot last changed, which the leagues need. `daily` is the last day, counted from 1970, in which an upload
   // got the tokens of the first one of the day.
   `UPDATE accounts SET tokens = tokens + (SELECT last_tip(house, things, paint, waiting, at) FROM plots WHERE account = accounts.id) WHERE id IN (SELECT account FROM plots);
    ALTER TABLE plots DROP COLUMN waiting;
-   ALTER TABLE plots DROP COLUMN at;
    ALTER TABLE accounts ADD COLUMN daily INTEGER NOT NULL DEFAULT 0;`,
   // What the workbench of each account knows, as the names of the traits with spaces between them, and when it last put one on a weapon (see benches.ts). The bench itself is one more thing of the plot.
   `CREATE TABLE benches (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, traits TEXT NOT NULL, used INTEGER) STRICT;`,
