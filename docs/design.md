@@ -855,19 +855,22 @@ Two weapons of a kind used to differ only in their skin, so whoever had a good o
 
 An outfit of [the armoury](#the-armoury) only says the kind of weapon, so "the same again" never takes one with a trait if machines sell it: whoever keeps a good one does not want to lose it by mistake.
 
-Each weapon that can have them, over 14 rooms of 12 minutes in which the 40 bots are normal and start every life with it, some with each trait and some with none. How many times each one deletes for each time that it is deleted, against the same weapon without a trait:
+Measured with bots, against the same weapon without a trait and with all the weapons that can have it together. The duels are one against one with nobody else around, 400 with each weapon, and say how many
+are won of those that somebody wins. The matches are 45 of 12 minutes with normal bots and 45 with hard ones, 40 in each, who start every life with the weapon, some with each trait and some with none. They say how many times each one deletes for each time that it is deleted.
 
-| Trait | Against none | Margin |
-|---|---|---|
-| Quick trigger | +8% | -4% to +21% |
-| Big calibre | +2% | -13% to +20% |
-| Double magazine | +1% | -10% to +13% |
-| Long barrel | -13% | -26% to +1% |
-| Featherweight | -17% | -28% to -4% |
+| Trait | Duels, normal | Duels, hard | Matches | Margin |
+|---|---|---|---|---|
+| Big calibre | 48% | 49% | 0% | -11% to +15% |
+| Double magazine | 49% | 50% | -2% | -11% to +8% |
+| Long barrel | 51% | 51% | -6% | -14% to +2% |
+| Quick trigger | 65% | 61% | -14% | -21% to -6% |
+| Featherweight | 45% | 52% | -15% | -23% to -5% |
 
-- **The last two are worse only in the hands of bots.** Without taking anything away, over 10 rooms with three weapons, bots with a longer barrel still do worse, because they shoot from further away and miss more, and with more speed they do the same as without.
-  People run away, keep their distance and choose when to fight: watch these two with them before giving them anything else.
+- **Quick trigger is for a duel.** It wins about two out of three on most weapons, up to 73% on the laser, but over a whole match, with the bugs and everybody else around, it does worse than having none. Watch it with people, who choose when to fight.
+- **Some suit one weapon and not another.** Big calibre on the raygun wins only 28% of its duels, and featherweight on the sniper rifle 60% and on the shotgun 34%, with normal bots.
+- **Long barrel and featherweight may be worth more to people,** who run away, keep their distance and choose when to fight: watch these two with them before giving them anything else.
 - **The first numbers were far from even:** big calibre gave 38% more, and the double magazine 25%. That is where what they take away comes from.
+- **Bots fight from the same distance with a trait as without it.** They used to work it out with its numbers, and it jumped: with featherweight or a longer barrel they shot from several times as far away. The figures from before that, those two first ones included, are not to be compared with these.
 
 ### Upgrades
 

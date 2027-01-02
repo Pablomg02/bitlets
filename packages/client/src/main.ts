@@ -276,7 +276,8 @@ function start() {
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
     overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, places: match ? hud.covered : null, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
   }
-  void document.fonts.load('20px "Titan One"'); menu.show(); void seek(true);
+  // The default sample is a space, shared by two font files. Names with extra letters load the other one when needed.
+  void document.fonts.load('20px "Titan One"', 'A'); menu.show(); void seek(true);
   world.then(({ GameView }) => requestAnimationFrame(() => {
     // Loading it, starting it and the first frame go apart, so that the page can answer in between.
     try { view = new GameView(picture, 2720, 5000); } catch (e) { console.error(e); blind = true; void play(null); return; }
