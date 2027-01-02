@@ -1,6 +1,7 @@
 import type { Mk, AbilityId, AmmoId, ArmorId, BotLevel, BotSkill, BugId, ItemId, Ware, Look, PatchId, RingId, VehicleId, WeaponId, WeaponSkin, ZoneId } from '../content.ts';
 import type { ToughBug } from '../errands.ts';
 import type { Gunner, Held } from '../gun.ts';
+import type { Levels } from '../mastery.ts';
 import type { Worn } from './armor.ts';
 import type { Given } from './given.ts';
 import type { Manners, Sign } from './peace.ts';
@@ -81,7 +82,7 @@ export interface Brain {
 
 export interface Bit extends Gunner {
   kind: 'bit';
-  id: number; name: string; look: Look; bot: boolean; /** The badge next to its name: see league.ts. */ league?: number;
+  id: number; name: string; look: Look; bot: boolean; /** The badge next to its name: see league.ts. */ league?: number; /** What it shows of its levels: see mastery.ts. */ levels?: Levels;
   x: number; y: number; vx: number; vy: number; kx: number; ky: number; r: number;
   /** Intended movement, from -1 to 1. */
   mx: number; my: number; a: number; firing: boolean;

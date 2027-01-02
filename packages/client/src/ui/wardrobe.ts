@@ -1,4 +1,4 @@
-import { CHALLENGES, COLORS, DEAR, EXTRAS, GOODS, GOOD_IDS, PARTS, WEAPON_IDS, isGood, isOpen, isUnlock, progress, within, type Extra, type Good, type Look, type Part, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { goalOf, marksAt, masteryOf, COLORS, DEAR, EXTRAS, GOODS, GOOD_IDS, PARTS, WEAPON_IDS, isGood, isOpen, isUnlock, progress, within, type Extra, type Good, type Look, type Part, type Stats, type Unlock, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { challengeCount, challengeText, fill, number, partName, t, wareText } from '../i18n/index.ts';
 import { BEST, CLOSE, STAGE, isAct, rehearse } from '../render/rehearsal.ts';
 import type { Studio } from '../render/studio.ts';
@@ -11,7 +11,7 @@ import { bareFor, withPart } from './reward.ts';
 export interface Player { look: Look; weapon: WeaponId; /** Of the basic weapon. */ skin: WeaponSkin; /** What the account has unlocked, discovered and bought. */ owned: ReadonlySet<string>; stats: Stats; guest: boolean; name: string; /** Saved. */ tokens: number; /** What they are saving for. */ wish: Good | null; /** What has come within reach since the last time that they looked. */ fresh: ReadonlySet<Good>; /** Whether the shop has opened for them, and the challenges. Until then what only comes out of there is not in sight. */ sells: boolean; dares: boolean }
 export interface WardrobeActions { wear(l: Look): void; buy(g: Good): void; wish(g: Good | null): void; signUp(): void; redraw(): void }
 export const bar = (part: number, text: string) => h('div', { class: 'progress' }, h('div', { class: 'meter' }, h('b', { style: `width:${part * 100}%` })), h('small', null, text));
-export const meter = (id: Unlock, stats: Stats) => { const n = progress(id, stats); return bar(n / CHALLENGES[id].goal, challengeCount(id, n)); };
+export const meter = (id: Unlock, stats: Stats, level = 1) => { const n = progress(id, stats, level); return bar(n / goalOf(id, level), challengeCount(id, n, level)); };
 /** How far the saved tokens go towards something. */
 export const savings = (g: Good, saved: number) => bar(Math.min(1, saved / GOODS[g]), fill(t().shop.of, { n: number(Math.min(saved, GOODS[g])), total: number(GOODS[g]) }));
 
@@ -137,8 +137,11 @@ export class Wardrobe {
     const kind = kindOf(id), look = bareFor(p.look, id);
     return this.picture(`${where}${id}${kind === 'tag' ? p.name : ''}`, look, (c) => {
       if (kind === 'paint') this.studio.gun(c, 'raygun', look.paint!, true); else if (kind === 'tag') this.sign(c, p.name, look.tag);
-      // Whoever has been walking leaves something behind.
-      else if (isAct(kind)) for (let i = kind === 'trail' ? 24 : 0; i >= 0; i--) this.studio.demo(c, rehearse(kind, look, 'pistol', BEST[kind] - i / 30, 9), CLOSE[kind], BEST[kind] - i / 30);
+      // Walk the whole trail, but only its last frame belongs in the picture.
+      else if (isAct(kind)) for (let i = kind === 'trail' ? 24 : 0; i >= 0; i--) {
+        const time = BEST[kind] - i / 30;
+        this.studio.demo(i === 0 ? c : null, rehearse(kind, look, 'pistol', time, 9), CLOSE[kind], time);
+      }
       else this.studio.still(c, look, 'pistol');
     });
   }
@@ -151,7 +154,7 @@ export class Wardrobe {
   animate(time: number) {
     const p = this.player; if (!p || !this.portrait?.isConnected) return;
     const shown = this.trying ?? this.latest, look = shown ? withPart(p.look, shown) : p.look, kind = shown ? kindOf(shown) : this.tab === 'paint' && look.paint ? 'paint' : null, guns = kind === 'paint', weapon = guns ? WEAPON_IDS[Math.floor(time / EACH_WEAPON) % WEAPON_IDS.length]! : p.weapon;
-    if (kind && isAct(kind)) this.studio.demo(this.portrait, rehearse(kind, look, weapon, time), STAGE[kind], time); else this.studio.bit(this.portrait, look, weapon, time, guns ? 'stock' : p.skin, guns);
+    if (kind && isAct(kind)) this.studio.demo(this.portrait, rehearse(kind, look, weapon, time), STAGE[kind], time); else this.studio.bit(this.portrait, look, weapon, time, guns ? 'stock' : p.skin, guns, marksAt(masteryOf(weapon, p.stats)));
     if ((look.tag || this.tab === 'tag') && !(kind && isAct(kind)) && this.studio.ready) { const c = this.portrait.getContext('2d')!, k = this.portrait.width / Math.max(1, this.portrait.clientWidth); c.save(); c.textBaseline = 'middle'; writeName(c, p.name, look.tag, this.portrait.width / 2, 24 * k, 18 * k); c.restore(); }
     if (!this.queue.length || !this.studio.ready) return;
     for (const end = performance.now() + PAINTING; this.queue.length && performance.now() < end;) { const [c, paint] = this.queue.shift()!; if (c.isConnected) { paint(c); this.painted.add(c); } }

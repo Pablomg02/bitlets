@@ -224,10 +224,10 @@ function start() {
     // What was brought in went with it. Bringing as much again is for them to say, not for the button to do.
     if (m.how === 'deleted' && settings.entry && !m.of) menu.setEntry(0); const fresh = profile ? api.me().then((r) => { if (r.ok && r.value && menu.session.profile) menu.refresh(r.value); }) : null;
     const show = () => dialog.ended(m, {
-      studio, look: settings.look, menu: () => toMenu(), again: () => { if (m.of) { rejoin(); return; } dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
+      studio, look: settings.look, menu: () => toMenu(), again: () => { if (m.of) { rejoin(); return; } dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, look: settings.look, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
       watch: m.of && m.place !== 1 && !m.cut && !m.away && match ? () => { watching = true; dialog.close(); } : null,
       entry: profile && !m.of ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
-      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, updating: renewal.coming, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
+      isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, done: () => menu.done, wear: (id) => menu.putOn(id), worn: () => settings.look, toppled, updating: renewal.coming, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
     if (!match) { show(); dialog.leaves(() => toMenu()); } else if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }
