@@ -595,7 +595,7 @@ export class Accounts {
   /** What the others see of its levels in a match. Whoever hides from the ranking tells no numbers. */
   levels(id: number): Levels { return levelsOf(this.stats(id), !this.db.prepare('SELECT 1 FROM accounts WHERE id = ? AND in_ranking = 1').get(id)); }
   /** What the house gives to whoever has got far enough with a weapon. Returns whether it is the first time. */
-  private stand(id: number): boolean { const stats = this.stats(id); return WEAPON_IDS.some((w) => masteryOf(w, stats) >= STAND_AT) && this.errands.feat(id, 'mastery'); }
+  private stand(id: number, stats: Stats): boolean { return WEAPON_IDS.some((w) => masteryOf(w, stats) >= STAND_AT) && this.errands.feat(id, 'mastery'); }
 
   private discoverBasics(id: number) { for (const item of BASICS) this.discover(id, item); }
   private discover(id: number, item: string) { return this.db.prepare('INSERT OR IGNORE INTO collection VALUES (?, ?, ?)').run(id, item, this.now()).changes === 1; }
@@ -608,9 +608,9 @@ export class Accounts {
   /** A weapon that can be chosen counts as discovered too. */
   private unlock(id: number, u: Unlock) { this.discover(id, u); if (u.startsWith('weapon:')) this.discover(id, `${u.slice('weapon:'.length)}:stock`); }
   /** Gives whatever the totals of an account have earned and it does not have yet. */
-  private award(id: number): Unlock[] {
+  private award(id: number, stats?: Stats): Unlock[] {
     const owned = this.collection(id), left = UNLOCK_IDS.filter((u) => !owned.has(u)); if (!left.length) return [];
-    const stats = this.stats(id), won = left.filter((u) => isDone(u, stats));
+    const current = stats ?? this.stats(id), won = left.filter((u) => isDone(u, current));
     for (const u of won) this.unlock(id, u);
     return won;
   }
@@ -625,12 +625,21 @@ export class Accounts {
   }
 
   /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
-  record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const before = reached(this.totals(id)), old = this.stats(id), saved = this.write(id, outcome, true), there = this.nameOf(id) !== null, unlocked = there ? this.award(id) : [], levels = there ? climbed(old, this.stats(id)) : null, stand = there && this.stand(id);
-    // A challenge can be won without uploading, and what it gives is not to stay behind a closed door: it counts as the first step.
-    if (there && !reached(this.totals(id)) && this.keeps(id)) this.open(id, 1); const now = reached(this.totals(id)), opens = STEPS.find((s) => !hasOpened(s, before) && hasOpened(s, now)); return { ...saved, ...(opens ? { opens } : {}), unlocked, levels, stand, next: there ? this.next(id) : null }; }); }
+  record(id: number, outcome: Outcome): Saved {
+    return transaction(this.db, () => {
+      const before = this.stats(id), saved = this.write(id, outcome, true);
+      if (this.nameOf(id) === null) return { ...saved, unlocked: [], levels: null, stand: false, next: null };
+      let after = this.stats(id);
+      const unlocked = this.award(id, after), levels = climbed(before, after), stand = this.stand(id, after);
+      // A challenge can be won without uploading, and what it gives is not to stay behind a closed door: it counts as the first step.
+      if (!reached(after) && this.keeps(id)) { after = { ...after, opened: 1 }; this.open(id, after.opened); }
+      const was = reached(before), now = reached(after), opens = STEPS.find((s) => !hasOpened(s, was) && hasOpened(s, now));
+      return { ...saved, ...(opens ? { opens } : {}), unlocked, levels, stand, next: this.next(id, after) };
+    });
+  }
   /** Whether there has been no other today, by the clock of the server. It writes it down, so it is only said once. */
   private firstToday(id: number): boolean { return this.db.prepare('UPDATE accounts SET daily = ?1 WHERE id = ?2 AND daily < ?1').run(Math.floor(this.now() / DAY), id).changes === 1; }
-  private next(id: number): Nearest | null { const owned = this.collection(id); return nearest(this.stats(id), owned, this.pending(id, owned)); }
+  private next(id: number, stats: Stats): Nearest | null { const owned = this.collection(id); return nearest(stats, owned, this.pending(id, owned)); }
   /** The challenge that a guest would be closest to with an account that had only this life. */
   nextFor(life: Life, ending: Ending, tokens: number): Nearest | null {
     const none = new Set<string>(), won = wonIn(life, ending, tokens), sums: Stats = { ...sumsOf(life, ending, tokens), best_upload: recordIn(life, ending, tokens) };
@@ -761,18 +770,20 @@ export class Accounts {
     const header = transaction(this.db, () => {
       const a = (this.profileRow ??= this.db.prepare('SELECT name, tokens, tokens + spent AS worth, look, created, in_ranking AS shown, name_removed AS removed, progress_reset AS reset FROM accounts WHERE id = ?')).get(id) as { name: string; tokens: number; worth: number; look: string; created: number; shown: number; removed: number | null; reset: number | null } | undefined;
       if (!a) return null;
+      const totals = this.totals(id), weapons = this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons'];
       // An existing account may already meet the requirements for a new award.
-      this.award(id); this.stand(id);
-      return { a, league: this.leagues.brief(id), rank: (this.place ??= ranking(this.db))(a.worth) };
+      const stats = statsOf(totals, weapons);
+      this.award(id, stats); this.stand(id, stats);
+      return { a, totals, weapons, league: this.leagues.brief(id), rank: (this.place ??= ranking(this.db))(a.worth) };
     });
     if (!header) return null;
-    const { a, league, rank } = header;
+    const { a, totals, weapons, league, rank } = header;
     const collection = this.collection(id), bought = this.bought(id);
     return {
       name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), new Set([...collection, ...bought])), rank, created: a.created, bought,
-      weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
+      weapons: weapons.filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
-      totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
+      totals, stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
       challenges: this.pending(id, collection),
       twoFactor: this.second.isOn(id), backupLeft: this.second.backupLeft(id), twoFactorEnds: this.second.request(id)?.until ?? null, notice: this.notices.of(id), recovery: this.recoveryOf(id) !== null, previousRecoveryUntil: this.previous.until(id), nameChange: this.nameChange(id), nameRemoved: a.removed, progressReset: a.reset, inRanking: !!a.shown, league,
     };
