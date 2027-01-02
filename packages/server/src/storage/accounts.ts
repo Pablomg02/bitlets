@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { DEEP_HAUL, STEPS, bonusFor, bonusOf, prizeFor, PRIZED, isAllIn, reachedIn, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, type RangeState, weekOf, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId, isTrait, type TraitId, STAND_AT, climbed, levelsOf, masteryOf, usedMost, WEAPON_IDS, type Climb, type Levels, DAILY, useBench, type BenchRefusal } from '@bitlets/shared';
+import { DEEP_HAUL, STEPS, bonusFor, bonusOf, prizeFor, PRIZED, isAllIn, reachedIn, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, type RangeState, weekOf, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId, isTrait, type TraitId, STAND_AT, climbed, levelsOf, masteryOf, usedMost, WEAPON_IDS, type Climb, type Levels, DAILY, useBench, type BenchRefusal, type MonumentId } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Reports, type Reported } from './reports.ts';
 import { Armories, noMarks, type Marks } from './armories.ts';
@@ -10,6 +10,7 @@ import { Claims } from './claims.ts';
 import { Errands, readAsk } from './errands.ts';
 import { transaction } from './database.ts';
 import { Leagues } from './leagues.ts';
+import { Monuments } from './monuments.ts';
 import { Ranges } from './ranges.ts';
 import { ranking } from './ranking.ts';
 import { isName, isNewName, nameKey } from './names.ts';
@@ -43,7 +44,7 @@ export interface Saved { unlocked: Unlock[]; won: Won[]; /** What uploading so m
   /** The ids of what is in the inventory now. */
   stored?: number; storedAbility?: number; storedArmor?: number;
   /** Whether it beats every upload from before. The first one has nothing to beat. */
-  best: boolean; /** What it has opened in the menu. */ opens?: Step; /** The challenge that is closest to being done. */ next: Nearest | null; /** The errand of the house that it has moved on. */ errand: { id: ErrandId; value: number } | null }
+  best: boolean; /** What it has opened in the menu. */ opens?: Step; /** The challenge that is closest to being done. */ next: Nearest | null; /** The errand of the house that it has moved on. */ errand: { id: ErrandId; value: number } | null; /** What it has brought to what their city builds. */ helped: { id: MonumentId; n: number } | null }
 export interface Won { id: TimedId; reward: Reward }
 
 /** Until `until` it is protected: it cannot be lost or sold, and it takes up no room. */
@@ -114,7 +115,7 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private errands: Errands; private cities: Cities; private reports: Reports; private leagues: Leagues; private ranges: Ranges; private armories: Armories; private benches: Benches; private cityTurn: Promise<unknown> = Promise.resolve();
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private errands: Errands; private cities: Cities; private reports: Reports; private leagues: Leagues; private ranges: Ranges; private armories: Armories; private benches: Benches; private monuments: Monuments; private cityTurn: Promise<unknown> = Promise.resolve();
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
@@ -127,7 +128,7 @@ export class Accounts {
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.errands = new Errands(db); this.cities = new Cities(db, now); this.reports = new Reports(db, now); this.leagues = new Leagues(db, now); this.ranges = new Ranges(db, now); this.armories = new Armories(db); this.benches = new Benches(db);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.errands = new Errands(db); this.cities = new Cities(db, now); this.reports = new Reports(db, now); this.leagues = new Leagues(db, now); this.ranges = new Ranges(db, now); this.armories = new Armories(db); this.benches = new Benches(db); this.monuments = new Monuments(db, now, (account, id) => void this.errands.feat(account, id));
   }
 
   /* ---------- Signing up and in ---------- */
@@ -372,7 +373,7 @@ export class Accounts {
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* Only the ones that they sent, and not whose plot it was. That somebody has reported theirs, and when, would say who: there may be only one neighbour. */ plot_reports: all("SELECT at, 'you' AS reporter, settled FROM plot_reports WHERE reporter = ? ORDER BY at"), leagues: all('SELECT league, week, grp, seat, since, at, computed, won, seen, pace, held, played, last FROM leagues WHERE account = ?').map((l) => ({ ...l, last: JSON.parse((l as { last: string | null }).last ?? 'null') })), ranges: all('SELECT week, points FROM ranges WHERE account = ?'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), errands: all('SELECT id, value, doing, given FROM errands WHERE account = ? ORDER BY id'), benches: all('SELECT traits, used FROM benches WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount, bought, trait FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* Only the ones that they sent, and not whose plot it was. That somebody has reported theirs, and when, would say who: there may be only one neighbour. */ plot_reports: all("SELECT at, 'you' AS reporter, settled FROM plot_reports WHERE reporter = ? ORDER BY at"), leagues: all('SELECT league, week, grp, seat, since, at, computed, won, seen, pace, held, played, last FROM leagues WHERE account = ?').map((l) => ({ ...l, last: JSON.parse((l as { last: string | null }).last ?? 'null') })), ranges: all('SELECT week, points FROM ranges WHERE account = ?'), monument_help: all('SELECT city, n, added, fresh FROM monument_help WHERE account = ? ORDER BY city, n'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), errands: all('SELECT id, value, doing, given FROM errands WHERE account = ? ORDER BY id'), benches: all('SELECT traits, used FROM benches WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount, bought, trait FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -493,7 +494,7 @@ export class Accounts {
   /** Opens the plot of whoever is signed in, in one transaction with their tokens. `work` gives how the plot is left, or the same one if it has not changed it. */
   private withPlot(session: Session, work: (kept: Kept, tell: Accounts['onPlot']) => Kept | Refusal): PlotState | Refusal {
     const id = session.account, told: Parameters<Accounts['onPlot']>[] = [], r = transaction(this.db, () => {
-      if (!this.sessions.isOpen(session)) return 'signed_out';
+      if (!this.sessions.isOpen(session)) return 'signed_out'; this.monuments.catchUp(id);
       const { back, ...found } = this.plots.open(id), { gifts } = this.errands.of(id); if (gifts.length) found.plot = { ...found.plot, gifts }; let kept: Kept = found;
       if (back) { kept = { ...found, spent: this.unspend(id, found.spent, back) }; this.add(id, back); this.leagues.settle(id, false); this.plots.save(id, kept); told.push(['plot_sale', back]); }
       const left = work(kept, (...t) => void told.push(t)); if (typeof left === 'string') return left; if (left !== kept) { this.leagues.settle(id, this.inLeague(id)); this.plots.save(id, left); }
@@ -553,8 +554,8 @@ export class Accounts {
     // From here on nothing waits, so whoever has just hidden or left is not in it.
     if (!this.sessions.isOpen(session)) return null;
     const { shown, barred } = this.db.prepare('SELECT in_city AS shown, barred FROM accounts WHERE id = ?').get(id) as { shown: number; barred: number | null }, state: Omit<CityState, 'people'> = { city: place?.city ?? null, seat: place?.seat ?? null, shown: !!shown && barred === null, ...(barred === null ? {} : { barred: true as const }), now: this.now() };
-    const people = (place ? this.cities.people(place.city, id) : []).map((p) => `{"seat":${p.seat},"name":${JSON.stringify(p.name)},"look":${JSON.stringify(cleanLook(JSON.parse(p.look), this.owned(p.account)))},"plot":${p.plot}}`);
-    return `${JSON.stringify(state).slice(0, -1)},"people":[${people.join()}]}`;
+    const monument = place && transaction(this.db, () => this.monuments.state(id, place.city)), people = (place ? this.cities.people(place.city, id) : []).map((p) => `{"seat":${p.seat},"name":${JSON.stringify(p.name)},"look":${JSON.stringify(cleanLook(JSON.parse(p.look), this.owned(p.account)))},"plot":${p.plot}}`);
+    return `${JSON.stringify({ ...state, ...(monument ? { monument } : {}) }).slice(0, -1)},"people":[${people.join()}]}`;
   }
   /** Whether the others see its plot. It does not move: a bot is seen in its place. */
   /** Returns whether the others see them from now on. What they want is kept also while the host has their plot out of sight. */
@@ -625,7 +626,9 @@ export class Accounts {
   /** Saves what happened in one life and returns the challenges it completed. `tokens` is what reached the cloud. */
   record(id: number, outcome: Outcome): Saved { return transaction(this.db, () => { const before = reached(this.totals(id)), old = this.stats(id), saved = this.write(id, outcome, true), there = this.nameOf(id) !== null, unlocked = there ? this.award(id) : [], levels = there ? climbed(old, this.stats(id)) : null, stand = there && this.stand(id);
     // A challenge can be won without uploading, and what it gives is not to stay behind a closed door: it counts as the first step.
-    if (there && !reached(this.totals(id)) && this.keeps(id)) this.open(id, 1); const now = reached(this.totals(id)), opens = STEPS.find((s) => !hasOpened(s, before) && hasOpened(s, now)); return { ...saved, ...(opens ? { opens } : {}), unlocked, levels, stand, next: there ? this.next(id) : null }; }); }
+    if (there && !reached(this.totals(id)) && this.keeps(id)) this.open(id, 1); const now = reached(this.totals(id)), opens = STEPS.find((s) => !hasOpened(s, before) && hasOpened(s, now)); return { ...saved, ...(opens ? { opens } : {}), unlocked, levels, stand, helped: there ? this.help(id, outcome) : null, next: there ? this.next(id) : null }; }); }
+  /** What a life brings to the monument of their city. Nothing for whoever does not live in one. */
+  private help(id: number, { life, tokens }: Outcome) { const place = this.cities.placeOf(id); return place && this.monuments.add(id, place.city, { tokens: wonForLeague(life, tokens), bugs: Object.values(life.bugs).reduce((n, k) => n + k, 0), chests: life.boxes ?? 0 }); }
   /** Whether there has been no other today, by the clock of the server. It writes it down, so it is only said once. */
   private firstToday(id: number): boolean { return this.db.prepare('UPDATE accounts SET daily = ?1 WHERE id = ?2 AND daily < ?1').run(Math.floor(this.now() / DAY), id).changes === 1; }
   private next(id: number): Nearest | null { const owned = this.collection(id); return nearest(this.stats(id), owned, this.pending(id, owned)); }
@@ -636,7 +639,7 @@ export class Accounts {
   }
   private addWeaponStats?: StatementSync; private addTotals?: StatementSync; private recordBest?: StatementSync;
   /** Returns what did not fit was sold for. `here` is for a life of an account: what a guest had uploaded before creating it is not the first upload of a day, because the final screen has already said what it was worth. */
-  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome, here = false): Omit<Saved, 'unlocked' | 'next' | 'opens' | 'levels' | 'stand'> {
+  private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome, here = false): Omit<Saved, 'unlocked' | 'next' | 'opens' | 'levels' | 'stand' | 'helped'> {
     if (!this.nameOf(id)) return { best: false, bonus: 0, prize: 0, refund: 0, daily: 0, most: false, trophy: false, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
     const stored = gun ? this.store(id, 'weapon', gun.id, gun.skin, 1, gun.trait) : null, storedAbility = ability ? this.store(id, 'ability', ability) : null, storedArmor = armor ? this.store(id, 'armor', armor.id, 'stock', armor.points) : null;
     const sold = gun && !stored ? saleValue(gun.id) : 0, abilitySold = ability && !storedAbility ? abilitySale(ability) : 0, armorSold = armor && !storedArmor ? armorSale(armor.id, armor.points) : 0, tokens = carried + sold + abilitySold + armorSold, kept = supplies ? this.storeSupplies(id, supplies) : noSupplies();

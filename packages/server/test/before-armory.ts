@@ -1,5 +1,5 @@
 /** Leaves a database as it was before the firing range, for the tests that go back from there to an older one. The number is that of the version just before. */
-export const BEFORE_RANGE = 'DROP TABLE ranges; PRAGMA user_version = 26;';
+export const BEFORE_RANGE = 'DROP TABLE monuments; DROP TABLE monument_help; DROP TABLE ranges; PRAGMA user_version = 26;';
 /** Leaves a database as it was before the workbench, when servers gave tokens, for the same. */
 export const BEFORE_BENCH = `${BEFORE_RANGE} DROP TABLE benches; ALTER TABLE accounts DROP COLUMN daily; ALTER TABLE plots ADD COLUMN waiting REAL NOT NULL DEFAULT 0 CHECK (waiting >= 0); PRAGMA user_version = 24;`;
 /** Leaves a database as it was before levels, which only count what was already there, for the same. */

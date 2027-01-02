@@ -169,6 +169,13 @@ const MIGRATIONS = [
   // The best round of each account in the firing range, in the week that it is from (see ranges.ts).
   `CREATE TABLE ranges (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, week INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points >= 0)) STRICT;
    CREATE INDEX ranges_by_week ON ranges (week);`,
+  // What each city builds (see monuments.ts): how many it has finished (`n`), how fast its bots go with this one (`pace`), the day that it began (`since`), the first `day` that has not been counted, both from 1970, and what
+  // there was of it then (`done`). And what each account has brought to each one: what is counted (`added`), and what nobody else sees until the day ends (`fresh`).
+  `CREATE TABLE monuments (city INTEGER PRIMARY KEY, n INTEGER NOT NULL, pace REAL NOT NULL, since INTEGER NOT NULL, day INTEGER NOT NULL, done INTEGER NOT NULL) STRICT;
+   CREATE TABLE monument_help (
+     account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, city INTEGER NOT NULL, n INTEGER NOT NULL, added INTEGER NOT NULL DEFAULT 0 CHECK (added >= 0), fresh INTEGER NOT NULL DEFAULT 0 CHECK (fresh >= 0), PRIMARY KEY (account, city, n)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX monument_help_by_city ON monument_help (city, n);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

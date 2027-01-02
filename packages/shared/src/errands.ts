@@ -5,6 +5,7 @@
 import { SEEN_MK } from './content.ts';
 import { BONUS, bonusStep } from './economy.ts';
 import { LEAST_HAUL, advance, type TimedStat } from './challenges.ts';
+import { MONUMENTS } from './monument.ts';
 import type { Stats } from './unlocks.ts';
 import type { Plot, PlotRefusal, THINGS, ThingId } from './plot.ts';
 
@@ -34,9 +35,9 @@ export const ERRAND_IDS = Object.keys(ERRANDS) as ErrandId[];
 export const isErrand = (v: unknown): v is ErrandId => typeof v === 'string' && Object.hasOwn(ERRANDS, v);
 /**
  * What the house gives by itself, to whoever does something rare on the island. Nobody has to choose it before: it would hurt to do it while on another errand. The ids are in databases, next to those of the
- * errands. `risk` is for uploading with one of the strongest weapons, or with the last step of the bonus, and `mastery` for getting to level STAND_AT with a weapon.
+ * errands. `risk` is for uploading with one of the strongest weapons, or with the last step of the bonus, `mastery` for getting to level STAND_AT with a weapon, and the rest for having helped the city with a monument, once it is finished.
  */
-export const FEATS = { risk: { gives: 'trophy' }, mastery: { gives: 'armstand' } } as const satisfies Record<string, { gives: GivenId }>;
+export const FEATS = { risk: { gives: 'trophy' }, mastery: { gives: 'armstand' }, rocket: { gives: MONUMENTS.rocket.gives }, worm: { gives: MONUMENTS.worm.gives }, clock: { gives: MONUMENTS.clock.gives } } as const satisfies Record<string, { gives: GivenId }>;
 export type FeatId = keyof typeof FEATS;
 export const FEAT_IDS = Object.keys(FEATS) as FeatId[];
 /** `mk` is the best upgrade that it has uploaded with and `won` all that it has won in that life, if anything of it was left for the bonus. */

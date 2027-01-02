@@ -8,6 +8,7 @@ export * from './shelf.ts';
 export * from './plot.ts';
 export * from './errands.ts';
 export * from './city.ts';
+export * from './monument.ts';
 export * from './challenges.ts';
 export * from './league.ts';
 export * from './steps.ts';

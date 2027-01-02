@@ -8,6 +8,7 @@ import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, P
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
+import type { MonumentId } from './monument.ts';
 import type { Climb } from './mastery.ts';
 import type { Mode } from './modes.ts';
 import type { Supplies } from './supplies.ts';
@@ -272,6 +273,8 @@ export type ServerMessage =
       won?: { id: TimedId; reward: Reward }[];
       /** The errand that this life has moved on, and how much of it is done now. */
       errand?: { id: ErrandId; value: number };
+      /** What this life has brought to the monument of their city. Only when it is something. */
+      helped?: { id: MonumentId; n: number };
       /** Permanent challenges completed with this match. */
       unlocked?: Unlock[];
       /** What has gone up with this life, and whether the house gives something for it. */

@@ -43,7 +43,7 @@ function world(at = mkdtempSync(join(dir, 'world-'))) {
 const names = (c: CityState) => c.people.map((p) => p.name).sort();
 
 test('whoever enters the city gets a seat, and keeps it', async () => {
-  const w = world(), a = w.someone(), first = await a.enter(); assert.deepEqual(first, { city: 1, seat: first.seat, shown: true, now: time, people: [] }); assert.ok(first.seat! >= 0 && first.seat! < SEATS); for (let i = 0; i < 3; i++) for (const c of [await a.city(), await a.enter()]) assert.equal(c.seat, first.seat);
+  const w = world(), a = w.someone(), first = await a.enter(); assert.deepEqual(first, { city: 1, seat: first.seat, shown: true, now: time, monument: { n: 0, percent: 0, own: 0, people: [], past: [] }, people: [] }); assert.ok(first.seat! >= 0 && first.seat! < SEATS); for (let i = 0; i < 3; i++) for (const c of [await a.city(), await a.enter()]) assert.equal(c.seat, first.seat);
   const b = w.someone(), theirs = await b.enter(); assert.equal(theirs.city, 1); assert.deepEqual(theirs.people, [{ seat: first.seat!, name: a.name, look: theirs.people[0]!.look, plot: seen(newPlot()) }]); assert.deepEqual(names(await a.city()), [b.name], 'and each sees the other, never themselves');
 });
 
@@ -110,7 +110,7 @@ test('others get the name, the look, and what there is and where. Nothing else',
   await a.enter(); const state = await b.enter(), me = state.people.find((p) => p.name === a.name)!, own = ((await (await ask('GET', '/api/me/plot', a.cookie)).json()) as PlotState).plot; assert.deepEqual(me.plot, seen(own)); assert.equal(me.plot.paint.roof, 'sky');
   // Every key that there is, however deep, so that whatever is added one day has to be looked at.
   const keys = new Set<string>(), walk = (v: unknown) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(k); walk(x); } }; walk(state);
-  assert.deepEqual([...keys].sort(), ['city', 'color', 'eyes', 'floor', 'hat', 'house', 'id', 'kind', 'look', 'name', 'now', 'paint', 'people', 'plot', 'roof', 'seat', 'shape', 'shown', 'things', 'turn', 'walls', 'x', 'y']); assert.doesNotMatch(JSON.stringify(state), /54321|50121|lemon/);
+  assert.deepEqual([...keys].sort(), ['city', 'color', 'eyes', 'floor', 'hat', 'house', 'id', 'kind', 'look', 'monument', 'n', 'name', 'now', 'own', 'paint', 'past', 'people', 'percent', 'plot', 'roof', 'seat', 'shape', 'shown', 'things', 'turn', 'walls', 'x', 'y']); assert.doesNotMatch(JSON.stringify(state), /54321|50121|lemon/);
 });
 
 test('a plot changes for the others when it changes, also its colours, and a broken one does not reach them', async () => {
