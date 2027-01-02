@@ -54,14 +54,18 @@ const alone = (row: VehicleRow): VehicleRow => { const r: VehicleRow = [...row];
 
 export function selfOf(sim: Sim, b: Bit): Self {
   const back = backOf(b);
-  return {
+  // Keep the same object shape for all the common fields, even when players switch weapons.
+  const self: Self = {
     x: round2(b.x), y: round2(b.y), vx: round2(b.vx), vy: round2(b.vy), kx: round2(b.kx), ky: round2(b.ky), hp: Math.max(0, Math.ceil(b.hp)), tokens: Math.floor(b.tokens + 0.001),
-    weapon: b.weapon.id, skin: b.weapon.skin, ...(b.weapon.trait ? { trait: b.weapon.trait } : {}), ...(b.weapon.mk ? { mk: b.weapon.mk } : {}), abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
+    weapon: b.weapon.id, skin: b.weapon.skin, abilities: b.abilities, cooldowns: [round2(b.cooldowns[0]), round2(b.cooldowns[1])], patches: b.patches, bombs: b.bombs, vest: b.vest, armor: b.armor && { id: b.armor.id, points: Math.ceil(b.armor.points) },
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
     loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, ...(back.trait ? { trait: back.trait } : {}), ...(back.mk ? { mk: back.mk } : {}), loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
   };
+  if (b.weapon.trait) self.trait = b.weapon.trait;
+  if (b.weapon.mk) self.mk = b.weapon.mk;
+  return self;
 }
 
 /** wire.ts compares rows by id. Normally things are already in order, and the simulation keeps its own order either way. */
@@ -160,8 +164,8 @@ export class Lens {
     }
     for (const f of this.fx) if (inView(f.x, f.y) && (!this.quiet?.has(f.e) || concerns(sim, f, me))) fx.push(f.e);
     return {
-      t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
-      bits, bugs, vehicles, loot, smokes, boxes, fx,
+      t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me),
+      bits, bugs, vehicles, loot, smokes, boxes, fx, ...(fresh.length ? { info: fresh } : {}),
       ...(leaders ? { top: leaders.top, strong: leaders.strong, rank: leaders.order.indexOf(me) + 1, ...this.mega(me), ...(leaders.market ? { market: leaders.market } : {}), ...this.round(watched?.id ?? 0, leaders.order.length) } : {}),
       ...(friends.length ? { friends } : {}),
     };

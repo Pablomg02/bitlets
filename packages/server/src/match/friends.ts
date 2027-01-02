@@ -57,7 +57,15 @@ export class Friends {
     return Math.min(n, Math.floor((room.players.size + room.places) * KEPT_SHARE));
   }
 
-  private expired(team: Team) { if (this.members(team).length) { team.seen = this.now(); return false; } return this.now() - team.seen > FRIENDS.minutes * 60_000; }
-  /** Forgets the ones that are not good any more. */
-  sweep() { for (const team of this.teams.values()) if (this.expired(team)) this.teams.delete(team.code); }
+  private expired(team: Team) {
+    if (team.room) for (const p of team.room.players) if (p.friends === team.code) { team.seen = this.now(); return false; }
+    return this.now() - team.seen > FRIENDS.minutes * 60_000;
+  }
+  /** An invitation outlives its match. Release the old room even if another has since taken its code. */
+  sweep(rooms?: ReadonlyMap<string, Room>) {
+    for (const team of this.teams.values()) {
+      if (rooms && team.room && rooms.get(team.room.code) !== team.room) team.room = null;
+      if (this.expired(team)) this.teams.delete(team.code);
+    }
+  }
 }
