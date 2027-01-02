@@ -28,7 +28,10 @@ export function resultText(r: LeagueResult, now = Date.now()): string {
 export class LeagueSheet {
   private act: LeagueActions; private studio: Studio; private tab: 'week' | 'all' = 'week'; private body = h('div', { class: 'league' });
   /** What the server said, of whom, and when by the clock of this page. */
-  private known: { state: LeagueState; name: string; at: number } | null = null; private asking = false; private error: ApiError | null = null; private timer: ReturnType<typeof setInterval> | undefined;
+  private known: { state: LeagueState; name: string; at: number } | null = null; private asking = false; private error: ApiError | null = null;
+  /** One visit to the weekly table. A late reply belongs only to that visit and account. */
+  private visit: AbortController | null = null; private timer: ReturnType<typeof setTimeout> | undefined;
+  private name?: string; private created?: number;
   /** Whether what gives points is unfolded. */ private about = false;
   /** How the last week ended, while the sheet is open. */
   private told: LeagueResult | null = null;
@@ -37,23 +40,68 @@ export class LeagueSheet {
   /** The sheet has been closed, or is about to be opened. */
   reset() { this.stop(); this.told = null; this.tab = 'week'; this.error = null; }
 
-  private stop() { clearInterval(this.timer); this.timer = undefined; }
+  private stop() {
+    if (!this.visit) return;
+    this.visit.abort(); this.visit = null; clearTimeout(this.timer); this.timer = undefined; this.asking = false;
+    this.faces.clear(); this.painting = false; this.body.replaceChildren();
+  }
+
+  private current(signal: AbortSignal) {
+    if (signal.aborted) return false;
+    const p = this.act.profile();
+    if (this.body.isConnected && p?.name === this.name && p?.created === this.created) return true;
+    this.stop(); return false;
+  }
+
+  /** A hidden page can wait until it is visible to refresh the list or acknowledge last week. */
+  private visible(signal: AbortSignal, work: () => void) {
+    if (!this.current(signal)) return;
+    if (document.hidden) document.addEventListener('visibilitychange', () => this.visible(signal, work), { once: true, signal });
+    else work();
+  }
 
   render(): HTMLElement[] {
-    const x = t(), { tab } = this, name = this.act.profile()?.name; if (this.known && this.known.name !== name) { this.known = null; this.told = null; }
-    if (tab === 'all') return [h('h2', null, x.tabRanking), this.periods(), ...this.all()];
-    if (!this.timer) { this.timer = setInterval(() => { if (!this.body.isConnected) this.stop(); else if (!document.hidden) { void this.ask(); this.draw(); } }, AGAIN_MS); void this.ask(); }
+    const x = t(), profile = this.act.profile();
+    if (this.name !== profile?.name || this.created !== profile?.created) {
+      this.stop(); this.name = profile?.name; this.created = profile?.created; this.known = null; this.told = null; this.error = null;
+    }
+    if (this.tab === 'all') { this.stop(); return [h('h2', null, x.tabRanking), this.periods(), ...this.all()]; }
+    if (!this.visit) {
+      this.visit = new AbortController(); const { signal } = this.visit;
+      const refresh = () => this.visible(signal, () => { this.timer = setTimeout(refresh, AGAIN_MS); this.ask(signal); this.draw(); });
+      if (document.hidden) document.addEventListener('visibilitychange', refresh, { once: true, signal });
+      else { this.timer = setTimeout(refresh, AGAIN_MS); this.ask(signal); }
+    }
     this.draw(); return [h('h2', null, x.tabRanking), this.periods(), this.body];
   }
   private periods() { const x = t().league; return tabs(t().tabRanking, [{ value: 'week' as const, label: x.week }, { value: 'all' as const, label: x.all }], this.tab, (v) => { this.tab = v; this.act.redraw(); }); }
 
-  private async ask() {
-    const name = this.act.profile()?.name; if (!name || this.asking) return; this.asking = true; let r = await api.league(name);
-    // What it says of the last week is told here, so the next time there is nothing to tell.
-    if (r.ok && r.value.last && this.body.isConnected) { const { last } = r.value; this.told = last; const p = this.act.profile(); if (p?.name === name && p.league) p.league.last = null; const again = await api.league(name, last.week); if (again.ok) r = again; }
-    this.asking = false; if (this.act.profile()?.name !== name) return;
-    if (r.ok) { const { league } = r.value, p = this.act.profile()!; this.known = { state: r.value, name, at: Date.now() }; this.error = null; if (p.league?.league !== league || this.told) { p.league = { league, last: null }; this.act.redraw(); return; } } else { this.error = r.error; if (r.error === 'signed_out') this.act.signedOut(); }
-    if (this.body.isConnected) this.draw();
+  private ask(signal: AbortSignal) {
+    if (!this.name || this.asking) return;
+    this.asking = true; void this.read(signal, this.name);
+  }
+  private async read(signal: AbortSignal, name: string, told?: number) {
+    const r = await api.league(name, told), at = Date.now();
+    // Either reply can say that the account changed while the page was open, even in a hidden tab.
+    const error = r.ok ? (r.value.name === name ? null : 'other_account') : r.error;
+    if (error === 'signed_out' || error === 'other_account') {
+      if (!this.current(signal)) return;
+      this.known = null; this.told = null; this.faces.clear(); this.asking = false;
+      if (error === 'signed_out') this.act.signedOut();
+      else { this.error = error; this.draw(); }
+      return;
+    }
+    this.visible(signal, () => {
+      // If the acknowledgement failed, the first reply is still good.
+      if (!r.ok) { this.asking = false; if (told === undefined) { this.error = r.error; this.draw(); } return; }
+      const p = this.act.profile()!, { league } = r.value, last = told === undefined ? r.value.last : null;
+      this.known = { state: r.value, name, at }; this.error = null; this.asking = !!last;
+      if (last) this.told = last;
+      if (p.league?.league !== league || last) { p.league = { league, last: null }; this.act.redraw(); }
+      else this.draw();
+      // Show last week before telling the server that it has been seen.
+      if (last) this.visible(signal, () => void this.read(signal, name, last.week));
+    });
   }
 
   private draw() { const held = this.body.contains(document.activeElement); this.paint(); if (held) this.body.querySelector('button')?.focus({ preventScroll: true }); }
@@ -80,9 +128,26 @@ export class LeagueSheet {
     const x = t(), { up, down } = linesOf(league), line = (way: 'up' | 'down', text: string, to: number) => h('li', { class: `line ${way}` }, h('span', null, fill(text, { league: leagueTitle(to) })));
     return h('ol', { class: 'rich race' }, list.flatMap((s) => { const row = h('li', { class: s.seat === seat ? 'mine' : '' }, h('b', null, s.place), this.face(s), h('span', null, s.name, s.bot ? h('small', null, ` ${x.city.bot}`) : null), h('span', { class: 'points' }, number(s.points))); return [...(s.place === down ? [line('down', x.league.down, league - 1)] : []), row, ...(s.place === up ? [line('up', x.league.up, league + 1)] : [])]; }));
   }
-  /** Painted once for each look. */
-  private faces = new Map<string, HTMLCanvasElement>();
-  private face({ seat, look }: Standing) { const key = `${seat} ${JSON.stringify(look)}`; let c = this.faces.get(key); if (!c) { const made = (c = h('canvas', { class: 'face-of', 'aria-hidden': 'true' })); this.faces.set(key, made); requestAnimationFrame(() => { if (made.isConnected) this.studio.still(made, look, 'pistol'); else this.faces.delete(key); }); } return c; }
+  /** Every seat appears once, including the ones filled by bots. Keep only the look in it now. */
+  private faces = new Map<number, { key: string; canvas: HTMLCanvasElement; pending: Standing['look'] | null }>();
+  private painting = false;
+  private face({ seat, look }: Standing) {
+    const key = JSON.stringify(look), face = this.faces.get(seat);
+    if (face?.key === key) return face.canvas;
+    const canvas = h('canvas', { class: 'face-of', 'aria-hidden': 'true' });
+    this.faces.set(seat, { key, canvas, pending: look });
+    if (!this.painting) {
+      this.painting = true; const { signal } = this.visit!;
+      requestAnimationFrame(() => this.visible(signal, () => {
+        this.painting = false;
+        for (const [seat, f] of this.faces) {
+          if (!f.canvas.isConnected) this.faces.delete(seat);
+          else if (f.pending) { this.studio.still(f.canvas, f.pending, 'pistol'); f.pending = null; }
+        }
+      }));
+    }
+    return canvas;
+  }
   /** What gives points and the rules, behind one press: the table is what one comes for. */
   private how(lines: HTMLElement[]) { const box = h('div', { class: 'about-it', hidden: !this.about }, lines), b = h('button', { type: 'button', class: 'plain', 'data-item': 'league-about', 'aria-expanded': this.about, onclick: () => { this.about = !this.about; box.hidden = !this.about; b.setAttribute('aria-expanded', String(this.about)); } }, t().league.about); return h('div', { class: 'explain' }, b, box); }
 
