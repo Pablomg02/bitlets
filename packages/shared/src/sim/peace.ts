@@ -16,20 +16,20 @@ export const noSign = (): Sign => ({ up: 0, wait: 0, word: 0, at: -99, stray: -9
 const ONE_SHOT = 0.3, HUNTING = 2;
 
 export type Answer = 'yes' | 'no' | 'lie';
-/** What a bot remembers of the signs it has seen. By life and not by bit, so that nobody pays for what they did before being deleted. */
+/** A new life starts clean. Weak keys let a bot outlive its visitors without keeping their histories. */
 export interface Manners {
   /** With whom it is at peace, and until when. */
-  calm: Map<Life, number>;
+  calm: WeakMap<Life, number>;
   /** The last sign of each one, what it made of it and since when it says no. */
-  heard: Map<Life, { at: number; answer: Answer; no: number }>;
+  heard: WeakMap<Life, { at: number; answer: Answer; no: number }>;
   /** They made peace and then shot. */
-  liars: Set<Life>;
+  liars: WeakSet<Life>;
   /** Whom it made the sign for, and since when. */
   asked: { life: Life; at: number } | null;
   /** Whom it is going to attack in spite of its sign, and when. */
   trap: { who: Bit; at: number } | null;
 }
-export const newManners = (): Manners => ({ calm: new Map(), heard: new Map(), liars: new Set(), asked: null, trap: null });
+export const newManners = (): Manners => ({ calm: new WeakMap(), heard: new WeakMap(), liars: new WeakSet(), asked: null, trap: null });
 
 /** A team keeps the peace of its boss. */
 const whose = (b: Bit) => (b.boss && !b.traitor ? b.boss : b).life;
