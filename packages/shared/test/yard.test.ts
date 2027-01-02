@@ -20,6 +20,6 @@ test('a wall stops a line and whoever walks against it, from any side, and nobod
 });
 test('from anywhere there is a way to the servers, also through a full garden', () => {
   const full = yard(0, ...Array.from({ length: 18 * 12 }, (_, i) => at('hedge', i % 18, 5 + Math.floor(i / 18), i + 2))); for (const y of [yard(0), yard(6, at('mega', 0, 12)), full]) for (const [x, z] of [[-440, 0], [440, 300], [0, 450], [-350, 350], [340, -340]] as const) {
-    const m = { x, y: z }; let n = 0; while (n++ < 60 && !y.servers.some((s) => apart(m, closestIn(s, m)) < 45)) { const to = y.next(m); assert.ok(apart(m, to) < 130, 'one cell at a time'); m.x = to.x; m.y = to.y; } assert.ok(n < 30, `${n} steps from ${x}, ${z}`);
+    const m: { x: number; y: number } = { x, y: z }; let n = 0; while (n++ < 60 && !y.servers.some((s) => apart(m, closestIn(s, m)) < 45)) { const to = y.next(m); assert.ok(apart(m, to) < 130, 'one cell at a time'); m.x = to.x; m.y = to.y; } assert.ok(n < 30, `${n} steps from ${x}, ${z}`);
   }
 });
