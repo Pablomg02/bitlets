@@ -32,13 +32,14 @@ export class GameView {
   onAdapt: (level: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement, x: number, y: number) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // Let the browser choose the adapter. Opening the menu need not wake a laptop's dedicated GPU.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.x = x; this.y = y; this.island = new Island(x, y); this.actors = new Actors(this.island.scene); this.edge = new Edge(this.island.scene);
+    this.x = x; this.y = y; this.island = new Island(x, y, canvas); this.actors = new Actors(this.island.scene); this.edge = new Edge(this.island.scene);
   }
   resize(width: number, height: number) {
     this.width = width; this.height = height; const { sharpness, most } = LEVELS[this.level]!;
-    this.renderer.setPixelRatio(Math.min(most, (devicePixelRatio || 1) * sharpness)); this.renderer.setSize(width, height, false);
+    this.renderer.setDrawingBufferSize(width, height, Math.min(most, (devicePixelRatio || 1) * sharpness));
   }
   /** Side of the shadow map of the quality that there is now. */
   get shadows() { return LEVELS[this.level]!.shadows; }
@@ -60,11 +61,15 @@ export class GameView {
 
   /** Goes on with the island, also while something else is on screen. False when there is nothing left to do. */
   build(): boolean {
+    if (this.map && this.island.ready) return false;
+    if (this.renderer.getContext().isContextLost()) return true;
     if (!this.island.ready) { const end = performance.now() + BUILDING; do this.island.buildNext(); while (!this.island.ready && performance.now() < end); return true; }
-    if (this.map) return false; this.map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = this.edge.visible = !hidden; }); return true;
+    const map = this.island.photograph(this.renderer, 1200, 840, (hidden) => { this.actors.visible = this.edge.visible = !hidden; });
+    if (!this.renderer.getContext().isContextLost()) this.map = map;
+    return true;
   }
   draw(scene: SceneState, focus: Focus | null, day: number, o: ViewOptions, t: number, dt: number) {
-    this.ready ||= !this.actors.rehearse();
+    if (!this.ready && !this.renderer.getContext().isContextLost()) this.ready = !this.actors.rehearse();
     // Building takes time that says nothing about how the picture will run afterwards.
     if (!this.build() && this.pace?.frame(t - this.before)) { this.use(this.pace.level); this.onAdapt(this.level); }
     this.before = t;
@@ -82,7 +87,7 @@ export class GameView {
     c.aspect = aspect; c.position.set(this.x + sx, D * sin, this.y + off + D * cos + sy); c.lookAt(this.x + sx, 0, this.y + off + sy);
     if (o.aside) c.setViewOffset(aspect * 1000, 1000, -o.aside * aspect * 1000, 0, aspect * 1000, 1000); else c.clearViewOffset();
     c.updateProjectionMatrix(); c.updateMatrixWorld();
-    this.island.setDay(day); this.island.follow(this.x, this.y, t, D); this.actors.glow = this.island.glow; this.actors.kick = o.kick;
+    this.island.setDay(day); this.island.follow(this.x, this.y, t, D, c); this.actors.glow = this.island.glow; this.actors.kick = o.kick;
     this.edge.draw(scene, t, !this.ready); this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
   }
 

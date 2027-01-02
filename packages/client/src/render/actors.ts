@@ -40,6 +40,8 @@ export class Actors {
 
   /** One of each kind of thing that needs a shader of its own, still to be prepared. */
   private rehearsal: THREE.Mesh[];
+  private sample: THREE.Mesh | undefined;
+  private batches: THREE.InstancedMesh[];
 
   constructor(scene: THREE.Object3D) {
     scene.add(this.root); this.root.matrixAutoUpdate = false;
@@ -52,7 +54,8 @@ export class Actors {
     this.tokens = many(tokenModel(), 400, matte({ emissive: '#ffb52e', emissiveIntensity: 0.3 }), true);
     const clear = { transparent: true };
     this.rehearsal = [matte(clear), new THREE.MeshLambertMaterial(clear), this.lit, new THREE.MeshBasicMaterial(clear), new THREE.MeshBasicMaterial({ ...clear, side: THREE.DoubleSide })].map((m) => { const x = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(unitBox(), m); x.scale.setScalar(0); x.frustumCulled = false; return x; });
-    this.rehearsal.push(this.debris, this.shots, this.bullets, this.darts, this.arrows, this.tokens); for (const x of this.rehearsal) x.visible = false;
+    this.batches = [this.debris, this.shots, this.bullets, this.darts, this.arrows, this.tokens];
+    this.rehearsal.push(...this.batches); for (const x of this.rehearsal) x.visible = false;
   }
   set visible(v: boolean) { this.root.visible = v; }
   /**
@@ -60,7 +63,9 @@ export class Actors {
    * be written, with something too small to be seen. False when there are none left.
    */
   rehearse(): boolean {
-    const x = this.rehearsal.pop(); if (!x) return false;
+    // A sample with zero scale still costs a draw call. One frame is enough.
+    if (this.sample) show(this.sample, false);
+    const x = this.sample = this.rehearsal.pop(); if (!x) return false;
     x.visible = true; if (!x.parent) this.root.add(x);
     return true;
   }
@@ -92,7 +97,13 @@ export class Actors {
     // The last ones, with what room is left: they are only there to be looked at.
     this.trails.draw(s.bits, t, (p) => this.piece(p));
     for (const p of this.pools.values()) for (let i = p.used; i < p.list.length; i++) show(p.list[i]!, false);
-    for (const i of [this.debris, this.shots, this.bullets, this.darts, this.arrows, this.tokens]) if (i.count) { i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; }
+    for (const i of this.batches) {
+      if (!this.rehearsal.length) show(i, i.count > 0);
+      if (!i.count) continue;
+      // Only the first count places have been written. Tokens always have the colour of the model.
+      i.instanceMatrix.updateRange.count = i.count * i.instanceMatrix.itemSize; i.instanceMatrix.needsUpdate = true;
+      if (i !== this.tokens && i.instanceColor) { i.instanceColor.updateRange.count = i.count * i.instanceColor.itemSize; i.instanceColor.needsUpdate = true; }
+    }
   }
 
   private piece({ kind, x, y, z, a, s, color }: Piece) {
