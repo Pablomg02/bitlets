@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { DEFAULT_LOOK, FIRST_PAINT, GIFT, HOUSES, NO_ERRANDS, PAINTS, PLOT, PROTOCOL, THINGS, TIP, act, balanceOf, newPlot, saleOf, tipOf, type Plot, type PlotAction, type PlotState, type ServerMessage, type Thing, type Turn } from '@bitlets/shared';
+import { DEFAULT_LOOK, FIRST_PAINT, GIFT, HOUSES, NO_ERRANDS, PAINTS, PLOT, PROTOCOL, THINGS, NO_BENCH, THING_IDS, act, newPlot, saleOf, type Plot, type PlotAction, type PlotState, type ServerMessage, type Thing, type Turn } from '@bitlets/shared';
 import { BUILDS_PER_MINUTE } from '../src/api/api.ts';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
 import { openDatabase } from '../src/storage/database.ts';
 import { Plots, mend, mendPaint, readAction } from '../src/storage/plots.ts';
+import { BEFORE_BENCH } from './before-armory.ts';
 import { BEFORE_CITY } from './before-city.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
@@ -41,8 +42,8 @@ async function someone(tokens = 0) {
 }
 const last = (s: PlotState) => s.plot.things.at(-1)!;
 
-test('a plot is new the first time it is opened, and the tip counts from then', async () => {
-  const a = await someone(); time += 10 * DAY; assert.deepEqual(await a.plot(), { plot: newPlot(), waiting: 0, now: time, errands: NO_ERRANDS }); time += 12 * HOUR; assert.equal((await a.plot()).waiting, tipOf(2) / 2, 'looking takes nothing');
+test('a plot is new the first time it is opened, and waiting gives nothing', async () => {
+  const a = await someone(), known = async () => (await call('GET', `/api/me/plot?knows=${THING_IDS.length}`, undefined, a.cookie)).body; time += 10 * DAY; assert.deepEqual(await known(), { plot: newPlot(), now: time, errands: NO_ERRANDS, bench: NO_BENCH }); time += 12 * HOUR; await known(); assert.equal((await a.me()).tokens, 0);
   assert.equal((await call('GET', '/api/me/plot')).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot', { do: { a: 'grow' }, cost: HOUSES[1]!.price })).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot/collect', {})).body.error, 'signed_out');
 });
 
@@ -65,35 +66,31 @@ test('two tabs at once: never twice, for free or on top of something else', asyn
   const d = await someone(200), mixed = await Promise.all([d.ask(at('solar', 4, 7), SOLAR), call('POST', '/api/me/bought', { item: 'hat:cone', price: 200 }, d.cookie)]); assert.equal(ok(mixed), 1); assert.equal((await d.me()).tokens, 0);
 });
 
-test('two servers on the same file agree too, also about what there is to collect', async () => {
+test('two servers on the same file agree too', async () => {
   const a = await someone(SOLAR), db = openDatabase(dir), other = new Accounts(db, () => time), { session } = a; await a.plot(); time += DAY;
   assert.equal(typeof other.build({ session }, at('solar', 4, 7), SOLAR), 'object'); assert.equal(server.accounts.build({ session }, at('solar', 4, 7), SOLAR), 'taken'); assert.equal(server.accounts.build({ session }, at('solar', 11, 7), SOLAR), 'not_enough');
-  assert.equal((other.collect({ session }) as { got: number }).got, tipOf(2)); assert.equal((server.accounts.collect({ session }) as { got: number }).got, 0); assert.equal(server.accounts.profile(a.id)!.tokens, tipOf(2)); db.close();
+  db.close();
 });
 
-test('collecting pays whole tokens once, keeps the fraction and stops after a day', async () => {
-  const a = await someone(); await a.plot(); time += 5 * HOUR; const { waiting } = await a.plot(), whole = Math.floor(waiting); assert.ok(whole >= 1 && waiting > whole);
-  const all = await Promise.all(Array.from({ length: 6 }, () => a.collect())); assert.deepEqual(all.map((r) => r.body.got).sort(), [0, 0, 0, 0, 0, whole]); assert.equal((await a.me()).tokens, whole); assert.ok(Math.abs((await a.plot()).waiting - (waiting - whole)) < 1e-9);
-  time += 30 * DAY; assert.equal((await a.collect()).body.got, tipOf(2), 'being away for a month is a day'); assert.equal((await a.collect()).body.got, 0);
-  time -= 3 * DAY; assert.equal((await a.collect()).body.got, 0, 'nor does it help that the clock of the server goes back'); time += 3 * DAY; await a.collect();
-  assert.equal((await call('POST', '/api/me/plot/collect', { waiting: 1e9, at: 0, now: time + DAY, got: 500 }, a.cookie)).body.got, 0, 'what the page says about the time is not even read');
+test('a page from when servers gave tokens collects nothing, and does not break', async () => {
+  const a = await someone(100); await a.plot(); time += 5 * DAY; const r = await call('POST', '/api/me/plot/collect', { waiting: 1e9, got: 500 }, a.cookie); assert.deepEqual([r.status, r.body.got, r.body.waiting, r.body.profile.tokens, r.body.plot.things.length], [200, 0, 0, 100, newPlot().things.length]); assert.equal((await a.plot() as unknown as { waiting: number }).waiting, 0);
 });
 
-test('each change settles the tip with the servers from before it', async () => {
-  const a = await someone(1000); await a.plot(); time += 12 * HOUR; const before = (await a.plot()).waiting; await a.build({ a: 'sell', id: GIFT }); await a.build(at('rack', 0, 0, 0)); await a.build(at('solar', 4, 7));
-  assert.equal((await a.plot()).waiting, before, 'a better server does not count for the hours from before it'); time += HOUR; assert.ok(Math.abs((await a.plot()).waiting - before - tipOf(8) / 24) < 1e-9);
-  const rack = (await a.plot()).plot.things.find((t) => t.kind === 'rack')!; await a.build({ a: 'sell', id: rack.id }); const left = (await a.plot()).waiting; time += 5 * DAY; assert.equal((await a.plot()).waiting, left, 'what was there stays, and nothing makes more'); assert.equal(balanceOf((await a.plot()).plot).compute, 0);
+test('what servers had left is paid once when the version that stops them comes in, to everybody who had a plot', () => {
+  const at = mkdtempSync(join(dir, 'tip-')), old = openDatabase(at), now = Date.now(), add = (name: string, tokens: number, waiting: number, from: number, things: unknown = newPlot().things, house = 0) => { const id = Number(old.prepare("INSERT INTO accounts (name, password, recovery, created, look, tokens) VALUES (?, '', '', 0, '{}', ?)").run(name, tokens).lastInsertRowid); old.prepare("INSERT INTO plots (account, house, things, next, waiting, at, spent, since, paint) VALUES (?, ?, ?, 99, ?, ?, 0, 0, '{}')").run(id, house, typeof things === 'string' ? things : JSON.stringify(things), waiting, from); };
+  old.exec(BEFORE_BENCH); const rack: Thing[] = [{ id: 1, kind: 'rack', floor: 0, x: 0, y: 0, turn: 0, paid: 550 }];
+  add('away', 10, 0, now - 30 * DAY); add('half', 10, 0, now - 12 * HOUR); add('less', 10, 40.2, now - DAY); add('rack', 0, 3, now - 30 * DAY, rack); add('fresh', 0, 0, now - DAY, [{ ...rack[0], at: now - 1000 }]); add('odd', 5, 2.5, now, 'nonsense'); add('ahead', 0, 1, now + DAY); old.exec("INSERT INTO accounts (name, password, recovery, created, look, tokens) VALUES ('none', '', '', 0, '{}', 7)"); old.close();
+  const tokens = () => { const db = openDatabase(at), r = Object.fromEntries((db.prepare('SELECT name, tokens FROM accounts').all() as { name: string; tokens: number }[]).map((o) => [o.name, o.tokens])); db.close(); return r; };
+  const paid = { away: 21, half: 16, less: 51, rack: 23, fresh: 0, odd: 8, ahead: 1, none: 7 }; assert.deepEqual(tokens(), paid, 'a whole day at most, nothing for servers that are still new, and never less than what was written down'); assert.deepEqual(tokens(), paid, 'opening it again pays nothing');
 });
 
-test('no way of buying, selling and moving makes a tip grow, a token or a better place', async () => {
+test('no way of buying, selling and moving makes a token or a better place', async () => {
   const start = 3000, a = await someone(start), first = a.worth(); await a.plot();
   // In no time at all, so that whatever grows comes from nothing.
   let worth = first.sum; const step = async (o: PlotAction) => { const r = await a.build(o); assert.equal(r.status, 200, JSON.stringify([o, r.body.error])); const now = a.worth(); assert.ok(now.sum <= worth, `${JSON.stringify(o)} went from ${worth} to ${now.sum}`); assert.ok(now.spent >= 0); worth = now.sum; return last(r.body).id; };
   await step({ a: 'sell', id: GIFT }); assert.equal(a.worth().tokens, start, 'what nobody paid for gives nothing');
   for (let i = 0; i < 6; i++) { const solar = await step(at('solar', 4, 7)), old = await step(at('old', 0, 0, 0)); for (const x of [5, 4, 5]) await step({ a: 'move', id: solar, floor: null, x, y: 7, turn: 0 }); await step({ a: 'move', id: old, floor: 0, x: 1, y: 0, turn: 0 }); if (i > 2) time += UNDO; await step({ a: 'sell', id: old }); await step({ a: 'sell', id: solar }); }
-  assert.deepEqual(a.worth(), { tokens: start - 3 * (SOLAR - saleOf('solar') + THINGS.old.price - saleOf('old')), spent: 0, sum: worth }, 'the first three were given back at once'); assert.ok((await a.plot()).waiting < tipOf(2) / 24, 'half an hour of an old computer');
-  // The same number of changes with time going by gives what the best of those plots would.
-  const b = await someone(20_000); await b.plot(); await b.build(at('solar', 4, 7)); let got = 0; for (let i = 0; i < 24; i++) { const id = last((await b.build(at('rack', 1, 0, 0))).body).id; time += HOUR / 2; await b.build({ a: 'sell', id }); time += HOUR / 2; got += (await b.collect()).body.got; } assert.ok(got <= tipOf(10) && got > tipOf(2), `${got}`);
+  assert.deepEqual(a.worth(), { tokens: start - 3 * (SOLAR - saleOf('solar') + THINGS.old.price - saleOf('old')), spent: 0, sum: worth }, 'the first three were given back at once');
 });
 
 test('building does not cost a place in the ranking, and selling does not give one back', async () => {
@@ -159,14 +156,14 @@ test('starting over keeps the plot, as it keeps what has been bought', async () 
 
 test('the download says it all, and it goes with the account', async () => {
   const a = await someone(1000); assert.deepEqual((await call('GET', '/api/me/export', undefined, a.cookie)).body.plots, [], 'nobody has opened it'); const { body } = await a.build(at('solar', 4, 7)), [mine] = (await call('GET', '/api/me/export', undefined, a.cookie)).body.plots;
-  assert.deepEqual(mine, { house: 0, things: [{ past: { n: 1, done: [{ at: time, cost: SOLAR, parts: [{ id: newPlot().next, was: null }] }] } }, ...body.plot.things], next: body.plot.next, waiting: 0, at: time, spent: SOLAR, since: time, paint: FIRST_PAINT }); assert.equal((await call('DELETE', '/api/me', proof, a.cookie)).status, 200); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
-  assert.equal((await a.plot() as unknown as { error: string }).error, 'signed_out'); assert.equal(server.accounts.build(a, at('solar', 11, 7), SOLAR), 'signed_out', 'nor if it goes on the way'); assert.equal(server.accounts.collect(a), 'signed_out'); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
+  assert.deepEqual(mine, { house: 0, things: [{ past: { n: 1, done: [{ at: time, cost: SOLAR, parts: [{ id: newPlot().next, was: null }] }] } }, ...body.plot.things], next: body.plot.next, at: time, spent: SOLAR, since: time, paint: FIRST_PAINT }); assert.equal((await call('DELETE', '/api/me', proof, a.cookie)).status, 200); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
+  assert.equal((await a.plot() as unknown as { error: string }).error, 'signed_out'); assert.equal(server.accounts.build(a, at('solar', 11, 7), SOLAR), 'signed_out', 'nor if it goes on the way'); assert.equal(sql('SELECT * FROM plots WHERE account = ?', a.id).length, 0);
 });
 
-test('the reports hear what goes into plots, comes back and is collected', async () => {
+test('the reports hear what goes into plots and comes back', async () => {
   const heard: [string, number][] = [], old = server.accounts.onPlot; server.accounts.onPlot = (f, k) => void heard.push([f, k]); const a = await someone(1000), { id } = last((await a.build(at('solar', 4, 7))).body);
-  await a.build({ a: 'move', id, floor: null, x: 5, y: 7, turn: 0 }); time += UNDO; await a.build({ a: 'sell', id }); await a.build({ a: 'sell', id: 2 }); await a.build(at('mega', 11, 1)); await a.build({ a: 'paint', part: 'roof', color: 'lemon' }); await a.build({ a: 'paint', part: 'roof', color: 'coral' }); time += DAY; await a.collect(); await a.collect(); server.accounts.onPlot = old;
-  assert.deepEqual(heard, [['plot', SOLAR], ['plot_sale', saleOf('solar')], ['plot', PAINTS.roof.lemon], ['tip', tipOf(2)]]);
+  await a.build({ a: 'move', id, floor: null, x: 5, y: 7, turn: 0 }); time += UNDO; await a.build({ a: 'sell', id }); await a.build({ a: 'sell', id: 2 }); await a.build(at('mega', 11, 1)); await a.build({ a: 'paint', part: 'roof', color: 'lemon' }); await a.build({ a: 'paint', part: 'roof', color: 'coral' }); server.accounts.onPlot = old;
+  assert.deepEqual(heard, [['plot', SOLAR], ['plot_sale', saleOf('solar')], ['plot', PAINTS.roof.lemon]]);
 });
 
 test('there is a limit, far above what dragging asks for', async () => {
@@ -174,13 +171,13 @@ test('there is a limit, far above what dragging asks for', async () => {
   const many = await Promise.all(Array.from({ length: BUILDS_PER_MINUTE }, () => a.ask(null, 0))); assert.equal(many.filter((r) => r.status === 429 && r.body.error === 'slow_down').length, row.length); assert.equal((await a.plot()).plot.things.length, newPlot().things.length + row.length); time += 61_000; assert.equal((await a.collect()).status, 200);
 });
 
-test('the numbers give what docs/design.md says', () => { assert.equal(TIP.hours, 24); assert.equal(new Set(HOUSES.map((h) => h.price)).size, HOUSES.length, 'asking twice for a bigger house does not buy two: the price tells them apart'); });
+test('the numbers give what docs/design.md says', () => { assert.equal(new Set(HOUSES.map((h) => h.price)).size, HOUSES.length, 'asking twice for a bigger house does not buy two: the price tells them apart'); });
 
-test('all of it comes back for ten minutes, without a tip, a token or a place to win on the way', async () => {
+test('all of it comes back for ten minutes, without a token or a place to win on the way', async () => {
   time += 61_000; const a = await someone(200_000), { sum } = a.worth(); await a.plot(); for (const id of [2, 4, 5, 7, 16]) await a.build({ a: 'sell', id });
   // A whole day of having everything for nine minutes and giving it back.
-  let got = 0; for (let i = 0; i < 24; i++) { time += 61_000; const ids = []; for (const o of [at('mega', 13, 1), at('reactor', 4, 6), at('rack', 1, 0, 0)]) { const r = await a.build(o); assert.equal(r.status, 200, r.body.error); ids.push(last(r.body).id); } time += UNDO - 1000; got += (await a.collect()).body.got; for (const id of ids) assert.equal((await a.build({ a: 'sell', id })).status, 200); got += (await a.collect()).body.got; assert.equal(a.worth().sum - got, sum); }
-  assert.ok(got <= tipOf(2), `${got}`); assert.equal(a.worth().spent, 0); const { id } = last((await a.build(at('mega', 13, 1))).body); time += UNDO; await a.build({ a: 'sell', id }); assert.equal(a.worth().sum, sum + got - THINGS.mega.price / 2 , 'and a moment later it is half');
+  for (let i = 0; i < 24; i++) { time += 61_000; const ids = []; for (const o of [at('mega', 13, 1), at('reactor', 4, 6), at('rack', 1, 0, 0)]) { const r = await a.build(o); assert.equal(r.status, 200, r.body.error); ids.push(last(r.body).id); } time += UNDO - 1000; for (const id of ids) assert.equal((await a.build({ a: 'sell', id })).status, 200); assert.equal(a.worth().sum, sum); }
+  assert.equal(a.worth().spent, 0); const { id } = last((await a.build(at('mega', 13, 1))).body); time += UNDO; await a.build({ a: 'sell', id }); assert.equal(a.worth().sum, sum - THINGS.mega.price / 2, 'and a moment later it is half');
 });
 
 test('what was paid decides, not what it costs today, and the time goes away when it does not count any more', async () => {
