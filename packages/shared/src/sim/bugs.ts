@@ -44,7 +44,9 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
     return;
   }
-  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt; bug.unhurt += dt; bug.hungry = bug.target && bug.unhurt < 3 ? bug.hungry + dt : 0; bug.far -= dt;
+  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt; bug.unhurt += dt; 
+  // It goes down little by little, or hitting it every now and then would be for nothing.
+  bug.hungry = bug.target && bug.unhurt < 4 ? bug.hungry + dt : Math.max(0, bug.hungry - dt / 2); bug.far -= dt;
   // Left alone The Firewall and The Goose mend, so wearing it down little by little is no way to do it.
   if (spec.radius > 30 && !bug.gun && !bug.target && bug.unhurt > BIG_MENDS.after && bug.hp < fullHp(bug)) bug.hp = Math.min(fullHp(bug), bug.hp + fullHp(bug) * BIG_MENDS.part * dt);
   if (spec.throws && bug.unhurt < 2 && bug.far <= 0) lob(sim, bug, spec.throws);
@@ -86,6 +88,8 @@ function decide(sim: Sim, bug: Bug) {
   const spec: BugSpec = BUGS[bug.type], { rng } = sim, goose = bug.type === 'goose';
   const strayed = Math.hypot(bug.x - bug.homeX, bug.y - bug.homeY) > spec.leash, t = bug.target;
   if (t && (t.gone || isHidden(t) || Math.hypot(t.x - bug.x, t.y - bug.y) > Math.max(callReach(bug), spec.sight * (bug.gun ? 1.4 : 2.2)) || (strayed && bug.chase <= 0))) bug.target = null;
+  // What it had begun was for them: nobody else gets a charge without being warned.
+  if (spec.charges && !bug.target) bug.line = bug.rush = 0;
   const around = bug.target ? null : sim.bitsNear(bug.x, bug.y, ON_SCREEN); bug.alone = !!around && !around.length;
   if (around?.length && !strayed && bug.rest <= 0) {
     let d = spec.sight * (sim.night && bug.type === 'daemon' ? 1.5 : 1);
@@ -93,7 +97,7 @@ function decide(sim: Sim, bug: Bug) {
     if (bug.target) bug.chase = goose ? 9 : 5;
   }
   // The Goose gives up now and then, so there is always a way out.
-  if (goose && bug.target && bug.chase <= 0) { bug.target = null; bug.rest = 6; }
+  if (goose && bug.target && bug.chase <= 0) { bug.target = null; bug.rest = 6; bug.line = bug.rush = 0; }
   if (!bug.target && spec.speed && (Math.hypot(bug.goalX - bug.x, bug.goalY - bug.y) < 40 || rng.chance(0.05))) {
     const reach = goose ? 2600 : 260, cx = goose ? bug.x : bug.homeX, cy = goose ? bug.y : bug.homeY;
     bug.goalX = clamp(cx + rng.range(-reach, reach), 80, WORLD_W - 80); bug.goalY = clamp(cy + rng.range(-reach, reach), 80, WORLD_H - 80);

@@ -48,8 +48,12 @@ test('hurt from where they do not reach, the big ones throw something where it s
 });
 
 test('The Goose also charges at whoever keeps just out of its bite and hits it', () => {
-  const back = (hits: boolean) => { const { sim, bug, me } = meet('goose', 100); let at = -1; bug.hp = 9999; run(sim, 8, () => { Object.assign(me, { x: bug.x + 100, y: bug.y }); if (hits && Math.round(sim.time / DT) % 60 === 0) sim.hurt(bug, 1, me); if (bug.line > 0 && at < 0) at = sim.time; }); return at; };
-  const { patience } = BUGS.goose.charges; assert.ok(Math.abs(back(true) - patience) < 1.2, `${back(true)}`); assert.equal(back(false), -1, 'whoever only runs away is not charged at');
+  const back = (every: number, seconds = 8) => { const { sim, bug, me } = meet('goose', 100); let at = -1; bug.hp = 9999; run(sim, seconds, () => { Object.assign(me, { x: bug.x + 100, y: bug.y }); if (every && Math.round(sim.time / DT) % (every * 60) === 0) sim.hurt(bug, 1, me); if (bug.line > 0 && at < 0) at = sim.time; }); return at; };
+  const { patience } = BUGS.goose.charges; assert.ok(Math.abs(back(1) - patience) < 1.2, `${back(1)}`); assert.equal(back(0), -1, 'whoever only runs away is not charged at'); assert.ok(back(3.5, 15) > 0, 'nor is it free to hit it slowly');
+});
+test('a bite is enough for The Goose, and nobody gets the charge that was for somebody else', () => {
+  const { sim, bug, me } = meet('goose', 50); bug.hp = 9999; let most = 0; run(sim, 12, () => { Object.assign(me, { x: bug.x + 50, y: bug.y, hp: MAX_HP }); if (Math.round(sim.time / DT) % 60 === 0) sim.hurt(bug, 1, me); most = Math.max(most, bug.hungry); assert.equal(bug.line, 0); }); assert.ok(most < BUGS.goose.charges.patience);
+  const two = meet('goose', 300); two.sim.hurt(two.bug, 5, two.me); two.sim.step(DT); assert.ok(two.bug.line > 0); two.sim.hurt(two.me, 9999, two.bug); const other = two.sim.spawn({ name: 'other' }); Object.assign(other, { x: two.bug.x - 200, y: two.bug.y, shield: 0 }); let fast = 0; run(two.sim, 3, () => { fast = Math.max(fast, Math.hypot(two.bug.vx, two.bug.vy)); }); assert.equal(two.bug.target, other); assert.ok(fast <= BUGS.goose.speed + 1, `${fast}`);
 });
 test('The Goose stops, and then runs in a straight line to where somebody was', () => {
   const end = (aside: boolean) => { const { sim, bug, me } = meet('goose', 470); sim.hurt(bug, 5, me); sim.step(DT); assert.ok(bug.line > 0); let most = 0, hp = MAX_HP; run(sim, 1.6, () => { me.my = aside ? 1 : 0; most = Math.max(most, Math.hypot(bug.vx, bug.vy)); hp = Math.min(hp, me.hp); }); assert.ok(most > BUGS.goose.speed * 1.5); return hp; }; assert.equal(end(false), MAX_HP - BUGS.goose.damage); assert.equal(end(true), MAX_HP);
