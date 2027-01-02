@@ -50,3 +50,23 @@ test('a card without room for a picture starts no match, and turning the screen 
   card.hide(); card.animate(35); check(2, 3);
   patch.press(); card.animate(35.01); check(3, 4);
 });
+
+test('a card moves with the current button after a turn, measuring its new width before placing it', () => {
+  const card = new Card({} as Studio, () => DEFAULT_LOOK, () => new Set());
+  const area = document.createElement('div'), sheet = document.createElement('div');
+  sheet.className = 'plate'; area.append(sheet, card.root);
+  let wide = true, measured = 0;
+  const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, bottom: top + height, right: left + width } as DOMRect);
+  area.getBoundingClientRect = () => wide ? rect(0, 0, 844, 390) : rect(0, 0, 390, 844);
+  Object.defineProperty(card.root, 'offsetWidth', { get() { measured++; assert.equal(card.root.style.left, ''); return wide ? 316 : 370; } });
+  Object.defineProperty(card.root, 'offsetHeight', { get: () => wide ? 180 : 240 });
+  const button = () => card.on(document.createElement('button'), { weapon: 'rifle', trait: 'strong' });
+  const first = button(); sheet.append(first); assert.ok(first instanceof Box); first.press();
+  assert.equal(card.root.style.left, '516px'); assert.equal(card.root.style.top, '48px');
+  const next = button(); sheet.replaceChildren(next); Object.defineProperty(first, 'isConnected', { value: false });
+  next.getBoundingClientRect = () => rect(wide ? 650 : 20, 100, 50, 25);
+  card.follow(); assert.equal(next.getAttribute('aria-describedby'), 'card');
+  wide = false; card.resize(); assert.equal(card.root.style.left, ''); assert.equal(card.root.style.top, '598px');
+  wide = true; card.resize(); assert.equal(card.root.style.left, '12px'); assert.equal(card.root.style.top, '48px');
+  card.hide(); card.resize(); assert.equal(measured, 3);
+});

@@ -47,6 +47,8 @@ export class Card {
     if (!this.shown || this.anchor?.isConnected) return;
     const e = this.home?.querySelector<HTMLElement>(`[data-card="${keyOf(this.shown)}"]`); if (e) { this.anchor = e; e.setAttribute('aria-describedby', 'card'); } else this.hide();
   }
+  /** After a turn the picture may be back and the card may belong on another side. */
+  resize() { if (this.anchor?.isConnected && !this.root.hidden) this.place(this.anchor); }
 
   private show(what: Shown, anchor: HTMLElement) {
     this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate');
@@ -59,6 +61,8 @@ export class Card {
   /** Next to the panel of what it explains, on the side with room, and at the same height. On a screen with little height there is no side to speak of: it takes the half where they are not pressing, over what they go in with. */
   private place(anchor: HTMLElement) {
     const area = this.root.parentElement; if (!area) return;
+    // On a narrow screen both edges set the width. Let the stylesheet set them before measuring.
+    this.root.style.left = '';
     const all = area.getBoundingClientRect(), panel = (anchor.closest('.plate') ?? anchor).getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = this.root.offsetWidth, height = this.root.offsetHeight, right = panel.right + 14;
     if (all.height <= SHORT) {
       const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? all.top + 44) - all.top + 4, under = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - all.top;
@@ -67,7 +71,7 @@ export class Card {
     if (all.width <= 860) {
       // At the top, unless that would hide what they have just pressed: then it goes at the foot of the list.
       const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? 50) + 6, low = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - height - 6, above = a.top > top + height || low < a.bottom;
-      this.root.style.left = ''; this.root.style.top = `${Math.round(above ? top : low)}px`; return;
+      this.root.style.top = `${Math.round(above ? top : low)}px`; return;
     }
     this.root.style.left = `${Math.round(right + w < all.right - 8 ? right - all.left : Math.max(8, panel.left - all.left - w - 14))}px`;
     this.root.style.top = `${Math.round(Math.max(12, Math.min(all.height - height - 14, a.top + a.height / 2 - all.top - height / 2)))}px`;
