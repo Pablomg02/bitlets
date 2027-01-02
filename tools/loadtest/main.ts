@@ -77,10 +77,10 @@ async function measure(o: ReturnType<typeof readOptions>, server?: LocalServer) 
   const usage = reading && await reading;
   for (const p of players) p.leave();
   tally.recording = false;
-  const gaps = tally.gaps.sort((a, b) => a - b), each = (n: number) => n / seconds / o.players;
+  const gaps = tally.gaps.report(), each = (n: number) => n / seconds / o.players;
   await wait(0.3);
   return {
-    players: playing, seconds: round(seconds), snapshots: round(each(tally.snapshots), 2), p95: round(percentile(gaps, 0.95)), p99: round(percentile(gaps, 0.99)), worst: round(gaps.at(-1) ?? Infinity),
+    players: playing, seconds: round(seconds), snapshots: round(each(tally.snapshots), 2), ...gaps,
     received: Math.round(each(tally.received)), sent: Math.round(each(tally.sent)), tickMs: ticks.length ? percentile(ticks.sort((a, b) => a - b), 0.5) : null,
     errors: Object.fromEntries(tally.errors), busy: round(busy * 100, 0), server: usage,
   };
