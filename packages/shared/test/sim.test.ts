@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Lens, Rng, Sim, WEAPONS, WORLD_H, WORLD_W, World, coast, saleValue, uploadSeconds, type Bit, type BotLevel, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
+import { Lens, MAX_PATCHES, Rng, Sim, WEAPONS, WORLD_H, WORLD_W, World, coast, saleValue, uploadSeconds, type Bit, type BotLevel, type DeletedBy, type NoticeCode, type SimEvents, type TokenFlow } from '../src/index.ts';
 
 const DT = 1 / 60;
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(DT); each?.(); } };
@@ -39,6 +39,28 @@ test('remembering where the ground is open never changes an answer', () => {
 test('two rooms with the same seed play out identically', () => {
   const play = () => { const s = new Sim({ seed: 42 }); s.fillWithBots(40, true); run(s, 40); return JSON.stringify([s.bits.map((b) => [b.name, b.x, b.y, b.hp, b.tokens]), s.bugs.map((m) => [m.x, m.y, m.hp])]); };
   assert.equal(play(), play());
+});
+
+test('across columns a tie still goes to the first bit, unless a hidden one is touching the loot', () => {
+  const { sim, a, b } = duel(); a.x = 2822; b.x = 2778;
+  const drop = (x: number) => { const l = sim.drop(x, a.y, { kind: 'token', value: 1, bot: true }); l.age = 1; return l; };
+  drop(2800); sim.step(DT); assert.deepEqual([a.tokens, b.tokens], [1, 0], 'the first bit is in the second column');
+  b.cloak = 1; drop(2804); sim.step(DT); assert.deepEqual([a.tokens, b.tokens], [1, 1], 'hidden and touching wins even when further');
+  const mine = drop(2804); mine.only = a; sim.step(DT); assert.deepEqual([a.tokens, b.tokens], [2, 1], 'only its owner can take it');
+  const far = drop(2806); far.only = b; sim.step(DT); assert.equal(far.x, 2806, 'a hidden bit does not pull loot from out of reach');
+});
+
+test('the first thing picked up can fill the bag and leave the next one for somebody else in the same tick', () => {
+  const { sim, a, b } = duel(); a.x = 2822; b.x = 2778; b.cloak = 1;
+  b.patches = Array(MAX_PATCHES - 1).fill('patch');
+  for (const patch of ['overclock', 'encrypt'] as const) sim.drop(2804, a.y, { kind: 'patch', patch, given: false }).age = 1;
+  sim.step(DT); assert.equal(b.patches.at(-1), 'overclock'); assert.deepEqual(a.patches, ['encrypt']); assert.equal(sim.loot.length, 0);
+});
+
+test('a use hint skips a closer item belonging to somebody else and keeps the first of two at the same distance', () => {
+  const { sim, a, b } = duel(); sim.drop(a.x, a.y, { kind: 'ability', ability: 'dash' }).only = b;
+  const first = sim.drop(a.x - 10, a.y, { kind: 'ability', ability: 'shield' }); sim.drop(a.x + 10, a.y, { kind: 'weapon', weapon: { id: 'rifle', skin: 'stock' } });
+  assert.deepEqual(sim.hint(a), { k: 'take', loot: first.id });
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
