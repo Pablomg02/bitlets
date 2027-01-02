@@ -20,13 +20,13 @@ export function destinations(at: { x: number; y: number }, me: Carried, market: 
   return out;
 }
 
-/** Arrows that point nearly the same way go one next to the other along an oval of these radii, in the order in which they come: angles, at least `gap` pixels apart, also from the `taken` ones. */
-export function spread(angles: readonly number[], across: number, down: number, gap: number, taken: readonly number[] = []): number[] {
+/** Arrows that point nearly the same way go one next to the other along an oval of these radii, in the order in which they come: angles, at least `gap` pixels apart, also from the `taken` ones, and never where it is `hidden`, measured from the middle. */
+export function spread(angles: readonly number[], across: number, down: number, gap: number, taken: readonly number[] = [], hidden: (x: number, y: number) => boolean = () => false): number[] {
   const out: number[] = [], spot = (a: number) => [Math.cos(a) * across, Math.sin(a) * down] as const;
   for (const a of angles) {
     let best = a;
     // To one side and the other, each time a bit further.
-    for (let i = 0; i < 80; i++) { best = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.06; const [x, y] = spot(best); if ([...taken, ...out].every((o) => { const [p, q] = spot(o); return Math.hypot(p - x, q - y) >= gap; })) break; }
+    for (let i = 0; i < 80; i++) { best = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.06; const [x, y] = spot(best); if (!hidden(x, y) && [...taken, ...out].every((o) => { const [p, q] = spot(o); return Math.hypot(p - x, q - y) >= gap; })) break; }
     out.push(best);
   }
   return out;

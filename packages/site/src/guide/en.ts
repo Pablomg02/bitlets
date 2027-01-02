@@ -40,7 +40,7 @@ ${p.keys()}
 <h2>What you see while playing</h2>
 ${p.tour('hud-en', 'Game screen during a match', [
   { x: 14.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted. Until your first upload, a line below says what to go for next. Later, what you would get for staying.' },
-  { x: 88, y: 4.5, title: 'Map and ranking', text: `The red dot is you, the green ones are your friends and the allies nearby, and the yellow one is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The small squares are the machines. Click the map or press M to see it bigger, with names. Below is who carries the most tokens right now, and your place.` },
+  { x: 82.5, y: 15, title: 'Map and ranking', text: `The red arrow is you, the small green faces are your friends and the allies nearby, and the crown is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The machines are there too, and a golden arrow marks the workshop. The button next to it or <kbd>N</kbd> turns it into a radar that follows you and shows what is close, but not your rivals, except whoever leads or carries an MK5. Click the map or press <kbd>M</kbd> to see it bigger, with names and a legend. Below is who carries the most tokens right now, and your place.` },
   { x: 42, y: 34, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
   { x: 14, y: 31, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The small face next to the name marks a bot.' },
   { x: 18.8, y: 91.5, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
@@ -257,7 +257,7 @@ ${p.bonus()}
 <h2>Not getting caught</h2>
 <ul class="plain">
 <li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>
-<li>Do not wait until you are in the lead. Everybody can see whoever carries the most tokens on the map, as a yellow dot. From ${p.n(p.HUNT.from)} on somebody comes for them, and for whoever uploads that much. You are told: deal with whoever comes and upload afterwards, because they take a while to come back.</li>
+<li>Do not wait until you are in the lead. Everybody can see whoever carries the most tokens on the map, with a crown. From ${p.n(p.HUNT.from)} on somebody comes for them, and for whoever uploads that much. You are told: deal with whoever comes and upload afterwards, because they take a while to come back.</li>
 <li>Delete the bugs nearby first. A stray leak interrupts the upload too.</li>
 <li>Save your shield for the last seconds. It stops all damage, and with it the upload goes on.</li>
 <li>If you have made a pact, get them to cover you. Taking turns to upload is one of the best things about being in a group.</li>

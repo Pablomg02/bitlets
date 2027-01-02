@@ -1156,6 +1156,11 @@ Up to 400 × 280 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 
 - **Every bug belongs to a ring** and comes back in it. It may follow somebody out of it, but not for long. The Goose never goes to the coast by itself.
 - **The colour of the ground says where one is,** and the map has a dotted line around the inland and another around the middle.
+- **The small map has two faces:** the whole island, or a radar around one's own bit, about twice as wide as the picture. `N` or the button next to it changes it, and it stays as it was left. What is out of the radar but
+  already on the map of everybody waits at its edge: the closest machine, the workshop, the team, whoever leads, MK5 weapons, the market and The Monolith.
+- **The radar never gives a rival away:** not them, nor what they ride, nor their helper. Only the leader and the MK5 weapons, which are on everybody's map anyway. It shows machines, chests, free vehicles, bugs and what is on the
+  ground. To be surprised is part of the game. A chest or a vehicle that goes away while one looks does say that somebody is there: that is for whoever pays attention.
+- **A map is read at a glance.** Each thing has one icon, the same on both maps and in the legend, with two or three words. What is behind is seen through them, and more so when somebody is there.
 - **Walls in the ruins stop bullets,** so the middle has more cover than the rest, for whoever goes in and for whoever waits there.
 - **Bots do the same as people should:** the ones with nothing hunt by the sea, the ones with something to spend look for a machine, and the well armed go in.
 

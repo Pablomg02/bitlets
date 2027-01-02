@@ -30,4 +30,6 @@ test('arrows that point the same way go next to each other, and the rest stay wh
   const at = (a: number) => [Math.cos(a) * 500, Math.sin(a) * 300] as const, [a, b, c, d] = spread([0.1, 0.12, 0.08, 3], 500, 300, 80) as [number, number, number, number];
   assert.deepEqual([a, d], [0.1, 3]); const all = [a, b, c, d].map(at); for (const [i, p] of all.entries()) for (const q of all.slice(i + 1)) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 80); for (const q of [b, c]) assert.ok(Math.abs(q - a) < 0.7);
   const [beside] = spread([1], 500, 300, 80, [1]) as [number], [p, q] = [at(beside), at(1)]; assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 80, 'friends stay where they are');
+  // Nor under the map, in the corner.
+  const [out] = spread([-0.6], 500, 300, 80, [], (x, y) => x > 250 && y < -100) as [number], [x, y] = at(out); assert.ok(!(x > 250 && y < -100)); assert.ok(Math.abs(out + 0.6) < 0.5);
 });
