@@ -124,7 +124,7 @@ export const es: Texts = {
       name: { rocket: 'El Cohete', worm: 'El Gran Gusano', clock: 'La Torre del Reloj' },
       asks: { rocket: 'Crece con los tokens que ganáis en la isla y subís a la nube.', worm: 'Crece con los bugs que borráis en la isla.', clock: 'Crece con los cofres que abrís en la isla.' },
       units: { rocket: ['1 token', '{n} tokens'], worm: ['1 bug', '{n} bugs'], clock: ['1 cofre', '{n} cofres'] },
-      percent: '{n} %', done: 'terminado', times: 'terminado {n} veces', own: 'Tú has puesto {what}.', opens: 'Ya está completo. Se inaugura mañana.', helping: 'Ayudan {names}.', built: 'Construido por {names}.', bots: 'los bots de la ciudad', gift: 'Tienes uno pequeño para tu parcela, con lo que te da la casa.', giftSoon: 'Quien ayuda se lleva uno pequeño para su parcela.',
+      percent: '{n} %', done: 'terminado', times: 'terminado {n} veces', own: 'Tú has puesto {what}.', opens: 'Ya está completo. Se inaugura mañana.', helping: 'Ayudan: {names}.', built: 'Ayudaron: {names}.', bots: 'los bots de la ciudad', gift: 'Tienes uno pequeño para tu parcela, con lo que te da la casa.', giftSoon: 'Quien ayuda se lleva uno pequeño para su parcela.',
       visitor: 'Si vives en una ciudad, lo que haces en la isla ayuda a construir sus monumentos.', previous: 'Monumento anterior', next: 'Monumento siguiente', ended: 'Tu ciudad suma {what} para {name}',
     },
   },

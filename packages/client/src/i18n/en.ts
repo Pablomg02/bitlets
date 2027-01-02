@@ -124,7 +124,7 @@ export const en = {
       name: { rocket: 'The Rocket', worm: 'The Great Worm', clock: 'The Clock Tower' },
       asks: { rocket: 'It grows with the tokens that you all win on the island and upload.', worm: 'It grows with the bugs that you all delete on the island.', clock: 'It grows with the chests that you all open on the island.' },
       units: { rocket: ['1 token', '{n} tokens'], worm: ['1 bug', '{n} bugs'], clock: ['1 chest', '{n} chests'] },
-      percent: '{n}%', done: 'finished', times: 'finished {n} times', own: 'You have brought {what}.', opens: 'It is complete. It opens tomorrow.', helping: 'Helping: {names}.', built: 'Built by {names}.', bots: 'the bots of the city', gift: 'You have a small one for your plot, with what the house gives you.', giftSoon: 'Whoever helps gets a small one for their plot.',
+      percent: '{n}%', done: 'finished', times: 'finished {n} times', own: 'You have brought {what}.', opens: 'It is complete. It opens tomorrow.', helping: 'Helping: {names}.', built: 'Who helped: {names}.', bots: 'the bots of the city', gift: 'You have a small one for your plot, with what the house gives you.', giftSoon: 'Whoever helps gets a small one for their plot.',
       visitor: 'If you live in a city, what you do on the island helps to build its monuments.', previous: 'Previous monument', next: 'Next monument', ended: 'Your city gets {what} for {name}',
     },
   },
