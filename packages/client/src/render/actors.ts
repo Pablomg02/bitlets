@@ -156,7 +156,7 @@ export class Actors {
     p.weapon.visible = visible && !(ride && ride.driver === b.id);
     if (p.weapon.visible) {
       const melee = WEAPONS[b.weapon].kind === 'melee', r = b.recoil;
-      p.weapon.geometry = weaponModel(b.weapon, (b.skin === 'stock' && b.look.paint) || b.skin); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34 + push * 0.3)); p.weapon.rotation.set(melee ? 0 : -r * 0.22 - push * 0.2, melee ? r * 1.5 - 0.15 : 0.08, 0);
+      p.weapon.geometry = weaponModel(b.weapon, (b.skin === 'stock' && b.look.paint) || b.skin, true, b.marks); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34 + push * 0.3)); p.weapon.rotation.set(melee ? 0 : -r * 0.22 - push * 0.2, melee ? r * 1.5 - 0.15 : 0.08, 0);
     }
     p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;

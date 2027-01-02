@@ -1,3 +1,5 @@
+/** Leaves a database as it was before levels, which only count what was already there. The number is that of the version just before. */
+export const BEFORE_LEVELS = 'PRAGMA user_version = 23;';
 /** Leaves a database as it was before weapons had traits, for the same. */
 export const BEFORE_TRAITS = 'ALTER TABLE stored DROP COLUMN trait; PRAGMA user_version = 22;';
 /** Leaves a database as it was before the progress of everybody could go back to zero, for the same. */
