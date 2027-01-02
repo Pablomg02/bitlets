@@ -1,12 +1,21 @@
-import { type Rendered, render } from './render.ts';
+import { ALL_KEYS, type Rendered, render } from './render.ts';
 
 /** Keeps what the worker computes. It starts with the page, so everything is ready long before a match. */
 export function createBank() {
   const rendered = new Map<string, Rendered>(), buffers = new Map<string, AudioBuffer>();
-  let worker: Worker | null = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }: MessageEvent<Rendered>) => { rendered.set(data.key, data); };
-  // Without a worker, sounds are computed the first time they are needed and the band little by little, in `ready`.
-  worker.onerror = () => { worker = null; };
+  let worker: Worker | null = null;
+  const stop = () => { worker?.terminate(); worker = null; };
+  // Without a worker, compute only what's missing on first use and the band a little at a time in ready().
+  try {
+    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    worker.onerror = worker.onmessageerror = stop;
+    worker.onmessage = ({ data }: MessageEvent<Rendered>) => {
+      if (!worker) return; // A delivery queued before a failure can arrive after the fallback took over.
+      rendered.set(data.key, data);
+      // Some samples may have become AudioBuffers already. Once all have arrived the worker has no more jobs.
+      if (rendered.size + buffers.size === ALL_KEYS.length) stop();
+    };
+  } catch { stop(); } // Some browsers can refuse even to start the worker.
 
   return {
     ready(keys: readonly string[]) {

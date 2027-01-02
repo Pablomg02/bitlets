@@ -1,6 +1,6 @@
 import { ABILITIES, PRESS, TICK_RATE, backOf, blink, cutsBurst, DASH, dashDirection, drive, endBurst, getWorld, pull, shoots, slide, startReload, stepGun, stuck, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
 
-const DT = 1 / TICK_RATE;
+const DT = 1 / TICK_RATE, SLOTS = [0, 1] as const;
 /** Bigger corrections than this are shown at once: something moved us on purpose. */
 const SNAP = 160;
 
@@ -28,12 +28,16 @@ export class Prediction {
   get velocity(): [number, number] { return [this.body.vx, this.body.vy]; }
 
   /** Returns what the trigger did. */
-  press(s: number, q: InputTick): Pull { this.pending.push({ s, q }); if (this.pending.length > 90) this.pending.shift(); this.previous = { x: this.body.x, y: this.body.y }; return this.apply(this.body, q); }
+  press(s: number, q: InputTick): Pull {
+    this.pending.push({ s, q }); if (this.pending.length > 90) this.pending.shift();
+    this.previous.x = this.body.x; this.previous.y = this.body.y;
+    return this.apply(this.body, q);
+  }
 
   /** In the same order as the server: abilities and weapons, then the clocks, the steps and the trigger. */
   private apply(b: Body, q: InputTick): Pull {
     const { gun } = b;
-    for (const i of [0, 1] as const) if (this.uses(b, i, q[3]) && cutsBurst(this.self.abilities[i])) endBurst(gun);
+    for (const i of SLOTS) if (this.uses(b, i, q[3]) && cutsBurst(this.self.abilities[i])) endBurst(gun);
     if (!b.vehicle) { if (q[3] & PRESS.swap) swap(gun); if (q[3] & PRESS.reload && !b.busy) startReload(gun); }
     stepGun(gun, DT); this.move(b, q);
     return shoots(gun, !!(q[3] & PRESS.fire)) && !b.vehicle ? pull(gun, !b.busy) : null;
@@ -41,27 +45,29 @@ export class Prediction {
   private uses(b: Body, i: 0 | 1, press: number) { return !!(press & (i ? PRESS.second : PRESS.first)) && b.cooldowns[i] <= 0 && !b.vehicle && !b.still && !(b.frozen > 0 && stuck(this.self.abilities[i])); }
   private move(b: Body, [x, y, a, press]: InputTick) {
     const world = getWorld(), mx = x / 100, my = y / 100, angle = b.vehicle ? b.vehicle.a : a / 100;
-    for (const i of [0, 1] as const) {
+    for (const i of SLOTS) {
       if (!this.uses(b, i, press)) continue;
       const id = this.self.abilities[i]; b.cooldowns[i] = ABILITIES[id].cooldown;
       if (id === 'dash') b.dash = [DASH.seconds, ...dashDirection(angle)];
       if (id === 'blink') blink(world, b, angle);
     }
-    for (const i of [0, 1] as const) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);
+    for (const i of SLOTS) b.cooldowns[i] = Math.max(0, b.cooldowns[i] - DT);
     b.overclock -= DT; b.frost -= DT; b.frozen -= DT;
     if (b.still) return;
     if (b.dash && b.dash[0] > 0) { b.dash[0] -= DT; slide(world, b, b.dash[1] * DASH.speed, b.dash[2] * DASH.speed, 20, DT); } else if (b.vehicle) drive(world, b.vehicle, b, mx, my, DT, b.frost); else walk(world, b, mx, my, b.frozen > 0 ? 0 : walkSpeed(b.gun.weapon, b.overclock > 0, backOf(b.gun), this.self.armor?.id, b.frost), DT);
   }
 
   correct(self: Self, ack: number, vehicle: Drivable | null, passenger: boolean) {
-    const shown = { x: this.body.x + this.error.x, y: this.body.y + this.error.y }, old = this.body;
-    this.self = self; this.pending = this.pending.filter((p) => p.s > ack);
-    this.body = bodyOf(self, vehicle, passenger);
-    for (const p of this.pending) this.apply(this.body, p.q);
+    const old = this.body, x = old.x + this.error.x, y = old.y + this.error.y;
+    this.self = self; this.body = bodyOf(self, vehicle, passenger);
+    // Keep only unacknowledged inputs, replaying them in their original order.
+    let kept = 0;
+    for (const p of this.pending) if (p.s > ack) { this.pending[kept++] = p; this.apply(this.body, p.q); }
+    this.pending.length = kept;
     this.cooldowns = this.body.cooldowns;
-    this.previous = { x: this.previous.x + this.body.x - old.x, y: this.previous.y + this.body.y - old.y };
-    this.error = { x: shown.x - this.body.x, y: shown.y - this.body.y };
-    if (Math.hypot(this.error.x, this.error.y) > SNAP) { this.error = { x: 0, y: 0 }; this.previous = { x: this.body.x, y: this.body.y }; }
+    this.previous.x = this.previous.x + this.body.x - old.x; this.previous.y = this.previous.y + this.body.y - old.y;
+    this.error.x = x - this.body.x; this.error.y = y - this.body.y;
+    if (Math.hypot(this.error.x, this.error.y) > SNAP) { this.error.x = this.error.y = 0; this.previous.x = this.body.x; this.previous.y = this.body.y; }
   }
 
   /** Where to draw it: `k` is how far we are between two ticks. */
