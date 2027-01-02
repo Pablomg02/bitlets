@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SEATS, THING_IDS, act, balanceOf, neighbourAt, newPlot, CITY, plotOf, seen, thingOf, type CityState, type Plot } from '@bitlets/shared';
+import { BUILDING, MONUMENT_IDS, SAMPLE_MONUMENT, SEATS, THING_IDS, type MonumentState, act, balanceOf, neighbourAt, newPlot, CITY, plotOf, seen, thingOf, type CityState, type Plot } from '@bitlets/shared';
 import * as THREE from 'three';
 import { Lens, glide, hop, type Stand } from '../src/city/camera.ts';
 import { simple } from '../src/city/far.ts';
@@ -9,6 +9,7 @@ import { join, lightOn } from '../src/city/join.ts';
 import { heights } from '../src/city/land.ts';
 import { DEEP, GAP, SITES, TERRACES, beside, nearest, picked } from '../src/city/layout.ts';
 import { Lodging, type Desk, type Told } from '../src/city/lodging.ts';
+import { PEAK, PLACES, heightOf, raise, raisedOf, raisedUnder } from '../src/city/monuments.ts';
 import { alike, homeOf, homesOf, isLived, pretend, type Home, type Lived } from '../src/city/people.ts';
 import { CityWorld } from '../src/city/world.ts';
 import type { Result } from '../src/net/api.ts';
@@ -84,6 +85,24 @@ test('lamps light what is close and looks at them, warm or cold', () => {
   const g = build('path', true, 0).layers.solid!, tone = (lamps?: (typeof lamp)[]) => (run(join([{ g, m: new THREE.Matrix4(), ...(lamps ? { lamps } : {}) }])).attributes.color as THREE.BufferAttribute).array; assert.ok([...tone()].filter((_, i) => i % 4 === 3).every((v) => v === 128), 'in the dark, nothing'); assert.ok([...tone([lamp])].filter((_, i) => i % 4 === 3).some((v) => v > 200));
 });
 
+/* ---------- What they build together ---------- */
+const works = (n: number, percent: number): MonumentState => ({ n, percent, own: 0, people: [], past: MONUMENT_IDS.slice(0, n).map(() => ({ people: [], own: false })) });
+test('the one that grows is in the middle, and each kind that is finished has a place, however many there have been', () => {
+  assert.deepEqual(raisedOf(works(0, 5)), [{ id: 'rocket', place: 0, stage: 0, stars: 0 }]); assert.deepEqual(raisedOf(works(1, 45)).map((o) => [o.id, o.place, o.stage, o.stars]), [['worm', 0, 2, 0], ['rocket', 1, BUILDING.stages, 1]]); assert.equal(raisedOf(works(1, 100))[0]!.stage, BUILDING.stages - 1, 'until it opens');
+  const many = raisedOf(works(50, 10)); assert.equal(many.length, MONUMENT_IDS.length + 1); assert.equal(new Set(many.map((o) => o.place)).size, many.length); assert.equal(many.slice(1).reduce((k, o) => k + o.stars, 0), 50); assert.ok(PLACES.length > MONUMENT_IDS.length);
+  for (const x of PLACES) for (const s of SITES.filter((o) => o.row === TERRACES.length - 1)) assert.ok(Math.abs(s.x - x) > GAP * 0.45, 'never behind a house');
+});
+test('from afar they are in sight, from close the one in front fits, and a press finds it', () => {
+  const list = raisedOf(works(5, 90)); for (const f of FRAMES) {
+    const lens = new Lens(TOWERS, f), hill = lens.eye(HILL), top = project([PLACES[0]!, PEAK.y + heightOf(list[0]!), PEAK.z], hill, f); assert.ok(top[0] > 0 && top[0] < f.width && top[1] > 0 && top[1] < f.y + f.h, `${f.width}: ${top}`);
+    for (const [i, o] of list.entries()) { const x = PLACES[o.place]!, eye = lens.eye(lens.kept({ ...HILL, x, peak: 1 })), [u, high] = project([x, PEAK.y + heightOf(o), PEAK.z], eye, f), low = project([x, PEAK.y + 60, PEAK.z + 150], eye, f), [a, b] = project([x, PEAK.y + 200, PEAK.z], eye, f); assert.ok(Math.abs(u - f.width / 2) < 2 && high > f.y && low[1] < f.y + f.h, `${o.id} at ${f.width}: ${high} to ${low[1]}`); assert.equal(raisedUnder(ray(a, b, eye, f), list), i); }
+  }
+  const f = FRAMES[0]!, lens = new Lens(TOWERS, f); assert.deepEqual(lens.eye({ ...HILL, peak: 0 }), lens.eye(HILL)); assert.ok(lens.kept({ ...HILL, x: 99_999, peak: 1 }).x === Math.max(...PLACES));
+});
+test('all of them together are light, at every stage', () => {
+  for (let n = 0; n <= 3; n++) for (let p = 0; p < 100; p += 20) { const { solid, lights } = run(raise(raisedOf(works(n, p)))), k = (solid.attributes.position!.count + (lights?.attributes.position!.count ?? 0)) / 3; assert.ok(k < 2600 * (n + 1), `${k} triangles with ${n} and ${p}%`); solid.computeBoundingBox(); assert.ok(solid.boundingBox!.min.y > PEAK.y - 30); }
+});
+
 /* ---------- Being seen, or not ---------- */
 /** A server that does what it is asked, whether or not its answer arrives. */
 function office(name = 'Ana') {
@@ -112,7 +131,7 @@ test('a guest who has built something would lose it', async () => {
 });
 
 /* ---------- While one looks ---------- */
-const drawn = (homes: Home[]) => { const world = new CityWorld(homes, 1, FRAMES[0]!, 512), renderer = { domElement: new EventTarget(), render() {} } as unknown as THREE.WebGLRenderer; world.sky = 0.12; while (!world.whole) world.prepare(1000); const go = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) { world.prepare(4); world.draw(renderer, i / 30, 1 / 30); } }; go(3); return { world, renderer, go }; };
+const drawn = (homes: Home[], raised = raisedOf(SAMPLE_MONUMENT)) => { const world = new CityWorld(homes, 1, FRAMES[0]!, 512, raised), renderer = { domElement: new EventTarget(), render() {} } as unknown as THREE.WebGLRenderer; world.sky = 0.12; while (!world.whole) world.prepare(1000); const go = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) { world.prepare(4); world.draw(renderer, i / 30, 1 / 30); } }; go(3); return { world, renderer, go }; };
 test('a bot that moves out makes way for the next one, and nothing else moves', () => {
   // A moment in which exactly one of them leaves.
   const self = { name: '', look: LOOK, plot: newPlot() }, DAY = 86_400_000, names = (now: number) => homesOf(pretend(now), self).map((o) => o.name).join(); let day = NOW; while (names(day) === names(day + DAY)) day += DAY; let a = day, b = day + DAY; while (b - a > 60_000) { const m = Math.floor((a + b) / 2); if (names(m) === names(day)) a = m; else b = m; }
@@ -122,6 +141,11 @@ test('a bot that moves out makes way for the next one, and nothing else moves', 
 test('a neighbour who hides turns into a bot while one is in front, and comes back', () => {
   const self = { name: 'Ana', look: LOOK, plot: newPlot() }, marta = { seat: 2, name: 'Marta', look: LOOK, plot: seen(plotOf(neighbourAt(9, 3, NOW + CITY.stay[1] * 1e7))) }, city: Lived = { city: 3, seat: 1, shown: true, now: NOW, people: [marta] }, { world, go } = drawn(homesOf(city, self)); world.go({ x: SITES[2]!.x, row: 0, k: 1 }, true); go(1); let n = 0; world.onChange = () => n++; world.renew((s) => homeOf(city, self, s)); go(1); assert.equal(n, 0, 'nothing has changed');
   const x = world.sign(2)[0]; world.renew((s) => homeOf({ ...city, people: [] }, self, s)); go(3); assert.deepEqual([world.homes[2]!.bot, n], [true, 1]); assert.ok(Math.abs(world.sign(2)[0] - x) < 1); world.renew((s) => homeOf(city, self, s)); go(3); assert.ok(alike(world.homes[2]!, homeOf(city, self, 2)) && world.homes[2]!.name === 'Marta'); world.dispose();
+});
+test('what they build changes while one looks at it, only when there is something new, and leaves nothing behind', () => {
+  const self = { name: '', look: LOOK, plot: newPlot() }, { world, go } = drawn(homesOf(pretend(NOW), self), raisedOf(works(0, 30))), who = (s: number) => homeOf(pretend(NOW), self, s), things = world.scene.children.length; let n = 0; world.onRaised = () => n++;
+  world.go({ peak: 1, x: PLACES[0]! }); go(4); const eye = JSON.stringify(world.now), [x] = world.raisedSign(0); assert.ok(Math.abs(x - FRAMES[0]!.width / 2) < 2); assert.equal(world.raisedAt(x, 300), 0); world.renew(who, raisedOf(works(0, 31))); go(2); assert.equal(n, 0, 'the same stage');
+  world.renew(who, raisedOf(works(1, 0))); go(3); assert.deepEqual([n, world.raised.length, world.scene.children.length, JSON.stringify(world.now)], [1, 2, things, eye]); world.go({ peak: 0, k: 1, ...SITES[3]! }); go(4); assert.equal(world.now.peak, 0); world.dispose();
 });
 test('the shadows are drawn again when the graphics card has forgotten them, and only then', () => {
   const { world, renderer, go } = drawn(homesOf(pretend(NOW), { name: '', look: LOOK, plot: newPlot() })), light = world.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight)!; light.shadow.needsUpdate = false; go(0.5); assert.equal(light.shadow.needsUpdate, false); renderer.domElement.dispatchEvent(new Event('webglcontextrestored')); go(0.1); assert.equal(light.shadow.needsUpdate, true); world.dispose();

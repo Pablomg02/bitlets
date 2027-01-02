@@ -76,6 +76,9 @@ Somebody may want to follow one person. In a [city](design.md#the-city):
 - **A new name does not hide anybody:** the same plot is still in the same seat. Hiding does.
 - **A best round on the board says that they have been here this week,** and not when. But somebody who looks often sees it change.
 - **Whoever turns into a bot** has hidden, has deleted the account or has been away for about a month. The answers do not say which, but it can be worked out: a new person never gets the seat of whoever hides, so somebody who fills the city with new accounts learns which seats are really free.
+- **The names on a [monument](design.md#the-monuments) say who has helped with it,** from the midnight after the first time. So they say that somebody has played since it began, and whoever looks every day knows which was the first day. Not how much, nor on which days after that: nobody is sent it.
+- **What the hidden ones bring cannot be told from what bots bring.** The sum only moves at midnight, in hundredths, and how much the bots bring is drawn by the server and not told. In a city with two people, what one does not bring may be from the other or from the bots. Only somebody who brings about as much as all the bots together,
+  day after day, makes a monument go faster than bots ever do, and then the rest know that there is somebody, and not who.
 - **Nobody is there without asking for it.** Only a request that another site cannot make gives a seat. Whoever has none is not told about any city.
 
 ## What others in a league can find out

@@ -124,6 +124,8 @@ not what is in them.
 | Notices | The owner dismisses them, or changes both secrets. They do not expire: the owner has to see them, however late |
 | What guests uploaded | 15 minutes |
 | Errands from the house | With the account. Starting over takes what was half done |
+| What each account has brought to the monuments of a city | With the account |
+| What a city has built | For ever. It says nothing about anybody |
 | Seats in a city | `CITY.away` days without using the account. A month more if the server has been stopped for over a week. The row stays until somebody takes the seat, for whoever comes back |
 | Suggestions | A year, read or not, or with the account that sent them |
 | Match counters | `TELEMETRY_DAYS` |
@@ -361,6 +363,17 @@ Measured with a group of 14 of the fullest plots: an answer takes 1 to 2 ms, clo
 Measured with 14 of the fullest plots, 323 things each: 254 KB, that travel as 23. The first answer takes 13 ms, in pieces of 1.7 (2.3 at most), and the next ones 1. With 60 requests at once from another program they are all answered in 0.1 to 0.5 s, and the longest pause is
 from 3 to 23 ms on a busy laptop: as much as 60 requests for `/api/config`, which do nothing. Finding a city takes 2 ms with 20,000 people who live in one, and 8 with 200,000.
 
+### The monuments
+
+`packages/shared/src/monument.ts` has the rules, and `src/storage/monuments.ts` one row for each city and one for each account and monument that it has helped with. The [rules](design.md#the-monuments) are in the design.
+
+- **Nothing runs at midnight.** The days that have ended are counted when somebody of that city looks or brings something (`settle`). Until then nobody has changed anything. What an account brings waits in `fresh`, which only its owner sees, and goes to `added` and to the sum when its day is counted.
+- **What the bots bring is drawn by the server** at that moment, and only the sum is kept. It is not worked out from a seed, as the rest of what bots do, because the page would know it too and the difference would say what those who hide have brought. The pace of each monument (`pace`) is never sent.
+- **The page gets a whole percentage** with what its owner has brought today, and the seats of whoever has helped by midnight. The names are those of `people`, in the same answer, so whoever is not there has none. It goes with `/api/me/city`, which it makes up to 0.3 KB longer.
+- **The small one is a feat of the errands,** written down in the transaction that finishes the monument, for everybody who has helped. Opening a plot first counts the days of the cities where its owner has something to win, in case nobody else has looked.
+- **A clock that was ahead** and is put right goes on from today. After more than `BUILDING.most` days in which nobody has looked, only the last ones count.
+- **When an account is deleted** its rows go, and the sum stays with nothing that says whose it was. What had not been counted yet goes too.
+
 ### Played alone, and checked
 
 Something that somebody plays alone runs in their browser, and the server plays it again to know how it went. The [firing range](design.md#the-firing-range) is the first one.
@@ -510,8 +523,9 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - **Each house has two versions.** `far.ts` has the simple one, with the same colours and sizes, and `home.ts` joins either of them. Only the house in front and the two next to it have everything. Those are built while one is there, and six are kept at most.
 - **There are no lamps.** `join.ts` works out what the lamps give to each corner, once, and leaves it in the fourth number of the colour. The materials of `skins.ts` add it when it is dark. The map of shadows is only drawn again when something that casts them changes.
 - `world.ts` builds in steps of a few milliseconds, the street of whoever looks first, and writes one shader per frame before showing anything. The rest of the city comes up while one is already there.
+- `monuments.ts` joins all that the city has built into one geometry, and its lights into another, so four take as many draw calls as one. The shapes are in `plot/monuments.ts`, because the small ones of the plots are the same. The camera goes there with one more number, `peak`. It is only built again when a stage ends.
 - `land.ts` is the hill, the sea and what is on them, and `folk.ts` the bits, each in a single mesh.
-- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. With 13 plots full of everything there is in `garden.ts`, 77 and 134,000 for the hill and 49 and 163,000 for a street. With 13 of the fullest plots of the bots, 70 and 169,000, and 54 and 240,000. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
+- Measured with a processor 6 times slower, at 1280 × 720: 60 frames per second, 70 draw calls and 98,000 triangles for the hill, and about 45 and 120,000 for a street, below those of a match. With 13 plots full of everything there is in `garden.ts`, 77 and 134,000 for the hill and 49 and 163,000 for a street. With 13 of the fullest plots of the bots, 70 and 169,000, and 54 and 240,000. Four monuments add 7,000 triangles to the hill and no draw calls next to one that has just begun: as a phone of 390 × 844 with a processor 6 times slower, 60 frames per second with both. The longest stop is 0.1 s, on arriving. Leaving gives back all the memory of the graphics card.
 
 ## Without a server
 
