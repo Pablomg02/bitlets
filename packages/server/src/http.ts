@@ -8,6 +8,7 @@ import { json, ownAddress, protect, takes } from './api/request.ts';
 import type { Config } from './config.ts';
 import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
+import { Rounds } from './rounds.ts';
 import type { Accounts } from './storage/accounts.ts';
 
 export { addressOf, networkOf, sameOrigin, sessionOf } from './api/request.ts';
@@ -22,8 +23,8 @@ const COPIES = [['br', '.br'], ['gzip', '.gz']] as const;
 /** How the page starts the address of the picture that goes with its link. */
 const PICTURE = 'property="og:image" content="/';
 
-export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now) {
-  const api = createApi(config, accounts, rooms, now), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
+export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now, rounds = new Rounds(now)) {
+  const api = createApi(config, accounts, rooms, now, rounds), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
 
   function file(req: IncomingMessage, res: ServerResponse, path: string) {
     const root = normalize(config.clientDir);

@@ -152,6 +152,9 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN progress_reset INTEGER;`,
   // What sets a weapon apart from the rest of its kind (see TRAITS in the shared package), if anything does.
   `ALTER TABLE stored ADD COLUMN trait TEXT;`,
+  // The best round of each account in the firing range, in the week that it is from (see ranges.ts).
+  `CREATE TABLE ranges (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, week INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points >= 0)) STRICT;
+   CREATE INDEX ranges_by_week ON ranges (week);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

@@ -8,6 +8,7 @@ import { Crowd } from './api/crowd.ts';
 import type { Config } from './config.ts';
 import { addressOf, createHandler, sameOrigin, sessionOf } from './http.ts';
 import { Rooms } from './match/rooms.ts';
+import { Rounds } from './rounds.ts';
 import { Accounts } from './storage/accounts.ts';
 import { openDatabase } from './storage/database.ts';
 import { Passwords } from './storage/passwords.ts';
@@ -38,9 +39,9 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.onBought = (n) => telemetry.flow('looks', n, false);
   accounts.onPlot = (flow, n) => telemetry.flow(flow, n, false);
   accounts.onArmed = (n) => telemetry.flow('armory', n, false);
-  accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); };
+  accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); rounds.forget(id); };
   accounts.claims.startOver();
-  const rooms = new Rooms(config, accounts, telemetry, lookEvery), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now));
+  const rooms = new Rooms(config, accounts, telemetry, lookEvery), rounds = new Rounds(now), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now, rounds));
   const crowd = new Crowd(config.trustProxy, config.maxPerAddress); rooms.onCrowded = () => crowd.refused();
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),
@@ -61,7 +62,7 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
 
   let closing: Promise<void> | null = null;
   const close = async () => {
-    deaf(); rooms.close();
+    deaf(); rooms.close(); rounds.judge.stop();
     for (const ws of sockets.clients) setTimeout(() => ws.terminate(), 500).unref();
     await new Promise<void>((done) => { http.close(() => done()); http.closeAllConnections(); });
     await retention.stop(); await telemetry.close(); db.close();
