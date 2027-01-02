@@ -35,6 +35,9 @@ const TAG = 80;
 
 /** To go on after a colon. */
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** Replacing even the same text creates a fresh node. Setting hidden again can invalidate the layout too. */
+const write = (e: HTMLElement, value: string) => { if (e.textContent !== value) e.textContent = value; };
+const hide = (e: HTMLElement, hidden: boolean) => { if (e.hidden !== hidden) e.hidden = hidden; };
 
 /** What the `use` key would do and, underneath, what one should know before pressing it. */
 export interface Hint { text: string; /** In one line or more. */ more?: string; use: UseHint }
@@ -70,11 +73,11 @@ export class Hud {
   private exits = h('div', { class: 'exits' }, this.useButton, this.peaceButton, this.shopButton, this.uploadButton, this.menuButton);
   /** It takes no focus, or the space bar would buy again instead of shooting. */
   private store = plate({ class: 'shop', hidden: true, onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault() });
-  private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private inZone = 0; private zoneFor = 0; private named = new Set<ZoneId>(); private toastFor = 0; /** What the words on screen are about, when they may have to go before their time. */ private about: 'patch' | 'upload' | 'peace' | null = null; private lesson = 0; private keys = new Map<HTMLElement, string>();
+  private shown = 0; private popFor = 0; private popped = 0; private lastTokens = 0; private lastZone: ZoneId | '' = ''; private inZone = 0; private zoneFor = 0; private named = new Set<ZoneId>(); private toastFor = 0; /** What the words on screen are about, when they may have to go before their time. */ private about: 'patch' | 'upload' | 'peace' | null = null; private lesson = 0; private keys = new Map<HTMLElement, string | number>();
   /** Seconds since it last shot or was hurt, what it had left to be hurt then, and whether somebody who is not on its team is close. */
   private calm = CALM; private lastBody = 0; private company = false;
   /** Where the corners are, and seconds until they are measured again. */
-  private corners: { e: HTMLElement; at: DOMRect }[] = []; private measureIn = 0;
+  private corners: { e: HTMLElement; at: DOMRect; behind: boolean; rival: boolean }[] = []; private bounds: DOMRect[] = []; private measureIn = 0;
   /** The life has ended: there is nothing else to say about it. */
   private done = false;
   /** What it carried a moment ago, and its health. */
@@ -115,7 +118,13 @@ export class Hud {
   }
 
   /** Repaints an element only when what it shows has changed. */
-  private when(e: HTMLElement, key: string, paint: () => void) { if (this.keys.get(e) !== key) { this.keys.set(e, key); paint(); } }
+  private when(e: HTMLElement, key: string | number, paint: () => void) { if (this.keys.get(e) !== key) { this.keys.set(e, key); paint(); } }
+
+  /** Compare the value before the browser rounds it to a CSS string. */
+  private meter(e: HTMLElement, side: 'width' | 'height', amount: number) {
+    if (this.keys.get(e) === amount) return;
+    this.keys.set(e, amount); e.style[side] = `${amount}%`;
+  }
 
   /** What the `use` key would do. */
   hint(match: Match): Hint | null {
@@ -139,8 +148,7 @@ export class Hud {
   tried(match: Match) { const why = needsVest(match); if (why) this.say(why, 4); }
 
   /** What the map and the buttons take in their corners. */
-  get covered(): DOMRect[] { return [...this.corners.map((c) => c.at), ...this.thumbs]; }
-  /** Where the thumbs and their buttons are. */ private thumbs: DOMRect[] = [];
+  get covered(): DOMRect[] { return this.bounds; }
   get busy() { return this.shop !== null || this.bigMap.open; }
   toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(this.alone); }
   /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
@@ -163,15 +171,15 @@ export class Hud {
   /** There are no pacts in an elimination. */ private alone = false;
 
   update(match: Match, view: GameView, dt: number, firing: boolean) {
-    this.goalFor -= dt; this.toastFor -= dt; this.toast.hidden = this.toastFor <= 0; this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
-    const me = match.me, bit = match.scene.bits.find((b) => b.me); if (!me || !bit) { this.root.classList.add('waiting'); return; } this.root.classList.remove('waiting');
+    this.goalFor -= dt; this.toastFor -= dt; hide(this.toast, this.toastFor <= 0); this.zoneFor -= dt; this.zone.classList.toggle('on', this.zoneFor > 0);
+    const me = match.me, bit = match.scene.bits.find((b) => b.me); this.root.classList.toggle('waiting', !me || !bit); if (!me || !bit) return;
     const body = me.hp + (me.armor?.points ?? 0); this.calm = firing || match.threat || body < this.lastBody ? 0 : this.calm + dt; this.lastBody = body;
     this.company = match.scene.bits.some((b) => !b.me && !b.ally && Math.hypot(b.x - bit.x, b.y - bit.y) < NEAR);
     if (match.won) this.triumph(); else this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
-    this.alone = !!match.round; this.root.classList.toggle('with-round', this.alone); this.wares = match.wares; if (this.shop === 'market') { const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
+    this.alone = !!match.round; this.root.classList.toggle('with-round', this.alone); if (this.shop === 'market') { this.wares = match.wares; const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
     this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt, match.round?.[11] !== 0); this.peace(match, bit, dt); this.next(me, match);
-    const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
+    this.rows(this.ranking, match, me, 1); if (this.bigMap.open) this.rows(this.bigMap.ranking, match, me, 4);
     const radar = this.act.radar(); this.when(this.turnButton, `${radar}${t().play}`, () => { this.turnButton.replaceChildren(h('b', null, 'N'), radar ? islandIcon() : radarIcon()); this.turnButton.title = this.turnButton.ariaLabel = radar ? t().showIsland : t().showRadar; });
     this.ground += ((this.side.classList.contains('clear') ? FAINT : GROUND) - this.ground) * Math.min(1, dt * 12); this.side.classList.toggle('under', this.bigMap.open);
     if (!this.busy) drawMap(this.map, match, view.map, radar, this.ground, this.wide); this.bigMap.draw(match, view.map);
@@ -187,11 +195,25 @@ export class Hud {
   }
   /** What is in a corner lets see whoever is behind it. In a fight, or with a rival right behind, a click there is a shot. With somebody who is only close it still opens the map, or that would fail too often. A finger has no other way to open it, so it only waits for the end of the fight. */
   private uncover(match: Match, view: GameView, dt: number) {
-    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); this.thumbs = this.act.fingers() ? [...this.root.parentElement!.querySelectorAll('.stick:not(.held) b, .bar > .slot, .bar > .vitals')].map((e) => e.getBoundingClientRect()).filter((r) => r.width) : []; this.wide = this.corners[0]!.at.width || this.wide; }
-    const fingers = this.act.fingers(), { bits, bugs } = match.scene, points = [...bits, ...bugs].map((b) => ({ at: view.project(b.x, b.y, 35), rival: !('me' in b) || (!b.me && !b.ally) }));
-    for (const { e, at } of this.corners) {
-      const behind = points.filter(({ at: [x, y] }) => x > at.left - 25 && x < at.right + 25 && y > at.top - 25 && y < at.bottom + TAG), rival = behind.some((p) => p.rival);
-      e.classList.toggle('clear', behind.length > 0); e.classList.toggle('through', e === this.side ? this.fighting || (!fingers && rival) : this.fighting && rival && !fingers);
+    if ((this.measureIn -= dt) <= 0) {
+      this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect(), behind: false, rival: false }));
+      this.bounds = this.corners.map((c) => c.at); this.wide = this.bounds[0]!.width || this.wide;
+      // The sticks and the buttons around the thumbs take their place too.
+      if (this.act.fingers()) for (const e of this.root.parentElement!.querySelectorAll('.stick:not(.held) b, .bar > .slot, .bar > .vitals')) { const at = e.getBoundingClientRect(); if (at.width) this.bounds.push(at); }
+    }
+    const fingers = this.act.fingers(), { bits, bugs } = match.scene;
+    for (const corner of this.corners) corner.behind = corner.rival = false;
+    for (const group of [bits, bugs]) for (const b of group) {
+      const [x, y] = view.project(b.x, b.y, 35);
+      for (const corner of this.corners) {
+        const { at } = corner;
+        if (x > at.left - 25 && x < at.right + 25 && y > at.top - 25 && y < at.bottom + TAG) {
+          corner.behind = true; corner.rival ||= !('me' in b) || (!b.me && !b.ally);
+        }
+      }
+    }
+    for (const { e, behind, rival } of this.corners) {
+      e.classList.toggle('clear', behind); e.classList.toggle('through', e === this.side ? this.fighting || (!fingers && rival) : this.fighting && rival && !fingers);
     }
   }
   /** What uploading is for, once in the life of a player: with something to lose, and when nobody is about to take it. */
@@ -210,7 +232,7 @@ export class Hud {
 
   /** The wait of its own sign and, the first time that somebody close makes one, what it is. */
   private peace({ scene }: Match, me: BitView, dt: number) {
-    if (me.peace && !this.signed) this.signWait = PEACE.wait; this.signed = !!me.peace; this.signWait = Math.max(0, this.signWait - dt); this.peaceShade.style.height = `${(this.signWait / PEACE.wait) * 100}%`;
+    if (me.peace && !this.signed) this.signWait = PEACE.wait; this.signed = !!me.peace; this.signWait = Math.max(0, this.signWait - dt); this.meter(this.peaceShade, 'height', (this.signWait / PEACE.wait) * 100);
     const who = this.act.unhailed() && this.toastFor <= 0 && !this.busy ? scene.bits.find((b) => b.peace && !b.me && !b.ally && Math.hypot(b.x - me.x, b.y - me.y) < NEAR) : null;
     if (who) { this.act.hailed(); this.say(fill(this.act.fingers() ? t().peaceWhatTouch : t().peaceWhat, { name: who.name }), 5, 'peace'); }
     if (me.peace && this.about === 'peace') this.say('', 0);
@@ -219,13 +241,13 @@ export class Hud {
   /** What to go for next, one thing at a time, until it has gone home once. It says nothing while there is something better to look at, nor how to upload: that is what `explain` is for. */
   private next(me: Self, match: Match) {
     // In an elimination there are other things to go for.
-    if (match.round) { const line = this.done || this.busy || !this.act.counts() || (this.fighting && this.company) ? '' : prizeLine(match); if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.remove('reached'); return; }
+    if (match.round) { const line = this.done || this.busy || !this.act.counts() || (this.fighting && this.company) ? '' : prizeLine(match); if (line) write(this.goal, line); this.goal.classList.toggle('on', !!line); this.goal.classList.toggle('reached', false); return; }
     const x = t(), armed = !isBase(me.weapon) || (!!me.back && !isBase(me.back.weapon));
     const text = !this.act.newcomer() || this.done || this.busy || me.upload || this.lesson > 0 || (this.fighting && this.company) ? ''
       : !armed ? (me.tokens < FIRST_GUN ? fill(x.nextWeapon, { n: me.hunted, total: FIRST_WEAPON.bugs }) : x.buyWeapon) : !me.armor ? (me.tokens < FIRST_ARMOR ? fill(x.nextArmor, { n: number(me.tokens), total: number(FIRST_ARMOR) }) : x.buyArmor) : me.tokens >= WORTH_KEEPING && !this.act.untaught() ? x.nextUpload : '';
     // What staying is worth takes the same place, once there is nothing to learn first.
     const step = this.done ? -1 : bonusStep(me.won), line = text || this.bonus(me.won, step); if (step > this.step && line !== text) this.goalFor = 2; this.step = step;
-    if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.toggle('reached', this.goalFor > 0);
+    if (line) write(this.goal, line); this.goal.classList.toggle('on', !!line); this.goal.classList.toggle('reached', this.goalFor > 0);
   }
   /** What uploading now would add, and how much is missing for more. A private match saves nothing. */
   private bonus(won: number, step: number): string {
@@ -236,12 +258,16 @@ export class Hud {
   private score(me: Self, dt: number) {
     const gained = me.tokens - this.lastTokens; this.lastTokens = me.tokens; if (gained > 0) { this.popped = (this.popFor > 0 ? this.popped : 0) + gained; this.popFor = 1.2; } this.popFor -= dt;
     this.shown += Math.sign(me.tokens - this.shown) * Math.ceil(Math.abs(me.tokens - this.shown) * Math.min(1, dt * 18));
-    this.count.textContent = number(this.shown); this.gain.textContent = this.popFor > 0 ? `+${number(this.popped)}` : ''; this.coins.classList.toggle('pop', this.popFor > 1.05);
+    write(this.count, number(this.shown)); write(this.gain, this.popFor > 0 ? `+${number(this.popped)}` : ''); this.coins.classList.toggle('pop', this.popFor > 1.05);
   }
   /** Says what each one is for when it is new, and that this is the moment to use one the first time that it is. */
   private consumables(me: Self, dt: number) {
-    const x = t(), touch = () => this.act.fingers(), { patches } = me, before = [...this.carried], hurt = me.hp < this.lastHp; this.boughtFor -= dt;
-    const fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; }), used = patches.length < this.carried.length;
+    const x = t(), touch = () => this.act.fingers(), { patches } = me, hurt = me.hp < this.lastHp; this.boughtFor -= dt;
+    const used = patches.length < this.carried.length; let fresh = -1;
+    if (patches !== this.carried && patches.some((p, i) => p !== this.carried[i])) {
+      const before = [...this.carried];
+      fresh = patches.findIndex((p) => { const k = before.indexOf(p); if (k >= 0) before.splice(k, 1); return k < 0; });
+    }
     // In the shop it has just been read, and there it would cover the list.
     if (fresh >= 0) { const p = patches[fresh]!; if (this.shop === null) this.say(fill(touch() ? x.gotPatchTouch : x.gotPatch, { name: x.patch[p], what: lower(itemInfo(p)), key: fresh + 1 }), 4, 'patch'); if (this.boughtFor <= 0) this.act.found(); }
     if (used) { this.nudge = null; this.knows = true; if (this.about === 'patch') this.say('', 0); }
@@ -256,26 +282,36 @@ export class Hud {
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
     // The weapon is already with its bullets, when it has any.
-    const held = match.prediction?.gun.weapon.id ?? me.weapon; this.ride.textContent = v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : '';
-    this.status.textContent = [ammoOf(held) ? '' : x.weapon[held], me.vest ? x.wearsVest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    const held = match.prediction?.gun.weapon.id ?? me.weapon; write(this.ride, v ? fill(drives ? x.battery : x.passenger, { vehicle: x.vehicle[v.kind] }) : '');
+    this.when(this.status, `${held} ${me.vest} ${me.bombs} ${x.play}`, () => {
+      this.status.textContent = [ammoOf(held) ? '' : x.weapon[held], me.vest ? x.wearsVest : '', me.bombs ? fill(x.pacts, { n: me.bombs }) : ''].filter(Boolean).join(', ');
+    });
     // A point is as wide as one of health, so the piece itself is longer the better it is.
-    this.wearing.hidden = !me.armor; if (me.armor) { this.wearing.title = fill(x.wearing, { points: me.armor.points }); const { points } = ARMOR[me.armor.id]; this.armour.style.width = `${points}%`; this.plates.style.width = `${(me.armor.points / points) * 100}%`; }
-    this.health.style.width = `${me.hp}%`; this.battery.hidden = !v; if (v) this.charge.style.width = `${v.battery * 100}%`;
+    hide(this.wearing, !me.armor); if (me.armor) {
+      const { id, points } = me.armor, full = ARMOR[id].points;
+      this.when(this.wearing, `${points} ${x.play}`, () => { this.wearing.title = fill(x.wearing, { points }); });
+      this.meter(this.armour, 'width', full); this.meter(this.plates, 'width', (points / full) * 100);
+    }
+    this.meter(this.health, 'width', me.hp); hide(this.battery, !v); if (v) this.meter(this.charge, 'width', v.battery * 100);
     if (match.prediction) {
-      const { gun } = match.prediction, { id, skin } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), backKind = back && ammoOf(back.id), twins = back?.id === id, name = weaponName(id, twins ? skin : 'stock'), { trait, mk } = gun.weapon, whole = weaponName(id, twins ? skin : 'stock', trait, mk), mine = trait ? x.trait[trait] : '', other = !back ? '' : weaponName(back.id, twins ? back.skin : 'stock');
-      this.gun.hidden = !kind; this.loading.style.height = gun.reload > 0 ? `${(1 - gun.reload / gunStats(gun.weapon).reload!) * 100}%` : '0';
-      if (kind) this.when(this.gun, [whole, loaded, spareOf(gun, id), gun.reload > 0, x.play].join(), () => {
-        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spareOf(gun, id)}`; this.held.replaceChildren(gun.reload > 0 ? x.reloading : name, ...(mine && gun.reload <= 0 ? [h('small', null, mine)] : [])); this.gun.classList.toggle('special', !!mine); this.made.textContent = mk ? `MK${mk}` : ''; this.gun.title = trait ? traitDoes(trait) : '';
-        this.gun.classList.toggle('low', loaded <= magazineOf(gun.weapon) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${whole}, ${loaded} / ${spareOf(gun, id)}`);
+      const { gun } = match.prediction, { id, skin, trait, mk } = gun.weapon, kind = ammoOf(id), back = backOf(gun), loaded = loadedOf(gun.weapon), spare = spareOf(gun, id), backKind = back && ammoOf(back.id), twins = back?.id === id;
+      hide(this.gun, !kind);
+      if (gun.reload > 0) this.meter(this.loading, 'height', (1 - gun.reload / gunStats(gun.weapon).reload!) * 100);
+      else this.when(this.loading, 'empty', () => { this.loading.style.height = '0'; });
+      if (kind) this.when(this.gun, `${id} ${twins && skin} ${trait} ${mk} ${loaded} ${spare} ${gun.reload > 0} ${x.play}`, () => {
+        const name = weaponName(id, twins ? skin : 'stock'), whole = weaponName(id, twins ? skin : 'stock', trait, mk), mine = trait ? x.trait[trait] : '';
+        this.rounds.textContent = String(loaded); this.spare.textContent = ` / ${spare}`; this.held.replaceChildren(gun.reload > 0 ? x.reloading : name, ...(mine && gun.reload <= 0 ? [h('small', null, mine)] : [])); this.gun.classList.toggle('special', !!mine); this.made.textContent = mk ? `MK${mk}` : ''; this.gun.title = trait ? traitDoes(trait) : '';
+        this.gun.classList.toggle('low', loaded <= magazineOf(gun.weapon) * 0.25); this.gun.setAttribute('aria-label', `${x.reloadKey}: ${whole}, ${loaded} / ${spare}`);
       });
-      this.other.hidden = !back;
-      if (back) this.when(this.other, [other, back.trait, back.mk, loadedOf(back), backKind && spareOf(gun, back.id), x.play].join(), () => {
+      hide(this.other, !back);
+      if (back) this.when(this.other, `${back.id} ${twins && back.skin} ${back.trait} ${back.mk} ${loadedOf(back)} ${backKind && spareOf(gun, back.id)} ${x.play}`, () => {
+        const other = weaponName(back.id, twins ? back.skin : 'stock');
         this.other.replaceChildren(h('b', null, 'X'), h('span', { class: 'what' }, other, h('small', null, backKind ? `${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''))); this.other.setAttribute('aria-label', fill(x.otherWeapon, { weapon: weaponName(back.id, twins ? back.skin : 'stock', back.trait, back.mk) }) + (backKind ? `, ${loadedOf(back)} / ${spareOf(gun, back.id)}` : ''));
       });
     }
     const cool = match.prediction?.cooldowns ?? me.cooldowns;
     this.abilities.forEach(({ shade, text, button }, i) => {
-      const id = me.abilities[i as 0 | 1]; shade.style.height = `${me.frozen > 0 && stuck(id) ? 100 : (cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100}%`;
+      const id = me.abilities[i as 0 | 1]; this.meter(shade, 'height', me.frozen > 0 && stuck(id) ? 100 : (cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100);
       this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
     this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i); b.classList.toggle('ready', this.throwing === i); });
@@ -299,7 +335,7 @@ export class Hud {
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
     // Next to the thumb and not in the corner.
     if (this.useButton.parentElement !== home) home.prepend(this.useButton);
-    this.useButton.hidden = !hint; if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, (hint.more ?? '').split('\n').filter(Boolean).map((m) => h('small', null, m)))));
+    hide(this.useButton, !hint); if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, (hint.more ?? '').split('\n').filter(Boolean).map((m) => h('small', null, m)))));
     // Standing still leaves the mouse free, so a box can be opened with it too.
     this.useButton.classList.toggle('touch', hint?.use.k !== 'open');
   }
@@ -312,11 +348,19 @@ export class Hud {
 
   private me: Self | null = null;
   /** Who is first and how far we are. The map has the rest. */
-  private rows(match: Match, me: Self, most: number): HTMLElement[] {
-    const row = (n: number, name: string, amount: number, mine: boolean) => h('div', { class: mine ? 'mine' : '' }, h('span', null, `${n}. ${name}`), h('span', null, number(amount)));
-    const list = match.top.slice(0, most).map(([id, name, amount], i) => row(i + 1, name, amount, id === match.id));
-    if (match.rank > most) list.push(row(match.rank, match.people.get(match.id)?.name ?? '', me.tokens, true));
-    return list;
+  private rows(table: HTMLElement, match: Match, me: Self, most: number) {
+    // Positions change while people move, but the ranking only shows names and scores.
+    let used = 0;
+    const row = (n: number, name: string, amount: number, mine: boolean) => {
+      let line = table.children[used++] as HTMLElement | undefined;
+      if (!line) { line = h('div', null); table.append(line); }
+      this.when(line, `${n} ${mine} ${amount} ${t().play} ${name}`, () => {
+        line.className = mine ? 'mine' : ''; line.replaceChildren(h('span', null, `${n}. ${name}`), h('span', null, number(amount)));
+      });
+    };
+    for (let i = 0; i < most && i < match.top.length; i++) { const [id, name, amount] = match.top[i]!; row(i + 1, name, amount, id === match.id); }
+    if (match.rank > most) row(match.rank, match.people.get(match.id)?.name ?? '', me.tokens, true);
+    for (let i = table.children.length - 1; i >= used; i--) { const line = table.children[i] as HTMLElement; this.keys.delete(line); line.remove(); }
   }
 
   private tabs() { const x = t(); return tabs(x.machine, TABS.map((id) => ({ value: id, label: x.shelf[id] })), this.shelf, (id) => { this.shelf = id; }); }
@@ -333,7 +377,7 @@ export class Hud {
     });
   }
   private shelves(me: Self, match: Match) {
-    this.side.hidden = this.shop !== null; if (this.shop === null) return; if (this.shelf === 'upgrades' && typeof this.shop === 'number') { this.upgrades(me, this.shop); return; }
+    hide(this.side, this.shop !== null); if (this.shop === null) return; if (this.shelf === 'upgrades' && typeof this.shop === 'number') { this.upgrades(me, this.shop); return; }
     const portable = this.shop === 'portable', market = this.shop === 'market', price = (id: ItemId | Ware) => (market ? MARKET.price[id as Ware] : costOf(id as ItemId, portable ? 'portable' : 'machine', me.team + me.bombs, bullets)), bullets = ammoOf(me.weapon) ?? (me.back && ammoOf(me.back.weapon)), x = t(), trait = market ? match.marketTrait : null, swapping = this.stock.some((id) => id in WEAPONS) ? this.swapping(me, true) : '';
     // What those around would say to a pact, before paying for it.
     const around = this.stock.includes('bomb') ? prospect(match, costOf('bomb', 'machine', me.team + me.bombs)!) : '';
