@@ -26,8 +26,19 @@ test('the server that is built says its version, and its pages stop speaking of 
 });
 
 test('the page and the demo have it too', async () => {
+  let names: string[] | undefined;
   for (const where of ['packages/client', 'packages/client/showcase']) for (const version of ['0.1.987', '']) {
     const dir = join(out, `${where.replaceAll('/', '-')}-${version}`); await run(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), 'build', join(root, where), '--outDir', dir, '--emptyOutDir', '--logLevel', 'error'], { env: env(version), cwd: join(root, where), maxBuffer: 1e8 });
-    const code = scripts(dir); assert.equal(code.includes('0.1.987'), version !== '', where); assert.ok(!code.includes('__VERSION__'), where);
+    const code = scripts(dir); assert.ok(!code.includes('__VERSION__'), where);
+    if (where === 'packages/client/showcase') { assert.equal(code.includes('0.1.987'), version !== '', where); continue; }
+    // The game reads the version from the page. A different version alone must leave every script in the browser's cache.
+    const page = readFileSync(join(dir, 'index.html'), 'utf8'), files = readdirSync(join(dir, 'assets'));
+    assert.ok(page.includes('data-version="' + (version || 'dev') + '"'));
+    assert.ok(code.includes('dataset.version')); assert.ok(!code.includes('0.1.987'));
+    const links = files.filter((f) => /^(figtree-latin-wght-normal|titan-one-latin-400-normal|three)-.*\.(woff2|js)$/.test(f));
+    assert.equal(links.length, 3);
+    for (const f of links) assert.ok(page.includes('href="/assets/' + f + '"'));
+    const current = files.filter((f) => f.endsWith('.js')).sort();
+    assert.ok(current.length > 1); if (names) assert.deepEqual(current, names); else names = current;
   }
 });
