@@ -4,6 +4,7 @@ import { key, memory, type Box } from './page.ts';
 import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, ELIMINATION, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, suppliesPrice, type ServerMessage, type Supplies } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
+import type { Install } from '../src/install/index.ts';
 import type { Studio } from '../src/render/studio.ts';
 const { Menu } = await import('../src/ui/menu.ts'), { loadSettings } = await import('../src/settings.ts'), { closest, livesAway } = await import('../src/ui/closest.ts'), { setLanguage, fill } = await import('../src/i18n/index.ts');
 setLanguage('en');
@@ -13,9 +14,9 @@ const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0,
 /** The window of modes asks who is there for as long as it is open, so they are all closed at the end. */
 const menus: { hide(): void }[] = []; after(() => { for (const m of menus) m.hide(); });
 /** The real menu, with a server that says this. */
-async function open(who: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = []) {
+async function open(who: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = [], phone = false) {
   let profile = who; const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : path === '/api/modes' ? { king: { people: 4 }, elimination: { people: 0, waiting: 2, seconds: 9 } } : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
-  const settings = loadSettings(), menu = new Menu(settings, { ready: false } as unknown as Studio, { play: () => void went.push('play'), createRoom: () => void went.push('create'), enter: (code) => { went.push(`enter ${code}`); menu.depart(null, 'king'); }, invite() {}, alone() {}, changed() {}, plot: () => void went.push('plot'), city: () => void went.push('city'), news() {}, plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted: (r, done) => { said.push(r); done(false); } }), root = menu.root as unknown as Box;
+  const settings = loadSettings(), install = { possible: phone, get offered() { return phone && !settings.installTold; }, label: en.install.how, told: () => { settings.installTold = true; }, open: () => { went.push('install'); } } as unknown as Install, menu = new Menu(settings, { ready: false } as unknown as Studio, { install, play: () => void went.push('play'), createRoom: () => void went.push('create'), enter: (code) => { went.push(`enter ${code}`); menu.depart(null, 'king'); }, invite() {}, alone() {}, changed() {}, plot: () => void went.push('plot'), city: () => void went.push('city'), news() {}, plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted: (r, done) => { said.push(r); done(false); } }), root = menu.root as unknown as Box;
   const all = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; }), page = { menu, settings, serve: (p: Profile) => { profile = p; }, asked, went, all, tabs: () => all('nav button').filter((b) => b.dataset.item?.startsWith('tab ')).map((b) => b.dataset.item!.slice(4)), count: () => all('button:not(.version), input, a').length, intro: () => all('.intro')[0]?.dataset.item?.slice(6) ?? null, left: () => all('.start')[0]!.text, get: (item: string) => all(`[data-item="${item}"]`)[0] ?? null, back: async () => { menu.show(); await new Promise((r) => setTimeout(r, 5)); } };
   menus.push(menu); await page.back(); return page;
 }
@@ -178,7 +179,7 @@ test('going up is told once, and the rest of the ways a week ends stay where the
 });
 
 test('Escape puts the card of a new league away, and nothing else', async () => {
-  const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), said: boolean[] = []; key('Escape'); dialog.promoted({ week: 1, league: 0, place: 2, points: 5, played: true, moved: 1 }, (look) => said.push(look)); assert.ok(dialog.open); key('Enter'); assert.ok(dialog.open); key('Escape'); assert.deepEqual([dialog.open, said], [false, [false]]); key('Escape'); dialog.message('a', 'b', 'c'); key('Escape'); assert.ok(dialog.open); assert.equal(said.length, 1);
+  const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), said: boolean[] = []; key('Escape'); dialog.promoted({ week: 1, league: 0, place: 2, points: 5, played: true, moved: 1 }, (look) => said.push(look)); assert.ok(dialog.open); key('Enter'); assert.ok(dialog.open); key('Escape'); assert.deepEqual([dialog.open, said], [false, [false]]); key('Escape'); dialog.message('a', 'b', 'c'); assert.ok(dialog.open && dialog.leavable); key('Escape'); assert.ok(!dialog.open); assert.equal(said.length, 1);
 });
 
 test('the closest goal is the one that takes the fewest lives', () => {
@@ -237,4 +238,10 @@ test('the page says that somebody is choosing for as long as they are, and not f
   for (const m of menus) m.hide(); memory.clear(); const page = await open(armed()), asks = () => page.asked.filter((p) => p === '/api/modes').length; await getReady(page, 'elimination'); let n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.ok(asks() > n, 'also while they choose what to take');
   page.menu.working(true); n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.equal(asks(), n, 'not on their way, or they would be taken for somebody else'); page.menu.working(false);
   page.menu.hide(); n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.equal(asks(), n); await page.back(); await getReady(page); n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.equal(asks(), n);
+});
+
+test('on a phone the menu says that the game can be installed until it is put away, and then it is among the options', async () => {
+  const m = await open(person(), {}, [], true); assert.match(m.left(), new RegExp(en.install.hint.slice(0, 20))); m.get('install')!.onclick!({} as never); assert.deepEqual(m.went, ['install']);
+  m.get('no-install')!.onclick!({} as never); assert.equal(m.get('install'), null); await m.back(); assert.equal(m.get('install'), null); m.get('tab options')!.onclick!({} as never); assert.ok(m.get('install'));
+  const computer = await open(person()); assert.equal(computer.get('install'), null); computer.get('tab options')!.onclick!({} as never); assert.equal(computer.get('install'), null);
 });
