@@ -26,8 +26,8 @@ function menu(tokens: number, last: Outfit | null = null) {
 
 test('choosing what is not at home costs nothing, and it is all in sight before paying', () => {
   const { a, p, said, asked } = menu(500); a.toggle('weapon', 'shotgun'); a.toggle('armor', 'light'); a.add('patch'); a.add('patch'); a.bullets('shotgun', () => {}); assert.deepEqual(a.outfit(), outfit({ weapon: 'shotgun', armor: 'light', patches: ['patch', 'patch'], ammo: { shotgun: 10 } }));
-  assert.equal(a.bill(p).cost, askedFor(90 + 45 + 50 + 15)); assert.deepEqual([p.tokens, asked.length, said], [500, 0, []]); assert.equal(a.ready(), false, 'going without it is asked once'); assert.equal(a.ready(), true);
-  a.bullets('shotgun', () => {}); a.toggle('weapon', 'shotgun'); a.less('patch'); assert.deepEqual(a.outfit(), outfit({ armor: 'light', patches: ['patch'] })); a.reset(); assert.deepEqual([a.outfit(), a.ready()], [noOutfit(), true]);
+  assert.equal(a.bill(p).cost, askedFor(90 + 45 + 50 + 15)); assert.deepEqual([p.tokens, asked.length, said], [500, 0, []]); assert.equal(a.unpaid(p), true, 'the window to prepare says it');
+  a.bullets('shotgun', () => {}); a.toggle('weapon', 'shotgun'); a.less('patch'); assert.deepEqual(a.outfit(), outfit({ armor: 'light', patches: ['patch'] })); a.reset(); assert.deepEqual([a.outfit(), a.unpaid(p)], [noOutfit(), false]);
 });
 
 test('no more than what fits, what can be bought and what can be brought in', () => {

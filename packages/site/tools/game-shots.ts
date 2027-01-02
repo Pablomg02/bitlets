@@ -37,12 +37,17 @@ async function shoot(language: 'en' | 'es') {
   for (const [stat, n] of [['uploads', 14], ['matches', 31]] as const) db.prepare('INSERT INTO totals VALUES (?, ?, ?)').run(id, stat, n);
   // A house that has already grown a little, built by the rules.
   const plot = replay(DIARIES[HOUSE.diary]!, HOUSE.tokens); db.prepare('INSERT INTO plots (account, house, things, next, waiting, at, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, 0, ?, ?)').run(id, plot.house, JSON.stringify(plot.things), plot.next, Date.now(), Date.now(), JSON.stringify(plot.paint));
+  // Something to choose from, on both sides of the window to prepare.
+  for (const [kind, item, skin, until, amount] of [['weapon', 'rifle', 'stock', 0, 1], ['weapon', 'shotgun', 'mint', Date.now() + 5 * 864e5, 1], ['armor', 'medium', 'stock', 0, 50], ['ability', 'repair', 'stock', 0, 1], ['patch', 'patch', 'stock', 0, 3], ['patch', 'smoke', 'stock', 0, 1], ['ammo', 'rifle', 'stock', 0, 60]] as const) db.prepare('INSERT INTO stored (account, kind, item, skin, since, until, amount) VALUES (?, ?, ?, ?, 0, ?, ?)').run(id, kind, item, skin, until, amount);
   await page.goto(base); await page.waitForTimeout(3000); await save('menu');
+  await page.locator('.menu .play').click(); for (const item of ['.risky [data-item^=gun]', '.risky [data-item^=wear]', '[data-item="one patch"]', '[data-item="one patch"]']) await page.locator(item).first().click(); await page.mouse.move(5, 400); await page.evaluate(() => { document.querySelector('.sheet .face')!.scrollTop = 0; }); await page.waitForTimeout(700); await save('prepare');
+  // None of it goes to the match of the other pictures.
+  for (const item of ['.risky [data-item^=gun]', '.risky [data-item^=wear]', '[data-item="less patch"]', '[data-item="less patch"]']) await page.locator(item).first().click(); await page.keyboard.press('Escape');
   await page.locator('.menu .lands button').nth(1).click(); await page.locator('.city button[data-go=live]').click(); await page.waitForTimeout(3000);
   await page.locator('.city .main').click(); await page.locator('.city button[data-go=whole]').click(); await page.waitForTimeout(2500); await save('city');
   await page.keyboard.press('Escape'); await page.waitForTimeout(2500); if (!await page.locator('.menu .play').isVisible()) { await page.goto(base); await page.waitForTimeout(2500); }
   await page.locator('.menu nav button').nth(2).click(); await page.locator('.tabs button').nth(1).click(); await page.waitForTimeout(700); await save('collection');
-  await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.locator('.menu .play').click(); await page.waitForTimeout(500); await page.locator('[data-item=go]').click(); await page.waitForTimeout(1200);
   const player = () => { for (const room of server.rooms.rooms.values()) for (const p of room.players) if (p.account === id) return { room, b: p.bit as Bit }; throw new Error('Not playing'); };
   const { room, b } = player(), sim = room.sim, machine = sim.world.machines.find((m) => m.kind === 'hardware' && m.x > 13000)!;
   const stage = () => { sim.bugs = sim.bugs.filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 1200); for (const o of sim.bits) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 1200) { o.x += 3000; if (o.x > 15000) o.x = 1500; } };

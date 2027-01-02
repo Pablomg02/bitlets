@@ -186,9 +186,9 @@ export class Dialog {
     void ask();
   }
 
-  room(code: string, enter: () => void) {
+  room(code: string, enter: () => void, leave: () => void) {
     const x = t(), link = `${location.origin}/r/${code}`;
-    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), this.linkField(link), this.copier(link), h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: () => this.close() }, x.back));
+    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), this.linkField(link), this.copier(link), h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: leave }, x.back));
   }
 
   message(title: string, text: string, button: string) { this.show(h('h2', null, title), text ? h('p', null, text) : null, h('button', { class: 'main', type: 'button', onclick: () => this.close() }, button)); }
