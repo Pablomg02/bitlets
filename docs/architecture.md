@@ -439,7 +439,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 - `src/input.ts` and `src/touch` give the same `Controls`, so the rest does not know what is being used. `hands.ts` decides it from what was touched last and puts
   the class `fingers` on the page, which is what the styles follow: not the size of the screen, because there are tablets with a mouse and computers with a touch screen.
   Browsers only click for the first finger, so during a match every button answers to its own pointer.
-- `src/back.ts` keeps one more page in the history while something is open, so that the way back of a phone closes that instead of leaving the game. It does what Escape does, so whatever can be
+- `src/back.ts` keeps a few more pages in the history while something is open, so that the way back of a phone closes that instead of leaving the game. Chrome skips the ones added without a touch since the last time that somebody went back. It does what Escape does, so whatever can be
   put away has to answer to Escape.
 - `public/manifest.webmanifest` is what makes the game something to install. Chrome and those made from it ask for nothing else, not even a service worker, and give the page a button of their own. Where there is none,
   `install/ways.ts` works out from the name of the browser what can be done there, and its test has an example of each. Browsers change their menus: look at the steps now and then.

@@ -24,6 +24,6 @@ export class Back {
   gone() {
     const before = this.depth; this.depth = this.there; this.past.replaceState(this.past.state, '', this.at); if (this.depth >= before) return; this.touched = false;
     // With nothing open there is nothing left to take a step back from: the next one leaves.
-    if (this.within()) this.close(); else if (this.depth) this.past.go(-this.depth);
+    if (this.within()) { this.close(); this.at = this.address(); } else if (this.depth) this.past.go(-this.depth);
   }
 }
