@@ -35,7 +35,7 @@ async function page(cookie = '', o: object = {}, query = '') {
 type Page = Awaited<ReturnType<typeof page>>;
 /** Starts it now instead of waiting, and returns what there is of each one inside. */
 async function begin(pages: Page[]): Promise<{ room: any; sim: any; bits: any }> {
-  server.rooms.lobbies.public.starts = 0; return inside(pages);
+  server.rooms.lobbies.public.starts = 0; server.rooms.lobbies.tick(); return inside(pages);
 }
 async function inside(pages: Page[]): Promise<{ room: any; sim: any; bits: any }> {
   const ids = await Promise.all(pages.map(async (p) => (await p.hear('welcome')).id)), room = [...server.rooms.rooms.values()].find((r) => [...r.players].some((p) => p.bit.id === ids[0]))!, bits = ids.map((id) => room.sim.bits.find((b) => b.id === id)!);

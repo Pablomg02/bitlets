@@ -239,3 +239,44 @@ test('friends are ours wherever they are, and so are their allies', () => {
   Object.assign(other, { x: 9000, y: 4910 }); for (let i = 0; i < 60; i++) frame(still); assert.deepEqual(ours(), ['pal'], 'also when the friend is out of sight'); assert.deepEqual(match.friends, [[other.id, 'other', 9000, 4910, 100]]);
   other.crew = 0; for (let i = 0; i < 60; i++) frame(still); assert.deepEqual([match.friends, ours()], [[], []]);
 });
+
+test('opening lids, smoke and loot keep their ages when the lists change places', () => {
+  const match = new Match(1, false);
+  const draw = (n: number, ids: number[]) => {
+    match.receive({
+      t: 's', n, ack: 0, day: 0, me: null, bits: [], bugs: [], vehicles: [], fx: [],
+      loot: ids.map((id) => [id, 0, 7, 9, 3, 0]), boxes: ids.map((id) => [id, 7, 9, id === 2 && n === 3 ? 0 : 2]),
+      smokes: ids.map((id) => [id, 7, 9, 60]),
+    }, n / 60);
+    match.update(n / 60 + 0.11, 0.05, 0);
+  };
+  draw(3, [1, 2]); const first = match.scene.loot;
+  draw(12, [2, 1, 3]);
+  assert.deepEqual(match.scene.boxes.map((b) => b.k), [0.2, 1, 1]);
+  assert.ok(match.scene.smokes[0]!.k > match.scene.smokes[2]!.k);
+  draw(24, [2, 3, 4]);
+  assert.deepEqual(match.scene.loot.map((l) => [l.id, Math.round(l.age * 100)]), [[2, 15], [3, 10], [4, 5]]);
+  assert.deepEqual(first.map((l) => l.age), [0.05, 0.05]);
+});
+
+test('a pause in drawing preserves delayed effects in order, and our own reload still sounds at once', () => {
+  const match = new Match(1, true), heard: string[] = [];
+  match.onFx = (e) => heard.push(e.k);
+  const push = (n: number, fx: Snapshot['fx']) => match.receive({ t: 's', n, ack: 0, day: 0, me: null, bits: [], bugs: [], vehicles: [], loot: [], boxes: [], smokes: [], fx }, n / 60);
+  push(3, [{ k: 'pry', x: 1, y: 1 }, { k: 'reload', x: 1, y: 1, o: 1 }, { k: 'lid', x: 1, y: 1 }]);
+  push(6, [{ k: 'call', x: 1, y: 1 }]); assert.deepEqual(heard, ['reload']);
+  match.update(0.15, 0.05, 0); assert.deepEqual(heard, ['reload', 'pry', 'lid']);
+  for (let i = 3; i <= 202; i++) push(i * 3, [{ k: 'spark', x: i, y: 1 }]);
+  match.update(11, 0.1, 0); match.update(11.1, 0.1, 0);
+  assert.deepEqual(heard, ['reload', 'pry', 'lid', 'call', ...Array(200).fill('spark')]);
+});
+
+test('the first of several bullets can hit without losing the following ones, including at the exact limit', () => {
+  const sim = new Sim({ seed: 1, bugs: false }), me = sim.spawn({ name: 'me' }), other = sim.spawn({ name: 'other' });
+  Object.assign(me, { x: 2820, y: 5060 }); Object.assign(other, { x: 3000, y: 5060 });
+  const match = new Match(me.id, false), s = new Lens(sim).snapshot(me, me, 3, 0, new Set(), false);
+  s.fx = [23, 24, 28].map((d) => ({ k: 'shot', x: me.x - d, y: me.y, a: 0, w: 'rifle', o: other.id }));
+  match.receive(s, 0.05); match.update(0.2, 0, 0); match.update(0.3, 0, 0);
+  assert.deepEqual(match.scene.bullets.map((b) => me.x - b.x), [24, 28]);
+  assert.equal(match.scene.fx.filter((f) => f.e.k === 'spark').length, 1);
+});

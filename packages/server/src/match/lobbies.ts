@@ -33,6 +33,8 @@ export class Lobbies {
   /** How many fit in a match, which a small server may have lowered. */ size: number = ELIMINATION.size;
   /** Seconds that the public one waits: see `ELIMINATION`. */ pace: { quiet: number; likely: number; wait: number } = ELIMINATION;
   /** Whether somebody has just finished an elimination and is still there: they often play another. */ near: () => boolean = () => false;
+  /** While there are no matches, tell the server when to look at the clock again. */
+  changed: () => void = () => {};
   /** When somebody last asked how many people there are, which is what the page does while they choose. Not who. */ private asked = -Infinity;
   private now: () => number; private start: Start; /** Whether the last match of a private one goes on. */ private playing: (lobby: Lobby) => boolean;
   constructor(start: Start, playing: (lobby: Lobby) => boolean, now: () => number = Date.now) { this.start = start; this.playing = playing; this.now = now; }
@@ -40,7 +42,7 @@ export class Lobbies {
   private get all() { return [this.public, ...this.private.values()]; }
   /** Everybody who waits anywhere. */
   get waiting(): Waiter[] { return this.all.flatMap((l) => l.waiting); }
-  open(code: string, owner: string, bots: BotChoice) { this.private.set(code, { code, owner, bots, waiting: [], starts: null, latest: 0, last: 0, more: false, told: 0, seen: this.now() }); }
+  open(code: string, owner: string, bots: BotChoice) { this.private.set(code, { code, owner, bots, waiting: [], starts: null, latest: 0, last: 0, more: false, told: 0, seen: this.now() }); this.changed(); }
 
   enter(lobby: Lobby, who: Waiter): 'full' | null {
     // Somebody with two pages is one person.
@@ -52,16 +54,17 @@ export class Lobbies {
       lobby.last = now; this.expect(lobby, this.near());
       if (lobby.waiting.length >= this.size) lobby.starts = now;
     }
-    this.tell(lobby); return null;
+    this.tell(lobby); this.changed(); return null;
   }
   /** When it starts if nobody else comes in. */
   private expect(lobby: Lobby, more: boolean) { lobby.more = more; lobby.starts = Math.min(lobby.latest, lobby.last + (more ? this.pace.likely : this.pace.quiet) * 1000); }
   /** Somebody is choosing how to play. */
   choosing() { this.asked = this.now(); this.stretch(); }
   /** Waits longer if somebody seems to be about to come. Whoever came in last also asked while they were choosing, so only what comes after that is somebody else. */
-  private stretch() { const { public: open } = this; if (open.starts !== null && !open.more && (this.asked > open.last || this.near())) { this.expect(open, true); this.tell(open); } }
+  private stretch() { const { public: open } = this; if (open.starts !== null && !open.more && (this.asked > open.last || this.near())) { this.expect(open, true); this.tell(open); this.changed(); } }
   leave(who: Waiter) {
     for (const lobby of this.all) if (lobby.waiting.includes(who)) { lobby.waiting = lobby.waiting.filter((w) => w !== who); lobby.seen = this.now(); if (!lobby.waiting.length) lobby.starts = null; else this.tell(lobby); }
+    this.changed();
   }
   /** Whoever came first to a private one says when. Not while the match from before goes on: those who are in it would be left out. */
   go(who: Waiter) { const lobby = [...this.private.values()].find((l) => l.waiting[0] === who); if (lobby && !this.playing(lobby)) this.begin(lobby); }
@@ -74,13 +77,27 @@ export class Lobbies {
   /** The match that came out of a private one has ended. */
   ended(code: string) { const lobby = this.private.get(code); if (lobby) { lobby.seen = this.now(); this.tell(lobby); } }
 
+  /** Milliseconds until the next start, message or expiry when there are no matches. A code still works at exactly KEPT_MS. */
+  get waitMs(): number | null {
+    const open = this.public;
+    let next = open.starts === null ? Infinity : Math.min(open.starts, open.told + TELL_MS);
+    for (const lobby of this.private.values()) next = Math.min(next, lobby.waiting.length ? lobby.told + TELL_MS : lobby.seen + KEPT_MS + 1);
+    return next === Infinity ? null : Math.max(1, Math.min(KEPT_MS + 1, Math.ceil(next - this.now())));
+  }
   /** Looks at the clock. */
   tick() {
-    const now = this.now(); if (this.public.starts !== null && now >= this.public.starts) this.begin(this.public);
-    this.stretch();
-    for (const lobby of this.all) if (lobby.waiting.length && now - lobby.told >= TELL_MS) this.tell(lobby);
-    for (const [code, lobby] of this.private) if (!lobby.waiting.length && now - lobby.seen > KEPT_MS) { if (this.playing(lobby)) lobby.seen = now; else this.private.delete(code); }
+    const open = this.public; if (open.starts === null && !this.private.size) return;
+    const now = this.now();
+    if (open.starts !== null) {
+      if (now >= open.starts) this.begin(open);
+      this.stretch();
+      if (open.waiting.length && now - open.told >= TELL_MS) this.tell(open);
+    }
+    for (const lobby of this.private.values()) {
+      if (lobby.waiting.length) { if (now - lobby.told >= TELL_MS) this.tell(lobby); }
+      else if (now - lobby.seen > KEPT_MS) { if (this.playing(lobby)) lobby.seen = now; else this.private.delete(lobby.code!); }
+    }
   }
   /** Nobody is going to start anything for a while. */
-  clear(code: 'updating' | 'no_room') { for (const lobby of this.all) { const who = lobby.waiting; lobby.waiting = []; lobby.starts = null; for (const w of who) w.refuse(code); } if (code === 'no_room') this.private.clear(); }
+  clear(code: 'updating' | 'no_room') { for (const lobby of this.all) { const who = lobby.waiting; lobby.waiting = []; lobby.starts = null; for (const w of who) w.refuse(code); } if (code === 'no_room') this.private.clear(); this.changed(); }
 }
