@@ -2,7 +2,7 @@
  * What the rest of the page knows about the plot: when it is behind the menu, when somebody is in it and when it has to go. Nothing of it stays while a match goes on. This part is small and is always
  * here; the picture and what one builds with come later, with `index.ts`.
  */
-import { ERRANDS, cityName, uncollected, type Step } from '@bitlets/shared';
+import { ERRANDS, cityName, uncollected, type Step, seenPets } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
 import { dayOf, fill, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile } from '../net/api.ts';
@@ -21,7 +21,7 @@ import type { Owner, PlotWorld } from './world.ts';
 
 type Lib = typeof import('./index.ts');
 export interface House {
-  stage: HTMLElement; audio: Audio; view(): GameView | null; profile(): Profile | null; take(p: Profile): void; owner(): Omit<Owner, 'tokens'>;
+  stage: HTMLElement; audio: Audio; view(): GameView | null; profile(): Profile | null; take(p: Profile): void; owner(): Omit<Owner, 'tokens' | 'pets'>;
   /** The menu has to be written again, because there is something new to say. */
   news(): void; /** Goes back to the menu, with what has gone wrong if anything has. */ menu(error?: string): void; signUp(): void; play(): void; /** Opens what they can take to a match. */ armory(): void; /** Whether the menu has opened that for them yet. */ opened(step: Step): boolean; /** What they have marked as their goal. */ plan(): Plan | null; setPlan(p: Plan | null): void; /** Asks the server again how the account is. */ refresh(): void;
   /** What this browser remembers about the plot, and that it has changed. */ notes(): Notes; noted(): void; /** Whether they have been in the city, and that they have. */ strolled(): boolean; stroll(): void;
@@ -48,7 +48,7 @@ export class Door {
   private town: Town | null = null; private lodging: Lodging; private looked = 0; private looking = false;
   /** They have asked to live in the city, and nothing has said that they do. */
   private hoping = false; /** Whether a guest has been told that what they build is not kept. */ private warned = false;
-  constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, errand: api.errand, bench: api.bench }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => this.take(p) });
+  constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, errand: api.errand, bench: api.bench, pet: api.pet }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => this.take(p) });
     this.lodging = new Lodging({ city: api.city, moveIn: api.moveIn, show: api.showInCity }, () => house.profile()?.name ?? ''); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.watch(FRESH); });
     this.mine.onChange = (e) => this.changed(this.mine, e); }
   /** The server says how the account is now, which may be another one. */
@@ -61,7 +61,7 @@ export class Door {
     if (p?.created !== this.last?.created) { this.mine.forget(); this.lodging.forget(); this.hoping = false; if (this.of === this.mine || this.town) { const was = this.inside; this.close(); if (was) this.house.menu(p ? t().plot.otherAccount : t().error.signed_out); } }
     if (p && p !== this.last) { this.last = p; void this.mine.load(); } else this.last = p; this.dress();
   }
-  private get owner(): Owner { return { ...this.house.owner(), tokens: this.of?.tokens ?? 0 }; }
+  private get owner(): Owner { return { ...this.house.owner(), tokens: this.of?.tokens ?? 0, pets: seenPets(this.of?.pets ?? []) }; }
   /** Its owner may look different, or have other things to show. */
   private dress() { const { world, of } = this; if (!world || !of?.plot) return; const o = this.owner, worn = JSON.stringify(o); if (worn === this.worn) return; this.worn = worn; world.update(of.plot, o); }
   private changed(s: PlotStore, error: ApiError | null) { if (s === this.of && s.plot) { this.world?.update(s.plot); this.dress(); this.page?.changed(error); } if (error && s === this.mine) this.house.refresh(); if (!this.inside) this.house.news(); }
@@ -113,7 +113,7 @@ export class Door {
   /** Builds a city and goes in once its street can be seen. Until then, one stays where one was. With `from`, it is because something has changed there, and if they have left meanwhile it is not needed. */
   private async arrive(turn: number, store: PlotStore, from?: Town): Promise<ApiError | null> {
     let lib: typeof import('../city/index.ts'); try { lib = await import('../city/index.ts'); } catch (e) { console.error(e); return 'offline'; } const view = this.house.view(), gone = () => turn !== this.opening || (!!from && this.town !== from); if (gone() || !store.plot || !view) return null;
-    const guest = store !== this.mine, { state } = this.lodging, lives = !guest && lib.isLived(state), city = !guest && lib.isLived(state) ? state : lib.pretend(state?.now), self: Self = { name: this.house.profile()?.name ?? '', look: this.house.owner().look, plot: store.plot }, { clientWidth: width, clientHeight: height } = this.house.stage, { seat } = city, world = new lib.CityWorld(lib.homesOf(city, self), seat, { width, height, x: 0, y: 50, w: width, h: Math.max(90, height - 160) }, view.shadows);
+    const guest = store !== this.mine, { state } = this.lodging, lives = !guest && lib.isLived(state), city = !guest && lib.isLived(state) ? state : lib.pretend(state?.now), self: Self = { name: this.house.profile()?.name ?? '', look: this.house.owner().look, plot: store.plot, pets: store.pets }, { clientWidth: width, clientHeight: height } = this.house.stage, { seat } = city, world = new lib.CityWorld(lib.homesOf(city, self), seat, { width, height, x: 0, y: 50, w: width, h: Math.max(90, height - 160) }, view.shadows);
     world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; world.sky = this.light && LIGHT[this.light]; /* The last piece and the first picture go in different frames. */ for (let ready = false; !ready; ) { ready = !world.warm(view.renderer) && world.prepare(HURRY); await new Promise(requestAnimationFrame); if (gone()) { world.dispose(); return null; } }
     this.page?.end(); this.page = null; this.endCity(); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing'); this.house.stage.classList.add('at-home'); const arrived = lives && this.hoping; if (lives) this.hoping = false;
     const page = new lib.CityPage({ world, name: lives ? cityName(city.city) : t().city.some, audio: this.house.audio, seat, who: lives ? 'neighbour' : guest ? 'guest' : 'visitor', first: !this.house.strolled(), arrived, act: { home: () => void this.enter(), leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, settle: () => this.moveIn(store), shown: () => this.lodging.state?.shown ?? null, barred: () => !!this.lodging.state?.barred, report: async (seat, name) => { const r = await api.reportPlot(seat, name, this.house.profile()?.name ?? ''); return r.ok ? null : r.error; }, show: (on) => this.trying(() => this.lodging.show(on)), look: () => this.trying(() => this.lodging.look(FRESH)), loses: () => this.loses(guest) } });

@@ -19,12 +19,17 @@ export function route(free: Uint8Array, from: number, to: number): number[] | nu
   }
   return null;
 }
+/** How somebody else than one's own bit goes around: its pace, the seconds that it stops, how many cells away it goes and, if it wants to be somewhere, where. */
+export interface Gait { pace: number; rests: readonly [number, number]; reach: number; goal?(): { x: number; z: number } | null }
+const OWN: Gait = { pace: PACE, rests: [1.5, 5.5], reach: 8 };
 const middle = (c: number) => ({ x: edge(c % N) + METRE / 2, z: edge(Math.floor(c / N)) + METRE / 2 });
 
 export class Walker {
   x = METRE / 2; z = edge(DOORWAY.y) + METRE * 4.5; a = Math.PI / 2; vx = 0; vz = 0; phase = 0; /** Stays where it is once it has arrived. */ wait = false;
-  private free: Uint8Array; private way: number[] = []; private rest = 2.5; private rng: Rng;
-  constructor(plot: Plot, rng: Rng) { this.free = open(plot); this.rng = rng; }
+  private free: Uint8Array; private way: number[] = []; private rest = 2.5; private rng: Rng; private gait: Gait;
+  constructor(plot: Plot, rng: Rng, gait = OWN) { this.free = open(plot); this.rng = rng; this.gait = gait; }
+  /** Starts anywhere that is free. */
+  scatter() { const spots = [...this.free.keys()].filter((c) => this.free[c]); if (spots.length) Object.assign(this, middle(this.rng.pick(spots))); this.rest = this.rng.next() * 2; }
   private get cell() { const c = (v: number) => Math.min(N - 1, Math.max(0, cellAt(v))); return c(this.z) * N + c(this.x); }
   /** Something has changed. If there is something on top of it now, it steps aside at once. */
   update(plot: Plot) {
@@ -44,11 +49,12 @@ export class Walker {
     if (this.alone > 0) { this.alone -= dt; if (!this.way.length) { this.vx = this.vz = 0; this.rest = 0.5; return; } }
     if (this.rest > 0) {
       this.rest -= dt; this.vx = this.vz = 0; this.turn(Math.PI / 2, dt); if (this.rest > 0) return; if (this.wait) { this.rest = 0.5; return; }
-      const spots = [...this.free.keys()].filter((c) => this.free[c] && Math.hypot((c % N) - (this.cell % N), Math.floor(c / N) - Math.floor(this.cell / N)) < 8); for (let i = 0; i < 4 && !this.way.length && spots.length; i++) this.way = route(this.free, this.cell, this.rng.pick(spots)) ?? []; this.quick = false; if (!this.way.length) this.rest = 1;
+      const { goal, rests, reach } = this.gait, at = goal?.(); if (at) { this.visit(at.x, at.z); if (!this.way.length) this.rest = rests[0]; return; }
+      const spots = [...this.free.keys()].filter((c) => this.free[c] && Math.hypot((c % N) - (this.cell % N), Math.floor(c / N) - Math.floor(this.cell / N)) < reach); for (let i = 0; i < 4 && !this.way.length && spots.length; i++) this.way = route(this.free, this.cell, this.rng.pick(spots)) ?? []; this.quick = false; if (!this.way.length) this.rest = 1;
       return;
     }
-    const next = this.way[0]; if (next === undefined) { this.rest = this.wait ? 0.5 : 1.5 + this.rng.next() * 4; return; }
-    const to = middle(next), dx = to.x - this.x, dz = to.z - this.z, d = Math.hypot(dx, dz), pace = this.quick ? HURRY : PACE, go = pace * dt; if (d <= go) { this.x = to.x; this.z = to.z; this.way.shift(); return; }
+    const next = this.way[0]; if (next === undefined) { const [least, most] = this.gait.rests; this.rest = this.wait ? 0.5 : least + this.rng.next() * (most - least); return; }
+    const to = middle(next), dx = to.x - this.x, dz = to.z - this.z, d = Math.hypot(dx, dz), pace = this.quick ? HURRY : this.gait.pace, go = pace * dt; if (d <= go) { this.x = to.x; this.z = to.z; this.way.shift(); return; }
     this.vx = (dx / d) * pace; this.vz = (dz / d) * pace; this.x += this.vx * dt; this.z += this.vz * dt; this.phase += (dt * 9 * pace) / PACE; this.turn(Math.atan2(dz, dx), dt);
   }
   /** Slides along whatever it touches. */

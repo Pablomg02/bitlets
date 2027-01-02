@@ -54,7 +54,9 @@ export class CityPage {
   private get home(): Home { return this.world.homes[this.seat]!; }
   private nameOf(home: Home) { return home.own ? t().city.you : home.name; }
   private size(home: Home) { const n = floorsOf(home.plot.house); return n === 1 ? t().city.floorOne : fill(t().city.floors, { n }); }
-  private described(home: Home) { const x = t().city; return `${this.nameOf(home)}${home.bot ? `, ${x.bot}` : ''}. ${fill(x.capacity, { n: number(home.compute) })}. ${this.size(home)}`; }
+  /** The names of the pets that are out. */
+  private pets(home: Home) { return home.pets.length ? fill(t().city.pets, { names: list(home.pets.map((p) => t().petNames[p.name])) }) : ''; }
+  private described(home: Home) { const x = t().city; return `${this.nameOf(home)}${home.bot ? `, ${x.bot}` : ''}. ${fill(x.capacity, { n: number(home.compute) })}. ${this.size(home)}${home.pets.length ? `. ${this.pets(home)}` : ''}`; }
   /** Once it is on the page. */
   begin() { this.world.onChange = (seat) => this.changed(seat); this.watch.observe(this.root); this.measure(); this.sizes(); void document.fonts.ready.then(() => this.sizes()); this.world.visit(this.seat); if (this.o.arrived) { this.world.welcome(this.seat); this.o.audio.ui('upload'); this.spoken.textContent = fill(t().city.welcome, { city: this.o.name }); } this.surface.focus({ preventScroll: true }); if (this.o.act.barred()) this.ask('privacy'); }
   end() { this.watch.disconnect(); if (this.wheel) clearTimeout(this.wheel.timer); removeEventListener('keydown', this.keys); this.root.remove(); }
@@ -113,7 +115,7 @@ export class CityPage {
   /** Who lives in the house in front. */
   private card() {
     const x = t().city, { home } = this, n = this.signs.length, way = (dx: number, go: string, text: string, label: string) => h('button', { type: 'button', class: 'way', 'data-go': go, 'aria-label': `${label}: ${this.nameOf(this.world.homes[(this.seat + dx + n) % n]!)}`, title: label, onclick: () => this.step(dx) }, text), mark = home.bot ? x.bot : home.own && this.o.who === 'neighbour' && this.o.act.shown() === false ? x.hidden : '';
-    return plate({ class: 'visit' }, way(-1, 'previous', '‹', x.previous), h('div', { class: 'who' }, h('h2', null, h('span', null, this.nameOf(home)), mark ? h('small', null, mark) : null), h('p', null, chipIcon(), h('span', null, fill(x.capacity, { n: number(home.compute) })), h('span', null, this.size(home)))), way(1, 'next', '›', x.next), this.toPlot());
+    return plate({ class: 'visit' }, way(-1, 'previous', '‹', x.previous), h('div', { class: 'who' }, h('h2', null, h('span', null, this.nameOf(home)), mark ? h('small', null, mark) : null), h('p', null, chipIcon(), h('span', null, fill(x.capacity, { n: number(home.compute) })), h('span', null, this.size(home))), home.pets.length ? h('p', { class: 'their-pets' }, this.pets(home)) : null), way(1, 'next', '›', x.next), this.toPlot());
   }
   private dock() { return h('div', { class: 'city-dock' }, this.toPlot()); }
   private said(title: string, text: string, ...ways: HTMLElement[]) { return plate({ class: 'said' }, h('div', null, h('h2', null, title), h('p', null, text), this.failed ? h('p', { class: 'error', role: 'alert' }, this.failed) : null), h('div', { class: 'said-ways' }, ways)); }
