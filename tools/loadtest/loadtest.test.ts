@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { readConfig } from '../../packages/server/src/config.ts';
 import { startServer, type RunningServer } from '../../packages/server/src/server.ts';
 
@@ -38,14 +38,15 @@ test('refuses to attack other computers', async () => {
   assert.equal(mixed.code, 2); assert.match(mixed.err, /either --local or --url/);
 });
 
-test('a local run measures only its disposable server and removes its data, including when a limit fails', async (t) => {
-  const scratch = mkdtempSync(join(tmpdir(), 'bitlets-test-'));
+test('a local run builds outside the project and removes its server and data, including when a limit fails', async (t) => {
+  const scratch = mkdtempSync(join(tmpdir(), 'bitlets local test-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const env = { ...process.env, TMPDIR: scratch, TMP: scratch, TEMP: scratch, DATA_DIR: join(scratch, 'host'), PORT: 'invalid', SECRET_KEY: 'too short', MAX_PER_ADDRESS: '1' };
+  const tmp = relative(process.cwd(), scratch);
+  const env = { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp, VERSION: 'invalid', DATA_DIR: join(scratch, 'host'), PORT: 'invalid', SECRET_KEY: 'too short', MAX_PER_ADDRESS: '1' };
   const local = (...args: string[]) => runIn(env, '--local', '--players', '2', '--seconds', '1', ...args);
   const leftovers = () => readdirSync(scratch).filter((file) => file === 'host' || file.startsWith('bitlets-loadtest-'));
 
-  const json = await local('--json'); assert.equal(json.code, 0, json.err);
+  const json = await local('--json'); assert.equal(json.code, 0, json.err); assert.doesNotMatch(json.err, /Telemetry stopped|could not be emptied/);
   const r = JSON.parse(json.out); assert.equal(r.players, 2); assert.deepEqual(r.errors, {});
   assert.ok(r.server.cpuPercent > 0 && r.server.peakRssMiB > 0); assert.deepEqual(leftovers(), []);
 
