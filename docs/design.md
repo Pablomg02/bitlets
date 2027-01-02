@@ -529,6 +529,7 @@ The house asks for something from the island and gives a thing that is not sold 
 - **The last step needs a bonus.** Whoever wins 2,000 and spends them all uploads nothing that it adds to, so it only counts with an MK5.
 - **Whoever does not have it sees it in the garden, with how it is won.** The last screen says it when it comes, also to guests, who get it with the account.
 - It is like the rest in everything else: there is one, it is not sold, and starting over keeps it.
+- **The weapon stand** is the other one that nobody asks for. It comes with the first weapon at [mastery 6](#the-mastery-of-a-weapon).
 
 The collection keeps two records more, the biggest bonus and the best upgrade that one has uploaded. Accounts from before 0.13 start them from zero, because what they had was not kept. They show once there is something to show, and go with the rest of the totals when starting over.
 
@@ -1047,10 +1048,11 @@ People will get more out of the grenade and the smoke than bots do, so watch the
 | | Other weapons with their skins, and abilities that have to be found | Protected for 7 days, then they can be lost |
 
 - Permanent ones only look at what the account counts anyway, so each asks for a different way to play: riding, making pacts, hunting The Goose.
+- They have [four levels](#more-levels-in-each-challenge). The first one gives the reward and the others, a mark.
 - Once challenges have [opened](#the-first-day), what is locked is always in sight, with what it takes and how far along you are. It can be tried on in the menu.
 - Everything a guest needs to look good is free: four bodies, two kinds of eyes, two hats and nine colours. The rest needs an account.
 - Permanent rewards are never stronger. The weapons of weekly and monthly challenges can be, because in the end they are lost. Nothing random is ever paid for.
-- Starting your statistics over keeps what you have unlocked.
+- Starting your statistics over keeps what you have unlocked, and with it the first level of each. The others start from zero with the statistics that they count.
 
 ### Weekly and monthly
 
@@ -1088,6 +1090,86 @@ Three new ones every Monday and two on the first of the month, at midnight UTC. 
   like anything else that is stored. If there is no room left it stays, but nothing else comes in.
 - Its price counts towards the 500 tokens that can be brought in. Nobody can take it away for a week, so without that it would be free power in every match.
 - When there are weapons that are never sold, they can be added to the rewards.
+
+## Levels
+
+Permanent challenges end in some hours, and after them only the weekly and monthly ones were left. So people go up in level, and so do their weapons: always something close, and something far away. The numbers are in `packages/shared/src/mastery.ts`.
+
+- **They are only for looks and to show them.** They change nothing in a match, cost no tokens and never come by chance.
+- **They come from what the account counts anyway,** so what people had done before there were levels counts. Nobody had written down with which weapon the uploads from before were, so they are shared out by the time that each weapon had been in the hands.
+- **Private matches do not count.** Starting over takes levels back to the start, but not what the house gave.
+- **The final screen says what has gone up,** and how far the next level is, behind the press that unfolds the rest. A body, eyes or a hat that has just been won goes on with one press there, for the next life already.
+
+### The mastery of a weapon
+
+One number for each weapon, from 1 to 10. Deleting a bit with it counts 1. An upload counts 3, if it takes home at least 50 won in that life, as in the [challenges](#weekly-and-monthly). It is for the weapon that has been in the hands the longest in that life, so changing it just before does nothing.
+
+| Level | Points in all | Easy bot | Normal | Hard |
+|---|---|---|---|---|
+| 1 | 1 | 6 min | 3 min | 2 min |
+| 2 | 3 | 19 min | 10 min | 7 min |
+| 3, the first mark | 6 | 37 min | 21 min | 14 min |
+| 4 | 12 | 1.2 h | 41 min | 29 min |
+| 5 | 22 | 2.3 h | 1.3 h | 53 min |
+| 6, the second mark | 36 | 3.7 h | 2.1 h | 1.4 h |
+| 7 | 56 | 5.8 h | 3.2 h | 2.2 h |
+| 8 | 85 | 8.7 h | 4.9 h | 3.4 h |
+| 9 | 130 | 13 h | 7.5 h | 5.2 h |
+| 10, the third mark | 200 | 21 h | 12 h | 8 h |
+
+- Hours are with the weapon in the hands, at the pace of bots in six matches of 15 minutes with the mix of the public ones. In 10 minutes they delete 1.4, 2.0 and 2.6 bits and upload 0.1, 0.3 and 0.5 times. There are twelve weapons.
+- **The marks are golden rings on the weapon:** one, two and three, the last ones with a light. They go on any weapon of that kind that one holds, over skins and paints, like a paint: whoever takes it does not get them. They hardly stick out, so the weapon is as easy to recognise.
+- **The first weapon to get to level 6** comes with a weapon stand for the plot, which the house gives like [the risk trophy](#errands-from-the-house).
+
+### The level of an account
+
+It goes up with what one does on the island and never with the time nor with tokens, which can be brought in. Level *n* takes 20 × (*n*² − 1) points in all, so each one asks for a bit more than the one before, and there is no last one.
+
+| What | Points |
+|---|---|
+| A leak | 1 |
+| A daemon or a worm | 2 |
+| A shell, a miner or a Trojan | 5 |
+| A Sniffer | 10 |
+| A pact | 20 |
+| Deleting a bit | 30 |
+| Helping to bring down The Monolith | 40 |
+| The Firewall, The Goose, The Ransomware or The Overflow | 60 |
+| An upload with at least 50 won in that life | 60 |
+| A place with a prize in an elimination | 60 |
+
+| Level | Points in all | Easy bot | Normal | Hard |
+|---|---|---|---|---|
+| 2 | 60 | 3 min | 3 min | 2 min |
+| 5 | 480 | 26 min | 20 min | 16 min |
+| 10 | 1,980 | 1.8 h | 1.4 h | 1.1 h |
+| 20 | 7,980 | 7 h | 5.5 h | 4.4 h |
+| 30 | 17,980 | 16 h | 12 h | 10 h |
+| 50 | 49,980 | 45 h | 35 h | 28 h |
+| 100 | 199,980 | 180 h | 139 h | 110 h |
+
+- From 20 to 21 takes a normal bot half an hour, and from 50 to 51, an hour and a half. Two thirds of their points are from bugs: people who look for bits go quicker.
+- **What others see:** the level, next to the name from the second on, and the marks of the weapon in the hands. Whoever is deleted by somebody also reads their mastery of that weapon. It is only told of whoever is in sight or in the lead, as the name itself, so it gives away nobody who is hidden.
+- **Whoever leaves the ranking** shows no number. The marks stay, because they are part of how the weapon looks.
+
+### More levels in each challenge
+
+The first level is the challenge as it always was, with what it gives. The next three only leave a mark, with as many bars as levels: copper, silver and gold after the first one. Whoever had already done a challenge has the levels that they have reached.
+
+| Challenge | Goals | At the pace of a normal bot |
+|---|---|---|
+| Get deleted | 10, 50, 150 and 500 times | 53 min, 4.4 h, 13 h and 44 h |
+| Leaks | 50, 1,000, 5,000 and 20,000 | 6 min, 2 h, 10 h and 40 h |
+| Tokens uploaded in one go | 750, 1,000, 1,500 and 2,500 | The best of 44 uploads was 1,140, and the best of 36 of hard ones 1,830 |
+| Time played | 2, 10, 30 and 100 hours | |
+| Daemons | 25, 300, 1,500 and 6,000 | 11 min, 2.2 h, 11 h and 43 h |
+| Kilometres | 3, 15, 50 and 200 | They do not ride |
+| Bits | 25, 100, 300 and 1,000 | 2.1 h, 8.5 h, 26 h and 85 h |
+| The Goose | 1, 4, 12 and 40 times | 3.4 h, 13 h, 40 h and 134 h |
+| Pacts | 3, 12, 40 and 120 | They only accept |
+| Bits with the knife | 15, 50, 150 and 500 | 54 min, 3 h, 9 h and 30 h, with it in the hands |
+
+The next level of one that has been done also counts for the closest challenge, in the menu and on the final screen.
 
 ## Inventory
 

@@ -524,6 +524,11 @@ ${p.figure('scooter', 'Two scooters parked next to the machines')}
 <h2>Challenges with no deadline</h2>
 <p>They unlock bodies, eyes and hats for your bit, and the katana. What they give is yours for ever:</p>
 ${p.challenges()}
+<p>Each one has ${p.CHALLENGE_LEVELS - 1} more levels after that. They give nothing else, only a mark that says how far you have got.</p>
+<h2 id="levels">Levels</h2>
+<p><strong>Your level</strong> goes up with what you do on the island: deleting bits and bugs, making pacts and getting out with at least ${p.LEAST_HAUL} tokens won. It has no end, and the others see it next to your name.</p>
+<p><strong>Each weapon has its mastery,</strong> from 1 to ${p.MASTERY_MOST}. Deleting a bit with it counts 1. Uploading at least ${p.LEAST_HAUL} tokens won in that life counts ${p.HAUL_POINTS}, for the weapon that you held the longest. At ${p.MARKED_AT.join(', ')} it gets a golden ring, and the first weapon to get to ${p.STAND_AT} brings a weapon stand for ${to('plot', 'your plot')}. Whoever you delete reads how well you know it.</p>
+<p>None of it gives you an advantage, and private matches do not count.</p>
 <h2>Discovering</h2>
 ${p.figure('collection-en', 'Collection screen, with the undiscovered skins in the dark', 'What you have never held shows up in the dark.')}
 <p>You discover a weapon or a skin the first time you hold it. It does not matter whether you buy it, pick it up or take it from someone, and it stays in your collection even if you get deleted a second later. There are ${p.weaponCount} weapons and ${p.skinCount} combinations.</p>
