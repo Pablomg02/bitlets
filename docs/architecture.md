@@ -14,6 +14,8 @@ browser ──HTTP──> /            static client
 
 - The simulation in `packages/shared` advances in fixed steps of 1/60 s. The server runs it; the client uses the same movement code to
   predict its own bit, also while it is slowed down or frozen.
+- One clock runs all the matches. Work done in a tick comes out of the wait for the next one. When the last room closes, the clock
+  sleeps until a lobby needs attention or a room opens. Checking connections and keeping the database tidy have their own timers.
 - The client sends what was pressed on each tick, abilities included, two ticks per message. The server applies one per tick, so
   sending faster never makes anyone faster, and says in every snapshot which one it has reached. The client applies the later ones
   again on top: that is why walking, dashing and blinking never wait for the network.
@@ -33,6 +35,8 @@ browser ──HTTP──> /            static client
 - Snapshots travel in binary (`packages/shared/src/wire.ts`), with only what changed since the last one that player was sent: both ends
   remember it. A connection that cannot keep up skips snapshots, and the next one starts from what it really got. Everything else is JSON,
   and so is all that players send.
+- One `Lens` per broadcast packs a row the first time somebody can see it. Each viewer still gets their own visibility checks,
+  private state and record of the last rows sent. Disconnecting releases that record. Coming back starts with a full snapshot.
 - Other entities are drawn slightly in the past (70 to 250 ms, depending on how steady the connection is) and interpolated. Bullets
   are announced once and flown locally, only for show: the server decides who is hit.
 - If the connection drops, the bit stays on the island for `RESUME_SECONDS`, a minute, vulnerable, and the client returns to it with a one-use token. `net/connection.ts` tries without a pause while the bit is there for sure, every 5 seconds afterwards, and gives up after
@@ -456,13 +460,19 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
   (`src/render/studio.ts`).
 - The page never stops for long. The island is built a few milliseconds per frame, and `Actors.rehearse` lets the browser write one shader
   per frame before anything moves. A new kind of material needs its sample there, or its first appearance will stop a match.
-- Quality only changes the resolution and the size of the shadow map, never colours or light (`src/render/quality.ts`). By default it follows
-  the time frames take: down within seconds, up seldom. The camera looks down and never sees far, so there is no distance to shorten.
-- The build leaves a Brotli and a gzip copy next to each text file (`packages/client/compress.ts`), and the server sends the smallest one the
-  browser takes, so compressing never competes with the matches. Without those copies it sends the originals. `index.html` is the exception: a
-  preview of the link needs the whole address of its picture (`og:image`), so the server writes there the one it was asked by and sends it as it is.
-- `npm run build && npx tsx tools/clientperf/measure.ts` measures all this in an installed Chrome: loading, freezes, frame times and draw calls. `--touch --size 844x390`
-  does it as a phone, with two thumbs on the screen.
+- Once the graphics card has the fixed pieces of the island, the page lets go of their vertex arrays. After a lost WebGL context it
+  builds them again, starting near the camera. Culling a piece must also take account of the shadows it can cast into view.
+- Quality changes the resolution and the size of the shadow map. Colours and light stay the same (`src/render/quality.ts`). Automatic
+  quality measures the time frames take on the island, the plot and the city separately. It lowers quality within seconds and takes longer to raise it.
+  Only the island sets the starting level for the next visit. A manual choice applies everywhere.
+- The build compresses text files with Brotli and gzip and keeps the copies smaller than the original (`packages/client/compress.ts`).
+  The server tries Brotli first, then gzip, according to what the browser takes. Without those copies it sends the originals.
+  It always fills in the full address of the preview picture (`og:image`) in `index.html` and sends that page uncompressed.
+- The page carries the version. Changing just the version keeps the script names stable, so the browser can reuse them. Files with
+  a content hash under `/assets/` can stay in its cache for a year. The server also keeps up to 1 MiB of those files in memory, counting
+  each encoding separately. It streams larger files and leaves the page and account responses out of this cache (`packages/server/src/files.ts`).
+- `npm run build && npx tsx tools/clientperf/measure.ts` measures loading, freezes, frame times and draw calls in Chrome or Chromium.
+  `--touch --size 844x390` simulates a phone with two thumbs on the screen.
 
 ### The plot
 
@@ -506,7 +516,59 @@ the build of the page fails if it does.
 
 ## Load
 
-Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, Node 22), in rooms of 40. A tick has 16.7 ms.
+The matches share a thread. Once every 16.7 ms it must advance all open rooms, including the ones with bots, and every third tick
+it prepares the snapshots. A room with only a few people can still have a lot of bots to simulate. More people mean more snapshots
+to prepare and send. Measure both kinds of load.
+
+### On the machine that will run it
+
+Start with one room and work upwards. With the dependencies installed, try
+
+```sh
+npm run loadtest -- --local --players 1 --seconds 60
+npm run loadtest -- --local --players 40 --seconds 60
+npm run --silent loadtest -- --local --players 160 --seconds 60 --json
+```
+
+Look for about 20 snapshots per second per player, usually 50 ms apart. A steady average can hide gaps. Check the 95th and 99th
+percentiles (p95 and p99), how many players were still connected at the end and any errors. `tickMs` is the median of the smoothed
+times for advancing all rooms together, sampled from `/healthz`. Keep it well below 16.7 ms to leave time for a busy fight,
+a wave of players arriving and saving several lives at once. Repeat at each size under similar conditions. Try a longer run once
+the machine is warm. These simulated players join as guests, so the results tell little about signing in or saving accounts.
+
+The `--local` option starts a server in a separate process on a free port on `127.0.0.1`, with the usual rooms of 40 and enough places
+for the simulated players. It ignores the host's server settings and removes the temporary data when it finishes.
+
+After the players join, `--local` measures the server's average CPU use as a percentage of one core and the highest observed resident
+memory in MiB. It samples RSS at the start, every second and at the end, so short peaks can be missed. With `--json` these are
+`server.cpuPercent` and `server.peakRssMiB`. The process includes the fixed cost of running the source with `tsx`. A bundled server
+can use less memory. The simulated players compete for CPU on the same computer, so check the tool's own load before drawing
+conclusions about how many players fit. The server can go over 100% because the garbage collector and telemetry have threads of
+their own. Spare CPU elsewhere on the machine cannot make a late tick arrive on time.
+
+To measure a bundled server, use an isolated test instance. Give it a `MAX_PER_ADDRESS` high enough for the simulated players
+and run `npm run loadtest -- --players 200 --seconds 60` for 200 players. Keep the usual limits on the public server.
+For a small host, apply the intended CPU and memory limits and run the test players on a different computer. Pass your test
+instance's WebSocket address with `--url` and add `--i-own-this-server` only for a server you own.
+Both modes report how evenly snapshots arrive and how much they weigh, and fail when a limit is exceeded. `--help` lists the options.
+
+### Measuring the page
+
+After `npm run build`, try `npx tsx tools/clientperf/measure.ts --cpu 1 --runs 3`. Each run uses a fresh browser profile. Repeat with
+`--touch --size 844x390` and with `--size 390x844 --touch`. Compare the time to the menu and the island separately. A slow
+first visit and stutters during a match need different fixes. Look at frame times, long tasks and draw calls. Fix the quality
+with `--quality high` when comparing how much work it takes to draw the same scene. Test automatic quality separately.
+Emulation and `--software` are useful for finding slow paths. To measure heat and battery life, play on the device itself.
+
+For a repeat visit, open the built game yourself, leave the cache enabled and reload in the same profile. Check the bytes actually transferred in
+the network panel. The page checks the version again and the server still answers the API calls. Unchanged hashed files can
+come from the browser even after a release.
+
+### Earlier measurements
+
+These figures were taken with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, Node 22), in rooms of 40, before
+the island grew from 300 × 210 m to 400 × 280 m. The number of bugs has more than doubled since then and the match loop and
+snapshots have changed. Choose `MAX_ROOMS` from measurements on the current version and the intended host.
 
 | Players | Time per tick | One core | Received per player | Gap between snapshots, p95 / p99 |
 |---|---|---|---|---|
@@ -515,33 +577,6 @@ Measured with `npm run loadtest` on one fast core of a laptop (Ryzen AI 7 350, N
 | 800 | 7.6 ms | 79% | 1.4 kB/s | 54 / 70 ms |
 | 1,200 | 12.1 ms | 106% | 1.4 kB/s | 60 / 75 ms |
 | 1,500 | 13.3 ms | 110% | 1.3 kB/s | 68 / 86 ms |
-
-One core can go over 100% because the garbage collector and telemetry have threads of their own.
-
-- **Since the island grew** from 300 × 210 m to 400 × 280 m, with more than twice as many bugs, that table has not been measured again. Side by side on a busy computer, with 160 players, a tick takes 3% longer than
-  before. The simulation alone, with 40 bots, goes from 0.14 to 0.15 ms.
-- **How many fit:** about 800 on a core like this one, which leaves room for busy moments. With 1,500 everybody still gets 20 snapshots
-  per second, but unevenly and with nothing to spare. The cores of a small rented server are slower: measure yours before raising
-  `MAX_ROOMS`.
-- **Where the time goes:** a third is simulating, a little under a quarter is building the snapshots, a fifth is handing them to the
-  network and a seventh is reading what players press.
-- **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
-- Telemetry costs about 0.1 ms of work per second for each room of 40, too little to notice in those figures.
-
-Run `npm run loadtest -- --local --players 200 --seconds 60` on a quiet computer. It starts a server in a separate process on a free
-port on `127.0.0.1`, with the usual rooms of 40 and enough places for the simulated players. It ignores the host's server settings and
-removes the temporary data when it finishes. Increase the players in steps and watch the gaps between snapshots and the time per tick.
-Leave some room for busy moments.
-
-After the players join, `--local` measures the server's average CPU use as a percentage of one core and the highest observed resident
-memory in MiB. It samples RSS at the start, every second and at the end, so short peaks can be missed. With `--json` these are
-`server.cpuPercent` and `server.peakRssMiB`. The process includes the fixed cost of running the source with `tsx`. A bundled server
-can use less memory. The simulated players compete for CPU on the same computer, so check the tool's own load before drawing
-conclusions about how many players fit.
-
-To measure an existing server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`.
-Use `--url` for another address. It only accepts servers on the same computer unless you say the server is yours.
-Both modes report how evenly snapshots arrive and how much they weigh, and fail when a limit is exceeded. `--help` lists the options.
 
 ## Versions
 
