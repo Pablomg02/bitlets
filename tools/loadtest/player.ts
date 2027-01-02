@@ -1,9 +1,10 @@
 import { WebSocket } from 'ws';
 import { ABILITY_IDS, PRESS, PROTOCOL, Rng, SHELVES, SnapshotReader, TICK_RATE, getWorld, costOf, type ClientMessage, type InputTick, type ServerMessage, type Snapshot } from '@bitlets/shared';
+import { Gaps } from './gaps.ts';
 
 /** What all the players have seen since `recording` was turned on. */
-export interface Tally { recording: boolean; snapshots: number; received: number; sent: number; gaps: number[]; errors: Map<string, number> }
-export const newTally = (): Tally => ({ recording: false, snapshots: 0, received: 0, sent: 0, gaps: [], errors: new Map() });
+export interface Tally { recording: boolean; snapshots: number; received: number; sent: number; gaps: Gaps; errors: Map<string, number> }
+export const newTally = (): Tally => ({ recording: false, snapshots: 0, received: 0, sent: 0, gaps: new Gaps(), errors: new Map() });
 
 const TICKS_PER_MESSAGE = 2, JOIN_SECONDS = 10, REACH = 420;
 type Point = { x: number; y: number };
@@ -48,7 +49,7 @@ export class FakePlayer {
     const text = JSON.stringify(m); if (this.tally.recording) this.tally.sent += text.length;
     this.ws.send(text);
   }
-  private countGap(now: number) { if (this.tally.recording && this.lastSnapshot) this.tally.gaps.push(now - this.lastSnapshot); this.lastSnapshot = now; }
+  private countGap(now: number) { if (this.tally.recording && this.lastSnapshot) this.tally.gaps.add(now - this.lastSnapshot); this.lastSnapshot = now; }
 
   private receive(data: Buffer, binary: boolean) {
     if (this.leaving) return;
