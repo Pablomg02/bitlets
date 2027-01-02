@@ -53,11 +53,12 @@ function selfOfRow(r: Row, gear: Row): Self {
   for (let i = 0; i < AMMO_IDS.length; i++) ammo[AMMO_IDS[i]] = gear[AMMO_FROM + i];
   for (let n = patches, i = 0; n && i < 3; i++, n >>>= 3) { const patch = PATCH_IDS[(n & 7) - 1]; if (patch) carried.push(patch); }
   return {
-    x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, armor: unpackArmor(armor), tokens, weapon: WEAPON_IDS[weapon], ...unpackFinish(skin), abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
+    x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, armor: unpackArmor(armor), tokens, weapon: WEAPON_IDS[weapon], abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
     cooldowns: [first / 100, second / 100], patches: carried, bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null, order: item ? { item: ITEMS[item - 1], left: arrives / 100 } : null,
     overclock: overclock / 100, encrypt: encrypt / 100, shield: shield / 100, cloak: cloak / 100, frost: frost / 100, frozen: frozen / 100, dash: left ? [left / 1000, dx / 1000, dy / 1000] : null, team,
     fireWait: fireWait / 10000, reload: reload / 10000, loaded, burst, back: back ? { weapon: WEAPON_IDS[back - 1], ...unpackFinish(backSkin), loaded: backLoaded } : null, opening, hunted, won, ammo,
     use: !k ? null : k === 'take' ? { k, loot: n } : k === 'ride' ? { k, vehicle: n } : k === 'dismount' ? { k } : k === 'machine' ? { k, machine: n } : k === 'open' ? { k, box: n } : k === 'market' ? { k } : { k, bit: n },
+    ...unpackFinish(skin),
   };
 }
 
@@ -192,7 +193,8 @@ export class SnapshotReader {
       const k = FX_KINDS[this.uint()]; if (!k) throw new RangeError('Unknown effect');
       const e: Record<string, unknown> = { k }; for (const c of FX[k]) { const v = fxValue(c, this.int()); if (v !== undefined) e[c] = v; } fx.push(e as unknown as FxEvent);
     }
-    const s: Snapshot = { t: 's', n, ack, day: day / 1000, me: has & HAS.me ? selfOfRow(this.me!, this.gear!) : null, ...(info ? { info } : {}), bits, bugs, vehicles, loot, smokes, boxes, fx };
+    const s: Snapshot = { t: 's', n, ack, day: day / 1000, me: has & HAS.me ? selfOfRow(this.me!, this.gear!) : null, bits, bugs, vehicles, loot, smokes, boxes, fx };
+    if (info) s.info = info;
     if (has & HAS.top) {
       s.rank = this.uint(); s.top = [];
       for (let i = 0, count = this.uint(); i < count; i++) { const row = (this.top[i] = this.difference(this.top[i], COLUMNS.top, 0)); s.top.push([row[0], this.names.get(row[0]) ?? '', row[1], row[2], row[3]]); }
