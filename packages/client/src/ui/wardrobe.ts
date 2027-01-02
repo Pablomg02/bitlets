@@ -137,8 +137,11 @@ export class Wardrobe {
     const kind = kindOf(id), look = bareFor(p.look, id);
     return this.picture(`${where}${id}${kind === 'tag' ? p.name : ''}`, look, (c) => {
       if (kind === 'paint') this.studio.gun(c, 'raygun', look.paint!, true); else if (kind === 'tag') this.sign(c, p.name, look.tag);
-      // Whoever has been walking leaves something behind.
-      else if (isAct(kind)) for (let i = kind === 'trail' ? 24 : 0; i >= 0; i--) this.studio.demo(c, rehearse(kind, look, 'pistol', BEST[kind] - i / 30, 9), CLOSE[kind], BEST[kind] - i / 30);
+      // Walk the whole trail, but only its last frame belongs in the picture.
+      else if (isAct(kind)) for (let i = kind === 'trail' ? 24 : 0; i >= 0; i--) {
+        const time = BEST[kind] - i / 30;
+        this.studio.demo(i === 0 ? c : null, rehearse(kind, look, 'pistol', time, 9), CLOSE[kind], time);
+      }
       else this.studio.still(c, look, 'pistol');
     });
   }
