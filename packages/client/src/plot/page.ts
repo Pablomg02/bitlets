@@ -27,8 +27,8 @@ type Shade = ({ part: 'roof'; color: RoofColor } | { part: 'walls'; color: WallC
 const FEW = 15;
 /** What one is about to do at the workbench, with which weapon and which trait: to put it on or, with `apart`, to learn it. `asked` is on its way to the server. */
 interface Benching { id: number; trait: TraitId | null; apart: boolean; asked: BenchAsk | null }
-/** Dots from the middle of a pet that still press on it. */
-const PET_REACH = 30;
+/** Dots from the middle of a pet that still press on it, when it looks smaller than that. */
+const PET_REACH = 14;
 const NOTHING: Benching = { id: 0, trait: null, apart: false, asked: null };
 /** Something in the hand, on its way to a place. */
 interface Held { what: Goes; kind: ThingId; spot: Spot; done: Done | PlotRefusal; /** The place where the last one of the same was put, to go on in a line. */ last: Spot | null; /** Whether it has said how much it costs and waits for an answer. */ sure: boolean; /** A finger or the mouse is carrying something that was already there, and lets it go when it stops. */ carried?: boolean }
@@ -415,8 +415,8 @@ export class PlotPage {
   private pet(id: number | null) { this.open('pets'); this.petting = { id, sure: false }; this.audio.ui('take'); this.render(); this.measure(); const it = this.store.pets.find((p) => p.id === id); if (it) this.spoken.textContent = `${petName(it)}. ${t().pet[it.kind]}`; }
   private pets(): HTMLElement[] {
     return kennel(this.store.pets, this.petting, {
-      show: (p) => { this.petting = p; this.render(); this.measure(); },
-      ask: (o) => { if (!this.store.pet(o)) { this.audio.ui('denied'); return; } this.audio.ui('take'); if (o.p === 'free') { this.petting = { id: null, sure: false }; if (this.store.pets.length) this.render(); else this.open(null); this.measure(); } },
+      show: (p) => { if (p.sure) this.asked = performance.now(); this.petting = p; this.render(); this.measure(); },
+      ask: (o) => { /* The answer comes up under the same finger. */ if (o.p === 'free' && performance.now() - this.asked < PAUSE) return; if (!this.store.pet(o)) { this.audio.ui('denied'); return; } this.audio.ui('take'); if (o.p === 'free') { this.petting = { id: null, sure: false }; if (this.store.pets.length) this.render(); else this.open(null); this.measure(); } },
     });
   }
   /* ---------- The workbench ---------- */

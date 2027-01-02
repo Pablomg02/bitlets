@@ -32,8 +32,10 @@ export class Herd {
   views(): BugView[] {
     return this.list.map(({ pet: { kind, look }, walker: w }) => ({ id: look, type: kind, x: w.x, y: w.z, a: w.a, hp: 1, windup: 0, chasing: false, speed: Math.hypot(w.vx, w.vz), phase: w.phase, flash: 0, squash: 1, pile: 0, ...(kind === 'shell' ? { armor: { id: 'light' as const, points: 25 } } : {}) }));
   }
-  /** Which one is closest to a dot of the window, if a finger on it would mean it. `on` says where something is in the window. */
-  at(x: number, y: number, on: (p: [number, number, number]) => readonly number[], reach: number): number | null {
-    let best: number | null = null, near = reach; this.list.forEach(({ pet, walker: w }, i) => { const [u = 0, v = 0] = on([w.x, BUGS[pet.kind].radius * 0.8, w.z]), d = Math.hypot(u - x, v - y); if (d < near) { near = d; best = i; } }); return best;
+  /** Which one is closest to a dot of the window, if a press on it would mean it: on its body, or as close as `reach` if it looks smaller than that. `on` says where something is in the window, and `hidden` whether something else is in front of it. */
+  at(x: number, y: number, on: (p: [number, number, number]) => readonly number[], reach: number, hidden: (x: number, y: number, z: number) => boolean = () => false): number | null {
+    let best: number | null = null, near = Infinity; this.list.forEach(({ pet, walker: w }, i) => {
+      const r = BUGS[pet.kind].radius, h = r * 0.8, [u = 0, v = 0] = on([w.x, h, w.z]), [, top = 0] = on([w.x, h + r, w.z]), d = Math.hypot(u - x, v - y); if (d < near && d < Math.max(reach, v - top) && !hidden(w.x, h, w.z)) { near = d; best = i; }
+    }); return best;
   }
 }

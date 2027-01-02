@@ -42,10 +42,32 @@ test('the more dangerous a bug is the less there has to be left of it, and the r
 
 test('catching one pays nothing and is not deleting it', () => {
   for (const type of PET_IDS) {
-    const { sim, me, flows } = field(), m = bug(sim, type, 0.2); m.pile = 60; give(me, 'jar'); sim.usePatch(me, 0); run(sim, 1);
+    const { sim, me, flows } = field(), m = bug(sim, type, 0.2); give(me, 'jar'); sim.usePatch(me, 0); run(sim, 1);
     assert.equal(sim.loot.length, 0); assert.equal(me.tokens, 0); assert.deepEqual(flows, []); assert.deepEqual(me.life.bugs, {});
   }
   assert.ok(priceOf('jar')! > 0);
+});
+
+test('what a miner had dug stays on the ground, for whoever has caught it', () => {
+  const { sim, me, flows } = field(), m = bug(sim, 'miner', 0.2, 100); m.pile = 60.7; give(me, 'jar'); sim.usePatch(me, 0); assert.deepEqual(me.caught, ['miner']);
+  const left = sim.loot.filter((l) => l.kind === 'token'); assert.equal(left.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0), 60); assert.ok(left.every((l) => l.whose === me.id)); assert.deepEqual(flows, [['bug', 60]]); assert.equal(m.pile, 0);
+});
+
+test('catching one ends the truce, and trying in vain does not', () => {
+  const { sim, me } = field(); give(me, 'jar', 'jar'); me.truce = 9; sim.usePatch(me, 0); assert.equal(me.truce, 9); bug(sim, 'leak', 0.2); sim.usePatch(me, 0); assert.equal(me.truce, 0);
+});
+
+test('a jar does not work through walls', () => {
+  const { sim, me, notices } = field(); let tried = 0;
+  for (let x = 400; x < 6000 && tried < 5; x += 37) for (let y = 400; y < 6000 && tried < 5; y += 41) {
+    const a = { x, y }, b = { x: x + 90, y }; if (sim.world.sees(a, b) || sim.world.cast(x, y, 0, 30) < 30 || sim.world.cast(b.x, y, Math.PI, 20) < 20) continue; tried++;
+    Object.assign(me, a); const m = bug(sim, 'leak', 0.1); Object.assign(m, b); give(me, 'jar'); assert.equal(catchable(sim, me), null); sim.usePatch(me, 0); assert.ok(!m.gone); assert.equal(notices.at(-1), 'jar_far'); m.gone = true; sim.bugs = [];
+  }
+  assert.equal(tried, 5);
+});
+
+test('next to a big one the jar says that it does not fit, however wide it is', () => {
+  for (const type of ['firewall', 'goose', 'ransomware', 'overflow', 'monolith'] as const) { const { sim, me, notices } = field(); bug(sim, type, 0.1, BUGS[type].radius + me.r + 30); give(me, 'jar'); sim.usePatch(me, 0); assert.deepEqual([notices.at(-1), me.patches], ['jar_big', ['jar']], type); }
 });
 
 test('a worm can be caught whole or once it has split, and its halves count as one deleted worm at most', () => {
@@ -84,6 +106,11 @@ test('what is in the jars travels to its owner only, and the one on the ground t
 test('in an elimination the winner goes home with what it has caught, and the rest leave it', () => {
   const { sim, me, them: [foe] } = field('elimination', [200, 0]); const home: string[][] = []; sim.events.uploaded = (b) => { home.push([...b.caught]); }; sim.begin(); me.caught = ['leak']; foe!.caught = ['daemon'];
   sim.hurt(foe!, 999, me); assert.ok(sim.loot.some((l) => l.kind === 'pet')); run(sim, 8); assert.deepEqual(home, [['leak']]);
+});
+
+test('a bot with more than one bug after it goes on shooting, and leaves the jar for the last one', () => {
+  const { sim, them: [bot] } = field('king', [0, 0, { name: 'b', bot: 'easy' }]); sim.bits = [bot!]; bot!.brain!.temper = 0; give(bot!, 'jar'); const pack = [0, 1, 2].map((i) => { const m = bug(sim, 'daemon', 1, 200, (i - 1) * 50); m.wait = 0; return m; });
+  let left = 3; run(sim, 20, () => { if (!bot!.caught.length) left = pack.filter((m) => !m.gone && m.target === bot).length; }); assert.deepEqual(bot!.caught, ['daemon']); assert.ok(left <= 1); assert.equal(pack.filter((m) => m.gone).length, 3);
 });
 
 test('a bot uses a jar on the bug it is fighting, one at a time and never on one with a weapon', () => {

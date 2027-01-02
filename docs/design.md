@@ -1138,9 +1138,9 @@ A jar catches a bug alive. It is used like any other consumable, with its key or
 | Trojan and sniffer | 20% | Ultra rare |
 
 - **One sees when it can be done.** With a jar, the bar of each bug has a mark where it gets weak. From there on it has a jar above it, and the button of the jar lights up. Used too early, or on one of the big ones, it says why and is not spent.
-- **The big ones do not fit:** The Overflow, The Ransomware and The Monolith. Nor do helpers.
-- **It pays less than deleting it.** The bug leaves no tokens, weapon or anything else, it does not count as deleted, and nobody can sell it, dead or alive. So a jar costs 40 and gives no tokens back.
-- **It is no way out of a fight.** By the time that a dangerous bug goes in, most of the fight is over. Another one comes back later, as after deleting it, and catching it ends the cloak and gives one away in smoke.
+- **The big ones do not fit:** The Firewall, The Goose, The Overflow, The Ransomware and The Monolith, and next to one the jar says so. Nor do helpers, and no jar goes through a wall.
+- **It pays less than deleting it.** The bug leaves no tokens, weapon or anything else, save for what a miner had dug, which stays on the ground. It does not count as deleted, and nobody can sell it, dead or alive. So a jar costs 40 and gives no tokens back.
+- **It is no way out of a fight.** By the time that a dangerous bug goes in, most of the fight is over. Another one comes back later, as after deleting it, and catching it ends the cloak and the truce, and gives one away in smoke.
 - **The full jar stays in its place,** among the three consumables. To make room, press twice and the bug goes free. It never helps.
 - **Whoever is deleted drops them,** and anybody with a free place can pick them up. Uploading takes them [home](#pets). Empty jars go to the inventory, as the other consumables.
 
@@ -1155,9 +1155,11 @@ What happens to them in each case:
 | The connection drops | They wait with the bit. If it is deleted meanwhile, what is said afterwards names them |
 | Leaving the match | Lost |
 | Friends and allies | Of whoever used the jar. To hand one over, there is no other way than being deleted |
-| Bots | They catch one at a time when they have a jar, never one whose weapon they could take. They upload it like the rest, and it goes nowhere |
+| Bots | They catch one at a time when they have a jar and nobody else is after them, never one whose weapon they could take. They upload it like the rest, and it goes nowhere |
 
-With a pistol and a jar that worked from any distance, which is more than one can do, a normal bot alone with a Trojan needed 3.9 s instead of 5.4, and beat a sniffer 39 times out of 100 instead of 23. Over 150 fights of each. In rooms of 40 bots, with jars and without them, they delete each other as often, upload as often and get as many tokens out of bugs.
+With a pistol and a jar that worked from any distance, which is more than one can do, a normal bot alone with a Trojan needed 3.9 s instead of 5.4, and beat a sniffer 39 times out of 100 instead of 23. Over 150 fights of each. In 24 rooms of 40 bots for 14 minutes, with jars and as many without them, they delete each other as often, upload as often and get as many tokens out of bugs.
+
+A bot only stops shooting to use its jar when nothing else is after it. When it did it in the middle of a pack, an easy one lost 38 of health to four daemons instead of 11, and was deleted 5 times out of 200. Now it loses 19 instead of 12 and is never deleted, and normal and hard ones lose the same with a jar and without.
 
 ## Challenges
 

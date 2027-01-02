@@ -8,6 +8,7 @@ import type { ApiError, Result } from '../src/net/api.ts';
 import { HALF } from '../src/plot/layout.ts';
 import { Herd } from '../src/plot/pets.ts';
 import { PlotStore } from '../src/plot/store.ts';
+import { toCatch } from '../src/ui/jars.ts';
 import { kennel, type Petting } from '../src/plot/kennel.ts';
 
 const pet = (id: number, out = true, kind: Pet['kind'] = 'leak'): Pet => ({ id, kind, name: PET_NAMES[id]!, out }), all: SeenPet[] = PET_IDS.map((kind, look) => ({ kind, name: PET_NAMES[look]!, look }));
@@ -20,7 +21,7 @@ test('each kind goes around the plot in its own way, and never out of it', () =>
 });
 test('putting one away leaves the others where they are, and a finger finds the closest', () => {
   const herd = new Herd(newPlot(), all.slice(0, 3), 3); for (let i = 0; i < 300; i++) herd.step(1 / 60, { x: 0, z: 0 }); const [, b, c] = herd.views(); herd.update(newPlot(), all.slice(1, 3)); assert.deepEqual(herd.views().map((v) => [v.x, v.y]), [[b!.x, b!.y], [c!.x, c!.y]]);
-  const flat = ([x, , z]: [number, number, number]) => [x, z]; assert.equal(herd.at(c!.x + 2, c!.y, flat, 30), 1); assert.equal(herd.at(9999, 0, flat, 30), null);
+  const flat = ([x, , z]: [number, number, number]) => [x, z]; assert.equal(herd.at(c!.x + 2, c!.y, flat, 30), 1); assert.equal(herd.at(9999, 0, flat, 30), null); assert.equal(herd.at(c!.x + 2, c!.y, flat, 30, () => true), null, 'behind something');
 });
 test('what is asked for shows at once, and goes back if the server says no', async () => {
   let pets = [pet(1), pet(2, false)]; const refuse: ApiError[] = [], state = (): Result<PlotState> => ({ ok: true, value: { plot: newPlot(), now: Date.now(), pets } }), rest = async () => { for (let i = 0; i < 50 && s.busy; i++) await new Promise((r) => setTimeout(r)); };
@@ -35,3 +36,7 @@ test('the panel does not let out too many, and asks before letting one go', () =
   press(en.petNames.captain).onclick!({}); assert.deepEqual(asked.at(-1), { p: 'name', id: 9, name: 'captain' });
 });
 test('every name is there in both languages, and no two are alike', () => { for (const d of [en, es]) { assert.equal(new Set(PET_NAMES.map((n) => d.petNames[n])).size, PET_NAMES.length); assert.ok(d.error.pets_out); } });
+test('the button of the jar lights up only for what it would catch', () => {
+  const look = (o: { hp?: number; x?: number; walls?: boolean }) => toCatch({ me: { patches: ['patch', 'jar'] }, id: 1, world: { sees: () => !o.walls }, scene: { bits: [{ id: 1, x: 0, y: 0 }], bugs: [{ type: 'leak', x: o.x ?? 50, y: 0, hp: o.hp ?? 0.4 }] } } as never)!;
+  assert.ok(look({}).near); assert.equal(look({}).slot, 1); for (const o of [{ hp: 0.6 }, { x: 200 }, { walls: true }]) assert.equal(look(o).near, null); assert.equal(look({ x: 200 }).weak.length, 1, 'but it shows that it is weak');
+});

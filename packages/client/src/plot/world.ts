@@ -113,7 +113,10 @@ export class PlotWorld {
   push(x: number, z: number) { this.walker.push = { x, z }; }
   send(x: number, z: number) { this.walker.send(x, z); this.puff(x, 0, z, 8, 5, 0.6); }
   /** The place among those that are out of the pet under a dot of the window, or null. */
-  petAt(x: number, y: number, reach: number) { return this.herd.at(x, y, (p) => this.on(p), reach); }
+  petAt(x: number, y: number, reach: number) {
+    const line = ray(x, y, this.eye, this.frame), r = rooms(this.plot.house), long = Math.hypot(...line.to), boxes = [{ x: r.x, y: 0, z: r.z, w: r.w, h: topOf(this.plot.house) + 10, d: r.d }, ...this.plot.things.filter((t) => t.floor === null).map((t) => this.boxOf(t))], front = Math.min(...boxes.map((b) => into(line, b) ?? Infinity)) * long;
+    return this.herd.at(x, y, (p) => this.on(p), reach, (a, b, c) => front < Math.hypot(a - line.from[0], b - line.from[1], c - line.from[2]));
+  }
   get bit(): Point { return [this.walker.x, 24, this.walker.z]; }
   /** One's own bit waits next to the house, out of the way of whoever looks inside. */
   aside(on: boolean) { const r = rooms(this.plot.house); this.walker.wait = on; if (on) this.walker.visit(r.x + r.w / 2 + 70, r.front + 10); }

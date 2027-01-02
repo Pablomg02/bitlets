@@ -335,6 +335,8 @@ export class Sim {
   drop(x: number, y: number, what: { kind: 'token'; value: number; bot: boolean; brought?: number } | { kind: 'weapon'; weapon: Held } | { kind: 'ability'; ability: AbilityId } | { kind: 'patch'; patch: PatchId; given: boolean } | { kind: 'pet'; pet: PetId } | { kind: 'ammo'; ammo: AmmoId; value: number; given?: number } | { kind: 'armor'; armor: ArmorId; points: number }, group = 0, toX = x, toY = y): Loot {
     const l: Loot = { id: this.id(), x, y, toX, toY, age: 0, group, ...what }; this.loot.push(l); return l;
   }
+  /** What a miner has next to it stays there, for whoever has taken it away from it. */
+  leavePile(m: Bug, by: Bit) { const before = this.loot.length, tokens = Math.floor(m.pile); m.pile = 0; if (tokens < 1) return; this.events.flow('bug', tokens, by.bot); this.spill(m.x, m.y, tokens, by.bot); this.earned(before, by); }
   /** Everything on the ground since there were `before` things there belongs to whoever has earned it. Anybody can take it, but not without ending its truce. */
   earned(before: number, by: Bit | null) { if (by) for (let i = before; i < this.loot.length; i++) this.loot[i]!.whose = by.id; }
   leave(x: number, y: number, { id, points }: Worn) { if (points >= 1) this.drop(x, y, { kind: 'armor', armor: id, points }); }
