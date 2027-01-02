@@ -2,7 +2,7 @@ import '@fontsource/titan-one/400.css';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
 import './touch/touch.css';
-import { nextFor, type Mode, AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage, type Ware } from '@bitlets/shared';
+import { nextFor, type Mode, AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, RANGE, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage, type Ware } from '@bitlets/shared';
 import { Attract } from './attract.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { fill, list, setLanguage, t } from './i18n/index.ts';
@@ -88,7 +88,7 @@ function start() {
   const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), counts: () => !isPrivate, peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), turn: () => act({ k: 'turn' }), radar: () => settings.radar, outgoing, untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
   /** Says that a button can also be aimed, once. */
   let told = false;
-  const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
+  const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => (match ? !!match.me && !dialog.open && !connection?.over : !!door?.range?.playing), skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
   /** How the private match that they are creating will be played. */
   let making: Mode = 'king';
   /** They are out of an elimination and have asked to see how it ends. */
@@ -96,7 +96,7 @@ function start() {
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, making, (mode) => { making = mode; }, () => void createRoom()), enter: (code) => void enter(code), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), news: (done) => tellNews(dialog, done), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
-    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => menu.depart(), armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
+    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => menu.depart(), armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } }, hands: (on) => { input.enabled = on; input.release(); thumbs.release(); debt = 0; },
     owner: () => { const { weapon, skin } = menu.basic, p = menu.session.profile, stored = p?.stored ?? []; return { look: settings.look, weapon, skin, guns: [...stored.map((s) => ({ id: s.weapon, skin: s.skin })), { id: weapon, skin }], gear: p ? { armor: p.storedArmor.map((s) => s.armor), patches: PATCH_IDS.flatMap((k) => Array<PatchId>(p.supplies.patches[k]).fill(k)), ammo: AMMO_IDS.filter((k) => p.supplies.ammo[k]) } : { armor: [], patches: [], ammo: [] } }; },
   });
   const home = () => away(() => door!.enter()), town = () => away(() => door!.toCity());
@@ -251,30 +251,35 @@ function start() {
     requestAnimationFrame(frame);
     const now = ms / 1000, dt = Math.min(0.1, Math.max(0.001, now - last)), step = 1 / TICK_RATE; last = now;
     if (!match && door?.draw(now, dt)) { if (!door.inside) menu.animate(now); return; }
-    if (!match && view.ready) attract ??= new Attract(settings.look);
-    const m = match ?? attract?.match ?? (nobody ??= new Match(-1, false)); let focus: Focus | null = null;
-    if (match) {
+    const range = match ? null : door?.range ?? null; if (!match && !range && view.ready) attract ??= new Attract(settings.look);
+    // In the firing range everything is in this page, and waits until it can be drawn.
+    const live = match ?? range?.shots.match ?? null, m = live ?? attract?.match ?? (nobody ??= new Match(-1, false)); let focus: Focus | null = null;
+    if (live && (match || view.ready)) {
       debt = Math.min(debt + dt, step * 8);
       for (; debt >= step; debt -= step) {
-        const bit = match.scene.bits.find((b) => b.me), free = dialog.open || !!connection?.over || !!connection?.cut;
-        const keys = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), touch = hands.fingers ? thumbs.read(match, view, step) : null;
+        const bit = live.scene.bits.find((b) => b.me), free = range ? !range.playing : dialog.open || !!connection?.over || !!connection?.cut;
+        const keys = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), touch = hands.fingers ? thumbs.read(live, view, step) : null;
         // A keyboard next to the screen can walk for a thumb.
-        const c = touch ? { ...(touch.mx || touch.my ? touch : { ...touch, mx: keys.mx, my: keys.my }), fire: touch.fire || keys.fire, press: touch.press | keys.press } : keys, out = match.tick(free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c);
-        if (out) connection?.send(out);
+        const c = touch ? { ...(touch.mx || touch.my ? touch : { ...touch, mx: keys.mx, my: keys.my }), fire: touch.fire || keys.fire, press: touch.press | keys.press } : keys, mine = free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c;
+        if (range) range.tick(mine); else { const out = match!.tick(mine); if (out) connection?.send(out); }
       }
-      match.update(performance.now() / 1000, dt, debt / step);
-    } else attract?.update(dt);
+      // Another round may have taken its place.
+      if (range) range.shots.match.update(range.shots.time + debt, dt, debt / step); else live.update(performance.now() / 1000, dt, debt / step);
+    } else if (!range) attract?.update(dt);
     const star = m.scene.bits.find((b) => b.id === m.followed);
     if (star) focus = { x: star.x, y: star.y, a: star.a, ride: star.ride ? Math.hypot(star.vx, star.vy) / 470 : 0, ...(match ? { far: !!star.line, show: match.threat, huge: match.nearMega } : {}) };
+    // There the picture stays still, so that every target is always in it.
+    if (range) focus = { x: RANGE.x, y: RANGE.y, a: 0, ride: 0 };
     const wide = stage.clientWidth > 860;
-    view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
+    view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: live || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
-    if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
+    if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else if (range) range.animate(); else menu.animate(now);
     round.update(match, performance.now() / 1000, watching && !dialog.open);
     sign.update(match && !connection?.cut && !connection?.over && !dialog.open ? renewal.left : null, isPrivate);
     cut.update(match && connection?.cut && !connection.over && !dialog.open ? connection.waits : null);
-    const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
-    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, places: match ? hud.covered : null, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
+    const guide = thumbs.draw(hands.fingers && (range ? range.playing : !!match?.me && !dialog.open && !connection?.over));
+    overlay.draw(m, view, { names: range ? range.bars : settings.names && (!!match || !menu.sheet), signs: !range && (!!match || !menu.sheet), places: match ? hud.covered : null, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
+    range?.paint(labels.getContext('2d')!, view);
   }
   void document.fonts.load('20px "Titan One"'); menu.show(); void seek(true);
   world.then(({ GameView }) => requestAnimationFrame(() => {
