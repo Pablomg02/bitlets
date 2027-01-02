@@ -49,7 +49,7 @@ const concerns = (sim: Sim, { e, of }: PlacedFx, me: Bit) => ('o' in e && e.o ==
 /** The same vehicle for somebody who cannot see its passenger. */
 const alone = (row: VehicleRow): VehicleRow => { const r: VehicleRow = [...row]; r[6] = -1; return r; };
 
-export function selfOf(sim: Sim, b: Bit): Self {
+export function selfOf(sim: Sim, b: Bit, candidates?: readonly Loot[]): Self {
   const back = backOf(b);
   // Keep the same object shape for all the common fields, even when players switch weapons.
   const self: Self = {
@@ -58,7 +58,7 @@ export function selfOf(sim: Sim, b: Bit): Self {
     vehicle: b.ride?.id ?? -1, upload: b.upload ? [round2(b.upload.done), b.upload.total] : null, order: b.order && { item: b.order.item, left: round2(Math.max(0, b.order.left)) },
     overclock: round2(Math.max(0, b.overclock)), encrypt: round2(Math.max(0, b.encrypt)), shield: round2(Math.max(0, b.shield)), cloak: round2(Math.max(0, b.cloak)), frost: round2(Math.max(0, b.frost)), frozen: round2(Math.max(0, b.frozen)),
     dash: b.dash > 0 ? [Math.round(b.dash * 1000) / 1000, Math.round(b.dashX * 1000) / 1000, Math.round(b.dashY * 1000) / 1000] : null, team: sim.allies(b).length,
-    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, ...(back.trait ? { trait: back.trait } : {}), ...(back.mk ? { mk: back.mk } : {}), loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b),
+    loaded: loadedOf(b.weapon), reload: Math.round(b.reload * 10000) / 10000, burst: b.burst, fireWait: Math.round(Math.max(b.fireWait, -1 / TICK_RATE) * 10000) / 10000, opening: b.opening?.id ?? 0, hunted: hunted(b), won: Math.floor((b.life.won ?? 0) + 0.001), back: back && { weapon: back.id, skin: back.skin, ...(back.trait ? { trait: back.trait } : {}), ...(back.mk ? { mk: back.mk } : {}), loaded: loadedOf(back) }, ammo: { ...b.ammo }, use: sim.hint(b, candidates),
   };
   if (b.weapon.trait) self.trait = b.weapon.trait;
   if (b.weapon.mk) self.mk = b.weapon.mk;
@@ -89,6 +89,7 @@ function ranking(sim: Sim) {
  */
 export class Lens {
   private sim: Sim;
+  private viewers = 0; private lootX?: number[]; private nearby?: Loot[];
   private bits: Bit[]; private bugs: Bug[]; private vehicles: Vehicle[]; private loot: Loot[]; private smokes: Smoke[]; private boxes: Box[];
   private bitRows: BitRow[] = []; private bugRows: BugRow[]; private vehicleRows: VehicleRow[] = []; private lootRows: LootRow[]; private smokeRows: SmokeRow[] = []; private boxRows: BoxRow[] = [];
   /** What happens inside smoke, and only those it is about can tell. */
@@ -150,9 +151,19 @@ export class Lens {
       const v = this.vehicles[i]; if (!inView(v.x, v.y) || (v.driver && !shows(v.driver))) continue;
       const row = this.vehicleRows[i] ??= vehicleRow(v); vehicles.push(v.passenger && !shows(v.passenger) ? alone(row) : row);
     }
+    // Most drops are too far away on x alone. Read that column once when many people share a long list.
+    if (++this.viewers === 6 && this.loot.length >= 64) this.lootX = this.loot.map((l) => l.x);
+    // Everything within reach is in the player's own view. If sorting changed the order of ties, let the simulation search as usual.
+    const candidates = at === me && !me.gone && this.loot === sim.loot && this.loot.length ? (this.nearby ??= []) : undefined;
+    let count = 0;
     for (let i = 0; i < this.loot.length; i++) {
-      const l = this.loot[i]; if (inView(l.x, l.y) && (!l.only || l.only === me)) loot.push(this.lootRows[i] ??= lootRow(l));
+      const l = this.loot[i];
+      if (Math.abs((this.lootX ? this.lootX[i] : l.x) - x) < VIEW_RADIUS && Math.abs(l.y - y) < VIEW_RADIUS && (!l.only || l.only === me)) {
+        loot.push(this.lootRows[i] ??= lootRow(l)); if (candidates) candidates[count++] = l;
+      }
     }
+    // The hint keeps only an id. The next viewer can use the same space, even with fewer drops in sight.
+    if (candidates) candidates.length = count;
     for (let i = 0; i < this.smokes.length; i++) {
       const s = this.smokes[i]; if (inView(s.x, s.y)) smokes.push(this.smokeRows[i] ??= [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
     }
@@ -161,7 +172,7 @@ export class Lens {
     }
     for (const f of this.fx) if (inView(f.x, f.y) && (!this.quiet?.has(f.e) || concerns(sim, f, me))) fx.push(f.e);
     return {
-      t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me),
+      t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me, candidates),
       bits, bugs, vehicles, loot, smokes, boxes, fx, ...(fresh.length ? { info: fresh } : {}),
       ...(leaders ? { top: leaders.top, strong: leaders.strong, rank: leaders.order.indexOf(me) + 1, ...this.mega(me), ...(leaders.market ? { market: leaders.market } : {}), ...this.round(watched?.id ?? 0, leaders.order.length) } : {}),
       ...(friends.length ? { friends } : {}),
