@@ -14,11 +14,11 @@ export class Studio {
   /** Whether it can draw at once. Asking for it is enough to bring what is missing. */
   get ready() { if (!this.portraits) void this.load(); return !!this.portraits; }
   /** Meant to be called every frame: until everything is here, it draws nothing. */
-  bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false) { if (this.portraits) this.portraits.bit(canvas, look, weapon, t, skin, side); else void this.load(); }
+  bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false, marks = 0) { if (this.portraits) this.portraits.bit(canvas, look, weapon, t, skin, side, marks); else void this.load(); }
   /** A frame of a demonstration. Meant to be called every frame too. */
   demo(canvas: HTMLCanvasElement, state: SceneState, at: { x: number; y: number; up?: number; far?: number }, t: number) { if (this.portraits) this.portraits.demo(canvas, state, at, t); else void this.load(); }
   /** Your bit standing still. Draws once, as soon as it can. */
   still(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId) { const draw = () => this.portraits?.bit(canvas, look, weapon, STILL); if (this.portraits) draw(); else void this.load().then(draw); }
   /** Draws once, as soon as it can. Undiscovered weapons are a dark shape. */
-  gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, known: boolean) { if (this.portraits) this.portraits.gun(canvas, id, skin, known); else void this.load().then(() => this.portraits?.gun(canvas, id, skin, known)); }
+  gun(canvas: HTMLCanvasElement, id: WeaponId, skin: WeaponSkin | ExtraId<'paint'>, known: boolean, marks = 0) { if (this.portraits) this.portraits.gun(canvas, id, skin, known, marks); else void this.load().then(() => this.portraits?.gun(canvas, id, skin, known, marks)); }
 }

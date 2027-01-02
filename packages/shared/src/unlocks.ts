@@ -26,18 +26,29 @@ export const CHALLENGES = {
   'weapon:katana': { stat: 'kills_knife', goal: 15 },
 } as const satisfies Partial<Record<Part, Challenge>>;
 export type Unlock = keyof typeof CHALLENGES;
+const NOTHING: ReadonlySet<string> = new Set();
 export const UNLOCK_IDS = Object.keys(CHALLENGES) as Unlock[];
 export const isUnlock = (id: string): id is Unlock => Object.hasOwn(CHALLENGES, id);
+/** The goals that come after the first one of each, which is the only one that gives something. The others give a mark to show. How long each one takes is in docs/design.md. */
+export const FURTHER = {
+  'shape:toast': [50, 150, 500], 'shape:mushroom': [1000, 5000, 20_000], 'shape:star': [1000, 1500, 2500], 'shape:onigiri': [10 * 3600, 30 * 3600, 100 * 3600], 'eyes:visor': [300, 1500, 6000],
+  'hat:cowboy': [15_000, 50_000, 200_000], 'hat:pirate': [100, 300, 1000], 'hat:duck': [4, 12, 40], 'hat:chef': [12, 40, 120], 'weapon:katana': [50, 150, 500],
+} as const satisfies Record<Unlock, readonly [number, number, number]>;
+/** How many levels each one has. */
+export const CHALLENGE_LEVELS = 4;
+/** What a level asks for, in all. */
+export const goalOf = (id: Unlock, level = 1): number => (level <= 1 ? CHALLENGES[id].goal : FURTHER[id][Math.min(level, CHALLENGE_LEVELS) - 2]!);
+/** The level that somebody has in one, from 0. Whoever has what it gives has done the first, also if they have started their statistics over. */
+export function challengeLevel(id: Unlock, stats: Stats, owned = NOTHING): number { let n = owned.has(id) ? 1 : 0; while (n < CHALLENGE_LEVELS && (stats[CHALLENGES[id].stat] ?? 0) >= goalOf(id, n + 1)) n++; return n; }
 
 /** What people count in: kilometres and hours instead of metres and seconds. */
 export const unitOfStat = (stat: string) => ({ metres: 1000, seconds: 3600 })[stat] ?? 1;
 export const unitOf = (id: Unlock) => unitOfStat(CHALLENGES[id].stat);
 export const statsOf = (totals: Stats, weapons: readonly { id: string; kills: number }[]): Stats => ({ ...totals, ...Object.fromEntries(weapons.map((w) => [`kills_${w.id}`, w.kills])) });
-/** How much of a challenge is done, up to its goal. */
-export const progress = (id: Unlock, stats: Stats) => Math.min(CHALLENGES[id].goal, Math.max(0, Math.floor(stats[CHALLENGES[id].stat] ?? 0)));
+/** How much of a level of a challenge is done, up to its goal. */
+export const progress = (id: Unlock, stats: Stats, level = 1) => Math.min(goalOf(id, level), Math.max(0, Math.floor(stats[CHALLENGES[id].stat] ?? 0)));
 export const isDone = (id: Unlock, stats: Stats) => progress(id, stats) >= CHALLENGES[id].goal;
 
-const NOTHING: ReadonlySet<string> = new Set();
 /** Whether someone can use a part. `owned` is what they have unlocked and bought: guests have nothing. */
 export const isOpen = (part: Part, owned = NOTHING) => !(isUnlock(part) || isGood(part)) || owned.has(part);
 /** The extras of a look that pass a test. */

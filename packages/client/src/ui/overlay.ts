@@ -61,6 +61,7 @@ export class Overlay {
         if (b.me || !b.name) continue;
         const wide = writeName(c, b.name, b.look.tag, x, top - 13, 14, b.ally ? TEAM : '#fff');
         if (b.league) paintBadge(c, b.league, x - wide / 2 - 12, top - 13, 18);
+        if (b.lv) this.level(x - wide / 2 - (b.league ? 24 : 5), top - 13, b.lv);
         if (b.bot) this.face(x + wide / 2 + 4, top - 19, b.level);
         if (b.mk) { c.textAlign = 'left'; c.font = `13px ${TITLE}`; this.outlined(`MK${b.mk}`, x + wide / 2 + (b.bot ? 28 : 6), top - 13, 13, b.mk >= SEEN_MK ? '#ffcf4a' : '#8df2ff'); }
         if (b.tokens >= 60) this.money(x, top - 32, b.tokens, 16);
@@ -184,6 +185,8 @@ export class Overlay {
     const { c } = this; c.font = `${size}px ${TITLE}`; c.textAlign = 'left'; const r = size * 0.5, left = x - (c.measureText(String(n)).width + r * 2.3) / 2;
     for (const [p, f] of COIN) this.poly(p, left + r, y, r, f); this.outlined(String(n), left + r * 2.4, y + size * 0.05, size);
   }
+  /** The level of an account ends at `x`, before the name. With its arrow, or it would look like part of it. */
+  private level(x: number, y: number, n: number) { const { c } = this; c.textAlign = 'right'; this.outlined(String(n), x, y, 12, '#d9c8ff'); const left = x - c.measureText(String(n)).width - 7; this.poly([[0, -7.5], [7, 0], [7, 5.5], [0, -0.5], [-7, 5.5], [-7, 0]], left, y, 1, INK); this.poly([[0, -4.5], [4.5, 0.4], [4.5, 2.6], [0, -1.6], [-4.5, 2.6], [-4.5, 0.4]], left, y, 1, '#b79bf5'); }
   private bar(x: number, y: number, w: number, k: number, fill: string) { this.poly([[-w / 2 - 3, -4], [w / 2 + 3, -5], [w / 2 + 2, 5], [-w / 2 - 2, 5]], x, y, 1, INK); this.c.fillStyle = fill; this.c.fillRect(x - w / 2, y - 2, k > 0 ? Math.max(2, w * clamp(k, 0, 1)) : 0, 4.5); }
   /** The small face that marks a bot. The better it plays, the worse it looks at you. */
   private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }

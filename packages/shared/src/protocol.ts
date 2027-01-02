@@ -8,6 +8,7 @@ import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, P
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
+import type { Climb } from './mastery.ts';
 import type { Mode } from './modes.ts';
 import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
@@ -77,7 +78,7 @@ export type ClientMessage =
   /** Makes the sign of peace. */
   | { t: 'peace' }
   /** Another life after being deleted or uploading. What is stored is as in `join`: a number asks for it and `null` for nothing. Without either, only what is protected goes again. */
-  | { t: 'again'; entry: number; supplies?: Supplies; stored?: number | null; storedAbility?: number | null; storedArmor?: number | null }
+  | { t: 'again'; entry: number; /** How it looks now, if it has put something on. */ look?: Look; supplies?: Supplies; stored?: number | null; storedAbility?: number | null; storedArmor?: number | null }
   /** The end of its life has arrived. Without this the server takes it for lost on the way, and tells it again to whoever comes back. */
   | { t: 'seen' }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
@@ -90,7 +91,7 @@ export type ClientMessage =
 
 /* ---------- Server to client ---------- */
 /** Sent once per bit, when it first comes into view or among the richest. */
-export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel; /** The badge of its weekly league, if it has one. */ league?: number }
+export interface BitInfo { id: number; name: string; look: Look; bot: boolean; /** How good it is, only for bots. */ level?: BotLevel; /** The badge of its weekly league, if it has one. */ league?: number; /** The level of its account, from the second on, and the marks of its weapons: see packMarks. */ lv?: number; marks?: string }
 
 /** id, x, y, angle, hp, weapon index, skin, trait and upgrades of the weapon (see packFinish), flags (see FLAG), tokens, vehicle id or -1, boss id or -1, upload seconds left or 0, armour (see packArmor) */
 export type BitRow = [number, number, number, number, number, number, number, number, number, number, number, number, number];
@@ -234,7 +235,7 @@ export type ServerMessage =
       friends?: FriendRow[];
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
-  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** The edge of an elimination. */ edge?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
+  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; /** Its level with that weapon, if it has one and does not hide. */ mastery?: number; vest?: 1; /** The edge of an elimination. */ edge?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
       weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId; sold: number };
       /** It uploaded with a weapon that a bug had lent, which stays on the island. */
@@ -271,6 +272,8 @@ export type ServerMessage =
       errand?: { id: ErrandId; value: number };
       /** Permanent challenges completed with this match. */
       unlocked?: Unlock[];
+      /** What has gone up with this life, and whether the house gives something for it. */
+      levels?: Climb; stand?: 1;
       /** It ended while nobody was connected, and what was lost with it. */
       away?: 1; left?: Lost;
       /** What a guest had uploaded is not waiting any more: CLAIM_MINUTES have gone by. */
