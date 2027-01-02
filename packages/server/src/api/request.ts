@@ -38,11 +38,11 @@ export async function longJson(req: IncomingMessage, res: ServerResponse, text: 
   const small = takes(String(req.headers['accept-encoding'] ?? ''), 'gzip'), body = small ? await squeeze(text) : text;
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', 'Content-Length': Buffer.byteLength(body), ...(small ? { 'Content-Encoding': 'gzip' } : {}) }).end(body);
 }
-/** The body of a request, or null when it is not a JSON object. Asking for the type keeps forms of other sites out. */
-export async function readBody(req: IncomingMessage): Promise<Record<string, unknown> | null> {
+/** The body of a request, of `most` bytes, or null when it is not a JSON object. Asking for the type keeps forms of other sites out. */
+export async function readBody(req: IncomingMessage, most = MAX_BODY): Promise<Record<string, unknown> | null> {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return null;
   let size = 0; const parts: Buffer[] = [];
-  for await (const c of req) { size += (c as Buffer).length; if (size > MAX_BODY) return null; parts.push(c as Buffer); }
+  for await (const c of req) { size += (c as Buffer).length; if (size > most) return null; parts.push(c as Buffer); }
   try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 

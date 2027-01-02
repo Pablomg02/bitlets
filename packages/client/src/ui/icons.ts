@@ -65,6 +65,8 @@ export const chipIcon = () => draw('32 32', 'M10 3h3v3h6V3h3v3h4v4h3v3h-3v6h3v3h
 export const houseIcon = () => draw('32 32', 'M16 3 30 14l-3 3v12H5V17l-3-3Z', [['#ff8f7a', 'M16 3v9L4.500 16 2 14Z'], ['#e06a58', 'M16 3l14 11-2.500 2L16 12Z'], ['#fff4e2', 'M16 12v17H5V16Z'], ['#eadff5', 'M16 12l11 4v13H16Z'], ['#7a6aa8', 'M8 19h6v10H8Z'], ['#7df3ff', 'M19 18h5v5h-5Z']]);
 /** The city: houses on a hillside. */
 export const cityIcon = () => draw('32 32', 'M2 29V20l3-3V9l4-3 5 3v5h4V6l5-4 6 4v23Z', [['#7cc9a4', 'M3 21l12-6 14 3v10H3Z'], ['#5fb3a6', 'M15 15l14 3v10H15Z'], ['#fff4e2', 'M6 10h7v12H6Z'], ['#ff8f7a', 'M9 7l5 3H5Z'], ['#a8c9ef', 'M19 7h8v17h-8Z'], ['#ffcf4a', 'M23 3l5 4H18Z'], ['#7a6aa8', 'M8 12h3v3H8ZM21 9h4v3h-4ZM21 14h4v3h-4ZM21 19h4v3h-4Z']]);
+/** The firing range. */
+export const targetIcon = () => draw('32 32', 'M10 2h12l8 8v12l-8 8H10l-8-8V10Z', [['#ffffff', 'M11 4h10l7 7v10l-7 7H11l-7-7V11Z'], ['#ff6a5a', 'M12 7h8l5 5v8l-5 5h-8l-5-5v-8Z'], ['#d9443a', 'M25 12v8l-5 5h-8L25 12Z'], ['#ffffff', 'M13.5 11h5l2.500 2.500v5L18.500 21h-5L11 18.500v-5Z'], ['#ff6a5a', 'M16 13.500l2.500 2.500-2.500 2.500-2.500-2.500Z']]);
 /** Whether the others see one. */
 export const eyeIcon = (open: boolean) => draw('32 32', 'M1 16 8 8l8-3 8 3 7 8-7 8-8 3-8-3Z', [['#ffffff', 'M3 16 9 10l7-3v18l-7-3Z'], ['#eadff5', 'M29 16l-6-6-7-3v18l7-3Z'], ['#7a6aa8', 'M16 10l5 3v6l-5 3-5-3v-6Z'], [INK, 'M16 13l2.500 1.500v3L16 19l-2.500-1.500v-3Z'], ...(open ? [] : [[INK, 'M4 25 25 3l4 4L8 29Z'], ['#ff6a5a', 'M6 25 25 5l2 2L8 27Z']] as const)]);
 /** The key of a house. */
