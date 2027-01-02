@@ -51,6 +51,25 @@ test('what does not change takes no room', () => {
   assert.ok(size(3) > 200); assert.ok(size(6) <= 12, 'a quiet moment');
 });
 
+test('the same bytes when ids enter, move and leave between two updates', () => {
+  const writer = new SnapshotWriter(), reader = new SnapshotReader();
+  const token = (id: number): Snapshot['loot'][number] => [id, 0, id * 10, id * 2, 4, 0];
+  let n = 0;
+  const send = (loot: Snapshot['loot'], changes: number[]) => {
+    const packet = writer.write({ t: 's', n: ++n, ack: 0, day: 0, me: null, bits: [], bugs: [], vehicles: [], loot, smokes: [], boxes: [], fx: [] });
+    // One tick ahead, only the loot table, then the end of loot, smoke and effects.
+    assert.deepEqual([...packet], [0, 1, 2, 0, 0, 0, ...changes, 0, 0, 0]);
+    assert.deepEqual(byId(reader.read(packet).loot), loot);
+  };
+  send([token(2), token(4)], [4, 14, 40, 8, 8, 4, 14, 80, 16, 8]);
+  const moved = token(2); moved[3]++;
+  send([token(1), moved, token(3)], [2, 14, 20, 4, 8, 2, 4, 2, 2, 14, 60, 12, 8, 2, 0]);
+  send([token(1), moved, token(3)], []);
+  send([token(2), token(3), token(4)], [2, 0, 2, 4, 1, 4, 14, 80, 16, 8]);
+  send([], [4, 0, 2, 0, 2, 0]);
+  send([token(2)], [4, 14, 40, 8, 8]);
+});
+
 test('rows already handed out never change, and a new connection starts from nothing', () => {
   let first: Snapshot | null = null, copy = '';
   match(5, 10, (p, lens, n) => { const s = p.reader.read(p.writer.write(lens.snapshot(p.bit, p.bit, n, 0, p.known, false))); if (!first) { first = s; copy = JSON.stringify(s); } });
