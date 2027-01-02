@@ -107,7 +107,8 @@ const NEW = new Int32Array(32), EMPTY = new Int32Array(0);
 export class SnapshotWriter {
   private head = new Int32Array(3);
   private me = new Int32Array(COLUMNS.me); private gear = new Int32Array(COLUMNS.gear);
-  private top: Int32Array[] = []; private mega?: Int32Array; private market?: Int32Array; private round?: Int32Array; private friends: Int32Array[] = []; private strong: Int32Array[] = [];
+  private top: Int32Array = EMPTY; private strong: Int32Array = EMPTY; private friends: Int32Array = EMPTY;
+  private mega?: Int32Array; private market?: Int32Array; private round?: Int32Array;
   private tables = [COLUMNS.bits, COLUMNS.bugs, COLUMNS.vehicles, COLUMNS.loot, COLUMNS.smokes, COLUMNS.boxes].map((width) => ({ width, length: 0, rows: EMPTY }));
 
   write(s: Snapshot): Uint8Array {
@@ -121,13 +122,28 @@ export class SnapshotWriter {
     const size = at - start; this.table(5, s.boxes); if (at - start === size + 1) at--; else bytes[start] |= HAS.boxes;
     uint(s.fx.length); for (const e of s.fx) { uint(FX_KINDS.indexOf(e.k)); for (const c of FX[e.k]) int(fxNumber(c, (e as unknown as Record<string, unknown>)[c])); }
     // Names are not repeated: they come in `info`.
-    if (s.top) { uint(s.rank ?? 0); uint(s.top.length); s.top.forEach(([id, , tokens, x, y], i) => this.single((this.top[i] ??= new Int32Array(COLUMNS.top)), [id, tokens, x, y])); const strong = s.strong ?? []; uint(strong.length); strong.forEach((row, i) => this.single((this.strong[i] ??= new Int32Array(COLUMNS.strong)), row)); }
+    if (s.top) {
+      uint(s.rank ?? 0);
+      this.top = this.list(this.top, s.top, COLUMNS.top);
+      this.strong = this.list(this.strong, s.strong ?? [], COLUMNS.strong);
+    }
     if (s.mega) this.single(this.mega ??= new Int32Array(COLUMNS.mega), s.mega); if (s.market) this.single(this.market ??= new Int32Array(COLUMNS.market), s.market); if (s.round) this.single(this.round ??= new Int32Array(COLUMNS.round), s.round);
-    if (s.friends) { uint(s.friends.length); s.friends.forEach(([id, , x, y, hp], i) => this.single((this.friends[i] ??= new Int32Array(COLUMNS.friends)), [id, x, y, hp])); }
+    if (s.friends) this.friends = this.list(this.friends, s.friends, COLUMNS.friends);
     return bytes.subarray(start, at);
   }
 
-  private single(old: Int32Array, row: Row) { difference(changed(row, 0, old, 0), row, 0, old, 0); }
+  private single(old: Int32Array, row: Row, from = 0) { difference(changed(row, 0, old, from), row, 0, old, from); }
+
+  /** The ranking, strong weapons and friends are compared by place. Keep even the last places while the list is shorter. */
+  private list(old: Int32Array, rows: NonNullable<Snapshot['top' | 'strong' | 'friends']>, width: number) {
+    uint(rows.length);
+    if (rows.length * width > old.length) { const next = new Int32Array(rows.length * width); next.set(old); old = next; }
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      this.single(old, row.length === 3 ? row : [row[0], row[2], row[3], row[4]], i * width);
+    }
+    return old;
+  }
 
   /**
    * What is new or changed, as its id and the difference. No difference at all means that it is gone. A zero instead of an id ends the
@@ -148,8 +164,10 @@ export class SnapshotWriter {
     // Only a new or missing id needs the rows packed again, after all the old ids have been read.
     if (!moved) return;
     t.length = rows.length * width;
-    if (t.length > old.length) t.rows = new Int32Array(t.length * 2);
-    let at = 0; for (const row of rows) for (let c = 0; c < width; c++) t.rows[at++] = row[c];
+    if (t.length > old.length) t.rows = new Int32Array(Math.max(t.length, old.length * 2));
+    // Free large buffers after a crowd leaves, with room for things to come back into view.
+    else if (old.byteLength > 4096 && t.length * 4 < old.length) t.rows = t.length ? new Int32Array(t.length * 2) : EMPTY;
+    let end = 0; for (const row of rows) for (let c = 0; c < width; c++) t.rows[end++] = row[c];
   }
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITY_IDS, Lens, PATCH_IDS, Rng, Sim, SnapshotReader, SnapshotWriter, WEAPON_IDS, WEAPON_SKINS, type Bit, type FxEvent, type Snapshot } from '../src/index.ts';
+import { ABILITY_IDS, Lens, PATCH_IDS, Rng, Sim, SnapshotReader, SnapshotWriter, VIEW_RADIUS, WEAPON_IDS, WEAPON_SKINS, type Bit, type FxEvent, type Snapshot } from '../src/index.ts';
 
 const byId = <T extends readonly unknown[]>(rows: T[]) => [...rows].sort((a, b) => (a[0] as number) - (b[0] as number));
 /** Snapshots carry positions of effects in full: the format rounds them. Through JSON, so that 0 and -0 are the same. */
@@ -51,6 +51,26 @@ test('what does not change takes no room', () => {
   assert.ok(size(3) > 200); assert.ok(size(6) <= 12, 'a quiet moment');
 });
 
+test('a shared view checks each player before giving them a row, and keeps the simulation in its own order', () => {
+  const sim = new Sim({ seed: 2, bugs: false }), owner = sim.spawn({ name: 'driver', crew: 1 }), passenger = sim.spawn({ name: 'passenger', crew: 1 }), other = sim.spawn({ name: 'stranger' });
+  const x = VIEW_RADIUS * 4, y = VIEW_RADIUS * 2, ride = sim.vehicles[0]!;
+  for (const b of sim.bits) Object.assign(b, { x, y });
+  passenger.cloak = 2; Object.assign(ride, { x, y, driver: owner, passenger }); sim.vehicles = [ride];
+  const token = (id: number, x: number, y: number, only?: Bit) => ({ id, x, y, toX: x, toY: y, age: 0, group: 0, kind: 'token' as const, value: 1, only });
+  sim.loot = [token(5, x + VIEW_RADIUS, y), token(4, x, y, owner), token(3, x - VIEW_RADIUS + 0.1, y + VIEW_RADIUS - 0.1), token(2, x, y - VIEW_RADIUS), token(1, x, y)];
+  sim.bits.reverse();
+  const lens = new Lens(sim), see = (b: Bit) => lens.snapshot(b, b, 3, 0, new Set(), true);
+  for (const b of [other, owner, other, owner]) {
+    const s = see(b), mine = b === owner;
+    assert.deepEqual(s.loot.map(([id]) => id), mine ? [1, 3, 4] : [1, 3], 'test the exact positions before rounding');
+    assert.equal(s.vehicles[0]![6], mine ? passenger.id : -1);
+    assert.deepEqual(s.bits.map(([id]) => id), mine ? [owner.id, passenger.id, other.id] : [owner.id, other.id]);
+    assert.deepEqual(s.top!.map(([id]) => id), [other.id, passenger.id, owner.id], 'ties keep their original order');
+  }
+  assert.deepEqual(sim.loot.map(({ id }) => id), [5, 4, 3, 2, 1]);
+  assert.deepEqual(sim.bits, [other, passenger, owner]);
+});
+
 test('the same bytes when ids enter, move and leave between two updates', () => {
   const writer = new SnapshotWriter(), reader = new SnapshotReader();
   const token = (id: number): Snapshot['loot'][number] => [id, 0, id * 10, id * 2, 4, 0];
@@ -68,6 +88,17 @@ test('the same bytes when ids enter, move and leave between two updates', () => 
   send([token(2), token(3), token(4)], [2, 0, 2, 4, 1, 4, 14, 80, 16, 8]);
   send([], [4, 0, 2, 0, 2, 0]);
   send([token(2)], [4, 14, 40, 8, 8]);
+});
+
+test('a shorter ranking does not lose the old rows of the places that will come back', () => {
+  const writer = new SnapshotWriter(), reader = new SnapshotReader();
+  let n = 0;
+  for (const length of [1, 3, 2, 0, 3]) {
+    const top = Array.from({ length }, (_, i): [number, string, number, number, number] => [i + 1, '', i, i + 2, n]);
+    const strong = top.map(([id, , , x, y]): [number, number, number] => [id, x, y]);
+    const s: Snapshot = { t: 's', n: ++n, ack: 0, day: 0, me: null, bits: [], bugs: [], vehicles: [], loot: [], smokes: [], boxes: [], fx: [], rank: 0, top, strong, friends: top };
+    assert.deepEqual(reader.read(writer.write(s)), s);
+  }
 });
 
 test('rows already handed out never change, and a new connection starts from nothing', () => {

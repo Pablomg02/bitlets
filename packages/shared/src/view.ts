@@ -4,14 +4,14 @@ import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
 import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
-import { aliveIn, uploadsLeft } from './sim/elimination.ts';
+import { uploadsLeft } from './sim/elimination.ts';
 import { hunted } from './sim/given.ts';
 import { fullHp } from './sim/kinds.ts';
 import { sharesOf } from './sim/mega.ts';
 import { packFinish } from './traits.ts';
 import { inSmoke, isHidden } from './sim/patches.ts';
 import type { Sim } from './sim/sim.ts';
-import type { Attack, Bit, Bug, Loot, PlacedFx, Vehicle } from './sim/types.ts';
+import type { Attack, Bit, Box, Bug, Loot, PlacedFx, Smoke, Vehicle } from './sim/types.ts';
 
 /** Of The Monolith, in the last column of its row, from one. */
 export const ATTACKS: readonly Attack[] = ['slam', 'lane', 'rain'];
@@ -30,7 +30,7 @@ const bitRow = (b: Bit): BitRow => [
 const bugRow = (m: Bug): BugRow => [m.id, BUG_IDS.indexOf(m.type), Math.round(m.x), Math.round(m.y), cents(m.a), Math.ceil((m.hp / (m.owner ? ABILITIES.helper.hp : fullHp(m))) * 1000), Math.round(Math.max(0, m.windup) * 100), (m.target || m.prey ? BUG_FLAG.chasing : 0) | (m.drawn ? BUG_FLAG.drawn : 0) | (m.whole ? BUG_FLAG.half : 0) | (showsLine(m) ? BUG_FLAG.aiming : 0), m.owner?.id ?? -1,
   m.gun ? WEAPON_IDS.indexOf(m.gun.weapon.id) : -1, m.gun ? packFinish(m.gun.weapon) : 0, m.worn ? packArmor(m.worn) : Math.floor(m.pile)];
 /** What it is doing goes where others say what they carry. */
-const megaRow = (m: Bug, attack: Attack | null): BugRow => { const row: BugRow = [...bugRow(m)]; row[11] = attack ? ATTACKS.indexOf(attack) + 1 : 0; return row; };
+const megaRow = (m: Bug, attack: Attack | null): BugRow => { const row = bugRow(m); row[11] = attack ? ATTACKS.indexOf(attack) + 1 : 0; return row; };
 const vehicleRow = (v: Vehicle): VehicleRow => [v.id, Math.round(v.x), Math.round(v.y), cents(v.a), Math.round(v.battery * 100), v.driver?.id ?? -1, v.passenger?.id ?? -1, VEHICLE_IDS.indexOf(v.kind)];
 const lootRow = (l: Loot): LootRow => {
   const x = Math.round(l.x), y = Math.round(l.y);
@@ -61,31 +61,42 @@ export function selfOf(sim: Sim, b: Bit): Self {
   };
 }
 
-/** Builds what each player can see. Rows are made once per snapshot and shared between everybody who sees them. */
+/** wire.ts compares rows by id. Normally things are already in order, and the simulation keeps its own order either way. */
+function ordered<T extends { id: number }>(list: T[]): T[] {
+  for (let i = 1; i < list.length; i++) if (list[i - 1].id > list[i].id) return [...list].sort((a, b) => a.id - b.id);
+  return list;
+}
+
+/** Only two updates a second carry all this. Rank ties keep the order of the simulation. */
+function ranking(sim: Sim) {
+  const order = sim.bits.filter((b) => !b.gone);
+  const strong = order.filter((b) => !isHidden(b) && Math.max(b.weapon.mk ?? 0, backOf(b)?.mk ?? 0) >= SEEN_MK).map((b): [number, number, number] => [b.id, Math.round(b.x), Math.round(b.y)]);
+  order.sort((a, b) => b.tokens - a.tokens);
+  const top = order.slice(0, 5).map((b): [number, string, number, number, number] => {
+    const hidden = isHidden(b); return [b.id, b.name, Math.floor(b.tokens), hidden ? -1 : Math.round(b.x), hidden ? -1 : Math.round(b.y)];
+  });
+  const m = sim.market, market: MarketRow | null = m && [m.at, m.open ? 1 : 0, Math.ceil(m.left), WARES.reduce((n, w, i) => n | (m.stock.includes(w) ? 1 << i : 0), 0), m.trait ? TRAIT_IDS.indexOf(m.trait) + 1 : 0];
+  return { order, top, strong, market };
+}
+
+/**
+ * One lens per broadcast, before advancing the simulation again. Pack a row only when someone can see it.
+ * The next person looking at the same thing gets that row too, after their own visibility checks.
+ */
 export class Lens {
   private sim: Sim;
-  private bits: { b: Bit; row: BitRow }[];
-  private bugs: { x: number; y: number; row: BugRow; /** For helpers, who they help. */ owner: Bit | null }[]; private vehicles: { x: number; y: number; row: VehicleRow; driver: Bit | null; passenger: Bit | null }[]; private loot: { x: number; y: number; row: LootRow; only: Bit | undefined }[]; private smokes: { x: number; y: number; row: SmokeRow }[]; private boxes: { x: number; y: number; row: BoxRow }[];
+  private bits: Bit[]; private bugs: Bug[]; private vehicles: Vehicle[]; private loot: Loot[]; private smokes: Smoke[]; private boxes: Box[];
+  private bitRows: BitRow[] = []; private bugRows: BugRow[]; private vehicleRows: VehicleRow[] = []; private lootRows: LootRow[]; private smokeRows: SmokeRow[] = []; private boxRows: BoxRow[] = [];
   /** What happens inside smoke, and only those it is about can tell. */
-  private quiet: Set<FxEvent>;
-  private top: [number, string, number, number, number][];
-  private strong: [number, number, number][];
-  private order: Bit[];
+  private quiet: Set<FxEvent> | null = null;
+  private leaders: ReturnType<typeof ranking> | null = null;
   readonly fx: PlacedFx[];
 
   constructor(sim: Sim) {
     this.sim = sim; this.fx = sim.fx; sim.fx = [];
-    const on = sim.bits.filter((b) => !b.gone);
-    // In order of id, which wire.ts relies on. They already are, so it costs nothing.
-    const sorted = <T extends { id: number }>(list: T[]) => [...list].sort((a, b) => a.id - b.id);
-    const rows = <T extends { id: number; x: number; y: number }, R>(list: T[], row: (e: T) => R) => sorted(list).map((e) => ({ x: e.x, y: e.y, row: row(e) }));
-    this.bits = sorted(on).map((b) => ({ b, row: bitRow(b) }));
-    this.bugs = sorted(sim.bugs.filter((m) => !m.gone)).map((m) => ({ x: m.x, y: m.y, row: m === sim.mega?.bug ? megaRow(m, sim.mega.attack) : bugRow(m), owner: m.owner })); this.vehicles = sorted(sim.vehicles).map((v) => ({ x: v.x, y: v.y, row: vehicleRow(v), driver: v.driver, passenger: v.passenger })); this.loot = sorted(sim.loot).map((l) => ({ x: l.x, y: l.y, row: lootRow(l), only: l.only })); this.smokes = rows(sim.smokes, (s): SmokeRow => [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
-    this.boxes = rows(sim.boxes.filter((o) => !o.gone), (o): BoxRow => [o.id, Math.round(o.x), Math.round(o.y), o.open ? 2 : o.by ? 1 : 0]);
-    this.quiet = new Set(sim.smokes.length ? this.fx.filter((f) => isQuiet(f) && inSmoke(sim, f)).map((f) => f.e) : []);
-    this.strong = on.filter((b) => !isHidden(b) && Math.max(b.weapon.mk ?? 0, backOf(b)?.mk ?? 0) >= SEEN_MK).map((b) => [b.id, Math.round(b.x), Math.round(b.y)]);
-    this.order = on.sort((a, b) => b.tokens - a.tokens);
-    this.top = this.order.slice(0, 5).map((b) => [b.id, b.name, Math.floor(b.tokens), ...(isHidden(b) ? [-1, -1] as const : [Math.round(b.x), Math.round(b.y)] as const)]);
+    this.bits = ordered(sim.bits); this.bugs = ordered(sim.bugs); this.vehicles = ordered(sim.vehicles); this.loot = ordered(sim.loot); this.smokes = ordered(sim.smokes); this.boxes = ordered(sim.boxes);
+    this.bugRows = new Array(this.bugs.length); this.lootRows = new Array(this.loot.length);
+    if (sim.smokes.length) this.quiet = new Set(this.fx.filter((f) => isQuiet(f) && inSmoke(sim, f)).map((f) => f.e));
   }
 
   private shares: Map<Bit, number> | null = null;
@@ -95,34 +106,61 @@ export class Lens {
     const { x, y } = m.bug ?? m, row = (state: number, hp: number, mine: number): { mega: MegaRow } => ({ mega: [state, Math.round(x), Math.round(y), Math.ceil(m.left), hp, mine] });
     if (m.state === 'coming') return row(1, 1000, 0);
     if (m.bug) return row(2, Math.ceil((m.bug.hp / fullHp(m.bug)) * 1000), (this.shares ??= sharesOf(m)).get(me) ?? 0);
-    const mine = this.sim.loot.filter((l) => l.only === me); return mine.length ? row(3, 0, mine.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0)) : {};
+    if (!this.shares) {
+      this.shares = new Map();
+      for (const l of this.sim.loot) if (l.only) this.shares.set(l.only, (this.shares.get(l.only) ?? 0) + (l.kind === 'token' ? l.value : 0));
+    }
+    const mine = this.shares.get(me);
+    return mine === undefined ? {} : row(3, 0, mine);
   }
 
-  /** Everybody knows where it is and what is left. */
-  private market(): { market?: MarketRow } { const m = this.sim.market; return m ? { market: [m.at, m.open ? 1 : 0, Math.ceil(m.left), WARES.reduce((n, w, i) => n | (m.stock.includes(w) ? 1 << i : 0), 0), m.trait ? TRAIT_IDS.indexOf(m.trait) + 1 : 0] } : {}; }
-
-  private round(watched: number): { round?: RoundRow } {
-    const o = this.sim.round; if (!o) return {}; const ring = (c: { x: number; y: number; r: number }) => [Math.round(c.x), Math.round(c.y), Math.round(c.r)] as const;
-    return { round: [...ring(o.now), ...ring(o.to), Math.max(0, Math.round(o.left * 10)), o.moving ? 1 : 0, o.stage, aliveIn(this.sim).length, o.of, Math.ceil(uploadsLeft(this.sim)), watched, o.winner?.id ?? 0] };
+  private round(watched: number, alive: number): { round?: RoundRow } {
+    const o = this.sim.round; if (!o) return {};
+    return { round: [Math.round(o.now.x), Math.round(o.now.y), Math.round(o.now.r), Math.round(o.to.x), Math.round(o.to.y), Math.round(o.to.r), Math.max(0, Math.round(o.left * 10)), o.moving ? 1 : 0, o.stage, alive, o.of, Math.ceil(uploadsLeft(this.sim)), watched, o.winner?.id ?? 0] };
   }
 
   /** `known` holds the bits whose name and look this player already has. */
   snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean, /** Who it follows, once it is out of an elimination. */ watched: Bit | null = null): Snapshot {
-    const { sim } = this, inView = (e: { x: number; y: number }) => Math.abs(e.x - at.x) < VIEW_RADIUS && Math.abs(e.y - at.y) < VIEW_RADIUS;
-    // Whoever is cloaked or inside smoke is not sent at all, so a modified client cannot reveal it. Nor is what it drives, nor its helper, which is always close.
-    const shows = (b: Bit) => b === me || (b.cloak <= 0.15 && !b.fogged) || sim.sameTeam(b, me), seen = this.bits.filter(({ b }) => b === me || (inView(b) && shows(b)));
+    const { sim } = this, { x, y } = at, inView = (a: number, b: number) => Math.abs(a - x) < VIEW_RADIUS && Math.abs(b - y) < VIEW_RADIUS;
+    // Whoever is cloaked or inside smoke is not sent at all, nor what they drive or their helper.
+    const shows = (b: Bit) => b === me || (b.cloak <= 0.15 && !b.fogged) || sim.sameTeam(b, me);
     const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b)); } };
-    for (const { b } of seen) meet(b);
+    const bits: BitRow[] = [], bugs: BugRow[] = [], vehicles: VehicleRow[] = [], loot: LootRow[] = [], smokes: SmokeRow[] = [], boxes: BoxRow[] = [], fx: FxEvent[] = [];
+    for (let i = 0; i < this.bits.length; i++) {
+      const b = this.bits[i];
+      if (!b.gone && (b === me || (inView(b.x, b.y) && shows(b)))) { bits.push(this.bitRows[i] ??= bitRow(b)); meet(b); }
+    }
     if (watched && !watched.gone) meet(watched);
-    if (withTop) for (const b of this.order.slice(0, this.top.length)) meet(b);
+    const leaders = withTop ? (this.leaders ??= ranking(sim)) : null;
+    if (leaders) for (let i = 0; i < leaders.top.length; i++) meet(leaders.order[i]);
     // A friend is on the map wherever they are, also while they wait to come back.
-    const friends = me.crew ? sim.bits.filter((b) => b !== me && b.crew === me.crew) : []; for (const b of friends) meet(b);
-    const visible = <R>(list: { x: number; y: number; row: R }[]) => list.filter(inView).map((e) => e.row);
+    const friends: FriendRow[] = [];
+    if (me.crew) for (const b of sim.bits) if (b !== me && b.crew === me.crew) {
+      meet(b); friends.push([b.id, b.name, Math.round(b.x), Math.round(b.y), b.gone ? 0 : Math.max(1, Math.ceil(b.hp))]);
+    }
+    for (let i = 0; i < this.bugs.length; i++) {
+      const m = this.bugs[i]; if (m.gone || !inView(m.x, m.y) || (m.owner && !shows(m.owner))) continue;
+      bugs.push(this.bugRows[i] ??= m === sim.mega?.bug ? megaRow(m, sim.mega.attack) : bugRow(m));
+    }
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i]; if (!inView(v.x, v.y) || (v.driver && !shows(v.driver))) continue;
+      const row = this.vehicleRows[i] ??= vehicleRow(v); vehicles.push(v.passenger && !shows(v.passenger) ? alone(row) : row);
+    }
+    for (let i = 0; i < this.loot.length; i++) {
+      const l = this.loot[i]; if (inView(l.x, l.y) && (!l.only || l.only === me)) loot.push(this.lootRows[i] ??= lootRow(l));
+    }
+    for (let i = 0; i < this.smokes.length; i++) {
+      const s = this.smokes[i]; if (inView(s.x, s.y)) smokes.push(this.smokeRows[i] ??= [s.id, Math.round(s.x), Math.round(s.y), Math.ceil(s.left * 10)]);
+    }
+    for (let i = 0; i < this.boxes.length; i++) {
+      const o = this.boxes[i]; if (!o.gone && inView(o.x, o.y)) boxes.push(this.boxRows[i] ??= [o.id, Math.round(o.x), Math.round(o.y), o.open ? 2 : o.by ? 1 : 0]);
+    }
+    for (const f of this.fx) if (inView(f.x, f.y) && (!this.quiet?.has(f.e) || concerns(sim, f, me))) fx.push(f.e);
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
-      bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot.filter((l) => !l.only || l.only === me)), smokes: visible(this.smokes), boxes: visible(this.boxes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
-      ...(withTop ? { top: this.top, strong: this.strong, rank: this.order.indexOf(me) + 1, ...this.mega(me), ...this.market(), ...this.round(watched?.id ?? 0) } : {}),
-      ...(friends.length ? { friends: friends.map((b): FriendRow => [b.id, b.name, Math.round(b.x), Math.round(b.y), b.gone ? 0 : Math.max(1, Math.ceil(b.hp))]) } : {}),
+      bits, bugs, vehicles, loot, smokes, boxes, fx,
+      ...(leaders ? { top: leaders.top, strong: leaders.strong, rank: leaders.order.indexOf(me) + 1, ...this.mega(me), ...(leaders.market ? { market: leaders.market } : {}), ...this.round(watched?.id ?? 0, leaders.order.length) } : {}),
+      ...(friends.length ? { friends } : {}),
     };
   }
 }
