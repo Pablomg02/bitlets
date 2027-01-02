@@ -523,9 +523,20 @@ One core can go over 100% because the garbage collector and telemetry have threa
 - **Traffic:** a snapshot takes about 70 bytes. As JSON it took 900. Players send about 1.5 kB per second, still as JSON.
 - Telemetry costs about 0.1 ms of work per second for each room of 40, too little to notice in those figures.
 
-To measure a server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`. It fills it with
-simulated players, reports how evenly the snapshots arrive and how much they weigh, and fails when a limit is exceeded. `--help` lists
-the options. It only accepts servers on the same computer unless you say the server is yours.
+Run `npm run loadtest -- --local --players 200 --seconds 60` on a quiet computer. It starts a server in a separate process on a free
+port on `127.0.0.1`, with the usual rooms of 40 and enough places for the simulated players. It ignores the host's server settings and
+removes the temporary data when it finishes. Increase the players in steps and watch the gaps between snapshots and the time per tick.
+Leave some room for busy moments.
+
+After the players join, `--local` measures the server's average CPU use as a percentage of one core and the highest observed resident
+memory in MiB. It samples RSS at the start, every second and at the end, so short peaks can be missed. With `--json` these are
+`server.cpuPercent` and `server.peakRssMiB`. The process includes the fixed cost of running the source with `tsx`. A bundled server
+can use less memory. The simulated players compete for CPU on the same computer, so check the tool's own load before drawing
+conclusions about how many players fit.
+
+To measure an existing server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`.
+Use `--url` for another address. It only accepts servers on the same computer unless you say the server is yours.
+Both modes report how evenly snapshots arrive and how much they weigh, and fail when a limit is exceeded. `--help` lists the options.
 
 ## Versions
 
