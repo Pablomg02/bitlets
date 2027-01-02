@@ -127,7 +127,7 @@ export class Overlay {
     const out = destinations(me, match.me!, match.market, match.wares, match.scene.edge).filter((p) => !this.inPicture(p, me, view)), way = (p: { x: number; y: number }) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
     // On a phone there is no room for the names next to the buttons: the drawing and the colour are those of the place.
     const low = h < LOW, angles = out.map(way);
-    spread(angles, across, down, low ? 60 : ARROWS, away.map(way), (dx, dy) => corners.some((r) => r.width > 0 && w / 2 + dx > r.left - 34 && w / 2 + dx < r.right + 34 && h / 2 + dy > r.top - 22 && h / 2 + dy < r.bottom + 22)).forEach((a, i) => {
+    spread(angles, across, down, low ? 60 : ARROWS, away.map(way), (dx, dy) => { /* Where it is drawn, which is never below the bar. */ const y = Math.min(h / 2 + dy, h - (low ? 104 : 128)); return corners.some((r) => r.width > 0 && w / 2 + dx > r.left - 34 && w / 2 + dx < r.right + 34 && y > r.top - (low ? 36 : 54) && y < r.bottom + 22); }).forEach((a, i) => {
       const p = out[i]!, to = angles[i]!, ca = Math.cos(to), sa = Math.sin(to), px = w / 2 + Math.cos(a) * across, py = Math.min(h / 2 + Math.sin(a) * down, h - (low ? 104 : 128)), size = (p.worth ? 1.15 : 0.9) * (low ? 0.85 : 1), color = PLACE_COLORS[p.kind];
       c.globalAlpha = p.worth ? 1 : 0.62;
       this.poly(ARROW_EDGE, px, py, size, INK, ca, sa); this.poly(SIGN_EDGE, px, py, size, INK);

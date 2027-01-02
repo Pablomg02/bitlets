@@ -114,7 +114,7 @@ export class Hud {
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
-    this.say(fill(code === 'pact_ready' && this.act.fingers() ? x.pact.readyTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') || code === 'round_won' ? 6 : 2.8);
+    this.say(fill(this.act.fingers() && code === 'pact_ready' ? x.pact.readyTouch : this.act.fingers() && code === 'no_bullets_swap' ? x.swapTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') || code === 'round_won' ? 6 : 2.8);
   }
 
   /** Repaints an element only when what it shows has changed. */
@@ -198,6 +198,8 @@ export class Hud {
     if ((this.measureIn -= dt) <= 0) {
       this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect(), behind: false, rival: false }));
       this.bounds = this.corners.map((c) => c.at); this.wide = this.bounds[0]!.width || this.wide;
+      // The sticks and the buttons around the thumbs take their place too.
+      if (this.act.fingers()) for (const e of this.root.parentElement!.querySelectorAll('.stick:not(.held) b, .bar > .slot, .bar > .vitals, .use')) { const at = e.getBoundingClientRect(); if (at.width) this.bounds.push(at); }
     }
     const fingers = this.act.fingers(), { bits, bugs } = match.scene;
     for (const corner of this.corners) corner.behind = corner.rival = false;
@@ -333,7 +335,7 @@ export class Hud {
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
     // Next to the thumb and not in the corner.
     if (this.useButton.parentElement !== home) home.prepend(this.useButton);
-    hide(this.useButton, !hint); if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, hint.more ? h('small', null, hint.more) : null)));
+    hide(this.useButton, !hint); if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, (hint.more ?? '').split('\n').filter(Boolean).map((m) => h('small', null, m)))));
     // Standing still leaves the mouse free, so a box can be opened with it too.
     this.useButton.classList.toggle('touch', hint?.use.k !== 'open');
   }

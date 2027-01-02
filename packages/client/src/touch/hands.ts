@@ -22,6 +22,6 @@ export function watchHands(changed: () => void): Hands {
   addEventListener('pointermove', (e) => { if (!touching(e)) hands.saw('mouse'); }, true);
   for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => { down.delete(e.pointerId); }, true);
   // The keyboard of the screen writes in a field and has no codes. With a finger down, a real one helps that finger instead of taking over.
-  addEventListener('keydown', (e) => { if (e.code && !e.repeat && !down.size && !(e.target as Element).closest?.('input, textarea')) hands.saw('keys'); }, true);
+  addEventListener('keydown', (e) => { if (e.isTrusted && e.code && !e.repeat && !down.size && !(e.target as Element).closest?.('input, textarea')) hands.saw('keys'); }, true);
   return hands;
 }
