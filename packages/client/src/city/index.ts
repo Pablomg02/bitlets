@@ -2,3 +2,4 @@
 export { CityPage } from './page.ts';
 export { CityWorld } from './world.ts';
 export { homeOf, homesOf, isLived, pretend } from './people.ts';
+export { RangePage } from './range-page.ts';
