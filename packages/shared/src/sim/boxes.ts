@@ -58,7 +58,7 @@ export function placeBoxes(sim: Sim) {
 export function boxNear(sim: Sim, b: Bit): Box | null {
   if (b.gone || b.ride || b.upload || b.opening || b.frozen > 0) return null;
   let best: Box | null = null, near: number = BOXES.reach;
-  for (const o of sim.boxes) { if (o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < near) { near = d; best = o; } }
+  for (const o of sim.boxes) { if (Math.abs(o.x - b.x) >= near || o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < near) { near = d; best = o; } }
   return best;
 }
 /** Starting over and over again does not make more noise. */
@@ -108,7 +108,7 @@ export function boxFor(sim: Sim, b: Bit, sight: number, careful: boolean): Box |
   const kind = needs(b), full = b.patches.length >= MAX_PATCHES && b.armor && (!kind || b.ammo[kind] >= AMMO[kind].pack); if (full || b.calm < 2 || b.upload || b.ride) return null;
   let best: Box | null = null, near = sight;
   for (const o of sim.boxes) {
-    if (o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y);
+    if (Math.abs(o.x - b.x) >= near || o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y);
     if (d < near && !(b.boss && Math.hypot(b.boss.x - o.x, b.boss.y - o.y) > 300) && sim.world.sees(b, o)) { near = d; best = o; }
   }
   return best && !(careful && sim.bitsNear(best.x, best.y, 380).some((o) => o !== b && !isHidden(o) && !sim.sameTeam(o, b) && sim.world.sees(b, o))) ? best : null;

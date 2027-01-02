@@ -37,10 +37,15 @@ export class Edge {
   constructor(scene: THREE.Scene) { this.ground.position.y = 3; this.ground.renderOrder = 2; this.wall.renderOrder = 3; this.ground.frustumCulled = this.wall.frustumCulled = false; this.group.add(this.ground, this.wall); this.group.visible = false; scene.add(this.group); }
   /** Not in the picture of the whole island, which is for every match. */
   set visible(v: boolean) { this.group.visible = v && this.shown; }
-  private shown = false;
-  /** With `warm` it is drawn where it paints nothing, so that the graphics card has it ready before the first elimination and not when it starts. */
+  private shown = false; private prepared = false;
+  /** Draw each shader once at zero size. Even a transparent wall would shade the whole screen while the island is being built. */
   draw({ edge }: SceneState, t: number, warm = false) {
-    this.shown = !!edge; this.group.visible = warm || this.shown; if (!edge) { if (warm) { (this.ground.material.uniforms.at!.value as THREE.Vector3).set(0, 0, 1e6); this.wall.visible = true; this.wall.scale.setScalar(0.01); this.group.updateMatrixWorld(true); } return; } const { x, y, r, to } = edge, { uniforms: g } = this.ground.material, { uniforms: w } = this.wall.material;
+    this.shown = !!edge; this.group.visible = this.shown || (warm && !this.prepared);
+    if (!this.group.visible) return;
+    this.prepared = true;
+    if (!edge) { this.ground.scale.setScalar(0); this.wall.scale.setScalar(0); return; }
+    this.ground.scale.setScalar(1);
+    const { x, y, r, to } = edge, { uniforms: g } = this.ground.material, { uniforms: w } = this.wall.material;
     (g.at!.value as THREE.Vector3).set(x, y, r); (g.to!.value as THREE.Vector3).set(to.x, to.y, to.r); g.t!.value = w.t!.value = t % 1000; w.r!.value = Math.max(1, r);
     this.wall.visible = r > 1; this.wall.position.set(x, 0, y); this.wall.scale.set(Math.max(1, r), HIGH, Math.max(1, r)); this.group.updateMatrixWorld(true);
   }
