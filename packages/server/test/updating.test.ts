@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { PROTOCOL, UPDATE_SECONDS, VERSION, type ClientMessage, type ServerMessage } from '@bitlets/shared';
+import { DAILY, PROTOCOL, UPDATE_SECONDS, VERSION, type ClientMessage, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
@@ -41,15 +41,15 @@ test('whoever loses the connection goes back to their bit and hears it too', asy
 });
 
 test('nobody starts another life, and what they uploaded is still theirs', async (t) => {
-  await boot(t); const cookie = await signUp(), a = await busy(cookie), other = await busy(await signUp()); server.rooms.warn(); a.room.sim.toggleUpload(a.player.bit); await until(() => a.player.bit.upload, 'not uploading'); a.player.bit.upload!.done = 99; const end = await a.hear('end'); assert.deepEqual([end.how, end.cut, end.balance], ['uploaded', undefined, 120]);
-  a.send({ t: 'again', entry: 100 }); assert.equal((await a.hear('error')).code, 'updating'); await a.closed; assert.equal((await get('/api/me', cookie)).tokens, 120, 'nor does it take what they wanted to bring');
+  await boot(t); const cookie = await signUp(), a = await busy(cookie), other = await busy(await signUp()); server.rooms.warn(); a.room.sim.toggleUpload(a.player.bit); await until(() => a.player.bit.upload, 'not uploading'); a.player.bit.upload!.done = 99; const end = await a.hear('end'); assert.deepEqual([end.how, end.cut, end.balance], ['uploaded', undefined, 120 + DAILY]);
+  a.send({ t: 'again', entry: 100 }); assert.equal((await a.hear('error')).code, 'updating'); await a.closed; assert.equal((await get('/api/me', cookie)).tokens, 120 + DAILY, 'nor does it take what they wanted to bring');
   assert.ok(!other.player.bit.gone, 'the others go on');
 });
 
 test('when the time is up the matches end, with what everybody carried at home and the server still there', async (t) => {
   await boot(t); const cookie = await signUp(), a = await busy(cookie), g = await busy(), away = await signUp(), c = await busy(away); c.ws.close(1001); await until(() => c.player.awaySince !== null, 'still there');
   server.rooms.warn(0.3); for (const who of [a, g]) { const end = await who.hear('end'); assert.deepEqual([end.how, end.cut, end.summary.tokens], ['uploaded', 1, 120]); await who.closed; }
-  assert.deepEqual([(await get('/api/me', cookie)).tokens, (await get('/api/me', away)).tokens, (await g.hear('end')).claim], [120, 120, g.w.resume]); const health = await get('/healthz'); assert.deepEqual([health.updatesIn, health.players], [0, 0]);
+  assert.deepEqual([(await get('/api/me', cookie)).tokens, (await get('/api/me', away)).tokens, (await g.hear('end')).claim], [120 + DAILY, 120 + DAILY, g.w.resume]); const health = await get('/healthz'); assert.deepEqual([health.updatesIn, health.players], [0, 0]);
   assert.equal((await (await play()).hear('error')).code, 'updating', 'until somebody stops it');
 });
 
