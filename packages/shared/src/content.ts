@@ -510,7 +510,7 @@ export type BotLevel = (typeof BOT_LEVEL_IDS)[number];
 export const BOT_LEVELS: Record<BotLevel, BotSkill> = {
   easy: { react: 0.5, aim: 0.15, lead: 0.3, dodge: 0, craft: 0.3, judgement: 0.3, sight: 420, pace: 0.75, bank: 500, stock: 0 },
   normal: { react: 0.32, aim: 0.09, lead: 0.7, dodge: 0.35, craft: 0.6, judgement: 0.7, sight: 560, pace: 0.85, bank: 350, stock: 1 },
-  hard: { react: 0.18, aim: 0.045, lead: 1, dodge: 0.85, craft: 0.95, judgement: 1, sight: 800, pace: 1, bank: 230, stock: 3 },
+  hard: { react: 0.18, aim: 0.045, lead: 1, dodge: 0.85, craft: 0.95, judgement: 1, sight: 560, pace: 1, bank: 230, stock: 3 },
 };
 /**
  * How sure a bot wants to be of winning before it starts a fight, from 0 to 1: less if it looks for trouble, and less if the other one is rich. Above 1
