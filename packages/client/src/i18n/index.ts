@@ -1,4 +1,4 @@
-import { type Upgrade, type Mk, ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHALLENGES, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
+import { type Upgrade, type Mk, ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, goalOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -97,9 +97,9 @@ export const upgradeDoes = ({ rate, damage }: Upgrade) => fill(t().upgrade.does,
 export const traitDoes = (id: TraitId) => fill(t().traitDoes[id], traitWords(id));
 
 /* ---------- Challenges ---------- */
-export const challengeText = (id: Unlock) => fill(t().challenge[id], { n: decimal(CHALLENGES[id].goal / unitOf(id)) });
+export const challengeText = (id: Unlock, level = 1) => fill(id === 'hat:duck' && level > 1 ? t().timed.bug_goose[1]! : t().challenge[id], { n: decimal(goalOf(id, level) / unitOf(id)) });
 /** How far along it is. Rounded down, so it never looks finished before it is. */
-export const challengeCount = (id: Unlock, done: number) => { const u = unitOf(id); return fill(t().inventory.count, { n: decimal(Math.floor((done / u) * 10) / 10), total: decimal(CHALLENGES[id].goal / u) }); };
+export const challengeCount = (id: Unlock, done: number, level = 1) => { const u = unitOf(id); return fill(t().inventory.count, { n: decimal(Math.floor((done / u) * 10) / 10), total: decimal(goalOf(id, level) / u) }); };
 /** The same for a challenge with a deadline: they are told apart by what they count. */
 export const timedText = ({ stat, goal }: { stat: TimedStat; goal: number }) => { const n = goal / unitOfStat(stat), [one, many] = t().timed[stat as keyof ReturnType<typeof t>['timed']]; return fill(n === 1 ? one! : many!, { n: decimal(n), least: stat === 'deep_haul' ? DEEP_HAUL : LEAST_HAUL }); };
 export const timedCount = ({ stat, goal, value }: { stat: TimedStat; goal: number; value: number }) => { const u = unitOfStat(stat); return fill(t().inventory.count, { n: decimal(Math.floor((value / u) * 10) / 10), total: decimal(goal / u) }); };
