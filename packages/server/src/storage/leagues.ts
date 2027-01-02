@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { FIRST_PAINT, HOUSES, LEAGUE, PLOT, earning, isFresh, isThing, midnight, moveOf, pointsOf, standings, weekOf, weekStart, type LeagueResult, type LeagueState, type Look, type Plot, type Thing } from '@bitlets/shared';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -28,15 +28,23 @@ class Works {
  */
 export class Leagues {
   private db: DatabaseSync; private clock: () => number;
+  private byAccount?: StatementSync; private byGroup?: StatementSync; private plotByAccount?: StatementSync; private shown?: StatementSync;
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.clock = now; }
 
-  private row(account: number) { return this.db.prepare('SELECT * FROM leagues WHERE account = ?').get(account) as Row | undefined; }
-  private group({ week, league, grp }: In) { return this.db.prepare('SELECT l.*, a.name, a.look, a.in_ranking AS shown FROM leagues l JOIN accounts a ON a.id = l.account WHERE l.week = ? AND l.league = ? AND l.grp = ? ORDER BY l.seat').all(week, league, grp) as unknown as (In & Seen)[]; }
+  private row(account: number) {
+    this.byAccount ??= this.db.prepare('SELECT * FROM leagues WHERE account = ?');
+    return this.byAccount.get(account) as Row | undefined;
+  }
+  private group({ week, league, grp }: In) {
+    this.byGroup ??= this.db.prepare('SELECT l.*, a.name, a.look, a.in_ranking AS shown FROM leagues l JOIN accounts a ON a.id = l.account WHERE l.week = ? AND l.league = ? AND l.grp = ? ORDER BY l.seat');
+    return this.byGroup.all(week, league, grp) as unknown as (In & Seen)[];
+  }
   /** What time it is for a week. A clock that is put right by a moment does not take anybody back to the week before. */
   private timeIn(week: number) { return Math.min(weekStart(week + 1), Math.max(weekStart(week), this.clock())); }
   /** What there was in the plot the last time that it changed, with what was new then, since when it is so and since when there is a plot. Whether each thing still fits is for whoever opens it: that takes longer. */
   private plot(account: number): { works: Works; at: number; since: number } | null {
-    const p = this.db.prepare('SELECT house, things, at, since FROM plots WHERE account = ?').get(account) as { house: number; things: string; at: number; since: number } | undefined;
+    this.plotByAccount ??= this.db.prepare('SELECT house, things, at, since FROM plots WHERE account = ?');
+    const p = this.plotByAccount.get(account) as { house: number; things: string; at: number; since: number } | undefined;
     return p ? { works: new Works({ house: Math.min(p.house, HOUSES.length - 1), things: (JSON.parse(p.things) as Thing[]).filter((t) => isThing(t.kind)), next: 1, paint: FIRST_PAINT }), at: p.at, since: p.since } : null;
   }
 
@@ -97,5 +105,8 @@ export class Leagues {
   /** They know how that week ended. */
   told(account: number, week: unknown) { const r = this.row(account); if (r?.last && (JSON.parse(r.last) as LeagueResult).week === week) this.db.prepare('UPDATE leagues SET last = NULL WHERE account = ?').run(account); }
   /** What others see next to the name of an account, or null if it hides or has not gone up yet. */
-  badge(account: number): number | null { return (this.db.prepare('SELECT l.league FROM leagues l JOIN accounts a ON a.id = l.account WHERE l.account = ? AND a.in_ranking = 1 AND l.league > 0').get(account) as { league: number } | undefined)?.league ?? null; }
+  badge(account: number): number | null {
+    this.shown ??= this.db.prepare('SELECT l.league FROM leagues l JOIN accounts a ON a.id = l.account WHERE l.account = ? AND a.in_ranking = 1 AND l.league > 0');
+    return (this.shown.get(account) as { league: number } | undefined)?.league ?? null;
+  }
 }
