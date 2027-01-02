@@ -207,7 +207,15 @@ export class Rooms implements RoomHost {
   /** What is left of a match after what it keeps for friends who are on their way, other than those of `team`. */
   private placesIn(room: Room, team: Team | null) { return room.places - this.friends.kept(room, team); }
   /** The fullest public match where so many people fit. */
-  private withPlaces(n: number, team: Team | null = null): Room | undefined { return [...this.rooms.values()].filter((r) => r.mode === 'king' && !r.isPrivate && this.placesIn(r, team) >= n).sort((a, b) => b.players.size - a.players.size)[0]; }
+  private withPlaces(n: number, team: Team | null = null): Room | undefined {
+    let best: Room | undefined;
+    for (const r of this.rooms.values()) {
+      // Check reservations only for a room that could win. The first wins a tie.
+      if (r.mode !== 'king' || r.isPrivate || r.places < n || (best && r.players.size <= best.players.size)) continue;
+      if (this.placesIn(r, team) >= n) best = r;
+    }
+    return best;
+  }
   /** The match of a team or, for the first one who goes in, one where all of them fit. */
   private meet(team: Team): Room | Refused {
     const there = this.friends.members(team).length; if (there >= FRIENDS.most) return 'team_full';
@@ -231,7 +239,20 @@ export class Rooms implements RoomHost {
   /** It may have been waiting for longer than what it says. */
   private stillGood(end: End | null): End | null { if (!end?.claim || this.accounts.claims.find(end.claim)) return end; const { claim: _, ...rest } = end; return { ...rest, expired: 1 }; }
   /** Whether an address may have one more bit. The ones that wait for somebody count as much as the rest, and coming back to one is never refused. */
-  private hasRoom(address: string) { const held = [...this.lobbies.waiting.map((w) => networksOf(w.address)), ...[...this.rooms.values()].flatMap((r) => [...r.players].map((p) => networksOf(p.address)))]; return shares(address, this.config.maxPerAddress).every(({ net, most }) => held.filter((nets) => nets.includes(net)).length < most); }
+  private hasRoom(address: string) {
+    const limits = shares(address, this.config.maxPerAddress);
+    // Count down the places left in each of these networks, stopping as soon as one is full.
+    const full = (networks: readonly string[]) => {
+      for (let i = 0; i < limits.length; i++) {
+        const limit = limits[i];
+        if (networks.includes(limit.net) && --limit.most <= 0) return true;
+      }
+      return false;
+    };
+    for (const w of this.lobbies.waiting) if (full(networksOf(w.address))) return false;
+    for (const r of this.rooms.values()) for (const p of r.players) if (full(p.networks)) return false;
+    return true;
+  }
   /** The one with that account or, for a guest, with that token. */
   private absent(account: number | null, token: unknown) { return account !== null ? this.find((p) => p.account === account) : typeof token === 'string' ? this.find((p) => p.account === null && (p.resume === token || p.before === token)) : null; }
   /** What a page that has just been opened should know of a life that it left halfway. */
