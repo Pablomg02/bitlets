@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.ts';
-import { SEEN_MK, getWorld, ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
+import { SEEN_MK, getWorld, ARMOR, BUGS, MAX_HP, METRE, PETS, isPet, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE, PLACE_COLORS } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
@@ -7,6 +7,7 @@ import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
 import { paintBadge } from './badges.ts';
 import type { Hint } from './hud.ts';
+import { toCatch } from './jars.ts';
 import { paintMark } from './marks.ts';
 import { NAME_FONT, writeName } from './names.ts';
 import { destinations, spread, type Place, type PlaceKind } from './places.ts';
@@ -27,6 +28,8 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
 const SIGN_HEIGHT: Record<PlaceKind, number> = { workshop: 205, market: 150, machine: 158 }, ARROWS = 86, LOW = 500;
 /** The colour of our team on the map, too. */
 const TEAM = '#7ef0b0';
+/** A jar, drawn like the coins. */
+const JAR_COLOR = '#9fe6c8', JAR: [Shape, string][] = [[[[-8, -14], [8, -14], [8, -8], [11, -5], [11, 14], [-11, 14], [-11, -5], [-8, -8]], INK], [[[-6, -12], [6, -12], [6, -8], [-6, -8]], '#ffb52e'], [[[-6, -6], [6, -6], [9, -3], [9, 12], [-9, 12], [-9, -3]], JAR_COLOR], [[[-6, -6], [-1, -6], [-4, 12], [-9, 12], [-9, -3]], '#e4fff5']];
 type Away = { name: string; x: number; y: number };
 const NONE: readonly Away[] = [];
 const ARROW_EDGE: Shape = [[33, 0], [15, -15], [15, 15]], ARROW: Shape = [[28, 0], [17, -9], [17, 9]];
@@ -80,6 +83,7 @@ export class Overlay {
       }
       for (const b of scene.bugs) if (b.type === 'monolith') { if (match.nearMega) this.mega(b.hp, match.mega![5]); } else if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
+    if (match.me) this.catches(match, view, o.button);
     const away = me && match.friends.length ? this.away(match, me, view) : NONE;
     if (o.places) this.named(match, view, o.hint);
     if (o.places && me && match.me) this.places(match, me, view, o.places, away);
@@ -103,6 +107,17 @@ export class Overlay {
       this.flag(x + (b.me && me?.upload ? 36 : 0), Math.max(50, y - (b.armor ? 9 : 0) - (b.me || !names ? 12 : b.tokens >= 60 ? 44 : 24)), k * (1 + Math.sin(k * Math.PI) * 0.25), still ? 0.6 : (now - since) * 7);
     }
   }
+  /** With a jar at hand, a mark on the health of each hurt bug says where it gets weak enough, and then it has a jar over it. The one that is close enough says how to catch it. */
+  private catches(match: Match, view: GameView, button: boolean) {
+    const now = toCatch(match); if (!now) return; const { c } = this;
+    for (const b of match.scene.bugs) if (isPet(b.type) && !b.helper && b.hp < 1) {
+      const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); if (x < -60 || y < -40 || x > this.w + 60 || y > this.h + 60) continue;
+      if (!now.weak.includes(b)) { c.fillStyle = JAR_COLOR; c.fillRect(x - 17 + 34 * PETS[b.type].weak - 1.5, y - 6, 3, 12); continue; }
+      const near = b === now.near, k = near ? 1.25 : 0.85, up = y - (b.armor || b.pile ? 42 : 24) - (near ? 6 : 0);
+      if (near && !button) { this.key(x + 12, up, String(now.slot + 1), t().catchIt); this.jar(x - 52, up, 1); } else this.jar(x, up, k);
+    }
+  }
+  private jar(x: number, y: number, k: number) { for (const [p, fill] of JAR) this.poly(p, x, y, k, fill); }
   private flag(x: number, y: number, k: number, wave: number) {
     const { c } = this, fold = (i: number) => Math.sin(wave - i * 1.3) * 1.1 * i, top = [0, 1, 2, 3].map((i) => [2 + i * 11, -41 + fold(i)] as const), low = top.map(([a, b]) => [a, b + 22] as const), notch = [top[3]![0] - 7, (top[3]![1] + low[3]![1]) / 2] as const;
     const cloth: Shape = [...top, notch, ...low.toReversed()], pole: Shape = [[-2, -43], [2, -43], [2, 0], [-2, 0]];

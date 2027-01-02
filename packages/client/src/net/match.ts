@@ -1,6 +1,6 @@
 import {
   ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
-  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, marksOn, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
+  ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PET_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, marksOn, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
   type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Ground, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
@@ -27,7 +27,7 @@ const PLACES = [0, 38, -38], ROOM = 0.22;
 const CLOSE_CALL = 50;
 /** Seconds that somebody who stops aiming at us stays in the picture. */
 const CALM_DOWN = 0.8;
-const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7, fall: MEGA.landing, lane: MEGA.lane.warning + 0.35 };
+const LIFE: Record<FxEvent['k'], number> = { shot: 0, beam: 0.28, hook: 0.3, slash: 0.18, flash: 0.1, spark: 0.2, guard: 0.25, puff: 0.7, jar: 0.55, pry: 0.45, lid: 0.6, call: 0.9, boom: 0.6, ring: 0.5, warn: 0.9, ghost: 0.35, hurt: 0, reload: 0, ray: 0, freeze: 0.6, meteor: METEOR_SECONDS + 0.5, frost: FROST_SECONDS + 0.7, fall: MEGA.landing, lane: MEGA.lane.warning + 0.35 };
 /** The same one has a time of its own when it comes from somebody else. */
 const lifeOf = (e: FxEvent) => (e.k === 'warn' ? e.left : e.k === 'fall' && !e.r ? 1.3 : e.k === 'boom' && e.wipe ? WIPE_SECONDS : LIFE[e.k]);
 const radiusOf = (b: BugView) => girthOf(b.type, b.hp) * (b.half ? BUGS.worm.splits : 1);
@@ -368,6 +368,7 @@ export class Match {
         case 2: loot.push({ id, x, y, age, kind: 'ability', ability: ABILITY_IDS[b[4]]! }); break;
         case 5: loot.push({ id, x, y, age, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] }); break;
         case 4: loot.push({ id, x, y, age, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] }); break;
+        case 6: loot.push({ id, x, y, age, kind: 'pet', pet: PET_IDS[b[4]]! }); break;
         default: loot.push({ id, x, y, age, kind: 'patch', patch: PATCH_IDS[b[4]]! });
       }
     });

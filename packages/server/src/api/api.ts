@@ -25,7 +25,7 @@ export const VISITS_PER_MINUTE = 60;
 export const LEAGUES_PER_MINUTE = 60;
 /** Rounds of the firing range that one address may start, and send, in a minute. One lasts a minute, and playing it again is what costs the most of all that somebody can ask for. */
 export const ROUNDS_PER_MINUTE = 10;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, not_last: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, low_capacity: 409, top_level: 409, no_bench: 409, bench_waits: 409, known_trait: 409, not_that_trait: 409, not_that_weapon: 409, no_thing: 404, no_round: 409, slow_down: 429 };
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, not_last: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, low_capacity: 409, top_level: 409, no_bench: 409, bench_waits: 409, known_trait: 409, not_that_trait: 409, not_that_weapon: 409, no_thing: 404, pets_out: 409, no_round: 409, slow_down: 429 };
 
 export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number, rounds: Rounds) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
@@ -160,9 +160,9 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) });
       }
       // Servers give no tokens any more. A page from before asks for them, and gets the plot and nothing else.
-      case 'POST /api/me/plot': case 'POST /api/me/plot/collect': case 'POST /api/me/plot/errand': case 'POST /api/me/plot/bench': {
+      case 'POST /api/me/plot': case 'POST /api/me/plot/collect': case 'POST /api/me/plot/errand': case 'POST /api/me/plot/bench': case 'POST /api/me/plot/pet': {
         if (!built.ok(address)) return refused(res, 'slow_down');
-        const r = path.endsWith('/collect') ? accounts.plot(who) : path.endsWith('/errand') ? accounts.errand(who, body.ask) : path.endsWith('/bench') ? accounts.bench(who, body.ask, body.cost) : accounts.build(who, body.do, body.cost);
+        const r = path.endsWith('/collect') ? accounts.plot(who) : path.endsWith('/errand') ? accounts.errand(who, body.ask) : path.endsWith('/pet') ? accounts.pet(who, body.ask) : path.endsWith('/bench') ? accounts.bench(who, body.ask, body.cost) : accounts.build(who, body.do, body.cost);
         return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify({ ...plotFor(req, r), ...(path.endsWith('/collect') ? { got: 0 } : {}), profile: accounts.profile(id) }));
       }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});

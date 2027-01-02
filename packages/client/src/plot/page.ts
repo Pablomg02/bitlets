@@ -1,13 +1,14 @@
 /** One's own plot, to build on it: what the fingers, the mouse and the keys do, and everything that is not the picture. */
-import { BENCH_LEVELS, DAILY, ELIMINATION, MAX_ENTRY, TRAIT_WORTH, gunWorth, leavesElimination, FEATS, FEAT_IDS, LEARNABLE, LEAST_HAUL, TRAIT_COST, benchOf, benchWait, canPut, earning, benchLevel, whyNotLearn, type BenchAsk, type BenchGun, type TraitId, type WeaponSkin, type Step, DEAR, DOORWAY, ERRANDS, ERRAND_IDS, HOUSES, METRE, PAINTS, PLOT, airOf, areaOf, backAt, energyOf, errandDone, fits, giveBack, goesAt, houseArea, isFresh, isLand, isWeekly, leftOf, offered, onSale, overlap, paintCost, pointsADay, putAway, shelfAt, thingOf, uncollected, undoable, type ErrandId, type Balance, type PlotAction, type PlotPart, type PlotRefusal, type RoofColor, type Spot, type Thing, type ThingId, type Turn, type WallColor } from '@bitlets/shared';
+import { BENCH_LEVELS, DAILY, ELIMINATION, MAX_ENTRY, TRAIT_WORTH, gunWorth, leavesElimination, FEATS, FEAT_IDS, LEARNABLE, LEAST_HAUL, TRAIT_COST, benchOf, benchWait, canPut, earning, benchLevel, whyNotLearn, type BenchAsk, type BenchGun, type TraitId, type WeaponSkin, type Step, DEAR, DOORWAY, ERRANDS, ERRAND_IDS, HOUSES, METRE, PAINTS, PLOT, airOf, areaOf, backAt, energyOf, errandDone, fits, giveBack, goesAt, houseArea, isFresh, isLand, isWeekly, leftOf, offered, onSale, overlap, paintCost, petsOut, pointsADay, putAway, shelfAt, thingOf, uncollected, undoable, type ErrandId, type Balance, type PlotAction, type PlotPart, type PlotRefusal, type RoofColor, type Spot, type Thing, type ThingId, type Turn, type WallColor } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
 import { dayOf, fill, list, number, t, traitDoes, weaponName, within } from '../i18n/index.ts';
 import type { ApiError } from '../net/api.ts';
-import { coin, faceOf, h, plate, tabs, tokens } from '../ui/dom.ts';
+import { coin, faceOf, h, jarIcon, plate, tabs, tokens } from '../ui/dom.ts';
 import { bolt, bulbIcon, chipIcon, cityIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon, weaponIcon } from '../ui/icons.ts';
 import { PITCH, arrival, cornersOf, facing, fit, groundAt, panned, pivot, turned, unseen, zoomed, type Eye, type Frame, type Point } from './camera.ts';
 import type { Moment } from './clock.ts';
 import { errandCount, errandHint, errandText, featText, whyGiven } from './errand.ts';
+import { kennel, kennelTitle, petName, type Petting } from './kennel.ts';
 import { goalOf, stationFor, type Goal, type Plan } from './goals.ts';
 import { HALF, rooms, slotAt, topOf } from './layout.ts';
 import { isNew, look, type Notes } from './notes.ts';
@@ -18,7 +19,7 @@ import type { PlotStore } from './store.ts';
 import { undoing, type Undoing } from './undo.ts';
 import type { PlotWorld } from './world.ts';
 
-type Tray = Shelf | 'house' | 'paint' | 'errands' | 'bench';
+type Tray = Shelf | 'house' | 'paint' | 'errands' | 'bench' | 'pets';
 /** A weapon at home, for the workbench. */
 export interface HomeGun extends BenchGun { id: number; skin: WeaponSkin }
 type Shade = ({ part: 'roof'; color: RoofColor } | { part: 'walls'; color: WallColor }) & { /** Whether it has asked, because it costs a lot. */ sure?: boolean };
@@ -26,6 +27,8 @@ type Shade = ({ part: 'roof'; color: RoofColor } | { part: 'walls'; color: WallC
 const FEW = 15;
 /** What one is about to do at the workbench, with which weapon and which trait: to put it on or, with `apart`, to learn it. `asked` is on its way to the server. */
 interface Benching { id: number; trait: TraitId | null; apart: boolean; asked: BenchAsk | null }
+/** Dots from the middle of a pet that still press on it, when it looks smaller than that. */
+const PET_REACH = 14;
 const NOTHING: Benching = { id: 0, trait: null, apart: false, asked: null };
 /** Something in the hand, on its way to a place. */
 interface Held { what: Goes; kind: ThingId; spot: Spot; done: Done | PlotRefusal; /** The place where the last one of the same was put, to go on in a line. */ last: Spot | null; /** Whether it has said how much it costs and waits for an answer. */ sure: boolean; /** A finger or the mouse is carrying something that was already there, and lets it go when it stops. */ carried?: boolean }
@@ -278,7 +281,7 @@ export class PlotPage {
     else { const g = groundAt(x, y, this.world.eye, this.world.frame); if (g) spot = around(o.kind, (g.x + HALF) / METRE, (g.z + HALF) / METRE, o.spot.turn); } if (spot && (spot.x !== o.spot.x || spot.y !== o.spot.y || spot.floor !== o.spot.floor)) this.hold(spot);
   }
   private tap(p: { x: number; y: number }) {
-    if (this.held) { if (this.held.sure) return; this.aimAt(p.x, p.y); if (!this.fingers) this.put(); return; } const it = this.world.under(p.x, p.y); if (this.sweep) { if (it && typeof it !== 'string') this.sweepOne(it); else if (this.chosen !== null) this.choose(null); return; }
+    if (this.held) { if (this.held.sure) return; this.aimAt(p.x, p.y); if (!this.fingers) this.put(); return; } const pet = this.sweep ? null : this.world.petAt(p.x, p.y, PET_REACH); if (pet !== null) { this.pet(petsOut(this.store.pets)[pet]?.id ?? null); return; } const it = this.world.under(p.x, p.y); if (this.sweep) { if (it && typeof it !== 'string') this.sweepOne(it); else if (this.chosen !== null) this.choose(null); return; }
     if (it === 'jar') { this.open(null); this.note = 'tokens'; this.render(); } else if (it === 'rack') this.armory(); else if (it === 'house') { if (this.tray !== 'house') this.open('house'); } else if (it) this.choose(it.id); else { if (this.chosen !== null) this.choose(null); else if (this.note) { this.note = null; this.render(); } const g = groundAt(p.x, p.y, this.world.eye, this.world.frame); if (g && Math.abs(g.x) < HALF && Math.abs(g.z) < HALF) this.world.send(g.x, g.z); }
   }
   /** Nobody is leading one's own bit any more. */
@@ -332,7 +335,7 @@ export class PlotPage {
   private async town() { if (this.going || this.held?.carried) return; this.going = true; this.render(); const error = await this.act.city(); this.going = false; if (!this.root.isConnected) return; if (error) { this.audio.ui('denied'); this.say(t().error[error] ?? t().error.offline, 4); } this.render(); }
   /** What is always there and is not for building: seeing it all again, and the light. */
   private armory() { if (this.trial) this.say(t().armory.onShow, 4); else if (!this.act.opened('armory')) this.say(t().steps.rack, 4); else this.act.armory(); }
-  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), this.act.opened('city') ? h('button', { type: 'button', class: 'to-town', disabled: this.going, onclick: () => void this.town(), 'aria-label': t().city.enter, title: t().city.enter }, cityIcon(), h('span', null, t().city.title)) : '', this.act.opened('armory') ? h('button', { type: 'button', class: 'to-armory', onclick: () => this.armory(), 'aria-label': t().armory.title, title: t().armory.title }, weaponIcon('rifle')) : '', h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
+  private renderSide() { const x = t().plot, now = this.act.moment(), sky = fill(x.sky, { now: x.moments[now] }); this.side.replaceChildren(h('button', { type: 'button', class: 'whole', onclick: () => this.homeward(), 'aria-label': x.whole, title: x.whole }, houseIcon()), this.act.opened('city') ? h('button', { type: 'button', class: 'to-town', disabled: this.going, onclick: () => void this.town(), 'aria-label': t().city.enter, title: t().city.enter }, cityIcon(), h('span', null, t().city.title)) : '', this.act.opened('armory') ? h('button', { type: 'button', class: 'to-armory', onclick: () => this.armory(), 'aria-label': t().armory.title, title: t().armory.title }, weaponIcon('rifle')) : '', this.store.pets.length ? h('button', { type: 'button', class: 'to-pets', onclick: () => this.pet(null), 'aria-label': t().pets.title, title: t().pets.title }, jarIcon(this.store.pets[0]!.kind)) : '', h('button', { type: 'button', class: 'sky', onclick: () => { this.act.turnSky(); this.render(); this.side.querySelector<HTMLElement>('.sky')?.focus({ preventScroll: true }); }, 'aria-label': sky, title: sky }, skyIcon(now))); }
   private goalText(g: Goal) {
     const x = t().plot, what = g.what === 'house' ? x.nextHouse : x.what[g.what], one = g.what in x.one ? x.one[g.what as keyof typeof x.one] : what;
     return { plan: fill(x.planned, { name: what }), off: fill(g.n === 1 ? x.offOne : x.offMany, { n: g.n, name: one }), energy: fill(x.nextEnergy, { name: one }), room: x.nextRoom, clear: fill(x.clear, { what: g.why === 'clear' ? this.names(growing(this.plot).rest) : '' }), space: fill(x.space, { name: one }), server: fill(x.nextServer, { name: what }), nice: fill(x.nextNice, { name: what }), back: fill(x.week.back, { name: what, date: dayOf(g.back ?? 0) }) }[g.why];
@@ -361,8 +364,9 @@ export class PlotPage {
     if (!this.tray) { this.bottom.replaceChildren(h('div', { class: 'dock' }, h('button', { type: 'button', class: 'main', onclick: () => this.open('servers') }, x.build), h('button', { type: 'button', class: 'go', onclick: () => this.act.play() }, t().play))); return; }
     if (this.tray === 'errands') { this.bottom.replaceChildren(plate({ class: 'tray errands' }, h('div', { class: 'heads' }, h('h2', null, x.errands.title), h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': t().close }, '✕')), ...this.errands())); return; }
     if (this.tray === 'bench') { this.bottom.replaceChildren(plate({ class: 'tray errands at-bench' }, h('div', { class: 'heads' }, h('h2', null, x.what.workbench), h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': t().close }, '✕')), ...this.workbench())); return; }
-    const tab = (value: Exclude<Tray, 'errands' | 'bench'>, icon: SVGElement, name: string) => ({ value, label: [icon, h('span', null, name)] });
-    this.bottom.replaceChildren(plate({ class: 'tray' }, h('div', { class: 'heads' }, tabs(x.shelves, [tab('servers', chipIcon(), x.servers), tab('energy', bolt(), x.energy), tab('house', houseIcon(), x.house), tab('garden', gardenIcon(), x.garden), tab('paint', paintIcon(), x.paint)], this.tray as Exclude<Tray, 'errands' | 'bench'>, (v) => { if (v !== this.tray) { this.selling = 0; this.open(v); } }), h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': t().close }, '✕')), this.tray === 'house' ? h('div', { class: 'homes' }, this.next(), this.benchCard()) : this.tray === 'paint' ? this.colors() : this.tray === 'garden' ? this.garden() : h('div', { class: 'wares' }, SHELVES[this.tray].map((k) => this.ware(k)))));
+    if (this.tray === 'pets') { this.bottom.replaceChildren(plate({ class: 'tray errands at-bench of-pets' }, h('div', { class: 'heads' }, h('h2', null, kennelTitle(this.store.pets, this.petting)), h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': t().close }, '✕')), ...this.pets())); return; }
+    const tab = (value: Exclude<Tray, 'errands' | 'bench' | 'pets'>, icon: SVGElement, name: string) => ({ value, label: [icon, h('span', null, name)] });
+    this.bottom.replaceChildren(plate({ class: 'tray' }, h('div', { class: 'heads' }, tabs(x.shelves, [tab('servers', chipIcon(), x.servers), tab('energy', bolt(), x.energy), tab('house', houseIcon(), x.house), tab('garden', gardenIcon(), x.garden), tab('paint', paintIcon(), x.paint)], this.tray as Exclude<Tray, 'errands' | 'bench' | 'pets'>, (v) => { if (v !== this.tray) { this.selling = 0; this.open(v); } }), h('button', { type: 'button', class: 'close', onclick: () => this.open(null), 'aria-label': t().close }, '✕')), this.tray === 'house' ? h('div', { class: 'homes' }, this.next(), this.benchCard()) : this.tray === 'paint' ? this.colors() : this.tray === 'garden' ? this.garden() : h('div', { class: 'wares' }, SHELVES[this.tray].map((k) => this.ware(k)))));
   }
   /** What has just been opened starts at the beginning, whatever was there before it. */
   private rewind() { this.bottom.querySelector('.wares')?.scrollTo({ left: 0 }); this.bottom.querySelector('.face')?.scrollTo({ top: 0 }); }
@@ -405,6 +409,16 @@ export class PlotPage {
     const { gives } = ERRANDS[id]; if (!this.store.errand({ e: 'collect', id })) { this.audio.ui('denied'); return; } const r = rooms(this.plot.house); this.world.puff(r.x, 0, r.front + 14, 40, 20, 1.3); this.audio.ui('upload'); this.tray = null; this.part = 'given'; this.take({ kind: gives }); if (!this.held && !this.making) this.render(); this.spoken.textContent = `${t().plot.what[gives]}. ${t().plot.errands.kept}`;
   }
 
+  /* ---------- The pets ---------- */
+  private petting: Petting = { id: null, sure: false };
+  /** Shows all of them, or one. */
+  private pet(id: number | null) { this.open('pets'); this.petting = { id, sure: false }; this.audio.ui('take'); this.render(); this.measure(); const it = this.store.pets.find((p) => p.id === id); if (it) this.spoken.textContent = `${petName(it)}. ${t().pet[it.kind]}`; }
+  private pets(): HTMLElement[] {
+    return kennel(this.store.pets, this.petting, {
+      show: (p) => { if (p.sure) this.asked = performance.now(); this.petting = p; this.render(); this.measure(); },
+      ask: (o) => { /* The answer comes up under the same finger. */ if (o.p === 'free' && performance.now() - this.asked < PAUSE) return; if (!this.store.pet(o)) { this.audio.ui('denied'); return; } this.audio.ui('take'); if (o.p === 'free') { this.petting = { id: null, sure: false }; if (this.store.pets.length) this.render(); else this.open(null); this.measure(); } },
+    });
+  }
   /* ---------- The workbench ---------- */
   /** What they are about to do there. */
   private benching: Benching = { ...NOTHING };

@@ -36,6 +36,6 @@ export const HEALTH = { ours: '#7ef0b0', rivals: '#f2503f' } as const;
 export const ARMOR_BLUE = '#8fc7ff';
 /** The same as in the cards of the menu. */
 export const RARITY_COLORS = { basic: '#ded8ee', common: '#bfe6c4', rare: '#a9d3ff', ultra: '#d3b5ff', legendary: '#ffcf4a' } as const;
-export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a', frost: '#6fb4ff', smoke: '#b4b9d6' } as const;
+export const PATCH_COLORS = { patch: '#ff7f8a', overclock: '#ffcf5a', encrypt: '#b7a6f5', reboot: '#7fdcf2', bullets: '#8fc46a', frost: '#6fb4ff', smoke: '#b4b9d6', jar: '#9fe6c8' } as const;
 /** What is worth finding on the island: its light, its name and its arrow at the edge of the picture. */
 export const PLACE_COLORS = { workshop: '#ffb52e', market: '#b99bff', machine: '#7fa8f0' } as const;

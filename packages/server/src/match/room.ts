@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
-  WARES, bestMk, infoOf, refundOf,
+  WARES, bestMk, infoOf, isPet, refundOf,
 } from '@bitlets/shared';
 import { ELIMINATION, aliveIn, type Mode } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
@@ -67,7 +67,7 @@ export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id
 /** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */
 const gearWorth = (b: Bit) => { if (b.bot) return 0; const w = weaponOut(b), a = abilityOut(b), worn = armorOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0) + (worn ? armorSale(worn.id, worn.points) : 0) + suppliesValue(suppliesOut(b)); };
 /** What goes with a bit that is deleted, besides its tokens. What a bug had lent was never theirs. */
-const lostWith = (b: Bit): Lost => { const weapon = weaponOut(b), ability = abilityOut(b), armor = armorOut(b), supplies = suppliesOut(b); return { ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor && armor.points > 0 ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}) }; };
+const lostWith = (b: Bit): Lost => { const weapon = weaponOut(b), ability = abilityOut(b), armor = armorOut(b), supplies = suppliesOut(b); return { ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor && armor.points > 0 ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}), ...(b.caught.length ? { pets: [...b.caught] } : {}) }; };
 /** How much health whoever deleted it has left, in percent. It is always the last one that hurt it. */
 const leftTo = ({ quarrel }: Bit) => { const o = quarrel?.with; return o && !o.gone && o.hp > 0 ? { hp: Math.min(100, Math.ceil((o.hp / (o.kind === 'bit' ? MAX_HP : fullHp(o))) * 100)) } : {}; };
 /** How well whoever deleted it knows that weapon, unless it is a bot or hides. */
@@ -234,6 +234,7 @@ export class Room {
       case 'buy': if (typeof m.item === 'string') sim.buy(b, m.item); return;
       case 'order': if (typeof m.item === 'string') sim.order(b, m.item); return;
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
+      case 'free': if (Number.isInteger(m.i) && isPet(m.pet)) sim.setFree(b, m.i, m.pet); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'peace': makePeace(sim, b); return;
       case 'watch': this.watchNext(p); return;
@@ -270,7 +271,7 @@ export class Room {
   }
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
-    p.endedAt = Date.now(); if (how === 'uploaded' && !this.isPrivate) { const back = refundOf(p.bit), mk = bestMk(p.bit); if (back) p.bit.life.refund = back; if (mk) p.bit.life.mk = mk; }
+    p.endedAt = Date.now(); if (how === 'uploaded' && !this.isPrivate) { const back = refundOf(p.bit), mk = bestMk(p.bit); if (back) p.bit.life.refund = back; if (mk) p.bit.life.mk = mk; if (p.bit.caught.length) p.bit.life.caught = [...p.bit.caught]; }
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate, this), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...(p.bit.life.round ? { of: p.bit.life.round.of, ...(p.bit.life.round.place ? { place: p.bit.life.round.place } : {}) } : {}), ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);

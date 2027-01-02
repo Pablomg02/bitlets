@@ -2,7 +2,7 @@
  * Boxes to open, which players know as chests. They hold what machines sell and never tokens, so they are a reason to go around the island and not another way of getting rich. The noise tells everybody
  * where somebody is standing still. One that has been opened goes, and another one turns up somewhere else in the same ring: the further in, the more there is inside.
  */
-import { AMMO, BOXES, BOX_KINDS, MAX_PATCHES, PATCH_IDS, RINGS, TRAIT_ODDS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
+import { AMMO, BOXES, BOX_KINDS, PATCH_IDS, RINGS, TRAIT_ODDS, WEAPONS, WEAPON_IDS, isSold, type Weapon, type WeaponId } from '../content.ts';
 import { ammoOf } from '../gun.ts';
 import { TAU, type Rng } from '../math.ts';
 import { BIT_RADIUS } from '../movement.ts';
@@ -10,6 +10,7 @@ import type { NoticeCode } from '../protocol.ts';
 import { withTrait } from '../traits.ts';
 import { getWorld, onRoad, ringAt, zoneAt } from '../world.ts';
 import { fullArmor } from './armor.ts';
+import { hasPocket } from './jar.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Box } from './types.ts';
@@ -105,7 +106,7 @@ function unpack(sim: Sim, box: Box, b: Bit) {
 /* ---------- For bots ---------- */
 /** One in sight that is worth the two seconds, if nobody else is close enough to spoil it. */
 export function boxFor(sim: Sim, b: Bit, sight: number, careful: boolean): Box | null {
-  const kind = needs(b), full = b.patches.length >= MAX_PATCHES && b.armor && (!kind || b.ammo[kind] >= AMMO[kind].pack); if (full || b.calm < 2 || b.upload || b.ride) return null;
+  const kind = needs(b), full = !hasPocket(b) && b.armor && (!kind || b.ammo[kind] >= AMMO[kind].pack); if (full || b.calm < 2 || b.upload || b.ride) return null;
   let best: Box | null = null, near = sight;
   for (const o of sim.boxes) {
     if (Math.abs(o.x - b.x) >= near || o.gone || o.open || o.by) continue; const d = Math.hypot(o.x - b.x, o.y - b.y);

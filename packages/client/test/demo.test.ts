@@ -28,7 +28,7 @@ test('every ability shows what it does, inside the picture', () => {
 test('every consumable shows what it does, inside the picture', () => {
   for (const patch of PATCH_IDS) {
     const d = watch({ patch }); assert.ok(d.inside, `${patch} leaves the picture`);
-    assert.ok({ patch: d.healed, overclock: d.overclock, encrypt: d.encrypt, reboot: d.covered > 300, bullets: d.shots > 3 && d.seen.has('slash'), frost: d.seen.has('frost') && d.frozen, smoke: d.cloud && d.cloak }[patch], patch);
+    assert.ok({ patch: d.healed, overclock: d.overclock, encrypt: d.encrypt, reboot: d.covered > 300, bullets: d.shots > 3 && d.seen.has('slash'), frost: d.seen.has('frost') && d.frozen, smoke: d.cloud && d.cloak, jar: d.seen.has('jar') }[patch], patch);
   }
 });
 

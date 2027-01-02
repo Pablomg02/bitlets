@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 31;
+export const BALANCE_VERSION = 32;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -206,7 +206,7 @@ export const isFree = (id: AbilityId): id is Exclude<AbilityId, FoundAbility> =>
 export const FREE_ABILITIES: readonly AbilityId[] = ABILITY_IDS.filter(isFree);
 export const FOUND_ABILITIES = ABILITY_IDS.filter((id): id is FoundAbility => !isFree(id));
 
-/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. Snapshots have room for seven kinds: see wire.ts. */
+/** Consumables. A bit carries up to MAX_PATCHES and uses them whenever it wants. Snapshots have room for fifteen kinds: see wire.ts. */
 export const PATCHES = {
   patch: { price: 25, heal: 50 },
   overclock: { price: 30, seconds: 10, speed: 1.4 },
@@ -218,10 +218,35 @@ export const PATCHES = {
   frost: { price: 50, seconds: 3, speed: 0.5, reach: 320, radius: 110 },
   /** Falls where it is used. Nobody can see who is within `radius`. */
   smoke: { price: 40, seconds: 6, radius: 150 },
+  /** Catches the closest weak bug, if there is one within `reach`: see PETS. */
+  jar: { price: 40, reach: 110 },
 } as const;
 export type PatchId = keyof typeof PATCHES;
 export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
 export const MAX_PATCHES = 3;
+
+export interface PetSpec { weak: number; rarity: Rarity; way: 'stroll' | 'crawl' | 'run' | 'guard' | 'dig' | 'hide' | 'follow'; pace: number }
+/**
+ * The bugs that fit in a jar, alive, from the most common to the rarest. `weak` is the part of its health, from 0 to 1, from which it lets itself be caught: the more dangerous it is the less there has to be left of it, or a jar would be the
+ * easy way out of a fight. The big ones do not fit. What is caught drops nothing and nobody can sell it, so deleting a bug always pays more. Snapshots have room for seven kinds.
+ *
+ * At home each kind has a `way` of its own, and its `pace` is in units per second: a leak strolls, a worm crawls and hardly stops, a daemon runs from end to end, a shell stands guard by the door, a miner digs and never moves, a Trojan stays
+ * still for so long that it looks like something else, and a sniffer goes after its owner.
+ */
+export const PETS = {
+  leak: { weak: 0.5, rarity: 'common', way: 'stroll', pace: 40 },
+  worm: { weak: 0.5, rarity: 'common', way: 'crawl', pace: 24 },
+  daemon: { weak: 0.35, rarity: 'rare', way: 'run', pace: 150 },
+  shell: { weak: 0.35, rarity: 'rare', way: 'guard', pace: 32 },
+  miner: { weak: 0.35, rarity: 'rare', way: 'dig', pace: 0 },
+  trojan: { weak: 0.2, rarity: 'ultra', way: 'hide', pace: 60 },
+  sniffer: { weak: 0.2, rarity: 'ultra', way: 'follow', pace: 95 },
+} as const satisfies Record<string, PetSpec>;
+export type PetId = keyof typeof PETS;
+export const PET_IDS = Object.keys(PETS) as PetId[];
+export const isPet = (v: unknown): v is PetId => PET_IDS.includes(v as never);
+/** Whether a bug with that part of its health would go into a jar. The browser asks the same question, to show it. */
+export const isWeak = (bug: string, hp: number) => isPet(bug) && hp <= PETS[bug].weak;
 
 /** What an ally wears while a pact lasts. It is not armour: it does not wear out, and nobody can take it. */
 export const BOMB_VEST = { price: 100, damageTaken: 0.75 } as const;
@@ -246,7 +271,7 @@ export type ItemId = WeaponId | PatchId | ArmorId | 'bomb' | 'ammo' | 'charge';
 export const SHELVES = {
   hardware: ['smg', 'shotgun', 'double', 'rifle', 'burst', 'raygun', 'ammo'],
   armor: ['light', 'medium', 'charge', 'bomb'],
-  patches: ['patch', 'overclock', 'encrypt', 'reboot', 'bullets', 'frost', 'smoke'],
+  patches: ['patch', 'overclock', 'encrypt', 'reboot', 'bullets', 'frost', 'smoke', 'jar'],
 } as const satisfies Record<string, readonly ItemId[]>;
 export type ShelfId = keyof typeof SHELVES;
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];

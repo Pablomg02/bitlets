@@ -1,4 +1,4 @@
-import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MAX_PATCHES, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, gunStats, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
+import { ABILITIES, AMMO, ARMOR, BOT_CALM, BOT_LEVELS, BUGS, MARKET, MAX_HP, MEGA, PATCHES, PORTABLE, RINGS, WEAPONS, WEAPON_IDS, gunStats, isBase, isSold, type AbilityId, type BotLevel, type BugSpec, type ItemId, type PatchId, type Ware, type Weapon, type WeaponId } from '../content.ts';
 import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
@@ -10,6 +10,7 @@ import { wonOf } from './brought.ts';
 import { boxFor, boxNear, openBox, stopOpening } from './boxes.ts';
 import { blowReach } from './big.ts';
 import { BITE_REACH, BITE_WARNING, SLAM_RADIUS, SLAM_WARNING } from './bugs.ts';
+import { catchable, hasPocket, wouldCatch } from './jar.ts';
 import { spoils, tokensOf } from './kinds.ts';
 import { forgives, isRaiding, outOfBlow, raidTarget, raidWay, shareRaid } from './mega.ts';
 import { inSmoke } from './patches.ts';
@@ -150,12 +151,14 @@ const ready = (b: Bit, ...ids: AbilityId[]) => ids.some((id) => slotOf(b, id) !=
 /** Whether smoke would hide it: not right after giving itself away, nor with blades, nor twice in the same place. */
 const smokes = (sim: Sim, b: Bit) => b.exposed <= 0 && b.blades <= 0 && !inSmoke(sim, b);
 function patchUp(sim: Sim, b: Bit, brain: Brain) {
-  const { craft } = brain.skill, t = brain.target, use = (p: PatchId, at?: { x: number; y: number }) => { const i = b.patches.indexOf(p), now = i >= 0 && sim.rng.chance(craft); if (now) sim.usePatch(b, i, at); return now; };
-  if (b.hp <= MAX_HP - PATCHES.patch.heal + (b.patches.length === MAX_PATCHES ? 10 : 0)) use('patch');
-  const kind = classFor(b); if (kind && b.ammo[kind] < AMMO[kind].pack && (t || b.patches.length === MAX_PATCHES)) use('bullets');
+  const { craft } = brain.skill, t = brain.target, full = !hasPocket(b), use = (p: PatchId, at?: { x: number; y: number }) => { const i = b.patches.indexOf(p), now = i >= 0 && sim.rng.chance(craft); if (now) sim.usePatch(b, i, at); return now; };
+  if (b.hp <= MAX_HP - PATCHES.patch.heal + (full ? 10 : 0)) use('patch');
+  const kind = classFor(b); if (kind && b.ammo[kind] < AMMO[kind].pack && (t || full)) use('bullets');
   // Any hit stops it, so it takes a moment of peace.
   const mend = slotOf(b, 'repair'); if (mend !== null && b.hp <= 65 && b.calm > 1 && (!t || gap(b, t) > 420 || !sim.world.sees(b, t)) && sim.rng.chance(craft)) sim.ability(b, mend);
   if (!t) return;
+  if (t.kind === 'bug' && wouldCatch(sim, b, t) && catchable(sim, b) === t) use('jar');
+  if (t.gone) return;
   const d = gap(b, t), { reach, radius } = PATCHES.frost;
   // To get away from whoever is close, or to catch up with whoever keeps away from its blade. It aims where the other one will be.
   if (t.frost <= 0 && !(b.fogged && brain.fleeing) && d < reach + radius * 0.5 && (t.kind === 'bug' ? t.r > 30 && brain.fleeing : t.shield <= 0 && (brain.fleeing ? d < 260 : inHands(b).kind === 'melee' ? d > 130 : d < 200 && WEAPONS[t.weapon.id].kind === 'melee')) && sim.world.sees(b, t)) {
@@ -215,7 +218,8 @@ const TASTE: Record<'melee' | 'other', AbilityId[]> = {
 };
 function worth(b: Bit, brain: Brain, l: Loot): boolean {
   if (l.kind === 'token') return true;
-  if (l.kind === 'patch') return b.patches.length < MAX_PATCHES && (l.patch !== 'bullets' || classFor(b) !== null);
+  if (l.kind === 'patch') return hasPocket(b) && (l.patch !== 'bullets' || classFor(b) !== null);
+  if (l.kind === 'pet') return false;
   if (l.kind === 'weapon') return prefers(b, l.weapon);
   if (l.kind === 'armor') return isBetter(b.armor, { id: l.armor, points: l.points - 5 });
   if (l.kind === 'ammo') return l.ammo === needs(b) && b.ammo[l.ammo] < AMMO[l.ammo].max;
@@ -340,12 +344,12 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
       const off = turn(aim, 6 + 8 * skill.lead), within = melee ? d < w.range + t.r * 0.8 : d - (t.r > 60 ? t.r : 0) < w.range * 0.95;
       // Whoever runs into smoke does not give itself away.
       const keep = b.cloak > 0 ? melee && within : !brain.fleeing || (b.shield <= 0 && !b.fogged);
-      b.firing = keep && within && !(t.kind === 'bit' && holdsBack(sim, b, t)) && !inTheWay(sim, b, t) && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
+      b.firing = keep && within && !(t.kind === 'bit' ? holdsBack(sim, b, t) : wouldCatch(sim, b, t)) && !inTheWay(sim, b, t) && brain.watched > skill.react && !(t.kind === 'bit' && t.shield > 0.1) && off < (melee ? 0.6 : w.sight ? 18 / Math.max(60, d) : 0.1 + 14 / Math.max(60, d)) && (melee || sim.world.sees(b, t));
     }
     if (brain.fleeing) { dir = brain.exit; speed = 1; }
     else {
       if ((brain.swerve -= dt) <= 0) { brain.swerve = t.kind === 'bit' && !blade ? rng.range(0.2, 0.6) : rng.range(0.35, 1.3); if (rng.chance(0.6)) brain.side = brain.side === 1 ? -1 : 1; }
-      const want = distanceTo(b, t, w), off = clamp((d - want) / (melee ? 25 : 70), -1, 1), across = melee ? (d > 160 ? (t.kind === 'bug' ? 0.35 : WEAPONS[t.weapon.id].kind === 'bullet' ? 0.8 : 0.1) : 0.5) : 1 - Math.abs(off) * 0.55;
+      const want = distanceTo(sim, b, t, w), off = clamp((d - want) / (melee ? 25 : 70), -1, 1), across = melee ? (d > 160 ? (t.kind === 'bug' ? 0.35 : WEAPONS[t.weapon.id].kind === 'bullet' ? 0.8 : 0.1) : 0.5) : 1 - Math.abs(off) * 0.55;
       dir = Math.atan2(Math.sin(at) * off + Math.sin(at + (Math.PI / 2) * brain.side) * across, Math.cos(at) * off + Math.cos(at + (Math.PI / 2) * brain.side) * across);
       speed = Math.max(speed, 0.85);
     }
@@ -366,11 +370,12 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   b.mx = Math.cos(dir) * speed; b.my = Math.sin(dir) * speed;
 }
 
-function distanceTo(b: Bit, t: Foe, w: Weapon): number {
+function distanceTo(sim: Sim, b: Bit, t: Foe, w: Weapon): number {
   // Reloading is the moment to be further away.
   if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
   if (w.sight && t.kind === 'bit') return w.range * 0.75;
   if (t.kind === 'bit') return Math.min(bestDistance(b.weapon, t.weapon) * (w.kind !== 'melee' && WEAPONS[t.weapon.id].kind !== 'melee' ? 1.2 : 1), w.range * 0.6 + (w.kind === 'melee' ? 40 : 0));
+  if (wouldCatch(sim, b, t)) return PATCHES.jar.reach * 0.7;
   // From the big ones, out of their blow.
   if (t.kind === 'bug' && t.gun && w.kind !== 'melee') return Math.max(Math.min(bestDistance(b.weapon, t.gun.weapon), w.range * 0.6), BUGS[t.type].radius > 30 ? Math.min(blowReach(t) + 45, w.range * 0.7 + t.r) : 0);
   // Out of the blow around it, if the weapon reaches.

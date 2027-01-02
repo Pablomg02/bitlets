@@ -169,6 +169,11 @@ const MIGRATIONS = [
   // The best round of each account in the firing range, in the week that it is from (see ranges.ts).
   `CREATE TABLE ranges (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, week INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points >= 0)) STRICT;
    CREATE INDEX ranges_by_week ON ranges (week);`,
+  // The bugs that each account has brought alive from the island (see pets.ts): `name` is one of a list and `out` whether it walks around the plot.
+  `CREATE TABLE pets (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, name TEXT NOT NULL, out INTEGER NOT NULL, since INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX pets_by_account ON pets (account);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

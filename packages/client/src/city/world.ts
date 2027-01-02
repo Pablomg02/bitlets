@@ -77,7 +77,7 @@ export class CityWorld {
     const end = performance.now() + ms; do { if (this.close) { if (this.close.steps.next().done) this.close = null; } else if (!this.done) { if (this.work.next().done) this.done = true; } else if (this.fresh) { if (this.fresh.next().done) this.fresh = null; } else if (!this.nextClose()) break; } while (performance.now() < end); return this.standsReady;
   }
   /** One of each kind of thing that needs a shader of its own, still to be written. */
-  private cold: [THREE.Material, boolean][] = [[this.solid, false], [this.solid, true], [this.open, false], [this.sea, false], [this.lights, false], [this.lights, true], [this.wire, false], [this.glints, false], [this.folkSkin, false], [this.glass, false], [this.jewel, true], [this.rays, false], [this.back.material, false]];
+  private cold: [THREE.Material, boolean][] = [[this.solid, false], [this.solid, true], [this.open, false], [this.sea, false], [this.lights, false], [this.lights, true], [this.wire, false], [this.glints, false], [this.folkSkin, false], [this.folkSkin, true], [this.glass, false], [this.jewel, true], [this.rays, false], [this.back.material, false]];
   /** Browsers stop to write a shader the first time that something uses it. Each call writes one, with something that nobody sees. False when there are none left. */
   warm(renderer: THREE.WebGLRenderer): boolean {
     const next = this.cold.pop(); if (!next) return false; const [m, many] = next, s = new THREE.Scene(), sun = new THREE.DirectionalLight(), g = new THREE.BufferGeometry(); for (const [name, size] of [['position', 3], ['normal', 4], ['color', 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(name === 'position' ? new Float32Array(9) : new Uint8Array(12), size, name !== 'position'));

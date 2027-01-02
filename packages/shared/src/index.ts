@@ -7,6 +7,7 @@ export * from './goods.ts';
 export * from './shelf.ts';
 export * from './plot.ts';
 export * from './errands.ts';
+export * from './pets.ts';
 export * from './city.ts';
 export * from './challenges.ts';
 export * from './league.ts';

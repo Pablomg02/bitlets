@@ -242,6 +242,10 @@ ${p.cards([
   { picture: 'frost', alt: 'A frozen bit walks slowly inside a circle of ice, and another one gets away', title: p.t.patch.frost, text: `You throw it where you point, up to ${p.metres(p.PATCHES.frost.reach)} away, and walls stop it. Whoever is within ${p.metres(p.PATCHES.frost.radius)} when it lands loses ${p.percent(1 - p.PATCHES.frost.speed)} of their speed, bugs included. With the mouse or a finger, press the button first and then the place.` },
   { picture: 'smoke', alt: 'A thick cloud of smoke hides whoever is inside, and a bit looks for them', title: p.t.patch.smoke, text: `A cloud ${p.metres(p.PATCHES.smoke.radius * 2)} wide around you. Nobody can see who is inside except their team, not even bots or bugs. If you shoot or throw something from there, everybody sees you for a moment.` },
 ], 'two')}
+<h3>Bugs in a jar</h3>
+<p>With a jar you can catch a bug alive and take it home as ${to('plot', 'a pet')}. Hurt it first: when a jar shows up over it, get close and use yours. The big ones do not fit.</p>
+${p.jars(['Bug', 'Health it can have left', 'Rarity'])}
+<p>A bug that you catch drops nothing and does not count as deleted. It takes the place of a consumable until you upload. If you get deleted, somebody else can take it.</p>
 <h3>Without paying</h3>
 <p>Each time you start, the first bug you delete drops a ${p.t.patch.patch.toLowerCase()}. After that they drop something now and then, and ${to('bugs', 'the big ones')}, except The Monolith, always. If you get deleted, the ones you carry drop. If you delete someone, you can pick up theirs. The ones you have left when you upload stay in ${to('collection', 'your inventory')}, except the ${p.t.patch.patch.toLowerCase()} of the first bug.</p>
 <h2>Chests</h2>
@@ -576,6 +580,8 @@ ${p.bench(['Level', 'Price', 'Capacity it asks for', 'Wait after each weapon'])}
 <p>Trees, benches, a fence, string lights or a vegetable patch help in nothing, and make the place yours. In <strong>${p.t.plot.week.week}</strong> there are ${p.plot.shelf} more that change every Monday. They all come back in later weeks at the same price, and what you have bought is yours for good.</p>
 <p>The house also asks you for things from the island, such as opening chests, making a pact or helping to bring down ${p.t.bug.monolith}. You choose one errand out of ${p.plot.choice}, without hurry, and you can change it without losing anything. In return it gives you something that is not sold anywhere. Only public matches count.</p>
 <p><strong>If you go all in, there is a trophy.</strong> The house gives it to you, without any errand, the first time that you upload with an MK5 weapon or with the ${to('upload', 'bonus')} of +${p.percent(p.BONUS.at(-1)!.part)}.</p>
+<h2>Pets</h2>
+<p>The bugs that you catch ${to('machines', 'in a jar')} and upload live here. Up to ${p.plot.pets.out} walk around at once, each kind in its own way, and you can keep ${p.plot.pets.most}. Press on one, or on the jar at the side, to choose its name from a list, put it away or let it go. You do not have to feed them, and they do not help you on the island. Your neighbours see the ones that are out.</p>
 <h2>Building</h2>
 <ul>
 <li>Press <strong>${p.t.plot.build}</strong>, choose something and then its place. The ground shows where it fits: a white edge if it does, stripes if it does not. Places inside light up.</li>

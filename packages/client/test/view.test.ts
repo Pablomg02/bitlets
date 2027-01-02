@@ -10,12 +10,12 @@ const frame = { width: 844, height: 390, x: 0, y: 40, w: 844, h: 270 };
 function plot() {
   const land = newPlot();
   land.things.push({ id: land.next++, kind: 'windmill', floor: null, x: 5, y: 7, turn: 0 });
-  return new PlotWorld(land, { look: DEFAULT_LOOK, weapon: 'pistol', skin: 'stock', guns: [], gear: { armor: [], ammo: [], patches: [] }, tokens: 0 }, frame, 1024);
+  return new PlotWorld(land, { look: DEFAULT_LOOK, weapon: 'pistol', skin: 'stock', guns: [], gear: { armor: [], ammo: [], patches: [] }, tokens: 0, pets: [] }, frame, 1024);
 }
 
 for (const place of ['plot', 'city'] as const) test(`the ${place} updates its own shadow map once and sends only the matrices it uses`, () => {
   const renderer = { domElement: new EventTarget(), render() {} } as unknown as THREE.WebGLRenderer;
-  const world = place === 'plot' ? plot() : new CityWorld(homesOf(pretend(0), { name: '', plot: newPlot(), look: DEFAULT_LOOK }), 1, frame, 1024);
+  const world = place === 'plot' ? plot() : new CityWorld(homesOf(pretend(0), { name: '', plot: newPlot(), look: DEFAULT_LOOK, pets: [] }), 1, frame, 1024);
   world.calm = true; world.sky = 0.12;
   if (world instanceof CityWorld) while (world.busy) world.prepare(1000);
   const sun = world.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight)!;

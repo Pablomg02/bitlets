@@ -5,7 +5,7 @@ import { leagueBadge } from './badges.ts';
 import { endedAlone } from './away.ts';
 import { closest, livesAway, type Goal } from './closest.ts';
 import { kit, type Again, type Entry } from './armory.ts';
-import { choice, faceOf, h, plate, tokens } from './dom.ts';
+import { choice, faceOf, h, jarIcon, plate, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, houseIcon, trophyIcon } from './icons.ts';
 import type { Ahead } from '../plot/door.ts';
 import { leagueTitle, placeText } from './league.ts';
@@ -96,8 +96,8 @@ export class Dialog {
 
   /** What got out, and what happens with it now. */
   private saved(m: Ending, { isPrivate, toppled, updating }: EndingActions): (Node | null)[] {
-    const x = t(), s = m.summary, things = m.weapon || m.ability || m.armor || m.supplies;
-    const text = [m.cut ? (updating ? x.updating.overText : x.cutText) : updating ? x.error.updating : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
+    const x = t(), s = m.summary, things = m.weapon || m.ability || m.armor || m.supplies || m.pets;
+    const text = [m.cut ? (updating ? x.updating.overText : x.cutText) : updating ? x.error.updating : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '', m.homeless ? fill(x.petsHomeless, { n: m.homeless }) : '',
         m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut || updating ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
     // The best one there has been takes the place of the usual words, and more room.
     return [h('h2', { class: m.best || m.place === 1 ? 'great' : '' }, m.place === 1 ? x.round.won : m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.prize ?? 0) + (m.refund ?? 0) + (m.daily ?? 0), !!m.best || m.place === 1), m.prize ? h('p', { class: 'best' }, fill(x.round.prize, { n: number(m.prize) })) : null, m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, m.daily ? h('p', { class: 'best' }, fill(x.dailyGot, { n: number(m.daily) })) : null, m.most ? h('p', { class: 'best' }, x.mostBonus) : null, m.trophy ? this.feat(x.plot.feats.won, x.plot.what.trophy, !m.saved) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
@@ -165,7 +165,9 @@ export class Dialog {
     const gun = (id: WeaponId, skin: WeaponSkin, trait?: TraitId) => [picture('gun', (c) => o.studio.gun(c, id, skin, true)), h('span', null, weaponName(id, skin, trait))], power = (id: AbilityId) => [abilityIcon(id), h('span', null, x.ability[id])], piece = (p: Worn) => [armorIcon(p.id), h('span', null, itemName(p.id)), h('small', null, fill(x.inventory.points, { n: p.points, total: ARMOR[p.id].points }))];
     const shown = offers.length ? offers.map((f) => h('button', { type: 'button', class: 'thing', 'aria-pressed': f.on, onclick: () => picked(f.pick(!f.on)) }, 'weapon' in f ? gun(f.weapon, f.skin, f.trait) : 'ability' in f ? power(f.ability) : piece(f.armor), h('b', { class: 'goes-on' }, f.on ? x.goesAgain : x.takeAgain)))
       : [w && !w.sold ? gun(w.id, w.skin, w.trait) : null, a && !a.sold ? power(a.id) : null, armor && !armor.sold ? piece(armor) : null].filter((f) => f !== null).map((f) => h('figure', null, f));
-    return shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), offers.length ? h('p', null, x.takeWhich) : null, shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [];
+    // Everything of a guest waits for the same thing, so it goes under one title.
+    const jars = m.pets?.length ? h('div', null, m.pets.map((p) => h('figure', { class: 'caught' }, jarIcon(p), h('span', null, x.pet[p])))) : null, home = jars && !m.claim ? [h('div', { class: 'found' }, h('h3', null, x.petHome), jars)] : [], waits = m.claim ? jars : null;
+    return [...home, ...(waits || shown.length || hasSupplies(rest) ? [h('div', { class: 'found' }, h('h3', null, m.claim ? x.weaponWaits : x.weaponKept), waits, offers.length ? h('p', null, x.takeWhich) : null, shown.length ? h('div', null, shown) : null, hasSupplies(rest) ? packed(rest) : null, offers.length ? h('p', { class: 'note' }, o.isPrivate ? x.takeCopy : x.takeRisk) : null)] : [])];
   }
 
   /** They have gone up to another league. Nothing comes with it: only what they have done, with room. */

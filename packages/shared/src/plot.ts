@@ -4,6 +4,7 @@
  */
 import { BENCH_LEVELS, benchLevel, type BenchState } from './bench.ts';
 import type { Errands } from './errands.ts';
+import type { Pet } from './pets.ts';
 import { onSale } from './shelf.ts';
 
 /** Cells along each side, each a metre wide. It never gets smaller: people would have to move what they have built. The street is in front, after the last row. */
@@ -269,6 +270,6 @@ export const pointsADay = (compute: number) => compute * 24;
 export const earning = (plot: Plot, now: number) => balanceOf({ ...plot, things: plot.things.filter((t) => !isFresh(t, now)) }).compute;
 
 /** What the server says of a plot: `now` is what time it is there. */
-export interface PlotState { plot: Plot; now: number; /** How the errands of the house go. Only for accounts. */ errands?: Errands; /** What their workbench knows. Only for accounts. */ bench?: BenchState }
+export interface PlotState { plot: Plot; now: number; /** How the errands of the house go. Only for accounts. */ errands?: Errands; /** What their workbench knows. Only for accounts. */ bench?: BenchState; /** The bugs that they have brought alive. Only for accounts. */ pets?: Pet[] }
 /** What a page that knows so many kinds can draw. One that was open before an update must not break because somebody has something newer. */
 export const known = <T extends Pick<Thing, 'kind'>>(things: readonly T[], kinds: number): T[] => things.filter((t) => THING_IDS.indexOf(t.kind) < kinds);

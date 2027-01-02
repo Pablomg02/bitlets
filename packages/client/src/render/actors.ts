@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, getWorld, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, BUGS, PETS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, getWorld, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
 import { cached, matte, mix, primitive } from './geometry.ts';
 import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
 import { Trails, type Piece } from './trails.ts';
@@ -304,10 +304,10 @@ export class Actors {
       const bob = Math.sin(t * 3 + l.x) * 3;
       if (l.kind === 'token') { const r = 7.5 + Math.min(5, l.value * 0.12); this.put(this.tokens, l.x, 13 + bob, l.y, r, r, r, null, 0, t * 2.4 + l.x); continue; }
       const m = this.solid('loot'); m.position.set(l.x, 20 + bob, l.y); m.rotation.set(l.kind === 'weapon' ? -0.35 : 0, t * 1.6 + l.id, 0);
-      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else if (l.kind === 'armor') { m.geometry = armorModel(l.armor); m.position.y += 8; m.scale.setScalar(15); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
+      if (l.kind === 'weapon') { m.geometry = weaponModel(l.weapon, l.skin); m.scale.setScalar(23); } else if (l.kind === 'patch') { m.geometry = patchModel(l.patch); m.scale.setScalar(14); } else if (l.kind === 'pet') { m.geometry = patchModel('jar'); m.scale.setScalar(19); const pet = this.solid('loot'); pet.geometry = bugModel(l.pet, l.id); pet.position.set(l.x, 6 + bob, l.y); pet.rotation.copy(m.rotation); pet.scale.setScalar(8); } else if (l.kind === 'ammo') { m.geometry = ammoModel(l.ammo); m.scale.setScalar(11); } else if (l.kind === 'armor') { m.geometry = armorModel(l.armor); m.position.y += 8; m.scale.setScalar(15); } else { m.geometry = gemModel(); m.scale.setScalar(13); }
       // A second ring: this one has something of its own.
       if (l.kind === 'weapon' && l.trait) this.flat(this.ringShape, l.x, 3, l.y, 32 + Math.sin(t * 4 + l.id) * 2, TRAIT_COLOR, 0.9);
-      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : l.kind === 'armor' ? RARITY_COLORS[ARMOR[l.armor].rarity] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
+      this.flat(this.ringShape, l.x, 3, l.y, 24, l.kind === 'weapon' ? '#ffcf5a' : l.kind === 'patch' ? PATCH_COLORS[l.patch] : l.kind === 'pet' ? RARITY_COLORS[PETS[l.pet].rarity] : l.kind === 'ammo' ? AMMO_COLORS[l.ammo] : l.kind === 'armor' ? RARITY_COLORS[ARMOR[l.armor].rarity] : RARITY_COLORS[ABILITIES[l.ability].rarity], 0.75);
     }
   }
 
@@ -329,6 +329,12 @@ export class Actors {
         // The noise can be seen too, by whoever plays without sound.
         case 'pry': this.flat(this.ringShape, e.x, 4, e.y, 34 + k * 46, '#fff1b8', o * 0.7); for (let i = 0; i < 3; i++) { const a = seed + i * 2.1, d = 14 + k * 26; chunk(e.x + Math.cos(a) * d, 22 + Math.sin(k * Math.PI) * 14, e.y + Math.sin(a) * d, 3.4 * o, '#ffcf4a', a, k * 6); } break;
         case 'lid': this.flat(this.ringShape, e.x, 4, e.y, 30 + k * 60, '#ffcf4a', o * 0.9); for (let i = 0; i < 8; i++) { const a = seed + i * 0.79, d = 10 + k * 34; chunk(e.x + Math.cos(a) * d, 22 + Math.sin(k * Math.PI) * 38, e.y + Math.sin(a) * d, 5 * o, i % 2 ? '#ffcf4a' : '#fff4e2', a, k * 7); } break;
+        // The jar comes down on it, closes and goes to whoever used it.
+        case 'jar': {
+          const fall = Math.min(1, k / 0.3), fly = Math.max(0, (k - 0.45) / 0.55), m = this.solid('loot'); m.geometry = patchModel('jar'); m.position.set(e.x + (e.x2 - e.x) * fly, 24 + (1 - fall) * 46 + Math.sin(fly * Math.PI) * 40, e.y + (e.y2 - e.y) * fly); m.rotation.set(0, seed + k * 5, fly * 0.5); m.scale.setScalar(26 - fly * 14);
+          if (fall === 1) { const q = (k - 0.3) / 0.7; this.flat(this.ringShape, e.x, 4, e.y, 24 + q * 52, PATCH_COLORS.jar, 1 - q); for (let i = 0; i < 6; i++) { const a = seed + i * 1.05, d = 14 + q * 34; chunk(e.x + Math.cos(a) * d, 14 + Math.sin(q * Math.PI) * 24, e.y + Math.sin(a) * d, 4 * (1 - q), i % 2 ? PATCH_COLORS.jar : '#ffffff', a, q * 5); } }
+          break;
+        }
         case 'call': for (const late of [0, 0.22, 0.44]) { const q = (k - late) / (1 - late); if (q > 0) this.flat(this.ringShape, e.x, 5, e.y, 26 + q * 130, '#ff6a5a', (1 - q) * 0.9); } break;
         case 'flash': {
           // A burst with a tongue forward and one to each side.

@@ -3,7 +3,7 @@
  * grows, the sails of the windmills and one's own bit.
  */
 import * as THREE from 'three';
-import { COLORS, HOUSES, METRE, PLOT, Rng, airOf, areaOf, clamp, houseArea, lerp, thingOf, type Air, type Area, type Look, type Paint, type Plot, type Spot, type Thing, type ThingId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { COLORS, HOUSES, METRE, PLOT, Rng, airOf, areaOf, clamp, houseArea, lerp, thingOf, type Air, type Area, type Look, type Paint, type Plot, type SeenPet, type Spot, type Thing, type ThingId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { Actors } from '../render/actors.ts';
 import { Mesher, matte, mix, primitive, releaseBuffers } from '../render/geometry.ts';
 import { PALETTE as P } from '../render/palette.ts';
@@ -17,9 +17,10 @@ import { FLOOR, HALF, SLAB, edge, floorAt, floorsOf, into, placeOf, rooms, slotA
 import { merge, type Part } from './merge.ts';
 import { balance, isServer, windsOf } from './place.ts';
 import { MOVERS, MOVING, build, looks, moving, nameOf, pose, type Turning } from './things.ts';
+import { Herd } from './pets.ts';
 import { Walker } from './walk.ts';
 
-export interface Owner { look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; gear: Gear; tokens: number }
+export interface Owner { /** The ones that are out. */ pets: readonly SeenPet[]; look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; gear: Gear; tokens: number }
 /** Something that is not there yet, and whether it could be. */
 export interface Ghost { kind: ThingId; spot: Spot; fits: boolean; /** The one that moves, which is not drawn where it was. */ id?: number }
 /** What is pointed out: the places where something fits, what is chosen and what is in the way. */
@@ -48,7 +49,7 @@ export class PlotWorld {
   /** Floors that are built before the first picture. */
   private early: Piece[] = [];
   /** One mesh for each kind of what moves, with a second one for what shines. */ private movers = new Map<string, THREE.InstancedMesh>(); private turning: Turning[] = [];
-  private actors: Actors; private walker: Walker; private loose: Loose[] = []; private rising: Rising | null = null; private dirty = true;
+  private actors: Actors; private walker: Walker; private herd: Herd; private loose: Loose[] = []; private rising: Rising | null = null; private dirty = true;
   private dust: THREE.InstancedMesh; private puffs: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number }[] = []; private rng = new Rng(5);
   private ghost_: Ghost | null = null; private ghostRoot = new THREE.Group(); private ghostKey = ''; private hint: THREE.Mesh; private mark: THREE.Mesh; private arrow: THREE.Mesh; private pointed: Point | null = null; private shine: THREE.Mesh; private marks: Marks = {};
   /** What is left to build, a little in each frame. */
@@ -62,7 +63,7 @@ export class PlotWorld {
     const flat = (opacity: number) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 4; this.scene.add(m); return m; };
     this.hint = flat(0.5); this.mark = flat(0.95); this.arrow = new THREE.Mesh(arrowShape(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); this.arrow.visible = false; this.shine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#fff6d8', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); this.shine.visible = false; this.shine.renderOrder = 2; this.scene.add(this.arrow, this.shine, this.ghostRoot);
     this.dust = new THREE.InstancedMesh(primitive('ico0'), new THREE.MeshLambertMaterial({ color: '#fff6e6', emissive: '#ffffff', emissiveIntensity: 0.16 }), DUST); this.dust.frustumCulled = false; this.dust.count = 0; this.scene.add(this.dust);
-    this.actors = new Actors(this.scene); this.walker = new Walker(plot, new Rng(plot.next * 31 + 7)); this.update(plot, owner);
+    this.actors = new Actors(this.scene); this.walker = new Walker(plot, new Rng(plot.next * 31 + 7)); this.herd = new Herd(plot, owner.pets, plot.next * 17 + 3); this.update(plot, owner);
     const { on } = balance(plot), kinds = new Map(plot.things.map((t) => { const works = !isServer(t.kind) || on.has(t.id), look = looks(t.kind, t.id); return [`${t.kind} ${works} ${look}`, () => { this.piece(t.kind, works, look); }]; }));
     this.pending = [...land((m) => this.scene.add(m)), ...Array.from({ length: floorsOf(plot.house) }, (_, f) => () => { this.early.push(floor(plot.house, f, plot.paint)); }), ...kinds.values(), () => { this.house(); }, () => { this.settle(); }];
   }
@@ -72,7 +73,7 @@ export class PlotWorld {
   prepare(ms: number): boolean { const end = performance.now() + ms; while (this.pending.length && performance.now() < end) this.pending.shift()!(); return this.ready; }
 
   /* ---------- What there is ---------- */
-  update(plot: Plot, owner: Owner = this.owner) { if (plot !== this.plot) this.walker.update(plot); if (plot === this.plot && owner === this.owner && !this.dirty) return; this.plot = plot; this.owner = owner; this.dirty = true;
+  update(plot: Plot, owner: Owner = this.owner) { if (plot !== this.plot) this.walker.update(plot); this.herd.update(plot, owner.pets); if (plot === this.plot && owner === this.owner && !this.dirty) return; this.plot = plot; this.owner = owner; this.dirty = true;
     // What was on its way down may have been refused.
     this.loose = this.loose.filter((l) => { const there = plot.things.some((t) => t.id === l.id); if (!there) this.scene.remove(l.root); return there; }); if (this.rising && this.rising.level !== plot.house) this.endRise(); }
   private piece(kind: ThingId, on: boolean, look: number): Piece { const key = nameOf(kind, on, look, this.owner.look); let p = this.pieces.get(key); if (!p) this.pieces.set(key, (p = build(kind, on, look, this.owner.look))); return p; }
@@ -111,6 +112,11 @@ export class PlotWorld {
   /** One's own bit, led by hand: towards somewhere, or to a place. */
   push(x: number, z: number) { this.walker.push = { x, z }; }
   send(x: number, z: number) { this.walker.send(x, z); this.puff(x, 0, z, 8, 5, 0.6); }
+  /** The place among those that are out of the pet under a dot of the window, or null. */
+  petAt(x: number, y: number, reach: number) {
+    const line = ray(x, y, this.eye, this.frame), r = rooms(this.plot.house), long = Math.hypot(...line.to), boxes = [{ x: r.x, y: 0, z: r.z, w: r.w, h: topOf(this.plot.house) + 10, d: r.d }, ...this.plot.things.filter((t) => t.floor === null).map((t) => this.boxOf(t))], front = Math.min(...boxes.map((b) => into(line, b) ?? Infinity)) * long;
+    return this.herd.at(x, y, (p) => this.on(p), reach, (a, b, c) => front < Math.hypot(a - line.from[0], b - line.from[1], c - line.from[2]));
+  }
   get bit(): Point { return [this.walker.x, 24, this.walker.z]; }
   /** One's own bit waits next to the house, out of the way of whoever looks inside. */
   aside(on: boolean) { const r = rooms(this.plot.house); this.walker.wait = on; if (on) this.walker.visit(r.x + r.w / 2 + 70, r.front + 10); }
@@ -200,8 +206,8 @@ export class PlotWorld {
     for (const m of this.movers.values()) if (m.count) { m.instanceMatrix.updateRange.count = m.count * m.instanceMatrix.itemSize; m.instanceMatrix.needsUpdate = true; }
     d.rotation.order = 'XYZ';
     const at = this.ghostRoot.userData as Partial<Place>; if (this.ghost_) this.ghostRoot.position.set(at.x!, at.y! + (this.calm ? 6 : 8 + Math.sin(t * 4) * 3), at.z!); if (this.pointed) { this.arrow.position.set(this.pointed[0], this.pointed[1] + (this.calm ? 0 : Math.abs(Math.sin(t * 3.4)) * 9), this.pointed[2]); this.arrow.rotation.y = this.calm ? 0 : t * 1.6; }
-    (this.shine.material as THREE.MeshBasicMaterial).opacity = this.calm ? 0.28 : 0.2 + Math.sin(t * 4.5) * 0.12; this.walker.step(dt); const w = this.walker, bit: BitView = { id: 1, name: '', bot: false, look: this.owner.look, x: w.x, y: w.z, a: w.a, vx: w.vx, vy: w.vz, hp: 100, tokens: 0, weapon: this.owner.weapon, skin: this.owner.skin, phase: w.phase, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' };
-    this.actors.glow = mood.glow; this.actors.draw({ ...emptyScene(), bits: [bit] }, t);
+    (this.shine.material as THREE.MeshBasicMaterial).opacity = this.calm ? 0.28 : 0.2 + Math.sin(t * 4.5) * 0.12; this.walker.step(dt); this.herd.step(dt, this.walker); const w = this.walker, bit: BitView = { id: 1, name: '', bot: false, look: this.owner.look, x: w.x, y: w.z, a: w.a, vx: w.vx, vy: w.vz, hp: 100, tokens: 0, weapon: this.owner.weapon, skin: this.owner.skin, phase: w.phase, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' };
+    this.actors.glow = mood.glow; this.actors.draw({ ...emptyScene(), bits: [bit], bugs: this.herd.views() }, t);
     this.watch(renderer.domElement);
     c.position.set(...(standing(eye) as [number, number, number])); c.rotation.set(-eye.pitch, eye.yaw, 0, 'YXZ'); c.aspect = f.width / f.height; c.setViewOffset(f.width, f.height, f.width / 2 - f.x - f.w / 2, f.height / 2 - f.y - f.h / 2, f.width, f.height); c.updateProjectionMatrix(); renderer.render(this.scene, c);
   }

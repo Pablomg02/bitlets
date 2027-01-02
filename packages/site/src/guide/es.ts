@@ -242,6 +242,10 @@ ${p.cards([
   { picture: 'frost', alt: 'Un bit congelado anda despacio dentro de un círculo de hielo y otro se escapa', title: p.t.patch.frost, text: `La lanzas adonde apuntas, hasta a ${p.metres(p.PATCHES.frost.reach)}, y las paredes la paran. Quien esté a menos de ${p.metres(p.PATCHES.frost.radius)} cuando cae pierde un ${p.percent(1 - p.PATCHES.frost.speed)} de velocidad, bugs incluidos. Con el ratón o con el dedo, pulsa primero el botón y luego el sitio.` },
   { picture: 'smoke', alt: 'Una nube de humo espesa esconde a quien está dentro, y un bit lo busca', title: p.t.patch.smoke, text: `Una nube de ${p.metres(p.PATCHES.smoke.radius * 2)} de ancho a tu alrededor. Nadie ve a quien está dentro salvo su equipo, tampoco los bots ni los bugs. Si disparas o lanzas algo desde ahí, todos te ven un momento.` },
 ], 'two')}
+<h3>Bugs en un tarro</h3>
+<p>Con un tarro puedes atrapar un bug vivo y llevártelo a casa como ${to('plot', 'mascota')}. Primero hazle daño: cuando le salga un tarro encima, acércate y usa el tuyo. Los grandes no caben.</p>
+${p.jars(['Bug', 'Vida que puede quedarle', 'Rareza'])}
+<p>El bug que atrapas no suelta nada ni cuenta como borrado. Ocupa el sitio de un consumible hasta que subas a la nube. Si te borran, otro puede llevárselo.</p>
 <h3>Sin pagar</h3>
 <p>Cada vez que empiezas, el primer bug que borras suelta un ${p.t.patch.patch.toLowerCase()}. Después sueltan algo de vez en cuando, y ${to('bugs', 'los grandes')}, menos El Monolito, siempre. Si te borran, los que lleves caen al suelo. Si borras a alguien, puedes recoger los suyos. Los que te queden al subir a la nube se guardan en ${to('collection', 'tu inventario')}, menos el ${p.t.patch.patch.toLowerCase()} del primer bug.</p>
 <h2>Cofres</h2>
@@ -576,6 +580,8 @@ ${p.bench(['Nivel', 'Precio', 'Capacidad que pide', 'Espera después de cada arm
 <p>Los árboles, los bancos, una valla, las tiras de luces o un huerto no ayudan en nada, pero hacen que el sitio sea tuyo. En <strong>${p.t.plot.week.week}</strong> hay otras ${p.plot.shelf} cosas que cambian cada lunes. Todas vuelven alguna otra semana al mismo precio, y lo que has comprado es tuyo para siempre.</p>
 <p>La casa también te pide cosas de la isla, como abrir cofres, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
 <p><strong>Si vas a por todas, hay un trofeo.</strong> Te lo da la casa, sin pedirte ningún encargo, la primera vez que subes a la nube con un arma MK5 o con el ${to('upload', 'extra')} de +${p.percent(p.BONUS.at(-1)!.part)}.</p>
+<h2>Mascotas</h2>
+<p>Los bugs que atrapas ${to('machines', 'en un tarro')} y subes a la nube viven aquí. Puede haber ${p.plot.pets.out} sueltas a la vez, cada una con su manera de andar, y caben ${p.plot.pets.most} en total. Pulsa en una, o en el tarro de al lado, para elegir su nombre de una lista, guardarla o soltarla. No hay que darles de comer, y en la isla no te ayudan. Tus vecinos ven las que estén fuera.</p>
 <h2>Construir</h2>
 <ul>
 <li>Pulsa <strong>${p.t.plot.build}</strong>, elige algo y luego su sitio. El suelo te dice dónde cabe: un borde blanco si cabe y rayas si no. Dentro de casa, los huecos se iluminan.</li>

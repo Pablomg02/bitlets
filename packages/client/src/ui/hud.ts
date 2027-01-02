@@ -1,4 +1,4 @@
-import { type Mk, nextFor, isWorkshop, SEEN_MK, UPGRADES, ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId, gunStats, type TraitId } from '@bitlets/shared';
+import { type Mk, nextFor, isWorkshop, SEEN_MK, UPGRADES, ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type PetId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId, gunStats, type TraitId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, traitDoes, upgradeDoes, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
@@ -6,8 +6,9 @@ import type { GameView } from '../render/view.ts';
 import { ARMOR_BLUE, HEALTH } from '../render/palette.ts';
 import type { Skill } from '../touch/thumbs.ts';
 import { needsVest, prospect, unwilling } from './pacts.ts';
-import { bottle, coin, faceOf, h, plate, tabs, tokens } from './dom.ts';
+import { bottle, coin, faceOf, h, jarIcon, plate, tabs, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, bolt, heart, islandIcon, menuIcon, peaceIcon, radarIcon, shopIcon, uploadIcon, weaponIcon } from './icons.ts';
+import { toCatch } from './jars.ts';
 import { prizeLine } from './round.ts';
 import { BigMap, FAINT, GROUND, drawMap } from './map.ts';
 
@@ -84,6 +85,8 @@ export class Hud {
   private carried: readonly PatchId[] = []; private lastHp = 0; private boughtFor = 0; private nudge: number | null = null; private nudgeFor = 0;
   /** Whether the player has used one, or has been told how to. It is not kept: the hint comes back with the next visit. */
   private knows = false;
+  /** Somebody in a jar that goes free if their button is pressed again, and seconds left for it. And the place of the jar that would catch somebody now. */
+  private freeing: { i: number; pet: PetId } | null = null; private freeFor = 0; private catching = -1;
   /** Its own sign of peace: whether it is up, and seconds until it can make another one. */
   private signed = false; private signWait = 0;
   /** The step of the bonus that it has reached, and seconds left of saying so. */
@@ -113,6 +116,7 @@ export class Hud {
     if (typeof p.ability === 'string') words.ability = x.ability[p.ability as keyof typeof x.ability];
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
+    if (typeof p.pet === 'string') words.pet = lower(x.pet[p.pet as PetId]);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
     this.say(fill(this.act.fingers() && code === 'pact_ready' ? x.pact.readyTouch : this.act.fingers() && code === 'no_bullets_swap' ? x.swapTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') || code === 'round_won' ? 6 : 2.8);
   }
@@ -277,7 +281,14 @@ export class Hud {
     }
     if ((this.nudgeFor -= dt) <= 0) this.nudge = null;
     if (this.throwing !== null) { if (patches[this.throwing] !== 'frost') this.throwing = null; else this.say(x.throwWhere, 0.2); }
+    if (this.freeing && ((this.freeFor -= dt) <= 0 || me.caught[this.freeing.i] !== this.freeing.pet)) this.freeing = null;
     this.carried = patches; this.lastHp = me.hp;
+  }
+  /** The button of a jar with somebody inside. The first time it only says what it is for. Returns whom to let go, if that is what they want. */
+  jar(i: number): { i: number; pet: PetId } | null {
+    const { me } = this, at = i - (me?.patches.length ?? 0), pet = me?.caught[at], x = t(); if (!pet) return null;
+    if (this.freeing?.i === at && this.freeing.pet === pet) { this.freeing = null; this.say('', 0); return { i: at, pet }; }
+    this.freeing = { i: at, pet }; this.freeFor = 4; this.say(this.act.fingers() ? x.jarAgainTouch : fill(x.jarAgain, { key: i + 1 }), this.freeFor); return null;
   }
   private vitals(me: Self, match: Match) {
     const x = t(), v = match.scene.vehicles.find((q) => q.id === me.vehicle), drives = !!v && v.driver === match.id;
@@ -314,7 +325,15 @@ export class Hud {
       const id = me.abilities[i as 0 | 1]; this.meter(shade, 'height', me.frozen > 0 && stuck(id) ? 100 : (cool[i as 0 | 1] / ABILITIES[id].cooldown) * 100);
       this.when(button, id + x.play, () => { text.replaceChildren(h('b', null, 'QE'[i]!), abilityIcon(id), h('span', null, x.ability[id])); button.title = x.abilityInfo[id]; });
     });
-    this.slots.forEach((b, i) => { const p = me.patches[i]; this.when(b, `${p}${x.play}`, () => { b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : [])); b.classList.toggle('empty', !p); b.title = p ? itemInfo(p) : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : x.emptySlot); }); b.classList.toggle('nudge', this.nudge === i); b.classList.toggle('ready', this.throwing === i); });
+    const now = toCatch(match); this.catching = now?.near ? now.slot : -1;
+    this.slots.forEach((b, i) => {
+      const p = me.patches[i], pet = p ? undefined : me.caught[i - me.patches.length];
+      this.when(b, `${p}${pet}${x.play}`, () => {
+        b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : pet ? [jarIcon(pet), h('span', { class: 'what' }, x.pet[pet], h('small', null, x.inJar))] : []));
+        b.classList.toggle('empty', !p && !pet); b.title = p ? itemInfo(p) : pet ? x.pet[pet] : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : pet ? `${x.patch.jar}: ${lower(x.pet[pet])}` : x.emptySlot);
+      });
+      b.classList.toggle('nudge', this.nudge === i || this.catching === i); b.classList.toggle('ready', this.throwing === i || (this.freeing !== null && this.freeing.i === i - me.patches.length));
+    });
   }
   /** What a button uses, for whoever wants to aim it. */
   skill(button: Element): Skill | null {

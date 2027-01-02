@@ -4,7 +4,7 @@
  * Positions are world units rounded to integers, angles are centiradians and times are seconds unless noted.
  */
 import type { Step } from './steps.ts';
-import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, Mk, TraitId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
+import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, PatchId, PetId, Mk, TraitId, VehicleId, WeaponId, WeaponSkin } from './content.ts';
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
@@ -15,7 +15,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 33;
+export const PROTOCOL = 34;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -73,6 +73,8 @@ export type ClientMessage =
   | { t: 'order'; item: ItemId }
   /** `x` and `y` are where it points, for what is thrown. */
   | { t: 'patch'; i: number; x?: number; y?: number }
+  /** Lets a bug out of its jar: its place among those it carries, and which one it is. */
+  | { t: 'free'; i: number; pet: PetId }
   /** Starts or cancels the upload. */
   | { t: 'upload' }
   /** Makes the sign of peace. */
@@ -102,8 +104,8 @@ export type BugRow = [number, number, number, number, number, number, number, nu
 export const BUG_FLAG = { chasing: 1, drawn: 2, aiming: 4, half: 8 } as const;
 /** id, x, y, angle, battery in percent, driver id or -1, passenger id or -1, kind index */
 export type VehicleRow = [number, number, number, number, number, number, number, number];
-/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets, 5 armour), x, y, value (tokens, or index in the matching id list), skin and trait of a weapon, number of bullets or points left */
-export type LootRow = [number, 0 | 1 | 2 | 3 | 4 | 5, number, number, number, number];
+/** id, kind (0 token, 1 weapon, 2 ability, 3 patch, 4 bullets, 5 armour, 6 a bug in a jar), x, y, value (tokens, or index in the matching id list), skin and trait of a weapon, number of bullets or points left */
+export type LootRow = [number, 0 | 1 | 2 | 3 | 4 | 5 | 6, number, number, number, number];
 
 /** id, x, y, tenths of a second left */
 export type SmokeRow = [number, number, number, number];
@@ -141,6 +143,8 @@ export type FxEvent =
   | { k: 'meteor'; x: number; y: number; r: number }
   /** It flies from one place to the other for FROST_SECONDS, and slows down everybody that far from it. */
   | { k: 'frost'; x: number; y: number; x2: number; y2: number; r: number; o: number }
+  /** A bug goes from one place to the jar of `o`, in the other. */
+  | { k: 'jar'; x: number; y: number; x2: number; y2: number; o: number }
   /** The Monolith falls there MEGA.landing seconds later, and hits that far. With no `r`, it leaves. */
   | { k: 'fall'; x: number; y: number; r: number }
   /** Its ray goes from one place to the other MEGA.lane.warning seconds later, and hits that far from the line. */
@@ -153,7 +157,7 @@ export type FxEvent =
 export interface Self {
   x: number; y: number; vx: number; vy: number; kx: number; ky: number;
   hp: number; tokens: number; weapon: WeaponId; skin: WeaponSkin; trait?: TraitId; mk?: Mk; abilities: [AbilityId, AbilityId];
-  cooldowns: [number, number]; patches: PatchId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
+  cooldowns: [number, number]; patches: PatchId[]; /** The bugs in its jars. */ caught: PetId[]; bombs: number; /** A bomb vest: it is somebody's ally. */ vest: boolean; armor: Worn | null; vehicle: number; upload: [number, number] | null;
   /** What it has ordered, and seconds until it arrives. */
   order: { item: ItemId; left: number } | null;
   overclock: number; encrypt: number; shield: number; cloak: number; frost: number; /** On the spot. */ frozen: number;
@@ -193,10 +197,10 @@ export type NoticeCode =
   | 'hunted' | 'market_sold' | 'market_won' | 'upgraded' | 'upgrade_most' | 'upgrade_middle' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_rich' | 'pact_armed' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left'
-  | 'round_won' | 'round_winner' | 'upload_closed' | 'upload_edge' | 'pact_none';
+  | 'round_won' | 'round_winner' | 'upload_closed' | 'upload_edge' | 'pact_none' | 'caught' | 'took_pet' | 'jar_far' | 'jar_strong' | 'jar_big';
 
 /** What was lost with a bit, besides its tokens: only what could be lost. */
-export interface Lost { weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId }; ability?: AbilityId; armor?: Worn; supplies?: Supplies }
+export interface Lost { weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId }; ability?: AbilityId; armor?: Worn; supplies?: Supplies; pets?: PetId[] }
 
 export interface MatchSummary {
   seconds: number; kills: number; bugs: number;
@@ -264,6 +268,8 @@ export type ServerMessage =
       next?: Nearest;
       /** The bullets and consumables that are in the inventory now. With `full` there was no room for some, which are lost. */
       supplies?: Supplies & { full?: 1 };
+      /** The bugs that it has gone home with. `homeless` are those for which there was no room, which are let go. */
+      pets?: PetId[]; homeless?: number;
       /** What this life has opened in the menu of the account: an upload, or something that it has won for the inventory. */
       opens?: Step;
       /** What it has added to the weekly league, and the place where it leaves one, once the league has opened for the account. `ahead` is who comes before, and the points that it takes to pass them. */
