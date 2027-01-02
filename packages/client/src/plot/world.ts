@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { COLORS, HOUSES, METRE, PLOT, Rng, airOf, areaOf, clamp, houseArea, lerp, thingOf, type Air, type Area, type Look, type Paint, type Plot, type Spot, type Thing, type ThingId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { Actors } from '../render/actors.ts';
-import { Mesher, matte, mix, primitive } from '../render/geometry.ts';
+import { Mesher, matte, mix, primitive, releaseBuffers } from '../render/geometry.ts';
 import { PALETTE as P } from '../render/palette.ts';
 import { emptyScene, type BitView } from '../render/scene.ts';
 import { moodAt } from '../render/sky.ts';
@@ -196,6 +196,7 @@ export class PlotWorld {
     const at = this.ghostRoot.userData as Partial<Place>; if (this.ghost_) this.ghostRoot.position.set(at.x!, at.y! + (this.calm ? 6 : 8 + Math.sin(t * 4) * 3), at.z!); if (this.pointed) { this.arrow.position.set(this.pointed[0], this.pointed[1] + (this.calm ? 0 : Math.abs(Math.sin(t * 3.4)) * 9), this.pointed[2]); this.arrow.rotation.y = this.calm ? 0 : t * 1.6; }
     (this.shine.material as THREE.MeshBasicMaterial).opacity = this.calm ? 0.28 : 0.2 + Math.sin(t * 4.5) * 0.12; this.walker.step(dt); const w = this.walker, bit: BitView = { id: 1, name: '', bot: false, look: this.owner.look, x: w.x, y: w.z, a: w.a, vx: w.vx, vy: w.vz, hp: 100, tokens: 0, weapon: this.owner.weapon, skin: this.owner.skin, phase: w.phase, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' };
     this.actors.glow = mood.glow; this.actors.draw({ ...emptyScene(), bits: [bit] }, t);
+    this.watch(renderer.domElement);
     c.position.set(...(standing(eye) as [number, number, number])); c.rotation.set(-eye.pitch, eye.yaw, 0, 'YXZ'); c.aspect = f.width / f.height; c.setViewOffset(f.width, f.height, f.width / 2 - f.x - f.w / 2, f.height / 2 - f.y - f.h / 2, f.width, f.height); c.updateProjectionMatrix(); renderer.render(this.scene, c);
   }
   /** The light that they have chosen, from 0 to 1 of a day, or null for that of their clock. */
@@ -203,6 +204,7 @@ export class PlotWorld {
 
   /** Small pictures of what can be bought, taken with the same renderer between two frames. */
   photograph(renderer: THREE.WebGLRenderer, wanted: readonly { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]) {
+    this.watch(renderer.domElement);
     const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 6000), sun = new THREE.DirectionalLight('#ffe6c0', 0.72), W = 192, H = 144; sun.position.set(-260, 620, 420); scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.72)); scene.background = new THREE.Color(); cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.setPixelRatio(1); renderer.setSize(W, H, false);
     for (const { kind, canvas } of wanted) {
       const level = Math.min(HOUSES.length - 1, this.plot.house + 1), own = kind === 'house' ? [...Array.from({ length: floorsOf(level) }, (_, f) => floor(level, f, this.plot.paint)), roof(level, COLORS[this.owner.look.color] ?? COLORS[0]!, this.plot.paint)] : null, root = new THREE.Group(); for (const p of own ?? [this.piece(kind as ThingId, true, looks(kind as ThingId, 1))]) this.group(p, this.skins, root);
@@ -212,10 +214,24 @@ export class PlotWorld {
     }
     renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
   }
+  private canvas: HTMLCanvasElement | null = null;
+  private watch(canvas: HTMLCanvasElement | null) {
+    if (canvas === this.canvas) return;
+    this.canvas?.removeEventListener('webglcontextlost', this.release);
+    this.canvas = canvas; canvas?.addEventListener('webglcontextlost', this.release);
+  }
+  private release = () => {
+    // The pictures in the shop can use pieces that are no longer in the scene.
+    for (const p of this.pieces.values()) release(p); for (const p of this.early) release(p);
+    if (this.shell) for (const p of [...this.shell.floors, this.shell.roof]) release(p);
+    if (this.goods) release(this.goods.piece);
+    releaseBuffers(this.scene);
+  };
   /** Leaves nothing in the graphics card. Models that a match also uses are only let go: if one is needed again it goes back by itself. */
   dispose() {
-    for (const p of this.pieces.values()) release(p); for (const p of this.early) release(p); if (this.shell) for (const p of [...this.shell.floors, this.shell.roof]) release(p); if (this.goods) release(this.goods.piece); this.pending = []; this.sun.shadow.map?.dispose(); this.sun.dispose();
-    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); for (const q of [m.material].flat()) q.dispose(); if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); for (const s of [this.skins, this.pale, this.faint]) for (const m of Object.values(s)) m.dispose(); this.jewel.dispose(); this.scene.clear(); this.pieces.clear();
+    this.watch(null); this.release(); this.pending = [];
+    this.scene.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.dispose(); });
+    for (const s of [this.skins, this.pale, this.faint]) for (const m of Object.values(s)) m.dispose(); this.jewel.dispose(); this.scene.clear(); this.pieces.clear();
   }
 }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, getWorld, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
-import { matte, mix, primitive } from './geometry.ts';
+import { cached, matte, mix, primitive } from './geometry.ts';
 import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
 import { Trails, type Piece } from './trails.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, stallFront, stallModel, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
@@ -35,8 +35,11 @@ export class Actors {
   private trails = new Trails();
   private dummy = new THREE.Object3D();
   private tint = new THREE.Color();
-  private ringShape = flat(new THREE.RingGeometry(0.84, 1, 30)); private wideRing = flat(new THREE.RingGeometry(0.6, 1, 30)); private disc = flat(new THREE.CircleGeometry(1, 30));
-  private arc = flat(new THREE.RingGeometry(0.5, 1, 12, 1, -0.95, 1.9)); private beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
+  private ringShape = cached('effect-ring', () => flat(new THREE.RingGeometry(0.84, 1, 30)));
+  private wideRing = cached('effect-wide', () => flat(new THREE.RingGeometry(0.6, 1, 30)));
+  private disc = cached('effect-disc', () => flat(new THREE.CircleGeometry(1, 30)));
+  private arc = cached('effect-arc', () => flat(new THREE.RingGeometry(0.5, 1, 12, 1, -0.95, 1.9)));
+  private beam = cached('effect-beam', () => new THREE.CylinderGeometry(1, 1, 1, 14, 1, true));
 
   /** One of each kind of thing that needs a shader of its own, still to be prepared. */
   private rehearsal: THREE.Mesh[];
