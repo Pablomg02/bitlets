@@ -64,7 +64,7 @@ test('a use hint skips a closer item belonging to somebody else and keeps the fi
 });
 
 test('a busy room keeps going, and tokens are never created or lost without being reported', () => {
-  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, looks: 0, gear: 0, plot: 0, plot_sale: 0, tip: 0, armory: 0, bonus: 0, refund: 0, prize: 0 };
+  const flow: Record<TokenFlow, number> = { bug: 0, entry: 0, start: 0, sale: 0, machine: 0, vanished: 0, removed: 0, upload: 0, looks: 0, gear: 0, plot: 0, plot_sale: 0, tip: 0, armory: 0, bonus: 0, refund: 0, prize: 0, bench: 0, daily: 0 };
   const sim = new Sim({ seed: 7, events: { flow: (k, n) => { flow[k] += n; } } });
   sim.fillWithBots(40, true);
   const total = () => sim.bits.reduce((n, b) => n + b.tokens, 0) + sim.loot.reduce((n, l) => n + (l.kind === 'token' ? l.value : 0), 0) + sim.bugs.reduce((n, m) => n + (m.type === 'ransomware' && !m.gone ? m.pile : 0), 0);

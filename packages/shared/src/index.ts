@@ -16,6 +16,7 @@ export * from './gun.ts';
 export * from './traits.ts';
 export * from './supplies.ts';
 export * from './armory.ts';
+export * from './bench.ts';
 export * from './movement.ts';
 export * from './protocol.ts';
 export * from './world.ts';
