@@ -179,7 +179,7 @@ test('going up is told once, and the rest of the ways a week ends stay where the
 });
 
 test('Escape puts the card of a new league away, and nothing else', async () => {
-  const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), said: boolean[] = []; key('Escape'); dialog.promoted({ week: 1, league: 0, place: 2, points: 5, played: true, moved: 1 }, (look) => said.push(look)); assert.ok(dialog.open); key('Enter'); assert.ok(dialog.open); key('Escape'); assert.deepEqual([dialog.open, said], [false, [false]]); key('Escape'); dialog.message('a', 'b', 'c'); key('Escape'); assert.ok(dialog.open); assert.equal(said.length, 1);
+  const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), said: boolean[] = []; key('Escape'); dialog.promoted({ week: 1, league: 0, place: 2, points: 5, played: true, moved: 1 }, (look) => said.push(look)); assert.ok(dialog.open); key('Enter'); assert.ok(dialog.open); key('Escape'); assert.deepEqual([dialog.open, said], [false, [false]]); key('Escape'); dialog.message('a', 'b', 'c'); assert.ok(dialog.open && dialog.leavable); key('Escape'); assert.ok(!dialog.open); assert.equal(said.length, 1);
 });
 
 test('the closest goal is the one that takes the fewest lives', () => {
