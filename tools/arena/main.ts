@@ -3,6 +3,8 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { BOT_LEVEL_IDS, BOT_MIX, WEAPON_IDS, type WeaponId } from '@bitlets/shared';
+import { ELIMINATION } from '@bitlets/shared';
+import type { Ended, LastResult } from './last.ts';
 import { contestant, kitOf, noTally, worthOf, type DuelResult, type Job, type Result, type RoomResult, type Tally } from './play.ts';
 
 const HELP = `Makes bots compete to see which ones play better.
@@ -23,7 +25,10 @@ basic weapon and no more. A weapon may have a trait, such as raygun-long: see TR
   --size <n>       bits in each one (40)
   --seed <n>       to repeat it with other numbers (1)
   --workers <n>    processors it uses (half of them)
-  --details        weapons, armour and abilities, too`;
+  --details        weapons, armour and abilities, too
+
+  npm run arena -- --eliminations 60                         how eliminations go with bots
+  npm run arena -- +rifle+light+patch --eliminations 60      the same when six of them bring that`;
 
 /** tsx does not reach worker threads by itself. */
 const START = `import('tsx/esm/api').then(({ register }) => { register(); return import(${JSON.stringify(new URL('./worker.ts', import.meta.url).href)}); });`;
@@ -80,11 +85,23 @@ function rooms(all: RoomResult[], names: string[], details: boolean) {
   console.log(`\n${table(['Ability', 'Uses', 'Ends in a deletion'], Object.entries(a).map(([k, x]) => [k, String(x.uses), percent(x.kills / x.uses)]))}`);
 }
 
+const mean = (list: number[]) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
+function eliminations(all: LastResult[]) {
+  const ended = all.flatMap((r) => r.ended), clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`, long = all.map((r) => r.seconds).sort((a, b) => a - b), at = (p: number) => clock(long[Math.floor((long.length - 1) * p)]!);
+  console.log(`\nThey last ${at(0.5)}, and nine out of ten between ${at(0.05)} and ${at(0.95)}. ${all.filter((r) => !r.ended.some((e) => e.place === 1)).length} without a winner\n\n${table(['Minute', ...all.reduce((a, r) => (r.left.length > a.length ? r.left : a), [] as number[]).map((_, i) => String(i))], [['Left', ...Array.from({ length: Math.max(...all.map((r) => r.left.length)) }, (_, i) => mean(all.map((r) => r.left[i] ?? 1)).toFixed(1))]])}`);
+  const by = (list: Ended[]) => (['bit', 'bug', 'edge', 'uploaded'] as const).map((k) => percent(list.filter((e) => e.by === k).length / list.length));
+  console.log(`\n${table(['Place', 'Won', 'Goes home', 'Prize', 'Deletes', 'By a bit', 'By a bug', 'By the edge', 'Uploads'], [['1', (e: Ended) => e.place === 1], ['2', (e: Ended) => e.place === 2], ['3', (e: Ended) => e.place === 3], ['4 and 5', (e: Ended) => e.place === 4 || e.place === 5], ['The rest', (e: Ended) => e.place !== null && e.place > 5], ['Uploads before', (e: Ended) => e.place === null], ['All', () => true]].map(([n, test]) => { const l = ended.filter(test as (e: Ended) => boolean); return [n as string, ...[l.map((e) => e.won), l.map((e) => e.home), l.map((e) => e.prize)].map((x) => mean(x).toFixed(0)), mean(l.map((e) => e.kills)).toFixed(1), ...(l.length ? by(l) : ['', '', '', ''])]; }))}`);
+  const groups = new Map<string, Ended[]>(); for (const e of ended) for (const k of [e.level, ...(ended.some((o) => o.who !== e.who) ? [`${e.who === 'nothing' ? 'with' : ''} ${e.who}`.trim()] : [])]) groups.set(k, [...(groups.get(k) ?? []), e]);
+  console.log(`\n${table(['', 'Of every 24', 'Wins', 'A fair share', 'Among the first five', 'Goes home', 'Prize', 'Out in the first minute', 'In the second'], [...groups].map(([k, l]) => { const n = l.length / all.length, w = l.filter((e) => e.place === 1).length / all.length; return [k, n.toFixed(1), `${percent(w)} ±${Math.round(doubt(w, all.length) * 100)}`, percent(n / ELIMINATION.size), percent(l.filter((e) => e.place !== null && e.place <= 5).length / all.length / 5), mean(l.map((e) => e.home)).toFixed(0), mean(l.map((e) => e.prize)).toFixed(0), percent(l.filter((e) => e.at < 60 && e.by !== 'uploaded').length / l.length), percent(l.filter((e) => e.at >= 60 && e.at < 120 && e.by !== 'uploaded').length / l.length)]; }))}`);
+}
+
 async function main() {
   const text = { type: 'string' } as const, flag = { type: 'boolean' } as const;
-  const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { duels: text, weapon: text, rooms: text, minutes: text, size: text, seed: text, workers: text, details: flag, help: flag } });
+  const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { duels: text, weapon: text, rooms: text, minutes: text, size: text, seed: text, workers: text, details: flag, help: flag, eliminations: text } });
   if (v.help) { console.log(HELP); return; }
-  const number = (name: 'duels' | 'rooms' | 'minutes' | 'size' | 'seed' | 'workers', fallback: number, least: number) => { const n = v[name] === undefined ? fallback : Number(v[name]); if (!Number.isInteger(n) || n < least) throw new Error(`--${name} needs a whole number from ${least}`); return n; };
+  const number = (name: 'duels' | 'rooms' | 'minutes' | 'size' | 'seed' | 'workers' | 'eliminations', fallback: number, least: number) => { const n = v[name] === undefined ? fallback : Number(v[name]); if (!Number.isInteger(n) || n < least) throw new Error(`--${name} needs a whole number from ${least}`); return n; };
+  const workers = number('workers', Math.max(1, Math.floor(availableParallelism() / 2)), 1);
+  if (v.eliminations !== undefined) { const kit = positionals[0] ?? null; if (kit) kitOf(kit); eliminations((await play(Array.from({ length: number('eliminations', 40, 1) }, (_, i): Job => ({ kind: 'last', seed: number('seed', 1, 0) * 1_000_003 + i, kit, some: 6 })), workers)).filter((r) => r.kind === 'last')); return; }
   // Repeating one gives it more places in the matches. By default there are as many of each as in the public ones.
   const everybody = positionals.length ? positionals : BOT_LEVEL_IDS.flatMap((l) => Array<string>(BOT_MIX[l]).fill(l)), names = [...new Set(everybody)]; names.forEach((n) => { contestant(n); kitOf(n); });
   if (names.length < 2) throw new Error('It takes at least two to compete');
@@ -92,7 +109,7 @@ async function main() {
   const seed = number('seed', 1, 0) * 1_000_003, minutes = number('minutes', 15, 1), size = number('size', 40, 2), jobs: Job[] = [];
   for (let i = 0; i < number('rooms', 12, 0); i++) jobs.push({ kind: 'room', seed: seed + i, minutes, size, contestants: everybody });
   for (let i = 0; i < number('duels', 300, 0); i++) names.forEach((a, k) => names.slice(k + 1).forEach((b) => jobs.push({ kind: 'duel', seed: seed + i, a, b, ...(weapons ? { weapons } : {}) })));
-  const results = await play(jobs, number('workers', Math.max(1, Math.floor(availableParallelism() / 2)), 1));
+  const results = await play(jobs, workers);
   const d = results.filter((r) => r.kind === 'duel'), r = results.filter((x) => x.kind === 'room');
   if (d.length) duels(d, names, !!v.details);
   if (r.length) rooms(r, names, !!v.details);

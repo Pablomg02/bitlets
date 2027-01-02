@@ -4,6 +4,7 @@ import {
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
   WARES, bestMk, refundOf,
 } from '@bitlets/shared';
+import { ELIMINATION, aliveIn, type Mode } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { noMarks, type Marks } from '../storage/armories.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -18,6 +19,8 @@ const SILENT = TICK_RATE;
 /** Ticks after a cut in which what arrives was pressed before it. It comes all together, and it is thrown away. */
 const LUMP = TICK_RATE / 4;
 const SPECTATE_SECONDS = 90;
+/** How long those who are out of an elimination can stay once it is over. */
+const OVER_SECONDS = 20;
 /** Bytes waiting to leave a connection from which it is not keeping up. About five seconds of snapshots. */
 const MAX_BACKLOG = 8 * 1024;
 /** What a browser closes with when it leaves the page. */
@@ -49,6 +52,8 @@ export interface Player {
   collection: Set<string>; discovered: { weapon: WeaponId; skin: WeaponSkin }[];
   /** What of what this life came in with had been bought in the armoury. */
   marks: Marks;
+  /** Who it follows once it is out of an elimination. */
+  watches: Bit | null;
   /** How many lives it has started since it came in, and whether it has uploaded in one. It goes with the connection. */
   lives: number; uploaded: boolean;
 }
@@ -89,6 +94,9 @@ export interface RoomHost {
 export class Room {
   readonly code: string;
   readonly isPrivate: boolean;
+  readonly mode: Mode;
+  /** The code to come back to a private elimination: that of its waiting room, which is there for the next one too. */
+  invite: string | null = null;
   /** Where the request for a private room came from. */
   readonly owner: string;
   readonly sim: Sim;
@@ -100,30 +108,46 @@ export class Room {
   private size: number;
   private ticks = 0;
   private telemetry: Telemetry | null;
+  /** When an elimination ended. */
+  private over: number | null = null;
 
-  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null, bots: BotChoice = 'mixed') {
-    this.code = code; this.isPrivate = isPrivate; this.owner = owner; this.size = size; this.host = host; this.emptySince = Date.now();
+  constructor(code: string, isPrivate: boolean, owner: string, size: number, seed: number, host: RoomHost, telemetry: Telemetry | null, bots: BotChoice = 'mixed', mode: Mode = 'king') {
+    this.code = code; this.isPrivate = isPrivate; this.mode = mode; this.owner = owner; this.size = mode === 'elimination' ? Math.min(size, ELIMINATION.size) : size; this.host = host; this.emptySince = Date.now();
     const t = this.telemetry = isPrivate ? null : telemetry;
     this.sim = new Sim({
-      seed, bots,
+      seed, bots, mode,
       events: {
         // The last one is what stays on the screen, and that a weapon is lent matters more than that it is new.
         notice: (b, code, p) => { const pl = this.playerOf(b); if (pl) { if (code === 'lent_weapon') this.discover(pl); this.send(pl, { t: 'notice', code, ...(p ? { p } : {}) }); if (code === 'took_weapon' || code === 'bought') this.discover(pl); } },
         deleted: (b, by, lost) => {
-          t?.deleted(b, by, this.sim.time); t?.life(b, by ? 'deleted' : 'left', 0, lost);
+          const home = b.life.round?.home ?? 0; t?.deleted(b, by, this.sim.time); if (b.life.round) t?.round(b, home); else t?.life(b, by ? 'deleted' : 'left', 0, lost);
           const pl = this.playerOf(b);
-          if (pl) this.end(pl, 'deleted', 0, lost, by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon, ...leftTo(b) } : by?.kind === 'bug' ? { bug: by.bug, ...leftTo(b) } : by ? { vest: 1 } : undefined);
+          if (pl && b.life.round) pl.watches = by?.kind === 'bit' && !by.bit.gone ? by.bit : this.closest(b);
+          if (pl) this.end(pl, 'deleted', home, lost, by?.kind === 'edge' ? { edge: 1 } : by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon, ...leftTo(b) } : by?.kind === 'bug' ? { bug: by.bug, ...leftTo(b) } : by ? { vest: 1 } : undefined);
         },
-        uploaded: (b, tokens) => { t?.life(b, 'uploaded', tokens + gearWorth(b), tokens); const pl = this.playerOf(b); if (pl) this.end(pl, 'uploaded', tokens, 0); },
+        uploaded: (b, tokens) => { if (b.life.round) { t?.round(b, tokens + gearWorth(b)); if (b.life.round.place === 1) this.finished(b); } else t?.life(b, 'uploaded', tokens + gearWorth(b), tokens); const pl = this.playerOf(b); if (pl) { if (b.life.round) pl.watches = this.closest(b); this.end(pl, 'uploaded', tokens, 0); } },
         shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n, bot) => t?.flow(s, n, bot),
         sample: (b, z) => t?.sample(b, z, this.playerOf(b)?.account ?? null),
       },
     });
-    this.sim.fillWithBots(size, true);
+    if (mode === 'king') this.sim.fillWithBots(size, true);
   }
 
+  /* ---------- Eliminations ---------- */
+  /** Everybody who was waiting is on the coast: bots take the places that are left, and the door closes. */
+  begin() { this.sim.fillWithBots(this.size); this.sim.begin(); }
+  /** Nobody else can come in, so once everybody has gone there is nothing to keep it for. */
+  get isSpent() { return this.mode === 'elimination' && !this.players.size; }
+  /** It has its winner, and whoever is still here only looks. */
+  get isOver() { return this.over !== null; }
+  private finished(winner: Bit) { this.over = Date.now(); for (const p of this.players) if (p.bit !== winner) this.send(p, { t: 'notice', code: 'round_winner', p: { name: winner.name } }); }
+  private closest(to: Bit): Bit | null { return aliveIn(this.sim).filter((b) => b !== to).sort((a, b) => Math.hypot(a.x - to.x, a.y - to.y) - Math.hypot(b.x - to.x, b.y - to.y))[0] ?? null; }
+  /** Who somebody who is out looks at. When they fall too, whoever is closest to where they did. */
+  private watchedBy(p: Player): Bit | null { if (this.mode === 'king' || !p.bit.gone) return null; if (p.watches?.gone) { const { quarrel } = p.watches, by = quarrel?.with; p.watches = by?.kind === 'bit' && !by.gone ? by : this.closest(p.watches) ?? p.watches; } return p.watches; }
+  private watchNext(p: Player) { if (this.mode === 'king' || !p.bit.gone) return; const all = aliveIn(this.sim).sort((a, b) => a.id - b.id); p.watches = all.find((b) => b.id > (p.watches?.id ?? 0)) ?? all[0] ?? p.watches; }
+
   /** How many people fit besides the ones there are. */
-  get places() { return this.size - this.players.size; }
+  get places() { return this.mode === 'king' ? this.size - this.players.size : 0; }
   private playerOf(b: Bit) { if (b.bot) return null; for (const p of this.players) if (p.bit === b) return p; return null; }
   /** Tells the friends of a player what has happened to them. */
   private tell(p: Player, code: NoticeCode) { if (p.bit.crew) for (const o of this.players) if (o !== p && o.bit.crew === p.bit.crew) this.send(o, { t: 'notice', code, p: { name: p.bit.name } }); }
@@ -133,7 +157,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: Spawn): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], watches: null, lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;
@@ -155,7 +179,7 @@ export class Room {
     const wears: Outfit = { weapon: weapon && isStorable(weapon.id) ? weapon.id : null, armor: armor?.id ?? null, ...supplies }; if (p.account === null || this.isPrivate || isBare(wears)) return {};
     return { wears, ...(hasSupplies(supplies) ? { took: supplies } : {}) };
   }
-  private welcome(p: Player, took: { took?: Supplies; wears?: Outfit; back?: 1 } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.code, private: this.isPrivate, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
+  private welcome(p: Player, took: { took?: Supplies; wears?: Outfit; back?: 1 } = {}) { this.send(p, { t: 'welcome', v: PROTOCOL, id: p.bit.id, room: this.invite ?? this.code, private: this.isPrivate, mode: this.mode, guest: p.account === null, day: this.sim.day, resume: p.resume, ...(p.friends ? { friends: p.friends } : {}), ...took }); }
 
   /** A dropped connection leaves the bit standing, and vulnerable, for a while. If its life has ended, it only waits for whoever may not know. */
   detach(p: Player, ws: WebSocket, code: number) {
@@ -170,7 +194,7 @@ export class Room {
   /** With `knows` it has left on purpose, and there is nothing to tell it. */
   private drop(p: Player, knows = false) {
     this.sim.forfeit(p.bit); if (knows) p.unseen = false; this.tell(p, 'friend_left'); const end = p.unseen ? this.ending(p) : null; if (end) this.host.missed?.(p, end, this);
-    this.players.delete(p); this.part(p); this.sim.remove(p.bit); this.sim.fillWithBots(this.size);
+    this.players.delete(p); this.part(p); this.sim.remove(p.bit); if (this.mode === 'king') this.sim.fillWithBots(this.size);
     if (!this.players.size) this.emptySince = Date.now();
   }
 
@@ -184,7 +208,7 @@ export class Room {
 
   receive(p: Player, m: ClientMessage) {
     const { sim } = this, b = p.bit;
-    if (m.t !== 'leave' && m.t !== 'ping' && m.t !== 'seen' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
+    if (m.t !== 'leave' && m.t !== 'ping' && m.t !== 'seen' && m.t !== 'watch' && this.isLate(p)) { if (m.t === 'in' && Number.isSafeInteger(m.s) && m.s > p.seq) { p.seq = m.s; p.heard = this.ticks; } return; }
     switch (m.t) {
       case 'in': {
         if (!Array.isArray(m.q) || m.q.length > MAX_QUEUE || !Number.isSafeInteger(m.s) || m.s <= p.seq) return;
@@ -201,6 +225,7 @@ export class Room {
       case 'patch': if (Number.isInteger(m.i)) sim.usePatch(b, m.i, Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x!, y: m.y! } : undefined); return;
       case 'upload': sim.toggleUpload(b); return;
       case 'peace': makePeace(sim, b); return;
+      case 'watch': this.watchNext(p); return;
       case 'seen': if (b.gone) p.unseen = false; return;
       case 'leave': this.drop(p, !!p.ws); return;
       case 'ping': if (typeof m.n === 'number') this.send(p, { t: 'pong', n: m.n }); return;
@@ -212,7 +237,7 @@ export class Room {
 
   /** Back on the island after being deleted or uploading. The caller has checked the weapon, the abilities and the tokens. */
   again(p: Player, spawn: Spawn) {
-    const b = p.bit; if (!b.gone) return;
+    const b = p.bit; if (!b.gone || this.mode === 'elimination') return;
     b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
     p.lives++; p.endedAt = null; p.end = null; p.unseen = false; p.left = null; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
@@ -234,10 +259,10 @@ export class Room {
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
     p.endedAt = Date.now(); if (how === 'uploaded' && !this.isPrivate) { const back = refundOf(p.bit), mk = bestMk(p.bit); if (back) p.bit.life.refund = back; if (mk) p.bit.life.mk = mk; }
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate, this), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
-    p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
+    p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...(p.bit.life.round ? { of: p.bit.life.round.of, ...(p.bit.life.round.place ? { place: p.bit.life.round.place } : {}) } : {}), ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
-    this.telemetry?.visit(p.lives, p.uploaded, cut ? 'stopped' : how === 'deleted' && !by ? 'left' : how); p.uploaded ||= how === 'uploaded';
-    if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false); if (saved.refund) this.telemetry?.flow('refund', saved.refund, false);
+    if (this.mode === 'king') this.telemetry?.visit(p.lives, p.uploaded, cut ? 'stopped' : how === 'deleted' && !by ? 'left' : how); p.uploaded ||= how === 'uploaded';
+    if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false); if (saved.refund) this.telemetry?.flow('refund', saved.refund, false); if (saved.prize) this.telemetry?.flow('prize', saved.prize, false);
     if (cut) return;
     if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
   }
@@ -269,7 +294,7 @@ export class Room {
   private broadcast() {
     const now = Date.now();
     for (const p of this.players) {
-      const away = p.awaySince !== null && now - p.awaySince > RESUME_SECONDS * 1000, idle = p.endedAt !== null && now - p.endedAt > SPECTATE_SECONDS * 1000;
+      const away = p.awaySince !== null && now - p.awaySince > RESUME_SECONDS * 1000, idle = p.endedAt !== null && (this.mode === 'king' ? now - p.endedAt > SPECTATE_SECONDS * 1000 : this.over !== null && now - this.over > OVER_SECONDS * 1000);
       if (away) this.drop(p);
       else if (idle) { p.ws?.close(4002); this.drop(p); }
     }
@@ -278,7 +303,7 @@ export class Room {
     for (const p of this.players) {
       // A connection that cannot keep up skips snapshots instead of piling them up.
       if (p.ws?.readyState !== 1 || p.ws.bufferedAmount > MAX_BACKLOG) continue;
-      p.ws.send(p.writer.write(lens.snapshot(p.bit, p.bit, this.ticks, p.ack, p.known, withTop)));
+      const watched = this.watchedBy(p); p.ws.send(p.writer.write(lens.snapshot(p.bit, watched ?? p.bit, this.ticks, p.ack, p.known, withTop, watched)));
     }
   }
 
@@ -286,14 +311,14 @@ export class Room {
   close() {
     for (const p of this.players) {
       const tokens = Math.floor(p.bit.tokens);
-      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit), tokens); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
+      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); if (this.mode === 'king') this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit), tokens); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
       p.ws?.close(1012);
     }
     this.players.clear(); this.sim.empty();
   }
   /** Everybody starts over, so nothing of what there is here is saved. */
   abandon() {
-    for (const p of this.players) { if (!p.bit.gone) this.telemetry?.life(p.bit, 'stopped', 0); this.send(p, { t: 'error', code: 'kicked' }); p.ws?.close(4000); this.part(p); }
+    for (const p of this.players) { if (!p.bit.gone && this.mode === 'king') this.telemetry?.life(p.bit, 'stopped', 0); this.send(p, { t: 'error', code: 'kicked' }); p.ws?.close(4000); this.part(p); }
     this.players.clear(); this.sim.empty();
   }
 }

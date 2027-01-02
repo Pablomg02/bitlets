@@ -1,9 +1,9 @@
 import type { Worker } from 'node:worker_threads';
-import { type Mk, BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type Ware, type TokenFlow, type WeaponId, type ZoneId, wonOf, zoneAt } from '@bitlets/shared';
+import { type Mk, BALANCE_VERSION, METRE, type AbilityId, type Bit, type DeletedBy, type ItemId, type Ware, type TokenFlow, type WeaponId, type ZoneId, prizeFor, reachedIn, wonOf, zoneAt } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { ask, startWorker } from '../worker.ts';
 import { People } from './people.ts';
-import { FEWEST_PEOPLE, HAULS, HEAT_CELL_METRES, LAST_LIFE, TABLES, type Batch, type TableName } from './schema.ts';
+import { FEWEST_PEOPLE, HAULS, HEAT_CELL_METRES, LAST_LIFE, ROUND_PLACES, TABLES, type Batch, type TableName } from './schema.ts';
 
 const HEAT_CELL = HEAT_CELL_METRES * METRE, FLUSH_MS = 30_000, ABILITY_WINDOW = 3, DAY = 86_400_000;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -47,15 +47,17 @@ export class Telemetry {
   sample(b: Bit, zone: ZoneId, account: number | null) {
     if (!b.bot) this.#people.held(b, account);
     this.add('t_weapon', [b.weapon.id, b.bot], { seconds: 1 });
+    // An elimination pushes everybody to the same place, so it says nothing about the island.
+    if (b.life.round) return;
     this.add('t_zone', [zone, b.bot], { seconds: 1 });
     this.add('t_heat', this.heat(b), { seconds: 1 });
   }
   deleted(b: Bit, by: DeletedBy, time: number) {
-    const zone = zoneAt(b.x, b.y);
-    this.add('t_weapon', [b.weapon.id, b.bot], { deaths: 1 }); this.add('t_zone', [zone, b.bot], { deaths: 1 }); this.add('t_heat', this.heat(b), { deaths: 1 });
+    const zone = zoneAt(b.x, b.y), island = !b.life.round;
+    this.add('t_weapon', [b.weapon.id, b.bot], { deaths: 1 }); if (island) { this.add('t_zone', [zone, b.bot], { deaths: 1 }); this.add('t_heat', this.heat(b), { deaths: 1 }); }
     if (by?.kind !== 'bit') return;
     const k = by.bit;
-    this.add('t_weapon', [by.weapon, k.bot], { kills: 1 }); this.add('t_duel', [by.weapon, b.weapon.id, k.bot, b.bot], { kills: 1 }); this.add('t_zone', [zone, k.bot], { kills: 1 });
+    this.add('t_weapon', [by.weapon, k.bot], { kills: 1 }); this.add('t_duel', [by.weapon, b.weapon.id, k.bot, b.bot], { kills: 1 }); if (island) this.add('t_zone', [zone, k.bot], { kills: 1 });
     if (k.lastAbility && time - k.lastAbility.at <= ABILITY_WINDOW) this.add('t_ability', [k.lastAbility.id, k.bot], { kills: 1 });
   }
   /** `stopped` is a life that the end of the match cut short, with what it carried saved. */
@@ -63,6 +65,8 @@ export class Telemetry {
     if (carried !== null) { const won = wonOf(b.life, carried); this.add('t_haul', [HAULS.findLast((n) => won >= n)!, ending, b.bot], { count: 1 }); }
     this.add('t_life', [b.life.brought + b.life.gear + b.life.packed, ending, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens });
   }
+  /** How somebody has ended in an elimination. `tokens` is what went home without the prize. */
+  round(b: Bit, tokens: number) { const place = b.life.round?.place ?? 0; this.add('t_round', [ROUND_PLACES.find((n) => place <= n)!, b.bot], { count: 1, seconds: b.life.seconds, kills: b.life.kills, tokens, prize: place ? prizeFor(place, reachedIn(b.life)) : 0 }); }
   /** How the nth life of a visit has ended, and whether one before had got something out. Only of people: it says whether they play again, and never who. */
   visit(nth: number, uploaded: boolean, ending: Ending | 'stopped') { this.add('t_visit', [Math.min(nth, LAST_LIFE), uploaded, ending], { count: 1 }); }
 

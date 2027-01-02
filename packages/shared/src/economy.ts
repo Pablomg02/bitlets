@@ -21,7 +21,7 @@ export const STORED_RESERVES = 4;
 export const isStorable = (w: WeaponId) => !isBase(w);
 export const abilityPrice = (id: AbilityId): number => { const a: Ability = ABILITIES[id]; return a.price ?? 0; };
 /** The most tokens that can come along with what is taken from the inventory. Below zero, it does not fit together. `rest` is the price of the armour, the bullets and the consumables: see supplies.ts. */
-export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = null, rest = 0) => MAX_ENTRY - (weapon ? priceOf(weapon) ?? 0 : 0) - (ability ? abilityPrice(ability) : 0) - rest;
+export const entryWith = (weapon: WeaponId | null, ability: AbilityId | null = null, rest = 0, /** What fits in all: less in an elimination. */ most = MAX_ENTRY) => most - (weapon ? priceOf(weapon) ?? 0 : 0) - (ability ? abilityPrice(ability) : 0) - rest;
 export const isEntry = (n: unknown): n is number => ENTRY_OPTIONS.includes(n as never);
 export const dropOnDeletion = (tokens: number) => Math.max(MIN_DROP, Math.floor(tokens * DROP_SHARE));
 /** What uploading adds to the tokens won in that life, from so many on: a reason to stay on the island with a good haul. See "The bonus for staying" in docs/design.md. */

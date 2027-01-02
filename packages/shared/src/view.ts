@@ -3,7 +3,8 @@ import { backOf, isAiming, loadedOf } from './gun.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
-import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MarketRow, type MegaRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
+import { BUG_FLAG, FLAG, TICK_RATE, VIEW_RADIUS, type BitInfo, type BitRow, type BoxRow, type BugRow, type FriendRow, type FxEvent, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Self, type SmokeRow, type Snapshot, type VehicleRow } from './protocol.ts';
+import { aliveIn, uploadsLeft } from './sim/elimination.ts';
 import { hunted } from './sim/given.ts';
 import { fullHp } from './sim/kinds.ts';
 import { sharesOf } from './sim/mega.ts';
@@ -100,13 +101,19 @@ export class Lens {
   /** Everybody knows where it is and what is left. */
   private market(): { market?: MarketRow } { const m = this.sim.market; return m ? { market: [m.at, m.open ? 1 : 0, Math.ceil(m.left), WARES.reduce((n, w, i) => n | (m.stock.includes(w) ? 1 << i : 0), 0), m.trait ? TRAIT_IDS.indexOf(m.trait) + 1 : 0] } : {}; }
 
+  private round(watched: number): { round?: RoundRow } {
+    const o = this.sim.round; if (!o) return {}; const ring = (c: { x: number; y: number; r: number }) => [Math.round(c.x), Math.round(c.y), Math.round(c.r)] as const;
+    return { round: [...ring(o.now), ...ring(o.to), Math.max(0, Math.round(o.left * 10)), o.moving ? 1 : 0, o.stage, aliveIn(this.sim).length, o.of, Math.ceil(uploadsLeft(this.sim)), watched, o.winner?.id ?? 0] };
+  }
+
   /** `known` holds the bits whose name and look this player already has. */
-  snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean): Snapshot {
+  snapshot(me: Bit, at: { x: number; y: number }, n: number, ack: number, known: Set<number>, withTop: boolean, /** Who it follows, once it is out of an elimination. */ watched: Bit | null = null): Snapshot {
     const { sim } = this, inView = (e: { x: number; y: number }) => Math.abs(e.x - at.x) < VIEW_RADIUS && Math.abs(e.y - at.y) < VIEW_RADIUS;
     // Whoever is cloaked or inside smoke is not sent at all, so a modified client cannot reveal it. Nor is what it drives, nor its helper, which is always close.
     const shows = (b: Bit) => b === me || (b.cloak <= 0.15 && !b.fogged) || sim.sameTeam(b, me), seen = this.bits.filter(({ b }) => b === me || (inView(b) && shows(b)));
     const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b)); } };
     for (const { b } of seen) meet(b);
+    if (watched && !watched.gone) meet(watched);
     if (withTop) for (const b of this.order.slice(0, this.top.length)) meet(b);
     // A friend is on the map wherever they are, also while they wait to come back.
     const friends = me.crew ? sim.bits.filter((b) => b !== me && b.crew === me.crew) : []; for (const b of friends) meet(b);
@@ -114,7 +121,7 @@ export class Lens {
     return {
       t: 's', n, ack, day: Math.round(sim.day * 1000) / 1000, me: me.gone ? null : selfOf(sim, me), ...(fresh.length ? { info: fresh } : {}),
       bits: seen.map((s) => s.row), bugs: visible(this.bugs.filter((m) => !m.owner || shows(m.owner))), vehicles: this.vehicles.filter((v) => inView(v) && (!v.driver || shows(v.driver))).map(({ row, passenger }) => (passenger && !shows(passenger) ? alone(row) : row)), loot: visible(this.loot.filter((l) => !l.only || l.only === me)), smokes: visible(this.smokes), boxes: visible(this.boxes), fx: this.fx.filter((f) => inView(f) && (!this.quiet.has(f.e) || concerns(sim, f, me))).map((f) => f.e),
-      ...(withTop ? { top: this.top, strong: this.strong, rank: this.order.indexOf(me) + 1, ...this.mega(me), ...this.market() } : {}),
+      ...(withTop ? { top: this.top, strong: this.strong, rank: this.order.indexOf(me) + 1, ...this.mega(me), ...this.market(), ...this.round(watched?.id ?? 0) } : {}),
       ...(friends.length ? { friends: friends.map((b): FriendRow => [b.id, b.name, Math.round(b.x), Math.round(b.y), b.gone ? 0 : Math.max(1, Math.ceil(b.hp))]) } : {}),
     };
   }

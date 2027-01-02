@@ -8,12 +8,13 @@ import type { AbilityId, AmmoId, BotLevel, BugId, ExtraId, ItemId, Ware, Look, P
 import type { Nearest, Reward, TimedId } from './challenges.ts';
 import type { Outfit } from './armory.ts';
 import type { ErrandId } from './errands.ts';
+import type { Mode } from './modes.ts';
 import type { Supplies } from './supplies.ts';
 import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 32;
+export const PROTOCOL = 33;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -52,7 +53,9 @@ export type ClientMessage =
       /** The code of an invitation, to play in the public match and the team of whoever has it. */
       friends?: string;
       /** The skin of a basic `weapon`, when a challenge has given it. */
-      skin?: WeaponSkin }
+      skin?: WeaponSkin;
+      /** How it wants to play. The code of a private match already says it. */
+      mode?: Mode }
   /**
    * What the player pressed on each of the last ticks (1/60 s each). `s` is the number of the last one. Each entry is
    * [x, y, angle, press]: x and y in hundredths from -100 to 100, the angle in centiradians and the PRESS bits.
@@ -79,6 +82,10 @@ export type ClientMessage =
   | { t: 'seen' }
   /** Back to the menu. Whatever the bit carries is lost, exactly as if it had been deleted. */
   | { t: 'leave' }
+  /** Whoever opened a private match wants an elimination to start with those who have come. */
+  | { t: 'start' }
+  /** Once out of an elimination, to follow somebody else. */
+  | { t: 'watch' }
   | { t: 'ping'; n: number };
 
 /* ---------- Server to client ---------- */
@@ -106,6 +113,11 @@ export type BoxRow = [number, number, number, number];
 /** The black market, as where it is or will be, whether it is open, the seconds until that changes, one bit for each of WARES that is left, and the trait of its weapon: its index in TRAIT_IDS from one, or 0. */
 export type MarketRow = [number, 0 | 1, number, number, number];
 export type MegaRow = [number, number, number, number, number, number];
+/**
+ * An elimination: the circle of the edge and the one where it stops next, each as x, y and radius, tenths of a second until it moves or stops, whether it is moving, how many circles have closed, how many are left and how many started, seconds
+ * left for uploading, who this player is watching or 0, and who has won or 0.
+ */
+export type RoundRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 /** id, name, x, y and health of a friend, which is 0 while it is not on the island */
 export type FriendRow = [number, string, number, number, number];
 
@@ -180,7 +192,7 @@ export type NoticeCode =
   | 'hunted' | 'market_sold' | 'market_won' | 'upgraded' | 'upgrade_most' | 'upgrade_middle' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_rich' | 'pact_armed' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left'
-  | 'round_won' | 'upload_closed' | 'upload_edge' | 'pact_none';
+  | 'round_won' | 'round_winner' | 'upload_closed' | 'upload_edge' | 'pact_none';
 
 /** What was lost with a bit, besides its tokens: only what could be lost. */
 export interface Lost { weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId }; ability?: AbilityId; armor?: Worn; supplies?: Supplies }
@@ -197,7 +209,12 @@ export type ServerMessage =
    * `resume` lets the same player come back within RESUME_SECONDS if the connection drops. When the match of a guest ended meanwhile with something to keep, the answer to
    * it is an `end` and not a `welcome`.
    */
-  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; guest: boolean; day: number; resume: string; /** It is the same life as before. */ back?: 1; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies; /** All that this life has come in with from the inventory, to put it together again. At the same times as `took`. */ wears?: Outfit }
+  | { t: 'welcome'; v: number; id: number; room: string; private: boolean; mode: Mode; guest: boolean; day: number; resume: string; /** It is the same life as before. */ back?: 1; /** The invitation of its team, if it has one. */ friends?: string; /** The bullets and consumables that have left the inventory for this life. Not when it goes back to one that had already started. */ took?: Supplies; /** All that this life has come in with from the inventory, to put it together again. At the same times as `took`. */ wears?: Outfit }
+  /**
+   * Waiting for an elimination to start, each time that something changes. `seconds` is how long is left, or null when somebody has to say so: in a private match, whoever came first, who is the `host`. `names` and `code` are only for private
+   * ones, and `playing` means that the match from before has not ended yet.
+   */
+  | { t: 'lobby'; people: number; of: number; seconds: number | null; code?: string; names?: string[]; host?: 1; playing?: 1 }
   /** Another life has started. The token to return with from now on, because each one has its own, and the rest as in `welcome`. */
   | { t: 'resume'; resume: string; took?: Supplies; wears?: Outfit }
   | {
@@ -211,11 +228,13 @@ export type ServerMessage =
       mega?: MegaRow;
       /** With `top`. */
       market?: MarketRow;
+      /** With `top`, in an elimination. */
+      round?: RoundRow;
       /** The friends it plays with, wherever they are. */
       friends?: FriendRow[];
     }
   | { t: 'notice'; code: NoticeCode; p?: Record<string, string | number> }
-  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
+  | { t: 'end'; how: 'deleted' | 'uploaded'; by?: { bit?: string; bug?: BugId; /** What the bit had in its hands. */ weapon?: WeaponId; vest?: 1; /** The edge of an elimination. */ edge?: 1; /** How much health whoever did it had left, in percent. Not when it did not live to see it. */ hp?: number }; saved: boolean; balance: number | null; summary: MatchSummary;
       /** The weapon that was uploaded. It is in the inventory, unless there was no room and it was `sold` for that much, which is already in the tokens. */
       weapon?: { id: WeaponId; skin: WeaponSkin; trait?: TraitId; sold: number };
       /** It uploaded with a weapon that a bug had lent, which stays on the island. */
@@ -228,6 +247,8 @@ export type ServerMessage =
       stored?: number; storedAbility?: number; storedArmor?: number;
       /** What uploading so much has added, which is not in the tokens of the summary. */
       bonus?: number;
+      /** In an elimination, its place out of how many, and what that place has added, which is not in the tokens of the summary. Whoever uploads before the end has no place. */
+      place?: number; of?: number; prize?: number;
       /** What it gets back for the upgrades of its weapons, which is not in the tokens of the summary either. */
       refund?: number;
       /** The bonus is the biggest that the account has had. */
