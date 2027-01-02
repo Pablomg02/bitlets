@@ -330,7 +330,7 @@ export class Hud {
       const p = me.patches[i], pet = p ? undefined : me.caught[i - me.patches.length];
       this.when(b, `${p}${pet}${x.play}`, () => {
         b.replaceChildren(h('b', null, i + 1), ...(p ? [bottle(p), h('span', { class: 'what' }, x.patch[p], h('small', null, patchDoes(p)))] : pet ? [jarIcon(pet), h('span', { class: 'what' }, x.pet[pet], h('small', null, x.inJar))] : []));
-        b.classList.toggle('empty', !p && !pet); b.classList.toggle('full', !!pet); b.title = p ? itemInfo(p) : pet ? x.pet[pet] : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : pet ? `${x.patch.jar}: ${lower(x.pet[pet])}` : x.emptySlot);
+        b.classList.toggle('empty', !p && !pet); b.title = p ? itemInfo(p) : pet ? x.pet[pet] : ''; b.setAttribute('aria-label', p ? `${fill(x.usePatch, { name: x.patch[p] })}: ${lower(itemInfo(p))}` : pet ? `${x.patch.jar}: ${lower(x.pet[pet])}` : x.emptySlot);
       });
       b.classList.toggle('nudge', this.nudge === i || this.catching === i); b.classList.toggle('ready', this.throwing === i || (this.freeing !== null && this.freeing.i === i - me.patches.length));
     });

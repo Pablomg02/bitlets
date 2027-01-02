@@ -235,8 +235,8 @@ export const PETS = {
   daemon: { weak: 0.35, rarity: 'rare' },
   shell: { weak: 0.35, rarity: 'rare' },
   miner: { weak: 0.35, rarity: 'rare' },
-  trojan: { weak: 0.25, rarity: 'ultra' },
-  sniffer: { weak: 0.25, rarity: 'ultra' },
+  trojan: { weak: 0.2, rarity: 'ultra' },
+  sniffer: { weak: 0.2, rarity: 'ultra' },
 } as const satisfies Record<string, { weak: number; rarity: Rarity }>;
 export type PetId = keyof typeof PETS;
 export const PET_IDS = Object.keys(PETS) as PetId[];

@@ -18,6 +18,9 @@ const gap = (b: Bit, m: Bug) => Math.hypot(m.x - b.x, m.y - b.y);
 /** The closest one that would go in now. */
 export const catchable = (sim: Sim, b: Bit): Bug | null => around(sim, b).filter((m) => isWeak(m.type, healthOf(m))).sort((p, q) => gap(b, p) - gap(b, q))[0] ?? null;
 
+/** Whether a bot would rather catch it than delete it: it has a jar and nobody in another, and it is not one whose weapon it could take. What is in a jar is worth nothing to a bot, but whoever deletes it finds it. */
+export const wouldCatch = (b: Bit, m: Bug) => !m.owner && !m.gun && !b.caught.length && b.patches.includes('jar') && isWeak(m.type, healthOf(m));
+
 /** Returns whether the jar has somebody inside. It takes the place of the empty one, so there is always room. */
 export function useJar(sim: Sim, b: Bit): boolean {
   const m = catchable(sim, b);
