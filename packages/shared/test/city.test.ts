@@ -16,7 +16,7 @@ test('every step of every bot is one that the rules allow. If not, run `npm run 
 
 test('a step is written and read back', () => {
   const steps: PlotAction[] = [{ a: 'grow' }, { a: 'put', kind: 'goose', floor: null, x: 17, y: 11, turn: 3 }, { a: 'put', kind: 'blade', floor: 5, x: 6, y: 0, turn: 0 }, { a: 'move', id: 1295, floor: null, x: 0, y: 17, turn: 1 }, { a: 'swap', id: 36, kind: 'quantum' }, { a: 'sell', id: 7 }];
-  assert.deepEqual([...read(steps.map(write).join(''))], steps); assert.throws(() => [...read('?')]); assert.throws(() => write({ a: 'paint', part: 'roof', color: 'sky' })); assert.deepEqual(new Set(WRITTEN), new Set(THING_IDS.filter((k) => !isWeekly(k) && !thingOf(k).given)), 'nothing that is always on sale is without a letter'); assert.ok(WRITTEN.length <= 36);
+  assert.deepEqual([...read(steps.map(write).join(''))], steps); assert.throws(() => [...read('?')]); assert.throws(() => write({ a: 'paint', part: 'roof', color: 'sky' })); assert.deepEqual(new Set(WRITTEN), new Set(THING_IDS.filter((k) => !isWeekly(k) && !thingOf(k).given && k !== 'workbench')), 'nothing that is always on sale is without a letter, except what a bot has no use for'); assert.ok(WRITTEN.length <= 36);
 });
 
 test('a bot never has more than it has earned, and its plot only gets better', () => {

@@ -26,8 +26,8 @@ test('what makes room is undone at once, and it says everything that goes back',
 
 /** A server with another tab on it. */
 function far(tokens = 5000) {
-  let plot = newPlot(), shown = tokens; const asked: PlotAction[] = [], state = (): Result<PlotState & { profile: any }> => ({ ok: true, value: { plot, waiting: 0, now: Date.now(), profile: { tokens } } }), no = (error: ApiError) => ({ ok: false as const, error });
-  const keeper: Keeper = { load: async () => state(), collect: async () => no('offline'), build: async (o, cost) => { await new Promise((r) => setTimeout(r)); asked.push(o); const r = act(plot, o); if (typeof r === 'string') return no(r); if (r.cost !== cost) return no('new_price'); if (r.cost > tokens) return no('not_enough'); plot = r.plot; tokens -= r.cost; return state(); } };
+  let plot = newPlot(), shown = tokens; const asked: PlotAction[] = [], state = (): Result<PlotState & { profile: any }> => ({ ok: true, value: { plot, now: Date.now(), profile: { tokens } } }), no = (error: ApiError) => ({ ok: false as const, error });
+  const keeper: Keeper = { load: async () => state(), build: async (o, cost) => { await new Promise((r) => setTimeout(r)); asked.push(o); const r = act(plot, o); if (typeof r === 'string') return no(r); if (r.cost !== cost) return no('new_price'); if (r.cost > tokens) return no('not_enough'); plot = r.plot; tokens -= r.cost; return state(); } };
   return { asked, store: new PlotStore(keeper, { tokens: () => shown, take: (p) => { shown = p.tokens; } }), other: (o: PlotAction) => { plot = go(plot, Date.now(), o); }, get plot() { return plot; }, get tokens() { return tokens; } };
 }
 const done = async (s: PlotStore) => { for (let i = 0; i < 100 && s.busy; i++) await new Promise((r) => setTimeout(r)); assert.ok(!s.busy); };

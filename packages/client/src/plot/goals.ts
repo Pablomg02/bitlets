@@ -27,6 +27,7 @@ export function goalOf(plot: Plot, tokens: number, plan: Plan | null = null, now
 function find(plot: Plot, tokens: number, plan: Plan | null, now: number): Goal | null {
   const next = HOUSES[plot.house + 1], bigger = (why: 'plan' | 'room'): Goal => { const n = growing(plot).rest.length; return { why: n ? 'clear' : why, what: 'house', price: next!.price, n }; };
   if (plan && plan !== 'house' && isWeekly(plan) && !onSale(plan, now)) return { why: 'back', what: plan, price: THINGS[plan].price, n: 0, back: backAt(plan, now) };
+  /* One that is there already, because another tab has put it. */ if (plan === 'workbench' && !isLeft(plot, plan)) plan = null;
   if (plan === 'house' ? next : plan) return plan === 'house' ? bigger('plan') : placed(plot, { why: 'plan', what: plan!, price: deal(plot, plan!, now).cost, n: 0 });
   const b = balance(plot), servers = plot.things.filter((t) => thingOf(t.kind).compute), off = servers.filter((t) => !b.on.has(t.id));
   /** Energy that a station leaves in all, once what is in its way and does not fit anywhere else has gone. */

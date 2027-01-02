@@ -6,10 +6,10 @@ export interface Kept { weapons: { id: WeaponId; trait?: TraitId; protected: boo
 /** How each thing goes into the inventory. */
 export interface Chest { weapon(id: WeaponId): void; armor(id: ArmorId): void; count(kind: 'ammo' | 'patch', item: AmmoId | PatchId, n: number): void }
 type Kind = 'weapon' | 'armor' | 'ammo' | 'patch';
-/** How many of each thing were bought, by kind and item. */
+/** How many of each thing were bought, by kind and item, and for weapons by trait: the workbench may have put one on. */
 export type Marks = ReadonlyMap<string, number>;
 /** What of an outfit is at home again: the rows of the weapon and the armour, and the bullets and consumables that fitted. */
-export interface Back { weapon: { row: number; id: WeaponId } | null; armor: { row: number; id: ArmorId } | null; supplies: Supplies }
+export interface Back { weapon: { row: number; id: WeaponId; trait?: TraitId } | null; armor: { row: number; id: ArmorId } | null; supplies: Supplies }
 
 export const noMarks: Marks = new Map();
 /** With the armour whole, whatever it has left. */
@@ -26,7 +26,7 @@ export class Armories {
 
   /** What was bought and is still at home is worth this much. */
   worth(account: number): number { return boughtWorth(this.db.prepare('SELECT kind, item, amount, bought FROM stored WHERE account = ? AND bought > 0').all(account) as { kind: Kind; item: string; amount: number; bought: number }[]); }
-  private marks(account: number): Marks { const all = new Map<string, number>(); for (const r of this.db.prepare('SELECT kind, item, bought FROM stored WHERE account = ? AND bought > 0').all(account) as { kind: Kind; item: string; bought: number }[]) { const k = `${r.kind}:${r.item}`; all.set(k, (all.get(k) ?? 0) + r.bought); } return all; }
+  private marks(account: number): Marks { const all = new Map<string, number>(); for (const r of this.db.prepare('SELECT kind, item, trait, bought FROM stored WHERE account = ? AND bought > 0').all(account) as { kind: Kind; item: string; trait: string | null; bought: number }[]) { const k = `${r.kind}:${r.item}${r.trait ? `:${r.trait}` : ''}`; all.set(k, (all.get(k) ?? 0) + r.bought); } return all; }
   /** Does something that takes things out of the inventory, and says how many of them had been bought. */
   taking<T>(account: number, take: () => T): { taken: T; marks: Marks } {
     const before = this.marks(account), taken = take(), left = this.marks(account); return { taken, marks: new Map([...before].map(([k, n]) => [k, n - (left.get(k) ?? 0)] as const).filter(([, n]) => n > 0)) };
@@ -34,7 +34,7 @@ export class Armories {
   /** What a life took and has brought back counts as bought again, and nothing else of what it has brought. Call it in the transaction that stores it. */
   back(account: number, marks: Marks, { weapon, armor, supplies }: Back) {
     const row = this.db.prepare('UPDATE stored SET bought = 1 WHERE id = ?'), some = this.db.prepare('UPDATE stored SET bought = min(amount, bought + ?) WHERE account = ? AND kind = ? AND item = ?');
-    if (weapon && marks.has(`weapon:${weapon.id}`)) row.run(weapon.row); if (armor && marks.has(`armor:${armor.id}`)) row.run(armor.row);
+    if (weapon && marks.has(`weapon:${weapon.id}${weapon.trait ? `:${weapon.trait}` : ''}`)) row.run(weapon.row); if (armor && marks.has(`armor:${armor.id}`)) row.run(armor.row);
     for (const p of new Set(supplies.patches)) some.run(Math.min(marks.get(`patch:${p}`) ?? 0, supplies.patches.filter((q) => q === p).length), account, 'patch', p);
     for (const k of AMMO_IDS) if (supplies.ammo[k]) some.run(Math.min(marks.get(`ammo:${k}`) ?? 0, supplies.ammo[k]), account, 'ammo', k);
   }
