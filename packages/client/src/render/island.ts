@@ -79,9 +79,9 @@ export class Island {
     // Out of reach instead of removed: without fog every shader would have to be written again just for this.
     this.fog.near = 1e6; this.fog.far = 2e6; const half = Math.hypot(WORLD_W, WORLD_H) / 2 + 80; Object.assign(s, { left: -half, right: half, top: half, bottom: -half, far: half * 3.2 }); s.updateProjectionMatrix();
     const k = (half * 1.5) / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
-    renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.render(this.scene, cam);
+    renderer.setDrawingBufferSize(width, height, 1); renderer.render(this.scene, cam);
     const out = document.createElement('canvas'); out.width = width; out.height = height; out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
+    renderer.setDrawingBufferSize(size.x, size.y, ratio); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
     return out;
   }
 

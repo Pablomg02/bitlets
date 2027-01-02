@@ -38,7 +38,7 @@ export class GameView {
   }
   resize(width: number, height: number) {
     this.width = width; this.height = height; const { sharpness, most } = LEVELS[this.level]!;
-    this.renderer.setPixelRatio(Math.min(most, (devicePixelRatio || 1) * sharpness)); this.renderer.setSize(width, height, false);
+    this.renderer.setDrawingBufferSize(width, height, Math.min(most, (devicePixelRatio || 1) * sharpness));
   }
   /** Side of the shadow map of the quality that there is now. */
   get shadows() { return LEVELS[this.level]!.shadows; }
