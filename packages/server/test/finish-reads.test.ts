@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DAILY, LEAST_HAUL } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import type { Player } from '../src/match/room.ts';
 import { Rooms } from '../src/match/rooms.ts';
@@ -15,8 +16,9 @@ test('ending a life reports the balance after saving, without asking for a profi
   const p = room.join(ws, { account: 1, session: null, address: '', collection: new Set() }, { name: 'One' });
   const profile = t.mock.method(accounts, 'profile');
   assert.equal(rooms.finish(p, 'deleted', 0, true, room).balance, 0);
-  const end = rooms.finish(p, 'uploaded', 50, true, room);
-  assert.equal(end.saved, true); assert.equal(end.balance, accounts.balance(1)); assert.ok(end.balance! >= 50);
+  const end = rooms.finish(p, 'uploaded', LEAST_HAUL, true, room);
+  assert.equal(end.saved, true); assert.equal(end.daily, DAILY);
+  assert.equal(end.balance, accounts.balance(1)); assert.ok(end.balance! >= LEAST_HAUL + DAILY);
   assert.ok(accounts.bring(1, 10)); p.bit.life.brought = 10;
   assert.deepEqual(rooms.finish(p, 'uploaded', 100, false, room), { saved: false, balance: null });
   assert.equal(accounts.balance(1), end.balance);
