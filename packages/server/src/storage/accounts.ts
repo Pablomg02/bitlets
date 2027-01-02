@@ -545,7 +545,9 @@ export class Accounts {
    */
   city(session: Session, enter = false): Promise<string | null> {
     // One at a time and with a rest before each, or many at once would hold up the matches: also when all of them are remembered.
-    const mine = this.cityTurn.then(() => breathe()).then(() => this.workOutCity(session, enter)); this.cityTurn = mine.catch(() => {}); return mine;
+    const mine = this.cityTurn.then(() => breathe()).then(() => this.workOutCity(session, enter));
+    // Only the caller needs the answer or the error. The queue just needs to know when this turn ends.
+    this.cityTurn = mine.then(() => {}, () => {}); return mine;
   }
   private async workOutCity(session: Session, enter: boolean): Promise<string | null> {
     const id = session.account; if (!this.sessions.isOpen(session)) return null;
