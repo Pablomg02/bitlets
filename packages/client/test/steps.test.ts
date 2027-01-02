@@ -159,5 +159,7 @@ test('the end of a match has one goal and the rest behind one press, and what do
   // With another version coming in there is nowhere to go but the menu, or to sign up.
   show({ cut: 1 }, { updating: true }); assert.ok(told().includes(en.updating.over) && told().includes(en.updating.overText) && !told().includes(en.cutText)); assert.ok(!seen('button').some((b) => b.text === en.playAgain)); show({}, { updating: true }); assert.ok(told().includes(en.error.updating)); assert.ok(!seen('button').some((b) => b.text === en.playAgain));
   show({ how: 'deleted', balance: null }, { updating: true }); assert.ok(told().includes(en.error.updating)); assert.deepEqual(seen('.ways button').map((b) => b.text).at(-1), en.toMenu); assert.ok(!seen('button').some((b) => b.text === en.again)); show({ cut: 1, claim: 'x', saved: false, balance: null }, { updating: true, saved: () => null }); assert.deepEqual(seen('.ways .main').map((b) => b.text), [en.keepThem]);
+  // The trophy is at home, so there is a way there. Without an account there is not.
+  const buttons = () => seen('button').length, before = (show({}), buttons()); show({ trophy: 1 }); assert.ok(told().includes(en.plot.feats.waits)); assert.equal(buttons(), before + 1); show({ trophy: 1, saved: false, claim: 'x' }, { guest: true }); assert.ok(told().includes(en.plot.feats.guest));
   show({}, { opened: 'New here' }); assert.ok(told().includes('New here')); show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
 });
