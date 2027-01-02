@@ -2,6 +2,7 @@ export * from './content.ts';
 export * from './economy.ts';
 export * from './modes.ts';
 export * from './unlocks.ts';
+export * from './mastery.ts';
 export * from './goods.ts';
 export * from './shelf.ts';
 export * from './plot.ts';

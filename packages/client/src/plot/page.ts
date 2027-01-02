@@ -7,7 +7,7 @@ import { coin, faceOf, h, plate, tabs, tokens } from '../ui/dom.ts';
 import { bolt, bulbIcon, chipIcon, cityIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon, weaponIcon } from '../ui/icons.ts';
 import { PITCH, arrival, cornersOf, facing, fit, groundAt, panned, pivot, turned, unseen, zoomed, type Eye, type Frame, type Point } from './camera.ts';
 import type { Moment } from './clock.ts';
-import { errandCount, errandHint, errandText, whyGiven } from './errand.ts';
+import { errandCount, errandHint, errandText, featText, whyGiven } from './errand.ts';
 import { goalOf, stationFor, type Goal, type Plan } from './goals.ts';
 import { HALF, rooms, slotAt, topOf } from './layout.ts';
 import { isNew, look, type Notes } from './notes.ts';
@@ -380,10 +380,10 @@ export class PlotPage {
   }
   /** What the house has given: what is put away goes first, and what is out takes one to it. Whoever has no account sees what there is. */
   private given(): HTMLElement[] {
-    const x = t().plot; if (!this.store.errands) return waresOf('given').map((k) => { const feat = FEAT_IDS.find((id) => FEATS[id].gives === k); return h('div', { class: 'ware-of far' }, this.picture(k), h('strong', null, x.what[k]), feat ? h('small', null, x.feats.how[feat]) : null); });
+    const x = t().plot; if (!this.store.errands) return waresOf('given').map((k) => { const feat = FEAT_IDS.find((id) => FEATS[id].gives === k); return h('div', { class: 'ware-of far' }, this.picture(k), h('strong', null, x.what[k]), feat ? h('small', null, featText(feat)) : null); });
     const { gifts = [] } = this.plot, here = putAway(this.plot), one = (kind: ThingId, out: boolean) => h('button', { type: 'button', class: `ware-of${out ? ' far' : ''}`, onclick: () => { const it = this.plot.things.find((q) => q.kind === kind); if (it) { this.choose(it.id); this.focus(kind, it); } else this.take({ kind }); } }, this.picture(kind), h('strong', null, x.what[kind]), h('span', { class: 'cost' }, h('small', null, out ? x.errands.out : x.errands.putOut)));
     // The ones that nobody asks for say how they are won, or nobody would know.
-    const missing = FEAT_IDS.filter((id) => !gifts.includes(FEATS[id].gives)).map((id) => h('div', { class: 'ware-of far' }, this.picture(FEATS[id].gives), h('strong', null, x.what[FEATS[id].gives]), h('small', null, x.feats.how[id])));
+    const missing = FEAT_IDS.filter((id) => !gifts.includes(FEATS[id].gives)).map((id) => h('div', { class: 'ware-of far' }, this.picture(FEATS[id].gives), h('strong', null, x.what[FEATS[id].gives]), h('small', null, featText(id))));
     return [...here.map((k) => one(k, false)), ...gifts.filter((k) => !here.includes(k)).map((k) => one(k, true)), ...missing];
   }
 
