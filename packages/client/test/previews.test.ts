@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Box } from './page.ts';
+import { DEFAULT_LOOK, EXTRAS } from '@bitlets/shared';
+import { t } from '../src/i18n/index.ts';
+import { BEST, CLOSE } from '../src/render/rehearsal.ts';
+import type { Studio } from '../src/render/studio.ts';
+import { Wardrobe, type Player } from '../src/ui/wardrobe.ts';
+
+test('a trail thumbnail samples the whole walk and paints only its last frame', (context) => {
+  const player: Player = { look: DEFAULT_LOOK, weapon: 'pistol', skin: 'stock', owned: new Set(), stats: {}, guest: true, name: '', tokens: 0, wish: null, fresh: new Set(), sells: true, dares: true };
+  const frames: Parameters<Studio['demo']>[] = [];
+  const studio = { ready: true, bit() {}, still() {}, demo(...args: Parameters<Studio['demo']>) { frames.push(args); } } as unknown as Studio;
+  const wardrobe = new Wardrobe(studio, { wear() {}, buy() {}, wish() {}, signUp() {}, redraw() {} });
+  const page = document.createElement('div'); page.append(...wardrobe.render(player));
+  const effects = [...page.querySelectorAll('.tabs button')].find((b) => b.textContent === t().effects);
+  assert.ok(effects instanceof Box); effects.press(); page.replaceChildren(...wardrobe.render(player));
+  // Give the whole shelf time to be painted in one frame.
+  context.mock.method(performance, 'now', () => 0);
+  wardrobe.animate(1); wardrobe.animate(2);
+  for (const kind of ['trail', 'lift', 'wipe'] as const) for (const id of EXTRAS[kind]) {
+    const samples = frames.filter(([, state, at]) => at === CLOSE[kind] && state.bits[0]?.look[kind] === id);
+    const count = kind === 'trail' ? 25 : 1;
+    assert.deepEqual(samples.map(([, , , t]) => t), Array.from({ length: count }, (_, i) => BEST[kind] - (count - 1 - i) / 30));
+    const canvas = page.querySelector(`[data-item="${kind}:${id}"] canvas`)!;
+    assert.ok(canvas); assert.ok(samples.slice(0, -1).every(([target]) => target === null)); assert.equal(samples.at(-1)![0], canvas);
+  }
+});
