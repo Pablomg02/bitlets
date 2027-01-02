@@ -122,8 +122,10 @@ function start() {
   // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
   if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
 
-  /** Keeps an invitation, or forgets the one there was. It goes in the address, so that opening the page again leads to the same friends. */
-  function befriend(code: string | null) { if (menu.session.friends !== code) menu.session.mates = []; menu.session.friends = code; if (!menu.session.room) history.replaceState(null, '', code ? `/f/${code}` : '/'); }
+  /** The match or the friends that are chosen go in the address, so that opening the page again leads to the same ones. */
+  function address() { const { room: chosen, friends } = menu.session; history.replaceState(null, '', chosen ? `/r/${chosen}` : friends ? `/f/${friends}` : '/'); }
+  /** Keeps an invitation, or forgets the one there was. */
+  function befriend(code: string | null) { if (menu.session.friends !== code) menu.session.mates = []; menu.session.friends = code; address(); }
   async function invite() {
     menu.working(true); let code = menu.session.friends;
     // The one from before may not be good any more.
@@ -209,13 +211,13 @@ function start() {
   }
   function toMenu(error = '') {
     const left = !!connection?.cut && !connection.over; if (!left) keepToken(null); connection?.leave(); connection = null; match = null; cut.update(null); input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
-    if (error && menu.session.room) { menu.session.room = null; history.replaceState(null, '', '/'); }
+    if (error && menu.session.room) { menu.session.room = null; address(); }
     menu.show(error); void seek(false, left ? TIMES : 0);
   }
   async function createRoom() {
     dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots); menu.working(false);
     // Whoever closes the window without going in would lose the match that they have just created: it goes back to it.
-    const show = (code: string) => dialog.room(code, () => { dialog.close(); menu.session.room = code; menu.depart(() => show(code)); }, () => { dialog.close(); menu.session.room = null; menu.render(); });
+    const show = (code: string) => dialog.room(code, () => { dialog.close(); menu.session.room = code; address(); menu.depart(() => show(code)); }, () => { dialog.close(); menu.session.room = null; address(); menu.render(); });
     if (r.ok) show(r.value.code); else menu.show(t().error[r.error]);
   }
 
