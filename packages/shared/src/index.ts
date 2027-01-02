@@ -23,5 +23,7 @@ export * from './world.ts';
 export * from './sim/index.ts';
 export * from './view.ts';
 export * from './wire.ts';
+export * from './tape.ts';
+export * from './range.ts';
 export * from './suggestion.ts';
 export * from './version.ts';

@@ -1,4 +1,4 @@
-import { ABILITIES, PRESS, TICK_RATE, backOf, blink, cutsBurst, DASH, dashDirection, drive, endBurst, getWorld, pull, shoots, slide, startReload, stepGun, stuck, swap, walk, walkSpeed, type Drivable, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
+import { ABILITIES, PRESS, TICK_RATE, backOf, blink, cutsBurst, DASH, dashDirection, drive, endBurst, getWorld, pull, shoots, slide, startReload, stepGun, stuck, swap, walk, walkSpeed, type Drivable, type Ground, type Gunner, type InputTick, type Pull, type Self } from '@bitlets/shared';
 
 const DT = 1 / TICK_RATE, SLOTS = [0, 1] as const;
 /** Bigger corrections than this are shown at once: something moved us on purpose. */
@@ -12,13 +12,13 @@ interface Body { x: number; y: number; vx: number; vy: number; kx: number; ky: n
  */
 export class Prediction {
   cooldowns: [number, number] = [0, 0];
-  private self: Self;
+  private self: Self; private world: Ground;
   private body: Body;
   private previous: { x: number; y: number };
   private pending: { s: number; q: InputTick }[] = [];
   private error = { x: 0, y: 0 };
 
-  constructor(self: Self, vehicle: Drivable | null, passenger: boolean) { this.self = self; this.body = bodyOf(self, vehicle, passenger); this.previous = { x: self.x, y: self.y }; this.cooldowns = this.body.cooldowns; }
+  constructor(self: Self, vehicle: Drivable | null, passenger: boolean, world: Ground = getWorld()) { this.world = world; this.self = self; this.body = bodyOf(self, vehicle, passenger); this.previous = { x: self.x, y: self.y }; this.cooldowns = this.body.cooldowns; }
 
   /** What is in the hands and on the back, and the bullets left. */
   get gun(): Readonly<Gunner> { return this.body.gun; }
@@ -44,7 +44,7 @@ export class Prediction {
   }
   private uses(b: Body, i: 0 | 1, press: number) { return !!(press & (i ? PRESS.second : PRESS.first)) && b.cooldowns[i] <= 0 && !b.vehicle && !b.still && !(b.frozen > 0 && stuck(this.self.abilities[i])); }
   private move(b: Body, [x, y, a, press]: InputTick) {
-    const world = getWorld(), mx = x / 100, my = y / 100, angle = b.vehicle ? b.vehicle.a : a / 100;
+    const { world } = this, mx = x / 100, my = y / 100, angle = b.vehicle ? b.vehicle.a : a / 100;
     for (const i of SLOTS) {
       if (!this.uses(b, i, press)) continue;
       const id = this.self.abilities[i]; b.cooldowns[i] = ABILITIES[id].cooldown;

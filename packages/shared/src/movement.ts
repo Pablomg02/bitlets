@@ -2,7 +2,7 @@
 import { ABILITIES, ARMOR, VEHICLES, PATCHES, type AbilityId, type ArmorId, type Gun, type VehicleId } from './content.ts';
 import { weightOf } from './gun.ts';
 import { angleTo, clamp, lerp } from './math.ts';
-import { METRE, onRoad, type World } from './world.ts';
+import { METRE, onRoad, type Ground } from './world.ts';
 
 export const BIT_RADIUS = 20;
 const WALK = 200;
@@ -22,7 +22,7 @@ export const walkSpeed = (weapon: Gun, overclocked: boolean, back: Gun | null = 
 const STEP = 12, SHORT = Math.floor(STEP / Math.SQRT2);
 
 /** Moves in small sub-steps so fast bodies never cross a wall. */
-export function slide(world: World, m: { x: number; y: number }, vx: number, vy: number, r: number, dt: number) {
+export function slide(world: Ground, m: { x: number; y: number }, vx: number, vy: number, r: number, dt: number) {
   const dx = vx * dt, dy = vy * dt;
   const n = Math.abs(dx) <= SHORT && Math.abs(dy) <= SHORT ? 1 : Math.max(1, Math.ceil((Math.hypot(vx, vy) * dt) / STEP));
   for (let i = 0; i < n; i++) { m.x += dx / n; m.y += dy / n; world.pushOut(m, r); }
@@ -30,7 +30,7 @@ export function slide(world: World, m: { x: number; y: number }, vx: number, vy:
 
 export function decayPush(m: Mover, dt: number) { const k = Math.exp(-dt * 8); m.kx *= k; m.ky *= k; }
 
-export function walk(world: World, m: Mover, mx: number, my: number, speed: number, dt: number) {
+export function walk(world: Ground, m: Mover, mx: number, my: number, speed: number, dt: number) {
   const len = Math.hypot(mx, my), k = len > 1 ? 1 / len : 1, s = speed * (world.inPond(m.x, m.y) ? 0.55 : 1), q = Math.min(1, dt * 14);
   m.vx = lerp(m.vx, mx * k * s, q); m.vy = lerp(m.vy, my * k * s, q);
   slide(world, m, m.vx + m.kx, m.vy + m.ky, BIT_RADIUS, dt);
@@ -40,7 +40,7 @@ export function walk(world: World, m: Mover, mx: number, my: number, speed: numb
 /** Where a dash goes: where the bit aims, whichever way it is walking. */
 export const dashDirection = (a: number): [number, number] => [Math.cos(a), Math.sin(a)];
 /** Teleports as far as there is room to stand. Returns false when it cannot move at all. */
-export function blink(world: World, m: { x: number; y: number }, a: number): boolean {
+export function blink(world: Ground, m: { x: number; y: number }, a: number): boolean {
   let d: number = ABILITIES.blink.reach;
   while (d > 0 && !world.free(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, BIT_RADIUS)) d -= 8;
   if (d <= 0) return false;
@@ -48,7 +48,7 @@ export function blink(world: World, m: { x: number; y: number }, a: number): boo
   return true;
 }
 
-export function drive(world: World, v: Drivable, m: Mover, mx: number, my: number, dt: number, frost = 0) {
+export function drive(world: Ground, v: Drivable, m: Mover, mx: number, my: number, dt: number, frost = 0) {
   const spec = VEHICLES[v.kind];
   let want = 0;
   if (Math.hypot(mx, my) > 0.1 && v.battery > 0) {
