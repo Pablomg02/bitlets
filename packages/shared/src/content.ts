@@ -99,15 +99,15 @@ export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 /** How often a weapon has one, from 0 to 1, by who brings it to the island. Only where there is a risk: what machines and the armoury sell, what bugs lend and what challenges give never has any. */
 export const TRAIT_ODDS = { trojan: 0.3, sniffer: 0.6, ransomware: 1, overflow: 1, firewall: 1, goose: 1, monolith: 1, chest: 0.5, market: 1 } as const;
 /**
- * What a machine does to the weapon in the hands, step by step and only for that life. They are paid with tokens won on the island in it, as in the black market. `damage` and `rate` are how many times as much as
+ * What the workshop does to the weapon in the hands, step by step and only for that life. They are paid with tokens won on the island in it, as in the black market. `damage` and `rate` are how many times as much as
  * at the beginning, and reloading goes with the rate. Each step costs about twice as much as the one before for less and less: whoever gets to the end beats nearly anybody with the same weapon, and not two at
- * once. It has to be mostly the rate: with more damage the double barrel would delete through medium armour, and the sniper rifle with one shot. The last ones are only done in the `middle`.
+ * once. It has to be mostly the rate: with more damage the double barrel would delete through medium armour, and the sniper rifle with one shot. Only the workshop does it, in the middle of the island.
  */
 export const UPGRADES = [
-  { mk: 2, price: 100, damage: 1.04, rate: 1.1, middle: false },
-  { mk: 3, price: 250, damage: 1.07, rate: 1.18, middle: false },
-  { mk: 4, price: 600, damage: 1.13, rate: 1.27, middle: true },
-  { mk: 5, price: 1250, damage: 1.135, rate: 1.38, middle: true },
+  { mk: 2, price: 100, damage: 1.04, rate: 1.1 },
+  { mk: 3, price: 250, damage: 1.07, rate: 1.18 },
+  { mk: 4, price: 600, damage: 1.13, rate: 1.27 },
+  { mk: 5, price: 1250, damage: 1.135, rate: 1.38 },
 ] as const;
 /** The part of what its steps cost that whoever uploads with a weapon gets back, whoever paid for them. */
 export const UPGRADE_BACK = 0.5;
@@ -250,18 +250,18 @@ export const SHELVES = {
 } as const satisfies Record<string, readonly ItemId[]>;
 export type ShelfId = keyof typeof SHELVES;
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
-/** All of them sell the same. This is the shelf it shows first, and what it looks like. */
-export type MachineId = 'hardware' | 'patches';
+/** All of them sell the same. This is the shelf it shows first, and what it looks like. The one of `upgrades` is the workshop: there is only one, and nothing else improves weapons. */
+export type MachineId = 'hardware' | 'patches' | 'upgrades';
 /** What can be asked for from anywhere. Never weapons: walking to a machine has to be worth it. */
 export const PORTABLE = ['patch', 'ammo', 'light', 'charge'] as const satisfies readonly ItemId[];
 /** `cost` is how much of the worth of a thing each place asks for it, `reach` how close a machine has to be and `seconds` what an order from anywhere takes. */
 export const SHOP = { cost: { machine: 0.75, portable: 1.125 }, reach: 122, seconds: 4 } as const;
 /**
- * The black market: one stall in the middle of the island, among several, that opens now and then with one of each thing that machines do not have. Only tokens won on the island in that life
+ * The black market: one stall on one of the roads out of the square, in the middle of the island, that opens now and then with one of each thing that machines do not have. Only tokens won on the island in that life
  * pay there, so nobody lands with the money. `first`, `open` and `closed` are seconds, and the next place is known as soon as the last one closes.
  */
 export const MARKET = {
-  stalls: 5, first: 90, open: 240, closed: 60, reach: 122,
+  stalls: 4, first: 90, open: 240, closed: 60, reach: 122,
   /** One thing of each of these every time. */
   shelves: [['freezer', 'laser'], ['meteors', 'helper'], ['heavy']],
   price: { freezer: 450, laser: 450, meteors: 350, helper: 350, heavy: 250 },

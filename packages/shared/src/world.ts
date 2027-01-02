@@ -28,13 +28,18 @@ const ZONE_OF: Record<TileCode, ZoneId> = {
 };
 
 /** Where the name of each zone goes on a map. */
-export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 11000, 3420], ['ruins', 7000, 3450], ['autumn', 4500, 3420], ['node', 5000, 9500], ['farm', 1150, 3650], ['firewall', 6950, 6300], ['power', 9250, 5300], ['motherboard', 3150, 5400], ['lakes', 14950, 6780]];
+export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 11000, 3420], ['ruins', 7000, 3450], ['autumn', 4500, 3420], ['node', 5000, 9500], ['farm', 1150, 3650], ['firewall', 6950, 6300], ['power', 9250, 5480], ['motherboard', 3150, 5400], ['lakes', 14950, 6780]];
 
 /** How wide and how deep a machine is. */
 export const MACHINE_SIZE = [64, 40] as const;
 export const ROAD_X = 620;
 export const ROAD_Y = 640;
 export const ROAD_W = 140;
+/**
+ * The square in the middle, where its two roads cross: the workshop stands right there, with machines around it and the black market on the roads that leave it. `r` is how far it goes, `corner` how far from
+ * the middle its machines are and `stalls` how far along each road the market opens. What is most worth having is close together, so that it is easy to find and hard to use in peace.
+ */
+export const SQUARE = { x: 4 * TILE_W + ROAD_X + ROAD_W / 2, y: 3 * TILE_H + ROAD_Y + ROAD_W / 2, r: 400, corner: [205, 145], stalls: 950 } as const;
 export type Rect = readonly [x: number, y: number, w: number, h: number];
 export type Circle = readonly [x: number, y: number, r: number];
 /** Rows and columns of tiles with a road from shore to shore: one goes round the island through the villages, and two cross in the middle. */
@@ -268,9 +273,20 @@ export class World {
         many(5, tx, ty, 30, (x, y) => bush(x, y, 36 + r() * 12));
         for (let k = 0; k < 2; k++) { const p = hole(tx, ty, 30); if (p) this.benches.push(p); }
       }
-      if (code === 'G') {
+      if (code === 'G' && ringOf(i, j) === 'middle') {
+        const { x, y, r: size, corner: [a, b] } = SQUARE, away = (px: number, py: number) => Math.hypot(px - x, py - y) > size;
+        house(tx + 1080, ty + 130, 360, 190, 100, 3); house(tx + 1560, ty + 200, 260, 240, 150, 1);
+        machine(x, y, 'upgrades'); for (const q of [-1, 1]) { machine(x + q * a, y - b, q < 0 ? 'patches' : 'hardware'); machine(x + q * a, y + b + 10, q < 0 ? 'hardware' : 'patches'); }
+        vehicle(x + 360, y - 88, 'scooter'); vehicle(x + 405, y - 88, 'scooter'); vehicle(x - 380, y - 88, 'moto');
+        // Something to hide behind at each corner, for whoever comes and for whoever waits.
+        for (const q of [-1, 1]) for (const k of [0, 1]) { crate(x + q * 330 - 23, y + 130 + k * 48); crate(x + q * (300 + k * 48) - 23, y - 250); }
+        for (let p = 0; p < 3; p++) for (let q = 0; q < 3 - p; q++) crate(tx + 1500 + q * 48, ty + 960 + p * 48);
+        car(tx + 1360, ty + 520, false, 0); car(tx + 340, ty + 1180, false, 3);
+        many(12, tx, ty, 24, (px, py, k) => { if (away(px, py)) tree(px, py, 32 + r() * 12, k % 2 ? 1 : 3); });
+        many(5, tx, ty, 24, (px, py) => { if (away(px, py)) crate(px - 23, py - 23); });
+      } else if (code === 'G') {
         house(tx + 880, ty + 180, 360, 190, 100, 3); house(tx + 1500, ty + 200, 260, 240, 150, 1);
-        machine(tx + 930, ty + 585, 'patches'); machine(tx + 1060, ty + 585, 'hardware');
+        machine(tx + 930, ty + 585, j < TILES_Y / 2 ? 'patches' : 'hardware');
         vehicle(tx + 860, ty + 622, 'scooter'); vehicle(tx + 905, ty + 622, 'scooter'); vehicle(tx + 1150, ty + 622, 'moto');
         for (let a = 0; a < 3; a++) for (let b = 0; b < 3 - a; b++) crate(tx + 1500 + b * 48, ty + 960 + a * 48);
         for (let a = 0; a < 4; a++) crate(tx + 220 + a * 48, ty + 300);
@@ -338,12 +354,14 @@ export class World {
         if (!onRoad(x, y, 6) && coast(x, y) > 60 && ('PAG'.includes(tileAt(x, y)) || k % 3 === 0)) this.lamps.push({ x, y, vertical: !across, side: far ? 1 : -1 });
       }
     }
-    // Last, so that they move nothing else: each in a tile of ruins of its own, with room around and far from the machines.
-    const ruins = RING_TILES.middle.filter(([i, j]) => TILE_MAP[j]![i] === 'R');
-    for (let k = 0; this.stalls.length < MARKET.stalls && k < ruins.length * 8; k++) {
-      const [i, j] = ruins[(k * 3) % ruins.length]!, p = hole(i * TILE_W, j * TILE_H, 75, 10, 60); if (!p) continue; const apart = k < ruins.length * 4 ? 1500 : 1000;
-      if (this.stalls.some(([x, y]) => Math.hypot(x - p[0], y - p[1]) < apart) || this.machines.some((m) => Math.hypot(m.x - p[0], m.y - p[1]) < 900)) continue;
-      this.stalls.push(p); this.solid(p[0] - MACHINE_SIZE[0] / 2, p[1] - MACHINE_SIZE[1] / 2, ...MACHINE_SIZE);
+    // Last, so that they move nothing else: one on each road out of the square, in the closest place to it with room around.
+    const beside = ROAD_W / 2 + 110;
+    for (let k = 0; k < MARKET.stalls; k++) {
+      const a = (k / MARKET.stalls) * TAU, ca = Math.round(Math.cos(a)), sa = Math.round(Math.sin(a)), x = SQUARE.x + ca * SQUARE.stalls + (ca ? 0 : beside), y = SQUARE.y + sa * SQUARE.stalls - (sa ? 0 : beside);
+      for (let n = 0; ; n++) {
+        const d = 14 * Math.sqrt(n), px = x + Math.cos(n * 2.4) * d, py = y + Math.sin(n * 2.4) * d; if (onRoad(px, py, 60) || this.inPond(px, py, 1.25) || !this.free(px, py, 85)) continue;
+        this.stalls.push([px, py]); this.solid(px - MACHINE_SIZE[0] / 2, py - MACHINE_SIZE[1] / 2, ...MACHINE_SIZE); break;
+      }
     }
     // One where each road gets to the coast, for whoever lands far from everything.
     for (const j of ROAD_ROWS) for (const x of [900, WORLD_W - 900]) vehicle(x, j * TILE_H + (x < TILE_W ? 612 : 800), 'scooter');
@@ -370,7 +388,7 @@ export class World {
       [50, 1340, 44], [840, 1330, 40],
     ] as const).forEach(([x, y, radius], k) => put.tree(tx + x, ty + y, radius, k % 3 === 1 ? 1 : [0, 2, 3, 4][k % 4]!));
     for (const [x, y, radius] of [[1010, 1120, 46], [1066, 1150, 40], [1660, 1160, 44], [500, 560, 38], [1480, 420, 36], [330, 900, 40], [1850, 960, 40], [1130, 290, 34]] as const) put.bush(tx + x, ty + y, radius);
-    put.machine(tx + 1000, ty + 585, 'patches'); put.machine(tx + 1330, ty + 585, 'hardware');
+    put.machine(tx + 1330, ty + 585, 'hardware');
     for (const [x, y] of [[1160, 1170], [1250, 960], [1640, 1050]] as const) this.benches.push([tx + x, ty + y]);
     put.vehicle(tx + 830, ty + 625, 'scooter'); put.vehicle(tx + 870, ty + 625, 'scooter'); put.vehicle(tx + 560, ty + 800, 'moto');
   }

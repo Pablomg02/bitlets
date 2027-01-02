@@ -52,8 +52,8 @@ export const STOPS: Stop[] = [
     bits: [{ x: 1130, y: 2980, a: 0.02, look: HERO, firing: true, recoil: Math.max(0, 1 - saw(t, 0.6) * 4) }],
     bugs: [{ type: 'daemon', id: 11, x: 1315 + Math.sin(t * 1.7) * 14, y: 2965, a: 3.1, speed: 90, phase: t * 6, flash: saw(t, 0.6) > 0.8 ? 0.1 : 0 }, { type: 'daemon', id: 12, x: 1340 + Math.sin(t * 1.3 + 2) * 14, y: 3050, a: 3.3, speed: 90, phase: t * 6 + 2 }, { type: 'leak', id: 13, x: 1020, y: 2880, a: 1, speed: 60, phase: t * 4 }],
     bullets: [{ x: 1170 + saw(t, 0.6) * 125, y: 2980, a: 0 }], loot: pile(1230, 3060, 40, 7) }) },
-  { id: 'machines', x: 12995, y: 7625, up: 50, tilt: 15, dist: 620, text: 'left', time: 1.7, phone: { x: 30, dist: 1.6 }, cast: (t) => ({
-    bits: [{ x: 12940, y: 7690, a: -P / 2 + 0.2 + Math.sin(t * 0.9) * 0.15, look: HERO }, { x: 13110, y: 7710, a: P / 2 + 0.3 + Math.sin(t * 0.6) * 0.3, look: L('toast', 2, 'chef'), weapon: 'rifle' }], loot: pile(13025, 7740, 30, 4) }) },
+  { id: 'machines', x: 12950, y: 7625, up: 50, tilt: 15, dist: 620, text: 'left', time: 1.7, phone: { x: 30, dist: 1.6 }, cast: (t) => ({
+    bits: [{ x: 12940, y: 7690, a: -P / 2 + 0.2 + Math.sin(t * 0.9) * 0.15, look: HERO }, { x: 13060, y: 7710, a: P / 2 + 0.3 + Math.sin(t * 0.6) * 0.3, look: L('toast', 2, 'chef'), weapon: 'rifle' }], loot: pile(12995, 7745, 30, 4) }) },
   { id: 'pacts', x: 11200, y: 7700, up: 32, tilt: 14, dist: 480, text: 'right', time: 1.9, phone: { x: 25, dist: 1.6 }, cast: (t) => ({
     bits: [{ x: 11150, y: 7710, a: 0.35, look: HERO, weapon: 'raygun', skin: 'mint' }, { x: 11250, y: 7710, a: 2.75, look: L('mushroom', 5), vest: true, ally: true }, { x: 11320, y: 7610, a: 2.3 + Math.sin(t) * 0.2, look: L('star', 4, 'cowboy'), weapon: 'rifle' }] }) },
   { id: 'cloud', x: 3390, y: 5400, up: 74, tilt: 15, dist: 800, text: 'left', time: 2, cast: (t) => ({

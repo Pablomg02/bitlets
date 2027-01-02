@@ -40,7 +40,7 @@ ${p.keys()}
 <h2>Lo que ves al jugar</h2>
 ${p.tour('hud-es', 'Pantalla del juego durante una partida', [
   { x: 14.5, y: 4.5, title: 'Tus tokens', text: 'Lo que llevas encima. Es tu dinero y también tu puntuación, y lo pierdes si te borran. Hasta que subas a la nube por primera vez, debajo pone qué buscar ahora. Después, qué ganas si te quedas.' },
-  { x: 88, y: 4.5, title: 'Mapa y clasificación', text: `El punto rojo eres tú, los verdes son tus amigos y los aliados que tengas cerca, y el amarillo es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. Los cuadraditos son las máquinas. Haz clic en el mapa o pulsa la M para verlo en grande, con los nombres. Debajo sale quien más tokens lleva ahora mismo, y tu puesto.` },
+  { x: 82.5, y: 15, title: 'Mapa y clasificación', text: `La flecha roja eres tú, las caritas verdes son tus amigos y los aliados que tengas cerca, y la corona es quien va primero, si lleva ${p.facts.leaderFrom} tokens o más. También salen las máquinas, y una flecha dorada marca el taller. Con el botón de al lado o la <kbd>N</kbd> pasa a ser un radar que te sigue y enseña lo que tienes cerca, pero no a tus rivales, salvo a quien va primero o lleva una MK5. Haz clic en el mapa o pulsa la <kbd>M</kbd> para verlo en grande, con los nombres y una leyenda. Debajo sale quien más tokens lleva ahora mismo, y tu puesto.` },
   { x: 42, y: 34, title: 'Tu bit', text: 'Tiene un anillo blanco en el suelo. Encima ves su vida y, si llevas armadura, otra barra azul. La corona la lleva quien va primero.' },
   { x: 14, y: 31, title: 'Otros bits', text: 'Sobre cada uno ves su nombre, su vida, su armadura en azul y los tokens que lleva, si ya tiene unos cuantos. La carita junto al nombre indica que es un bot.' },
   { x: 18.8, y: 91.5, title: 'Vida y armadura', text: `La barra azul es la armadura y se gasta antes. Empiezas con ${p.facts.health} de vida. Si pasas ${p.facts.healAfter} segundos sin recibir daño, te vas curando.` },
@@ -199,14 +199,14 @@ ${p.table(['Qué pasa', 'Qué ocurre con los tokens'], [
     machines: {
       title: 'Máquinas y tienda', lead: 'Dónde gastar los tokens. En las máquinas hay lo que necesitas, en la tienda portátil lo justo y en el mercado negro, lo más fuerte.', alt: 'Dos bits delante de dos máquinas, al atardecer',
       body: (p, to) => `
-<p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números, y cambia de estante con <kbd>Tab</kbd>. Todas venden lo mismo, menos las últimas mejoras: la roja se abre por los consumibles y la azul, por las armas. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
+<p>Acércate a una máquina y pulsa <kbd>F</kbd>. Compra con el ratón o con los números, y cambia de estante con <kbd>Tab</kbd>. Todas venden lo mismo: la roja se abre por los consumibles y la azul, por las armas. Hay una en cada pueblo y cuatro más en <strong>la plaza</strong>, donde se cruzan las dos carreteras del centro. Si no ves ninguna, una flecha en el borde de la pantalla te lleva a la más cercana. Mientras miras el catálogo te pueden atacar, así que decide antes de llegar.</p>
 ${p.figure('shop-es', 'Pantalla del juego con el catálogo de una máquina', 'El catálogo se abre a un lado, sin parar la partida.')}
 <h2>Armas</h2>
 ${p.shelf('hardware', { smg: 'Muchas balas en un momento, de cerca.', shotgun: 'Para pelear de cerca.', double: 'Dos tiros casi a la vez y una recarga larga.', rifle: 'Mucho daño seguido, pero pesa.', burst: `${p.WEAPONS.burst.burst.shots} balas certeras cada vez que disparas.`, raygun: 'Atraviesa a todos los que pille en línea.', ammo: `Sirven para todas las armas del mismo tipo que la que lleves. El precio depende del tipo: ${p.bulletPrices()}.` })}
 <p>Al comprar un arma sueltas la que hubieras encontrado antes. La básica se queda contigo. Tienes todos los números en ${to('weapons', 'Armas')}.</p>
 <h2 id="upgrades">Mejoras</h2>
-<p>En la pestaña de mejoras, la máquina mejora <strong>el arma que llevas en la mano</strong>, también la básica, paso a paso:</p>
-${p.upgrades(['Paso', 'Dispara y recarga', 'Daño', 'Dónde', 'Precio'], ['Cualquier máquina', 'Solo en el centro'])}
+<p><strong>Las armas solo se mejoran en el taller.</strong> Está en medio de la plaza, en el ${to('island', 'centro de la isla')}, y se reconoce por el rayo de luz dorada. Mejora el arma que llevas en la mano, también la básica, paso a paso:</p>
+${p.upgrades(['Paso', 'Dispara y recarga', 'Daño', 'Precio'])}
 <p>Solo valen los tokens que hayas ganado en la isla en esa vida. <strong>La mejora también es solo para esa vida:</strong> si subes el arma a la nube, se guarda como la encontraste y te devuelven la mitad de lo que costaron sus mejoras, las pagaras tú u otro. Si te borran, el arma cae al suelo ya mejorada y la coge otro.</p>
 <p>Con una MK5 ganas a casi cualquiera que lleve la misma arma. Contra dos a la vez, no. Además, todos ven en el mapa a quien lleva una.</p>
 <h2>Defensa</h2>
@@ -229,7 +229,7 @@ ${p.table(['Dónde', 'Con armadura', 'Con un arma'], [['Costa', p.percent(p.BOX_
 <p>Los del ${to('island', 'centro de la isla')} son dorados, pueden traer una ${p.t.armor.medium.toLowerCase()} y suelen tener las armas más caras.</p>
 <p><strong>Hace un ruido que te delata,</strong> aunque nadie te pueda ver. Una vez abierto, el cofre desaparece y sale otro en otro sitio, igual de lejos del mar.</p>
 <h2 id="market">El mercado negro</h2>
-<p><strong>Lo más fuerte no se compra en casa.</strong> Se consigue en la isla, comprándolo en el mercado negro o quitándoselo a quien lo lleve. Abre un puesto en el ${to('island', 'centro de la isla')}, cada vez en un sitio distinto, con una unidad de cada cosa. El mapa dice dónde está, qué queda y cuánto tiempo.</p>
+<p><strong>Lo más fuerte no se compra en casa.</strong> Se consigue en la isla, comprándolo en el mercado negro o quitándoselo a quien lo lleve. Abre en una de las cuatro carreteras que salen de la plaza, cada vez en una distinta, con una unidad de cada cosa. Lo verás por su rayo de luz violeta. El mapa dice dónde está, qué queda y cuánto tiempo.</p>
 ${p.market(['Qué', 'Precio'])}
 <p>Abre ${p.n(p.MARKET.open / 60)} minutos con un arma, una habilidad y una ${p.t.armor.heavy.toLowerCase()}, y se lo lleva quien llegue antes. Solo valen los tokens que hayas ganado en la isla en esa vida, no los que traías. Lo que compras es tuyo si ${to('upload', 'sales de allí con ello')}, y si te borran lo puede coger otro.</p>
 <h2>La tienda portátil</h2>
@@ -259,7 +259,7 @@ ${p.bonus()}
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>
-<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, como un punto amarillo. A partir de ${p.n(p.HUNT.from)} van a por él, y también a por quien suba tanto. Te avisamos: encárgate de quien venga y sube después, que tardan un rato en volver.</li>
+<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, con una corona. A partir de ${p.n(p.HUNT.from)} van a por él, y también a por quien suba tanto. Te avisamos: encárgate de quien venga y sube después, que tardan un rato en volver.</li>
 <li>Borra primero los bugs que tengas cerca. Una fuga despistada también interrumpe la subida.</li>
 <li>Guarda el escudo para los últimos segundos. Para todo el daño, y con él la subida no se corta.</li>
 <li>Si has hecho un pacto, que te cubran. Subir por turnos es de lo mejor que tiene ir en grupo.</li>
@@ -422,8 +422,8 @@ ${p.map('Mapa de la isla visto desde arriba, con sus zonas y sus máquinas')}
 <p>Empiezas junto al mar, donde hay poco que temer. Hasta dónde te metes lo decides tú, y el suelo te dice dónde estás: verde en la costa, naranja y con pueblos en el interior, y morado en el centro. Las líneas de puntos del mapa marcan dónde acaba cada parte.</p>
 ${p.table(['Dónde', 'Quién vive ahí', 'Qué hay'], [
   ['Costa', 'Fugas y gusanos. Siempre hay alguno cerca.', 'Cofres sencillos, y patinetes donde acaban las carreteras.'],
-  ['Interior', 'Manadas de daemons, troyanos, caparazones, mineros y El Ganso.', 'Las máquinas y mejores cofres.'],
-  ['Centro', 'Más daemons, sniffers, El Cortafuegos, El Ransomware y El Desbordamiento.', 'Los mejores cofres y donde más tokens hay. También un par de máquinas.'],
+  ['Interior', 'Manadas de daemons, troyanos, caparazones, mineros y El Ganso.', 'Pueblos con una máquina en cada uno, y mejores cofres.'],
+  ['Centro', 'Más daemons, sniffers, El Cortafuegos, El Ransomware y El Desbordamiento.', 'Los mejores cofres y donde más tokens hay. En la plaza, el taller, cuatro máquinas y, muy cerca, el mercado negro.'],
 ])}
 <p>Los bugs no salen de su parte de la isla, aunque algunos te seguirán un rato. El Ganso puede perseguirte hasta la playa. Y de vez en cuando cae ${to('bugs', 'El Monolito')}, siempre lejos de la costa, y hacéis falta varios.</p>
 <h2>Las zonas</h2>

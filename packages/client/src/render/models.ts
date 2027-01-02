@@ -195,7 +195,17 @@ export const vehicleModel = (k: VehicleId) => model(`vehicle:${k}`, (m) => {
   for (const z of [-32, 34]) m.add('cylinder', D, { y: 13, z, rz: Math.PI / 2, sx: 13, sy: 9, sz: 13 }).add('cylinder', '#b9b4d4', { y: 13, z, rz: Math.PI / 2, sx: 6, sy: 10, sz: 6 });
   m.box(0, 13, 0, 15, 15, 48, '#8f97c8').box(0, 24, 10, 18, 13, 26, '#f28b7b').box(0, 25, -20, 15, 7, 42, D).box(0, 26, -44, 12, 6, 14, '#f28b7b', { rx: 0.3 }).box(0, 18, 32, 6, 28, 6, '#b9b4d4', { rx: -0.4 }).box(0, 44, 22, 34, 4, 4, D).add('ico0', '#fff3b8', { y: 38, z: 32, s: 6, jitter: 0 }).box(9, 12, -26, 5, 5, 30, '#e6dff5');
 });
+/** The workshop: golden, on a round floor and with an arrow up on a mast, so that nobody takes it for a machine that sells. */
+const workshop = (m: Mesher) => {
+  m.add('cylinder', '#4d4778', { y: 1, sx: 92, sy: 4, sz: 92, ry: 0.2 }).add('cylinder', '#ffcf4a', { y: 2, sx: 84, sy: 4, sz: 84, ry: 0.2 }).add('cylinder', '#6b6596', { y: 3, sx: 74, sy: 4, sz: 74, ry: 0.2 });
+  m.box(0, 4, 0, 68, 8, 44, '#3a3566').box(0, 12, 0, 62, 62, 38, '#f0a93a').box(0, 74, 0, 70, 8, 46, '#3a3566').box(-29, 12, 18, 6, 62, 6, '#c9822a').box(29, 12, 18, 6, 62, 6, '#c9822a');
+  // An anvil on the roof, and an arm on each side.
+  m.box(-14, 82, 4, 16, 9, 14, '#8a86ad').box(-14, 91, 4, 32, 9, 16, '#b9b4d4').box(-33, 93, 4, 10, 5, 9, '#b9b4d4');
+  for (const s of [-1, 1]) m.box(s * 38, 44, 0, 14, 12, 14, '#3a3566').box(s * 46, 48, 10, 7, 7, 30, '#b9b4d4').box(s * 46, 40, 26, 11, 15, 8, '#3a3566');
+  m.box(16, 82, -8, 7, 50, 7, '#3a3566');
+};
 export const machineModel = (k: MachineId) => model(`machine:${k}`, (m) => {
+  if (k === 'upgrades') { workshop(m); return; }
   const patches = k === 'patches', A = patches ? '#ef8371' : '#6f94d8', B = patches ? '#f7b49f' : '#a5bff0';
   m.box(0, 0, 0, 68, 8, 44, '#6b6596').box(0, 8, 0, 62, 88, 38, A).box(0, 96, 0, 68, 7, 44, B).box(-27, 12, 19.5, 5, 80, 3, B).box(27, 12, 19.5, 5, 80, 3, B);
   if (patches) m.box(0, 103, 0, 14, 22, 14, '#ff7f8a').box(0, 125, 0, 8, 9, 8, '#fff1d8').box(0, 134, 0, 10, 4, 10, '#7a6aa8');
@@ -212,6 +222,12 @@ export const stallFront = () => model('stall:front', (m) => {
 }, true, 1);
 /** The lit front of a machine: always bright, also at night. */
 export const machineFront = (k: MachineId) => model(`front:${k}`, (m) => {
+  if (k === 'upgrades') {
+    m.box(0, 18, 19, 46, 50, 2, '#fff3d0'); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) m.box(s * 8, 24 + i * 14, 21, 23, 7, 3, i === 2 ? '#ff8a3c' : '#ffb84a', { rz: -s * 0.6 });
+    // The arrow that is seen from afar, on its mast.
+    m.box(16, 128, -8, 15, 30, 8, '#ffcf4a'); for (const s of [-1, 1]) m.box(16 + s * 13, 148, -8, 40, 14, 8, '#ffcf4a', { rz: -s * 0.78 });
+    return;
+  }
   const patches = k === 'patches';
   m.box(-6, 34, 19, 40, 56, 2, patches ? '#fff3d0' : '#d9f0ff').box(-6, 14, 19, 40, 14, 2, patches ? '#ffd9a8' : '#b8d8ff');
   if (patches) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) m.box(-18 + i * 12, 38 + j * 18, 21, 7, 12, 4, Object.values(PATCH_COLORS)[(i + j * 3) % 7]!).box(-18 + i * 12, 50 + j * 18, 21, 4, 3, 4, '#ffffff');

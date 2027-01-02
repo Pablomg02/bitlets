@@ -51,6 +51,9 @@ export const shopIcon = () => draw('32 32', 'M5 5h22l3 8-3 3v12H5V16l-3-3Z', [['
 export const uploadIcon = () => draw('32 32', 'M9 15 3 13 2 9l4-4 5 1 4-4 7 1 3 4 5 2v4l-6 2h-4v14h-6V15Z', [['#ffffff', 'M6 5l5 1 4-4 7 1-6 8-14-2Z'], ['#d9deff', 'M22 3l3 4 5 2v4l-6 2h-8l0-4Z'], ['#b7c3f5', 'M2 9l14 2v4H9l-6-2Z'], ['#ffcf4a', 'M13 17h6v12h-6Z'], ['#ffcf4a', 'M16 9l7 8H9Z'], ['#e9a52c', 'M16 9l7 8h-4v12h-3Z']]);
 /** The same white flag that goes up over whoever makes the sign of peace. */
 export const peaceIcon = () => draw('32 32', 'M5 3h4l7 2 6-2 8 2-4 7 4 7-8 1-6-2-7 1v10H5Z', [['#c98c66', 'M5 3h4v26H5Z'], ['#ffffff', 'M9 3.500l7 2v12.500l-7 1Z'], ['#dfe3fb', 'M16 5.500l6-2v16l-6-1.500Z'], ['#ffffff', 'M22 3.500l8 2-4 6.500 4 6.500-8 1Z']]);
+/** What the button of the small map changes to: what is around, or the whole island. */
+export const radarIcon = () => draw('32 32', 'M11 3h10l8 8v10l-8 8H11l-8-8V11Z', [['#7ef0b0', 'M11 3h10l8 8v10l-8 8H11l-8-8V11Z'], ['#4fcf8d', 'M29 11v10l-8 8H11l-5-5Z'], [INK, 'M12 8h8l4 4v8l-4 4h-8l-4-4v-8Z'], ['#7ef0b0', 'M13 10h6l3 3v6l-3 3h-6l-3-3v-6Z'], ['#d9ffe9', 'M16 16V3h5l6 6Z'], ['#ff6a5a', 'M14 14h4v4h-4Z']]);
+export const islandIcon = () => draw('32 32', 'M3 7l8-3 10 4 8-3v20l-8 3-10-4-8 3Z', [['#cbe49c', 'M3 7l8-3v20l-8 3Z'], ['#a99be8', 'M11 4l10 4v20l-10-4Z'], ['#f3cfa0', 'M21 8l8-3v20l-8 3Z'], ['#ff6a5a', 'M14 12l4 1.500v5L14 17Z']]);
 export const menuIcon = () => draw('32 32', 'M4 6l24-1v5L4 11ZM4 14l24-1v5L4 19ZM4 22l24-1v5L4 27Z', [['#fff4e2', 'M4 6l24-1v5L4 11Z'], ['#eadff5', 'M4 14l24-1v5L4 19Z'], ['#cdb8f2', 'M4 22l24-1v5L4 27Z']]);
 /** What is won in the challenges. */
 export const trophyIcon = () => draw('32 32', 'M8 3h16v3h6l-1 7-6 4-4 3v4h5v5H8v-5h5v-4l-4-3-6-4-1-7h6Z', [['#e9a52c', 'M2 6h6v3H5l1 3 4 2v3l-7-4ZM30 6h-6v3h3l-1 3-4 2v3l7-4Z'], ['#ffcf4a', 'M8 3h16v9l-4 6-4 2-4-2-4-6Z'], ['#ffe48a', 'M8 3h6l-1 15-5-6Z'], ['#e9a52c', 'M13 19h6v5h-6Z'], ['#7a6aa8', 'M8 24h16v5H8Z']]);
