@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ABILITIES, ARMOR, BUGS, COLORS, FROST_SECONDS, MEGA, METEOR_SECONDS, PATCHES, WEAPONS, clamp, getWorld, girthOf, ringAt, type ExtraId, type Weapon, type WeaponId } from '@bitlets/shared';
-import { matte, mix, primitive } from './geometry.ts';
+import { cached, matte, mix, primitive } from './geometry.ts';
 import { arrowModel, binModel, puffModel, saucerModel, turnOf, windowModel } from './goods.ts';
 import { Trails, type Piece } from './trails.ts';
 import { BODY, ammoModel, armorModel, armsModel, bodyModel, boxModel, bugModel, cloudModel, trojanModel, eyesModel, gemModel, bulletModel, hatModel, legsModel, machineFront, stallFront, stallModel, machineModel, patchModel, pickModel, shellModel, wormModel, tokenModel, unitBox, vehicleModel, vestModel, weaponModel, whiteBox } from './models.ts';
@@ -35,8 +35,11 @@ export class Actors {
   private trails = new Trails();
   private dummy = new THREE.Object3D();
   private tint = new THREE.Color();
-  private ringShape = flat(new THREE.RingGeometry(0.84, 1, 30)); private wideRing = flat(new THREE.RingGeometry(0.6, 1, 30)); private disc = flat(new THREE.CircleGeometry(1, 30));
-  private arc = flat(new THREE.RingGeometry(0.5, 1, 12, 1, -0.95, 1.9)); private beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
+  private ringShape = cached('effect-ring', () => flat(new THREE.RingGeometry(0.84, 1, 30)));
+  private wideRing = cached('effect-wide', () => flat(new THREE.RingGeometry(0.6, 1, 30)));
+  private disc = cached('effect-disc', () => flat(new THREE.CircleGeometry(1, 30)));
+  private arc = cached('effect-arc', () => flat(new THREE.RingGeometry(0.5, 1, 12, 1, -0.95, 1.9)));
+  private beam = cached('effect-beam', () => new THREE.CylinderGeometry(1, 1, 1, 14, 1, true));
 
   /** One of each kind of thing that needs a shader of its own, still to be prepared. */
   private rehearsal: THREE.Mesh[];
@@ -153,7 +156,7 @@ export class Actors {
     p.weapon.visible = visible && !(ride && ride.driver === b.id);
     if (p.weapon.visible) {
       const melee = WEAPONS[b.weapon].kind === 'melee', r = b.recoil;
-      p.weapon.geometry = weaponModel(b.weapon, (b.skin === 'stock' && b.look.paint) || b.skin); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34 + push * 0.3)); p.weapon.rotation.set(melee ? 0 : -r * 0.22 - push * 0.2, melee ? r * 1.5 - 0.15 : 0.08, 0);
+      p.weapon.geometry = weaponModel(b.weapon, (b.skin === 'stock' && b.look.paint) || b.skin, true, b.marks); p.weapon.position.set(b.look.shape === 'pill' ? -1.06 : -0.86, 0.92 + hop * 0.2, 0.72 - (melee ? -r * 0.4 : r * 0.34 + push * 0.3)); p.weapon.rotation.set(melee ? 0 : -r * 0.22 - push * 0.2, melee ? r * 1.5 - 0.15 : 0.08, 0);
     }
     p.ring.visible = !ride && (b.me || b.ally); p.ring.position.y = 0.07; p.ring.scale.setScalar(b.me ? 1.36 : 1.2); p.ring.material.opacity = b.me ? 0.85 : 0.5;
     p.outline.visible = visible && (b.me || b.ally); p.outline.geometry = body.geometry;

@@ -1,4 +1,4 @@
-import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Mode, MODES, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn, type TraitId } from '@bitlets/shared';
+import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, goalNow, marksAt, masteryOf, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Mode, MODES, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn, type TraitId, type Stats, type Unlock } from '@bitlets/shared';
 import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { leagueBadge } from './badges.ts';
@@ -12,6 +12,7 @@ import { leagueTitle, placeText } from './league.ts';
 import { errandCount, errandText } from '../plot/errand.ts';
 import type { Offer } from './menu.ts';
 import { packed, picture, prize, reward } from './reward.ts';
+import { accountLevel, climbs, medal, weaponLevel } from './levels.ts';
 import { bar } from './wardrobe.ts';
 
 type Ending = Extract<ServerMessage, { t: 'end' }>;
@@ -29,6 +30,7 @@ export interface EndingActions {
   /** What comes next in their plot, if they have one. */
   ahead(): Ahead | null; toPlot(): void; /** Who was in the lead when this life deleted them. */ toppled: string | null; /** What this upload has opened in the menu, in words. */ opened: string;
   /** Another version is coming in, so nobody starts a life for a while. */ updating: boolean;
+  /** What the account has done, with this life when it has been read again. */ done(): Stats | null; /** Puts on something that this life has won. */ wear(id: Unlock): void; /** How it looks now. */ worn(): Look;
   again(): void; menu(): void; keep(): void;
   /** To see how an elimination ends, for whoever is out of it while there is something to see. */ watch: (() => void) | null;
 }
@@ -67,25 +69,26 @@ export class Dialog {
   ended(m: Ending, o: EndingActions) {
     const x = t(), s = m.summary, up = m.how === 'uploaded', { claim } = m, found = s.discovered.filter((d) => !m.weapon || m.weapon.sold || d.weapon !== m.weapon.id || d.skin !== m.weapon.skin).map((d) => h('figure', null, picture('gun', (c) => o.studio.gun(c, d.weapon, d.skin, true)), h('figcaption', null, weaponName(d.weapon, d.skin))));
     const kept = h('b', { class: 'kept-now' }), goal = h('div', { class: 'to-build' }), others = h('div', { class: 'others' }), next = m.next ? this.next(m.next, o) : null, facts = h('dl', { class: 'facts' }, [[x.survived, duration(s.seconds)], [x.kills, number(s.kills)], [x.bugsKilled, number(s.bugs)]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
-    const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, partName(id)))).concat((m.won ?? []).map(({ reward: r }) => h('figure', null, prize(o.studio, r), h('figcaption', null, rewardName(r), h('small', null, partsOf(r).kind === 'skin' ? x.inventory.forEver : fill(x.inventory.safeFor, { n: PROTECTED_DAYS }))))));
-    const things = h('div', { class: 'taking' }), bring = h('div', { class: 'again' }), same = h('div', { class: 'same' }), errandReady = !!m.errand && m.errand.value >= ERRANDS[m.errand.id].goal; let said = '', /** Why the same outfit could not be bought. */ wrong = '';
+    const won = (m.unlocked ?? []).map((id) => h('figure', null, reward(o.studio, id, o.look), h('figcaption', null, partName(id)), this.puttingOn(id, o))).concat((m.won ?? []).map(({ reward: r }) => h('figure', null, prize(o.studio, r), h('figcaption', null, rewardName(r), h('small', null, partsOf(r).kind === 'skin' ? x.inventory.forEver : fill(x.inventory.safeFor, { n: PROTECTED_DAYS }))))));
+    const things = h('div', { class: 'taking' }), bring = h('div', { class: 'again' }), same = h('div', { class: 'same' }), mine = h('div', { class: 'levels' }), errandReady = !!m.errand && m.errand.value >= ERRANDS[m.errand.id].goal; let said = '', /** Why the same outfit could not be bought. */ wrong = '';
     // What goes takes room from the rest, so everything is painted again. Whoever uses the keyboard stays where they were.
     const draw = () => {
-      const saved = o.saved(), ahead = o.ahead(); kept.hidden = saved === null || (up && m.saved && m.balance !== null); kept.textContent = fill(x.savedNow, { n: number(saved ?? 0) }); 
+      const saved = o.saved(), ahead = o.ahead(); kept.hidden = saved === null || (up && m.saved && m.balance !== null); kept.textContent = fill(x.savedNow, { n: number(saved ?? 0) });
+      const done = m.saved ? o.done() : null, best = s.bestWeapon; mine.replaceChildren(...(done ? [accountLevel(done), ...(best ? [h('div', { class: 'level-of' }, picture('gun', (c) => o.studio.gun(c, best, 'stock', true, marksAt(masteryOf(best, done)))), h('div', null, h('b', null, x.weapon[best]), weaponLevel(best, done)))] : [])] : []));
       // The closest one in sight, and the others with the rest. What they could pay and is not on sale now goes last.
       const goals: Goal[] = closest([...(ahead ? [{ near: ahead.can ? 1 : ahead.have >= ahead.total ? 0 : livesAway(ahead.total - ahead.have, s.tokens, LEAST_HAUL), draw: () => this.ahead(ahead) }] : []), ...(m.league?.ahead ? [this.league(m.league)] : []), ...(m.errand ? [{ near: Math.min(1, m.errand.value / ERRANDS[m.errand.id].goal), draw: () => this.errand(m.errand!) }] : []), ...(next ? [{ near: this.part(m.next!), draw: () => next }] : [])]);
-      goal.replaceChildren(...goals.slice(0, 1).map((g) => g.draw())); others.replaceChildren(...goals.slice(1).map((g) => g.draw())); toPlot.hidden = !ahead?.can && !errandReady && !(m.trophy && m.saved);
+      goal.replaceChildren(...goals.slice(0, 1).map((g) => g.draw())); others.replaceChildren(...goals.slice(1).map((g) => g.draw())); toPlot.hidden = !ahead?.can && !errandReady && !((m.trophy || m.stand) && m.saved);
       const row = [things, same, bring].find((b) => b.contains(document.activeElement)), at = row ? [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
       bring.hidden = !this.more && !o.entry?.().value; things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) { const e = o.entry(), packs = this.bringing(e, o, draw); /* Without tokens for it there is nothing to choose. */ bring.replaceChildren(...(e.options.some((p) => p.value && !p.disabled) ? packs : packs.slice(1))); same.replaceChildren(...this.same(o, wrong, (no) => { wrong = no; draw(); })); } const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up || m.of ? x.playAgain : x.again;
       if (row) [...row.querySelectorAll('button')][at]?.focus({ preventScroll: true });
     };
-    const rest = h('div', { class: 'rest', hidden: !this.more }, facts, m.league ? h('p', { class: 'in-league' }, leagueBadge(m.league.league, false), h('span', null, fill(m.league.points ? x.league.gained : x.league.now, { points: number(m.league.points), n: m.league.place, league: leagueTitle(m.league.league) }))) : null, others, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null);
+    const rest = h('div', { class: 'rest', hidden: !this.more }, facts, mine, m.league ? h('p', { class: 'in-league' }, leagueBadge(m.league.league, false), h('span', null, fill(m.league.points ? x.league.gained : x.league.now, { points: number(m.league.points), n: m.league.place, league: leagueTitle(m.league.league) }))) : null, others, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null);
     const fold = h('button', { type: 'button', class: 'plain fold', 'aria-expanded': this.more, onclick: () => { this.more = !this.more; rest.hidden = !this.more; fold.setAttribute('aria-expanded', String(this.more)); fold.textContent = this.more ? x.lessOfIt : x.moreOfIt; draw(); } }, this.more ? x.lessOfIt : x.moreOfIt);
     const { earlier } = o, toPlot = h('button', { type: 'button', class: 'home', onclick: o.toPlot }, x.plot.toPlot), go = h('button', { type: 'button', onclick: o.again }), again = (main: boolean) => { go.className = main ? 'main' : ''; return go; };
     draw(); const menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
     this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o, kept)), up ? h('p', null, kept) : null, things, same,
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
-      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, goal, fold, rest, bring),
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, m.levels ? h('div', { class: 'found won ups' }, h('h3', null, x.levels.up), h('div', null, climbs(m.levels, o.studio, o.look))) : null, m.stand ? this.feat(x.plot.feats.stand, x.plot.what.armstand, !m.saved) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, goal, fold, rest, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
       h('div', { class: 'ways' }, claim ? keep(true) : null, m.cut || o.updating ? null : again(!claim), !claim && !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, o.watch ? h('button', { type: 'button', onclick: o.watch }, x.round.watch) : null, menu((!!m.cut || o.updating) && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });
@@ -97,7 +100,7 @@ export class Dialog {
     const text = [m.cut ? (updating ? x.updating.overText : x.cutText) : updating ? x.error.updating : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
         m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut || updating ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
     // The best one there has been takes the place of the usual words, and more room.
-    return [h('h2', { class: m.best || m.place === 1 ? 'great' : '' }, m.place === 1 ? x.round.won : m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.prize ?? 0) + (m.refund ?? 0), !!m.best || m.place === 1), m.prize ? h('p', { class: 'best' }, fill(x.round.prize, { n: number(m.prize) })) : null, m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, m.most ? h('p', { class: 'best' }, x.mostBonus) : null, m.trophy ? this.trophy(!m.saved) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
+    return [h('h2', { class: m.best || m.place === 1 ? 'great' : '' }, m.place === 1 ? x.round.won : m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.prize ?? 0) + (m.refund ?? 0), !!m.best || m.place === 1), m.prize ? h('p', { class: 'best' }, fill(x.round.prize, { n: number(m.prize) })) : null, m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, m.most ? h('p', { class: 'best' }, x.mostBonus) : null, m.trophy ? this.feat(x.plot.feats.won, x.plot.what.trophy, !m.saved) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
   }
   /** Who did it, what with and how close it was. */
   private lost(m: Ending, { studio, wore, isPrivate, toppled, updating }: EndingActions, kept: Node): (Node | null)[] {
@@ -105,7 +108,7 @@ export class Dialog {
     const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : by?.edge ? x.round.byEdge : x.deletedPlain;
     // Near the end half of what one carried goes home, and the prize with it.
     const home = isPrivate ? 0 : m.summary.tokens + (m.prize ?? 0);
-    return [...(m.place ? [h('h2', null, fill(x.round.place, { n: m.place, of: m.of ?? 0 })), home ? this.counting(home) : null, home ? h('p', { class: 'best' }, fill(m.prize ? x.round.home : x.round.homeOnly, { n: number(m.prize ?? 0) })) : null, h('p', null, h('b', null, who))] : [h('h2', null, who)]), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
+    return [...(m.place ? [h('h2', null, fill(x.round.place, { n: m.place, of: m.of ?? 0 })), home ? this.counting(home) : null, home ? h('p', { class: 'best' }, fill(m.prize ? x.round.home : x.round.homeOnly, { n: number(m.prize ?? 0) })) : null, h('p', null, h('b', null, who))] : [h('h2', null, who)]), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true, marksAt(by?.mastery ?? 0))) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w]), by?.mastery ? h('small', null, fill(x.levels.theirs, { n: by.mastery })) : null) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
       h('p', null, by?.vest ? x.lostVest : home ? (m.claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : '') : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), isPrivate && m.place ? h('p', null, x.uploadedPrivate) : null, updating ? h('p', null, x.error.updating) : null, toppled ? this.topple(toppled) : null];
   }
   /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
@@ -120,15 +123,20 @@ export class Dialog {
   }
   /** The challenge that is closest to being done. */
   private next(c: Nearest, { studio, look, guest }: EndingActions) {
-    const x = t(), timed = 'reward' in c, goal = timed ? TIMED[c.id].goal : CHALLENGES[c.id].goal;
-    return h('div', { class: 'next' }, h('h3', null, x.nextChallenge), timed ? prize(studio, c.reward) : reward(studio, c.id, look), h('div', null, h('b', null, timed ? timedText(TIMED[c.id]) : challengeText(c.id)), h('small', null, timed ? rewardName(c.reward) : partName(c.id)),
-      bar(c.value / goal, [timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value), guest ? x.nextGuest : ''].filter(Boolean).join('. '))));
+    const x = t(), timed = 'reward' in c, goal = goalNow(c);
+    return h('div', { class: 'next' }, h('h3', null, x.nextChallenge), timed ? prize(studio, c.reward) : c.level ? h('span', { class: 'prize' }, medal(c.level)) : reward(studio, c.id, look), h('div', null, h('b', null, timed ? timedText(TIMED[c.id]) : challengeText(c.id, c.level)), h('small', null, timed ? rewardName(c.reward) : c.level ? fill(x.levels.mark, { n: c.level }) : partName(c.id)),
+      bar(c.value / goal, [timed ? timedCount({ ...TIMED[c.id], value: c.value }) : challengeCount(c.id, c.value, c.level), guest ? x.nextGuest : ''].filter(Boolean).join('. '))));
   }
   /** What the house gives for going all the way. A guest gets it with the account. */
-  private trophy(guest: boolean) { const x = t().plot; return h('div', { class: 'next feat' }, h('h3', null, x.feats.won), trophyIcon(), h('div', null, h('b', null, x.what.trophy), h('small', null, guest ? x.feats.guest : x.feats.waits))); }
+  private feat(title: string, name: string, guest: boolean) { const x = t().plot; return h('div', { class: 'next feat' }, h('h3', null, title), trophyIcon(), h('div', null, h('b', null, name), h('small', null, guest ? x.feats.guest : x.feats.waits))); }
   private topple(name: string) { return h('p', { class: 'best' }, fill(t().toppled, { name })); }
   /** How much of a challenge is done. */
-  private part(c: Nearest) { return c.value / ('reward' in c ? TIMED[c.id].goal : CHALLENGES[c.id].goal); }
+  private part(c: Nearest) { return c.value / goalNow(c); }
+  /** Something that has just been won goes on with one press, if it is for wearing: a basic weapon is chosen with the rest of what one takes. */
+  private puttingOn(id: Unlock, o: EndingActions): HTMLElement | null {
+    const [kind, value] = id.split(':') as [string, string]; if (kind === 'weapon' || o.guest) return null; const x = t().shop, worn = () => String(o.worn()[kind as keyof Look]) === value;
+    const b = h('button', { type: 'button', onclick: () => { o.wear(id); show(); } }), show = () => { b.disabled = worn(); b.textContent = worn() ? x.worn : x.wear; }; show(); return b;
+  }
   /** Passing the next one in the league. */
   private league({ league, points, ahead, place }: NonNullable<Ending['league']>): Goal {
     const x = t().league, { name, points: more } = ahead!, near = livesAway(more, points, LEAST_HAUL * leagueOf(league).worth);
