@@ -5,7 +5,7 @@ import { fill, list, number, t } from '../i18n/index.ts';
 import type { Moment } from '../plot/clock.ts';
 import { floorsOf } from '../plot/layout.ts';
 import { h, plate } from '../ui/dom.ts';
-import { chipIcon, cityIcon, eyeIcon, flagIcon, houseIcon, keyIcon, skyIcon } from '../ui/icons.ts';
+import { chipIcon, cityIcon, eyeIcon, flagIcon, houseIcon, keyIcon, skyIcon, targetIcon } from '../ui/icons.ts';
 import { CLOSEST } from './camera.ts';
 import './city.css';
 import { GAP, SITES, beside, nearest } from './layout.ts';
@@ -14,7 +14,7 @@ import type { Home } from './people.ts';
 import type { CityWorld } from './world.ts';
 
 export interface CityActions {
-  /** To one's plot. */ home(): void; leave(): void; signUp(): void; moment(): Moment; /** On to the next light. */ turnSky(): void;
+  /** To one's plot. */ home(): void; /** To the firing range. */ range(): void; leave(): void; signUp(): void; moment(): Moment; /** On to the next light. */ turnSky(): void;
   /** They want to live here: from then on their neighbours see them. If it goes well, another page takes the place of this one. */ settle(): Promise<Trouble | null>;
   /** Whether the others see one's plot. Null while it is not known. */ shown(): boolean | null; show(on: boolean): Promise<Trouble | null>; /** Asks the server how it is. */ look(): Promise<Trouble | null>;
   /** Whether whoever runs the server has taken their plot out of sight. */ barred(): boolean;
@@ -108,7 +108,7 @@ export class CityPage {
   private ask(what: Asking) { this.stay(); this.asking = what; if (!this.sending) this.failed = ''; if (what === 'privacy' && !this.sending) { void this.send(() => this.o.act.look(), () => {}, false); return; } this.render(); (what ? this.foot.querySelector<HTMLElement>('button') : this.surface)?.focus({ preventScroll: true }); }
   private renderSide() {
     const x = t().city, { who } = this.o, now = this.o.act.moment(), sky = fill(t().plot.sky, { now: t().plot.moments[now] }), button = (go: string, label: string, icon: SVGElement, act: () => void, on?: boolean) => h('button', { type: 'button', class: go, 'data-go': go, 'aria-label': label, title: label, ...(on === undefined ? {} : { 'aria-pressed': on }), onclick: act }, icon);
-    this.side.replaceChildren(...[/* A card takes the place of the button to the plot, which is always one press away. */ this.asking ? button('home', this.homeText, houseIcon(), () => this.o.act.home()) : null, this.street ? button('whole', x.whole, cityIcon(), () => this.rise()) : null, button('sky', sky, skyIcon(now), () => { this.o.act.turnSky(); this.render(); }), who === 'neighbour' ? button('seen', x.seen, eyeIcon(this.o.act.shown() !== false), () => this.ask(this.asking === 'privacy' ? null : 'privacy'), this.asking === 'privacy') : who === 'visitor' && this.asking !== 'move' ? button('stay', x.live, keyIcon(), () => this.ask('move')) : null, who === 'neighbour' && this.street && !this.home.bot && !this.home.own ? button('report', fill(x.report, { name: this.home.name }), flagIcon(), () => this.ask(this.asking === 'report' ? null : 'report'), this.asking === 'report') : null].filter((e) => e !== null));
+    this.side.replaceChildren(...[/* A card takes the place of the button to the plot, which is always one press away. */ this.asking ? button('home', this.homeText, houseIcon(), () => this.o.act.home()) : null, this.street ? button('whole', x.whole, cityIcon(), () => this.rise()) : null, this.street || this.asking ? button('range', t().range.enter, targetIcon(), () => this.o.act.range()) : null, button('sky', sky, skyIcon(now), () => { this.o.act.turnSky(); this.render(); }), who === 'neighbour' ? button('seen', x.seen, eyeIcon(this.o.act.shown() !== false), () => this.ask(this.asking === 'privacy' ? null : 'privacy'), this.asking === 'privacy') : who === 'visitor' && this.asking !== 'move' ? button('stay', x.live, keyIcon(), () => this.ask('move')) : null, who === 'neighbour' && this.street && !this.home.bot && !this.home.own ? button('report', fill(x.report, { name: this.home.name }), flagIcon(), () => this.ask(this.asking === 'report' ? null : 'report'), this.asking === 'report') : null].filter((e) => e !== null));
   }
   private toPlot() { return h('button', { type: 'button', class: 'main home', 'data-go': 'home', onclick: () => this.o.act.home() }, this.homeText); }
   private get homeText() { const x = t().city; return this.o.who === 'guest' ? x.homeTrial : x.home; }
@@ -117,7 +117,7 @@ export class CityPage {
     const x = t().city, { home } = this, n = this.signs.length, way = (dx: number, go: string, text: string, label: string) => h('button', { type: 'button', class: 'way', 'data-go': go, 'aria-label': `${label}: ${this.nameOf(this.world.homes[(this.seat + dx + n) % n]!)}`, title: label, onclick: () => this.step(dx) }, text), mark = home.bot ? x.bot : home.own && this.o.who === 'neighbour' && this.o.act.shown() === false ? x.hidden : '';
     return plate({ class: 'visit' }, way(-1, 'previous', '‹', x.previous), h('div', { class: 'who' }, h('h2', null, h('span', null, this.nameOf(home)), mark ? h('small', null, mark) : null), h('p', null, chipIcon(), h('span', null, fill(x.capacity, { n: number(home.compute) })), h('span', null, this.size(home))), home.pets.length ? h('p', { class: 'their-pets' }, this.pets(home)) : null), way(1, 'next', '›', x.next), this.toPlot());
   }
-  private dock() { return h('div', { class: 'city-dock' }, this.toPlot()); }
+  private dock() { return h('div', { class: 'city-dock' }, h('button', { type: 'button', class: 'to-range', 'data-go': 'range', onclick: () => this.o.act.range() }, targetIcon(), t().range.enter), this.toPlot()); }
   private said(title: string, text: string, ...ways: HTMLElement[]) { return plate({ class: 'said' }, h('div', null, h('h2', null, title), h('p', null, text), this.failed ? h('p', { class: 'error', role: 'alert' }, this.failed) : null), h('div', { class: 'said-ways' }, ways)); }
   private way(text: string, go: string, act: () => void, main = false, /** What closes the card can always be pressed. */ closes = false) { return h('button', { type: 'button', class: main ? 'main' : '', 'data-go': go, disabled: this.sending && !closes, onclick: act }, text); }
   /** What living here means, before anybody sees them. */

@@ -1,7 +1,7 @@
 import {
   ATTACKS, MEGA, ARMOR_IDS, unpackArmor,
   ABILITY_IDS, AMMO_IDS, MUZZLE, BIT_RADIUS, BOXES, BUGS, BUG_FLAG, BUG_IDS, FLAG, FROST_SECONDS, METEOR_SECONDS, PATCHES, PATCH_IDS, PET_IDS, PRESS, TICK_RATE, SHOVE, TRAIT_IDS, VEHICLE_IDS, WARES, WEAPONS, WEAPON_IDS, angleTo, clamp, marksOn, getWorld, girthOf, gunStats, isAiming, loadedOf, shoots, unpackFinish,
-  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
+  type BitInfo, type BitRow, type BugRow, type Drivable, type FriendRow, type FxEvent, type Ground, type Gun, type Held, type InputTick, type LootRow, type MarketRow, type MegaRow, type RoundRow, type Ware, type Self, type Snapshot, type VehicleRow, type Weapon, type WeaponId, type TraitId,
 } from '@bitlets/shared';
 import { FLASH, WIPE_SECONDS, emptyScene, type BitView, type BugView, type SceneState, type VehicleView } from '../render/scene.ts';
 import { Prediction } from './prediction.ts';
@@ -49,7 +49,7 @@ function previous<T extends { id: number }>(rows: T[]) {
 
 /** The match as this browser knows it: turns snapshots into a scene that moves at the screen's own pace. */
 export class Match {
-  readonly scene: SceneState = { ...emptyScene(), machines: getWorld().machines };
+  readonly scene: SceneState;
   me: Self | null = null;
   /** The bit the camera follows. In the menu it is not ours to control. */
   id: number;
@@ -105,7 +105,9 @@ export class Match {
   private seq = 0; private batch: InputTick[] = []; private sinceShot = 9; private lastShot = ''; private lastLoaded = 0; private sinceReload = 9; private aim = 0; private firing = false;
   private clock: number | null = null; private jitter = 0; private delay = 0.1; private behind = 0;
 
-  constructor(id: number, controlled: boolean) { this.id = id; this.controlled = controlled; }
+  /** Where it happens. */
+  readonly world: Ground;
+  constructor(id: number, controlled: boolean, world: Ground = getWorld()) { this.id = id; this.controlled = controlled; this.world = world; this.scene = { ...emptyScene(), machines: world.machines }; }
 
   /* ---------- From the server ---------- */
   receive(m: Snapshot, now: number) {
@@ -129,7 +131,7 @@ export class Match {
     if (!m.me) this.prediction = null;
     else if (this.controlled) {
       const v = this.drivable(m.me), passenger = m.me.vehicle >= 0 && !v;
-      if (this.prediction) this.prediction.correct(m.me, m.ack, v, passenger); else this.prediction = new Prediction(m.me, v, passenger);
+      if (this.prediction) this.prediction.correct(m.me, m.ack, v, passenger); else this.prediction = new Prediction(m.me, v, passenger, this.world);
     }
     // What involves us is shown right away; the rest waits until its moment is drawn. A warning cannot wait: it is there to give time.
     for (const e of m.fx) {
@@ -170,7 +172,7 @@ export class Match {
     const kind = empty ? 'shove' : id; if (kind === this.lastShot && this.sinceShot < (empty ? SHOVE.cooldown : w.cooldown) - DT * 3 && !(w.burst && loaded < this.lastLoaded)) return;
     this.sinceShot = 0; this.lastShot = kind; this.lastLoaded = loaded;
     if (w.kind === 'melee' || empty) this.show({ k: 'slash', x: at.x, y: at.y, a, o: this.id });
-    else if (w.kind === 'beam') { const len = getWorld().cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
+    else if (w.kind === 'beam') { const len = this.world.cast(at.x, at.y, a, w.range); this.show({ k: 'beam', x, y, x2: at.x + Math.cos(a) * len, y2: at.y + Math.sin(a) * len, o: this.id }); this.shake = Math.max(this.shake, 5); }
     else if (w.kind === 'ray') {
       const { length, on } = this.reach(at, w.range), same = on !== null && on === this.burnt && this.sinceBurnt < w.heat!.grace, heat = same ? Math.min(1, this.heat + w.cooldown / w.heat!.seconds) : 0;
       // A shield cools it down. While it is on nobody it keeps what it had, for a moment.
@@ -190,7 +192,7 @@ export class Match {
   isFree(id: number): boolean { const row = this.bits.latest(id); return !!row && id !== this.id && row[10] < 0 && !this.mates.has(id) && !this.scene.bits.some((b) => this.bits.latest(b.id)?.[10] === id); }
   /** Where a ray ends, and who it is on. */
   private reach(b: { id: number; x: number; y: number; a: number }, range: number, bug = false): { length: number; on: number | null } {
-    let length = getWorld().cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);
+    let length = this.world.cast(b.x, b.y, b.a, range + MUZZLE), on: number | null = null; const ca = Math.cos(b.a), sa = Math.sin(b.a), ours = this.sameTeam(b.id, this.id), rider = this.scene.bits.find((o) => o.id === b.id);
     // It goes through the team of whoever shoots, except a person who aims at their own boss.
     const turnsOn = (o: BitView) => this.bits.latest(b.id)?.[10] === o.id && !rider?.bot && !(rider?.ride && rider.ride === o.ride);
     const look = (o: { id: number; x: number; y: number }, r: number) => { const dx = o.x - b.x, dy = o.y - b.y, along = dx * ca + dy * sa; if (along > 0 && along - r * 0.5 < length && Math.abs(dy * ca - dx * sa) < r + 4) { length = Math.max(MUZZLE, along - r * 0.5); on = o.id; } };
@@ -312,7 +314,7 @@ export class Match {
     });
   }
   private addLines(dt: number) {
-    const me = this.scene.bits.find((b) => b.id === this.id), world = getWorld();
+    const me = this.scene.bits.find((b) => b.id === this.id), { world } = this;
     let near = Infinity, threat: BitView | BugView | null = null, same: BitView | BugView | null = null;
     // Whoever goes out of sight does not come back with the ray that they had.
     const crowded = this.anims.size > 400;
@@ -384,7 +386,7 @@ export class Match {
   }
   /** Bullets are only for show here: the server decides who was hit. */
   private fly(dt: number) {
-    const world = getWorld(), s = this.scene; s.bullets = [];
+    const { world } = this, s = this.scene; s.bullets = [];
     if (!this.flying.length) return;
     // The targets stay put during every substep of every bullet on this frame.
     for (let i = 0; i < s.bugs.length; i++) this.radii[i] = radiusOf(s.bugs[i]!) + 4;

@@ -11,7 +11,7 @@ import { ELIMINATION, type Mode } from '../modes.ts';
 import { TICK_RATE, type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
 import { withTrait } from '../traits.ts';
-import { MACHINE_SIZE, METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
+import { MACHINE_SIZE, METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Ground, type Machine } from '../world.ts';
 import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
@@ -60,14 +60,14 @@ const silent: SimEvents = {
   notice() {}, deleted() {}, uploaded() {}, shot() {}, hit() {}, ability() {}, bought() {}, flow() {}, sample() {},
 };
 
-export interface SimOptions { seed: number; /** The endless one unless told otherwise. */ mode?: Mode; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel; /** Its badge. */ league?: number | null; /** See mastery.ts. */ levels?: Levels | null }
+export interface SimOptions { seed: number; /** The endless one unless told otherwise. */ mode?: Mode; events?: Partial<SimEvents>; bugs?: boolean; /** Another ground instead of the island, which has the bugs, boxes and market: it goes with `bugs: false`. Say where everybody lands with `at`. */ world?: Ground; /** What moves the bugs that somebody has put in, and takes away those that have gone, instead of their own ways. */ lead?: (dt: number) => void; /** How good the bots are that fill the room. */ bots?: BotChoice }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel; /** Its badge. */ league?: number | null; /** See mastery.ts. */ levels?: Levels | null; /** Where it lands, if not on the coast. */ at?: { x: number; y: number }; /** See `Bit`. */ built?: boolean }
 
 export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 0, kills: 0, brought, gear, packed, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
 /** One match. Advance it with `step`; everything that happens is reported through `events` and `fx`. */
 export class Sim {
-  readonly world: World = getWorld();
+  readonly world: Ground;
   readonly rng: Rng;
   /** Only says which trait each weapon has, so that they move nothing else in a match. */
   readonly chance: Rng;
@@ -98,14 +98,14 @@ export class Sim {
   time = 0;
   /** 0 to 1: morning, sunset and night. A full day lasts eight minutes. */
   day = 0.04;
-  private bots: BotChoice;
+  private bots: BotChoice; private lead: SimOptions['lead'] | null;
   private nextId = 1;
   private sampleIn = 1;
   private ticks = 0;
   private columns: (Bit | Bug)[][] = Array.from({ length: COLUMNS }, () => []);
 
   constructor(options: SimOptions) {
-    this.rng = new Rng(options.seed); this.chance = new Rng(options.seed ^ 0x51f3); this.bots = options.bots ?? 'mixed';
+    this.world = options.world ?? getWorld(); this.lead = options.lead ?? null; this.rng = new Rng(options.seed); this.chance = new Rng(options.seed ^ 0x51f3); this.bots = options.bots ?? 'mixed';
     this.events = { ...silent, ...options.events };
     this.vehicles = this.world.vehicles.map((v) => ({ id: this.id(), kind: v.kind, x: v.x, y: v.y, a: this.rng.range(-0.5, 0.2), battery: 1, speed: 0, driver: null, passenger: null }));
     if (options.mode === 'elimination') this.round = newRound(this, options.seed);
@@ -141,7 +141,7 @@ export class Sim {
       kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot, ...(o.league ? { league: o.league } : {}), ...(o.levels ? { levels: o.levels } : {}),
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
-      patches: [], caught: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
+      patches: [], caught: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, built: o.built ?? false, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
       pull: null, ride: null, upload: null, order: null, opening: null, calm: 9, gone: false, respawn: 0, brain: o.bot ? newBrain(this.rng, o.bot) : null, life: newLife(), lastAbility: null,
     };
     this.bits.push(b);
@@ -150,7 +150,7 @@ export class Sim {
   }
 
   /** Puts a bit on the coast, fresh. The caller has already set its weapon and abilities. `base` is the basic weapon that goes with one that is not. */
-  place(b: Bit, tokens: number, gear = 0, base: Held = { id: 'pistol', skin: 'stock' }, { armor = null, supplies }: Pick<SpawnOptions, 'armor' | 'supplies'> = {}) {
+  place(b: Bit, tokens: number, gear = 0, base: Held = { id: 'pistol', skin: 'stock' }, { armor = null, supplies, at }: Pick<SpawnOptions, 'armor' | 'supplies' | 'at'> = {}) {
     const packed = supplies ? suppliesValue(supplies) : 0, fresh = (w: Held): Held => ({ id: w.id, skin: w.skin, ...(w.trait ? { trait: w.trait } : {}) }), alone = isBase(b.weapon.id);
     b.weapon = fresh(b.weapon); b.base = alone ? b.weapon : fresh(base); b.found = alone ? null : b.weapon; b.ammo = noBullets(); b.reload = 0;
     // Nothing from the life before counts for this one.
@@ -162,7 +162,7 @@ export class Sim {
     // It comes back with the same character and no memory of whoever deleted it.
     if (b.brain) { const { level, skill, temper } = b.brain; b.brain = { ...newBrain(this.rng, level), skill, temper }; }
     takeAim(b);
-    [b.x, b.y] = landing(this, b);
+    [b.x, b.y] = at ? [at.x, at.y] : landing(this, b);
     b.a = this.rng.range(0, TAU);
     for (const w of [b.weapon, b.base]) { b.life.held.add(`${w.id}:${w.skin}`); supply(b, w.id); }
     // Those of bots are like what bugs drop: there is no inventory behind them.
@@ -490,14 +490,7 @@ export class Sim {
   step(dt: number) {
     this.time += dt; this.day = (this.day + dt / 480) % 1;
     for (const b of this.bits) this.stepBit(b, dt);
-    let left = false; this.ticks++; this.striking.length = 0;
-    for (const bug of this.bugs) {
-      if (bug.gone && (bug.owner || bug.whole)) left = true;
-      bug.owed += dt; if (rests(bug, this.ticks)) continue;
-      updateBug(this, bug, bug.owed); bug.owed = 0; if (bug.windup > 0) this.striking.push(bug);
-    }
-    // The helpers and the halves that have gone do not come back.
-    if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
+    this.ticks++; this.striking.length = 0; if (this.lead) this.lead(dt); else this.stepBugs(dt);
     if (this.meteors.length) stepMeteors(this, dt);
     if (this.lobs.length) stepLobs(this, dt); if (this.ticks % TICK_RATE === 0 && !this.round) stepHunt(this);
     this.separate(); if (this.mega) stepMega(this, this.mega, dt);
@@ -509,11 +502,23 @@ export class Sim {
     if ((this.sampleIn -= dt) <= 0) { this.sampleIn += 1; for (const b of this.bits) if (!b.gone) { b.life.seconds++; this.weaponLife(b).seconds++; this.events.sample(b, zoneAt(b.x, b.y)); } }
   }
 
+  private stepBugs(dt: number) {
+    let left = false;
+    for (const bug of this.bugs) {
+      if (bug.gone && (bug.owner || bug.whole)) left = true;
+      bug.owed += dt; if (rests(bug, this.ticks)) continue;
+      updateBug(this, bug, bug.owed); bug.owed = 0; if (bug.windup > 0) this.striking.push(bug);
+    }
+    // The helpers and the halves that have gone do not come back.
+    if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
+  }
+
   private stepBit(b: Bit, dt: number) {
     if (b.gone) {
       if (!this.round && (b.respawn -= dt) <= 0) { b.weapon = this.botWeapon(); this.place(b, 0); }
       return;
     }
+    if (b.built) return;
     if (b.brain) think(this, b, b.brain, dt);
     const kind = b.reload > 0 ? ammoOf(b.weapon.id) : null, had = kind ? b.ammo[kind] : 0; stepGun(b, dt); if (kind && b.ammo[kind] < had) spendGiven(b, kind, had - b.ammo[kind]); stepOrder(this, b, dt);
     // At every tick for every bit, avoid looking up all the timers by name.
@@ -565,7 +570,7 @@ export class Sim {
   }
 
   private separate() {
-    const on = this.bits.filter((b) => !b.gone && !b.ride);
+    const on = this.bits.filter((b) => !b.gone && !b.ride && !b.built);
     for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
       const a = on[i]!, b = on[j]!, dx = b.x - a.x; if (dx > 42 || dx < -42) continue;
       const dy = b.y - a.y; if (Math.abs(dy) >= 42) continue;
