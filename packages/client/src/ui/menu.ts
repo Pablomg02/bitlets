@@ -78,7 +78,7 @@ export class Menu {
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.beside, this.card.root);
     for (const [e, inside] of [[this.start, false], [this.panel, true]] as const) e.addEventListener('click', (c) => { this.pressed = inside ? (c.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item ?? '' : null; }, true);
     addEventListener('resize', () => this.point());
-    addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || !this.sheet || this.root.hidden || this.root.parentElement?.querySelector('.dialog:not([hidden])')) return; if (this.sheet === 'prepare' || this.sheet === 'modes') { e.preventDefault(); this.stay(); } else if (!(e.target as Element).closest?.('input, textarea')) { e.preventDefault(); this.open(null); } });
+    addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || !this.sheet || this.root.hidden || this.root.parentElement?.querySelector('.dialog:not([hidden])')) return; if (this.sheet === 'prepare' || this.sheet === 'modes') { e.preventDefault(); this.stay(); } else if (!(e.target as Element | null)?.closest?.('input, textarea')) { e.preventDefault(); this.open(null); } });
     // Whoever holds Enter on Play has not pressed what it opens.
     this.root.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter' && (this.sheet === 'prepare' || this.sheet === 'modes')) e.preventDefault(); });
   }
