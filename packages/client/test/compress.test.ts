@@ -10,7 +10,7 @@ test('the build leaves compressed copies of everything but fonts and photographs
   const dir = mkdtempSync(join(tmpdir(), 'bitlets-build-'));
   try {
     await build({ root: join(import.meta.dirname, '..'), logLevel: 'error', build: { outDir: dir, emptyOutDir: true } });
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.\w+$/.test(f) && !/\.(br|gz)$/.test(f)).map((f) => join(dir, f)), text = files.filter((f) => /\.(html|js|css|svg)$/.test(f));
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.\w+$/.test(f) && !/\.(br|gz)$/.test(f)).map((f) => join(dir, f)), text = files.filter((f) => /\.(html|js|css|svg|webmanifest)$/.test(f));
     assert.ok(text.length > 3); assert.ok(files.length > text.length);
     for (const f of files) {
       if (!text.includes(f)) { assert.ok(!existsSync(`${f}.br`) && !existsSync(`${f}.gz`), f); continue; }

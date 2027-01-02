@@ -10,7 +10,7 @@
 
 .more { position: absolute; z-index: 1; width: 48px; height: 64px; padding: 0; background: none; color: #fff; font: 400 58px/1 var(--title); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; } .more.left { left: 2px; } .more.right { right: 2px; }
 .city-side { position: absolute; z-index: 1; right: max(10px, env(safe-area-inset-right)); bottom: calc(var(--low, 90px) + 10px); display: grid; gap: 8px; } .city-side button { width: 48px; height: 48px; padding: 7px; border-radius: 0; background: var(--cream); clip-path: polygon(6% 0, 100% 5%, 95% 100%, 0 94%); } .city-side button[aria-pressed='true'] { background: #ffe48a; } .city-side .icon { width: 100%; height: 100%; }
-.city-foot { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; padding: 0 10px max(10px, env(safe-area-inset-bottom)); } .city-foot .home { min-height: 54px; white-space: nowrap; }
+.city-foot { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; padding: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); } .city-foot .home { min-height: 54px; white-space: nowrap; }
 .visit { width: min(690px, 100%); } .visit .face { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 18px 17px 16px; } .visit .way { width: 52px; height: 52px; padding: 0 0 5px; font: 400 32px/1 var(--title); }
 .who { display: grid; gap: 5px; } .who h2 { display: flex; justify-content: center; align-items: baseline; gap: 9px; font-size: 26px; } .who h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who h2 small { flex: none; font: 750 17px/1 var(--text); color: #6a5a9c; } .who p { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 6px; font-size: 16px; line-height: 1.25; font-weight: 650; } .who .icon { width: 20px; height: 20px; } .who span + span::before { content: '· '; }
 /* What one reads and answers. */
@@ -22,7 +22,7 @@
   .visit .face { gap: 8px 10px; padding: 9px 12px 14px 10px; } .visit .way { width: 46px; height: 46px; font-size: 28px; } .who { gap: 2px; } .who h2 { font-size: 21px; } .who h2 small { font-size: 15px; } .who p { font-size: 14.5px; } .who .icon { width: 17px; height: 17px; } .said h2 { font-size: 20px; } .said p { font-size: 15px; } .said .face { padding: 11px 14px 16px; } .said-ways .main { font-size: 18px; min-height: 46px; }
 }
 @media (max-width: 560px) { .visit .face { grid-template-columns: auto minmax(0, 1fr) auto; } .visit .home { grid-column: 1 / 4; } .said .face { grid-template-columns: minmax(0, 1fr); } .said-ways { grid-auto-flow: column; grid-auto-columns: 1fr; } .said-ways button { padding: 6px; } }
+@media (max-width: 355px) { .who span + span::before { content: none; } }
 /* Lying down. */
-@media (max-width: 380px) { .who span + span::before { content: none; } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { .city-head p { display: none; } .city-side { grid-auto-flow: column; } .above .city-side { bottom: 14px; }   .above .city-foot:has(.city-dock) { justify-items: start; padding-left: var(--edge); } .above:has(.said) .city-side { bottom: calc(var(--low) + 8px); } .visit .face { padding: 6px 12px 10px 10px; } .who { gap: 1px; } }
 @media (prefers-reduced-motion: reduce) { .city .sign { transition: none; } }

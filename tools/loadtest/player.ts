@@ -36,19 +36,22 @@ export class FakePlayer {
     this.ws.on('close', (code) => { clearTimeout(this.deadline); clearInterval(this.timer); this.playing = false; this.fail(`closed with ${code}`); });
   }
 
+  /** Stop counting snapshots and playing, keeping the socket open until the server has finished measuring. */
+  stop() { if (this.playing) this.countGap(performance.now()); this.leaving = true; clearTimeout(this.deadline); clearInterval(this.timer); }
   /** Back to the menu, so the server does not keep the bit waiting. */
-  leave() { if (this.playing) this.countGap(performance.now()); this.leaving = true; this.send({ t: 'leave' }); this.ws.close(); }
+  leave() { if (!this.leaving) this.stop(); this.send({ t: 'leave' }); this.ws.close(); }
 
   /** Counted once per player: a refusal is also a closed connection. */
   private fail(why: string) { if (this.failed || this.leaving) return; this.failed = true; this.tally.errors.set(why, (this.tally.errors.get(why) ?? 0) + 1); }
   private send(m: ClientMessage) {
-    if (this.ws.readyState !== WebSocket.OPEN) return;
+    if (this.ws.readyState !== WebSocket.OPEN || (this.leaving && m.t !== 'leave')) return;
     const text = JSON.stringify(m); if (this.tally.recording) this.tally.sent += text.length;
     this.ws.send(text);
   }
   private countGap(now: number) { if (this.tally.recording && this.lastSnapshot) this.tally.gaps.push(now - this.lastSnapshot); this.lastSnapshot = now; }
 
   private receive(data: Buffer, binary: boolean) {
+    if (this.leaving) return;
     if (this.tally.recording) this.tally.received += data.length;
     const m = binary ? this.reader.read(data) : (JSON.parse(String(data)) as ServerMessage);
     if (m.t === 'welcome') { clearTimeout(this.deadline); this.playing = true; this.id = m.id; this.started = performance.now(); this.timer = setInterval(() => this.play(), (1000 / TICK_RATE) * TICKS_PER_MESSAGE); }
