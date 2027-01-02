@@ -211,6 +211,7 @@ Pressing Play opens one window, and everything that goes to the island is chosen
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
 | You upload | All of them go to your account, with [a bonus](#the-bonus-for-staying) if you have won a lot. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
+| It is your first upload of the day, in a public match | 50 more, if that life has won at least 50 |
 | You buy in [the armoury](#the-armoury) | It comes out of the saved ones |
 | You sell something stored | You get half its price |
 | You are deleted | You lose what you carried; saved tokens are safe |
@@ -454,7 +455,7 @@ of about seven, every 7 to 9 minutes: the last column is for whoever plays well 
 Each account has a plot of 18 by 18 m, the same for everybody, with trees, rocks and a small house with an old computer. Saved tokens turn it into a data centre: the one of the AI that one plays for. It is behind the menu
 instead of the island. Every number is in `packages/shared/src/plot.ts`.
 
-- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues). It also gives a tip in tokens, well below what playing gives, that stops growing after a day. So the page shows the points first, and the tokens as the little extra that they are. They are what one would really gain with the energy that there is; if it is short, it says so and what there would be with enough.
+- **Capacity is what one builds for.** It is what scores most in [the leagues](#weekly-leagues), and it opens the levels of [the workbench](#the-workbench). It never gives tokens: those come from the island, and nothing in the game pays for waiting. What the page shows is what one would really gain with the energy that there is; if it is short, it says so and what there would be with enough.
 - **Servers need energy,** and energy needs room outside. A little comes from the street for free. What does not get any is off, and nothing breaks: being away never costs anything.
 - **Better servers do more with each unit of room and energy,** and cost more for what they do. So both a big plot full of old ones and a small one with good ones make sense for a while.
 - **The house grows, the plot does not.** A bigger house has more places for servers, and from the fourth on a loft. Small things in its way, such as paths and flowers, move out of it by themselves. Stations and servers have to be moved first, by hand.
@@ -486,6 +487,56 @@ What the page adds to those rules:
 - **Wind is there to be discovered.** While one holds a windmill, gusts come in from the sides that have it, and the more it gets the faster it turns. The page says it when something, the bigger house too, is about to take it away.
 - **Colours are seen on the house before paying.** Any roof goes with any walls, and the edges of each floor have the colour of the walls, so that a tower looks different from afar.
 - **Guests have a trial plot,** and nowhere is it called theirs. It is there so that they see what an account gives before making one. The first time it says what it is, that its 3,000 tokens are lent and that it all goes with the page. Afterwards a line says that nothing is kept for as long as they are in it, and the tokens are called trial tokens. It says it once more when they leave. The league waits until they have an account, or press on the capacity.
+
+### The workbench
+
+What one wins with a risk, at home and for longer than a life. It stands in the garden and puts on a weapon from home a [trait](#traits) that its owner has brought from the island. Every number is in `packages/shared/src/bench.ts`.
+
+- **It learns a trait by taking apart a stored weapon that has it.** The weapon goes and the bench knows the trait for ever. That neither costs tokens nor waits.
+- **It puts one that it knows on a stored weapon without any,** for 45 tokens. Then it has to wait, by the clock, also while one is away.
+- **The weapon can be lost like any other.** So each one that is lost is another wait, and nobody comes in with one in every life.
+- **Not on basic weapons nor on protected ones,** because neither can be lost. MK2 to MK5 stay on the island.
+- **There is one in each plot.** Each level is paid with tokens and asks for a capacity, which is what servers are for besides the league. What is so new that it can still be given back does not count, or one could buy servers, improve the bench and return them. Once improved it stays, also if the servers go.
+- **A better bench makes the wait that is going on shorter too,** as if it had been that good from the start.
+- **Using it ends the ten minutes in which all of it comes back.** From then on it sells for half, like the rest. What it knows and its wait belong to the account, so selling it and buying another one neither forgets nor skips anything.
+- **Neighbours see that there is one,** and neither its level nor what it knows. Bots have none.
+
+| Level | Tokens | Capacity | Wait | Price for who is still learning, plays well, and with The Monolith |
+|---|---|---|---|---|
+| 1 | 800 | 32 | 24 h | 80 min, 29 min, 17 min |
+| 2 | 2,500 | 104 | 16 h | 4 h, 1.5 h, 54 min |
+| 3 | 6,000 | 260 | 10 h | 10 h, 3.6 h, 2.2 h |
+| 4 | 15,000 | 540 | 6 h | 25 h, 9 h, 5.4 h |
+
+On which day each one comes, in [the same simulation as the rest of the plot](#what-it-costs), by who saves for it as soon as the capacity is there. In brackets, if 30% of what they earn goes to looks:
+
+| Level | Still learning | Only weekends | Plays well | With The Monolith |
+|---|---|---|---|---|
+| 1 | 15 (18) | 14 (18) | 7 (8) | 5 (5) |
+| 2 | 61 (74) | 53 (64) | 25 (31) | 16 (19) |
+| 3 | 179 (later) | 146 (174) | 73 (88) | 45 (54) |
+| 4 | Later than 180 | Later than 180 | 152 (180) | 93 (113) |
+
+**Not every trait can be chosen.** On the island one takes the trait that comes. At the bench everybody would take the best one, so one that wins too much is not there, and the bench says so before anybody loses a weapon. **The rule: a trait stays out where it wins 60% or more of its duels against the same weapon without it, both with normal bots and with hard ones.** What is out is in `NOT_AT_BENCH`, in that same file. The figures are good to within five points:
+
+- **Quick trigger, on any weapon.** It wins 65% with normal bots and 61% with hard ones, all weapons together, and up to 73% on the laser. That is as much as an MK2. The other four traits are about even, from 45 to 52%. If its numbers change, it can come in.
+- **Featherweight on the sniper rifle:** 60% and 65%.
+- **Big calibre on the burst rifle:** 64% and 61%.
+- **Big calibre on the raygun,** which is not out because of the rule. It loses in general, but when both wear light armour it won from 59 to 75%, because it takes one hit less. Whoever can choose it would wear it then.
+
+A trait cannot be taken off, so before paying the bench says that the weapon will take 45 more of what can be brought in. It also says when that leaves it out of [eliminations](#elimination), where the most is 250: a burst rifle goes from 220 to 265.
+
+Whether newcomers suffer, measured as with [the armoury](#the-armoury): 16 easy bots with a basic weapon among 24 normal ones that start every life with a rifle, a shotgun or a burst rifle and light armour. In the last column each of those weapons has a trait that the bench puts on it: big calibre, long barrel and double magazine, in that order. 48 rooms of 14 minutes for each column:
+
+| Newcomers, when the other 24 come in with | A basic weapon | A weapon and light armour | The same with a trait |
+|---|---|---|---|
+| Times deleted per 10 min | 2.98 | 3.15 | 3.23 |
+| Deletions per 10 min | 1.50 | 1.35 | 1.42 |
+| Lives that end in the first minute | 22% | 24% | 25% |
+
+- **A trait adds nothing that can be told from chance** to what a weapon and armour already do, which is little. Chance moves the first two rows by 0.05 to 0.17 and the last one by about a point. Those who wear it delete and are deleted as often with the trait as without it.
+- It is also more than what can happen: the bench puts one on a weapon each 6 hours at best, and here everybody has one in every life.
+- These are bots, and people may get more out of a trait: watch in the [balance report](telemetry.md) how newcomers do.
 
 ### The shelf of the week
 
@@ -535,7 +586,7 @@ The collection keeps two records more, the biggest bonus and the best upgrade th
 
 ### What it costs
 
-Everything is in `HOUSES`, `THINGS` and `TIP`, in `packages/shared/src/plot.ts`. Hours are of playing and without the tip, with the same three players as in [the shop](#how-long-it-takes).
+Everything is in `HOUSES` and `THINGS`, in `packages/shared/src/plot.ts`. Hours are of playing, with the same three players as in [the shop](#how-long-it-takes).
 
 | Step | Tokens | Still learning: 100 every 10 min | Plays well: 275 | With The Monolith: 460 |
 |---|---|---|---|---|
@@ -555,30 +606,21 @@ Everything is in `HOUSES`, `THINGS` and `TIP`, in `packages/shared/src/plot.ts`.
 | A megaserver | 60,000 | 100 h | 36 h | 22 h |
 | Full: the biggest house with the best servers, three megaservers and their energy | about 724,000 | 1,200 h | 440 h | 260 h |
 
-**The tip** grows with the square root of the computing capacity, so that it never becomes the way of getting tokens. It waits for a day and stops there.
-
-| Computing capacity | When | Tokens a day | In time of whoever plays well |
-|---|---|---|---|
-| 2 | A new plot | 11 | 24 s |
-| 32 | Four racks | 45 | 100 s |
-| 152 | A month of playing well | 99 | 3.6 min |
-| 726 | Three months with The Monolith | 216 | 8 min |
-| 3,930 | Everything | 502 | 18 min |
-
-How a sensible player grows, playing 30 minutes a day, simulated for 180 days: they collect the tip once a day, put 15% into decoration, and buy what costs the least for each unit of capacity among what takes no more than half of what the plot has cost so far.
-A bigger house counts with its new places full. In brackets, if 30% of what they earn goes to looks.
+How a sensible player grows, playing 30 minutes a day, simulated for 180 days: they get the 50 of the first upload of each day, put 15% into decoration, and follow what the page suggests, which is what costs the least for each unit of capacity among what is not too far away.
+When the capacity for the next level of [the workbench](#the-workbench) is there, they save for it first. A bigger house counts with its new places full. In brackets, if 30% of what they earn goes to looks.
 
 | | Still learning: 300 a day | Plays well: 825 | With The Monolith: 1,380 |
 |---|---|---|---|
-| Second and third house, on day | 8 and 18 (11 and 24) | 3 and 7 (4 and 10) | 2 and 5 (3 and 6) |
-| Fourth to seventh house | 39, 70, 97, 126 (52, 93, 127, 163) | 16, 30, 42, 55 (22, 41, 57, 75) | 10, 19, 26, 35 (14, 26, 36, 48) |
-| Capacity after 30 days | 64 (40) | 152 (120) | 256 (184) |
-| After 60 | 144 (88) | 296 (216) | 474 (348) |
-| After 90 | 200 (144) | 456 (330) | 726 (528) |
-| After 180 | 402 (312) | 942 (690) | 1,366 (1,058) |
-| The longest time without buying anything, in the first month and in the third | 4 and 9 days (5 and 10) | 4 and 3 (2 and 8) | 2 and 1 (3 and 2) |
-| Of what they get, from tips | 26% (30%) | 16% (19%) | 13% (15%) |
+| Second and third house, on day | 3 and 20 (3 and 25) | 1 and 9 (2 and 10) | 1 and 6 (1 and 7) |
+| Fourth to seventh house | 41, 84, 118, 156 (50, 101, 143, later) | 17, 35, 50, 65 (21, 43, 59, 77) | 11, 21, 30, 39 (13, 26, 36, 48) |
+| Capacity after 30 days | 57 (47) | 140 (108) | 204 (183) |
+| After 60 | 105 (95) | 256 (203) | 390 (316) |
+| After 90 | 160 (143) | 357 (276) | 546 (492) |
+| After 180 | 265 (256) | 666 (546) | 1,095 (921) |
+| The longest time without buying anything, in the first month and in the third | 4 and 10 days (5 and 9) | 3 and 7 (3 and 9) | 3 and 10 (3 and 3) |
 
+- **Servers gave a few tokens a day until the workbench came,** and that was 13 to 26% of what people got. Without them, and with the bench to pay for, after a month capacity is about a tenth lower for the first two and a fifth with The Monolith, and it is from a fifth to a third lower after half a year.
+- **The long waits of the third month are for the bench:** 6,000 tokens are a week of whoever plays well, and 15,000 are ten days with The Monolith. It is the goal that was missing once the houses are over.
 - **Energy goes where it computes the most,** out of all the ways of sharing it out, so one more server or station never leaves anybody with less, unless it takes the wind away from a windmill. The street gives 5 for nothing: the first rack can run in place of the
   old computer, and a panel brings that one back.
 - **A bigger house is always worth more than changing the racks of the one there is.** That is what its price has to keep, and a test looks at it. Each one from the fourth on is a whole floor more, so whoever plays well has a new one every one or two weeks
@@ -590,7 +632,7 @@ A bigger house counts with its new places full. In brackets, if 30% of what they
 - **From the third month on it is always the same thing:** somebody who plays well changes a rack for a blade every three or four days, until about the sixth month. There is always something to buy, but it looks the same. Colours take two weeks of what
   they earn. What looks new comes from the [shelf of the week](#the-shelf-of-the-week) and the [errands](#errands-from-the-house), and [leagues](#weekly-leagues) start again each Monday for them too.
 - Solar panels are the smallest step in energy, so there are still about 25 in a plot after half a year. Watch whether people find that ugly.
-- It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots, what comes back and what servers give.
+- It is a model of tokens that are earned and kept. People also bring them into matches and lose them: the [balance report](telemetry.md) says what goes into plots and into the workbench, and what comes back.
 
 ## The city
 
@@ -628,6 +670,7 @@ The ranking of all time is one list where nobody new will ever reach the first o
 ### How it was weighed
 
 Simulated players, 40 of each kind, who build like the bots of the city with what they earn and start in the first league. Tokens are earned and kept, so people who lose what they bring go slower. League 1 is the Abacus and 6 the Singularity.
+It is from when servers still gave a few tokens. People [grow more slowly](#what-it-costs) since then, so now the island weighs somewhat more than here and leagues take somewhat longer.
 
 | | Comes two days a week: 500 in all | Still learning: 300 a day | Only weekends: 3,000 in all | Plays well: 825 a day | With The Monolith: 1,380 a day |
 |---|---|---|---|---|---|
@@ -847,13 +890,15 @@ Two weapons of a kind used to differ only in their skin, so whoever had a good o
 | Quick trigger | Shoots 14% faster | 30% of the magazine | Double barrel |
 | Big calibre | 25% more damage | Shoots 26% slower | Sniper rifle, which would nearly delete with one shot, double barrel, which would delete through medium armour, and freezer, which would take longer to freeze |
 
-- **Different, never simply better.** A trait changes neither what a weapon is worth nor its rarity.
+- **Different, never simply better.** A trait changes neither what a weapon sells for nor its rarity.
+- **It counts for 45 of the 500 that can be [brought in](#bringing-tokens-in),** as light armour does, wherever it comes from (`TRAIT_WORTH`). What no longer fits with it stays at home, and the page says so.
+- **Once it has been brought home, [the workbench](#the-workbench) can put it on other weapons.**
 - **They come from where there is a risk:** every weapon of The Ransomware, The Overflow, The Firewall, The Goose, The Monolith and the black market has one, and so do 60% of those of Sniffers, half of those in the golden chests and 30% of those of Trojans. What machines and the armoury sell, what bugs lend and what challenges give never has any.
 - **It is seen before taking it or paying for it:** in the name of the weapon, with what it does, and on the ground with a blue ring.
 - **It stays with the weapon,** in the inventory and when somebody else takes it.
 - **No shot deletes somebody in full health,** whatever the trait, and nothing reaches further than the sniper rifle.
 
-An outfit of [the armoury](#the-armoury) only says the kind of weapon, so "the same again" never takes one with a trait if machines sell it: whoever keeps a good one does not want to lose it by mistake.
+An outfit of [the armoury](#the-armoury) only says the kind of weapon, so "the same again" takes one without a trait as long as machines sell it: whoever keeps a good one does not want to lose it by mistake.
 
 Measured with bots, against the same weapon without a trait and with all the weapons that can have it together. The duels are one against one with nobody else around, 400 with each weapon, and say how many
 are won of those that somebody wins. The matches are 45 of 12 minutes with normal bots and 45 with hard ones, 40 in each, who start every life with the weapon, some with each trait and some with none. They say how many times each one deletes for each time that it is deleted.
@@ -1193,7 +1238,7 @@ An account keeps up to 10 weapons and 10 abilities between matches. Skins come w
 | You swap it for another you find | It is lost: only what you carry at the end is uploaded, in your hands or on your back |
 | The server stops | It comes back |
 
-- Their prices count together towards the 500 tokens that can be brought in, so two legendary things do not fit.
+- Their prices count together towards the 500 tokens that can be brought in, so two legendary things do not fit. A trait adds 45.
 - What can always be chosen, and protected weapons, take up no room, because they cannot be lost.
 - Private matches lend a copy. Nothing comes in or goes out, and the final screen offers the copy again.
 - A guest who creates an account in time gets what it carried too.
@@ -1223,7 +1268,7 @@ bet, like bringing tokens: what goes can be lost. Every number is in `ARMORY`, i
 
 - **It sells what machines sell,** and never what is only found. The raygun does not go in, because it alone is over the limit.
 - **It asks for what a thing is worth,** the same number that counts towards the 500. A machine asks for three quarters, so walking to one is still the cheap way. At home one pays for landing with it.
-- **What is bought can be worth 250 at most until it has won something.** That is the limit of an outfit made only with tokens. What was found on the island does not count. What was bought stops counting when it comes back from a life that won at least 50 tokens (`LEAST_HAUL`), in tokens or in
+- **What is bought can be worth 250 at most until it has won something.** That is the limit of an outfit made only with tokens. What was found on the island does not count, nor the trait that the workbench has put on. What was bought stops counting when it comes back from a life that won at least 50 tokens (`LEAST_HAUL`), in tokens or in
   things. Otherwise landing and uploading at once, which takes eight seconds, would go round the limit. While it is out it counts too, because it may come back. So an outfit can go up to 500 with what one has won.
 - **Only the limit that is closer is in sight,** of the 250 and the 500, what does not fit says so before pressing it, and the reason why something has not been taken is on the thing and next to the button. With both, people read that there was room in one, ran into the other and went in without armour.
 - **No tokens go without being in sight.** The amount to bring in starts at none in each visit, and it is in the window that Play opens and next to the button of the armoury, and can be changed in both. From the plot one goes through that window too.

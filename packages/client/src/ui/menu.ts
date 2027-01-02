@@ -1,7 +1,7 @@
-import { AMMO_IDS, MAX_PATCHES, PATCHES, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, mostIn, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, type Stats, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Mode, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId, levelOf, type Part } from '@bitlets/shared';
+import { AMMO_IDS, MAX_PATCHES, PATCHES, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, mostIn, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, gunWorth, statsOf, type Stats, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Mode, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId, levelOf, type Part } from '@bitlets/shared';
 import type { Install } from '../install/index.ts';
 import { LANGUAGES, fill, itemName, language, list, partName, suppliesNames, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
-import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
+import { api, gunOf, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import type { Ahead } from '../plot/door.ts';
 import { QUALITIES } from '../render/quality.ts';
 import type { Studio } from '../render/studio.ts';
@@ -24,7 +24,7 @@ import { ChallengesPlace } from './challenges.ts';
 import { Wardrobe, savings, type Player } from './wardrobe.ts';
 
 export type Sheet = 'modes' | 'prepare' | 'bit' | 'shop' | 'inventory' | 'ranking' | 'options' | 'account' | 'suggest';
-export interface MenuActions { install: Install; play(): void; createRoom(): void; /** Into the private match with that code. */ enter(code: string): void; /** Shows the link for friends, and makes one if there is none. */ invite(): void; /** Forgets it. */ alone(): void; changed(): void; /** Goes to their plot. */ plot(): void; city(): void; /** Tells what has changed in the game. `done` is for when they have put it away. */ news(done: () => void): void; /** What there is to say about it. */ plotLine(other: boolean): { text: string; ready: number; ahead: Ahead | null }; /** There is no sheet over the house any more. */ uncovered(): void; /** They have gone up to another league. `done` says whether they want to see it. */ promoted(r: LeagueResult, done: (look: boolean) => void): void }
+export interface MenuActions { install: Install; play(): void; createRoom(): void; /** Into the private match with that code. */ enter(code: string): void; /** Shows the link for friends, and makes one if there is none. */ invite(): void; /** Forgets it. */ alone(): void; changed(): void; /** Goes to their plot. */ plot(): void; city(): void; /** Tells what has changed in the game. `done` is for when they have put it away. */ news(done: () => void): void; /** What there is to say about it. */ plotLine(other: boolean): { text: string; ready: boolean; ahead: Ahead | null }; /** There is no sheet over the house any more. */ uncovered(): void; /** They have gone up to another league. `done` says whether they want to see it. */ promoted(r: LeagueResult, done: (look: boolean) => void): void }
 export interface Session { profile: Profile | null; info: ServerInfo | null; room: string | null; /** The invitation to play with friends that it has made or opened, and who is playing with it. */ friends: string | null; mates: string[]; /** What a guest has uploaded during this visit and still waits for an account. One of them at a time would lose the rest. */ claims: Claim[] }
 export interface Claim { token: string; tokens: number; /** Whether there is something for the inventory too. */ things: boolean; until: number }
 /** A place for something stored that goes to a match. */
@@ -128,9 +128,13 @@ export class Menu {
   playing(mode: Mode) {
     // What had stayed at home for another way of playing is chosen again, unless something else has taken its place.
     const { aside } = this; this.aside = {}; for (const slot of Object.keys(aside) as Slot[]) if (!this[slot === 'chosen' ? 'stored' : slot === 'chosenAbility' ? 'found' : 'armor']) this[slot] = aside[slot]!;
-    this.mode = mode; const out: string[] = [], { stored, found, armor } = this;
+    this.mode = mode; const out = this.lighten(); this.left = out.length ? fill(t().prepare.leftHome, { what: list(out), max: number(this.limit) }) : '';
+  }
+  /** Leaves at home what does not fit in all that one may be worth, and says what. */
+  private lighten(): string[] {
+    const out: string[] = [], { stored, found, armor } = this;
     if (this.room(this.worn) < 0 && armor) { this.aside.chosenArmor = armor.id; this.chosenArmor = null; out.push(itemName(armor.armor)); } if (this.room() < 0 && found) { this.aside.chosenAbility = found.id; this.chosenAbility = null; out.push(t().ability[found.ability]); } if (this.room() < 0 && stored) { this.aside.chosen = stored.id; this.chosen = null; out.push(weaponName(stored.weapon, stored.skin, stored.trait)); }
-    this.left = out.length ? fill(t().prepare.leftHome, { what: list(out), max: number(this.limit) }) : '';
+    return out;
   }
   /** What had to stay at home for the way of playing that they have chosen: what it says, and which ones. */ private left = ''; private aside: Partial<Record<Slot, number>> = {};
   private get limit() { return mostIn(this.mode); }
@@ -143,7 +147,7 @@ export class Menu {
   /** Something from the inventory, if it fits with the rest. Nothing else is taken out to make room for it, except what was in its place. */
   private bring(slot: Slot, id: number | null) {
     const p = this.session.profile; if (!p) return; const gun = p.stored.find((s) => s.id === id), power = p.storedAbilities.find((s) => s.id === id), piece = p.storedArmor.find((s) => s.id === id), packed = suppliesPrice(this.supplies), { stored, found } = this;
-    const left = slot === 'chosen' ? entryWith(gun?.weapon ?? null, found?.ability ?? null, this.worn + packed, this.limit) : slot === 'chosenAbility' ? entryWith(stored?.weapon ?? null, power?.ability ?? null, this.worn + packed, this.limit) : this.room(packed + (piece ? armorPrice(piece.armor, piece.points) : 0));
+    const left = slot === 'chosen' ? entryWith(gun ? gunOf(gun) : null, found?.ability ?? null, this.worn + packed, this.limit) : slot === 'chosenAbility' ? entryWith(stored ? gunOf(stored) : null, power?.ability ?? null, this.worn + packed, this.limit) : this.room(packed + (piece ? armorPrice(piece.armor, piece.points) : 0));
     if (id !== null && left < 0) { this.yielded = ''; this.say(fill(t().prepare.tooMuch, { max: this.limit })); return; } this.packs(() => this.take(slot, id));
   }
   /** One more or one less, which takes nothing out either. What there is no more of, or no hand for, is said as always. */
@@ -188,7 +192,7 @@ export class Menu {
   /** After choosing something: says that some bullets or consumables had to stay because of what all of it is worth. */
   private warn() { const p = this.session.profile; if (p && !this.error && isCutShort(this.picked, p.supplies, this.weapons, this.room(this.worn))) this.error = fill(t().inventory.cutShort, { max: this.limit }); }
   /** What can still come along with the chosen weapon and ability, besides so much. */
-  private room(rest = 0) { return entryWith(this.stored?.weapon ?? null, this.found?.ability ?? null, rest, this.limit); }
+  private room(rest = 0) { return entryWith(this.stored ? gunOf(this.stored) : null, this.found?.ability ?? null, rest, this.limit); }
   private get worn() { const { armor } = this; return armor ? armorPrice(armor.armor, armor.points) : 0; }
   /** A life has ended: what it leaves in the account, or what waits for one. The rest is read again with the menu. */
   received(m: Extract<ServerMessage, { t: 'end' }>) {
@@ -256,6 +260,7 @@ export class Menu {
       this[what] = null; problem = thing ? t().inventory.ended : t().inventory.gone;
     }
     if (this.chosenArmor !== null && !this.armor) { this.chosenArmor = null; problem = t().inventory.gone; }
+    /* The workbench may have made a weapon worth more, and one that was chosen before traits counted is. */ const out = this.lighten(); if (out.length && !problem) problem = fill(t().prepare.leftHome, { what: list(out), max: number(this.limit) });
     if (!problem && before !== null && suppliesPrice(this.supplies) < before) problem = t().inventory.less;
     if (this.armory.settle() && !problem) problem = t().armory.there;
     return problem;
@@ -264,7 +269,7 @@ export class Menu {
   private take(what: Slot, id: number | null) {
     this[what] = id; this.error = ''; if (what !== 'chosenAbility' && id !== null) this.armory.instead(what === 'chosen' ? 'weapon' : 'armor'); const { stored, found, armor } = this;
     for (const s of [stored, found]) if (s && s.id === id) { if (isProtected(s)) this.safe.add(s.id); else this.safe.delete(s.id); }
-    const things = [...(stored ? [{ slot: 'chosen' as const, name: weaponName(stored.weapon, stored.skin, stored.trait), price: priceOf(stored.weapon) ?? 0 }] : []), ...(found ? [{ slot: 'chosenAbility' as const, name: t().ability[found.ability], price: abilityPrice(found.ability) }] : []), ...(armor ? [{ slot: 'chosenArmor' as const, name: itemName(armor.armor), price: this.worn }] : [])];
+    const things = [...(stored ? [{ slot: 'chosen' as const, name: weaponName(stored.weapon, stored.skin, stored.trait), price: gunWorth(gunOf(stored)) }] : []), ...(found ? [{ slot: 'chosenAbility' as const, name: t().ability[found.ability], price: abilityPrice(found.ability) }] : []), ...(armor ? [{ slot: 'chosenArmor' as const, name: itemName(armor.armor), price: this.worn }] : [])];
     const last = things.find((s) => s.slot === what), out: string[] = []; let left = this.limit - (last?.price ?? 0);
     for (const s of things) if (s !== last) { if (s.price <= left) left -= s.price; else { this[s.slot] = null; out.push(s.name); } }
     if (last && out.length) this.error = fill(t().inventory.tooMuch, { a: last.name, b: out.join(', '), max: this.limit });
@@ -388,7 +393,7 @@ export class Menu {
         h('button', { type: 'button', class: 'main play', disabled: this.busy, 'aria-haspopup': first.before || first.has('armory') ? 'dialog' : undefined, onclick: () => this.depart() }, this.busy ? x.connecting : room ? fill(x.joinRoom, { code: room }) : friends ? (mates.length ? fill(x.playWith, { names: list(mates) }) : x.playWithFriends) : x.play),
         this.error && !shown ? h('p', { class: 'error', role: 'alert' }, this.error) : null,
         this.challenges.render(this.player, p), news === 'challenges' ? first.introduce('challenges', () => this.introduce('challenges')) : null,
-        h('div', { class: 'lands' }, h('button', { type: 'button', class: line.ready || ahead?.can ? 'to-plot can' : 'to-plot', 'data-item': 'plot', disabled: this.busy, onclick: () => this.act.plot() }, houseIcon(), h('span', null, h('b', null, p ? x.plot.title : x.plot.trial), h('small', null, line.text), ahead && !ahead.can ? h('i', { class: 'meter' }, h('b', { style: `width:${(ahead.have / ahead.total) * 100}%` })) : null), line.ready && ahead ? h('span', { class: 'there' }, tokens(line.ready), h('span', { class: 'unseen' }, fill(x.plot.waits, { n: number(line.ready) }))) : null), first.has('city') ? h('button', { type: 'button', class: 'to-city', 'data-item': 'city', disabled: this.busy, onclick: () => { first.meet('city'); this.act.city(); }, 'aria-label': x.city.enter }, cityIcon(), h('b', null, x.city.title)) : null),
+        h('div', { class: 'lands' }, h('button', { type: 'button', class: line.ready || ahead?.can ? 'to-plot can' : 'to-plot', 'data-item': 'plot', disabled: this.busy, onclick: () => this.act.plot() }, houseIcon(), h('span', null, h('b', null, p ? x.plot.title : x.plot.trial), h('small', null, line.text), ahead && !ahead.can ? h('i', { class: 'meter' }, h('b', { style: `width:${(ahead.have / ahead.total) * 100}%` })) : null)), first.has('city') ? h('button', { type: 'button', class: 'to-city', 'data-item': 'city', disabled: this.busy, onclick: () => { first.meet('city'); this.act.city(); }, 'aria-label': x.city.enter }, cityIcon(), h('b', null, x.city.title)) : null),
         news === 'city' ? first.introduce('city', () => this.introduce('city')) : null),
       // Here too, and not only in the corner: this is where whoever arrives is looking.
       info && !p ? h('div', { class: info.signup ? 'enter pair' : 'enter' }, h('button', { type: 'button', disabled: this.busy, onclick: () => this.enter('signIn') }, x.signIn), info.signup ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.enter('signUp') }, x.signUp) : null) : null,

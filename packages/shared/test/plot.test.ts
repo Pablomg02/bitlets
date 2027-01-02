@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GIFT, HOUSES, PAINTS, PLOT, THINGS, THING_IDS, act, airOf, areaOf, balanceOf, earning, energyOf, fits, giveBack, houseArea, isLand, leftOf, newPlot, overlap, paintCost, saleOf, thingOf, tipOf, waiting, type Plot, type PlotAction, type Thing, type ThingId, type Turn } from '../src/index.ts';
+import { GIFT, HOUSES, PAINTS, PLOT, THINGS, THING_IDS, act, airOf, areaOf, balanceOf, earning, energyOf, fits, giveBack, houseArea, isLand, leftOf, newPlot, overlap, paintCost, saleOf, thingOf, type Plot, type PlotAction, type Thing, type ThingId, type Turn } from '../src/index.ts';
 
 const NOW = 1_800_000_000_000, LATER = NOW + PLOT.undo * 60_000;
 const at = (now: number, plot: Plot, ...all: PlotAction[]) => all.reduce((s, o) => { const r = act(s.plot, o, now); assert.notEqual(typeof r, 'string', `${JSON.stringify(o)}: ${String(r)}`); const { plot: p, cost } = r as { plot: Plot; cost: number }; return { plot: p, cost: s.cost + cost }; }, { plot, cost: 0 });
@@ -48,13 +48,6 @@ test('better servers do more with each token of room and of energy, and there is
   const st = THING_IDS.map(thingOf).filter((t) => t.give); st.slice(1).forEach((b, i) => { const a = st[i]!; assert.ok(b.give! / (b.w * b.d) > a.give! / (a.w * a.d)); });
   for (const x of [0, PLOT.cells - 5]) assert.ok(!overlap({ x, y: 1, w: 5, d: 5 }, houseArea(HOUSES.length - 1)));
 });
-test('what waits to be collected grows for a day and never goes down', () => {
-  assert.equal(waiting(0, 2, 0), 0); assert.equal(waiting(0, 2, 1e9), tipOf(2)); assert.equal(waiting(0, 2, -50), 0); assert.ok(waiting(0, 2, 3600) > 0); assert.equal(waiting(900, 2, 3600), 900, 'with fewer servers than before it stays'); 
-});
-test('the tip is always well below what playing gives', () => {
-  // Everything there is room for: 39 of the best servers and three megaservers. Half an hour of somebody who plays well gives 825.
-  const most = HOUSES.at(-1)!.slots.reduce((n, s) => n + s, 0) * THINGS.quantum.compute + 3 * THINGS.mega.compute; assert.ok(tipOf(most) < 825 * 0.62, `${tipOf(most)}`); assert.ok(tipOf(2) >= 10);
-});
 test('there is something to want from the first session to the end', () => {
   // What the first half hour of somebody who is still learning gives, and what each step costs next to the one before.
   assert.ok(THINGS.old.price < 300 && THINGS.solar.price < 300 && HOUSES[1]!.price < 600); HOUSES.slice(2).forEach((h, i) => assert.ok(h.price > HOUSES[i + 1]!.price));
@@ -69,7 +62,7 @@ test('all of it comes back for some minutes, and then half of what was paid, wha
   assert.deepEqual([NOW, LATER - 1, LATER, NOW + 1e12].map((now) => back(it, now)), [200, 200, 100, 100]); assert.equal(back({ ...it, paid: 50 }, LATER), 25, 'one from when it was cheaper'); assert.equal(back({ ...it, paid: 50 }, NOW), 50); assert.equal(giveBack({}, NOW), 0);
   const moved = at(LATER - 1, plot, { a: 'move', id: it.id, ...out(5, 7) }).plot.things.at(-1)!; assert.deepEqual([moved.paid, moved.at], [it.paid, NOW], 'moving it does not start again'); assert.equal(back(it, NOW - 5000), 200, 'a clock that is a little behind'); assert.equal(back(it, NOW - 1e9), 100);
 });
-test('what is so new that it can be given back makes no tip, nor does its energy', () => {
+test('what is so new that it can be given back does not count yet, nor does its energy', () => {
   const { plot } = go(newPlot(), put('solar', 4, 7), put('rack', 1, 0, 0)); assert.equal(balanceOf(plot).compute, 10); assert.equal(earning(plot, NOW), 2); assert.equal(earning(plot, LATER), 10);
   const old = at(LATER, plot, { a: 'grow' }, put('rack', 2, 0, 0), put('windmill', 11, 8)).plot; assert.equal(balanceOf(old).compute, 18); assert.equal(earning(old, LATER), 10); assert.equal(earning(old, LATER + PLOT.undo * 60_000), 18);
 });
