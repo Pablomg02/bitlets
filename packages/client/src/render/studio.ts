@@ -15,8 +15,8 @@ export class Studio {
   get ready() { if (!this.portraits) void this.load(); return !!this.portraits; }
   /** Meant to be called every frame: until everything is here, it draws nothing. */
   bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false, marks = 0) { if (this.portraits) this.portraits.bit(canvas, look, weapon, t, skin, side, marks); else void this.load(); }
-  /** A frame of a demonstration. Meant to be called every frame too. */
-  demo(canvas: HTMLCanvasElement, state: SceneState, at: { x: number; y: number; up?: number; far?: number }, t: number) { if (this.portraits) this.portraits.demo(canvas, state, at, t); else void this.load(); }
+  /** A frame of a demonstration. With no canvas, let a trail grow without taking a picture. */
+  demo(canvas: HTMLCanvasElement | null, state: SceneState, at: { x: number; y: number; up?: number; far?: number }, t: number) { if (this.portraits) this.portraits.demo(canvas, state, at, t); else void this.load(); }
   /** Your bit standing still. Draws once, as soon as it can. */
   still(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId) { const draw = () => this.portraits?.bit(canvas, look, weapon, STILL); if (this.portraits) draw(); else void this.load().then(draw); }
   /** Draws once, as soon as it can. Undiscovered weapons are a dark shape. */
