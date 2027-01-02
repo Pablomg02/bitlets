@@ -15,6 +15,8 @@ interface Bullet { x: number; y: number; vx: number; vy: number; left: number; b
 interface Anim { phase: number; recoil: number; squash: number; flash: number; /** Seconds left of its ray, and how hot it is. */ burning: number; heat: number }
 
 const DT = 1 / TICK_RATE;
+/** Seconds by which the estimated clock can trail the latest sample, and how far behind it the picture can be. */
+const CLOCK_RESET = 1, MAX_DELAY = 0.25;
 /** Seconds that a ray stays in sight after each moment of it: a bit more than what the next one takes. */
 const RAY = 0.16;
 /** Seconds in which the pellets of one shot arrive, some on a snapshot and some on the next ones. Less than what any weapon that has them takes to shoot again. */
@@ -95,10 +97,12 @@ export class Match {
   receive(m: Snapshot, now: number) {
     const t = m.n / TICK_RATE, sample = t - now;
     // The fastest message ever seen tells the real difference between both clocks; the rest are late by some amount.
-    if (this.clock === null || Math.abs(sample - this.clock) > 1) { this.clock = sample; this.jitter = 0; } else this.clock += (sample - this.clock) * (sample > this.clock ? 0.2 : 0.002);
+    if (this.clock === null || Math.abs(sample - this.clock) > CLOCK_RESET) { this.clock = sample; this.jitter = 0; } else this.clock += (sample - this.clock) * (sample > this.clock ? 0.2 : 0.002);
     this.jitter = Math.max(this.jitter * 0.985, this.clock - sample);
     for (const i of m.info ?? []) this.people.set(i.id, i);
-    this.bits.push(t, m.bits); this.bugs.push(t, m.bugs); this.vehicles.push(t, m.vehicles); this.loot.push(t, m.loot);
+    // Frames never run backwards. Even with no frames for a while, the next one cannot predate both clock limits.
+    const before = Math.max(this.behind, t - CLOCK_RESET - MAX_DELAY);
+    this.bits.push(t, m.bits, before); this.bugs.push(t, m.bugs, before); this.vehicles.push(t, m.vehicles, before); this.loot.push(t, m.loot, before);
     // One that was already there does not grow again in front of us.
     this.smokes = new Map(m.smokes.map(([id, x, y, left]) => [id, { x, y, born: this.smokes.get(id)?.born ?? (left / 10 > PATCHES.smoke.seconds - 0.5 ? now : -Infinity), until: now + left / 10 }]));
     this.boxes = m.boxes; if (!m.me?.opening) this.opening = 0;
@@ -234,12 +238,12 @@ export class Match {
   /** `k` is how far the frame falls between two ticks. */
   update(now: number, dt: number, k: number) {
     if (this.clock === null) return;
-    this.delay += (clamp(0.06 + this.jitter, 0.07, 0.25) - this.delay) * Math.min(1, dt * 2);
+    this.delay += (clamp(0.06 + this.jitter, 0.07, MAX_DELAY) - this.delay) * Math.min(1, dt * 2);
     const t = Math.max(this.behind, now + this.clock - this.delay); this.behind = t;
     this.waiting = this.waiting.filter((w) => { if (w.t > t) return true; this.show(w.e); return false; });
 
     const s = this.scene; s.vehicles = []; const rides = new Map<number, VehicleView>();
-    this.vehicles.at(t, (id, { a, b, k: q }) => {
+    this.vehicles.visit(t, (id, a, b, q) => {
       const v: VehicleView = { id, kind: VEHICLE_IDS[b[7]]!, x: a[1] + (b[1] - a[1]) * q, y: a[2] + (b[2] - a[2]) * q, a: mixAngle(a[3] / 100, b[3] / 100, q), battery: b[4] / 100, driver: b[5], passenger: b[6] };
       s.vehicles.push(v); rides.set(id, v);
     });
@@ -258,16 +262,16 @@ export class Match {
 
   private addBits(t: number, dt: number, k: number, rides: Map<number, VehicleView>) {
     const s = this.scene; s.bits = []; const best = this.top[0];
-    this.bits.at(t, (id, m) => {
+    this.bits.visit(t, (id, from, b, mix, vx, vy) => {
       const who = this.people.get(id); if (!who) return;
       const mine = id === this.id && this.controlled; if (mine && !this.prediction) return;
-      const b = m.b, flags = b[7], allied = id !== this.id && this.sameTeam(id, this.id);
-      let x = b[1], y = b[2], a = b[3] / 100, { vx, vy } = m, ride = b[9] >= 0 ? rides.get(b[9]) ?? null : null;
+      const flags = b[7], allied = id !== this.id && this.sameTeam(id, this.id);
+      let x = b[1], y = b[2], a = b[3] / 100, ride = b[9] >= 0 ? rides.get(b[9]) ?? null : null;
       if (mine) {
         const p = this.prediction!, at = p.position(k, dt), angle = p.vehicleAngle; [vx, vy] = p.velocity; ({ x, y } = at); a = angle ?? this.aim;
         ride = this.me!.vehicle >= 0 ? rides.get(this.me!.vehicle) ?? null : null;
         if (ride && angle !== null) { ride.x = x; ride.y = y; ride.a = angle; } else if (ride) { x = ride.x - Math.cos(ride.a) * 20; y = ride.y - Math.sin(ride.a) * 20; }
-      } else { x = m.a[1] + (b[1] - m.a[1]) * m.k; y = m.a[2] + (b[2] - m.a[2]) * m.k; a = mixAngle(m.a[3] / 100, a, m.k); }
+      } else { x = from[1] + (b[1] - from[1]) * mix; y = from[2] + (b[2] - from[2]) * mix; a = mixAngle(from[3] / 100, a, mix); }
       const n = this.settle(id, ride ? 0 : Math.hypot(vx, vy), dt), me = mine ? this.me! : null, held = mine ? this.prediction!.gun.weapon : null;
       s.bits.push({
         id, name: who.name, bot: who.bot, level: who.level, look: who.look, league: who.league, x, y, a, vx, vy, hp: me?.hp ?? b[4], tokens: b[8], weapon: held?.id ?? WEAPON_IDS[b[5]]!, ...(held ? { skin: held.skin, ...(held.trait ? { trait: held.trait } : {}), ...(held.mk ? { mk: held.mk } : {}) } : unpackFinish(b[6])), ...n,
@@ -299,7 +303,7 @@ export class Match {
   }
   private addBugs(t: number, dt: number) {
     this.scene.bugs = []; const friends = new Set(this.scene.bits.filter((b) => b.ally || b.id === this.id).map((b) => b.id));
-    this.bugs.at(t, (id, { a, b, k, vx, vy }) => {
+    this.bugs.visit(t, (id, a, b, k, vx, vy) => {
       const type = BUG_IDS[b[1]]!, speed = Math.hypot(vx, vy), n = this.settle(id, speed, dt);
       this.scene.bugs.push({ id, type, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, a: mixAngle(a[4] / 100, b[4] / 100, k), hp: b[5] / 1000, windup: b[6] / 100, chasing: !!(b[7] & BUG_FLAG.chasing), speed, phase: n.phase, flash: n.flash, squash: n.squash, armor: type === 'shell' ? unpackArmor(b[11]) : null, pile: type === 'miner' || type === 'ransomware' ? b[11] : 0, attack: type === 'monolith' ? ATTACKS[b[11] - 1] ?? null : null, half: !!(b[7] & BUG_FLAG.half), ...(b[9] >= 0 ? { gun: { id: WEAPON_IDS[b[9]]!, ...unpackFinish(b[10]), drawn: !!(b[7] & BUG_FLAG.drawn), recoil: n.recoil }, line: b[7] & BUG_FLAG.aiming ? { length: 0, hot: false } : null, ray: n.burning > 0 ? { length: 0, heat: n.heat } : null } : {}), ...(b[8] >= 0 ? { helper: friends.has(b[8]) ? 'ours' as const : 'theirs' as const } : {}) } satisfies BugView);
     });
@@ -308,7 +312,7 @@ export class Match {
   private addLoot(t: number, dt: number) {
     this.scene.loot = [];
     const born = this.lootBorn; this.lootBorn = new Map();
-    this.loot.at(t, (id, { a, b, k }) => {
+    this.loot.visit(t, (id, a, b, k) => {
       const age = (born.get(id) ?? 0) + dt, at = { id, x: a[2] + (b[2] - a[2]) * k, y: a[3] + (b[3] - a[3]) * k, age }; this.lootBorn.set(id, age);
       this.scene.loot.push(b[1] === 0 ? { ...at, kind: 'token', value: b[4] } : b[1] === 1 ? { ...at, kind: 'weapon', weapon: WEAPON_IDS[b[4]]!, ...unpackFinish(b[5]) } : b[1] === 2 ? { ...at, kind: 'ability', ability: ABILITY_IDS[b[4]]! } : b[1] === 5 ? { ...at, kind: 'armor', armor: ARMOR_IDS[b[4]]!, points: b[5] } : b[1] === 4 ? { ...at, kind: 'ammo', ammo: AMMO_IDS[b[4]]!, value: b[5] } : { ...at, kind: 'patch', patch: PATCH_IDS[b[4]]! });
     });
