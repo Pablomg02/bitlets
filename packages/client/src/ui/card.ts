@@ -21,7 +21,7 @@ export class Card {
     addEventListener('pointerdown', (e) => { if (!(e.target instanceof Element) || !e.target.closest('[data-card], .card')) this.hide(); });
     // On a small screen it covers other things: a touch puts it away and goes no further.
     this.root.addEventListener('click', () => this.hide());
-    addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hide(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.root.hidden) { this.hide(); e.preventDefault(); } });
   }
 
   /** Makes an element bring out the card. */

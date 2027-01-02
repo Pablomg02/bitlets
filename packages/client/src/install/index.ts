@@ -25,8 +25,8 @@ export class Install {
     // Whoever opens the installed game does not need to be told in the browser either, where both keep the same things.
     if (inside) this.told(); addEventListener('appinstalled', () => { prompt = null; this.told(); this.changed(); });
   }
-  /** Whether it makes sense to talk about it: on a phone or a tablet, and outside the installed game. */
-  get possible() { return !inside && this.coarse.matches; }
+  /** Whether it makes sense to talk about it: on a phone or a tablet, and outside the installed game. The demo of the website has nothing to install. */
+  get possible() { return !inside && this.coarse.matches && !!document.querySelector('link[rel=manifest]'); }
   /** Whether the menu says it by itself. Once it is put away, it is only among the options. */
   get offered() { return this.possible && !this.settings.installTold; }
   /** What its button says. */

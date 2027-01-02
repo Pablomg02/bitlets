@@ -135,7 +135,7 @@ function start() {
 
   // What closes is what Escape would close, wherever they are. It is not a key that anybody has pressed, so it does not change how the game is played.
   const back = new Back(history, () => location.pathname, () => !!match || (dialog.open ? dialog.leavable : door!.inside || (!menu.root.hidden && !!menu.sheet)), () => { (document.activeElement as HTMLElement | null)?.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); });
-  addEventListener('popstate', () => back.gone()); setInterval(() => back.tick(), BACK_MS);
+  addEventListener('popstate', () => back.gone()); setInterval(() => back.tick(), BACK_MS); for (const k of ['pointerup', 'keydown'] as const) addEventListener(k, (e) => { if (e.isTrusted) back.touch(); });
 
   /** The match or the friends that are chosen go in the address, so that opening the page again leads to the same ones. */
   function address() { const { room: chosen, friends } = menu.session; history.replaceState(history.state, '', chosen ? `/r/${chosen}` : friends ? `/f/${friends}` : '/'); }
