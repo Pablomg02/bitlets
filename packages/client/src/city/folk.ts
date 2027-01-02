@@ -54,7 +54,9 @@ export class Folk {
     const q = this.dummy; this.bits.forEach((b, i) => {
       const hop = calm ? 0 : Math.abs(Math.sin(b.phase)) * Math.min(1, b.speed / 120), breath = calm ? 0 : Math.sin(t * 2.4 + i * 1.7) * 0.018, k = Math.min(1, b.speed / 215) * 0.16; b.root.position.set(b.x, b.y, b.z); b.root.rotation.y = Math.PI / 2 - b.a; b.tilt.position.y = 1.02 + hop * 0.32; b.tilt.scale.set(1 - breath, 1 + hop * 0.08 + breath, 1 - breath); b.tilt.rotation.x = k - b.lean * 0.6;
       q.position.set(b.x, b.y + 1.6, b.z); q.scale.setScalar(25 - hop * 5); q.updateMatrix(); this.spots.setMatrixAt(i, q.matrix);
-    }); this.spots.count = this.bits.length; this.spots.instanceMatrix.needsUpdate = true;
+    });
+    const m = this.spots; m.count = this.bits.length;
+    if (m.count) { m.instanceMatrix.updateRange.count = m.count * m.instanceMatrix.itemSize; m.instanceMatrix.needsUpdate = true; }
   }
   /** Those of the street go to the front of a house and jump for a while. */
   greet(seat: number) { const { row, x, z } = SITES[seat]!; this.strollers.filter((s) => s.row === row).forEach((s, i) => { s.hello = 9; s.to = x - 130 + i * 74; s.z = z + FRONT.walk; s.bit.x = x + (i % 2 ? 1 : -1) * (330 + i * 60); }); }
