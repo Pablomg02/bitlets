@@ -44,7 +44,7 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
     return;
   }
-  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt; bug.unhurt += dt; 
+  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt; bug.unhurt += dt;
   // It goes down little by little, or hitting it every now and then would be for nothing.
   bug.hungry = bug.target && bug.unhurt < 4 ? bug.hungry + dt : Math.max(0, bug.hungry - dt / 2); bug.far -= dt;
   // Left alone The Firewall and The Goose mend, so wearing it down little by little is no way to do it.

@@ -1215,7 +1215,7 @@ Somebody with a pistol who only walked backwards deleted The Firewall every time
 | The Goose, walking backwards with a knife | 93%, 2 of damage | 17%, 81 of damage |
 | The Goose, with a knife and from side to side | Always, 1 of damage | 97%, 35 of damage |
 
-Among bots the charge from close by changes little: over 12 minutes The Goose falls 2.1 times (2.3 before). One alone has it harder: a hard one with a shotgun brings it down 63% of the times (90%), and it deletes 42% of the easy ones with a pistol that go for it (8%). What is thrown did not change much either: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
+Among bots the charge from close by changes little: in matches of 12 minutes The Goose falls 2.1 times (2.3 before, over 8 and 6 matches). One alone has it harder: a hard one with a shotgun brings it down 63% of the times (90%), and it deletes 42% of the easy ones with a pistol that go for it (8%). What is thrown did not change much either: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
 
 ### The Ransomware and The Overflow
 
