@@ -178,6 +178,17 @@ test('the armoury says one limit, marks what does not fit and explains itself wh
   memory.clear(); const own = await open(armed()); own.menu.toArmory(); own.get('take 11')!.press(); assert.ok(own.all('.outfit')[0]!.text.includes(fill(en.armory.worth, { n: 180, max: MAX_ENTRY })));
 });
 
+test('hiding the menu stops the weekly table even while its panel stays on the page', async (t) => {
+  memory.clear(); const page = await open(person({ totals: { opened: 99 } })), asks = () => page.asked.filter((a) => a === '/api/me/league').length;
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  for (let visit = 1; visit <= 3; visit++) {
+    page.menu.root.hidden = false; page.menu.open('ranking'); await new Promise((done) => setImmediate(done)); assert.equal(asks(), visit);
+    const body = page.menu.root.querySelector('.league')!; assert.ok(body.firstElementChild);
+    page.menu.hide(); assert.equal(body.firstElementChild, null);
+    t.mock.timers.tick(180_000); assert.equal(asks(), visit);
+  }
+});
+
 test('going up is told once, and the rest of the ways a week ends stay where they were', async () => {
   const last = { week: 1, league: 1, place: 2, points: 50, played: true }, told = async (moved: -1 | 0 | 1) => { memory.clear(); const said: unknown[] = [], page = await open(person({ totals: { opened: 99 }, league: { league: 1, last: { ...last, moved } } }), {}, said); await page.menu.load(); return { n: said.length, asked: page.asked.filter((a) => a === '/api/me/league').length, line: page.all('.last-week').length }; };
   const up = await told(1); assert.ok(up.n >= 1 && up.asked === up.n); assert.equal(up.line, 0); assert.deepEqual(await told(0), { n: 0, asked: 0, line: 1 }); assert.equal((await told(-1)).line, 1);
@@ -195,7 +206,7 @@ test('the closest goal is the one that takes the fewest lives', () => {
 
 test('the end of a match says what goes to the next one, and whether it is chosen', async () => {
   const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), root = dialog.root as unknown as Box, on = { laser: false, same: true };
-  const show = (cost = 0) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, weapon: { id: 'laser', skin: 'stock' } } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [{ on: on.laser, pick: (v: boolean) => { on.laser = v; on.same = false; return ''; }, weapon: 'laser', skin: 'stock' }], outfit: () => ({ outfit: { weapon: 'shotgun', armor: null, ...noSupplies() }, cost, why: '', never: '', on: on.same, press: async () => '' }), wore: false, earlier: null, toppled: null, opened: '', ahead: () => null, toPlot() {}, again() {}, menu() {}, keep() {} } as never);
+  const show = (cost = 0) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, weapon: { id: 'laser', skin: 'stock' } } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [{ on: on.laser, pick: (v: boolean) => { on.laser = v; on.same = false; return ''; }, weapon: 'laser', skin: 'stock' }], outfit: () => ({ outfit: { weapon: 'shotgun', armor: null, ...noSupplies() }, cost, why: '', never: '', on: on.same, press: async () => '' }), wore: false, earlier: null, done: () => null, wear() {}, worn: () => DEFAULT_LOOK, toppled: null, opened: '', ahead: () => null, toPlot() {}, again() {}, menu() {}, keep() {} } as never);
   const things = () => root.querySelectorAll('.thing'), says = (b: Box, ...words: string[]) => words.forEach((w) => assert.ok(b.text.includes(w), `${w} in ${b.text}`));
   show(); says(root, en.takeWhich, en.takeRisk, en.sameTitle); says(things()[0]!, en.weapon.laser, en.takeAgain); says(things()[1]!, en.weapon.shotgun, en.sameGoes, en.sameLeave);
   // Choosing one weapon leaves the other, and both say so.
@@ -204,7 +215,7 @@ test('the end of a match says what goes to the next one, and whether it is chose
 
 test('the end of a match has one goal and the rest behind one press, and what does not happen every day has room', async () => {
   const { Dialog } = await import('../src/ui/dialog.ts'), dialog = new Dialog(), root = dialog.root as unknown as Box, seen = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; });
-  const show = (m: object, o: object = {}) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, ...m } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [{ value: 0, label: 'None', disabled: false }, { value: 100, label: '100', disabled: false }], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [], outfit: () => null, wore: false, earlier: null, toppled: null, opened: '', ahead: () => ({ text: 'the house', have: 90, total: 900, can: false }), toPlot() {}, again() {}, menu() {}, keep() {}, ...o } as never);
+  const show = (m: object, o: object = {}) => dialog.ended({ t: 'end', how: 'uploaded', saved: true, balance: 90, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, discovered: [] }, ...m } as never, { studio: {}, look: DEFAULT_LOOK, isPrivate: false, guest: false, entry: () => ({ value: 0, options: [{ value: 0, label: 'None', disabled: false }, { value: 100, label: '100', disabled: false }], pick() {} }), saved: () => 90, fresh: null, packing: () => ({ all: noSupplies(), on: false }), pack() {}, offers: () => [], outfit: () => null, wore: false, earlier: null, done: () => null, wear() {}, worn: () => DEFAULT_LOOK, toppled: null, opened: '', ahead: () => ({ text: 'the house', have: 90, total: 900, can: false }), toPlot() {}, again() {}, menu() {}, keep() {}, ...o } as never);
   const end = { league: { league: 0, points: 80, place: 6, ahead: { name: 'Vim', points: 20 } }, errand: { id: 'boxes', value: 0 }, next: { id: 'shape:mushroom', value: 2 } }; delete (end as { errand?: object }).errand; show(end);
   const told = () => seen('.told')[0]!.text, goals = () => seen('.next, .moved-on').length; assert.equal(goals(), 1); assert.ok(told().includes(fill(en.league.ahead, { n: 20, name: 'Vim' }))); assert.ok(!told().includes('the house') && !told().includes(en.survived) && !told().includes(en.bring)); assert.equal(seen('button').length, 3, 'more, again and the menu');
   seen('.fold')[0]!.press(); assert.equal(goals(), 3); assert.ok(told().includes('the house') && told().includes(en.survived) && told().includes(en.bring)); seen('.fold')[0]!.press(); assert.equal(goals(), 1);
@@ -215,6 +226,15 @@ test('the end of a match has one goal and the rest behind one press, and what do
   show({ how: 'deleted', balance: null }, { updating: true }); assert.ok(told().includes(en.error.updating)); assert.deepEqual(seen('.ways button').map((b) => b.text).at(-1), en.toMenu); assert.ok(!seen('button').some((b) => b.text === en.again)); show({ cut: 1, claim: 'x', saved: false, balance: null }, { updating: true, saved: () => null }); assert.deepEqual(seen('.ways .main').map((b) => b.text), [en.keepThem]);
   // The trophy is at home, so there is a way there. Without an account there is not.
   const buttons = () => seen('button').length, before = (show({}), buttons()); show({ trophy: 1 }); assert.ok(told().includes(en.plot.feats.waits)); assert.equal(buttons(), before + 1); show({ trophy: 1, saved: false, claim: 'x' }, { guest: true }); assert.ok(told().includes(en.plot.feats.guest));
+  // What has gone up is told at once, and what one can wear goes on with a press. How far the next level is goes with the rest.
+  let look = { ...DEFAULT_LOOK }; const worn = { worn: () => look, wear: (id: string) => { assert.equal(id, 'hat:pirate'); look = { ...look, hat: 'pirate' }; }, done: () => ({ kills: 30, kills_pistol: 4 }) };
+  show({ unlocked: ['hat:pirate', 'weapon:katana'], stand: 1, levels: { account: 4, weapons: [{ id: 'pistol', level: 4, marked: true }], challenges: [{ id: 'hat:chef', level: 2 }] }, summary: { seconds: 60, kills: 2, bugs: 4, tokens: 80, lost: 0, brought: 0, bestWeapon: 'pistol', discovered: [] } }, worn);
+  for (const w of [fill(en.levels.account, { n: 4 }), fill(en.levels.weapon, { n: 4, total: 10 }), en.levels.marked, fill(en.levels.step, { n: 2, total: 4 }), en.plot.what.armstand]) assert.ok(told().includes(w), w);
+  const on = seen('.won figure button'); assert.equal(on.length, 1, 'a weapon is not worn'); assert.equal(on[0]!.text, en.shop.wear); on[0]!.press(); assert.equal(look.hat, 'pirate'); assert.equal(on[0]!.text, en.shop.worn); assert.ok(on[0]!.disabled);
+  assert.equal(seen('.level-of').length, 0); seen('.fold')[0]!.press(); assert.equal(seen('.level-of').length, 2); seen('.fold')[0]!.press();
+  show({ unlocked: ['hat:pirate'], saved: false }, { ...worn, guest: true }); assert.equal(seen('.won figure button').length, 0, 'a guest has nothing to put on'); show({ how: 'deleted', by: { bit: 'Zip', weapon: 'rifle', mastery: 7 } }); assert.ok(told().includes(fill(en.levels.theirs, { n: 7 })));
+  // With the first upload of the day in the same life, both are there, and the tokens count in the total.
+  show({ daily: 50, levels: { account: 4 } }, worn); for (const w of [fill(en.levels.account, { n: 4 }), fill(en.dailyGot, { n: 50 })]) assert.ok(told().includes(w), w);
   show({}, { opened: 'New here' }); assert.ok(told().includes('New here')); show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
 });
 

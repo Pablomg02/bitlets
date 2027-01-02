@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { BENCH_LEVELS, DAILY, LEAST_HAUL, NO_BENCH, PLOT, PROTOCOL, THING_IDS, TRAIT_COST, askedFor, benchOf, fullArmor, levelOf, newLife, newPlot, noOutfit, type Life, type Plot, type PlotState, type ServerMessage, type Thing, type TraitId, type WeaponId } from '@bitlets/shared';
+import { BENCH_LEVELS, DAILY, LEAST_HAUL, NO_BENCH, PLOT, PROTOCOL, THING_IDS, TRAIT_COST, askedFor, benchOf, fullArmor, benchLevel, newLife, newPlot, noOutfit, type Life, type Plot, type PlotState, type ServerMessage, type Thing, type TraitId, type WeaponId } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { readBenchAsk } from '../src/storage/benches.ts';
@@ -59,7 +59,7 @@ test('two tabs at once, or the same request twice, do it once and take the token
   assert.deepEqual(said(await twice(() => a.learn(x))), ['done', 'not_found', 'not_found', 'not_found']); assert.deepEqual(said(await twice(() => a.put(y, 'deep'))), ['done', 'not_that_weapon', 'not_that_weapon', 'not_that_weapon']); assert.equal(a.me().tokens, 1000 - TRAIT_COST);
   // Another tab that still says that it is ready.
   assert.equal((await a.put(z, 'deep')).body.error, 'bench_waits'); time += 24 * HOUR - 1; assert.equal((await a.put(z, 'deep')).body.error, 'bench_waits'); time += 1; assert.equal((await a.put(z, 'deep', TRAIT_COST - 1)).body.error, 'new_price'); assert.equal((await a.put(z, 'deep')).status, 200); assert.equal(a.me().tokens, 1000 - 2 * TRAIT_COST);
-  const b = await someone(20_000), { id } = benchOf((await b.plot()).plot)!, up = said(await twice(() => b.build({ a: 'improve', id }, BENCH_LEVELS[1].price))); assert.deepEqual(up, ['done', 'new_price', 'new_price', 'new_price']); assert.deepEqual([levelOf(benchOf((await b.plot()).plot)!), b.me().tokens], [2, 20_000 - BENCH_LEVELS[1].price]);
+  const b = await someone(20_000), { id } = benchOf((await b.plot()).plot)!, up = said(await twice(() => b.build({ a: 'improve', id }, BENCH_LEVELS[1].price))); assert.deepEqual(up, ['done', 'new_price', 'new_price', 'new_price']); assert.deepEqual([benchLevel(benchOf((await b.plot()).plot)!), b.me().tokens], [2, 20_000 - BENCH_LEVELS[1].price]);
 });
 
 test('nothing is lost when it is refused: what the bench does not do, what is protected, or another price', async () => {
@@ -73,9 +73,9 @@ test('nothing is lost when it is refused: what the bench does not do, what is pr
 
 test('selling the bench gives half and forgets nothing, and using it ends the ten minutes in which all comes back', async () => {
   const a = await someone(50_000, 0), rifle = a.keep('rifle'), old = a.keep('smg', 'swift'), place = { a: 'put', kind: 'workbench', floor: null, x: 5, y: 9, turn: 0 }, first = await a.build(place, 800); assert.equal(first.status, 200, first.body.error); let { id } = benchOf(first.body.plot)!; let s = await a.build({ a: 'improve', id }, 2500); s = await a.build({ a: 'improve', id }, 6000);
-  const spent = () => { const d = openDatabase(dir), r = d.prepare('SELECT tokens, spent FROM accounts WHERE id = ?').get(a.id) as { tokens: number; spent: number }; d.close(); return [r.tokens, r.spent]; }; assert.deepEqual(spent(), [50_000 - 9300, 9300]); s = await a.build({ a: 'undo', n: s.body.plot.past.n }, -6000); assert.deepEqual([spent(), levelOf(benchOf(s.body.plot)!)], [[50_000 - 3300, 3300], 2]);
+  const spent = () => { const d = openDatabase(dir), r = d.prepare('SELECT tokens, spent FROM accounts WHERE id = ?').get(a.id) as { tokens: number; spent: number }; d.close(); return [r.tokens, r.spent]; }; assert.deepEqual(spent(), [50_000 - 9300, 9300]); s = await a.build({ a: 'undo', n: s.body.plot.past.n }, -6000); assert.deepEqual([spent(), benchLevel(benchOf(s.body.plot)!)], [[50_000 - 3300, 3300], 2]);
   await a.learn(old); s = await a.put(rifle, 'swift'); assert.equal(s.status, 200); assert.equal((await a.build({ a: 'undo', n: s.body.plot.past.n }, -2500)).body.error, 'not_last'); assert.equal((await a.build({ a: 'sell', id }, -3300)).body.error, 'new_price'); s = await a.build({ a: 'sell', id }, -1650); assert.deepEqual(spent(), [50_000 - 1650 - TRAIT_COST, 0]); assert.deepEqual(s.body.bench, { traits: ['swift'], used: time });
-  const next = a.keep('rifle'); s = await a.build(place, 800); id = benchOf(s.body.plot)!.id; assert.equal(levelOf(benchOf(s.body.plot)!), 1); assert.equal((await a.put(next, 'swift')).body.error, 'bench_waits', 'another one does not skip the wait'); time += 16 * HOUR; assert.equal((await a.put(next, 'swift')).body.error, 'bench_waits'); assert.equal((await a.build({ a: 'improve', id }, 2500)).status, 200); assert.equal((await a.put(next, 'swift')).status, 200, 'with a better one the wait is shorter at once');
+  const next = a.keep('rifle'); s = await a.build(place, 800); id = benchOf(s.body.plot)!.id; assert.equal(benchLevel(benchOf(s.body.plot)!), 1); assert.equal((await a.put(next, 'swift')).body.error, 'bench_waits', 'another one does not skip the wait'); time += 16 * HOUR; assert.equal((await a.put(next, 'swift')).body.error, 'bench_waits'); assert.equal((await a.build({ a: 'improve', id }, 2500)).status, 200); assert.equal((await a.put(next, 'swift')).status, 200, 'with a better one the wait is shorter at once');
 });
 
 test('the mark of what was bought stays on a weapon with a trait, or going and coming back would go round the limit', async () => {
@@ -84,8 +84,8 @@ test('the mark of what was bought stays on a weapon with a trait, or going and c
 });
 
 test('a stored bench keeps its level, a page from before does not see it, and it goes with the account', async () => {
-  const a = await someone(1000, 3), gun = a.keep('rifle', 'long'); await a.learn(gun); const { plot } = await a.plot(); assert.equal(levelOf(benchOf(plot)!), 3); const before = (await call('GET', `/api/me/plot?knows=${THING_IDS.indexOf('workbench')}`, undefined, a.cookie)).body; assert.equal(benchOf(before.plot), null); assert.equal(before.waiting, 0);
-  const bench = benchOf(plot)!; for (const [level, is] of [[4, 4], [5, 1], ['3', 1], [2.5, 1], [0, 1]] as const) assert.equal(levelOf(mend(6, [{ ...bench, level }], 99, {}, time).plot.things[0]!), is); const two = mend(6, [bench, { ...bench, id: 99, x: 11 }], 100, {}, time); assert.deepEqual([two.plot.things.length, two.back], [1, 800], 'there is only one');
+  const a = await someone(1000, 3), gun = a.keep('rifle', 'long'); await a.learn(gun); const { plot } = await a.plot(); assert.equal(benchLevel(benchOf(plot)!), 3); const before = (await call('GET', `/api/me/plot?knows=${THING_IDS.indexOf('workbench')}`, undefined, a.cookie)).body; assert.equal(benchOf(before.plot), null); assert.equal(before.waiting, 0);
+  const bench = benchOf(plot)!; for (const [level, is] of [[4, 4], [5, 1], ['3', 1], [2.5, 1], [0, 1]] as const) assert.equal(benchLevel(mend(6, [{ ...bench, level }], 99, {}, time).plot.things[0]!), is); const two = mend(6, [bench, { ...bench, id: 99, x: 11 }], 100, {}, time); assert.deepEqual([two.plot.things.length, two.back], [1, 800], 'there is only one');
   assert.equal((await call('DELETE', '/api/me/progress', proof, a.cookie)).status, 200); assert.deepEqual((await a.plot()).bench!.traits, ['long'], 'starting over keeps it, as the rest of the plot'); assert.deepEqual((await call('GET', '/api/me/export', undefined, a.cookie)).body.benches, [{ traits: 'long', used: null }]); await call('DELETE', '/api/me', proof, a.cookie); const d = openDatabase(dir); assert.equal(d.prepare('SELECT count(*) AS n FROM benches WHERE account = ?').get(a.id)!.n, 0); d.close();
 });
 
@@ -102,4 +102,10 @@ test('it is told at the end of the match, also after winning it in things', asyn
   time += DAY; const a = await someone(0), p = await play(a.cookie, {}); p.bit.tokens = 80; p.bit.life.won = 80; const end = await p.upload(); await p.leave(); assert.deepEqual([end.daily, end.summary.tokens, end.balance, a.me().tokens], [DAILY, 80, 80 + DAILY, 80 + DAILY]);
   const b = await someone(0), r = server.accounts.record(b.id, upload(0, { weapon: { id: 'rifle', skin: 'stock' } })); assert.deepEqual([r.daily, r.stored === undefined], [DAILY, false]);
   const c = await someone(0), own = server.accounts.record(c.id, upload(20, { life: life({ gear: 90 }), weapon: { id: 'rifle', skin: 'stock' } })); assert.equal(own.daily, 0, 'what it had brought is not won');
+});
+
+test('one life gives both a new level and the tokens of the first upload of the day, and both are saved', async () => {
+  time += DAY; const a = await someone(0), p = await play(a.cookie, {}); p.bit.tokens = 80; Object.assign(p.bit.life, { won: 80, kills: 2 }); p.bit.life.weapons.knife = { seconds: 90, kills: 2, deaths: 0 }; const end = await p.upload(); await p.leave();
+  // Two deletions and an upload are 120 points, and 2 and 3 for the knife.
+  assert.deepEqual([end.daily, end.balance, end.levels?.account, end.levels?.weapons], [DAILY, 80 + DAILY, 2, [{ id: 'knife', level: 2 }]]); const q = await play(a.cookie, {}); assert.deepEqual([q.bit.levels?.account, q.bit.levels?.weapons.knife], [2, 2]); q.bit.tokens = 80; q.bit.life.won = 80; const next = await q.upload(); await q.leave(); assert.deepEqual([next.daily ?? 0, a.me().tokens], [0, 160 + DAILY], 'the next one is not the first');
 });

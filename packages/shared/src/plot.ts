@@ -2,7 +2,7 @@
  * The plot of each player: a house, servers, what gives them energy and decoration. Pure functions: the page uses them to show what would happen and the server to decide it. Every number of it is
  * here. How long each step takes is in docs/design.md.
  */
-import { BENCH_LEVELS, levelOf, type BenchState } from './bench.ts';
+import { BENCH_LEVELS, benchLevel, type BenchState } from './bench.ts';
 import type { Errands } from './errands.ts';
 import { onSale } from './shelf.ts';
 
@@ -81,6 +81,8 @@ export const THINGS = {
   shard: { price: 0, w: 2, d: 2, given: true },
   // Only for going all the way on the island: see FEATS in errands.ts.
   trophy: { price: 0, w: 1, d: 1, given: true },
+  // For knowing a weapon well: see mastery.ts.
+  armstand: { price: 0, w: 2, d: 1, given: true },
   // What it does is in bench.ts. This is its first level.
   workbench: { price: BENCH_LEVELS[0].price, w: 2, d: 1, low: true, only: true },
   // Add at the end: a page from before says how many of these it knows. See `known`.
@@ -213,8 +215,8 @@ function change(plot: Plot, o: Exclude<PlotAction, { a: 'undo' }>, now: number):
   const it = plot.things.find((t) => t.id === o.id); if (!it) return 'no_thing';
   // Undoing it gives all of it back while it is new, as with everything. Selling the bench gives what it does by when it was bought.
   if (o.a === 'improve') {
-    if (it.kind !== 'workbench') return 'no_thing'; const next = BENCH_LEVELS[levelOf(it)]; if (!next) return 'top_level'; if (earning(plot, now) < next.compute) return 'low_capacity';
-    return { plot: { ...plot, things: plot.things.map((t) => (t === it ? { ...t, level: levelOf(it) + 1, paid: (t.paid ?? 0) + next.price } : t)) }, cost: next.price };
+    if (it.kind !== 'workbench') return 'no_thing'; const next = BENCH_LEVELS[benchLevel(it)]; if (!next) return 'top_level'; if (earning(plot, now) < next.compute) return 'low_capacity';
+    return { plot: { ...plot, things: plot.things.map((t) => (t === it ? { ...t, level: benchLevel(it) + 1, paid: (t.paid ?? 0) + next.price } : t)) }, cost: next.price };
   }
   // One server in the place of another: what the old one gives is taken off the price.
   if (o.a === 'swap') {

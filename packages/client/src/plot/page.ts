@@ -1,5 +1,5 @@
 /** One's own plot, to build on it: what the fingers, the mouse and the keys do, and everything that is not the picture. */
-import { BENCH_LEVELS, DAILY, ELIMINATION, MAX_ENTRY, TRAIT_WORTH, gunWorth, leavesElimination, FEATS, FEAT_IDS, LEARNABLE, LEAST_HAUL, TRAIT_COST, benchOf, benchWait, canPut, earning, levelOf, whyNotLearn, type BenchAsk, type BenchGun, type TraitId, type WeaponSkin, type Step, DEAR, DOORWAY, ERRANDS, ERRAND_IDS, HOUSES, METRE, PAINTS, PLOT, airOf, areaOf, backAt, energyOf, errandDone, fits, giveBack, goesAt, houseArea, isFresh, isLand, isWeekly, leftOf, offered, onSale, overlap, paintCost, pointsADay, putAway, shelfAt, thingOf, uncollected, undoable, type ErrandId, type Balance, type PlotAction, type PlotPart, type PlotRefusal, type RoofColor, type Spot, type Thing, type ThingId, type Turn, type WallColor } from '@bitlets/shared';
+import { BENCH_LEVELS, DAILY, ELIMINATION, MAX_ENTRY, TRAIT_WORTH, gunWorth, leavesElimination, FEATS, FEAT_IDS, LEARNABLE, LEAST_HAUL, TRAIT_COST, benchOf, benchWait, canPut, earning, benchLevel, whyNotLearn, type BenchAsk, type BenchGun, type TraitId, type WeaponSkin, type Step, DEAR, DOORWAY, ERRANDS, ERRAND_IDS, HOUSES, METRE, PAINTS, PLOT, airOf, areaOf, backAt, energyOf, errandDone, fits, giveBack, goesAt, houseArea, isFresh, isLand, isWeekly, leftOf, offered, onSale, overlap, paintCost, pointsADay, putAway, shelfAt, thingOf, uncollected, undoable, type ErrandId, type Balance, type PlotAction, type PlotPart, type PlotRefusal, type RoofColor, type Spot, type Thing, type ThingId, type Turn, type WallColor } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
 import { dayOf, fill, list, number, t, traitDoes, weaponName, within } from '../i18n/index.ts';
 import type { ApiError } from '../net/api.ts';
@@ -7,7 +7,7 @@ import { coin, faceOf, h, plate, tabs, tokens } from '../ui/dom.ts';
 import { bolt, bulbIcon, chipIcon, cityIcon, gardenIcon, houseIcon, paintIcon, skyIcon, undoIcon, weaponIcon } from '../ui/icons.ts';
 import { PITCH, arrival, cornersOf, facing, fit, groundAt, panned, pivot, turned, unseen, zoomed, type Eye, type Frame, type Point } from './camera.ts';
 import type { Moment } from './clock.ts';
-import { errandCount, errandHint, errandText, whyGiven } from './errand.ts';
+import { errandCount, errandHint, errandText, featText, whyGiven } from './errand.ts';
 import { goalOf, stationFor, type Goal, type Plan } from './goals.ts';
 import { HALF, rooms, slotAt, topOf } from './layout.ts';
 import { isNew, look, type Notes } from './notes.ts';
@@ -375,10 +375,10 @@ export class PlotPage {
   }
   /** What the house has given: what is put away goes first, and what is out takes one to it. Whoever has no account sees what there is. */
   private given(): HTMLElement[] {
-    const x = t().plot; if (!this.store.errands) return waresOf('given').map((k) => { const feat = FEAT_IDS.find((id) => FEATS[id].gives === k); return h('div', { class: 'ware-of far' }, this.picture(k), h('strong', null, x.what[k]), feat ? h('small', null, x.feats.how[feat]) : null); });
+    const x = t().plot; if (!this.store.errands) return waresOf('given').map((k) => { const feat = FEAT_IDS.find((id) => FEATS[id].gives === k); return h('div', { class: 'ware-of far' }, this.picture(k), h('strong', null, x.what[k]), feat ? h('small', null, featText(feat)) : null); });
     const { gifts = [] } = this.plot, here = putAway(this.plot), one = (kind: ThingId, out: boolean) => h('button', { type: 'button', class: `ware-of${out ? ' far' : ''}`, onclick: () => { const it = this.plot.things.find((q) => q.kind === kind); if (it) { this.choose(it.id); this.focus(kind, it); } else this.take({ kind }); } }, this.picture(kind), h('strong', null, x.what[kind]), h('span', { class: 'cost' }, h('small', null, out ? x.errands.out : x.errands.putOut)));
     // The ones that nobody asks for say how they are won, or nobody would know.
-    const missing = FEAT_IDS.filter((id) => !gifts.includes(FEATS[id].gives)).map((id) => h('div', { class: 'ware-of far' }, this.picture(FEATS[id].gives), h('strong', null, x.what[FEATS[id].gives]), h('small', null, x.feats.how[id])));
+    const missing = FEAT_IDS.filter((id) => !gifts.includes(FEATS[id].gives)).map((id) => h('div', { class: 'ware-of far' }, this.picture(FEATS[id].gives), h('strong', null, x.what[FEATS[id].gives]), h('small', null, featText(id))));
     return [...here.map((k) => one(k, false)), ...gifts.filter((k) => !here.includes(k)).map((k) => one(k, true)), ...missing];
   }
 
@@ -409,7 +409,7 @@ export class PlotPage {
   /** What they are about to do there. */
   private benching: Benching = { ...NOTHING };
   /** Milliseconds until the bench can put on another one. */
-  private get wait() { const it = benchOf(this.plot), { bench } = this.store; return it && bench ? benchWait(bench, levelOf(it), this.store.time) : 0; }
+  private get wait() { const it = benchOf(this.plot), { bench } = this.store; return it && bench ? benchWait(bench, benchLevel(it), this.store.time) : 0; }
   /** What they have to reach for a level of the bench, or nothing. */
   private lacksCompute(level: number) { const need = BENCH_LEVELS[level - 1]!.compute, have = earning(this.plot, this.store.time); return have < need ? fill(t().plot.bench.low, { n: number(need), m: number(have) }) : ''; }
   /** With the house: to get one, or to go to it. */
@@ -418,7 +418,7 @@ export class PlotPage {
     return h('div', { class: 'bigger' }, this.picture('workbench'), h('div', null, h('h2', null, x.what.workbench), it ? h('p', null, this.benchState(it)) : [low || short > 0 ? tokens(first.price) : null, h('p', null, y.what), low ? h('p', { class: 'bad' }, low) : null]),
       h('div', { class: 'ways-of' }, ...(it ? [h('button', { type: 'button', class: 'main', onclick: () => this.open('bench') }, y.use)] : low ? [] : short > 0 ? this.needs(short, 'workbench') : [h('button', { type: 'button', class: 'main', onclick: () => this.take({ kind: 'workbench' }) }, fill(x.putFor, { n: number(first.price) }))])));
   }
-  private benchState(it: Thing) { const y = t().plot.bench, { wait } = this; return `${fill(y.level, { n: levelOf(it), total: BENCH_LEVELS.length })}. ${!this.store.bench ? y.guest : wait ? fill(y.waits, { when: within(this.store.time + wait, this.store.time) }) : y.ready}`; }
+  private benchState(it: Thing) { const y = t().plot.bench, { wait } = this; return `${fill(y.level, { n: benchLevel(it), total: BENCH_LEVELS.length })}. ${!this.store.bench ? y.guest : wait ? fill(y.waits, { when: within(this.store.time + wait, this.store.time) }) : y.ready}`; }
   /** Under what comes next, only when there is something to do there now. */
   private benchLine(): HTMLElement | null {
     const { bench } = this.store, y = t().plot.bench, it = benchOf(this.plot); if (!bench || !this.act.opened('armory')) return null; const line = (text: string, tray: Tray) => h('button', { type: 'button', class: 'next-step errand can', onclick: () => this.open(tray) }, this.picture('workbench', 'aim '), h('span', null, h('b', null, text)));
@@ -427,12 +427,12 @@ export class PlotPage {
   private work(ask: BenchAsk) { if (performance.now() - this.asked < PAUSE) return; this.benching = { ...this.benching, asked: ask }; if (!this.store.work(ask, ask.b === 'put' ? TRAIT_COST : 0)) { this.benching.asked = null; this.audio.ui('denied'); this.render(); } }
   private aboutTo(id: number, trait: TraitId, apart = false) { this.benching = { id, trait, apart, asked: null }; this.asked = performance.now(); this.audio.ui('take'); this.render(); this.measure(); }
   private improve(it: Thing) {
-    const next = BENCH_LEVELS[levelOf(it)]; if (!next) return; if (next.price >= DEAR && this.selling !== it.id) { this.selling = it.id; this.asked = performance.now(); this.render(); return; } if (this.selling && performance.now() - this.asked < PAUSE) return;
+    const next = BENCH_LEVELS[benchLevel(it)]; if (!next) return; if (next.price >= DEAR && this.selling !== it.id) { this.selling = it.id; this.asked = performance.now(); this.render(); return; } if (this.selling && performance.now() - this.asked < PAUSE) return;
     this.selling = 0; if (!this.store.build([{ a: 'improve', id: it.id }], next.price)) { this.audio.ui('denied'); this.render(); return; } this.audio.ui('buy'); this.world.update(this.plot); this.world.drop(it.id); this.render();
   }
   private workbench(): (HTMLElement | null)[] {
     const x = t().plot, y = x.bench, it = benchOf(this.plot), { bench } = this.store; if (!it) return [h('p', null, y.what)]; if (!bench) return [h('p', null, y.guest), h('div', { class: 'ways-of' }, h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp))];
-    const level = levelOf(it), next = BENCH_LEVELS[level], low = next ? this.lacksCompute(level + 1) : '', short = next ? next.price - this.store.tokens : 0, sure = this.selling === it.id, guns = this.act.guns().map((g) => ({ g, learn: whyNotLearn(g, bench), put: canPut(g, bench) })), rank = (o: (typeof guns)[number]) => (o.put.length ? 0 : !o.learn ? 1 : 2);
+    const level = benchLevel(it), next = BENCH_LEVELS[level], low = next ? this.lacksCompute(level + 1) : '', short = next ? next.price - this.store.tokens : 0, sure = this.selling === it.id, guns = this.act.guns().map((g) => ({ g, learn: whyNotLearn(g, bench), put: canPut(g, bench) })), rank = (o: (typeof guns)[number]) => (o.put.length ? 0 : !o.learn ? 1 : 2);
     return [
       h('p', null, h('b', null, `${this.benchState(it)}.`), ` ${bench.traits.length ? fill(y.knows, { what: list(bench.traits.map((q) => t().trait[q])) }) : y.knowsNone}`),
       guns.length ? h('div', { class: 'asks' }, guns.sort((a, b) => rank(a) - rank(b) || a.g.id - b.g.id).map((o) => this.benchGun(o.g, o.learn, o.put))) : h('p', null, y.empty),

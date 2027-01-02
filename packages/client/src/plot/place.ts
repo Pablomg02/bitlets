@@ -24,7 +24,7 @@ export function slots(plot: Plot, kind: ThingId, self = 0): Slot[] {
 /** Out of sight, behind the wall. */
 const hidden = (plot: Plot) => { const h = houseArea(plot.house); return { x: h.x, y: 0, w: h.w, d: h.y }; };
 /** What hides whatever is behind it, seen from the street. */
-const TALL: ReadonlySet<ThingId> = new Set<ThingId>(['mega', 'reactor', 'windmill', 'generator', 'parasol', 'tree', 'sapling', 'goose', 'gem', 'statue', 'sunflowers', 'swing', 'arcade', 'telescope', 'fountain', 'stage', 'dish', 'flag', 'cloud', 'goo', 'padlock', 'shard', 'trophy']);
+const TALL: ReadonlySet<ThingId> = new Set<ThingId>(['mega', 'reactor', 'windmill', 'generator', 'parasol', 'tree', 'sapling', 'goose', 'gem', 'statue', 'sunflowers', 'swing', 'arcade', 'telescope', 'fountain', 'stage', 'dish', 'flag', 'cloud', 'goo', 'padlock', 'shard', 'trophy', 'armstand']);
 /** What can be moved out of the way without asking: small, and only there to be looked at. */
 export const isSmall = (kind: ThingId) => { const { w, d, inside, give, compute } = thingOf(kind); return !inside && !give && !compute && w * d <= 2; };
 /** A good place to start from, close to a cell: free, in sight, without hiding anything and out of the way of the house when it grows. Never on top of `away`. Null if there is no room. */

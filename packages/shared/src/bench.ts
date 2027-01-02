@@ -33,7 +33,7 @@ export interface BenchState { traits: readonly TraitId[]; used: number | null }
 export const NO_BENCH: BenchState = { traits: [], used: null };
 export const benchOf = ({ things }: Pick<Plot, 'things'>): Thing | null => things.find((t) => t.kind === 'workbench') ?? null;
 /** From 1. */
-export const levelOf = ({ level }: Pick<Thing, 'level'>) => level ?? 1;
+export const benchLevel = ({ level }: Pick<Thing, 'level'>) => level ?? 1;
 export const isLevel = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= BENCH_LEVELS.length;
 /** Milliseconds until it can put on another one. With a better bench the same wait is shorter, and a clock that goes back never makes it longer than a whole one. */
 export function benchWait({ used }: BenchState, level: number, now: number): number { const all = BENCH_LEVELS[level - 1]!.hours * 3_600_000; return used === null ? 0 : Math.max(0, Math.min(all, used + all - now)); }
@@ -55,7 +55,7 @@ export function useBench(plot: Plot, state: BenchState, gun: BenchGun, ask: Benc
   const bench = benchOf(plot); if (!bench) return 'no_bench';
   if (ask.b === 'learn') { const no = whyNotLearn(gun, state); return no ?? { plot: keepBench(plot), state: { ...state, traits: TRAIT_IDS.filter((t) => t === gun.trait || state.traits.includes(t)) }, cost: 0 }; }
   if (!canPut(gun, state).includes(ask.trait)) return !gun.safe && !gun.trait && !isBase(gun.weapon) && !benchTraits(gun.weapon).includes(ask.trait) ? 'not_that_trait' : 'not_that_weapon';
-  return benchWait(state, levelOf(bench), now) > 0 ? 'bench_waits' : { plot: keepBench(plot), state: { ...state, used: now }, cost: TRAIT_COST };
+  return benchWait(state, benchLevel(bench), now) > 0 ? 'bench_waits' : { plot: keepBench(plot), state: { ...state, used: now }, cost: TRAIT_COST };
 }
 /** Once it has been used it is not new any more: it sells for half, and neither buying nor improving it can be undone, nor anything from before that. Otherwise one could have the best one for ten minutes, use it and get everything back. */
 export function keepBench(plot: Plot): Plot {

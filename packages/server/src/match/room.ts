@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
-  WARES, bestMk, refundOf,
+  WARES, bestMk, infoOf, refundOf,
 } from '@bitlets/shared';
 import { ELIMINATION, aliveIn, type Mode } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
@@ -70,6 +70,8 @@ const gearWorth = (b: Bit) => { if (b.bot) return 0; const w = weaponOut(b), a =
 const lostWith = (b: Bit): Lost => { const weapon = weaponOut(b), ability = abilityOut(b), armor = armorOut(b), supplies = suppliesOut(b); return { ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor && armor.points > 0 ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}) }; };
 /** How much health whoever deleted it has left, in percent. It is always the last one that hurt it. */
 const leftTo = ({ quarrel }: Bit) => { const o = quarrel?.with; return o && !o.gone && o.hp > 0 ? { hp: Math.min(100, Math.ceil((o.hp / (o.kind === 'bit' ? MAX_HP : fullHp(o))) * 100)) } : {}; };
+/** How well whoever deleted it knows that weapon, unless it is a bot or hides. */
+const knows = ({ levels }: Bit, w: WeaponId) => { const mastery = levels && !levels.hides ? levels.weapons[w] : 0; return mastery ? { mastery } : {}; };
 /** What the player reads about a life that has ended. */
 export function summaryOf(life: Life, tokens: number, lost = 0, discovered: MatchSummary['discovered'] = []): MatchSummary {
   const best = Object.entries(life.weapons).sort((a, b) => b[1].kills - a[1].kills)[0];
@@ -123,7 +125,7 @@ export class Room {
           const home = b.life.round?.home ?? 0; t?.deleted(b, by, this.sim.time); if (b.life.round) t?.round(b, home); else t?.life(b, by ? 'deleted' : 'left', 0, lost);
           const pl = this.playerOf(b);
           if (pl && b.life.round) pl.watches = by?.kind === 'bit' && !by.bit.gone ? by.bit : this.closest(b);
-          if (pl) this.end(pl, 'deleted', home, lost, by?.kind === 'edge' ? { edge: 1 } : by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon, ...leftTo(b) } : by?.kind === 'bug' ? { bug: by.bug, ...leftTo(b) } : by ? { vest: 1 } : undefined);
+          if (pl) this.end(pl, 'deleted', home, lost, by?.kind === 'edge' ? { edge: 1 } : by?.kind === 'bit' ? { bit: by.bit.name, weapon: by.weapon, ...knows(by.bit, by.weapon), ...leftTo(b) } : by?.kind === 'bug' ? { bug: by.bug, ...leftTo(b) } : by ? { vest: 1 } : undefined);
         },
         uploaded: (b, tokens) => { if (b.life.round) { t?.round(b, tokens + gearWorth(b)); if (b.life.round.place === 1) this.finished(b); } else t?.life(b, 'uploaded', tokens + gearWorth(b), tokens); const pl = this.playerOf(b); if (pl) { if (b.life.round) pl.watches = this.closest(b); this.end(pl, 'uploaded', tokens, 0); } },
         shot: (b, w) => t?.shot(b, w), hit: (b, w, d) => t?.hit(b, w, d), ability: (b, a) => t?.ability(b, a), bought: (b, i, p) => t?.bought(b, i, p), flow: (s, n, bot) => t?.flow(s, n, bot),
@@ -247,7 +249,9 @@ export class Room {
   /** Back on the island after being deleted or uploading. The caller has checked the weapon, the abilities and the tokens. */
   again(p: Player, spawn: Spawn) {
     const b = p.bit; if (!b.gone || this.mode === 'elimination') return;
-    b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; b.look = spawn.look ?? b.look;
+    b.weapon = spawn.weapon!; b.protected = spawn.protected ?? false; b.protectedAbility = spawn.protectedAbility ?? false; b.abilities = [...spawn.abilities!]; const told = () => [false, true].map((mine) => JSON.stringify(infoOf(b, mine))), before = told(); b.look = spawn.look ?? b.look; if (spawn.levels) b.levels = spawn.levels;
+    // Whoever knows it as it was in the life before is told when they see it again, and only if it is anything new to them: telling the same twice would give away somebody who hides.
+    const now = told(); for (const o of this.players) if (now[Number(o === p)] !== before[Number(o === p)]) o.known.delete(b.id);
     this.sim.place(b, spawn.tokens ?? 0, spawn.gear, spawn.base, spawn);
     p.lives++; p.endedAt = null; p.end = null; p.unseen = false; p.left = null; p.discovered = []; p.marks = spawn.marks ?? noMarks; p.queue = []; p.last = still(p.last); p.heard = this.ticks; p.deaf = 0; this.discover(p);
     // The one of the life before may have a haul waiting under it.
