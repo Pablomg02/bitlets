@@ -1157,7 +1157,7 @@ What happens to them in each case:
 | Friends and allies | Of whoever used the jar. To hand one over, there is no other way than being deleted |
 | Bots | They catch one at a time when they have a jar, never one whose weapon they could take. They upload it like the rest, and it goes nowhere |
 
-With a pistol and a jar that worked from any distance, which is more than one can do, a normal bot alone with a Trojan needed 3.9 s instead of 5.4, and beat a sniffer 39 times out of 100 instead of 23. That was with a quarter of their health, and now it is a fifth. In rooms of 40 bots, with jars and without them, they delete each other as often, upload as often and get as many tokens out of bugs.
+With a pistol and a jar that worked from any distance, which is more than one can do, a normal bot alone with a Trojan needed 3.9 s instead of 5.4, and beat a sniffer 39 times out of 100 instead of 23. Over 150 fights of each. In rooms of 40 bots, with jars and without them, they delete each other as often, upload as often and get as many tokens out of bugs.
 
 ## Challenges
 
