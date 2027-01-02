@@ -91,6 +91,33 @@ test('a shared view checks each player before giving them a row, and keeps the s
   assert.deepEqual(sim.bits, [other, passenger, owner]);
 });
 
+test('a busy view hints at the same drop as the live action, even across a tie or a different camera', () => {
+  const sim = new Sim({ seed: 2, bugs: false }), me = sim.spawn({ name: 'me' }), other = sim.spawn({ name: 'other' });
+  const x = VIEW_RADIUS * 4, y = VIEW_RADIUS * 2;
+  for (const b of sim.bits) Object.assign(b, { x, y });
+  for (let i = 0; i < 100; i++) sim.drop(x - VIEW_RADIUS - i, y, { kind: 'token', value: 1, bot: false });
+  const first = sim.drop(x - 20, y, { kind: 'weapon', weapon: { id: 'rifle', skin: 'stock' } });
+  const second = sim.drop(x + 20, y, { kind: 'ability', ability: 'dash' });
+  const privateDrop = sim.drop(x, y, { kind: 'ability', ability: 'helper' }); privateDrop.only = other;
+  const edge = sim.drop(x + VIEW_RADIUS - 0.1, y - VIEW_RADIUS + 0.1, { kind: 'token', value: 1, bot: false });
+  const writer = new SnapshotWriter(), reader = new SnapshotReader(), known = new Set<number>();
+  const check = () => {
+    const lens = new Lens(sim);
+    for (let i = 0; i < 12; i++) {
+      const b = i % 2 ? me : other, at = i === 9 ? { x: x + VIEW_RADIUS * 2, y } : b;
+      const s = lens.snapshot(b, at, i + 1, 0, known, false), received = reader.read(writer.write(s));
+      const ids = at === b ? [first.id, second.id, ...(b === other ? [privateDrop.id] : []), edge.id] : [];
+      assert.deepEqual(s.loot.map(([id]) => id), ids); assert.deepEqual(byId(received.loot), s.loot);
+      assert.deepEqual(s.me!.use, sim.hint(b)); assert.deepEqual(received.me!.use, s.me!.use);
+    }
+  };
+  assert.equal(sim.nearLoot(me), first); check();
+  sim.loot.reverse(); assert.equal(sim.nearLoot(me), second); check();
+  first.x = x - 19.9; assert.equal(sim.nearLoot(me), first); check();
+  // Something newer than the last view must still win when the player presses the key.
+  sim.drop(x, y, { kind: 'ability', ability: 'helper' }); sim.use(me); assert.equal(me.abilities[1], 'helper');
+});
+
 test('the same bytes when ids enter, move and leave between two updates', () => {
   const writer = new SnapshotWriter(), reader = new SnapshotReader();
   const token = (id: number): Snapshot['loot'][number] => [id, 0, id * 10, id * 2, 4, 0];

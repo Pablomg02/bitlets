@@ -347,7 +347,7 @@ export class Sim {
       if (value > 0) this.drop(x, y, { kind: 'token', value, bot, ...(brought ? { brought: value * brought } : {}) }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
     }
   }
-  nearLoot(b: Bit) { return closest(this.loot, b, TAKE_REACH, (l) => (l.kind === 'weapon' || l.kind === 'ability') && (!l.only || l.only === b)); }
+  nearLoot(b: Bit, candidates: readonly Loot[] = this.loot) { return closest(candidates, b, TAKE_REACH, (l) => (l.kind === 'weapon' || l.kind === 'ability') && (!l.only || l.only === b)); }
 
   take(b: Bit, l: Loot) {
     if (l.kind !== 'weapon' && l.kind !== 'ability') return;
@@ -375,10 +375,11 @@ export class Sim {
     if (!b.bombs || b.boss || !teamLeft(this, b)) return null;
     return closest(this.bits, b, PACT.reach, (o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.crew && !o.offer && !o.ride && !this.allies(o).length);
   }
-  hint(b: Bit): UseHint | null {
+  /** A snapshot may already have the drops within reach, in the same order. Using the action always checks the live list. */
+  hint(b: Bit, candidates?: readonly Loot[]): UseHint | null {
     if (b.gone) return null;
     if (b.offer) return { k: 'accept', bit: b.offer.from.id };
-    const loot = this.nearLoot(b); if (loot) return { k: 'take', loot: loot.id };
+    const loot = this.nearLoot(b, candidates); if (loot) return { k: 'take', loot: loot.id };
     if (b.ride) return { k: 'dismount' };
     if (b.opening) return null;
     const box = boxNear(this, b), pal = this.recruit(b), v = b.frozen <= 0 ? this.vehicleNear(b) : null, stall = this.market && atMarket(this.market, b) ? this.world.stalls[this.market.at]! : null, m = stall ? { x: stall[0], y: stall[1] } : this.machineNear(b);
