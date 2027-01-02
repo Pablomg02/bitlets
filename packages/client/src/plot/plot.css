@@ -74,6 +74,7 @@
 
 @media (max-width: 370px) { .heads .tabs span { display: none; } .heads .tabs button { min-width: 44px; } }
 @media (max-width: 640px), (max-height: 480px) { .at-bench .asks { grid-auto-flow: row; grid-auto-columns: auto; } .at-bench .asked > div:not(.ways-of) { grid-column: 2; } }
+@media (max-width: 640px) and (min-height: 481px) { .at-bench .asks { max-height: 40vh; } }
 
 /* Every size of phone: nothing under the notch, nothing that jumps from under the finger, and no panel taller than the screen. It goes after the rest, which it corrects. */
 @media (max-width: 900px) { .building .tips { display: none; } }
