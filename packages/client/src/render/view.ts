@@ -4,7 +4,7 @@ import { Actors } from './actors.ts';
 import { Edge } from './edge.ts';
 import { Island } from './island.ts';
 import { FOV, distanceFor, lowered, towards, zoomFor } from './frame.ts';
-import { LEVELS, Pace, type Quality } from './quality.ts';
+import { AdaptiveQuality, LEVELS, type Place, type Quality } from './quality.ts';
 import { emptyScene, type SceneState } from './scene.ts';
 
 /** Milliseconds of each frame that go into building the island. A piece is never left halfway, so a slow machine takes longer than this. */
@@ -27,7 +27,7 @@ export class GameView {
   private actors: Actors; private edge: Edge;
   private x: number; private y: number; private zoom = 1; private width = 1; private height = 1;
   private v = new THREE.Vector3();
-  private level = 0; private pace: Pace | null = null; private before = 0;
+  private level = 0; private auto: AdaptiveQuality | null = null;
   /** Told when the picture has adapted by itself, to start from there next time. */
   onAdapt: (level: number) => void = () => {};
 
@@ -42,22 +42,27 @@ export class GameView {
     this.renderer.setDrawingBufferSize(width, height, Math.min(most, (devicePixelRatio || 1) * sharpness));
   }
   /** Side of the shadow map of the quality that there is now. */
-  get shadows() { return LEVELS[this.level]!.shadows; }
+  get shadows() { return Math.min(LEVELS[this.level]!.shadows, this.renderer.capabilities.maxTextureSize); }
   /** `level` is where to start when the picture chooses by itself. */
   setQuality(q: Quality, level: number) {
-    if (q !== 'auto') { this.pace = null; this.use({ high: 0, medium: 1, low: 2 }[q]); } else if (!this.pace) { this.pace = new Pace(level, LEVELS.length - 1); this.use(level); }
+    if (q === 'auto') {
+      if (this.auto) return;
+      this.auto = new AdaptiveQuality(level); this.use(level);
+    } else { this.auto = null; this.use({ high: 0, medium: 1, low: 2 }[q]); }
+    this.island.setShadows(this.shadows);
   }
   private use(level: number) {
     if (level === this.level) return;
-    this.level = level; this.island.setShadows(LEVELS[level]!.shadows); this.resize(this.width, this.height);
+    this.level = level; this.resize(this.width, this.height);
   }
 
-  /** Somewhere else is drawn with the same renderer, and may cost more than the island: it adapts on its own and, with null, everything is as it was. */
-  elsewhere(t: number | null) {
-    if (t === null) { if (this.guest) this.use(this.guest.back); this.guest = null; return; } if (!this.pace) return;
-    this.guest ??= { pace: new Pace(this.level, LEVELS.length - 1), back: this.level, before: t }; const { guest } = this; if (guest.pace.frame(t - guest.before)) this.use(guest.pace.level); guest.before = t;
+  /** Switch directly to the picture being drawn. Only the island sets the level for the next visit. */
+  adapt(place: Place, t: number, building = false) {
+    if (!this.auto) return;
+    const changed = this.auto.frame(place, t, building);
+    this.use(this.auto.level);
+    if (place === 'island' && changed) { this.island.setShadows(this.shadows); this.onAdapt(this.level); }
   }
-  private guest: { pace: Pace; back: number; before: number } | null = null;
 
   /** Goes on with the island, also while something else is on screen. False when there is nothing left to do. */
   build(): boolean {
@@ -71,8 +76,7 @@ export class GameView {
   draw(scene: SceneState, focus: Focus | null, day: number, o: ViewOptions, t: number, dt: number) {
     if (!this.ready && !this.renderer.getContext().isContextLost()) this.ready = !this.actors.rehearse();
     // Building takes time that says nothing about how the picture will run afterwards.
-    if (!this.build() && this.pace?.frame(t - this.before)) { this.use(this.pace.level); this.onAdapt(this.level); }
-    this.before = t;
+    this.adapt('island', t, this.build() || !this.ready);
     const aspect = this.width / this.height, tilt = (o.tilt * Math.PI) / 180, sin = Math.sin(tilt), cos = Math.cos(tilt);
     if (focus) {
       const ahead = o.lookAhead ? (focus.ride ? 150 * focus.ride : focus.far ? 190 : 60) : 0, k = 1 - Math.exp(-dt * 5), { show } = focus;

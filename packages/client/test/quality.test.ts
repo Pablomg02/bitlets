@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LEVELS, Pace } from '../src/render/quality.ts';
+import { AdaptiveQuality, LEVELS, Pace, type Place } from '../src/render/quality.ts';
 
 /** Plays `minutes` of frames that take what `cost` says for each level, and returns every change as [second, level]. */
 function play(cost: (level: number, second: number) => number, minutes = 1, start = 0) {
@@ -34,4 +34,31 @@ test('the picture comes back once the machine is free again', () => {
 });
 test('a hidden tab is not a slow machine', () => {
   let i = 0; assert.deepEqual(play(() => (++i % 200 === 0 ? 30 : 1 / 60), 20).changes, []);
+});
+
+test('the plot, the city and the island keep their own levels on the same canvas', () => {
+  const picture = new AdaptiveQuality(0); let t = 0;
+  const stay = (place: Place, fps: number) => {
+    for (let i = 0; i < fps * 3; i++) picture.frame(place, t += 1 / fps, false);
+    return picture.level;
+  };
+  assert.equal(stay('plot', 30), 1);
+  assert.equal(stay('city', 20), 1);
+  assert.equal(stay('city', 40), 2);
+  for (const [where, level] of [['plot', 1], ['city', 2], ['island', 0]] as const) {
+    assert.equal(picture.frame(where, t += 0.1, false), false, 'returning is not a new decision');
+    assert.equal(picture.level, level);
+  }
+});
+
+test('building or switching views never counts as a slow frame', () => {
+  const picture = new AdaptiveQuality(1); let t = 0;
+  for (const place of ['island', 'city', 'plot', 'island'] as const) {
+    for (let i = 0; i < 50; i++) {
+      picture.frame(place, t += 1 / 60, true);
+      picture.frame(place, t += 0.1, false);
+      picture.frame(place, t += 1 / 60, false);
+    }
+    assert.equal(picture.level, 1);
+  }
 });
