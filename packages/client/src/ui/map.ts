@@ -136,7 +136,7 @@ export class BigMap {
     faceOf(this.root).replaceChildren(
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
       h('div', { class: 'island' }, this.island,
-        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py).replace(/left:([^;]+)/, 'left:clamp(2.9em, $1, calc(100% - 2.9em))') }, x.zone[zone])), this.marks),
+        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py).replace(/left:([^;]+)/, 'left:clamp(3.5em, $1, calc(100% - 3.5em))') }, x.zone[zone])), this.marks),
       h('div', { class: 'key' },
         h('div', { class: 'legend' }, mark('me', x.mapMe), mark('ally', x.mapAlly), mark('first', x.mapFirst), mark('strong', x.mapStrong), mark('machine', x.machine), mark('workshop', x.workshop), mark('market', x.market), ...(round ? [] : [mark('mega', x.bug.monolith)]), this.share),
         h('div', { class: 'legend' }, RINGS.map((ring) => h('span', null, h('i', { style: `background:${RING_COLORS[ring]}`, 'aria-hidden': 'true' }), x.ring[ring])),

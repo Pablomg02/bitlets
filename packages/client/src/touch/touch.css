@@ -79,6 +79,14 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .fingers:has(.atlas:not([hidden])) .use { display: none; }
 @media (min-height: 481px) { .fingers .atlas { top: var(--t); } }
 @media (max-height: 480px) { .fingers .atlas { width: min(calc(100% - var(--l) - var(--r)), calc((var(--high) - 20px) * 1.43 + 262px)); } }
-@media (orientation: portrait) and (max-height: 700px) { .fingers .hud.with-round .zone:not(.won) { display: none; } .fingers .hud.with-round .toast { bottom: auto; top: calc(var(--t) + 208px); } }
+@media (orientation: portrait) and (max-height: 700px) { .fingers .hud.with-round .zone:not(.won) { display: none; } }
 /* While there is no connection the controls do nothing, and one wants to see the bit: the sign goes over them. */
-@media (orientation: portrait) { .fingers .cut:not(.brief) { top: auto; bottom: var(--b); } }
+@media (orientation: portrait), (max-height: 480px) { .fingers .cut:not(.brief) { top: auto; bottom: var(--b); } }
+/* Out of the edge there is only one thing to read. */
+@media (orientation: landscape) and (max-height: 480px) { .fingers .round.beyond .edge { display: none; } .fingers .round.beyond .way { font-size: 1.1em; white-space: nowrap; animation: none; } }
+/* What the game says moves out of the way of the sign of using something. */
+@media (orientation: portrait) and (max-height: 700px) { .fingers .hud:not(.with-round, :has(.atlas:not([hidden]))):has(.use:not([hidden])) .toast { bottom: auto; top: calc(var(--t) + 130px); } }
+@media (orientation: portrait) and (min-height: 701px) { .fingers .hud:not(:has(.atlas:not([hidden]))):has(.use:not([hidden])) .toast { bottom: calc(var(--cy) + 260px); } }
+@media (orientation: landscape) and (max-width: 600px) { .fingers .hud:not(:has(.atlas:not([hidden]))):has(.use:not([hidden])) .toast { bottom: calc(var(--b) + 150px); } }
+@media (orientation: portrait) and (max-width: 340px) { .fingers .exit { font-size: 10.5px; letter-spacing: -0.03em; } .fingers .toast { bottom: calc(var(--cy) + 160px); font-size: 16px; } .fingers .hud.with-round .goal { display: none; } .fingers .round { top: calc(var(--t) + 102px); } }
+@media (orientation: portrait) and (max-height: 700px) { .fingers .hud:has(.use:not([hidden])) .zone:not(.won) { display: none; } }

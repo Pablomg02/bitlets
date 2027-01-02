@@ -199,7 +199,7 @@ export class Hud {
       this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect(), behind: false, rival: false }));
       this.bounds = this.corners.map((c) => c.at); this.wide = this.bounds[0]!.width || this.wide;
       // The sticks and the buttons around the thumbs take their place too.
-      if (this.act.fingers()) for (const e of this.root.parentElement!.querySelectorAll('.stick:not(.held) b, .bar > .slot, .bar > .vitals')) { const at = e.getBoundingClientRect(); if (at.width) this.bounds.push(at); }
+      if (this.act.fingers()) for (const e of this.root.parentElement!.querySelectorAll('.stick:not(.held) b, .bar > .slot, .bar > .vitals, .use')) { const at = e.getBoundingClientRect(); if (at.width) this.bounds.push(at); }
     }
     const fingers = this.act.fingers(), { bits, bugs } = match.scene;
     for (const corner of this.corners) corner.behind = corner.rival = false;
