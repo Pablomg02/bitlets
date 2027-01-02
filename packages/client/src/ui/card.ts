@@ -13,7 +13,8 @@ const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : 'patch' i
 export class Card {
   readonly root = plate({ class: 'card', role: 'tooltip', id: 'card', hidden: true });
   private studio: Studio; private look: () => Look; private owned: () => ReadonlySet<string>;
-  private canvas = h('canvas', { class: 'demo' }); private demo: Demo | null = null; private shown = ''; private anchor: HTMLElement | null = null; private home: HTMLElement | null = null; private last = 0;
+  private short = matchMedia(`(max-height: ${SHORT}px)`);
+  private canvas = h('canvas', { class: 'demo' }); private demo: Demo | null = null; private shown: Shown | null = null; private anchor: HTMLElement | null = null; private home: HTMLElement | null = null; private last = 0;
 
   constructor(studio: Studio, look: () => Look, owned: () => ReadonlySet<string>) {
     this.studio = studio; this.look = look; this.owned = owned;
@@ -36,21 +37,32 @@ export class Card {
     e.addEventListener('click', show, true);
     return e;
   }
-  hide() { this.anchor?.removeAttribute('aria-describedby'); this.root.hidden = true; this.demo = null; this.shown = ''; this.anchor = null; }
+  private stop() {
+    if (!this.demo) return;
+    this.demo = null; this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+  hide() { this.anchor?.removeAttribute('aria-describedby'); this.root.hidden = true; this.stop(); this.shown = null; this.anchor = null; }
   /** The menu paints its buttons again after every choice: this follows whichever took the place of the one it was for. */
   follow() {
     if (!this.shown || this.anchor?.isConnected) return;
-    const e = this.home?.querySelector<HTMLElement>(`[data-card="${this.shown}"]`); if (e) { this.anchor = e; e.setAttribute('aria-describedby', 'card'); } else this.hide();
+    const e = this.home?.querySelector<HTMLElement>(`[data-card="${keyOf(this.shown)}"]`); if (e) { this.anchor = e; e.setAttribute('aria-describedby', 'card'); } else this.hide();
   }
+  /** After a turn the picture may be back and the card may belong on another side. */
+  resize() { if (this.anchor?.isConnected && !this.root.hidden) this.place(this.anchor); }
 
   private show(what: Shown, anchor: HTMLElement) {
-    this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate'); const key = keyOf(what);
-    if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon, what.trait)))); }
+    this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate');
+    if (!this.shown || keyOf(this.shown) !== keyOf(what)) {
+      this.stop(); this.shown = what;
+      faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon, what.trait))));
+    }
     this.root.hidden = false; this.place(anchor);
   }
   /** Next to the panel of what it explains, on the side with room, and at the same height. On a screen with little height there is no side to speak of: it takes the half where they are not pressing, over what they go in with. */
   private place(anchor: HTMLElement) {
     const area = this.root.parentElement; if (!area) return;
+    // On a narrow screen both edges set the width. Let the stylesheet set them before measuring.
+    this.root.style.left = '';
     const all = area.getBoundingClientRect(), panel = (anchor.closest('.plate') ?? anchor).getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = this.root.offsetWidth, height = this.root.offsetHeight, right = panel.right + 14;
     if (all.height <= SHORT) {
       const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? all.top + 44) - all.top + 4, under = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - all.top;
@@ -59,7 +71,7 @@ export class Card {
     if (all.width <= 860) {
       // At the top, unless that would hide what they have just pressed: then it goes at the foot of the list.
       const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? 50) + 6, low = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - height - 6, above = a.top > top + height || low < a.bottom;
-      this.root.style.left = ''; this.root.style.top = `${Math.round(above ? top : low)}px`; return;
+      this.root.style.top = `${Math.round(above ? top : low)}px`; return;
     }
     this.root.style.left = `${Math.round(right + w < all.right - 8 ? right - all.left : Math.max(8, panel.left - all.left - w - 14))}px`;
     this.root.style.top = `${Math.round(Math.max(12, Math.min(all.height - height - 14, a.top + a.height / 2 - all.top - height / 2)))}px`;
@@ -82,7 +94,10 @@ export class Card {
 
   /** Called every frame while the menu is visible. */
   animate(time: number) {
-    const dt = Math.min(0.1, Math.max(0, time - this.last)); this.last = time; if (!this.demo || this.root.hidden) return;
+    const dt = Math.min(0.1, Math.max(0, time - this.last)); this.last = time;
+    // On a short screen the card is text only. Start or resume the demonstration when the screen turns.
+    if (!this.shown || this.root.hidden || this.short.matches) return;
+    this.demo ??= new Demo(this.shown, this.look());
     this.demo.update(dt); this.studio.demo(this.canvas, this.demo.match.scene, PLACE, time);
   }
 }
