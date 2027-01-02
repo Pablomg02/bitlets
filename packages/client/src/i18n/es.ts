@@ -15,7 +15,7 @@ export const es: Texts = {
   privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
   alpha: 'Alfa {version}', version: 'Versión {version}', changes: 'Qué ha cambiado', wasReset: 'Hemos puesto a cero el progreso de todos. Tu cuenta, tu nombre y tu aspecto siguen aquí.',
   news: {
-    '0.13': ['Si subes con un arma MK5 o con el +100 %, la casa te da un trofeo para la parcela.', 'Tu mayor extra y tu mejor mejora quedan apuntados en tu colección.'],
+    '0.13': ['Si subes con un arma MK5 o con el +100 %, la casa te da un trofeo para la parcela.', 'Tu mayor extra y tu mejor mejora quedan apuntados en tu colección.', 'El Ganso embiste si le pegas un rato sin dejar que te alcance: apártate a un lado.'],
     '0.12': ['Las mejoras se notan más, y al subir con el arma vuelve la mitad de lo que costaron.', 'Si llevas 600 tokens o más, hay quien va a por ti. Te avisamos.', 'Los bugs grandes ya responden a quien les dispara desde lejos.'],
     '0.11': ['El extra al subir ya no para en el +40 %: llega al +100 % si ganas 2.000 tokens en una misma vida.'],
     '0.10': ['Las máquinas mejoran el arma que llevas en la mano, de MK2 a MK5, con lo que ganes en esa vida.', 'Las dos últimas mejoras solo las hacen en el centro. Si borras a quien lleve un arma mejorada, te la quedas como está.'],

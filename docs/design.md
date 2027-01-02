@@ -1186,7 +1186,7 @@ A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island
 | Worm | Up to thirty, most of them on the coast. Splits in two when it is deleted, once |
 | Miner | Up to ten, inland and in the middle. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
 | The Firewall | One, at the centre of the ruins. Paints the ground red before it strikes, and [throws things](#the-big-ones-from-afar) at whoever shoots from afar |
-| The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Runs in a straight line at whoever shoots from afar. Nobody knows who wrote it |
+| The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Runs in a straight line at whoever shoots from afar, or hits it for 5 s without being reached. Nobody knows who wrote it |
 | [The Ransomware](#the-ransomware-and-the-overflow) | One, in the middle. Slow and tough. Freezes, and then comes to take tokens |
 | [The Overflow](#the-ransomware-and-the-overflow) | One, in the middle. Sweeps the ground with a laser. The less health it has, the bigger and the more dangerous |
 | [The Monolith](#the-monolith) | Now and then, inland or in the middle. Announced on the map. Takes several bits, and pays all of them |
@@ -1204,15 +1204,18 @@ Somebody with a pistol who only walked backwards deleted The Firewall every time
 
 - **The Firewall, The Ransomware and The Overflow throw something** at whoever hurts them from where they do not reach, every 3 or 4 seconds. It falls where that bit is going to be, 0.85 s later and with the ground in red, for 26 or 20. Whoever walks in a straight line is hit, and whoever turns is not.
 - **The Goose stops, honks and runs in a straight line,** at more than twice its speed, to where somebody was. Whoever steps aside is safe.
+- **It also does it after 5 s of being hurt without reaching anybody,** however close they are. Each hit with a knife pushes it back, and it stops to bite, so whoever walked backwards hitting it was never touched. Making it faster did not help: at 265 it fell in half the time. Those seconds go down little by little when nobody hurts it, so hitting it slowly is not free either.
 - **Left alone for 20 s, The Firewall and The Goose mend,** 1% every second. The two with a weapon do not: they are for several, who come and go, and when they did bots never brought them down.
 
-| One with a pistol, 24 tries | Before | Now |
+| One with a pistol, 24 tries, or 60 for The Goose | Before | Now |
 |---|---|---|
 | The Firewall, walking backwards | Always falls, no damage | Never falls: it deletes them |
 | The Firewall, dodging what it throws | Always, no damage | Always, no damage |
-| The Goose, walking backwards | Always, 10 of damage | 96%, 33 of damage |
+| The Goose, walking backwards | Always, 10 of damage | 32%, 90 of damage |
+| The Goose, walking backwards with a knife | 93%, 2 of damage | 17%, 81 of damage |
+| The Goose, with a knife and from side to side | Always, 1 of damage | 97%, 35 of damage |
 
-Among bots nothing changes much: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
+Among bots the charge from close by changes little: in matches of 12 minutes The Goose falls 2.1 times (2.3 before, over 8 and 6 matches). One alone has it harder: a hard one with a shotgun brings it down 63% of the times (90%), and it deletes 42% of the easy ones with a pistol that go for it (8%). What is thrown did not change much either: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
 
 ### The Ransomware and The Overflow
 

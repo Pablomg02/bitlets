@@ -148,7 +148,7 @@ export interface Bug {
   /** The last one it aimed at: the next one has to be warned too. */
   aimedAt: Bit | null;
   /** For the big ones: seconds left of the line that shows where they are about to shoot, of sliding towards somebody frozen, and until the next blow. */
-  line: number; rush: number; pound: number; /** The blow that is on its way: the circle that everybody sees, which is what it hits, and whose tokens it is for. */ mark: { x: number; y: number; r: number; from: Bit | null } | null; /** Seconds ahead of its target that the line has started, and how much of the way it aims ahead with what flies. */ ahead: number; lead: number;
+  line: number; rush: number; /** Seconds that whoever it goes after has been hurting it without being reached. */ hungry: number; pound: number; /** The blow that is on its way: the circle that everybody sees, which is what it hits, and whose tokens it is for. */ mark: { x: number; y: number; r: number; from: Bit | null } | null; /** Seconds ahead of its target that the line has started, and how much of the way it aims ahead with what flies. */ ahead: number; lead: number;
   /** Whom its laser is on, as with bits. */
   heat: Bit['heat'];
   /** The armour of a shell, and the tokens that a miner has found or that The Ransomware has taken. */

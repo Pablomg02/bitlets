@@ -15,7 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
-    '0.13': ['Upload with an MK5 weapon or with the +100%, and the house gives you a trophy for your plot.', 'Your biggest bonus and your best upgrade are now kept in your collection.'],
+    '0.13': ['Upload with an MK5 weapon or with the +100%, and the house gives you a trophy for your plot.', 'Your biggest bonus and your best upgrade are now kept in your collection.', 'The Goose charges if you keep hitting it without letting it reach you: step aside.'],
     '0.12': ['Upgrades are felt more, and uploading with the weapon gives back half of what they cost.', 'If you carry 600 tokens or more, somebody comes for you. You are told.', 'The big bugs now answer whoever shoots at them from afar.'],
     '0.11': ['The bonus for uploading no longer stops at +40%: it goes up to +100% if you win 2,000 tokens in one life.'],
     '0.10': ['The machines improve the weapon in your hands, from MK2 to MK5, with what you win in that life.', 'The last two steps are only done in the middle. Delete somebody with an upgraded weapon and you get it as it is.'],
