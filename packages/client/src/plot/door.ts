@@ -119,7 +119,7 @@ export class Door {
     const turn = ++this.opening; let lib: typeof import('../city/index.ts'); try { lib = await import('../city/index.ts'); } catch (e) { console.error(e); return; } const view = this.house.view(); if (turn !== this.opening || !this.town || !view) return;
     const name = this.house.profile()?.name ?? null, whose = name ?? ''; this.endCity(); this.house.stage.classList.remove('at-home');
     // While it is being drawn, each frame does a part of what is missing.
-    const ready = async () => { while (!view.ready && this.range) await new Promise(requestAnimationFrame); }, range = (this.range = new lib.RangePage({ audio: this.house.audio, name, act: { city: () => void this.fromRange(), signUp: () => { this.leave(); this.house.signUp(); }, look: () => this.house.owner().look, hands: (on) => this.house.hands(on), ready, board: () => api.range(), start: () => api.startRound(whose), send: (round, tape) => api.sendRound(round, tape, whose) } }));
+    const ready = async () => { while (!view.ready && this.range) await new Promise(requestAnimationFrame); }, range = (this.range = new lib.RangePage({ audio: this.house.audio, name, act: { city: () => void this.fromRange(), signUp: () => { this.leave(); this.house.signUp(); }, look: () => this.house.owner().look, hands: (on) => this.house.hands(on), ready, board: async () => { const r = await api.range(); return r.ok && r.value.name !== whose ? { ok: false, error: 'other_account' } : r; }, start: () => api.startRound(whose), send: (round, tape) => api.sendRound(round, tape, whose) } }));
     this.house.stage.append(range.root); range.begin();
   }
   private async fromRange() { const e = await this.toCity(); if (e && this.range) { this.leave(); this.house.menu(t().error[e]); } }
