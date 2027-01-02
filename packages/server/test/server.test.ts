@@ -238,9 +238,11 @@ test('after skipping snapshots on a slow connection, the next one is right', asy
   const token = (id: number, x: number) => ({ id, x, y: 5160, toX: x, toY: 5160, age: 1, group: 0, kind: 'ability' as const, ability: 'dash' as const }); room.sim.loot = [token(90001, 2700), token(90002, 2720)];
   await c.wait('s', (m) => m.loot.length === 2 && m.bits.some((b) => b[0] === other.id));
   Object.defineProperty(p.ws!, 'bufferedAmount', { value: 1e6, configurable: true }); await new Promise((ok) => setTimeout(ok, 120)); const before = c.log.length;
+  room.sim.emit(bit.x, bit.y, { k: 'pry', x: bit.x, y: bit.y });
   room.sim.loot = [token(90002, 2720), token(90003, 2740)]; Object.assign(other, { x: 3000, tokens: 77 }); bit.tokens = 55; await new Promise((ok) => setTimeout(ok, 200));
   assert.equal(c.log.length, before, 'nothing is sent meanwhile'); delete (p.ws as { bufferedAmount?: number }).bufferedAmount;
   const s = await c.wait('s', (m) => m.me?.tokens === 55); assert.deepEqual(s.loot.map((l) => l[0]).sort(), [90002, 90003]);
+  assert.ok(!s.fx.some((e) => e.k === 'pry'), 'no old effects once the connection catches up');
   const o = s.bits.find((b) => b[0] === other.id)!; assert.equal(o[1], Math.round(other.x)); assert.equal(o[8], 77); assert.equal(s.me!.x, Math.round(bit.x * 100) / 100); c.ws.close();
 });
 
