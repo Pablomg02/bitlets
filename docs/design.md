@@ -1204,13 +1204,16 @@ Somebody with a pistol who only walked backwards deleted The Firewall every time
 
 - **The Firewall, The Ransomware and The Overflow throw something** at whoever hurts them from where they do not reach, every 3 or 4 seconds. It falls where that bit is going to be, 0.85 s later and with the ground in red, for 26 or 20. Whoever walks in a straight line is hit, and whoever turns is not.
 - **The Goose stops, honks and runs in a straight line,** at more than twice its speed, to where somebody was. Whoever steps aside is safe.
+- **It also does it after 5 s of being hurt without reaching anybody,** however close they are. Each hit with a knife pushes it back, and it stops to bite, so whoever walked backwards hitting it was never touched. Making it faster did not help: at 265 it fell in half the time.
 - **Left alone for 20 s, The Firewall and The Goose mend,** 1% every second. The two with a weapon do not: they are for several, who come and go, and when they did bots never brought them down.
 
 | One with a pistol, 24 tries | Before | Now |
 |---|---|---|
 | The Firewall, walking backwards | Always falls, no damage | Never falls: it deletes them |
 | The Firewall, dodging what it throws | Always, no damage | Always, no damage |
-| The Goose, walking backwards | Always, 10 of damage | 96%, 33 of damage |
+| The Goose, walking backwards | Always, 10 of damage | 32%, 90 of damage |
+| The Goose, walking backwards with a knife | 94%, 2 of damage | 8%, 79 of damage |
+| The Goose, with a knife and from side to side | Always, 2 of damage | 95%, 33 of damage |
 
 Among bots nothing changes much: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
 

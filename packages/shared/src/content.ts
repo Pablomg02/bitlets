@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 27;
+export const BALANCE_VERSION = 28;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -303,7 +303,7 @@ export interface BugSpec {
   /** When it is hurt from where it does not reach, it throws something every so many seconds to where whoever does it is going to be. The ground is red before. */
   throws?: { radius: number; damage: number; warning: number; every: number; push: number };
   /** The same for the one that runs: after a `warning` it goes for them at so much `speed`, for so many seconds. */
-  charges?: { speed: number; seconds: number; warning: number; every: number };
+  charges?: { speed: number; seconds: number; warning: number; every: number; /** Seconds of being hurt without reaching anybody, however close they are, before it charges too. */ patience: number };
   blow?: { reach: number; warning: number; push: number; rest: number; takes?: { part: number; rush: number; slide: number; warning: number } };
   /** How far from a machine it starts: whoever goes to buy has to be able to. */
   village?: number;
@@ -316,7 +316,7 @@ export const BUGS = {
   leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04, back: 12 },
   daemon: { hp: 54, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
   firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1, throws: { radius: 85, damage: 26, warning: 0.85, every: 3.2, push: 260 } },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, charges: { speed: 640, seconds: 1.6, warning: 0.55, every: 3.6 } },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, charges: { speed: 640, seconds: 1.6, warning: 0.55, every: 3.6, patience: 5 } },
   trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: { inland: 6, middle: 4 }, back: 150 },
   sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: { middle: 3 }, back: 300 },
   shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: { inland: 9, middle: 4 }, back: 180 },

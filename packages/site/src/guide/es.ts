@@ -147,7 +147,7 @@ ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientr
 <p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
-<p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Si le disparas desde lejos, se para, grazna y embiste en línea recta: apártate a un lado. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
+<p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Si le disparas desde lejos, o le pegas un rato sin dejar que te alcance, se para, grazna y embiste en línea recta: apártate a un lado. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
 <p>Merece la pena: suelta ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 <h2>El Ransomware</h2>
 ${p.figure('ransomware', 'El Ransomware, un candado rojo con patas, dispara con un congelador a un bit que se aleja, cubierto de hielo')}
