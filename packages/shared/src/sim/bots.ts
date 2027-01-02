@@ -37,9 +37,10 @@ export const newBrain = (rng: Rng, level: BotLevel): Brain => ({
   slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, raid: false, prey: null, hunting: 0, manners: newManners(),
 });
 
+const STEER_OFFSETS = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.7] as const;
 /** The direction closest to `dir` that is not blocked right ahead. */
 export function steer(sim: Sim, e: { x: number; y: number; r: number }, dir: number, side: number): number {
-  for (const o of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.7]) { const d = dir + o * side; if (sim.world.free(e.x + Math.cos(d) * 34, e.y + Math.sin(d) * 34, Math.min(e.r, 34))) return d; }
+  for (const o of STEER_OFFSETS) { const d = dir + o * side; if (sim.world.free(e.x + Math.cos(d) * 34, e.y + Math.sin(d) * 34, Math.min(e.r, 34))) return d; }
   return dir;
 }
 

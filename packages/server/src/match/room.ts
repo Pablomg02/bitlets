@@ -45,7 +45,7 @@ export interface Player {
   heard: number; deaf: number;
   /** The shortest the queue has been lately. Anything above zero is delay the player feels for no reason. */
   slack: number;
-  known: Set<number>; writer: SnapshotWriter; resume: string; /** The token it came back with, until it shows that it has the new one: the message with it may get lost in another cut. */ before: string | null; awaySince: number | null; endedAt: number | null;
+  known: Set<number>; writer: SnapshotWriter | null; resume: string; /** The token it came back with, until it shows that it has the new one: the message with it may get lost in another cut. */ before: string | null; awaySince: number | null; endedAt: number | null;
   /** The end of its life, until it starts another one, and whether the page has still to say that it has arrived: a line that is dead looks open for a while. */
   end: End | null; unseen: boolean; /** What it lost with that life. */ left: Lost | null;
   /** Everything the account had held before, to announce discoveries. */
@@ -157,7 +157,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: Spawn): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], watches: null, lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: null, resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], watches: null, lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;
@@ -169,7 +169,7 @@ export class Room {
    */
   attach(p: Player, ws: WebSocket, token: string | null) {
     if (p.ws && p.ws !== ws) { this.send(p, { t: 'error', code: 'elsewhere' }); p.ws.close(4001); }
-    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, last: still(p.last), heard: this.ticks, deaf: 0, known: new Set(), writer: new SnapshotWriter(), resume: newToken(), before: token });
+    Object.assign(p, { ws, awaySince: null, queue: [], seq: 0, ack: 0, last: still(p.last), heard: this.ticks, deaf: 0, known: new Set(), writer: null, resume: newToken(), before: token });
     // It left the page and its place went to whoever came next: there is one for it or it is not in the team any more.
     if (!p.friends && p.bit.crew) { p.friends = this.host.back?.(p) ?? null; if (!p.friends) { this.tell(p, 'friend_left'); p.bit.crew = 0; } }
     this.welcome(p, { back: 1 });
@@ -185,6 +185,8 @@ export class Room {
   detach(p: Player, ws: WebSocket, code: number) {
     if (p.ws !== ws) return;
     p.ws = null; p.awaySince = Date.now(); p.queue = []; p.last = still(p.last);
+    // Every new connection needs a full first snapshot, even when it comes back to the same bit.
+    p.writer = null; p.known.clear();
     if (p.bit.gone && code !== COMING_BACK && code !== 1006) this.drop(p);
     // A guest who has closed the page may not come back to that bit, and opening the link again brings another one: their place in the team has to be free. Reloading gives it back, if nobody has taken it.
     else if (code === GOING_AWAY && p.account === null) this.part(p);
@@ -201,8 +203,15 @@ export class Room {
   /** Makes room by removing the bot nobody will miss: one that is waiting to come back, or the furthest from every person. */
   private makeSpace() {
     if (this.sim.bits.length < this.size) return;
-    const people = [...this.players].map((p) => p.bit), lonely = (b: Bit) => (b.gone ? 1e9 : Math.min(1e8, ...people.map((o) => Math.hypot(o.x - b.x, o.y - b.y))));
-    const bot = this.sim.bits.filter((b) => b.bot && !b.boss).sort((a, b) => lonely(b) - lonely(a))[0];
+    let bot: Bit | undefined, farthest = -1;
+    for (const b of this.sim.bits) {
+      if (!b.bot || b.boss) continue;
+      if (b.gone) { bot = b; break; }
+      // The first wins a tie. As soon as one person is too close, this bot cannot win.
+      let nearest = 1e8; // Above any distance on the island, also the score with nobody there.
+      for (const { bit } of this.players) { nearest = Math.min(nearest, Math.hypot(bit.x - b.x, bit.y - b.y)); if (nearest <= farthest) break; }
+      if (nearest > farthest) { bot = b; farthest = nearest; }
+    }
     if (bot) this.sim.remove(bot);
   }
 
@@ -299,12 +308,18 @@ export class Room {
       else if (idle) { p.ws?.close(4002); this.drop(p); }
     }
     const withTop = this.ticks % (TICK_RATE / 2) === 0;
-    let lens: Lens | undefined;
+    let lens: Lens | undefined, present: Set<number> | undefined;
     for (const p of this.players) {
       // A connection that cannot keep up skips snapshots instead of piling them up.
       if (p.ws?.readyState !== 1 || p.ws.bufferedAmount > MAX_BACKLOG) continue;
       lens ??= new Lens(this.sim);
-      const watched = this.watchedBy(p); p.ws.send(p.writer.write(lens.snapshot(p.bit, watched ?? p.bit, this.ticks, p.ack, p.known, withTop, watched)));
+      const watched = this.watchedBy(p), writer = p.writer ??= new SnapshotWriter();
+      p.ws.send(writer.write(lens.snapshot(p.bit, watched ?? p.bit, this.ticks, p.ack, p.known, withTop, watched)));
+      // A long visit can see many replacements. Keep names even off screen and between lives, until the bit leaves the match.
+      if (p.known.size > 2 * this.size) {
+        present ??= new Set(this.sim.bits.map((b) => b.id));
+        for (const id of p.known) if (!present.has(id)) p.known.delete(id);
+      }
     }
     // Even when every connection has stalled, effects belong only to this update.
     if (!lens) this.sim.fx = [];

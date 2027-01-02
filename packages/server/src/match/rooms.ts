@@ -283,7 +283,7 @@ export class Rooms implements RoomHost {
    * is always saying something. Whoever does not is asked with a ping, which browsers answer by themselves, even in a hidden tab. It counts looks and not time, so a pause
    * of the server itself blames nobody.
    */
-  private look() { this.friends.sweep(); for (const line of this.lines) if (line.quiet >= QUIET_LOOKS) line.ws.terminate(); else if (line.quiet++) line.ws.ping(); }
+  private look() { this.friends.sweep(this.rooms); for (const line of this.lines) if (line.quiet >= QUIET_LOOKS) line.ws.terminate(); else if (line.quiet++) line.ws.ping(); }
 
   /**
    * Checks what the player chose. Anything missing or not allowed falls back to the basics. What is stored leaves the inventory here, and the tokens leave the account, so
@@ -454,5 +454,5 @@ export class Rooms implements RoomHost {
     });
   }
 
-  close() { this.closed = true; clearTimeout(this.timer); clearTimeout(this.ender); clearInterval(this.watch); this.lobbies.clear('updating'); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); }
+  close() { this.closed = true; clearTimeout(this.timer); clearTimeout(this.ender); clearInterval(this.watch); this.lobbies.clear('updating'); for (const r of this.rooms.values()) r.close(); this.rooms.clear(); this.friends.sweep(this.rooms); }
 }

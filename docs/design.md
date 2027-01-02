@@ -526,17 +526,17 @@ On which day each one comes, in [the same simulation as the rest of the plot](#w
 
 A trait cannot be taken off, so before paying the bench says that the weapon will take 45 more of what can be brought in. It also says when that leaves it out of [eliminations](#elimination), where the most is 250: a burst rifle goes from 220 to 265.
 
-Whether newcomers suffer, measured as with [the armoury](#the-armoury): 16 easy bots with a basic weapon among 24 normal ones that start every life with a rifle, a shotgun or a burst rifle and light armour. In the last column each of those weapons has a trait of the bench: double magazine, long barrel and big calibre. 48 rooms of 14 minutes for each column:
+Whether newcomers suffer, measured as with [the armoury](#the-armoury): 16 easy bots with a basic weapon among 24 normal ones that start every life with a rifle, a shotgun or a burst rifle and light armour. In the last column each of those weapons has a trait that the bench puts on it: big calibre, long barrel and double magazine, in that order. 48 rooms of 14 minutes for each column:
 
 | Newcomers, when the other 24 come in with | A basic weapon | A weapon and light armour | The same with a trait |
 |---|---|---|---|
-| Times deleted per 10 min | 3.0 | 3.1 | 3.2 |
-| Deletions per 10 min | 1.5 | 1.4 | 1.4 |
+| Times deleted per 10 min | 2.98 | 3.15 | 3.23 |
+| Deletions per 10 min | 1.50 | 1.35 | 1.42 |
 | Lives that end in the first minute | 22% | 24% | 25% |
 
-- **A trait adds nothing that can be told from chance** to what a weapon and armour already do, which is little. Chance moves the first two rows by about 0.1 and the last one by two points. Those who wear it delete and are deleted as often with the trait as without it.
+- **A trait adds nothing that can be told from chance** to what a weapon and armour already do, which is little. Chance moves the first two rows by 0.05 to 0.17 and the last one by about a point. Those who wear it delete and are deleted as often with the trait as without it.
 - It is also more than what can happen: the bench puts one on a weapon each 6 hours at best, and here everybody has one in every life.
-- These are bots, and they fight badly with some traits. Measure it again when that changes, and watch in the [balance report](telemetry.md) how newcomers do.
+- These are bots, and people may get more out of a trait: watch in the [balance report](telemetry.md) how newcomers do.
 
 ### The shelf of the week
 
@@ -1639,12 +1639,22 @@ that aims shoots when it is pushed further, and a tap shoots once. One button sa
 the frost grenade) is aimed by dragging from its button, and coming back to it cancels. With just a tap, what moves the bit goes where it walks and
 the rest where it aims.
 
+A tablet held upright and an unfolded phone are between the two shapes, and the camera goes further away in them so that they see about as much of the island as a small phone.
+
 Thumbs get a little help to aim, because they cover what they aim at. The browser gives it, with what the player can see:
 
 - It never looks at whoever is hidden, out of the picture, behind a wall or out of reach.
 - It turns the weapon by at most 60% of what is missing, within 11 degrees, so the thumb is always in charge.
 - It has to stay behind a mouse. In a model of three players shooting at somebody who dodges, over the pistol, the fast rifle and the freezer at 150, 250 and 380
   units, a thumb goes from 21.6 to 25.6 of damage per second. An ordinary mouse makes 30.0 and a good one 36.7. It is a model: watch it with people.
+
+The menu, the plot and the city work both ways too, in any size from 320 x 568 and away from the notch of the phone. Going back, with the button of the phone or with a finger from the edge, closes what was
+opened last, and in a match it asks before leaving.
+
+### Installing it
+
+There is no app in any store. The game can be put on the home screen from the browser, and then it opens without bars. On a phone or a tablet the menu says so until it is put away, and afterwards it stays among the options. What it
+offers is what can be done there: the button of the browser if it has one, the steps to follow by hand, or which browser to open it in. It never gets in the way of playing, and nothing in the game depends on having done it.
 
 ## Look
 

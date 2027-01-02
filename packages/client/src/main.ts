@@ -4,9 +4,11 @@ import './styles.css';
 import './touch/touch.css';
 import { nextFor, type Mode, AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, isBase, isWorth, TICK_RATE, clamp, type ItemId, type PatchId, type NoticeCode, type Self, type ServerMessage, type Ware } from '@bitlets/shared';
 import { Attract } from './attract.ts';
+import { Back } from './back.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
 import { fill, list, setLanguage, t } from './i18n/index.ts';
 import { Input, type Action } from './input.ts';
+import { Install } from './install/index.ts';
 import { api } from './net/api.ts';
 import { keepToken, keptToken } from './net/away.ts';
 import { Connection, type JoinOptions } from './net/connection.ts';
@@ -39,6 +41,8 @@ const LAST_LOOK_MS = 700;
 
 /** How often the menu looks again for the bit that was left on the island while there is no connection, and how long it gives the server to notice that nobody is with it, a couple of times. */
 const LOOK_AGAIN_MS = 4000, NOTICED_MS = 1500, TIMES = 2;
+/** How often it looks whether there is something open that going back should close. */
+const BACK_MS = 250;
 /** How often it looks whether there is another version and the page can load again. */
 const RENEW_MS = 1000;
 
@@ -93,7 +97,8 @@ function start() {
   let making: Mode = 'king';
   /** They are out of an elimination and have asked to see how it ends. */
   let watching = false;
-  const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, making, (mode) => { making = mode; }, () => void createRoom()), enter: (code) => void enter(code), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), news: (done) => tellNews(dialog, done), plotLine: (other) => door?.line(other) ?? { text: '', ready: false, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
+  const install = new Install(settings, dialog, () => !menu.session.profile, () => { if (!menu.root.hidden) menu.render(); });
+  const menu: Menu = new Menu(settings, studio, { install, play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, making, (mode) => { making = mode; }, () => void createRoom()), enter: (code) => void enter(code), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), news: (done) => tellNews(dialog, done), plotLine: (other) => door?.line(other) ?? { text: '', ready: false, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
     stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => menu.depart(), armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } },
@@ -126,10 +131,14 @@ function start() {
   menu.session.room = /^\/r\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   menu.session.friends = /^\/f\/(\w+)$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
   // The website links to the form for suggestions. Closing it should not leave them at an address that opens it again.
-  if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(null, '', '/'); }
+  if (location.pathname === '/suggest') { menu.askForIdeas(true); history.replaceState(history.state, '', '/'); }
+
+  // What closes is what Escape would close, wherever they are. It is not a key that anybody has pressed, so it does not change how the game is played.
+  const back = new Back(history, () => location.pathname, () => !!match || (dialog.open ? dialog.leavable : door!.inside || (!menu.root.hidden && !!menu.sheet)), () => { (document.activeElement as HTMLElement | null)?.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); });
+  addEventListener('popstate', () => back.gone()); setInterval(() => back.tick(), BACK_MS); for (const k of ['pointerup', 'keydown'] as const) addEventListener(k, (e) => { if (e.isTrusted) back.touch(); });
 
   /** The match or the friends that are chosen go in the address, so that opening the page again leads to the same ones. */
-  function address() { const { room: chosen, friends } = menu.session; history.replaceState(null, '', chosen ? `/r/${chosen}` : friends ? `/f/${friends}` : '/'); }
+  function address() { const { room: chosen, friends } = menu.session; history.replaceState(history.state, '', chosen ? `/r/${chosen}` : friends ? `/f/${friends}` : '/'); }
   /** Keeps an invitation, or forgets the one there was. */
   function befriend(code: string | null) { if (menu.session.friends !== code) menu.session.mates = []; menu.session.friends = code; address(); }
   async function invite() {
@@ -220,7 +229,7 @@ function start() {
       entry: profile && !m.of ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
       isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, updating: renewal.coming, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
-    if (m.how === 'uploaded' || !match) show(); else dialog.later(LAST_LOOK_MS, show);
+    if (!match) { show(); dialog.leaves(() => toMenu()); } else if (m.how === 'uploaded') show(); else dialog.later(LAST_LOOK_MS, show);
   }
   /** Another elimination. It is another match, with its own waiting room: nobody comes back to the one where they have been deleted. */
   function rejoin() { watching = false; menu.playing('elimination'); void play(room); }
