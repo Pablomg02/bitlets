@@ -74,7 +74,7 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
   if (!foe || (foe.kind === 'bug' && foe.r > 30)) foe = raidTarget(sim, b, brain) ?? foe;
   // Whoever is uploading does not go looking for trouble.
   // Nor does whoever has in sight a weapon that nobody sells, better than its own.
-  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && !isSold(l.weapon.id) && !isBase(l.weapon.id) && fetches(sim, b, brain, l))) {
+  if (!b.upload && !isRaiding(sim, brain) && (!foe || foe.kind === 'bug') && !sim.loot.some((l) => l.kind === 'weapon' && !isSold(l.weapon.id) && !isBase(l.weapon.id) && gap(b, l) < fetchReach(b, brain) && fetches(sim, b, brain, l))) {
     const wanted = pickFight(sim, b, brain);
     if (wanted && (!foe || wanted.kind === 'bit')) { foe = wanted; if (foe.kind === 'bit') { brain.foe = foe; brain.foeFor = 6; } }
   }
@@ -222,8 +222,9 @@ function worth(b: Bit, brain: Brain, l: Loot): boolean {
   return brain.skill.judgement > 0.5 && b.abilities[0] !== l.ability && taste.indexOf(l.ability) < taste.indexOf(b.abilities[1]);
 }
 
-/** Whether it would go for it: close enough, for somebody who needs bullets twice as far, and worth it. */
-const fetches = (sim: Sim, b: Bit, brain: Brain, l: Loot) => isSafe(sim, l) && gap(b, l) < (200 + brain.skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2) && (!l.only || l.only === b) && worth(b, brain, l);
+/** How far it would go for loot. Twice as far when it needs bullets. */
+const fetchReach = (b: Bit, brain: Brain) => (200 + brain.skill.sight * 0.4) * (isArmed(b, b.weapon) ? 1 : 2);
+const fetches = (sim: Sim, b: Bit, brain: Brain, l: Loot) => (!l.only || l.only === b) && isSafe(sim, l) && worth(b, brain, l);
 
 /** Still uploading, unless somebody comes too close. */
 function stay(sim: Sim, b: Bit, brain: Brain): boolean {
@@ -238,8 +239,11 @@ function stay(sim: Sim, b: Bit, brain: Brain): boolean {
 
 function errands(sim: Sim, b: Bit, brain: Brain) {
   const { rng } = sim, { skill } = brain;
-  let l: Loot | null = null, near = Infinity;
-  for (const o of sim.loot) { const d = gap(b, o); if (d < near && fetches(sim, b, brain, o)) { near = d; l = o; } }
+  let l: Loot | null = null, near = fetchReach(b, brain);
+  for (const o of sim.loot) {
+    if (Math.abs(o.x - b.x) >= near || Math.abs(o.y - b.y) >= near) continue;
+    const d = gap(b, o); if (d < near && fetches(sim, b, brain, o)) { near = d; l = o; }
+  }
   if (l) { brain.detour = [l.x, l.y]; return; }
   const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
   if (brain.prey && !b.boss) { brain.detour = [brain.prey.x, brain.prey.y]; return; }
@@ -340,7 +344,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
     if (brain.fleeing) { dir = brain.exit; speed = 1; }
     else {
       if ((brain.swerve -= dt) <= 0) { brain.swerve = t.kind === 'bit' && !blade ? rng.range(0.2, 0.6) : rng.range(0.35, 1.3); if (rng.chance(0.6)) brain.side = brain.side === 1 ? -1 : 1; }
-      const want = distanceTo(b, t) , off = clamp((d - want) / (melee ? 25 : 70), -1, 1), across = melee ? (d > 160 ? (t.kind === 'bug' ? 0.35 : WEAPONS[t.weapon.id].kind === 'bullet' ? 0.8 : 0.1) : 0.5) : 1 - Math.abs(off) * 0.55;
+      const want = distanceTo(b, t, w), off = clamp((d - want) / (melee ? 25 : 70), -1, 1), across = melee ? (d > 160 ? (t.kind === 'bug' ? 0.35 : WEAPONS[t.weapon.id].kind === 'bullet' ? 0.8 : 0.1) : 0.5) : 1 - Math.abs(off) * 0.55;
       dir = Math.atan2(Math.sin(at) * off + Math.sin(at + (Math.PI / 2) * brain.side) * across, Math.cos(at) * off + Math.cos(at + (Math.PI / 2) * brain.side) * across);
       speed = Math.max(speed, 0.85);
     }
@@ -361,8 +365,7 @@ function act(sim: Sim, b: Bit, brain: Brain, dt: number) {
   b.mx = Math.cos(dir) * speed; b.my = Math.sin(dir) * speed;
 }
 
-function distanceTo(b: Bit, t: Foe): number {
-  const w = inHands(b);
+function distanceTo(b: Bit, t: Foe, w: Weapon): number {
   // Reloading is the moment to be further away.
   if (b.reload > 0 && t.kind === 'bit') return Math.max(w.range * 0.7, 200);
   if (w.sight && t.kind === 'bit') return w.range * 0.75;
