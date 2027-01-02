@@ -37,7 +37,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
   return {
     /** The traits of weapons, and what each one gives and takes away. */
     traits: () => `<ul class="plain">\n${TRAIT_IDS.map((id) => `<li><strong>${t.trait[id][0]!.toUpperCase()}${t.trait[id].slice(1)}:</strong> ${fill(t.traitDoes[id], traitWords(id))}.</li>`).join('\n')}\n</ul>`,
-    MARKET, t, words, n, percent, metres, s, tokens, cost, ordered, img, table, cards, facts: FACTS,
+    BONUS, MARKET, t, words, n, percent, metres, s, tokens, cost, ordered, img, table, cards, facts: FACTS,
     roomSize: place.roomSize, official: place.official, soon: !place.play, github: place.github, sight: Math.round(VIEW_RADIUS / METRE), uploadStep: UPLOAD_STEP, ALL_OPEN, FRIENDS, league: { ...LEAGUE, count: LEAGUES.length, most: LEAGUES.at(-1)!.worth }, CLAIM_MINUTES, RESUME_SECONDS, PROTECTED_DAYS, ENTRY: ENTRY_OPTIONS, goods: { count: GOOD_IDS.length, least: GOODS[GOOD_IDS[0]!], most: GOODS[GOOD_IDS.at(-1)!] }, DROP_SHARE, MAX_TEAM, MAX_PATCHES, BUGS, BOXES, BOX_COUNT, BOX_KINDS, VEHICLES, WEAPONS, PATCHES, ARMOR, BOMB_VEST, CHARGE, SHOP, uploadSeconds, saleValue,
     metresPerSecond: (units: number) => `${n(units / METRE, 1)} m/s`, walking: walkSpeed('pistol', false), running: walkSpeed('knife', false), rushed: walkSpeed('pistol', true),
     figure: (name: string, alt: string, caption = '') => `<figure>${img(name, alt)}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
@@ -70,11 +70,12 @@ export function partsFor(language: Language, words: Words, image: (name: string)
       return `<li>${img(picture, '')}<div><h3>${name}</h3><p>${text[item] ?? (item in PATCHES ? patchText(item as PatchId) : '')}</p></div>${item === 'ammo' ? '' : cost(item)}</li>`;
     }).join('')}</ul>`,
     armor: (from: Record<ArmorId, string>) => cards(ARMOR_IDS.map((id) => ({ picture: `armor-${id}`, alt: '', title: t.armor[id], text: from[id], note: `${t.rarity[ARMOR[id].rarity]}. ${words.points}: ${ARMOR[id].points}` }))),
-    /** What the black market may have, from the dearest to the cheapest. */
+    /** What the machines make of a weapon, step by step. */
     upgrades: (head: string[], where: [string, string]) => table(head, UPGRADES.map((u) => [`MK${u.mk}`, `+${percent(u.rate - 1)}`, `+${percent(u.damage - 1)}`, where[u.middle ? 1 : 0]!, tokens(u.price)])),
+    /** What the black market may have, from the dearest to the cheapest. */
     market: (head: string[]) => table(head, [...WARES].sort((a, b) => MARKET.price[b] - MARKET.price[a]).map((w) => [w in ABILITIES ? t.ability[w as AbilityId] : w in ARMOR ? t.armor[w as ArmorId] : t.weapon[w as WeaponId], tokens(MARKET.price[w])])),
     bonus: () => `<ul class="bars">${BONUS.map((b) => `<li><span>${tokens(b.from)}</span><i style="width:${(b.part / BONUS.at(-1)!.part) * 100}%"></i><span>+${tokens(bonusFor(b.from, b.from))}</span></li>`).join('')}</ul>`,
-    uploads: () => `<ul class="bars">${[0, 100, 300, 500, 1000].map((v) => `<li><span>${tokens(v)}</span><i style="width:${((uploadSeconds(v) / uploadSeconds(1000)) * 100).toFixed(1)}%"></i><span>${s(uploadSeconds(v))}</span></li>`).join('')}</ul>`,
+    uploads: () => `<ul class="bars">${[0, 100, 300, 500, 1000, 2000].map((v) => `<li><span>${tokens(v)}</span><i style="width:${((uploadSeconds(v) / uploadSeconds(2000)) * 100).toFixed(1)}%"></i><span>${s(uploadSeconds(v))}</span></li>`).join('')}</ul>`,
     speeds: (you: string) => { const list: [string, number][] = [[you, walkSpeed('pistol', false)], [t.vehicle.scooter, VEHICLES.scooter.speed], [t.vehicle.moto, VEHICLES.moto.speed]]; return `<ul class="bars">${list.map(([k, v]) => `<li><span>${k}</span><i style="width:${((v / VEHICLES.moto.speed) * 100).toFixed(1)}%"></i><span>${n(v / METRE, 1)} m/s</span></li>`).join('')}</ul>`; },
     vehicles: (rows: Record<keyof typeof VEHICLES, string>) => table([t.vehicle.scooter + ' / ' + t.vehicle.moto.toLowerCase(), words.speed, words.battery, words.carried], (Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]).map((id) => [t.vehicle[id], `${n(VEHICLES[id].speed / METRE, 1)} m/s`, s(VEHICLES[id].battery), rows[id]])),
     /** What a plot can have: the houses, and what makes or uses energy. */

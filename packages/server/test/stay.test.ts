@@ -23,7 +23,7 @@ test('a week starts on Monday', () => { assert.deepEqual(['2027-01-04', '2027-01
 
 test('hauls are counted by what was won, by week and with nothing else', async (t) => {
   const { of, rows } = telemetry(t); of.life(bit({}), 'uploaded', 250, 250); of.life(bit({ brought: 500 }), 'uploaded', 620, 620); of.life(bit({}), 'deleted', 0, 210); of.life(bit({}), 'deleted', 0, 99); of.life(bit({}, true), 'uploaded', 5000, 5000); of.life(bit({}), 'stopped', 0);
-  const found = await rows('SELECT * FROM t_haul ORDER BY bot, won, ending'); assert.deepEqual(found.map(({ won, ending, bot, count }) => [won, ending, bot, count]), [[0, 'deleted', 0, 1], [100, 'uploaded', 0, 1], [200, 'deleted', 0, 1], [200, 'uploaded', 0, 1], [800, 'uploaded', 1, 1]]);
+  const found = await rows('SELECT * FROM t_haul ORDER BY bot, won, ending'); assert.deepEqual(found.map(({ won, ending, bot, count }) => [won, ending, bot, count]), [[0, 'deleted', 0, 1], [100, 'uploaded', 0, 1], [200, 'deleted', 0, 1], [200, 'uploaded', 0, 1], [2000, 'uploaded', 1, 1]]);
   assert.ok(found.every((r) => r.day === mondayOf(new Date().toISOString().slice(0, 10)))); assert.deepEqual(Object.keys(found[0]!), ['day', 'version', 'won', 'ending', 'bot', 'count']);
 });
 
