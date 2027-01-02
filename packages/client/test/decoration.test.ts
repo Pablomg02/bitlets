@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ERRANDS, ERRAND_IDS, NO_ERRANDS, THINGS, THING_IDS, WEEKLY, act, backAt, heed, isWeekly, newPlot, shelfAt, thingOf, type ErrandAsk, type Errands, type Plot, type PlotState, type ThingId } from '@bitlets/shared';
+import { ERRANDS, ERRAND_IDS, FEATS, FEAT_IDS, NO_ERRANDS, THINGS, THING_IDS, WEEKLY, act, backAt, heed, isWeekly, newPlot, shelfAt, thingOf, type ErrandAsk, type Errands, type Plot, type PlotState, type ThingId } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import type { ApiError, Result } from '../src/net/api.ts';
-import { errandCount, errandHint, errandText } from '../src/plot/errand.ts';
+import { errandCount, errandHint, errandText, whyGiven } from '../src/plot/errand.ts';
 import { goalOf, isPlan } from '../src/plot/goals.ts';
 import { PARTS, SHELVES, attempt, isOffered, partOf, propose, waresOf } from '../src/plot/place.ts';
 import { PlotStore, type Keeper } from '../src/plot/store.ts';
@@ -14,7 +14,7 @@ import { trial } from '../src/plot/trial.ts';
 const /** Past the first seconds of a week, in which the things of the last one can still be bought. */ MONDAY = Date.UTC(2027, 0, 4, 12), soon = () => new Promise((ok) => setTimeout(ok, 1)), bare = (gifts?: ThingId[]): Plot => ({ ...newPlot(), things: [], next: 1, ...(gifts ? { gifts } : {}) });
 
 test('everything of the garden is in one part of it, and all that is always on sale goes from cheap to dear', () => {
-  assert.deepEqual(new Set(PARTS.flatMap(waresOf)), new Set(SHELVES.garden)); assert.equal(PARTS.flatMap(waresOf).length, SHELVES.garden.length); assert.deepEqual(new Set(waresOf('week')), new Set(WEEKLY.flat())); assert.deepEqual(new Set(waresOf('given')), new Set(ERRAND_IDS.map((id) => ERRANDS[id].gives)));
+  assert.deepEqual(new Set(PARTS.flatMap(waresOf)), new Set(SHELVES.garden)); assert.equal(PARTS.flatMap(waresOf).length, SHELVES.garden.length); assert.deepEqual(new Set(waresOf('week')), new Set(WEEKLY.flat())); assert.deepEqual(new Set(waresOf('given')), new Set<string>([...ERRAND_IDS.map((id) => ERRANDS[id].gives), ...FEAT_IDS.map((id) => FEATS[id].gives)]));
   for (const p of PARTS) { const prices = waresOf(p).map((k) => THINGS[k].price); assert.deepEqual(prices, [...prices].sort((a, b) => a - b)); } for (const k of SHELVES.garden) assert.equal(partOf(k) === 'week', isWeekly(k));
 });
 test('every new thing finds a place of its own on a new plot', () => { for (const k of THING_IDS.slice(THING_IDS.indexOf('fence'))) { const plot: Plot = { ...newPlot(), gifts: [k] }, spot = propose(plot, k); assert.ok(spot, k); const now = isWeekly(k) ? backAt(k, MONDAY) : MONDAY, r = attempt(plot, { kind: k }, spot, now); assert.equal(typeof r, 'object', `${k}: ${String(r)}`); } });
@@ -24,7 +24,7 @@ test('it is never told to get what is not there', () => {
 });
 test('both languages have a name for everything and words for every errand', () => {
   for (const d of [en, es]) { for (const k of THING_IDS) assert.ok(d.plot.what[k], k); for (const id of ERRAND_IDS) { assert.ok(d.plot.errands.ask[id], id); assert.ok(d.plot.errands.hint[id], id); } for (const p of PARTS) assert.ok(d.plot.week[p]); }
-  for (const id of ERRAND_IDS) for (const s of [errandText(id), errandHint(id)]) assert.ok(s && !/[{}]/.test(s), s);
+  for (const id of ERRAND_IDS) for (const s of [errandText(id), errandHint(id)]) assert.ok(s && !/[{}]/.test(s), s); for (const k of THING_IDS) assert.equal(!!whyGiven(k), !!thingOf(k).given, k);
 });
 test('it never looks done before it is', () => { assert.equal(errandCount('pact', 0), null); const { goal } = ERRANDS.wheels; assert.notEqual(errandCount('wheels', goal - 1), errandCount('wheels', goal)); });
 

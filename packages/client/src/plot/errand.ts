@@ -1,8 +1,10 @@
 /** What an errand of the house says: on the plot, in the menu and at the end of a match. */
-import { ERRANDS, LEAST_HAUL, unitOfStat, type ErrandId } from '@bitlets/shared';
+import { ERRANDS, ERRAND_IDS, FEATS, FEAT_IDS, LEAST_HAUL, unitOfStat, type ErrandId, type ThingId } from '@bitlets/shared';
 import { decimal, fill, t } from '../i18n/index.ts';
 
 export const errandText = (id: ErrandId) => fill(t().plot.errands.ask[id], { n: decimal(ERRANDS[id].goal / unitOfStat(ERRANDS[id].stat)) });
 export const errandHint = (id: ErrandId) => fill(t().plot.errands.hint[id], { least: LEAST_HAUL });
 /** Rounded down, so it never looks done before it is. Null for what is done at once. */
 export const errandCount = (id: ErrandId, value: number): string | null => { const { stat, goal } = ERRANDS[id], u = unitOfStat(stat); return goal === 1 ? null : fill(t().plot.used, { n: decimal(Math.floor((value / u) * 10) / 10), total: decimal(goal / u) }); };
+/** What somebody did to be given one of the things that are not sold. */
+export function whyGiven(kind: ThingId): string { const id = ERRAND_IDS.find((e) => ERRANDS[e].gives === kind), feat = FEAT_IDS.find((f) => FEATS[f].gives === kind); return id ? errandText(id) : feat ? t().plot.feats.how[feat] : ''; }

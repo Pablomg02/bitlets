@@ -2,6 +2,8 @@
  * Errands from the house: it asks for something from the island and gives a thing for the plot that is not sold. One at a time, chosen out of a few, with no deadline, and changing it loses nothing. Pure
  * functions: the page uses them to show what would happen and the server to decide it. What counts is only what the server has seen in a public match.
  */
+import { SEEN_MK } from './content.ts';
+import { BONUS, bonusStep } from './economy.ts';
 import { LEAST_HAUL, advance, type TimedStat } from './challenges.ts';
 import type { Stats } from './unlocks.ts';
 import type { Plot, PlotRefusal, THINGS, ThingId } from './plot.ts';
@@ -30,6 +32,16 @@ export const ERRANDS = {
 export type ErrandId = keyof typeof ERRANDS;
 export const ERRAND_IDS = Object.keys(ERRANDS) as ErrandId[];
 export const isErrand = (v: unknown): v is ErrandId => typeof v === 'string' && Object.hasOwn(ERRANDS, v);
+/**
+ * What the house gives by itself, to whoever does something rare on the island. Nobody has to choose it before: it would hurt to do it while on another errand. The ids are in databases, next to those of the
+ * errands. `risk` is for uploading with one of the strongest weapons, or with the last step of the bonus.
+ */
+export const FEATS = { risk: { gives: 'trophy' } } as const satisfies Record<string, { gives: GivenId }>;
+export type FeatId = keyof typeof FEATS;
+export const FEAT_IDS = Object.keys(FEATS) as FeatId[];
+/** `mk` is the best upgrade that it has uploaded with and `won` all that it has won in that life, if anything of it was left for the bonus. */
+export const isAllIn = (mk: number, won: number, bonus: number) => mk >= SEEN_MK || (bonus > 0 && bonusStep(won) === BONUS.length - 1);
+
 /** How many there are to choose from. */
 export const CHOICE = 3;
 

@@ -12,7 +12,9 @@ export const wonOf = (life: Life, tokens: number) => Math.max(0, Math.floor(toke
 /** The same as a part of them all. */
 export const broughtPart = (b: Bit) => (b.tokens >= 1 ? Math.min(1, broughtIn(b) / b.tokens) : 0);
 /** What uploading so many tokens adds. The step goes by all that was won in that life, also what it has spent and what it has shared, so buying something or going with somebody never lowers it. */
-export const bonusOf = (life: Life, tokens: number) => bonusFor(Math.floor((life.won ?? 0) + 0.001), wonOf(life, tokens));
+export const bonusOf = (life: Life, tokens: number) => bonusFor(reachedIn(life), wonOf(life, tokens));
+/** What says the step. */
+export const reachedIn = (life: Life) => Math.floor((life.won ?? 0) + 0.001);
 /** It gets some that somebody had brought. */
 export function hand(b: Bit, brought: number) { if (brought) b.life.handed = (b.life.handed ?? 0) + brought; }
 /** Before it pays: what others had brought goes first, then its own, and last what it has won. Nobody is charged twice for what is not there any more. */

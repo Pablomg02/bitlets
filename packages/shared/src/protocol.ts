@@ -13,7 +13,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 30;
+export const PROTOCOL = 31;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -229,6 +229,10 @@ export type ServerMessage =
       bonus?: number;
       /** What it gets back for the upgrades of its weapons, which is not in the tokens of the summary either. */
       refund?: number;
+      /** The bonus is the biggest that the account has had. */
+      most?: 1;
+      /** It has won the trophy of the plot. For a guest, as if this life had been the first one of an account. */
+      trophy?: 1;
       /** It beats every upload that the account had made before. */
       best?: 1;
       /** The challenge that is closest to being done. For a guest, as if this life had been the first one of an account. */

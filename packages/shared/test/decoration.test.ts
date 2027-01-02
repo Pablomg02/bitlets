@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHOICE, ERRANDS, ERRAND_IDS, LATE, LEAST_HAUL, NO_ERRANDS, PLOT, Sim, THINGS, THING_IDS, TICK_RATE, WEEKLY, act, backAt, balanceOf, BUGS, TOUGH, earning, errandDone, goesAt, heed, isFresh, isWeekly, known, moveOn, newPlot, offered, onSale, putAway, seen, shelfAt, thingOf, uncollected, type ErrandId, type Errands, type Life, type Plot, type PlotAction, type ThingId } from '../src/index.ts';
+import { BONUS, FEATS, FEAT_IDS, SEEN_MK, isAllIn, CHOICE, ERRANDS, ERRAND_IDS, LATE, LEAST_HAUL, NO_ERRANDS, PLOT, Sim, THINGS, THING_IDS, TICK_RATE, WEEKLY, act, backAt, balanceOf, BUGS, TOUGH, earning, errandDone, goesAt, heed, isFresh, isWeekly, known, moveOn, newPlot, offered, onSale, putAway, seen, shelfAt, thingOf, uncollected, type ErrandId, type Errands, type Life, type Plot, type PlotAction, type ThingId } from '../src/index.ts';
 
 const DAY = 86_400_000, WEEK = 7 * DAY, /** A Monday at midnight UTC. */ MONDAY = Date.UTC(2027, 0, 4), ALL = WEEKLY.flat();
 const put = (kind: ThingId, x: number, y: number): PlotAction => ({ a: 'put', kind, floor: null, x, y, turn: 0 }), bare = (gifts?: ThingId[]): Plot => ({ ...newPlot(), things: [], next: 1, ...(gifts ? { gifts } : {}) });
@@ -34,8 +34,11 @@ test('a page from before gets only what it knows', () => { const things = [{ kin
 
 /* ---------- The errands ---------- */
 const doing = (now: ErrandId, value = 0): Errands => ({ now, values: value ? { [now]: value } : {} });
-test('each errand gives a thing of its own, that is given and nothing else', () => {
-  const given = THING_IDS.filter((k) => thingOf(k).given); assert.deepEqual(new Set(ERRAND_IDS.map((id) => ERRANDS[id].gives)), new Set(given)); assert.equal(given.length, ERRAND_IDS.length); for (const k of given) { assert.equal(THINGS[k].price, 0); assert.ok(!isWeekly(k)); }
+test('each errand and each feat gives a thing of its own, that is given and nothing else', () => {
+  const given = THING_IDS.filter((k) => thingOf(k).given), all = [...ERRAND_IDS.map((id) => ERRANDS[id].gives), ...FEAT_IDS.map((id) => FEATS[id].gives)]; assert.deepEqual(new Set<string>(all), new Set(given)); assert.equal(given.length, all.length); assert.ok(FEAT_IDS.every((id) => !(id in ERRANDS)), 'they share a table'); for (const k of given) { assert.equal(THINGS[k].price, 0); assert.ok(!isWeekly(k)); }
+});
+test('going all in is the strongest weapon or the last step of the bonus, and nothing less', () => {
+  const top = BONUS.at(-1)!.from; assert.deepEqual([isAllIn(SEEN_MK, 0, 0), isAllIn(SEEN_MK - 1, 0, 0), isAllIn(0, top, 1), isAllIn(0, top, 0), isAllIn(0, top - 1, 900), isAllIn(0, 0, 0)], [true, false, true, false, false, false]);
 });
 test('there are a few to choose from, and the next one comes when one is done', () => {
   assert.deepEqual(offered(undefined), ERRAND_IDS.slice(0, CHOICE)); assert.deepEqual(offered([ERRANDS[ERRAND_IDS[1]!].gives]), [ERRAND_IDS[0], ERRAND_IDS[2], ERRAND_IDS[3]]); assert.deepEqual(offered(ERRAND_IDS.map((id) => ERRANDS[id].gives)), []);

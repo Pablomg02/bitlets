@@ -101,6 +101,11 @@ test('half of what the upgrades cost comes back to the account, and counts for n
   const { body } = await signUp(end.claim); assert.deepEqual([body.profile.tokens, body.profile.totals.best_upload, body.profile.totals.tokens_uploaded], [734, 430, 430]);
 });
 
+test('a guest who goes all in is told about the trophy, and the account has it', async () => {
+  const p = rich(await play(), 300); p.bit!.weapon.mk = 5; await upload(p); const end = await p.wait('end'); assert.equal(end.trophy, 1); const { body } = await signUp(end.claim); assert.equal(body.profile.totals.best_mk, 5);
+  const q = rich(await play(), 300); await upload(q); assert.equal((await q.wait('end')).trophy, undefined);
+});
+
 test('a guest is not told about a challenge that the account would not get', async () => {
   const p = rich(await play(), 300); p.bit!.life.deals = 1; p.bit!.weapon = p.bit!.base; await upload(p); const { next } = await p.wait('end'); assert.ok(next && !['w_deep', 'w_market', 'm_deep', 'm_market'].includes(next.id));
 });
