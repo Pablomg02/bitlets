@@ -68,6 +68,12 @@ test('going away before it starts costs nothing, and somebody with two pages is 
   await out([b]); assert.equal(server.rooms.lobbies.waiting.length, 0); assert.equal((await get('/api/me', u.cookie)).stored.length, 1);
 });
 
+test('the winner takes home the bugs in jars, and whoever falls does not, whatever the prize', async () => {
+  const u = await signUp(), v = await signUp(), pets = async (c: string) => (await get('/api/me/plot', c)).pets.map((p: any) => p.kind), a = await page(u.cookie), b = await page(v.cookie); await b.hear('lobby', (m) => m.people === 2); const { sim, bits: [me, other] } = await begin([a, b]) as { sim: any; bits: [Bit, Bit] };
+  me.caught = ['shell']; other.caught = ['leak']; me.life.won = other.life.won = 700; for (const q of bots(sim)) sim.hurt(q, 9999, me); sim.hurt(other, 9999, me); const lost = await b.hear('end'); assert.deepEqual([lost.place, lost.prize! > 0, lost.pets], [2, true, undefined]); await until(() => sim.round.winner === me, 'it wins'); sim.round.victory = 0;
+  assert.deepEqual((await a.hear('end')).pets, ['shell']); assert.deepEqual([await pets(u.cookie), await pets(v.cookie)], [['shell'], []]); await out([a, b]);
+});
+
 test('the winner takes everything home with the prize, and the statistics know', async () => {
   const u = await signUp(), a = await page(u.cookie); await a.hear('lobby'); const { sim, bits: [me] } = await begin([a]) as { sim: any; bits: [Bit] }; me.tokens = 500; me.life.won = 700; for (const b of bots(sim)) sim.hurt(b, 9999, me); await until(() => sim.round.winner === me, 'it wins'); sim.round.victory = 0;
   const end = await a.hear('end'), p = await get('/api/me', u.cookie), took = end.summary.tokens; assert.deepEqual([end.how, end.place, end.of, end.prize, end.bonus, p.tokens], ['uploaded', 1, ELIMINATION.size, ELIMINATION.prizes[0], undefined, took + ELIMINATION.prizes[0] + DAILY]); assert.ok(took >= 500);

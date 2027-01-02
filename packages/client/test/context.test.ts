@@ -11,12 +11,12 @@ import { emptyScene } from '../src/render/scene.ts';
 
 const frame = { width: 844, height: 390, x: 0, y: 40, w: 844, h: 270 };
 function plot() {
-  return new PlotWorld(newPlot(), { look: DEFAULT_LOOK, weapon: 'pistol', skin: 'stock', guns: [], gear: { armor: [], ammo: [], patches: [] }, tokens: 0 }, frame);
+  return new PlotWorld(newPlot(), { look: DEFAULT_LOOK, weapon: 'pistol', skin: 'stock', guns: [], gear: { armor: [], ammo: [], patches: [] }, tokens: 0, pets: [] }, frame);
 }
 
 for (const place of ['plot', 'city'] as const) test(`losing the context releases the ${place} buffers and keeps the scene ready to draw`, () => {
   const canvas = new EventTarget(), renderer = { domElement: canvas, render() {} } as unknown as THREE.WebGLRenderer;
-  const world = place === 'plot' ? plot() : new CityWorld(homesOf(pretend(0), { name: '', plot: newPlot(), look: DEFAULT_LOOK }), 1, frame);
+  const world = place === 'plot' ? plot() : new CityWorld(homesOf(pretend(0), { name: '', plot: newPlot(), look: DEFAULT_LOOK, pets: [] }), 1, frame);
   world.calm = true; world.sky = 0.12;
   world.draw(renderer, 1, 0);
   const sun = world.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight)!;

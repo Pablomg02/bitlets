@@ -1,7 +1,7 @@
 /** Pieces of a chapter that take their numbers and names from the game. */
-import { ALL_OPEN, CHOICE, CITY, SEATS, WEEKLY,
+import { type PetId, ALL_OPEN, CHOICE, CITY, SEATS, WEEKLY,
   CHALLENGE_LEVELS, MASTERY_MOST, MARKED_AT, HAUL_POINTS, STAND_AT, ARMORY, LEAGUE, LEAGUES, MAX_STORED_PATCHES, STORED_RESERVES, MEGA, ABILITIES, ABILITY_IDS, AMMO, AMMO_IDS, ARMOR, ARMOR_IDS, BOMB_VEST, CHARGE, PLACES, FROZEN, SHOVE, START_MAGAZINES, FIRST_WEAPON, FRIENDS, TRUCE, PEACE, magazineOf, FOUND_ABILITIES, BOXES, BOX_COUNT, BOX_KINDS, BUGS, CHALLENGES, UNLOCK_IDS, DROP_SHARE, ENTRY_OPTIONS, GOODS, GOOD_IDS, SHELVES, SHOP, CLAIM_MINUTES, MAX_PATCHES, MAX_TEAM, METRE, PATCHES, PROTECTED_DAYS, RESUME_SECONDS, VIEW_RADIUS, PATCH_IDS, VEHICLES, WEAPONS, WEAPON_IDS, MAX_STORED, WEAPON_SKINS, WORLD_H, WORLD_W,
-  BONUS, HUNT, MARKET, WARES, bonusFor, cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, UPGRADES, TRAIT_IDS, traitWords, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Ware, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, pointsADay, thingOf, BENCH_LEVELS, DAILY, LEAST_HAUL, NOT_AT_BENCH, TRAIT_COST, TRAIT_WORTH,
+  BONUS, HUNT, MARKET, WARES, bonusFor, cellOf, costOf, isFree, isSold, entryWith, getWorld, hitsOf, priceOf, rateOf, saleValue, secondsFor, skinsOf, suppliesOf, unitOf, uploadSeconds, walkSpeed, UPGRADES, TRAIT_IDS, traitWords, type AbilityId, type ArmorId, type FoundAbility, type Unlock, type BugId, type BugSpec, type ItemId, type PatchId, type ShelfId, type Ware, type Weapon, type WeaponId, HOUSES, PAINTS, PLOT, THING_IDS, pointsADay, thingOf, BENCH_LEVELS, DAILY, LEAST_HAUL, NOT_AT_BENCH, TRAIT_COST, TRAIT_WORTH, KENNEL, PETS,
 } from '@bitlets/shared';
 import { en } from '../../client/src/i18n/en.ts';
 import { es } from '../../client/src/i18n/es.ts';
@@ -57,6 +57,8 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     bulletPrices: () => AMMO_IDS.map((id) => `${n(costOf('ammo', 'machine', 0, id)!)} (${t.ammo[id]})`).join(', '),
     magazines: () => table([words.weapon, t.card.magazine, t.card.reload, words.most], WEAPON_IDS.filter((id) => magazineOf(id)).map((id) => { const w: Weapon = WEAPONS[id]; return [t.weapon[id], n(w.magazine!), s(w.reload!), n(AMMO[w.ammo!].max * cellOf(id))]; })),
     MEGA, megaMinutes: Math.round((MEGA.every[0] + MEGA.every[1]) / 120), START_MAGAZINES, FIRST_WEAPON, TRUCE, PEACE, FROZEN, supplies: suppliesOf, SHOVE, hits: hitsOf, ABILITIES, ARMORY, MAX_STORED, MAX_STORED_PATCHES, STORED_RESERVES, entryWith, CHALLENGE_LEVELS, LEAST_HAUL, MASTERY_MOST, MARKED_AT, HAUL_POINTS, STAND_AT,
+    /** The bugs that fit in a jar, by how weak they have to be. */
+    jars: (head: string[]) => table(head, (Object.keys(PETS) as PetId[]).map((id) => [words.bugNames[id], percent(PETS[id].weak), t.rarity[PETS[id].rarity]])),
     /** What each permanent challenge asks for and gives. */
     challenges: () => `<ul class="plain">${UNLOCK_IDS.map((id) => `<li><strong>${gives(id)}:</strong> ${fill(t.challenge[id], { n: n(CHALLENGES[id].goal / unitOf(id)) })}.</li>`).join('')}</ul>`,
     skinCount: WEAPON_IDS.reduce((sum, id) => sum + skinsOf(id).length, 0), weaponCount: WEAPON_IDS.length, skinKinds: WEAPON_SKINS.length,
@@ -84,7 +86,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     /** The levels of the workbench. */
     bench: (head: string[]) => table(head, BENCH_LEVELS.map((l, i) => [n(i + 1), tokens(l.price), n(l.compute), `${n(l.hours)} h`])),
     city: { plots: n(SEATS), streets: n(CITY.rows.length), away: n(CITY.away) },
-    plot: { size: PLOT.cells, grid: n(PLOT.grid), trial: tokens(PLOT.trial), daily: { extra: tokens(DAILY), least: n(LEAST_HAUL) }, bench: { cost: tokens(TRAIT_COST), worth: n(TRAIT_WORTH), never: TRAIT_IDS.filter((id) => NOT_AT_BENCH[id] === 'any').map((id) => t.trait[id]).join(', ') }, points: (compute: number) => n(pointsADay(compute)), sale: percent(PLOT.sale), undo: n(PLOT.undo), wind: n(thingOf('windmill').give! + 4), paint: tokens(Math.max(...Object.values(PAINTS.roof))), shelf: n(WEEKLY.length), choice: n(CHOICE) },
+    plot: { pets: KENNEL, size: PLOT.cells, grid: n(PLOT.grid), trial: tokens(PLOT.trial), daily: { extra: tokens(DAILY), least: n(LEAST_HAUL) }, bench: { cost: tokens(TRAIT_COST), worth: n(TRAIT_WORTH), never: TRAIT_IDS.filter((id) => NOT_AT_BENCH[id] === 'any').map((id) => t.trait[id]).join(', ') }, points: (compute: number) => n(pointsADay(compute)), sale: percent(PLOT.sale), undo: n(PLOT.undo), wind: n(thingOf('windmill').give! + 4), paint: tokens(Math.max(...Object.values(PAINTS.roof))), shelf: n(WEEKLY.length), choice: n(CHOICE) },
     map: (alt: string) => { const at = (x: number, y: number) => `left:${((x / WORLD_W) * 100).toFixed(1)}%;top:${((y / WORLD_H) * 100).toFixed(1)}%`; return `<figure class="map"><div>${img('map', alt)}${PLACES.map(([z, x, y]) => `<span style="${at(x, y)}">${t.zone[z]}</span>`).join('')}${getWorld().machines.map((m) => `<i class="${m.kind}" style="${at(m.x, m.y)}"></i>`).join('')}</div><figcaption><i></i> ${words.machinesHere} <i class="upgrades"></i> ${t.workshop}</figcaption></figure>`; },
   };
 }
