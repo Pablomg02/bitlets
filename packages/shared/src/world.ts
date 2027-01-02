@@ -217,7 +217,8 @@ export class World {
     const half = (Math.max(Math.abs(dx), Math.abs(dy)) * max) / 2 + 2;
     this.rects.near(x + (dx * max) / 2, y + (dy * max) / 2, half, (s) => {
       let t0 = 0, t1 = best;
-      for (const [o, d, lo, hi] of [[x, dx, s[0], s[0] + s[2]], [y, dy, s[1], s[1] + s[3]]] as const) {
+      for (let axis = 0; axis < 2; axis++) {
+        const o = axis ? y : x, d = axis ? dy : dx, lo = s[axis]!, hi = lo + s[axis + 2]!;
         if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return; continue; }
         const a0 = (lo - o) / d, a1 = (hi - o) / d;
         t0 = Math.max(t0, Math.min(a0, a1)); t1 = Math.min(t1, Math.max(a0, a1));
