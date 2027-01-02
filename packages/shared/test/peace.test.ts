@@ -31,7 +31,7 @@ test('it stops nobody from shooting', () => {
   const { sim, me, bot } = meet(1); bot.brain = null; makePeace(sim, me); makePeace(sim, bot); assert.equal(sim.hurt(me, 10, bot), true); assert.equal(me.hp, 90);
 });
 test('it says nothing about whoever is hidden, and a hidden bot does not answer', () => {
-  const one = meet(1); one.me.cloak = 9; makePeace(one.sim, one.me); assert.equal(flags(one.sim, one.me, one.bot), undefined); one.wait(1); assert.equal(one.bot.brain!.manners.heard.size, 0); assert.equal(one.bot.sign.up <= 0, true);
+  const one = meet(1); one.me.cloak = 9; makePeace(one.sim, one.me); assert.equal(flags(one.sim, one.me, one.bot), undefined); one.wait(1); assert.ok(one.sim.bits.every((b) => !one.bot.brain!.manners.heard.has(b.life))); assert.equal(one.bot.sign.up <= 0, true);
   assert.equal(accept({}, ({ bot }) => { bot.cloak = 9; }), 0);
 });
 
@@ -39,7 +39,7 @@ test('a peaceful bot answers with the same sign and leaves whoever makes it alon
   assert.ok(accept({}) > seeds.length * 0.6);
   const { sim, me, bot, wait } = meet(2, { gun: 'rifle', temper: 1, tokens: 400 }); wait(1); assert.equal(bot.brain!.target, me, 'it was going for them');
   // Whatever its temper, it keeps the peace once it has accepted.
-  bot.brain!.temper = 0; me.tokens = 0; while (!atPeace(sim, bot, me)) { me.sign.wait = 0; bot.brain!.manners.heard.clear(); makePeace(sim, me); wait(0.5); if (sim.time > 60) assert.fail('it never accepts'); }
+  bot.brain!.temper = 0; me.tokens = 0; while (!atPeace(sim, bot, me)) { me.sign.wait = 0; bot.brain!.manners.heard.delete(me.life); makePeace(sim, me); wait(0.5); if (sim.time > 60) assert.fail('it never accepts'); }
   assert.ok(flags(sim, bot, me)! & FLAG.peace); bot.brain!.temper = 1; me.tokens = 400; const until = sim.time + PEACE.calm - 1; wait(until - sim.time, () => { assert.notEqual(bot.brain!.target, me); assert.equal(bot.firing, false); });
   wait(PEACE.calm + 3); assert.equal(bot.brain!.target, me, 'but not for ever');
 });
@@ -52,6 +52,12 @@ test('temper, the odds and what the other one carries decide', () => {
   const like = (o: Parameters<typeof meet>[1], fighting = false) => { const { me, bot } = meet(1, o); if (fighting) bot.brain!.foe = me; return goodwill(bot, me, bot.brain!); };
   assert.ok(like({ temper: 0 }) > like({ temper: 1 })); assert.ok(like({}) > like({ gun: 'rifle' })); assert.ok(like({}) > like({ tokens: 500 })); assert.ok(like({ temper: 0.5 }) > like({ temper: 0.5 }, true));
 });
+test('a bot remembers a visitor by life without keeping old lives alive', () => {
+  const { sim, me, bot, wait } = meet(2), { calm, heard, liars } = bot.brain!.manners;
+  assert.ok(calm instanceof WeakMap && heard instanceof WeakMap && liars instanceof WeakSet);
+  makePeace(sim, me); wait(1); assert.equal(heard.get(me.life)?.answer, 'yes'); assert.ok(atPeace(sim, bot, me));
+  sim.forfeit(me); sim.place(me, 0); assert.equal(heard.has(me.life), false); assert.equal(atPeace(sim, bot, me), false);
+});
 test('whoever goes back on it is not believed again in that life, by anybody who saw it', () => {
   for (const s of seeds.slice(0, 6)) {
     const { sim, me, bot, wait } = meet(s), other = enter(sim, X + 200, 'pistol', 'hard'), far = enter(sim, X + 2400, 'pistol', 'hard'); other.brain!.temper = 0; makePeace(sim, me); wait(1, () => Object.assign(other, { x: X + 200, y: Y }));
@@ -61,11 +67,11 @@ test('whoever goes back on it is not believed again in that life, by anybody who
   }
 });
 test('answering whoever shoots first is not going back on it', () => {
-  const { sim, me, bot, wait } = meet(1); makePeace(sim, me); wait(1); sim.hurt(me, 5, bot); sim.hurt(bot, 5, me); assert.equal(bot.brain!.manners.liars.size, 0); assert.equal(me.sign.up, 0);
+  const { sim, me, bot, wait } = meet(1); makePeace(sim, me); wait(1); sim.hurt(me, 5, bot); sim.hurt(bot, 5, me); assert.ok(sim.bits.every((b) => !bot.brain!.manners.liars.has(b.life))); assert.equal(me.sign.up, 0);
   me.sign.wait = 0; makePeace(sim, me); sim.hurt(me, 5, bot); assert.ok(me.sign.up > 0, 'being hurt does not take it away'); me.a = 0; me.fireWait = 0; sim.shoot(me); assert.equal(me.sign.up, 0, 'but answering does');
 });
 test('what was already in the air does not count', () => {
-  const { sim, me, bot } = meet(1); makePeace(sim, me); bot.brain!.manners.calm.set(me.life, 99); sim.hurt(bot, 5, me); assert.ok(me.sign.up > 0); assert.ok(atPeace(sim, bot, me)); assert.equal(bot.brain!.manners.liars.size, 0);
+  const { sim, me, bot } = meet(1); makePeace(sim, me); bot.brain!.manners.calm.set(me.life, 99); sim.hurt(bot, 5, me); assert.ok(me.sign.up > 0); assert.ok(atPeace(sim, bot, me)); assert.ok(sim.bits.every((b) => !bot.brain!.manners.liars.has(b.life)));
 });
 test('some bots do not mean it, and attack', () => {
   let lies = 0; const all = Array.from({ length: 160 }, (_, i) => i + 1);
