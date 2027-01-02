@@ -15,7 +15,7 @@ export const es: Texts = {
   privacy: 'Privacidad', terms: 'Condiciones', legalNotice: 'Aviso legal', source: 'Código fuente', optionsKept: 'Estas opciones se guardan en este navegador.',
   alpha: 'Alfa {version}', version: 'Versión {version}', changes: 'Qué ha cambiado', wasReset: 'Hemos puesto a cero el progreso de todos. Tu cuenta, tu nombre y tu aspecto siguen aquí.',
   news: {
-    '0.17': ['Ahora se puede jugar de dos maneras. Pulsa Jugar y elige: rey de la isla, que es la que no acaba, o eliminación.', 'En una eliminación empezáis todos a la vez, con una sola vida, y la isla se va borrando hasta que queda uno. Los cinco últimos se llevan un premio.', 'Las partidas privadas también pueden ser eliminaciones, y puedes entrar en una escribiendo su código.'],
+    '0.17': ['Ahora se puede jugar de dos maneras. Pulsa Jugar y elige: rey de la isla, que es la que no acaba, o eliminación.', 'En una eliminación empezáis todos a la vez, con una sola vida, y la isla se va borrando hasta que queda uno. Los cinco últimos se llevan un premio.', 'Las partidas privadas también pueden ser eliminaciones, y puedes entrar en una escribiendo su código.', 'La espera de una eliminación es más corta: empieza enseguida si no hay nadie más y espera un poco si viene alguien.'],
     '0.16': ['Al pulsar Jugar eliges en una sola ventana lo que te llevas: a un lado lo que no pierdes y al otro lo que puedes perder, con lo que vale cada cosa.'],
     '0.15': ['En el centro de la isla hay ahora una plaza con un taller, el único sitio donde se mejoran las armas, y más máquinas.', 'El mercado negro abre siempre cerca de ella. Habrá gente: ve con cuidado.', 'Si no los ves, unas flechas te dicen hacia dónde están y a qué distancia.'],
     '0.14': ['El mapa pequeño es más grande y deja ver lo que hay detrás. Con la N, o con el botón de al lado, pasa a ser un radar que te sigue y enseña lo que tienes cerca.', 'Al abrir el mapa entero, cada cosa tiene su icono y una leyenda corta.'],
@@ -199,7 +199,7 @@ export const es: Texts = {
     first: 'Sé el último en pie: +{n}', prizes: 'Hay premio para los {n} últimos', now: 'Si caes ahora: {n}. Si ganas: {m}', shut: 'Cerrada',
     place: 'Puesto {n} de {of}', won: '¡Último bit en pie!', prize: '+{n} por ganar', home: 'La mitad de lo que ganaste y {n} por tu puesto', homeOnly: 'La mitad de lo que ganaste llega a casa', byEdge: 'Te has borrado con la isla', watch: 'Ver cómo acaba',
     watching: 'Estás viendo a {name}', looking: 'Estás viendo la partida', winner: 'Ha ganado {name}', next: 'Ver a otro',
-    alone: 'Buscando a más gente. Los bots ocupan los otros {left} huecos.', only: 'Por ahora solo estás tú. Los bots ocupan los otros {left} huecos.', people: 'Sois {n}. Los bots ocupan los otros {left} huecos.', hosts: 'La empieza {name}.', still: 'La partida de antes no ha acabado todavía. Entras en la siguiente.', start: 'Empezar',
+    alone: 'Buscando a más gente. Los bots ocupan los otros {left} huecos.', only: 'Por ahora solo estás tú. Los bots ocupan los otros {left} huecos.', people: 'Sois {n}. Los bots ocupan los otros {left} huecos.', hosts: 'La empieza {name}.', more: 'Parece que viene alguien más.', still: 'La partida de antes no ha acabado todavía. Entras en la siguiente.', start: 'Empezar',
     rules: 'Durante los primeros minutos puedes subir e irte. Después, solo los últimos se llevan algo a casa.', played: 'Eliminaciones jugadas', wins: 'Eliminaciones ganadas', best: 'Mejor puesto', nth: 'n.º {n}',
   },
   prepare: {

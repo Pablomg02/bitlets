@@ -231,3 +231,10 @@ test('looking at an elimination and going back leaves everything as it was for t
 });
 
 test('a server with only the endless match does not ask', async () => { memory.clear(); const page = await open(null, { everything: true, signup: false, onlyKing: true }); pressPlay(page); assert.equal(page.menu.sheet, 'prepare'); });
+
+test('the page says that somebody is choosing for as long as they are, and not for the other way of playing', async () => {
+  // Those of the other tests are still open, and would ask here.
+  for (const m of menus) m.hide(); memory.clear(); const page = await open(armed()), asks = () => page.asked.filter((p) => p === '/api/modes').length; await getReady(page, 'elimination'); let n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.ok(asks() > n, 'also while they choose what to take');
+  page.menu.working(true); n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.equal(asks(), n, 'not on their way, or they would be taken for somebody else'); page.menu.working(false);
+  page.menu.hide(); n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.equal(asks(), n); await page.back(); await getReady(page); n = asks(); await new Promise((r) => setTimeout(r, 2200)); assert.equal(asks(), n);
+});

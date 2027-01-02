@@ -57,11 +57,25 @@ Play asks [how to play](#the-window-of-modes) first. What the rest of this docum
 
 Everybody starts at once, whoever is deleted is out, and the island is wiped from the sea inwards until there is one left. The endless match has no beginning, no end and no winner: this one has the three. The numbers are in `packages/shared/src/modes.ts`.
 
-1. **Wait** about 15 seconds for other people, a little more if somebody comes at the last moment. Bots take the places that are left, up to 24.
+1. **Wait** for other people, [for as long as it is worth](#how-long-it-waits). Bots take the places that are left, up to 24.
 2. **Land on the coast,** all around and away from each other. At random over the island, those deleted in the first minute went from 15% to 24%.
 3. **Hunt and buy** as always. The closer to the middle, the better, and the edge pushes everybody there.
 4. **Leave or stay.** One can start to upload until 4:45, before the last three circles. Afterwards the cloud is closed.
 5. **Be the last one.** The winner has 6 seconds to pick up what is around, and then goes home with everything.
+
+### How long it waits
+
+Waiting for nobody is the worst way to start, and starting alone when a friend is two seconds behind is the second worst.
+
+| | It starts |
+|---|---|
+| Nobody else is around | After 3 seconds |
+| Somebody comes in | 3 seconds after the last one |
+| Somebody seems to be about to come | 6 seconds after the last one, and the page says so |
+| They keep coming | 15 seconds after the first one, whatever happens |
+| The match is full | At once |
+
+Somebody seems to be about to come when they are looking at the window of modes or choosing what to take, or have fallen in an elimination and are still there. The server knows that there is somebody, and not who. The numbers are in `ELIMINATION`.
 
 ### The edge
 

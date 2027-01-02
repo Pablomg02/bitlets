@@ -85,7 +85,7 @@ export class Rooms implements RoomHost {
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
     this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.era = accounts.resets(); this.watch = setInterval(() => this.look(), lookEvery);
     this.connections = new Places(config.maxPerAddress); this.joins = new Limiter(JOINS_PER_CONNECTION * config.maxPerAddress, 60_000, Date.now);
-    this.lobbies.size = Math.min(config.roomSize, ELIMINATION.size); this.timer = setTimeout(() => this.advance(), 0);
+    this.lobbies.size = Math.min(config.roomSize, ELIMINATION.size); this.lobbies.near = () => [...this.rooms.values()].some((r) => r.mode === 'elimination' && !r.isPrivate && [...r.players].some((p) => p.bit.gone && p.ws)); this.timer = setTimeout(() => this.advance(), 0);
   }
 
   get playerCount() { let n = this.lobbies.waiting.length; for (const r of this.rooms.values()) n += r.players.size; return n; }

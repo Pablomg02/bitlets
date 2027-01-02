@@ -11,8 +11,11 @@ import { startServer, type RunningServer } from '../src/server.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 /* The second way of playing, from the waiting room to what it leaves in the account. What happens on the island is in the tests of the shared package. */
+/** Seconds that it waits here for somebody else, so that a slow computer does not start one before everybody is in. How long it really waits has its own tests. */
+const PATIENT = 30;
+const patient = (s: RunningServer) => { s.rooms.lobbies.pace = { quiet: PATIENT, likely: PATIENT, wait: PATIENT }; return s; };
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-elimination-')); let server: RunningServer, n = 0;
-before(async () => { server = await startServer(readConfig({ PORT: '0', DATA_DIR: dir, MAX_ROOMS: '12', MAX_PER_ADDRESS: '200', SIGNUPS_PER_HOUR: '1000' }, dir), { passwords: new QuickPasswords() }); });
+before(async () => { server = patient(await startServer(readConfig({ PORT: '0', DATA_DIR: dir, MAX_ROOMS: '12', MAX_PER_ADDRESS: '200', SIGNUPS_PER_HOUR: '1000' }, dir), { passwords: new QuickPasswords() })); });
 after(async () => { await server.close(); rmSync(dir, { recursive: true }); });
 
 type Of<T extends ServerMessage['t']> = Extract<ServerMessage, { t: T }>;
@@ -43,7 +46,7 @@ const bots = (sim: { bits: Bit[] }) => sim.bits.filter((b) => b.bot && !b.gone);
 const out = async (pages: Page[]) => { for (const p of pages) { if (p.ws.readyState === 1) p.send({ t: 'leave' }); await p.closed; } };
 
 test('whoever presses first waits, others come into the same one and bots take the rest', async () => {
-  const a = await page(), first = await a.hear('lobby'); assert.deepEqual([first.people, first.of, first.code, first.host], [1, ELIMINATION.size, undefined, undefined]); assert.ok(first.seconds! > ELIMINATION.wait - 2 && first.seconds! <= ELIMINATION.wait);
+  const a = await page(), first = await a.hear('lobby'); assert.deepEqual([first.people, first.of, first.code, first.host], [1, ELIMINATION.size, undefined, undefined]); assert.ok(first.seconds! > PATIENT - 2 && first.seconds! <= PATIENT);
   const now = await get('/api/modes'); assert.deepEqual([now.elimination.people, now.elimination.waiting, now.king.people], [1, 1, 0]); assert.ok(now.elimination.seconds > 0);
   const b = await page(); await a.hear('lobby', (m) => m.people === 2); const { room, sim, bits } = await begin([a, b]);
   assert.deepEqual([room.mode, sim.bits.length, bits[0] !== bits[1], sim.round!.of, a.last('welcome')!.mode, a.last('welcome')!.private], ['elimination', ELIMINATION.size, true, ELIMINATION.size, 'elimination', false]);
@@ -109,22 +112,47 @@ test('a private one waits for whoever created it, is called by its code and is t
 });
 
 test('an update ends it, and nobody waits for one that is not going to start', async () => {
-  const s = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'other') }, dir), { passwords: new QuickPasswords() }), old = server; server = s;
+  const s = patient(await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'other') }, dir), { passwords: new QuickPasswords() })), old = server; server = s;
   try {
     const a = await page(); await a.hear('lobby'); const { bits: [me] } = await begin([a]) as { bits: [Bit] }; me.tokens = 80; const b = await page(); await b.hear('lobby'); s.rooms.warn(0.3); assert.equal((await b.hear('error')).code, 'updating');
     const end = await a.hear('end'); assert.deepEqual([end.how, end.cut, end.summary.tokens, end.place], ['uploaded', 1, 80, undefined]); const c = await page(); assert.equal((await c.hear('error')).code, 'updating');
   } finally { server = old; await s.close(); }
 });
 
-test('somebody may come at the last moment, but not hold the rest for ever', () => {
-  let now = 0; const started: number[] = [], lobbies = new Lobbies((_l: Lobby, who: Waiter[]) => { started.push(who.length); return true; }, () => false, () => now), someone = (): Waiter => ({ account: null, address: '', name: 'x', say() {}, refuse() {} });
-  lobbies.enter(lobbies.public, someone()); now = ELIMINATION.wait * 1000 - 100; lobbies.enter(lobbies.public, someone()); lobbies.tick(); now += 200; lobbies.tick(); assert.deepEqual(started, []); now += ELIMINATION.joined * 1000; lobbies.tick(); assert.deepEqual(started, [2]);
-  now = 0; for (let i = 0; i < 20; i++) { lobbies.enter(lobbies.public, someone()); now += 3000; lobbies.tick(); if (started.length > 1) break; } assert.ok(now <= (ELIMINATION.wait + 10) * 1000 + 3000, `${now}`);
-  for (let i = 0; i < ELIMINATION.size; i++) assert.equal(lobbies.enter(lobbies.public, someone()), null); assert.equal(lobbies.enter(lobbies.public, someone()), 'full'); lobbies.tick(); assert.equal(started.at(-1), ELIMINATION.size, 'with everybody in there is nothing to wait for');
+/** A public waiting room with its own clock: what it says, when it started and with how many. */
+function hall(near = () => false) {
+  let now = 0; const started: [number, number][] = [], said: Extract<ServerMessage, { t: 'lobby' }>[] = [], lobbies = new Lobbies((_l: Lobby, who: Waiter[]) => { started.push([now / 1000, who.length]); return true; }, () => false, () => now); lobbies.near = near;
+  const to = (seconds: number) => { for (; now < seconds * 1000; now += 50) lobbies.tick(); lobbies.tick(); };
+  return { lobbies, started, said, to, come: () => lobbies.enter(lobbies.public, { account: null, address: '', name: 'x', say: (m) => { said.push(m); }, refuse() {} }) };
+}
+const { quiet, likely, wait: most } = ELIMINATION;
+
+test('with nobody else around it starts at once, and each one who comes gives the rest a moment', () => {
+  const alone = hall(); alone.come(); assert.equal(alone.said[0]!.seconds, quiet); alone.to(20); assert.deepEqual(alone.started, [[quiet, 1]]);
+  const two = hall(); two.come(); two.to(2); two.come(); two.to(20); assert.deepEqual(two.started, [[2 + quiet, 2]]);
+  const many = hall(); for (let s = 0; s < most; s += 2) { many.to(s); many.come(); } many.to(30); assert.deepEqual(many.started, [[most, 8]], 'but never for ever');
+  const full = hall(); for (let i = 0; i < ELIMINATION.size; i++) assert.equal(full.come(), null); assert.equal(full.come(), 'full'); full.to(0); assert.deepEqual(full.started, [[0, ELIMINATION.size]], 'with everybody in there is nothing to wait for');
+});
+
+test('it waits longer if somebody is choosing or has just fallen, and says so, but only for a while', () => {
+  const o = hall(); o.lobbies.choosing(); o.come(); o.to(1); assert.equal(o.said.at(-1)!.more, undefined, 'the one who asked before is the one who has come in'); o.lobbies.choosing(); o.to(1.1); assert.deepEqual([o.said.at(-1)!.more, o.said.at(-1)!.seconds], [1, likely - 1]);
+  for (let s = 1; s < 12; s++) { o.to(s); o.lobbies.choosing(); } assert.deepEqual(o.started, [[likely, 1]], 'whoever leaves that window open does not stop it');
+  const near = hall(() => true); near.come(); assert.deepEqual([near.said[0]!.seconds, near.said[0]!.more], [likely, 1]); near.to(20); assert.deepEqual(near.started, [[likely, 1]]);
+  // Everybody leaves, and the next one starts from the beginning.
+  const again = hall(), one: Waiter = { account: null, address: '', name: 'x', say() {}, refuse() {} }; again.lobbies.enter(again.lobbies.public, one); again.to(2); again.lobbies.leave(one); again.to(9); assert.deepEqual(again.started, []); again.come(); again.to(20); assert.deepEqual(again.started, [[9 + quiet, 1]]);
+});
+
+test('the server notices who is choosing and who has just fallen, and playing again alone is not somebody else', async () => {
+  const { lobbies } = server.rooms, slow = lobbies.pace; lobbies.pace = { quiet: 10, likely: 20, wait: PATIENT };
+  try {
+    const a = await page(), first = await a.hear('lobby'); assert.deepEqual([first.seconds, first.more], [10, undefined]); await get('/api/modes'); assert.ok((await a.hear('lobby', (m) => !!m.more)).seconds! > 15); await out([a]); const d = await page(); await d.hear('lobby'); assert.ok((await get('/api/modes')).elimination.seconds > 15, 'whoever is choosing already sees the longer one'); await out([d]); const e = await page(); await e.hear('lobby');
+    const { sim, bits: [me] } = await begin([e]); sim.hurt(me, 9999, bots(sim)[0]); await e.hear('end'); const b = await page(); assert.equal((await b.hear('lobby')).more, 1); await out([b]);
+    await out([e]); const c = await page(); assert.equal((await c.hear('lobby')).more, undefined); await out([c]);
+  } finally { lobbies.pace = slow; }
 });
 
 test('eliminations never take the room of the endless match', async () => {
-  const s = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'small'), MAX_ROOMS: '2', ROOM_SIZE: '10' }, dir), { passwords: new QuickPasswords() }), old = server; server = s;
+  const s = patient(await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'small'), MAX_ROOMS: '2', ROOM_SIZE: '10' }, dir), { passwords: new QuickPasswords() })), old = server; server = s;
   try {
     const a = await page(), told = await a.hear('lobby'); assert.equal(told.of, 10, 'a small server has small ones'); const { sim } = await begin([a]); assert.equal(sim.bits.length, 10);
     const b = await page(); assert.equal((await b.hear('error')).code, 'full'); const k = await page('', { mode: 'king' }); assert.equal((await k.hear('welcome')).mode, 'king'); await out([a, k]);

@@ -214,7 +214,7 @@ export type ServerMessage =
    * Waiting for an elimination to start, each time that something changes. `seconds` is how long is left, or null when somebody has to say so: in a private match, whoever came first, who is the `host`. `names` and `code` are only for private
    * ones, and `playing` means that the match from before has not ended yet.
    */
-  | { t: 'lobby'; people: number; of: number; seconds: number | null; code?: string; names?: string[]; host?: 1; playing?: 1 }
+  | { t: 'lobby'; people: number; of: number; seconds: number | null; code?: string; names?: string[]; host?: 1; playing?: 1; /** It waits a little longer because somebody seems to be about to come. */ more?: 1 }
   /** Another life has started. The token to return with from now on, because each one has its own, and the rest as in `welcome`. */
   | { t: 'resume'; resume: string; took?: Supplies; wears?: Outfit }
   | {
