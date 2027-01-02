@@ -208,7 +208,7 @@ export class Rooms implements RoomHost {
     // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
     if (!this.config.allowSignup) return { saved: false, balance: null };
     const next = this.nextFor(p.bit.life, ending, tokens);
-    if (ending !== 'uploaded' || (tokens < 1 && !weapon && !ability && !armor && !hasSupplies(supplies))) return { saved: false, balance: null, ...next };
+    if (ending !== 'uploaded' || (tokens < 1 && !weapon && !ability && !armor && !hasSupplies(supplies) && !p.bit.life.refund)) return { saved: false, balance: null, ...next };
     // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
     // connection can be down for a while before anyone notices. The browser tries to return, and finds the haul, as `join` does below. Each life has its own token.
     this.accounts.claims.keep(p.resume, { tokens, weapon, ability, armor, supplies, life: p.bit.life });
