@@ -67,7 +67,7 @@ export const armorOut = ({ armor }: Bit): Worn | null => armor && { id: armor.id
 /** What all that goes to the inventory would sell for, which counts as taken home. Bots have already sold their weapon, and keep nothing. */
 const gearWorth = (b: Bit) => { if (b.bot) return 0; const w = weaponOut(b), a = abilityOut(b), worn = armorOut(b); return (w ? saleValue(w.id) : 0) + (a ? abilitySale(a) : 0) + (worn ? armorSale(worn.id, worn.points) : 0) + suppliesValue(suppliesOut(b)); };
 /** What goes with a bit that is deleted, besides its tokens. What a bug had lent was never theirs. */
-const lostWith = (b: Bit): Lost => { const weapon = weaponOut(b), ability = abilityOut(b), armor = armorOut(b), supplies = suppliesOut(b); return { ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor && armor.points > 0 ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}) }; };
+const lostWith = (b: Bit): Lost => { const weapon = weaponOut(b), ability = abilityOut(b), armor = armorOut(b), supplies = suppliesOut(b); return { ...(weapon ? { weapon } : {}), ...(ability ? { ability } : {}), ...(armor && armor.points > 0 ? { armor } : {}), ...(hasSupplies(supplies) ? { supplies } : {}), ...(b.caught.length ? { pets: [...b.caught] } : {}) }; };
 /** How much health whoever deleted it has left, in percent. It is always the last one that hurt it. */
 const leftTo = ({ quarrel }: Bit) => { const o = quarrel?.with; return o && !o.gone && o.hp > 0 ? { hp: Math.min(100, Math.ceil((o.hp / (o.kind === 'bit' ? MAX_HP : fullHp(o))) * 100)) } : {}; };
 /** How well whoever deleted it knows that weapon, unless it is a bot or hides. */
@@ -271,7 +271,7 @@ export class Room {
   }
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
-    p.endedAt = Date.now(); if (how === 'uploaded' && !this.isPrivate) { const back = refundOf(p.bit), mk = bestMk(p.bit); if (back) p.bit.life.refund = back; if (mk) p.bit.life.mk = mk; }
+    p.endedAt = Date.now(); if (how === 'uploaded' && !this.isPrivate) { const back = refundOf(p.bit), mk = bestMk(p.bit); if (back) p.bit.life.refund = back; if (mk) p.bit.life.mk = mk; if (p.bit.caught.length) p.bit.life.caught = [...p.bit.caught]; }
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate, this), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...(p.bit.life.round ? { of: p.bit.life.round.of, ...(p.bit.life.round.place ? { place: p.bit.life.round.place } : {}) } : {}), ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);

@@ -166,6 +166,11 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN daily INTEGER NOT NULL DEFAULT 0;`,
   // What the workbench of each account knows, as the names of the traits with spaces between them, and when it last put one on a weapon (see benches.ts). The bench itself is one more thing of the plot.
   `CREATE TABLE benches (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, traits TEXT NOT NULL, used INTEGER) STRICT;`,
+  // The bugs that each account has brought alive from the island (see pets.ts): `name` is one of a list and `out` whether it walks around the plot.
+  `CREATE TABLE pets (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, kind TEXT NOT NULL, name TEXT NOT NULL, out INTEGER NOT NULL, since INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX pets_by_account ON pets (account);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

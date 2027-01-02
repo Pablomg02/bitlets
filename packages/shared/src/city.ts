@@ -6,6 +6,7 @@ import { COLORS, HATS, SHAPES, type Look } from './content.ts';
 import { DIARIES } from './diaries.ts';
 import { Rng } from './math.ts';
 import { HOUSES, PAINTS, THINGS, act, newPlot, type Paint, type Plot, type PlotAction, type RoofColor, type Thing, type ThingId, type Turn, type WallColor } from './plot.ts';
+import type { SeenPet } from './pets.ts';
 import { BOT_NAMES } from './sim/bots.ts';
 
 const DAY = 86_400_000;
@@ -84,8 +85,8 @@ export const plotOf = (n: Neighbour): Plot => ({ ...replay(DIARIES[n.diary]!, n.
 
 /* ---------- What one sees of the others ---------- */
 /** What anybody can see of a plot: nothing about what was paid, when or what waits there. */
-export interface SeenPlot { house: number; things: readonly Pick<Thing, 'id' | 'kind' | 'floor' | 'x' | 'y' | 'turn'>[]; paint: { roof: RoofColor; walls: WallColor } }
-export const seen = ({ house, things, paint: { roof, walls } }: Plot): SeenPlot => ({ house, things: things.map(({ id, kind, floor, x, y, turn }) => ({ id, kind, floor, x, y, turn })), paint: { roof, walls } });
+export interface SeenPlot { house: number; things: readonly Pick<Thing, 'id' | 'kind' | 'floor' | 'x' | 'y' | 'turn'>[]; paint: { roof: RoofColor; walls: WallColor }; /** The pets that are out, if there are any. */ pets?: readonly SeenPet[] }
+export const seen = ({ house, things, paint: { roof, walls } }: Plot, pets: readonly SeenPet[] = []): SeenPlot => ({ house, things: things.map(({ id, kind, floor, x, y, turn }) => ({ id, kind, floor, x, y, turn })), paint: { roof, walls }, ...(pets.length ? { pets } : {}) });
 /** For whoever draws it, or counts what it computes. */
 export const unseen = ({ house, things, paint }: SeenPlot): Plot => ({ house, things: [...things], next: things.reduce((n, t) => Math.max(n, t.id), 0) + 1, paint: { ...paint, has: [] } });
 export interface Resident { seat: number; name: string; look: Look; plot: SeenPlot }

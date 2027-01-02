@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { CITY, SEATS, seen } from '@bitlets/shared';
+import { CITY, SEATS, petFrom, seen, seenPets } from '@bitlets/shared';
 import { Fleeting } from '../fleeting.ts';
 import { transaction } from './database.ts';
 import { mend } from './plots.ts';
@@ -13,7 +13,7 @@ const REMEMBERED_MS = 60_000;
 export interface Place { city: number; seat: number }
 /** Somebody that the others can see, with `plot` ready to be sent. */
 export interface Inhabitant extends Pick<Place, 'seat'> { account: number; name: string; look: string; plot: string }
-type Row = Omit<Inhabitant, 'plot'> & { house: number; things: string; paint: string };
+type Row = Omit<Inhabitant, 'plot'> & { house: number; things: string; paint: string; /** The pets that are out, as JSON. */ pets: string };
 
 /**
  * Who has which seat in which city. A seat belongs to somebody while `until` is there. When they have been away for too long it goes, and the row stays only to give them the same
@@ -44,7 +44,7 @@ export class Cities {
   }
 
   private rows(city: number, except: number) {
-    return this.db.prepare(`SELECT s.account, s.seat, a.name, a.look, p.house, p.things, p.paint FROM seats s JOIN accounts a ON a.id = s.account JOIN plots p ON p.account = s.account
+    return this.db.prepare(`SELECT s.account, s.seat, a.name, a.look, p.house, p.things, p.paint, (SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'out', 1)) FROM (SELECT id, kind, name FROM pets WHERE account = s.account AND out = 1 ORDER BY id)) AS pets FROM seats s JOIN accounts a ON a.id = s.account JOIN plots p ON p.account = s.account
       WHERE s.city = ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL AND s.account != ? ORDER BY s.seat`).all(city, except) as unknown as Row[];
   }
   /** The people of a city that let the others see them. */
@@ -54,10 +54,10 @@ export class Cities {
   /** Works out the plots that `people` will need, one at a time, with room for the matches between them. */
   async prepare(city: number, except: number) { for (const r of this.rows(city, except)) if (this.known.get(r.account)?.from !== this.from(r)) { this.seen(r); await breathe(); } }
 
-  private from({ house, things, paint }: Row) { return `${house} ${paint} ${things}`; }
+  private from({ house, things, paint, pets }: Row) { return `${house} ${paint} ${pets} ${things}`; }
   private seen(r: Row): string {
     const from = this.from(r), known = this.known.get(r.account); if (known?.from === from) return known.plot;
-    const plot = JSON.stringify(seen(mend(r.house, JSON.parse(r.things), 1, JSON.parse(r.paint), this.now()).plot)); this.known.set(r.account, { from, plot }); return plot;
+    const plot = JSON.stringify(seen(mend(r.house, JSON.parse(r.things), 1, JSON.parse(r.paint), this.now()).plot, seenPets((JSON.parse(r.pets) as Parameters<typeof petFrom>[0][]).map(petFrom).filter((p) => p !== null)))); this.known.set(r.account, { from, plot }); return plot;
   }
   forget(account: number) { this.known.delete(account); }
 

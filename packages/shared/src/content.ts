@@ -225,19 +225,23 @@ export type PatchId = keyof typeof PATCHES;
 export const PATCH_IDS = Object.keys(PATCHES) as PatchId[];
 export const MAX_PATCHES = 3;
 
+export interface PetSpec { weak: number; rarity: Rarity; way: 'stroll' | 'crawl' | 'run' | 'guard' | 'dig' | 'hide' | 'follow'; pace: number }
 /**
  * The bugs that fit in a jar, alive, from the most common to the rarest. `weak` is the part of its health, from 0 to 1, from which it lets itself be caught: the more dangerous it is the less there has to be left of it, or a jar would be the
  * easy way out of a fight. The big ones do not fit. What is caught drops nothing and nobody can sell it, so deleting a bug always pays more. Snapshots have room for seven kinds.
+ *
+ * At home each kind has a `way` of its own, and its `pace` is in units per second: a leak strolls, a worm crawls and hardly stops, a daemon runs from end to end, a shell stands guard by the door, a miner digs and never moves, a Trojan stays
+ * still for so long that it looks like something else, and a sniffer goes after its owner.
  */
 export const PETS = {
-  leak: { weak: 0.5, rarity: 'common' },
-  worm: { weak: 0.5, rarity: 'common' },
-  daemon: { weak: 0.35, rarity: 'rare' },
-  shell: { weak: 0.35, rarity: 'rare' },
-  miner: { weak: 0.35, rarity: 'rare' },
-  trojan: { weak: 0.2, rarity: 'ultra' },
-  sniffer: { weak: 0.2, rarity: 'ultra' },
-} as const satisfies Record<string, { weak: number; rarity: Rarity }>;
+  leak: { weak: 0.5, rarity: 'common', way: 'stroll', pace: 40 },
+  worm: { weak: 0.5, rarity: 'common', way: 'crawl', pace: 24 },
+  daemon: { weak: 0.35, rarity: 'rare', way: 'run', pace: 150 },
+  shell: { weak: 0.35, rarity: 'rare', way: 'guard', pace: 32 },
+  miner: { weak: 0.35, rarity: 'rare', way: 'dig', pace: 0 },
+  trojan: { weak: 0.2, rarity: 'ultra', way: 'hide', pace: 60 },
+  sniffer: { weak: 0.2, rarity: 'ultra', way: 'follow', pace: 95 },
+} as const satisfies Record<string, PetSpec>;
 export type PetId = keyof typeof PETS;
 export const PET_IDS = Object.keys(PETS) as PetId[];
 export const isPet = (v: unknown): v is PetId => PET_IDS.includes(v as never);
