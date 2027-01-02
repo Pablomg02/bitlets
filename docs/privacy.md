@@ -63,7 +63,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `accounts` | `id`, `name`, `name_key` (the same name as it looks, so that nobody takes one that passes for it), `created`, `used` (last use), `renamed` (last change of name), `look` and `tokens`. `password` and `recovery` as scrypt hashes, the second empty until they ask for a code, and `password_changes`, how many there have been. `spent` is how many tokens it has spent on looks and has put into its plot, which the ranking counts. `in_ranking`, whether the ranking shows them, and `in_city`, whether their neighbours do. `name_removed`, when the host took the name away, until they have read about it. `progress_reset`, when the host [put everybody back to zero](#put-everybody-back-to-zero), until they have read about it. `barred` is since when the host has its plot out of sight, or nothing | The account is deleted, or goes `INACTIVE_ACCOUNT_DAYS` without use. A month more if the server was stopped for over a week |
 | `sessions` | For each browser signed in: `id`, `token` (a hash of the cookie), `created`, `seen` (last use, to within 10 minutes), `expires`, `kept` (whether they asked to stay signed in), and `browser` and `system`, one word each. Never an address | Signing out or closing it. By itself it ends a day after its last use, or 60 days after signing in if they asked to stay. The row goes within two days more |
 | `weapon_stats` | `weapon`, `seconds` held, `kills` and `deaths` | Starting over, or with the account |
-| `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads, the biggest bonus, the best upgrade and so on. `opened` is how much of the menu is open besides what `uploads` says: for whoever had an account before it opened little by little, has started over, uploaded as a guest without an account in time, or won something for the inventory before uploading | Starting over, except `opened`, or with the account |
+| `totals` | A `value` for each `stat`: matches, time, metres, bugs, uploads, the biggest bonus, the best upgrade, eliminations and the best place in one and so on. `opened` is how much of the menu is open besides what `uploads` says: for whoever had an account before it opened little by little, has started over, uploaded as a guest without an account in time, or won something for the inventory before uploading | Starting over, except `opened`, or with the account |
 | `collection` | Each `item` ever held or unlocked in a challenge, and `since` when | Starting over, except what was unlocked, or with the account |
 | `bought` | Each look bought with tokens: `item`, `since` when and the `price` paid | With the account. Starting over keeps it |
 | `plots` | The plot of whoever has opened theirs: `house`, `things` (what there is, where and what was paid for it and when it was bought, which goes with the first change after the ten minutes in which all of it comes back. Also what was changed in the last ten minutes and how it was before, to undo it, which goes in the same way), `next` (a number to tell things apart), `waiting` and `at` (the tip of its servers that there was to collect, and when that was worked out), `spent` (the tokens in what is there), `paint` (the colours of the house, and which ones were bought) and `since` when. Their neighbours see [part of it](#what-is-public) | With the account. Starting over keeps it |
@@ -78,7 +78,7 @@ Whoever can read the file sees everything in it. What other people see is in [th
 | `previous_recovery` | A `hash` of up to three recovery codes from before, `since` and `until` | 7 days |
 | `notices` | That someone knew both secrets: `kind`, `at`, `new_password`, `new_recovery` | The owner closes it or changes both |
 | `reserved_names` | The previous `name` of an `account`, its `name_key`, `until` it is free, and whether it was the host who changed it (`by_host`) | 30 days. One that the host took away, 30 days after its owner has read about it, because until then it is the only name they know. Four years at most, or with the account |
-| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, time, deletions, metres, bugs and weapons of that match, and the weapon, ability, armour, bullets and consumables it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
+| `claims` | What a guest uploaded and waits for an account: `haul` (tokens, the place in an elimination, time, deletions, metres, bugs and weapons of that match, and the weapon, ability, armour, bullets and consumables it uploaded), `expires`, and `token`, a hash of a key that only that browser has. No name or address | Someone creates an account with it, or 15 minutes. They count again if the server restarts |
 | `suggestions` | The ones sent while `SUGGESTIONS` was `true`: the `text` of each one, `at` when, its number (`id`), a `hash` of the text to notice repeated ones, and the `mark` of whoever read it (useful or discarded). It has an `account` only if they sent it signed in. Without one nobody can tell whose it is, not even them. Never an address | A year, or with the account |
 | `host_actions` | Nothing about anyone: `what` the host has done with [the tool](#the-tool) and when (`at`), in one numbered row (`id`) for each thing | The server writes it in its log, within a second or when it starts |
 | `inactive_periods` | Nothing about anyone: how many `days` this server has said that it keeps unused accounts, and `since` when | For ever |
@@ -99,7 +99,7 @@ older ones.
 
 ### Match counters: `telemetry.sqlite`
 
-Totals per day, and two of them per week, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. One of them is how many different people
+Totals per day, and three of them per week, listed in [Match telemetry](telemetry.md#tables): no names, accounts or addresses. One of them is how many different people
 held each weapon, and [with fewer than five](telemetry.md#counting-people) it only says that. They are not always anonymous for you. If only
 one person played in that time, the totals are theirs, and `sessions.seen` may tell you who. With two or three it may not be hard to guess either.
 Do not cross them. They are deleted after `TELEMETRY_DAYS`.
@@ -115,7 +115,8 @@ The [balance report](telemetry.md#the-balance-report) also counts how many accou
   answer does not say that they are there. Neither that nor when somebody comes is impossible to [work out](security.md#what-a-neighbour-can-find-out).
 - **In a match**, for those who play it: name, look, the badge of the league unless they have left the ranking, health and what each bit holds, when it is near. For everybody in it, the name, tokens and
   place on the map of the first five. For the [friends](design.md#friends) somebody plays with, where they are, however far. The final screen says who deleted you, what they had in their hands and how much health they had left.
-- **How many people play**, in `/api/config` and `/healthz`.
+- **In the waiting room of a private elimination**, for those who have its code: the names of the others in it. In the public one, only how many there are.
+- **How many people play**, in `/api/config` and `/healthz`. In `/api/modes`, how many in each way of playing and how many wait.
 
 ### Only in memory
 
@@ -126,6 +127,7 @@ Gone when the server stops, and never written to the disk by the game.
 | Addresses, to limit tries, sign-ups, private rooms, invitations, suggestions and connections. An IPv6 address loses its second half | The connection, the private room or the invitation ends, or an hour after the last try |
 | Invitations to play with friends: a random code, and who is playing with it | 15 minutes after the last of them leaves |
 | The plots of a city as the others see them, to answer sooner | A minute |
+| The waiting room of an elimination: name, the number of the account and the address | It starts, or they leave |
 | The match: name, look, position, what each player presses | It ends for that player, or a minute after the connection drops |
 | How a life ended with nobody connected, and what was lost with it: by the number of the account or, for a guest, by a random code | They have read it, a day (15 minutes for a guest), or the account is deleted |
 | Which weapons each account has held today, to [count people](telemetry.md#counting-people): the number of the account and nothing else | Midnight (UTC), or the account is deleted |

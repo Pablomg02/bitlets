@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { BOT_CHOICES, FIRST_THINGS, PROTOCOL, THING_IDS, VERSION, known, type CityState, type PlotState } from '@bitlets/shared';
+import { BOT_CHOICES, isMode, FIRST_THINGS, PROTOCOL, THING_IDS, VERSION, known, type CityState, type PlotState } from '@bitlets/shared';
 import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
@@ -50,6 +50,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     const address = addressOf(req, config.trustProxy); if (!requests.ok(address)) return refused(res, 'slow_down');
     const session = accounts.session(sessionOf(req, config.trustProxy)), route = `${req.method} ${path}`;
     if (route === 'GET /api/config') return json(res, 200, { name: config.serverName, version: VERSION, protocol: PROTOCOL, signup: config.allowSignup, privateRooms: config.allowPrivateRooms, friends: true, suggestions: config.suggestions, source: config.sourceUrl, guide: config.guideUrl, operator: config.operatorName, inactiveDays: config.inactiveDays, keptDays: KEPT_DAYS, minimumAge: config.minimumAge, ...(config.notice ? { notice: config.notice } : {}), players: rooms.playerCount });
+    if (route === 'GET /api/modes') return json(res, 200, rooms.modes);
     if (route === 'GET /api/me') return json(res, 200, session && accounts.profile(session.account));
     if (route === 'GET /api/leaderboard') return json(res, 200, accounts.richest());
     if (route === 'GET /api/me/sessions') return session ? json(res, 200, accounts.listSessions(session)) : refused(res, 'signed_out');
@@ -109,7 +110,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (!config.allowPrivateRooms) return json(res, 403, { error: 'rooms_closed' });
         if (rooms.updating) return json(res, 503, { error: 'updating' });
         if (!opened.ok(address)) return refused(res, 'slow_down');
-        const room = rooms.open(true, address, BOT_CHOICES.find((c) => c === body.bots)); return room ? json(res, 200, { code: room.code }) : json(res, 503, { error: 'rooms_full' });
+        const code = rooms.invite(address, BOT_CHOICES.find((c) => c === body.bots), isMode(body.mode) ? body.mode : 'king'); return code ? json(res, 200, { code }) : json(res, 503, { error: 'rooms_full' });
+      }
+      // To say what one is going into before choosing what to take.
+      case 'POST /api/rooms/look': {
+        if (!looked.ok(address)) return refused(res, 'slow_down'); const mode = typeof body.code === 'string' ? rooms.modeOf(body.code) : null; return mode ? json(res, 200, { mode }) : json(res, 404, { error: 'not_found' });
       }
       case 'POST /api/friends': {
         if (!invited.ok(address)) return refused(res, 'slow_down');

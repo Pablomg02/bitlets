@@ -1,4 +1,4 @@
-import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn, type TraitId } from '@bitlets/shared';
+import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, CHALLENGES, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Mode, MODES, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn, type TraitId } from '@bitlets/shared';
 import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { leagueBadge } from './badges.ts';
@@ -30,6 +30,7 @@ export interface EndingActions {
   ahead(): Ahead | null; toPlot(): void; /** Who was in the lead when this life deleted them. */ toppled: string | null; /** What this upload has opened in the menu, in words. */ opened: string;
   /** Another version is coming in, so nobody starts a life for a while. */ updating: boolean;
   again(): void; menu(): void; keep(): void;
+  /** To see how an elimination ends, for whoever is out of it while there is something to see. */ watch: (() => void) | null;
 }
 /** What the tokens of an upload take to go up. */
 const COUNT_MS = 900;
@@ -73,7 +74,7 @@ export class Dialog {
       const goals: Goal[] = closest([...(ahead ? [{ near: ahead.can ? 1 : ahead.have >= ahead.total ? 0 : livesAway(ahead.total - ahead.have, s.tokens, LEAST_HAUL), draw: () => this.ahead(ahead) }] : []), ...(m.league?.ahead ? [this.league(m.league)] : []), ...(m.errand ? [{ near: Math.min(1, m.errand.value / ERRANDS[m.errand.id].goal), draw: () => this.errand(m.errand!) }] : []), ...(next ? [{ near: this.part(m.next!), draw: () => next }] : [])]);
       goal.replaceChildren(...goals.slice(0, 1).map((g) => g.draw())); others.replaceChildren(...goals.slice(1).map((g) => g.draw())); toPlot.hidden = !ahead?.can && !errandReady && !(m.trophy && m.saved);
       const row = [things, same, bring].find((b) => b.contains(document.activeElement)), at = row ? [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
-      bring.hidden = !this.more && !o.entry?.().value; things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) { const e = o.entry(), packs = this.bringing(e, o, draw); /* Without tokens for it there is nothing to choose. */ bring.replaceChildren(...(e.options.some((p) => p.value && !p.disabled) ? packs : packs.slice(1))); same.replaceChildren(...this.same(o, wrong, (no) => { wrong = no; draw(); })); } const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up ? x.playAgain : x.again;
+      bring.hidden = !this.more && !o.entry?.().value; things.replaceChildren(...this.things(m, o, (note) => { said = note; draw(); }), ...(said ? [h('p', { class: 'note', role: 'status' }, said)] : [])); if (o.entry && !m.cut) { const e = o.entry(), packs = this.bringing(e, o, draw); /* Without tokens for it there is nothing to choose. */ bring.replaceChildren(...(e.options.some((p) => p.value && !p.disabled) ? packs : packs.slice(1))); same.replaceChildren(...this.same(o, wrong, (no) => { wrong = no; draw(); })); } const n = m.cut ? 0 : o.entry?.().value ?? 0; go.textContent = n ? fill(up ? x.playAgainWith : x.againWith, { n: number(n) }) : up || m.of ? x.playAgain : x.again;
       if (row) [...row.querySelectorAll('button')][at]?.focus({ preventScroll: true });
     };
     const rest = h('div', { class: 'rest', hidden: !this.more }, facts, m.league ? h('p', { class: 'in-league' }, leagueBadge(m.league.league, false), h('span', null, fill(m.league.points ? x.league.gained : x.league.now, { points: number(m.league.points), n: m.league.place, league: leagueTitle(m.league.league) }))) : null, others, found.length ? h('div', { class: 'found' }, h('h3', null, x.newDiscoveries), h('div', null, found)) : null);
@@ -84,7 +85,7 @@ export class Dialog {
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
       won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, goal, fold, rest, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
-      h('div', { class: 'ways' }, up && claim ? keep(true) : null, m.cut || o.updating ? null : again(!up || !claim), !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, menu((!!m.cut || o.updating) && !(up && claim))));
+      h('div', { class: 'ways' }, claim ? keep(true) : null, m.cut || o.updating ? null : again(!claim), !claim && !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, o.watch ? h('button', { type: 'button', onclick: o.watch }, x.round.watch) : null, menu((!!m.cut || o.updating) && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });
   }
 
@@ -94,14 +95,16 @@ export class Dialog {
     const text = [m.cut ? (updating ? x.updating.overText : x.cutText) : updating ? x.error.updating : '', m.weapon?.sold ? fill(x.uploadedSold, { n: number(m.weapon.sold), weapon: x.weapon[m.weapon.id] }) : '', m.lent ? x.weaponLent : '', m.ability?.sold ? fill(x.abilitySold, { n: number(m.ability.sold), ability: x.ability[m.ability.id] }) : '', m.armor?.sold ? fill(x.armorSold, { n: number(m.armor.sold) }) : '', m.supplies?.full ? x.suppliesFull : '',
         m.saved && m.balance !== null ? fill(x.uploadedSaved, { n: number(m.balance) }) : m.claim ? `${fill(things ? x.uploadedGuestWeapon : x.uploadedGuest, { n: CLAIM_MINUTES })}${m.cut || updating ? '' : ` ${x.playMeanwhile}`}` : isPrivate ? x.uploadedPrivate : ''].filter(Boolean).join(' ');
     // The best one there has been takes the place of the usual words, and more room.
-    return [h('h2', { class: m.best ? 'great' : '' }, m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.refund ?? 0), !!m.best), m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, m.most ? h('p', { class: 'best' }, x.mostBonus) : null, m.trophy ? this.trophy(!m.saved) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
+    return [h('h2', { class: m.best || m.place === 1 ? 'great' : '' }, m.place === 1 ? x.round.won : m.cut ? (updating ? x.updating.over : x.cutTitle) : m.best ? x.newBest : x.uploadedTitle), m.cut && !s.tokens ? null : this.counting(s.tokens + (m.bonus ?? 0) + (m.prize ?? 0) + (m.refund ?? 0), !!m.best || m.place === 1), m.prize ? h('p', { class: 'best' }, fill(x.round.prize, { n: number(m.prize) })) : null, m.bonus ? h('p', { class: 'best' }, fill(x.bonusGot, { n: number(m.bonus) })) : null, m.refund ? h('p', { class: 'best' }, fill(x.refundGot, { n: number(m.refund) })) : null, m.most ? h('p', { class: 'best' }, x.mostBonus) : null, m.trophy ? this.trophy(!m.saved) : null, toppled ? this.topple(toppled) : null, text ? h('p', null, text) : null];
   }
   /** Who did it, what with and how close it was. */
   private lost(m: Ending, { studio, wore, isPrivate, toppled, updating }: EndingActions, kept: Node): (Node | null)[] {
     if (m.away) return endedAlone(m, isPrivate, kept); const { by, summary: { lost } } = m;
-    const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : x.deletedPlain;
-    return [h('h2', null, who), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
-      h('p', null, by?.vest ? x.lostVest : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), updating ? h('p', null, x.error.updating) : null, toppled ? this.topple(toppled) : null];
+    const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : by?.edge ? x.round.byEdge : x.deletedPlain;
+    // Near the end half of what one carried goes home, and the prize with it.
+    const home = isPrivate ? 0 : m.summary.tokens + (m.prize ?? 0);
+    return [...(m.place ? [h('h2', null, fill(x.round.place, { n: m.place, of: m.of ?? 0 })), home ? this.counting(home) : null, home ? h('p', { class: 'best' }, fill(m.prize ? x.round.home : x.round.homeOnly, { n: number(m.prize ?? 0) })) : null, h('p', null, h('b', null, who))] : [h('h2', null, who)]), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
+      h('p', null, by?.vest ? x.lostVest : home ? (m.claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : '') : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), isPrivate && m.place ? h('p', null, x.uploadedPrivate) : null, updating ? h('p', null, x.error.updating) : null, toppled ? this.topple(toppled) : null];
   }
   /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
   private counting(n: number, great = false) {
@@ -162,10 +165,10 @@ export class Dialog {
   }
 
   /** What the match to create will be like. */
-  create(bots: BotChoice, pick: (bots: BotChoice) => void, go: () => void) {
-    const x = t(), box = h('div', { class: 'field' }), draw = (value: BotChoice) => box.replaceChildren(h('small', null, x.botLevel), choice(x.botLevel, BOT_CHOICES.map((b) => ({ value: b, label: x.botLevels[b] })), value, (b) => { pick(b); draw(b); box.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); }), h('p', { class: 'note' }, x.botLevelHelp));
-    draw(bots);
-    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomBots), box, h('button', { class: 'main', type: 'button', onclick: go }, x.createRoom), h('button', { type: 'button', onclick: () => this.close() }, x.back));
+  create(bots: BotChoice, pick: (bots: BotChoice) => void, mode: Mode, play: (mode: Mode) => void, go: () => void) {
+    const x = t(), way = h('div', { class: 'field' }), ways = (value: Mode) => way.replaceChildren(h('small', null, x.modes.which), choice(x.modes.which, MODES.map((m) => ({ value: m, label: x.modes[m].name })), value, (m) => { play(m); ways(m); way.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); })), box = h('div', { class: 'field' }), draw = (value: BotChoice) => box.replaceChildren(h('small', null, x.botLevel), choice(x.botLevel, BOT_CHOICES.map((b) => ({ value: b, label: x.botLevels[b] })), value, (b) => { pick(b); draw(b); box.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); }), h('p', { class: 'note' }, x.botLevelHelp));
+    draw(bots); ways(mode);
+    this.show(h('h2', null, x.roomTitle), h('p', null, x.roomBots), way, box, h('button', { class: 'main', type: 'button', onclick: go }, x.createRoom), h('button', { type: 'button', onclick: () => this.close() }, x.back));
   }
 
   /** A button that copies a link and says so. */
@@ -189,6 +192,18 @@ export class Dialog {
   room(code: string, enter: () => void, leave: () => void) {
     const x = t(), link = `${location.origin}/r/${code}`;
     this.show(h('h2', null, x.roomTitle), h('p', null, x.roomText), h('div', { class: 'code' }, code), this.linkField(link), this.copier(link), h('button', { class: 'main', type: 'button', onclick: enter }, x.roomEnter), h('button', { type: 'button', onclick: leave }, x.back));
+  }
+
+  /** Waiting for an elimination to start: how long is left and who else has come. The same one is painted again with each word of the server. */
+  lobby(m: Extract<ServerMessage, { t: 'lobby' }>, act: { start(): void; leave(): void }) {
+    const x = t(), y = x.round, until = performance.now() + (m.seconds ?? 0) * 1000, count = h('strong', { class: 'count-down', 'aria-hidden': 'true' }), link = m.code ? `${location.origin}/r/${m.code}` : '', held = this.open && !!this.root.querySelector('.lobby') ? (document.activeElement as HTMLElement | null)?.dataset.item : undefined;
+    const names = m.names && m.names.length > 1 ? h('p', { class: 'note' }, list(m.names)) : null;
+    this.show(h('div', { class: 'told lobby' }, h('h2', null, x.modes.elimination.name), m.seconds !== null ? count : null,
+      h('p', { role: 'status' }, m.playing ? y.still : m.seconds === null && !m.host ? fill(y.hosts, { name: m.names?.[0] ?? '' }) : fill(m.people > 1 ? y.people : m.code ? y.only : y.alone, { n: m.people, left: m.of - m.people })), names, m.seconds !== null || m.host ? h('p', { class: 'note' }, y.rules) : null,
+      link ? h('div', { class: 'code' }, m.code) : null, link ? this.linkField(link) : null, link ? this.copier(link) : null),
+      h('div', { class: 'ways' }, m.host ? h('button', { type: 'button', class: 'main', 'data-item': 'start', disabled: !!m.playing, onclick: act.start }, y.start) : null, h('button', { type: 'button', 'data-item': 'leave', onclick: act.leave }, x.back)));
+    this.leaves(act.leave); if (held) this.root.querySelector<HTMLElement>(`[data-item="${held}"]`)?.focus({ preventScroll: true }); else if (!m.host) this.root.querySelector<HTMLElement>('[data-item="leave"]')?.focus({ preventScroll: true });
+    const tick = () => { if (!count.isConnected || !this.open) return; const left = Math.max(0, Math.ceil((until - performance.now()) / 1000)); if (count.textContent !== String(left)) count.textContent = String(left); setTimeout(tick, 200); }; if (m.seconds !== null) tick();
   }
 
   message(title: string, text: string, button: string) { this.show(h('h2', null, title), text ? h('p', null, text) : null, h('button', { class: 'main', type: 'button', onclick: () => this.close() }, button)); }

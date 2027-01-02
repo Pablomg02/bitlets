@@ -9,15 +9,20 @@ const SOON = 30;
 const FIRST_GUN = Math.min(...SHELVES.hardware.filter((id) => id in WEAPONS).map((id) => costOf(id as ItemId, 'machine')!));
 type Carried = Pick<Self, 'tokens' | 'won' | 'weapon' | 'mk' | 'back'>;
 
-/** The workshop, the black market if it is open or about to, and the closest machine, unless it is one of those around the workshop: what arrows lead to. */
-export function destinations(at: { x: number; y: number }, me: Carried, market: MarketRow | null, wares: readonly (keyof typeof MARKET.price)[]): Place[] {
+type Circle = { x: number; y: number; r: number };
+/** What there is of the island in an elimination, and what will be left of it. */
+export type Shrinking = Circle & { to: Circle };
+const within = (c: Circle, p: { x: number; y: number }) => Math.hypot(p.x - c.x, p.y - c.y) < c.r;
+
+/** The workshop, the black market if it is open or about to, and the closest machine, unless it is one of those around the workshop: what arrows lead to. None to what has been wiped, and it is not worth going to what is about to be. */
+export function destinations(at: { x: number; y: number }, me: Carried, market: MarketRow | null, wares: readonly (keyof typeof MARKET.price)[], edge: Shrinking | null = null): Place[] {
   const { machines, stalls } = getWorld(), pays = Math.min(me.tokens, me.won), step = nextFor(me), out: Place[] = [];
-  const far = (m: { x: number; y: number }) => Math.hypot(m.x - at.x, m.y - at.y), near = machines.filter((m) => m.kind !== 'upgrades').reduce((a, b) => (far(b) < far(a) ? b : a));
+  const far = (m: { x: number; y: number }) => Math.hypot(m.x - at.x, m.y - at.y), near = machines.filter((m) => m.kind !== 'upgrades').reduce((a, b) => { const left = (m: typeof a) => !edge || within(edge, m); return left(b) !== left(a) ? (left(b) ? b : a) : far(b) < far(a) ? b : a; });
   const gun = isBase(me.weapon) && (!me.back || isBase(me.back.weapon)) && me.tokens >= FIRST_GUN, there = Math.hypot(near.x - SQUARE.x, near.y - SQUARE.y) < SQUARE.r;
   out.push({ kind: 'workshop', x: SQUARE.x, y: SQUARE.y, worth: (!!step && pays >= step.price) || (there && gun) });
   if (market) { const [n, open, left] = market, [x, y] = stalls[n]!; if (open ? wares.length : left <= SOON) out.push({ kind: 'market', x, y, worth: !!open && wares.some((w) => pays >= MARKET.price[w]), open: !!open, left }); }
   if (!there) out.push({ kind: 'machine', x: near.x, y: near.y, worth: gun });
-  return out;
+  return edge ? out.filter((p) => within(edge, p)).map((p) => (within(edge.to, p) ? p : { ...p, worth: false })) : out;
 }
 
 /** Arrows that point nearly the same way go one next to the other along an oval of these radii, in the order in which they come: angles, at least `gap` pixels apart, also from the `taken` ones, and never where it is `hidden`, measured from the middle. */

@@ -21,6 +21,8 @@ const OPENING = 4000;
 const REST = 800, REST_LATE = 5000;
 /** How long it waits for the answer once it has asked to come back. */
 const ANSWER = 20_000;
+/** In a waiting room the server speaks every few seconds. After this long without a word, or this long without getting in again, there is no connection. */
+const QUEUE_SILENT = 12_000, QUEUE_ENOUGH = 30_000;
 /** When it stops trying by itself. By then the bit has gone long ago, and the page finds out how as soon as it can. */
 const ENOUGH = 300_000;
 
@@ -39,6 +41,8 @@ export class Connection {
   cut = false;
   /** The server has let this connection in. Before that, an input would be counted as one of the new match. */
   private inside = false;
+  /** It is in a waiting room: nothing has started, so after a cut it goes in again as if it were new. */
+  private queued = false;
   private silence = 0;
   private looked = performance.now();
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -61,7 +65,8 @@ export class Connection {
       if (typeof e.data !== 'string') { this.events.message(reader.read(new Uint8Array(e.data as ArrayBuffer))); return; }
       const m = JSON.parse(e.data) as ServerMessage;
       if (m.t === 'error') error = m.code;
-      if (m.t === 'welcome') { this.resume = m.resume; this.room = m.room; this.inside = true; this.back(); }
+      if (m.t === 'lobby') { this.queued = true; this.lostAt = 0; }
+      if (m.t === 'welcome') { this.queued = false; this.resume = m.resume; this.room = m.room; this.inside = true; this.back(); }
       if (m.t === 'resume') this.resume = m.resume;
       if (m.t === 'end') this.over = true;
       this.events.message(m);
@@ -72,8 +77,8 @@ export class Connection {
 
   /** A hidden tab only looks once a second or less, and one that was frozen has not read yet what has arrived: a look counts for little, however late it comes. */
   private look() {
-    const now = performance.now(), passed = Math.min(now - this.looked, LOOK * 2), { ws } = this; this.looked = now; if (!ws || this.resume === undefined) return;
-    this.silence += passed;
+    const now = performance.now(), passed = Math.min(now - this.looked, LOOK * 2), { ws } = this; this.looked = now; if (!ws || (this.resume === undefined && !this.queued)) return;
+    this.silence += passed; if (this.queued) { if (this.silence > QUEUE_SILENT) this.lose(0); return; }
     if (this.inside) {
       if (this.silence > GIVE_UP) this.lose(0); else if (this.silence > SILENT && !this.cut && !this.over) this.fail();
     // Once it has asked to come back it waits for the answer: two requests on the way could arrive in any order.
@@ -88,16 +93,19 @@ export class Connection {
   private lose(wait: number, error?: Refusal) {
     if (this.finished) return;
     const { ws } = this; this.ws = null; this.inside = false; ws?.close(COMING_BACK);
+    if (this.queued && !error && !(this.lostAt && Date.now() - this.lostAt > QUEUE_ENOUGH)) { this.lostAt ||= Date.now(); this.retry = setTimeout(() => this.open(), wait || REST); return; }
     if (error || this.over || this.resume === undefined || this.late) { this.finish(); this.events.status('closed', error ?? 'offline'); return; }
     this.fail(); if (this.finished) return; this.retry = setTimeout(() => this.open(), wait && !this.waits ? REST_LATE : wait);
   }
   /** Tries again now instead of waiting, for when there is a network again. */
-  hurry() { if (!this.ws && !this.finished && this.resume !== undefined) { clearTimeout(this.retry); this.open(); } }
+  hurry() { if (!this.ws && !this.finished && (this.resume !== undefined || this.queued)) { clearTimeout(this.retry); this.open(); } }
   private finish() { this.finished = true; clearTimeout(this.retry); clearInterval(this.watch); }
 
   private write(m: ClientMessage) { if (this.ws?.readyState !== WebSocket.OPEN) return false; this.ws.send(JSON.stringify(m)); return true; }
   /** What is pressed during a cut is thrown away. Returns whether it has gone out. */
   send(m: ClientMessage): boolean { if (m.t === 'again') this.over = false; return this.inside && !this.cut && this.write(m); }
+  /** While it waits for an elimination to start, before it is in any match. */
+  start() { this.write({ t: 'start' }); }
   get alive() { return !this.finished; }
   /** Back to the menu. */
   leave() { this.finish(); if (this.cut && !this.over) { /* It would arrive late, when they may want to go back. */ this.ws?.close(COMING_BACK); return; } this.write({ t: 'leave' }); this.ws?.close(); }
