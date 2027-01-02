@@ -57,7 +57,9 @@ export class Lobbies {
   /** When it starts if nobody else comes in. */
   private expect(lobby: Lobby, more: boolean) { lobby.more = more; lobby.starts = Math.min(lobby.latest, lobby.last + (more ? this.pace.likely : this.pace.quiet) * 1000); }
   /** Somebody is choosing how to play. */
-  choosing() { this.asked = this.now(); }
+  choosing() { this.asked = this.now(); this.stretch(); }
+  /** Waits longer if somebody seems to be about to come. Whoever came in last also asked while they were choosing, so only what comes after that is somebody else. */
+  private stretch() { const { public: open } = this; if (open.starts !== null && !open.more && (this.asked > open.last || this.near())) { this.expect(open, true); this.tell(open); } }
   leave(who: Waiter) {
     for (const lobby of this.all) if (lobby.waiting.includes(who)) { lobby.waiting = lobby.waiting.filter((w) => w !== who); lobby.seen = this.now(); if (!lobby.waiting.length) lobby.starts = null; else this.tell(lobby); }
   }
@@ -75,8 +77,7 @@ export class Lobbies {
   /** Looks at the clock. */
   tick() {
     const now = this.now(); if (this.public.starts !== null && now >= this.public.starts) this.begin(this.public);
-    // Whoever came in last also asked while they were choosing, so only what comes after that is somebody else.
-    const { public: open } = this; if (open.starts !== null && !open.more && (this.asked > open.last || this.near())) { this.expect(open, true); this.tell(open); }
+    this.stretch();
     for (const lobby of this.all) if (lobby.waiting.length && now - lobby.told >= TELL_MS) this.tell(lobby);
     for (const [code, lobby] of this.private) if (!lobby.waiting.length && now - lobby.seen > KEPT_MS) { if (this.playing(lobby)) lobby.seen = now; else this.private.delete(code); }
   }

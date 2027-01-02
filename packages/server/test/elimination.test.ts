@@ -145,9 +145,9 @@ test('it waits longer if somebody is choosing or has just fallen, and says so, b
 test('the server notices who is choosing and who has just fallen, and playing again alone is not somebody else', async () => {
   const { lobbies } = server.rooms, slow = lobbies.pace; lobbies.pace = { quiet: 10, likely: 20, wait: PATIENT };
   try {
-    const a = await page(), first = await a.hear('lobby'); assert.deepEqual([first.seconds, first.more], [10, undefined]); await get('/api/modes'); assert.ok((await a.hear('lobby', (m) => !!m.more)).seconds! > 15);
-    const { sim, bits: [me] } = await begin([a]); sim.hurt(me, 9999, bots(sim)[0]); await a.hear('end'); const b = await page(); assert.equal((await b.hear('lobby')).more, 1); await out([b]);
-    await out([a]); const c = await page(); assert.equal((await c.hear('lobby')).more, undefined); await out([c]);
+    const a = await page(), first = await a.hear('lobby'); assert.deepEqual([first.seconds, first.more], [10, undefined]); await get('/api/modes'); assert.ok((await a.hear('lobby', (m) => !!m.more)).seconds! > 15); await out([a]); const d = await page(); await d.hear('lobby'); assert.ok((await get('/api/modes')).elimination.seconds > 15, 'whoever is choosing already sees the longer one'); await out([d]); const e = await page(); await e.hear('lobby');
+    const { sim, bits: [me] } = await begin([e]); sim.hurt(me, 9999, bots(sim)[0]); await e.hear('end'); const b = await page(); assert.equal((await b.hear('lobby')).more, 1); await out([b]);
+    await out([e]); const c = await page(); assert.equal((await c.hear('lobby')).more, undefined); await out([c]);
   } finally { lobbies.pace = slow; }
 });
 

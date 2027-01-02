@@ -7,7 +7,7 @@ import { crownIcon, lastIcon } from './icons.ts';
 
 /** How often it asks how many people there are. */
 const ASK_MS = 2000;
-export interface ModesActions { pick(mode: Mode): void; /** Into the match of somebody who has given them its code. */ enter(code: string): void; create(): void; redraw(): void }
+export interface ModesActions { pick(mode: Mode): void; /** Into the match of somebody who has given them its code. */ enter(code: string): void; create(): void; /** They have chosen already and are on their way. */ busy(): boolean }
 export interface ModesShown { busy: boolean; /** Whether one can create a match, and whether there are any. */ create: boolean; rooms: boolean }
 
 export class ModesSheet {
@@ -18,8 +18,8 @@ export class ModesSheet {
   watch(on: boolean) { clearTimeout(this.timer); this.timer = undefined; this.on = on; if (on) void this.ask(); else { this.now = null; this.code = ''; } }
   private on = false;
   private async ask() {
-    // Nobody is choosing in a page that is out of sight.
-    const r = document.hidden ? null : await api.modes(); if (r?.ok) { this.now = r.value; this.since = Date.now(); } this.tell();
+    // Nobody is choosing in a page that is out of sight. And whoever has just pressed Play would be taken for somebody else who is about to.
+    const r = document.hidden || this.act.busy() ? null : await api.modes(); if (r?.ok) { this.now = r.value; this.since = Date.now(); } this.tell();
     clearTimeout(this.timer); if (this.on) this.timer = setTimeout(() => void this.ask(), ASK_MS);
   }
   /** Only these words change, so that nobody loses what they are writing. */

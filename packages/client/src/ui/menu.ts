@@ -72,7 +72,7 @@ export class Menu {
       // The second click of a double click on Play is not an answer to what it has just opened.
       go: () => { if (performance.now() - this.openedAt > DEAF_MS) this.act.play(); },
     });
-    this.ways = new ModesSheet({ pick: (mode) => this.depart(null, mode), enter: (code) => this.act.enter(code), create: () => this.act.createRoom(), redraw });
+    this.ways = new ModesSheet({ pick: (mode) => this.depart(null, mode), enter: (code) => this.act.enter(code), create: () => this.act.createRoom(), busy: () => this.busy });
     this.league = new LeagueSheet(studio, { profile: () => this.session.profile, open: () => !!this.session.info?.signup, signUp: () => { this.open('account'); this.forms.go('signUp'); }, redraw, signedOut: () => { this.signedOut(); this.changed(); this.render(); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
     for (const [e, inside] of [[this.start, false], [this.panel, true]] as const) e.addEventListener('click', (c) => { this.pressed = inside ? (c.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item ?? '' : null; }, true);
