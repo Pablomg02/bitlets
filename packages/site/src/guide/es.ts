@@ -143,11 +143,11 @@ ${p.figure('miner', 'Un bug redondo con casco amarillo y pico, junto a un montó
 <p>Al primer golpe pide ayuda, y los bugs pequeños que estén a menos de ${p.metres(p.BUGS.miner.calls.reach)} van a por ti. Mira antes alrededor, o date prisa.</p>
 <h2>El Cortafuegos</h2>
 ${p.figure('firewall', 'El Cortafuegos marca un círculo rojo en el suelo mientras un bit huye')}
-<p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando.</p>
+<p>Vive entre ruinas, cerca del centro de la isla. Antes de golpear pinta un círculo rojo en el suelo: tienes algo menos de un segundo para salir. Quien se quede dentro pierde ${p.n(p.BUGS.firewall.damage)} de vida y sale volando. Si le disparas desde lejos, te lanza cosas adonde vas a estar: no retrocedas en línea recta, cambia de dirección.</p>
 <p>Al caer suelta ${p.tokens(p.BUGS.firewall.tokens)}, una habilidad y un ${p.t.weapon.raygun.toLowerCase()} con una skin que solo tiene él. También una armadura pesada.</p>
 <h2>El Ganso</h2>
 ${p.figure('goose', 'El Ganso, enfadado, persigue a un bit rosa junto al lago')}
-<p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
+<p>Hay uno y no para quieto. Vive lejos de la costa, aunque puede seguirte hasta allí. Si lo borran, vuelve al cabo de un rato. Corre más que tú, incluso con el cuchillo, pero se cansa: si aguantas unos segundos, te deja en paz. Si le disparas desde lejos, se para, grazna y embiste en línea recta: apártate a un lado. Con un ${p.t.patch.overclock} corres más que él, salvo si llevas un fusil, el francotirador o un arma de energía.</p>
 <p>Merece la pena: suelta ${p.tokens(p.BUGS.goose.tokens)}, una habilidad, una armadura pesada y su propio ${p.t.weapon.raygun.toLowerCase()}. Nadie sabe quién lo programó.</p>
 <h2>El Ransomware</h2>
 ${p.figure('ransomware', 'El Ransomware, un candado rojo con patas, dispara con un congelador a un bit que se aleja, cubierto de hielo')}
@@ -205,7 +205,7 @@ ${p.shelf('hardware', { smg: 'Muchas balas en un momento, de cerca.', shotgun: '
 <h2 id="upgrades">Mejoras</h2>
 <p>En la pestaña de mejoras, la máquina mejora <strong>el arma que llevas en la mano</strong>, también la básica, paso a paso:</p>
 ${p.upgrades(['Paso', 'Dispara y recarga', 'Daño', 'Dónde', 'Precio'], ['Cualquier máquina', 'Solo en el centro'])}
-<p>Solo valen los tokens que hayas ganado en la isla en esa vida. <strong>La mejora también es solo para esa vida:</strong> si subes el arma a la nube, se guarda como la encontraste. Si te borran, el arma cae al suelo ya mejorada y la coge otro.</p>
+<p>Solo valen los tokens que hayas ganado en la isla en esa vida. <strong>La mejora también es solo para esa vida:</strong> si subes el arma a la nube, se guarda como la encontraste y te devuelven la mitad de lo que costaron sus mejoras, las pagaras tú u otro. Si te borran, el arma cae al suelo ya mejorada y la coge otro.</p>
 <p>Con una MK5 ganas a casi cualquiera que lleve la misma arma. Contra dos a la vez, no. Además, todos ven en el mapa a quien lleva una.</p>
 <h2>Defensa</h2>
 ${p.shelf('armor', { light: `Absorbe ${p.ARMOR.light.points} de daño antes que tu vida.`, medium: `Lo mismo, con ${p.ARMOR.medium.points}.`, charge: `Repone ${p.CHARGE.points} puntos de la armadura que llevas.`, bomb: 'Para proponer un pacto. Cada uno cuesta el doble que el anterior.' })}
@@ -257,7 +257,7 @@ ${p.bonus()}
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>
-<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, como un punto amarillo.</li>
+<li>No esperes a ir primero. A quien más tokens lleva lo ve todo el mundo en el mapa, como un punto amarillo. A partir de ${p.n(p.HUNT.from)} van a por él, y también a por quien suba tanto. Te avisamos: encárgate de quien venga y sube después, que tardan un rato en volver.</li>
 <li>Borra primero los bugs que tengas cerca. Una fuga despistada también interrumpe la subida.</li>
 <li>Guarda el escudo para los últimos segundos. Para todo el daño, y con él la subida no se corta.</li>
 <li>Si has hecho un pacto, que te cubran. Subir por turnos es de lo mejor que tiene ir en grupo.</li>

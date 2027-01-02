@@ -4,6 +4,7 @@
  * and stand still to shoot, and reloading is the moment to go for them.
  */
 import { AMMO, BUGS, FROZEN, WIELD, gunStats, type BugSpec } from '../content.ts';
+import { BONUS_SHARED } from '../economy.ts';
 import { MUZZLE, ammoOf, loadedOf, pull, startReload, stepGun } from '../gun.ts';
 import { angleTo, clamp, lerp } from '../math.ts';
 import { BIT_RADIUS, thaw } from '../movement.ts';
@@ -92,5 +93,5 @@ function strike(sim: Sim, bug: Bug) {
 /** Whoever has just been deleted has already dropped what it had. */
 function rob(sim: Sim, bug: Bug, b: Bit, part: number) {
   const tokens = b.gone ? 0 : Math.floor(b.tokens * part); if (!tokens) return;
-  takeBrought(b, bug, tokens); b.tokens -= tokens; bug.pile += tokens; bug.robbed = b.bot; sim.events.notice(b, 'ransomed', { tokens });
+  takeBrought(b, bug, tokens, Math.min(BONUS_SHARED, sim.partners(b).length)); b.tokens -= tokens; bug.pile += tokens; bug.robbed = b.bot; sim.events.notice(b, 'ransomed', { tokens });
 }

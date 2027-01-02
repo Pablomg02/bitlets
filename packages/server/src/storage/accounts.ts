@@ -36,7 +36,7 @@ type Kind = 'weapon' | 'ability' | 'armor';
 export type Ending = 'deleted' | 'uploaded' | 'left';
 export interface Outcome { life: Life; ending: Ending; tokens: number; /** What goes to the inventory, when uploading. */ weapon?: Held | null; ability?: AbilityId | null; armor?: Worn | null; supplies?: Supplies; /** What of what it came in with had been bought in the armoury. */ marks?: Marks }
 /** What a finished life left. `sold`, `abilitySold` and `armorSold` are what the weapon, the ability and the armour were sold for because there was no room for them. `supplies` is what did fit: the rest is lost. */
-export interface Saved { unlocked: Unlock[]; won: Won[]; /** What uploading so much has added. */ bonus: number; sold: number; abilitySold: number; armorSold: number; supplies: Supplies;
+export interface Saved { unlocked: Unlock[]; won: Won[]; /** What uploading so much has added. */ bonus: number; /** What came back of the upgrades of its weapons. */ refund: number; sold: number; abilitySold: number; armorSold: number; supplies: Supplies;
   /** The ids of what is in the inventory now. */
   stored?: number; storedAbility?: number; storedArmor?: number;
   /** Whether it beats every upload from before. The first one has nothing to beat. */
@@ -586,12 +586,12 @@ export class Accounts {
   }
   /** Returns what did not fit was sold for. */
   private write(id: number, { life, ending, tokens: carried, weapon: gun, ability, armor, supplies, marks }: Outcome): Omit<Saved, 'unlocked' | 'next' | 'opens'> {
-    if (!this.nameOf(id)) return { best: false, bonus: 0, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
+    if (!this.nameOf(id)) return { best: false, bonus: 0, refund: 0, won: [], errand: null, sold: 0, abilitySold: 0, armorSold: 0, supplies: noSupplies() };
     const stored = gun ? this.store(id, 'weapon', gun.id, gun.skin, 1, gun.trait) : null, storedAbility = ability ? this.store(id, 'ability', ability) : null, storedArmor = armor ? this.store(id, 'armor', armor.id, 'stock', armor.points) : null;
     const sold = gun && !stored ? saleValue(gun.id) : 0, abilitySold = ability && !storedAbility ? abilitySale(ability) : 0, armorSold = armor && !storedArmor ? armorSale(armor.id, armor.points) : 0, tokens = carried + sold + abilitySold + armorSold, kept = supplies ? this.storeSupplies(id, supplies) : noSupplies();
     // Only the saved tokens get it: a record, a challenge and the league count what was won.
-    const bonus = ending === 'uploaded' ? bonusOf(life, carried) : 0;
-    this.add(id, tokens + bonus); this.touch(id);
+    const bonus = ending === 'uploaded' ? bonusOf(life, carried) : 0, refund = ending === 'uploaded' ? life.refund ?? 0 : 0;
+    this.add(id, tokens + bonus + refund); this.touch(id);
     for (const item of life.held) this.discover(id, item);
     const weapon = this.db.prepare('INSERT INTO weapon_stats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET seconds = seconds + excluded.seconds, kills = kills + excluded.kills, deaths = deaths + excluded.deaths');
     for (const [w, s] of Object.entries(life.weapons)) weapon.run(id, w, s.seconds, s.kills, s.deaths);
@@ -604,7 +604,7 @@ export class Accounts {
     this.db.prepare('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)').run(id, 'best_upload', gained);
     // After the totals: this upload may be the one that opens it.
     this.leagues.add(id, wonForLeague(life, carried), this.inLeague(id));
-    const did = wonIn(life, ending, tokens); return { won: this.push(id, did), bonus, errand: this.errands.push(id, did), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
+    const did = wonIn(life, ending, tokens); return { won: this.push(id, did), bonus, refund, errand: this.errands.push(id, did), best: before > 0 && gained > before, ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}), sold, abilitySold, armorSold, supplies: kept };
   }
 
   /* ---------- Challenges with a deadline ---------- */

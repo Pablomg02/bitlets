@@ -79,12 +79,13 @@ many as on its best day.
 | `tip` | Collected from the servers of a plot | People |
 | `armory` | Spent in the armoury. Half of it is what those things would sell for, and counts again as `gear` when they go to a match, so the report only takes the other half | People |
 | `bonus` | Added to an upload for winning a lot in one life. It never touches the island, and `t_life` does not have it | People |
+| `refund` | Given back for the upgrades of the weapons that somebody uploads with. The same as `bonus` in everything else | People |
 | `gear` | What the weapons, abilities, armour, bullets and consumables that they bring from the inventory would sell for. Nobody buys the last two, so they count as half of what they are worth, like the rest. Not what a challenge has given and is still protected, which never leaves the account | People |
 
 The first four less the next four are the tokens on the island at that moment, exactly. What The Ransomware has taken is still on the island: it only counts as `removed` if the match ends with it. For people alone, or for bots, they are not: each pick
 up what the others drop. A deleted bit drops 5 tokens even if it had none, and `vanished` is that much lower.
 
-The last six never touch the island, and neither do the things that a person uploads: they go to their inventory. `t_life` does count them, as what
+The last seven never touch the island, and neither do the things that a person uploads: they go to their inventory. `t_life` does count them, as what
 they would sell for, in `brought` and in `tokens`. So `brought` has more values than the ones of the menu, and the report puts each life in the first of those that
 covers it.
 

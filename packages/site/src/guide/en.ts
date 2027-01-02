@@ -143,11 +143,11 @@ ${p.figure('miner', 'A round bug with a yellow helmet and a pick, next to a heap
 <p>At the first blow it calls for help, and the small bugs within ${p.metres(p.BUGS.miner.calls.reach)} come after you. Look around first, or be quick.</p>
 <h2>The Firewall</h2>
 ${p.figure('firewall', 'The Firewall marks a red circle on the ground while a bit runs away')}
-<p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back.</p>
+<p>It lives among ruins, near the centre of the island. Before it strikes it paints a red circle on the ground: you have a little under a second to get out. Anyone still inside loses ${p.n(p.BUGS.firewall.damage)} health and gets thrown back. If you shoot at it from afar, it throws things at where you are going to be: do not back away in a straight line, turn.</p>
 <p>When it falls it drops ${p.tokens(p.BUGS.firewall.tokens)}, an ability and a ${p.t.weapon.raygun.toLowerCase()} with a skin nobody else has. Heavy armour too.</p>
 <h2>The Goose</h2>
 ${p.figure('goose', 'The Goose, angry, chases a pink bit by the lake')}
-<p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
+<p>There is one, always on the move. It lives away from the coast, though it may follow you there. If it gets deleted, it comes back after a while. It is faster than you, even with a knife, but it gets tired: hold out for a few seconds and it leaves you alone. If you shoot at it from afar, it stops, honks and charges in a straight line: step aside. With an ${p.t.patch.overclock} you outrun it, unless you carry a rifle, the sniper rifle or an energy weapon.</p>
 <p>It is worth the trouble: it drops ${p.tokens(p.BUGS.goose.tokens)}, an ability, heavy armour and its own ${p.t.weapon.raygun.toLowerCase()}. Nobody knows who wrote it.</p>
 <h2>The Ransomware</h2>
 ${p.figure('ransomware', 'The Ransomware, a red padlock with legs, shoots a freezer at a bit that walks away, covered in ice')}
@@ -205,7 +205,7 @@ ${p.shelf('hardware', { smg: 'A lot of bullets in a moment, up close.', shotgun:
 <h2 id="upgrades">Upgrades</h2>
 <p>Under upgrades, the machine improves <strong>the weapon in your hands</strong>, a basic one too, step by step:</p>
 ${p.upgrades(['Step', 'Shoots and reloads', 'Damage', 'Where', 'Price'], ['Any machine', 'Only in the middle'])}
-<p>It only takes tokens that you have won on the island in that life. <strong>The upgrade is only for that life too:</strong> if you upload the weapon, it is kept as you found it. If you get deleted, it falls to the ground with its upgrades and somebody else takes it.</p>
+<p>It only takes tokens that you have won on the island in that life. <strong>The upgrade is only for that life too:</strong> if you upload the weapon, it is kept as you found it, and you get back half of what its upgrades cost, whether you paid for them or not. If you get deleted, it falls to the ground with its upgrades and somebody else takes it.</p>
 <p>With an MK5 you beat nearly anybody who has the same weapon. Not two at once. And everybody sees on the map who carries one.</p>
 <h2>Defence</h2>
 ${p.shelf('armor', { light: `Absorbs ${p.ARMOR.light.points} damage before your health does.`, medium: `The same, with ${p.ARMOR.medium.points}.`, charge: `Restores ${p.CHARGE.points} points of the armour you wear.`, bomb: 'To offer a pact. Each one costs twice as much as the last.' })}
@@ -257,7 +257,7 @@ ${p.bonus()}
 <h2>Not getting caught</h2>
 <ul class="plain">
 <li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>
-<li>Do not wait until you are in the lead. Everybody can see whoever carries the most tokens on the map, as a yellow dot.</li>
+<li>Do not wait until you are in the lead. Everybody can see whoever carries the most tokens on the map, as a yellow dot. From ${p.n(p.HUNT.from)} on somebody comes for them, and for whoever uploads that much. You are told: deal with whoever comes and upload afterwards, because they take a while to come back.</li>
 <li>Delete the bugs nearby first. A stray leak interrupts the upload too.</li>
 <li>Save your shield for the last seconds. It stops all damage, and with it the upload goes on.</li>
 <li>If you have made a pact, get them to cover you. Taking turns to upload is one of the best things about being in a group.</li>

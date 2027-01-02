@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   COMING_BACK, Lens, PRESS, PROTOCOL, RESUME_SECONDS, SNAPSHOT_RATE, Sim, SnapshotWriter, TICK_RATE, MAX_HP, abilityOut, abilitySale, armorSale, clamp, foundOf, fullHp, hasSupplies, isBare, isStorable, makePeace, noSupplies, saleValue, suppliesOut, suppliesValue,
   type AbilityId, type Bit, type BotChoice, type ClientMessage, type Held, type InputTick, type Life, type Lost, type MatchSummary, type NoticeCode, type Outfit, type ServerMessage, type SpawnOptions, type WeaponId, type WeaponSkin, type Unlock, type Supplies, type Worn,
-  WARES,
+  WARES, refundOf,
 } from '@bitlets/shared';
 import type { Ending } from '../storage/accounts.ts';
 import { noMarks, type Marks } from '../storage/armories.ts';
@@ -232,12 +232,12 @@ export class Room {
   }
 
   private end(p: Player, how: 'deleted' | 'uploaded', tokens: number, lost: number, by?: End['by'], cut = false) {
-    p.endedAt = Date.now();
+    p.endedAt = Date.now(); if (how === 'uploaded' && !this.isPrivate) { const back = refundOf(p.bit); if (back) p.bit.life.refund = back; }
     const saved = this.host.finish(p, how === 'deleted' && !by ? 'left' : how, tokens, !this.isPrivate, this), summary = summaryOf(p.bit.life, tokens + (saved.weapon?.sold ?? 0) + (saved.ability?.sold ?? 0) + (saved.armor?.sold ?? 0), lost, p.discovered);
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
     this.telemetry?.visit(p.lives, p.uploaded, cut ? 'stopped' : how === 'deleted' && !by ? 'left' : how); p.uploaded ||= how === 'uploaded';
-    if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false);
+    if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false); if (saved.refund) this.telemetry?.flow('refund', saved.refund, false);
     if (cut) return;
     if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
   }

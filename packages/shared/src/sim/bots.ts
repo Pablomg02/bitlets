@@ -19,6 +19,7 @@ import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, mightOf, needs, prefers, tierOf } from './weapons.ts';
 import { doesUpgrade, nextFor } from './upgrades.ts';
+import { preyInSight } from './hunt.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
 /** Also for the neighbours of a city. */
@@ -32,7 +33,7 @@ export function botName(sim: Sim) {
 }
 export const newBrain = (rng: Rng, level: BotLevel): Brain => ({
   level, skill: BOT_LEVELS[level], wait: rng.range(0, 0.3), side: rng.chance(0.5) ? 1 : -1, goalX: 0, goalY: 0, detour: null, target: null, foe: null, foeFor: 0, fleeing: false, temper: rng.next(),
-  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, raid: false, manners: newManners(),
+  slip: 0, seenX: 0, seenY: 0, watched: 0, swerve: 0, alert: false, exit: 0, trick: null, markX: 0, markY: 0, markFor: 0, shy: 0, raid: false, prey: null, manners: newManners(),
 });
 
 /** The direction closest to `dir` that is not blocked right ahead. */
@@ -76,6 +77,8 @@ function plan(sim: Sim, b: Bit, brain: Brain) {
     const wanted = pickFight(sim, b, brain);
     if (wanted && (!foe || wanted.kind === 'bit')) { foe = wanted; if (foe.kind === 'bit') { brain.foe = foe; brain.foeFor = 6; } }
   }
+  // On its way to somebody it does not stop for a bug.
+  if (brain.prey && !b.upload && (!foe || foe.kind === 'bug')) { foe = preyInSight(sim, b, brain); brain.foe = foe; if (foe) brain.foeFor = 6; }
   brain.target = foe && !foe.gone && (brain.foe === foe || sim.world.sees(b, foe)) ? foe : null;
   if (brain.target !== before) { brain.watched = 0; brain.trick = null; }
   brain.fleeing = !!brain.target && !b.traitor && losing(sim, b, brain, brain.target);
@@ -236,6 +239,7 @@ function errands(sim: Sim, b: Bit, brain: Brain) {
   for (const o of sim.loot) { const d = gap(b, o); if (d < near && fetches(b, brain, o)) { near = d; l = o; } }
   if (l) { brain.detour = [l.x, l.y]; return; }
   const raid = raidWay(sim, b, brain); if (raid) { brain.detour = raid; return; }
+  if (brain.prey && !b.boss) { brain.detour = [brain.prey.x, brain.prey.y]; return; }
   const box = boxFor(sim, b, 200 + skill.sight * 0.6, skill.judgement > 0.5); if (box) { if (box === boxNear(sim, b)) openBox(sim, b, box); else brain.detour = [box.x, box.y]; return; }
   shop(sim, b, brain); if (brain.detour) return;
   if (!b.boss && !saves(b, brain) && b.tokens > skill.bank * (0.8 + brain.temper * 0.5) && !b.upload && b.calm > 3 && !sim.bitsNear(b.x, b.y, 600 * skill.judgement).some((o) => o !== b && !hidden(o))) { sim.toggleUpload(b); return; }
@@ -368,8 +372,11 @@ function sidestep(sim: Sim, b: Bit, brain: Brain): number | null {
   const { react } = brain.skill;
   // Everybody understands a red circle on the ground.
   for (const m of sim.meteors) if (m.wait <= 0 && !m.off && m.by !== b && !m.friends.includes(b) && METEOR_SECONDS - m.left > react * 0.6 && gap(m, b) < m.r + 14) return facing(m, b);
+  for (const q of sim.lobs) if (q.warning - q.left > react * (brain.alert ? 0.6 : 1.3) && gap(q, b) < q.r + 16) return facing(q, b);
   const out = outOfBlow(sim, b, react * (brain.alert ? 0.6 : 1.3), brain.side); if (out !== null) return out;
   if (!brain.alert) return null;
+  // Across the way of whatever is about to run over it.
+  const goose = brain.target?.kind === 'bug' ? brain.target : null; if (goose && (BUGS[goose.type] as BugSpec).charges && (goose.line > 0 || goose.rush > 0) && gap(goose, b) < 620) return facing(goose, b) + (Math.PI / 2) * brain.side;
   for (const f of sim.frosts) if (f.by !== b && !f.friends.includes(b) && !sim.sameTeam(f.by, b) && FROST_SECONDS - f.left > react * 0.6 && gap(f, b) < PATCHES.frost.radius + 10) return facing(f, b);
   if (brain.target?.kind === 'bug' || brain.foe?.kind === 'bug') for (const m of sim.striking) {
     if (m.gone || m.windup <= 0 || sim.friendly(m, b) || Math.abs(m.x - b.x) > 200) continue;
