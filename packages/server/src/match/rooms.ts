@@ -24,6 +24,7 @@ const ROOMS_PER_ADDRESS = [2, 2, 4];
 /** Times a minute that an address may ask to enter a match, for each connection it may have. Each one is work for the matches, and also a way to look for private rooms by trying codes. */
 const JOINS_PER_CONNECTION = 5;
 const EMPTY_ROOM_MS = 60_000, JOIN_DEADLINE_MS = 5000, MESSAGES_PER_SECOND = 90;
+const STEP_MS = 1000 / TICK_RATE;
 /**
  * How long it remembers how the life of somebody who did not come back ended, if nobody asks, and how many of them. For an account a day, because whoever finds their inventory empty finds it the next
  * time that they play. For a guest as long as what they upload waits for an account: there is nothing else to look at afterwards.
@@ -56,7 +57,10 @@ export class Rooms implements RoomHost {
   readonly rooms = new Map<string, Room>();
   readonly friends = new Friends();
   /** Where people wait for an elimination. */
-  readonly lobbies = new Lobbies((lobby, who) => this.start(lobby, who), (lobby) => [...this.rooms.values()].some((r) => r.invite === lobby.code && !r.isOver));
+  readonly lobbies = new Lobbies((lobby, who) => this.start(lobby, who), (lobby) => {
+    for (const r of this.rooms.values()) if (r.invite === lobby.code && !r.isOver) return true;
+    return false;
+  });
   /** How each one who waits goes in. */
   private entries = new Map<Waiter, (room: Room) => void>();
   private config: Config;
@@ -69,8 +73,8 @@ export class Rooms implements RoomHost {
   private lines = new Set<{ ws: WebSocket; quiet: number }>();
   private lost = { accounts: new Fleeting<Who, Missed>(MISSED_MS, Date.now, MOST_MISSED), guests: new Fleeting<Who, Missed>(MISSED_GUEST_MS, Date.now, MOST_MISSED) };
   private watch: NodeJS.Timeout;
-  private timer: NodeJS.Timeout;
-  private last = performance.now();
+  private timer: NodeJS.Timeout | undefined;
+  private last = 0;
   private debt = 0;
   private closed = false;
   /** When the matches end because another version is about to come in, or null. */
@@ -85,34 +89,53 @@ export class Rooms implements RoomHost {
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
     this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.era = accounts.resets(); this.watch = setInterval(() => this.look(), lookEvery);
     this.connections = new Places(config.maxPerAddress); this.joins = new Limiter(JOINS_PER_CONNECTION * config.maxPerAddress, 60_000, Date.now);
-    this.lobbies.size = Math.min(config.roomSize, ELIMINATION.size); this.lobbies.near = () => [...this.rooms.values()].some((r) => r.mode === 'elimination' && !r.isPrivate && [...r.players].some((p) => p.bit.gone && p.ws)); this.timer = setTimeout(() => this.advance(), 0);
+    this.lobbies.size = Math.min(config.roomSize, ELIMINATION.size); this.lobbies.changed = () => this.watchLobbies();
+    this.lobbies.near = () => {
+      for (const r of this.rooms.values()) if (r.mode === 'elimination' && !r.isPrivate) for (const p of r.players) if (p.bit.gone && p.ws) return true;
+      return false;
+    };
   }
 
   get playerCount() { let n = this.lobbies.waiting.length; for (const r of this.rooms.values()) n += r.players.size; return n; }
   /** For whoever is choosing how to play: how many people there are in each of the public ones, and when the next elimination starts if somebody is already waiting. */
   get modes(): Record<Mode, { people: number }> & { elimination: { waiting: number; seconds: number | null } } {
-    const people = (mode: Mode) => [...this.rooms.values()].reduce((n, r) => n + (r.mode === mode && !r.isPrivate ? r.players.size : 0), 0), { waiting, starts } = this.lobbies.public;
-    return { king: { people: people('king') }, elimination: { people: people('elimination') + waiting.length, waiting: waiting.length, seconds: starts === null ? null : Math.max(0, Math.ceil((starts - Date.now()) / 1000)) } };
+    const { waiting, starts } = this.lobbies.public;
+    const modes = { king: { people: 0 }, elimination: { people: waiting.length, waiting: waiting.length, seconds: starts === null ? null : Math.max(0, Math.ceil((starts - Date.now()) / 1000)) } };
+    for (const r of this.rooms.values()) if (!r.isPrivate) modes[r.mode].people += r.players.size;
+    return modes;
   }
 
+  /** With no matches, sleep until a lobby needs attention. Opening the first room takes over this timer. */
+  private watchLobbies() {
+    if (this.closed || this.rooms.size) return;
+    clearTimeout(this.timer); this.load = 0;
+    const delay = this.lobbies.waitMs;
+    this.timer = delay === null ? undefined : setTimeout(this.advance, delay);
+  }
   /**
    * Fixed steps whatever the timer does. After a long pause the matches slow down instead of racing to catch up. It wakes up just when the
    * next step is due: what the snapshots come early or late, the players see as delay.
    */
-  private advance() {
-    const now = performance.now(), step = 1000 / TICK_RATE;
-    this.debt = Math.min(this.debt + now - this.last, step * 8); this.last = now; this.lobbies.tick();
-    while (this.debt >= step) {
-      this.debt -= step;
+  private advance = () => {
+    if (!this.rooms.size) { this.lobbies.tick(); this.watchLobbies(); return; }
+    const now = performance.now();
+    this.debt = Math.min(this.debt + now - this.last, STEP_MS * 8); this.last = now; this.lobbies.tick();
+    while (this.debt >= STEP_MS) {
+      this.debt -= STEP_MS;
       const t = performance.now();
-      for (const [code, r] of this.rooms) {
+      for (const r of this.rooms.values()) {
+        const { code } = r;
         try { r.tick(); } catch (e) { console.error(`Room ${code} closed by an error:`, e); r.close(); this.rooms.delete(code); if (r.invite) this.lobbies.ended(r.invite); continue; }
         if (r.isSpent || (!r.players.size && Date.now() - r.emptySince > EMPTY_ROOM_MS)) { r.close(); this.rooms.delete(code); if (r.invite) this.lobbies.ended(r.invite); }
       }
       this.load += (performance.now() - t - this.load) * 0.02;
     }
-    if (!this.closed) this.timer = setTimeout(() => this.advance(), Math.ceil(step - this.debt));
-  }
+    if (this.closed) return;
+    if (!this.rooms.size) { this.watchLobbies(); return; }
+    // The time spent here already comes out of the wait. Count it in the debt only on the next call.
+    const spent = performance.now() - now;
+    this.timer = setTimeout(this.advance, Math.max(1, Math.ceil(STEP_MS - this.debt - spent)));
+  };
 
   /* ---------- Another version ---------- */
   get updating() { return this.ends !== null; }
@@ -139,6 +162,10 @@ export class Rooms implements RoomHost {
     if (!this.fits(isPrivate, owner, mode)) return null;
     const room = new Room(this.newCode(), isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry, bots, mode);
     room.era = this.era; this.rooms.set(room.code, room);
+    if (this.rooms.size === 1) {
+      clearTimeout(this.timer); this.debt = 0; this.last = performance.now();
+      this.timer = setTimeout(this.advance, Math.ceil(STEP_MS));
+    }
     return room;
   }
   /** What sort of private match a code leads to, or null if to none. */
