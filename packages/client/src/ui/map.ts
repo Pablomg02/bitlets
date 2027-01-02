@@ -5,7 +5,7 @@ import { PALETTE } from '../render/palette.ts';
 import { faceOf, h, plate, tokens } from './dom.ts';
 import { abilityIcon, armorIcon, weaponIcon } from './icons.ts';
 import { markIcon, paintMark, type MarkId } from './marks.ts';
-import { around, isWhole, nearby, spot, whole, type Frame } from './radar.ts';
+import { around, eachNearby, isWhole, spot, whole, type Frame } from './radar.ts';
 
 const INK = PALETTE.ink, TITLE = "'Titan One', sans-serif", ALLY = '#7ef0b0';
 /** More or less the colour of the ground in each one. */
@@ -57,13 +57,20 @@ function drawMarks(c: CanvasRenderingContext2D, match: Match, f: Frame, s: numbe
     // The workshop stands for its whole square: from so far away, the machines around it would cover it.
     for (const m of machines) if (m.kind === 'upgrades') put('workshop', m.x, m.y, s * 1.15); else if (Math.hypot(m.x - SQUARE.x, m.y - SQUARE.y) > SQUARE.r) put('machine', m.x, m.y);
   } else {
-    for (const { mark, x, y, big } of nearby(match.scene)) { const at = spot(f, x, y, 0); if (at.out) continue; if (mark === 'token') { c.fillStyle = INK; c.beginPath(); c.arc(at.x, at.y, s * 0.19, 0, 7); c.fill(); c.fillStyle = '#ffcf4a'; c.beginPath(); c.arc(at.x, at.y, s * 0.12, 0, 7); c.fill(); } else paintMark(c, mark, at.x, at.y, s * (big ? 1.35 : mark === 'bug' ? 0.85 : mark === 'thing' ? 0.7 : 0.95)); }
-    const far = (m: { x: number; y: number }) => Math.hypot(m.x - f.x - f.w / f.k / 2, m.y - f.y - f.h / f.k / 2), shops = machines.filter((m) => m.kind !== 'upgrades'), closest = Math.min(...shops.map(far));
-    for (const m of shops) if (far(m) === closest || !spot(f, m.x, m.y, 0).out) put('machine', m.x, m.y); put('workshop', SQUARE.x, SQUARE.y);
+    eachNearby(match.scene, (mark, x, y, big) => {
+      const at = spot(f, x, y, 0); if (at.out) return;
+      if (mark === 'token') { c.fillStyle = INK; c.beginPath(); c.arc(at.x, at.y, s * 0.19, 0, 7); c.fill(); c.fillStyle = '#ffcf4a'; c.beginPath(); c.arc(at.x, at.y, s * 0.12, 0, 7); c.fill(); }
+      else paintMark(c, mark, at.x, at.y, s * (big ? 1.35 : mark === 'bug' ? 0.85 : mark === 'thing' ? 0.7 : 0.95));
+    });
+    const far = (m: { x: number; y: number }) => Math.hypot(m.x - f.x - f.w / f.k / 2, m.y - f.y - f.h / f.k / 2);
+    let closest = Infinity; for (const m of machines) if (m.kind !== 'upgrades') closest = Math.min(closest, far(m));
+    for (const m of machines) if (m.kind !== 'upgrades' && (far(m) === closest || !spot(f, m.x, m.y, 0).out)) put('machine', m.x, m.y);
+    put('workshop', SQUARE.x, SQUARE.y);
   }
-  const bits = new Map(match.scene.bits.map((b) => [b.id, b])), friends = new Set(match.friends.map(([id]) => id)); for (const b of bits.values()) if (b.ally && !friends.has(b.id)) put('ally', b.x, b.y);
+  const { bits } = match.scene;
+  for (const b of bits) if (b.ally && !match.friends.some(([id]) => id === b.id)) put('ally', b.x, b.y);
   for (const [id, name, fx, fy, hp] of match.friends) {
-    if (!hp) continue; const { x, y } = bits.get(id) ?? { x: fx, y: fy }, at = put('ally', x, y); if (!names) continue;
+    if (!hp) continue; const b = bits.find((bit) => bit.id === id), at = put('ally', b?.x ?? fx, b?.y ?? fy); if (!names) continue;
     const size = s * 0.52, font = `800 ${size}px 'Figtree Variable', system-ui, sans-serif`; c.font = font; const half = c.measureText(name).width / 2 + size * 0.3; write(c, name, Math.min(f.w - half, Math.max(half, at.x)), at.y + (at.y > s * 1.3 ? -0.8 : 0.8) * s, size, ALLY, font);
   }
   const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= LEAD && best[3] >= 0) put('first', best[3], best[4]);
@@ -139,13 +146,13 @@ export class BigMap {
   }
   hide() { this.root.hidden = true; }
   draw(match: Match, picture: HTMLCanvasElement | null) {
-    if (!this.open) return; this.sells(match); this.share.hidden = match.mega?.[0] !== 3; const f = whole(WIDTH, HEIGHT);
+    if (!this.open) return; this.sells(match); const hidden = match.mega?.[0] !== 3; if (this.share.hidden !== hidden) this.share.hidden = hidden; const f = whole(WIDTH, HEIGHT);
     // The picture of the island arrives once and never changes.
     if (this.drawn !== picture) { this.drawn = picture; drawIsland(this.island.getContext('2d')!, f, 'big', picture); }
     const c = this.marks.getContext('2d')!, wide = this.marks.clientWidth || WIDTH; c.clearRect(0, 0, WIDTH, HEIGHT); drawMarks(c, match, f, ((wide < 520 ? SIZES.phone : SIZES.big) * WIDTH) / wide, true);
   }
   private sells({ market, wares }: Match) {
-    const x = t(); this.market.hidden = !market; if (!market) return; const time = `${market[1] ? x.marketCloses : x.marketOpens} ${clock(market[2])}`, stock = market[1] ? `${wares}` : '-'; if (this.clock.textContent !== time) this.clock.textContent = time;
+    const x = t(); if (this.market.hidden !== !market) this.market.hidden = !market; if (!market) return; const time = `${market[1] ? x.marketCloses : x.marketOpens} ${clock(market[2])}`, stock = market[1] ? `${wares}` : '-'; if (this.clock.textContent !== time) this.clock.textContent = time;
     if (this.stock !== stock) { this.stock = stock; this.wares.replaceChildren(...wares.map((w) => h('span', null, wareIcon(w), h('small', null, itemName(w)), tokens(MARKET.price[w])))); }
   }
 }
