@@ -345,7 +345,7 @@ export class Sim {
       if (value > 0) this.drop(x, y, { kind: 'token', value, bot, ...(brought ? { brought: value * brought } : {}) }, 0, x + Math.cos(a) * d, y + Math.sin(a) * d);
     }
   }
-  nearLoot(b: Bit) { return closest(this.loot.filter((l) => (l.kind === 'weapon' || l.kind === 'ability') && (!l.only || l.only === b)), b, TAKE_REACH); }
+  nearLoot(b: Bit) { return closest(this.loot, b, TAKE_REACH, (l) => (l.kind === 'weapon' || l.kind === 'ability') && (!l.only || l.only === b)); }
 
   take(b: Bit, l: Loot) {
     if (l.kind !== 'weapon' && l.kind !== 'ability') return;
@@ -367,11 +367,11 @@ export class Sim {
   /** The closest one: some stand next to each other. */
   machineNear(b: Bit, reach = MACHINE_REACH): Machine | null { return closest(this.world.machines, { x: b.x, y: b.y - 20 }, reach); }
   private vehicleNear(b: Bit) {
-    return closest(this.vehicles.filter((v) => (v.driver ? v.kind === 'moto' && !v.passenger && this.sameTeam(v.driver, b) : v.battery >= 0.06)), b, RIDE_REACH);
+    return closest(this.vehicles, b, RIDE_REACH, (v) => v.driver ? v.kind === 'moto' && !v.passenger && this.sameTeam(v.driver, b) : v.battery >= 0.06);
   }
   private recruit(b: Bit) {
     if (!b.bombs || b.boss || !teamLeft(this, b)) return null;
-    return closest(this.bits.filter((o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.crew && !o.offer && !o.ride && !this.allies(o).length), b, PACT.reach);
+    return closest(this.bits, b, PACT.reach, (o) => o !== b && !o.gone && !isHidden(o) && !o.boss && !o.crew && !o.offer && !o.ride && !this.allies(o).length);
   }
   hint(b: Bit): UseHint | null {
     if (b.gone) return null;
@@ -512,7 +512,10 @@ export class Sim {
     }
     if (b.brain) think(this, b, b.brain, dt);
     const kind = b.reload > 0 ? ammoOf(b.weapon.id) : null, had = kind ? b.ammo[kind] : 0; stepGun(b, dt); if (kind && b.ammo[kind] < had) spendGiven(b, kind, had - b.ammo[kind]); stepOrder(this, b, dt);
-    for (const k of ['shield', 'truce', 'cloak', 'overclock', 'encrypt', 'frost', 'frozen', 'immune'] as const) b[k] = Math.max(-1, b[k] - dt);
+    // At every tick for every bit, avoid looking up all the timers by name.
+    b.shield = Math.max(-1, b.shield - dt); b.truce = Math.max(-1, b.truce - dt); b.cloak = Math.max(-1, b.cloak - dt);
+    b.overclock = Math.max(-1, b.overclock - dt); b.encrypt = Math.max(-1, b.encrypt - dt);
+    b.frost = Math.max(-1, b.frost - dt); b.frozen = Math.max(-1, b.frozen - dt); b.immune = Math.max(-1, b.immune - dt);
     // Hidden, nobody sees its line: it warns when it comes out.
     if (isHidden(b) && isAiming(b)) takeAim(b);
     stepSign(b, dt); b.cooldowns[0] = Math.max(0, b.cooldowns[0] - dt); b.cooldowns[1] = Math.max(0, b.cooldowns[1] - dt);
@@ -561,7 +564,8 @@ export class Sim {
     const on = this.bits.filter((b) => !b.gone && !b.ride);
     for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
       const a = on[i]!, b = on[j]!, dx = b.x - a.x; if (dx > 42 || dx < -42) continue;
-      const dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; if (d >= 42) continue;
+      const dy = b.y - a.y; if (Math.abs(dy) >= 42) continue;
+      const d = Math.hypot(dx, dy) || 1; if (d >= 42) continue;
       const p = (42 - d) / 2; a.x -= (dx / d) * p; a.y -= (dy / d) * p; b.x += (dx / d) * p; b.y += (dy / d) * p;
     }
   }
@@ -573,17 +577,17 @@ export class Sim {
   }
   /** Who is in each column of the island, so that bullets and loot only look at whoever is more or less there. It is only good until the next call. */
   private inColumns(...lists: (Bit | Bug)[][]) {
-    const { columns } = this; for (const c of columns) c.length = 0;
+    const { columns } = this; for (const c of columns) if (c.length) c.length = 0;
     for (const list of lists) for (const o of list) if (!o.gone) { if (o.r <= WIDEST) columns[columnOf(o.x)]!.push(o); else for (let c = columnOf(o.x - o.r), end = columnOf(o.x + o.r); c <= end; c++) columns[c]!.push(o); }
     return columns;
   }
   private stepBullets(dt: number) {
     if (!this.bullets.length) return;
-    const columns = this.inColumns(this.bits, this.bugs);
+    const columns = this.inColumns(this.bits, this.bugs), close: (Bit | Bug)[] = [];
     this.bullets = this.bullets.filter((q) => {
       q.age += dt; if ((q.left -= dt) <= 0) return false;
       // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
-      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5, close: (Bit | Bug)[] = [];
+      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5; if (close.length) close.length = 0;
       for (let c = columnOf(q.x - WIDEST - span), end = columnOf(q.x + WIDEST + span); c <= end; c++) for (const o of columns[c]!) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
       for (let i = 0; i < 2; i++) {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
@@ -601,19 +605,35 @@ export class Sim {
     });
   }
 
+  /** The closest bit that wants it. Hidden bits only pick up what they touch, and then they come first. */
+  private collector(l: Loot): Bit | null {
+    let best: Bit | null = null, hidden = false, distance = Infinity;
+    for (let c = columnOf(l.x - LOOT_PULL), end = columnOf(l.x + LOOT_PULL); c <= end; c++) for (const b of this.columns[c]!) {
+      const dx = b.x - l.x; if (Math.abs(dx) >= LOOT_PULL || b.kind !== 'bit') continue;
+      const dy = b.y - l.y; if (Math.abs(dy) >= LOOT_PULL || (l.only && l.only !== b)) continue;
+      const hides = isHidden(b); if (hidden && !hides) continue;
+      const d = Math.hypot(dx, dy); if (d >= (hides ? TOUCH : LOOT_PULL)) continue;
+      // Columns can put bits in a different order. A tie still goes to whoever came into the match first.
+      if (best && hidden === hides && (d > distance || (d === distance && this.bits.indexOf(b) >= this.bits.indexOf(best)))) continue;
+      if (l.kind === 'patch' && b.patches.length >= MAX_PATCHES) continue;
+      if (l.kind === 'ammo' && b.ammo[l.ammo] >= AMMO[l.ammo].max) continue;
+      if (l.kind === 'armor' && !isBetter(b.armor, { id: l.armor, points: l.points })) continue;
+      best = b; hidden = hides; distance = d;
+    }
+    return best;
+  }
+
   private stepLoot(dt: number) {
-    // It does not fly towards whoever is hidden, or it would show where they are: they only pick up what they touch.
-    const on = this.bits.filter((b) => !b.gone), pulls = on.filter((b) => !isHidden(b)), hides = on.filter(isHidden), columns = this.inColumns(on);
+    // Drop references to the last targets even when there is nothing to pick up.
+    if (!this.loot.length) { this.inColumns(); return; }
+    this.inColumns(this.bits);
     this.loot = this.loot.filter((l) => {
       l.age += dt;
       if (l.kind === 'weapon' || l.kind === 'ability') return l.age < (l.only ? MEGA.loot.seconds : 26);
       if (l.age < 0.4) { l.x += (l.toX - l.x) * dt * 9; l.y += (l.toY - l.y) * dt * 9; return true; }
-      // Most things have nobody around: that is found out first, without making any list.
-      let near = false; for (let c = columnOf(l.x - LOOT_PULL), end = columnOf(l.x + LOOT_PULL); c <= end && !near; c++) for (const o of columns[c]!) if (Math.abs(o.x - l.x) < LOOT_PULL && Math.abs(o.y - l.y) < LOOT_PULL) { near = true; break; }
-      const wants = (all: Bit[]) => { const list = l.only ? all.filter((o) => o === l.only) : all; return l.kind === 'patch' ? list.filter((o) => o.patches.length < MAX_PATCHES) : l.kind === 'ammo' ? list.filter((o) => o.ammo[l.ammo] < AMMO[l.ammo].max) : l.kind === 'armor' ? list.filter((o) => isBetter(o.armor, { id: l.armor, points: l.points })) : list; };
-      const touching = near && hides.length ? closest(wants(hides), l, TOUCH) : null, b = touching ?? (near ? closest(wants(pulls), l, LOOT_PULL) : null);
+      const b = this.collector(l);
       if (b) {
-        if (!touching) { const k = 1 - Math.exp(-dt * 9); l.x += (b.x - l.x) * k; l.y += (b.y - l.y) * k; }
+        if (!isHidden(b)) { const k = 1 - Math.exp(-dt * 9); l.x += (b.x - l.x) * k; l.y += (b.y - l.y) * k; }
         if (Math.hypot(b.x - l.x, b.y - l.y) < TOUCH) { if (l.whose !== b.id) b.truce = 0; if (l.kind === 'token') this.earn(b, l.value, l.brought); else if (l.kind === 'armor') {
           const { worn, left } = exchange(b.armor, { id: l.armor, points: l.points }), same = b.armor?.id === worn.id; b.armor = worn;
           if (!same) this.events.notice(b, 'took_armor', { armor: worn.id });
@@ -648,8 +668,13 @@ function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: n
   for (const e of list) { const dx = e.x - x; if (dx >= r || dx <= -r || e.gone) continue; const dy = e.y - y; if (dy < r && dy > -r && Math.hypot(dx, dy) < r) found.push(e); }
   return found;
 }
-function closest<T extends { x: number; y: number }>(list: readonly T[], to: { x: number; y: number }, reach: number): T | null {
+/** Only ask whether somebody can take, ride or recruit what is already within reach. The first wins a tie. */
+function closest<T extends { x: number; y: number }>(list: readonly T[], to: { x: number; y: number }, reach: number, accepts?: (e: T) => boolean): T | null {
   let best: T | null = null, d = reach;
-  for (const e of list) { const dx = e.x - to.x; if (dx > d || dx < -d) continue; const q = Math.hypot(dx, e.y - to.y); if (q < d) { d = q; best = e; } }
+  for (const e of list) {
+    const dx = e.x - to.x; if (Math.abs(dx) >= d) continue;
+    const dy = e.y - to.y; if (Math.abs(dy) >= d) continue;
+    const q = Math.hypot(dx, dy); if (q < d && (!accepts || accepts(e))) { d = q; best = e; }
+  }
   return best;
 }
