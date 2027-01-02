@@ -8,8 +8,11 @@ export const BOTTOM = 0.7;
 /** The camera never goes further away than this. */
 export const MOST_ZOOM = 2;
 
-/** Distance from the camera to the ground it looks at, without any zoom. */
-export const distanceFor = (aspect: number) => Math.max(690, 640 / aspect) / (2 * T);
+/**
+ * Distance from the camera to the ground it looks at, without any zoom. A wide screen always sees the same from top to bottom, and a phone held upright the same from side to side. What is in between, such as
+ * a tablet held upright or an unfolded phone, would see half as much as any of them with those two alone, so it goes further away. Neither phones nor screens of 4:3 or wider notice the third one.
+ */
+export const distanceFor = (aspect: number) => Math.max(690, 640 / aspect, 806 / aspect ** 0.545) / (2 * T);
 /** A low camera sees much further up than down. Aiming a little lower, by this part of the distance, puts the player back in the middle. */
 export const lowered = (tilt: number) => { const sin = Math.sin(tilt), cos = Math.cos(tilt); return ((sin / Math.tan(tilt - HALF) - cos - (cos - sin / Math.tan(tilt + HALF))) / 2) * 0.8; };
 
