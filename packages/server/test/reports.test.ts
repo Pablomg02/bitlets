@@ -111,6 +111,11 @@ test('the bonus for uploading a lot counts as taken home, and is told apart', (t
   const r = buildReport(db, 30); assert.deepEqual([r.tokens.saved.home, r.tokens.saved.bonus], [11_500, 1500]); assert.match(toMarkdown(r), /bonus for uploading a lot at once *\| *1,500/);
 });
 
+test('the first upload of the day counts as taken home and the workbench as spent, and nothing says tips once there are none', (t) => {
+  const db = memory(t); hold(db, 'pistol', PERSON, 10, 0, 0); put(db, 't_life', { brought: 0, ending: 'uploaded', bot: PERSON, count: 100, tokens: 10_000 }); put(db, 't_flow', { source: 'daily', bot: PERSON, tokens: 500 }); put(db, 't_flow', { source: 'bench', bot: PERSON, tokens: 2100 });
+  const r = buildReport(db, 30), { home, daily, bench, used } = r.tokens.saved; assert.deepEqual([home, daily, bench, used.value], [10_500, 500, 2100, 0.2]); const text = toMarkdown(r); assert.match(text, /first upload of the day *\| *500/); assert.match(text, /workbench *\| *-2,100/); assert.doesNotMatch(text, /Tips/);
+});
+
 test('what goes into plots, comes back and is given by servers is told apart', (t) => {
   const db = memory(t); hold(db, 'pistol', PERSON, 10, 0, 0); put(db, 't_life', { brought: 0, ending: 'uploaded', bot: PERSON, count: 100, tokens: 10_000 });
   for (const [source, tokens] of [['looks', 1000], ['plot', 5000], ['plot_sale', 600], ['tip', 400]] as const) put(db, 't_flow', { source, bot: PERSON, tokens });

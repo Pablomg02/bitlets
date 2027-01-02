@@ -38,7 +38,7 @@ export function write(o: PlotAction): string {
     case 'move': return `m${id(o.id)}${digit(o.x)}${digit(o.y)}${o.turn}`;
     case 'swap': return `w${id(o.id)}${digit(WRITTEN.indexOf(o.kind))}`;
     case 'sell': return `s${id(o.id)}`;
-    case 'paint': case 'undo': throw new Error('A bot chooses its colours when it moves in, and does not change its mind');
+    case 'paint': case 'undo': case 'improve': throw new Error('A bot chooses its colours when it moves in, has no workbench and does not change its mind');
   }
 }
 export function* read(diary: string): Generator<PlotAction> {

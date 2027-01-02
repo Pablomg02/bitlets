@@ -215,11 +215,11 @@ export type Loot = { id: number; x: number; y: number; toX: number; toY: number;
 export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'bug'; bug: BugId } | { kind: 'vest' } | /** The edge of an elimination. */ { kind: 'edge' } | null;
 /**
  * Where tokens come from (the first line) and where they go. Between them they explain every token on the island. The last line never touches it: what accounts spend on
- * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, the tip of the servers, what the armoury sells, and the bonus for uploading a lot.
+ * looks, what the weapons that come from an inventory would sell for, what goes into plots, what selling there gives back, what the armoury sells, what the workbench asks for, the bonus for uploading a lot and the first upload of the day. `tip` is from when servers gave tokens: days from before may still have it.
  */
 export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
   | 'machine' | 'vanished' | 'removed' | 'upload'
-  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund' | 'prize';
+  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund' | 'prize' | 'bench' | 'daily';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {
