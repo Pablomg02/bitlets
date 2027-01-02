@@ -1,10 +1,10 @@
-import { BASE_WEAPONS, BOT_LEVELS, BOT_LEVEL_IDS, FREE_ABILITIES, Rng, Sim, TICK_RATE, WORLD_H, WORLD_W, ammoOf, armorPrice, foundOf, fullArmor, priceOf, suppliesOut, suppliesPrice, type AbilityId, type Bit, type BotLevel, type BotSkill, type WeaponId } from '@bitlets/shared';
+import { BASE_WEAPONS, BOT_LEVELS, BOT_LEVEL_IDS, FREE_ABILITIES, Rng, Sim, TICK_RATE, WORLD_H, WORLD_W, ammoOf, armorPrice, foundOf, fullArmor, gunWorth, priceOf, suppliesOut, suppliesPrice, type AbilityId, type Bit, type BotLevel, type BotSkill, type WeaponId } from '@bitlets/shared';
 import { kitOf, type Kit } from './kit.ts';
 import { last, type LastJob, type LastResult } from './last.ts';
 export { kitOf };
 
 /** What it is worth, without the tokens. */
-export const worthOf = ({ weapon, armor, supplies }: Kit) => (weapon ? priceOf(weapon) ?? 0 : 0) + (armor ? priceOf(armor)! : 0) + suppliesPrice(supplies);
+export const worthOf = ({ weapon, trait, armor, supplies }: Kit) => (weapon ? gunWorth({ id: weapon, ...(trait ? { trait } : {}) }) : 0) + (armor ? priceOf(armor)! : 0) + suppliesPrice(supplies);
 /** What a bit takes home besides tokens, at what it is worth. */
 const carried = (b: Bit) => { const w = foundOf(b); return (w && !w.given ? priceOf(w.id) ?? 0 : 0) + (b.armor ? armorPrice(b.armor.id, b.armor.points) : 0) + suppliesPrice(suppliesOut(b)); };
 

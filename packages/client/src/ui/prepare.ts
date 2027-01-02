@@ -1,6 +1,6 @@
-import { AMMO, AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, PATCHES, PATCH_IDS, abilityPrice, armorPrice, bulletsPrice, canStartWith, hasSkin, priceOf, skinsOf, startBullets, suppliesPrice, type AbilityId, type AmmoId, type PatchId, type Supplies, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, PATCHES, PATCH_IDS, abilityPrice, armorPrice, bulletsPrice, canStartWith, gunWorth, hasSkin, skinsOf, startBullets, suppliesPrice, type AbilityId, type AmmoId, type PatchId, type Supplies, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { fill, itemName, number, t, weaponName } from '../i18n/index.ts';
-import type { Profile, Stored, StoredAbility, StoredArmor } from '../net/api.ts';
+import { gunOf, type Profile, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
 import type { Shown } from '../demo.ts';
 import type { Entry } from './armory.ts';
@@ -22,7 +22,7 @@ export interface PrepareActions {
 }
 /** What all that is chosen is worth, and how much of it would be lost. What is protected takes room too. */
 export function worthOf({ stored, found, armor, supplies, entry, lent }: Pick<Packing, 'stored' | 'found' | 'armor' | 'supplies' | 'lent'> & { entry: { value: number } }) {
-  const gun = stored ? priceOf(stored.weapon) ?? 0 : 0, power = found ? abilityPrice(found.ability) : 0, rest = (armor ? armorPrice(armor.armor, armor.points) : 0) + suppliesPrice(supplies), things = gun + power + rest;
+  const gun = stored ? gunWorth(gunOf(stored)) : 0, power = found ? abilityPrice(found.ability) : 0, rest = (armor ? armorPrice(armor.armor, armor.points) : 0) + suppliesPrice(supplies), things = gun + power + rest;
   return { gun, power, things, all: things + entry.value, risked: lent ? 0 : things + entry.value - (isProtected(stored) ? gun : 0) - (isProtected(found) ? power : 0) };
 }
 
@@ -44,7 +44,7 @@ export class Prepare {
   }
   private group(title: string, help: string, things: HTMLElement[]) { return h('div', { class: 'group' }, h('h4', null, title), help ? h('p', { class: 'note' }, help) : null, h('div', { class: 'things' }, things)); }
   /** A weapon or an ability from the inventory, on the side where it belongs. It does not fit when it goes over the limit with everything else but the one whose place it takes. */
-  private weapon(o: Packing, s: Stored, room: number, says = '') { const on = o.stored?.id === s.id, worth = priceOf(s.weapon) ?? 0; return this.thing({ item: `gun ${s.id}`, on, pick: () => this.act.weapon(on ? null : s.id), art: this.gun(s.weapon, s.skin), name: weaponName(s.weapon, s.skin, s.trait), worth, over: !on && worth > room, says, card: { weapon: s.weapon, ...(s.trait ? { trait: s.trait } : {}) } }); }
+  private weapon(o: Packing, s: Stored, room: number, says = '') { const on = o.stored?.id === s.id, worth = gunWorth(gunOf(s)); return this.thing({ item: `gun ${s.id}`, on, pick: () => this.act.weapon(on ? null : s.id), art: this.gun(s.weapon, s.skin), name: weaponName(s.weapon, s.skin, s.trait), worth, over: !on && worth > room, says, card: { weapon: s.weapon, ...(s.trait ? { trait: s.trait } : {}) } }); }
   private power(o: Packing, s: StoredAbility, room: number, says = '') { const on = o.found?.id === s.id, worth = abilityPrice(s.ability); return this.thing({ item: `use ${s.id}`, on, pick: () => this.act.found(on ? null : s.id), art: abilityIcon(s.ability), name: t().ability[s.ability], worth, over: !on && worth > room, says, card: { ability: s.ability } }); }
 
   private safe(o: Packing) {

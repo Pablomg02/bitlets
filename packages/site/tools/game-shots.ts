@@ -36,7 +36,7 @@ async function shoot(language: 'en' | 'es') {
   // Somebody who has been here for a while, so the whole menu is open.
   for (const [stat, n] of [['uploads', 14], ['matches', 31]] as const) db.prepare('INSERT INTO totals VALUES (?, ?, ?)').run(id, stat, n);
   // A house that has already grown a little, built by the rules.
-  const plot = replay(DIARIES[HOUSE.diary]!, HOUSE.tokens); db.prepare('INSERT INTO plots (account, house, things, next, waiting, at, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, 0, ?, ?)').run(id, plot.house, JSON.stringify(plot.things), plot.next, Date.now(), Date.now(), JSON.stringify(plot.paint));
+  const plot = replay(DIARIES[HOUSE.diary]!, HOUSE.tokens); db.prepare('INSERT INTO plots (account, house, things, next, at, spent, since, paint) VALUES (?, ?, ?, ?, ?, 0, ?, ?)').run(id, plot.house, JSON.stringify(plot.things), plot.next, Date.now(), Date.now(), JSON.stringify(plot.paint));
   // Something to choose from, on both sides of the window to prepare.
   for (const [kind, item, skin, until, amount] of [['weapon', 'rifle', 'stock', 0, 1], ['weapon', 'shotgun', 'mint', Date.now() + 5 * 864e5, 1], ['armor', 'medium', 'stock', 0, 50], ['ability', 'repair', 'stock', 0, 1], ['patch', 'patch', 'stock', 0, 3], ['patch', 'smoke', 'stock', 0, 1], ['ammo', 'rifle', 'stock', 0, 60]] as const) db.prepare('INSERT INTO stored (account, kind, item, skin, since, until, amount) VALUES (?, ?, ?, ?, 0, ?, ?)').run(id, kind, item, skin, until, amount);
   await page.goto(base); await page.waitForTimeout(6000); await save('menu');
