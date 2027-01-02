@@ -21,7 +21,7 @@ export class Card {
     addEventListener('pointerdown', (e) => { if (!(e.target instanceof Element) || !e.target.closest('[data-card], .card')) this.hide(); });
     // On a small screen it covers other things: a touch puts it away and goes no further.
     this.root.addEventListener('click', () => this.hide());
-    addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hide(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.root.hidden) { this.hide(); e.preventDefault(); } });
   }
 
   /** Makes an element bring out the card. */
@@ -56,7 +56,11 @@ export class Card {
       const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? all.top + 44) - all.top + 4, under = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - all.top;
       this.root.style.left = `${Math.round(a.left + a.width / 2 < all.left + all.width / 2 ? all.width - w - 12 : 12)}px`; this.root.style.top = `${Math.round(Math.max(4, Math.min(top, under - height - 4)))}px`; return;
     }
-    if (all.width <= 860) { this.root.style.left = ''; this.root.style.top = `${Math.round((area.querySelector('nav')?.getBoundingClientRect().bottom ?? 50) + 6)}px`; return; }
+    if (all.width <= 860) {
+      // At the top, unless that would hide what they have just pressed: then it goes at the foot of the list.
+      const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? 50) + 6, low = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - height - 6, above = a.top > top + height || low < a.bottom;
+      this.root.style.left = ''; this.root.style.top = `${Math.round(above ? top : low)}px`; return;
+    }
     this.root.style.left = `${Math.round(right + w < all.right - 8 ? right - all.left : Math.max(8, panel.left - all.left - w - 14))}px`;
     this.root.style.top = `${Math.round(Math.max(12, Math.min(all.height - height - 14, a.top + a.height / 2 - all.top - height / 2)))}px`;
   }
