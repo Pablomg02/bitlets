@@ -18,10 +18,14 @@ export const thaw = (frost: number) => (frost > 0 ? PATCHES.frost.speed : 1);
 export const walkSpeed = (weapon: Gun, overclocked: boolean, back: Gun | null = null, armor: ArmorId | null = null, frost = 0) =>
   WALK * weightOf(weapon, back) * (armor ? 1 - ARMOR[armor].slower : 1) * (overclocked ? PATCHES.overclock.speed : 1) * thaw(frost);
 
+/** This much on each axis still fits in one step on the diagonal. */
+const STEP = 12, SHORT = Math.floor(STEP / Math.SQRT2);
+
 /** Moves in small sub-steps so fast bodies never cross a wall. */
 export function slide(world: World, m: { x: number; y: number }, vx: number, vy: number, r: number, dt: number) {
-  const n = Math.max(1, Math.ceil((Math.hypot(vx, vy) * dt) / 12));
-  for (let i = 0; i < n; i++) { m.x += (vx * dt) / n; m.y += (vy * dt) / n; world.pushOut(m, r); }
+  const dx = vx * dt, dy = vy * dt;
+  const n = Math.abs(dx) <= SHORT && Math.abs(dy) <= SHORT ? 1 : Math.max(1, Math.ceil((Math.hypot(vx, vy) * dt) / STEP));
+  for (let i = 0; i < n; i++) { m.x += dx / n; m.y += dy / n; world.pushOut(m, r); }
 }
 
 export function decayPush(m: Mover, dt: number) { const k = Math.exp(-dt * 8); m.kx *= k; m.ky *= k; }
