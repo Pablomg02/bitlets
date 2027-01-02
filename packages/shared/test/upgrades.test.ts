@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, Lens, MAX_HP, SEEN_MK, Sim, SnapshotReader, SnapshotWriter, TRAIT_IDS, UPGRADES, WEAPONS, WEAPON_IDS, WEAPON_SKINS, gunStats, magazineOf, nextFor, packFinish, rateOf, ringAt, traitsOf, unpackFinish, walkSpeed, type Held, type Mk, type NoticeCode } from '../src/index.ts';
+import { ARMOR, Lens, MAX_HP, SEEN_MK, SQUARE, Sim, SnapshotReader, SnapshotWriter, TRAIT_IDS, UPGRADES, WEAPONS, WEAPON_IDS, WEAPON_SKINS, gunStats, magazineOf, nextFor, packFinish, rateOf, ringAt, traitsOf, unpackFinish, walkSpeed, type Held, type Mk, type NoticeCode } from '../src/index.ts';
 import { bestDistance } from '../src/sim/tactics.ts';
 import { prefers } from '../src/sim/weapons.ts';
 
 const MKS = UPGRADES.map((u) => u.mk), rifle = (mk?: Mk): Held => ({ id: 'rifle', skin: 'stock', ...(mk ? { mk } : {}) });
 const run = (sim: Sim, seconds: number) => { for (let i = 0; i < Math.round(seconds * 60); i++) sim.step(1 / 60); };
-/** Somebody next to a machine of the middle, or of anywhere else, who has won so much. */
-function shop(won: number, { middle = true, brought = 0, weapon = rifle() }: { middle?: boolean; brought?: number; weapon?: Held } = {}) {
-  const codes: NoticeCode[] = [], sim = new Sim({ seed: 4, bugs: false, events: { notice: (_b, code) => { codes.push(code); } } }), m = sim.world.machines.find((q) => (ringAt(q.x, q.y) === 'middle') === middle)!, me = sim.spawn({ name: 'me', weapon, tokens: brought });
+/** Somebody in the workshop, or next to a machine, who has won so much. */
+function shop(won: number, { workshop = true, brought = 0, weapon = rifle() }: { workshop?: boolean; brought?: number; weapon?: Held } = {}) {
+  const codes: NoticeCode[] = [], sim = new Sim({ seed: 4, bugs: false, events: { notice: (_b, code) => { codes.push(code); } } }), m = sim.world.machines.find((q) => (q.kind === 'upgrades') === workshop)!, me = sim.spawn({ name: 'me', weapon, tokens: brought });
   Object.assign(me, { x: m.x, y: m.y + 48 }); me.tokens += won; me.life.won = won; return { sim, me, codes };
 }
 
@@ -25,10 +25,11 @@ test('whatever its trait, the best one never deletes somebody in full health wit
   for (const trait of [undefined, ...traitsOf('double')]) { const w = gunStats({ id: 'double', trait, mk: 5 }); assert.ok(w.damage * w.pellets! * w.magazine! < MAX_HP + ARMOR.medium.points); }
 });
 
-test('the steps go one after another, the last ones only in the middle, and then there are no more', () => {
+test('the steps go one after another, all of them only in the workshop, and then there are no more', () => {
   const total = UPGRADES.reduce((n, u) => n + u.price, 0), { sim, me, codes } = shop(total); for (const u of UPGRADES) { assert.deepEqual(nextFor(me.weapon), u); assert.ok(sim.upgrade(me)); assert.equal(me.weapon.mk, u.mk); }
   assert.equal(me.tokens, 0); assert.equal(sim.upgrade(me), false); assert.deepEqual(codes, [...UPGRADES.map(() => 'upgraded'), 'upgrade_most']);
-  const out = shop(total, { middle: false }); assert.ok(out.sim.upgrade(out.me)); assert.ok(out.sim.upgrade(out.me)); const left = out.me.tokens; assert.equal(out.sim.upgrade(out.me), false); assert.deepEqual([out.me.weapon.mk, out.me.tokens, out.codes.at(-1)], [3, left, 'upgrade_middle']);
+  const out = shop(total, { workshop: false }); assert.equal(out.sim.upgrade(out.me), false); assert.deepEqual([out.me.weapon.mk, out.me.tokens, out.codes], [undefined, total, ['upgrade_middle']]);
+  const shops = sim.world.machines.filter((m) => m.kind === 'upgrades'); assert.deepEqual(shops.map(({ x, y }) => [x, y]), [[SQUARE.x, SQUARE.y]], 'there is only one'); assert.equal(ringAt(SQUARE.x, SQUARE.y), 'middle');
 });
 
 test('only what was won in that life pays, next to a machine, and what was brought stays', () => {
@@ -64,7 +65,7 @@ test('everybody sees it: in the snapshots and, the strongest one, on the map how
 
 test('bots fight from the same distance, take a better one, and buy it with what they have won', () => {
   assert.equal(bestDistance(rifle(5), 'pistol'), bestDistance('rifle', 'pistol')); const { sim, me } = shop(0); assert.equal(prefers(me, rifle()), false); assert.ok(prefers(me, rifle(2))); me.weapon.mk = 5; assert.equal(prefers(me, { id: 'raygun', skin: 'stock' }), false); assert.ok(prefers(shop(0).me, { id: 'raygun', skin: 'stock' }));
-  const s = new Sim({ seed: 8, bugs: false }), m = s.world.machines[0]!, bot = s.spawn({ name: 'bot', bot: 'hard', weapon: { id: 'raygun', skin: 'stock' } }); Object.assign(bot, { x: m.x, y: m.y + 250, tokens: 190 }); bot.life.won = 190; bot.armor = { id: 'medium', points: 50 }; bot.patches = ['patch', 'encrypt', 'smoke']; run(s, 12); assert.equal(bot.weapon.mk ?? bot.found?.mk, 2); assert.ok(WEAPONS.raygun);
+  const s = new Sim({ seed: 8, bugs: false }), m = SQUARE, bot = s.spawn({ name: 'bot', bot: 'hard', weapon: { id: 'raygun', skin: 'stock' } }); Object.assign(bot, { x: m.x, y: m.y + 250, tokens: 190 }); bot.life.won = 190; bot.armor = { id: 'medium', points: 50 }; bot.patches = ['patch', 'encrypt', 'smoke']; run(s, 12); assert.equal(bot.weapon.mk ?? bot.found?.mk, 2); assert.ok(WEAPONS.raygun);
 });
 
 test('nobody pays for a step or a weapon that they had not asked for', () => {

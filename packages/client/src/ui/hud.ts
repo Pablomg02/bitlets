@@ -1,4 +1,4 @@
-import { type Mk, nextFor, doesUpgrade, SEEN_MK, UPGRADES, ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId, gunStats, type TraitId } from '@bitlets/shared';
+import { type Mk, nextFor, isWorkshop, SEEN_MK, UPGRADES, ABILITIES, ARMOR, BONUS, MARKET, bonusStep, FIRST_WEAPON, PEACE, PORTABLE, SHELF_IDS, SHELVES, SHOP, WEAPONS, ammoOf, backOf, loadedOf, magazineOf, spareOf, stuck, MAX_PATCHES, WORLD_H, WORLD_W, getWorld, machineBeside, costOf, isBase, zoneAt, type ItemId, type PatchId, type ShelfId, type Weapon, type Self, type ServerMessage, type Ware, type UseHint, type WeaponId, type WeaponSkin, type ZoneId, gunStats, type TraitId } from '@bitlets/shared';
 import { fill, itemInfo, itemName, number, patchDoes, seconds, t, traitDoes, upgradeDoes, weaponName } from '../i18n/index.ts';
 import type { Match } from '../net/match.ts';
 import type { BitView } from '../render/scene.ts';
@@ -124,7 +124,7 @@ export class Hud {
       case 'dismount': return match.me && !this.act.fingers() && Math.hypot(match.me.vx, match.me.vy) > 60 ? null : { text: x.dismount, use };
       case 'accept': return { text: fill(x.acceptPact, { name: match.people.get(use.bit)?.name ?? '' }), use };
       case 'market': return { text: x.market, use };
-      case 'machine': return { text: x.machine, use };
+      case 'machine': return { text: isWorkshop(use.machine) ? x.workshop : x.machine, use };
       case 'open': return { text: x.openBox, use };
       case 'pact': return { text: fill(x.pactWith, { name: match.people.get(use.bit)?.name ?? '' }), more: unwilling(match, use.bit), use };
       case 'ride': { const v = match.scene.vehicles.find((q) => q.id === use.vehicle); return v ? { text: x.vehicle[v.kind], use } : null; }
@@ -137,6 +137,8 @@ export class Hud {
   /** The key does nothing here: says why, if it looks as if it was for a pact. */
   tried(match: Match) { const why = needsVest(match); if (why) this.say(why, 4); }
 
+  /** What the map and the buttons take in their corners. */
+  get covered(): DOMRect[] { return this.corners.map((c) => c.at); }
   get busy() { return this.shop !== null || this.bigMap.open; }
   toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(); }
   /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
@@ -314,9 +316,9 @@ export class Hud {
     const x = t(), y = x.upgrade, next = nextFor(me), won = Math.max(0, me.won), name = weaponName(me.weapon, 'stock', me.trait, me.mk);
     this.when(this.store, ['upgrades', machine, name, me.tokens, won, x.play].join(), () => {
       this.store.hidden = false;
-      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, x.machine), this.tabs(), h('p', null, h('b', null, name), h('br', null), y.help),
+      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, isWorkshop(machine) ? x.workshop : x.machine), this.tabs(), h('p', null, h('b', null, name), h('br', null), y.help),
         ...UPGRADES.map((u) => {
-          const mine = u === next, done = !next || u.mk < next.mk, far = !doesUpgrade(machine, u);
+          const mine = u === next, done = !next || u.mk < next.mk, far = !isWorkshop(machine);
           return h('button', { class: `item${done ? ' done' : ''}`, type: 'button', disabled: !mine || far || me.tokens < u.price, onclick: () => this.act.buy('upgrade') }, h('b', null, mine ? 1 : ''), h('span', null, `MK${u.mk}`, h('small', null, done ? y.done : upgradeDoes(u)), ...(done ? [] : [far ? h('small', { class: 'heed' }, y.middle) : null, u.mk >= SEEN_MK ? h('small', { class: 'heed' }, y.seen) : null])), ...(done ? [] : [tokens(u.price)]));
         }));
     });
@@ -328,7 +330,7 @@ export class Hud {
     const around = this.stock.includes('bomb') ? prospect(match, costOf('bomb', 'machine', me.team + me.bombs)!) : '';
     this.when(this.store, [this.shop, this.shelf, this.stock, me.tokens, me.team + me.bombs, bullets, swapping, around, trait, x.play].join(), () => {
       this.store.hidden = false;
-      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : market ? x.market : x.machine),
+      faceOf(this.store).replaceChildren(h('button', { class: 'close touch', type: 'button', 'aria-label': x.closeShop, onclick: () => this.close() }, '✕'), h('h2', null, portable ? x.portableTitle : market ? x.market : isWorkshop(this.shop as number) ? x.workshop : x.machine),
         market ? h('p', null, this.stock.length ? x.marketHelp : x.marketEmpty) : portable ? h('p', null, fill(x.portableHelp, { n: SHOP.seconds })) : this.tabs(),
         ...(swapping ? [h('p', { class: 'heed' }, swapping)] : []),
         ...(this.stock as readonly (ItemId | Ware)[]).map((id, i) => {

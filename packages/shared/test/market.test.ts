@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, ARMOR, BONUS, Lens, MARKET, Sim, SnapshotReader, SnapshotWriter, WARES, WEAPONS, abilityOut, bonusOf, costOf, getWorld, isFree, isSold, priceOf, ringAt, zoneAt, type Bit, type NoticeCode, type Ware, TRAIT_IDS } from '../src/index.ts';
+import { ABILITIES, ARMOR, BONUS, Lens, MARKET, Sim, SnapshotReader, SnapshotWriter, WARES, WEAPONS, abilityOut, bonusOf, costOf, getWorld, isFree, isSold, priceOf, ringAt, SQUARE, type Bit, type NoticeCode, type Ware, TRAIT_IDS } from '../src/index.ts';
 import { onRoad } from '../src/world.ts';
 import { deal, stepMarket } from '../src/sim/market.ts';
 
@@ -19,10 +19,10 @@ test('it sells only what machines do not, for more than what it is worth', () =>
   }
 });
 
-test('its places are in the middle of the island, apart, in the open and away from machines and roads', () => {
+test('its places are one on each road out of the square, close to it, in the open and not next to a machine', () => {
   const w = getWorld(); assert.equal(w.stalls.length, MARKET.stalls);
   w.stalls.forEach(([x, y], i) => {
-    assert.equal(ringAt(x, y), 'middle'); assert.equal(zoneAt(x, y), 'ruins'); assert.ok(!onRoad(x, y, 40)); assert.ok(w.machines.every((m) => Math.hypot(m.x - x, m.y - y) > 900)); assert.ok(w.stalls.every(([p, q], k) => k === i || Math.hypot(p - x, q - y) >= 1000));
+    assert.equal(ringAt(x, y), 'middle'); const far = Math.hypot(x - SQUARE.x, y - SQUARE.y); assert.ok(far > 800 && far < 1400, `${far}`); assert.ok(!onRoad(x, y, 40)); assert.ok(w.machines.every((m) => Math.hypot(m.x - x, m.y - y) > 600)); assert.ok(w.stalls.every(([p, q], k) => k === i || Math.hypot(p - x, q - y) >= 1000));
     assert.ok(w.free(x, y + 50, 20), 'there is room in front'); assert.ok(!w.free(x, y, 5), 'nobody walks through it');
   });
 });

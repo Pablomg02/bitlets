@@ -1,4 +1,4 @@
-import { ABILITIES, ARMOR, MARKET, PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type AbilityId, type ArmorId, type MarketRow, type MegaRow, type RingId, type Ware, type WeaponId } from '@bitlets/shared';
+import { ABILITIES, ARMOR, MARKET, PLACES, RINGS, RING_TILES, SQUARE, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type AbilityId, type ArmorId, type MarketRow, type MegaRow, type RingId, type Ware, type WeaponId } from '@bitlets/shared';
 import { itemName, t } from '../i18n/index.ts';
 import { LEAD, type Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
@@ -54,12 +54,12 @@ function drawMarks(c: CanvasRenderingContext2D, match: Match, f: Frame, s: numbe
   const put = (mark: MarkId, x: number, y: number, size = s) => { const at = spot(f, x, y, s * 0.62); paintMark(c, mark, at.x, at.y, at.out ? size * 0.72 : size); return at; };
   const { machines } = getWorld();
   if (all) {
-    // Most are in pairs, one next to the other: each goes to its side so that both can be seen.
-    for (const m of machines) paintMark(c, 'machine', m.x * f.k + (m.kind === 'patches' ? -0.42 : 0.42) * s, m.y * f.k, s);
+    // The workshop stands for its whole square: from so far away, the machines around it would cover it.
+    for (const m of machines) if (m.kind === 'upgrades') put('workshop', m.x, m.y, s * 1.15); else if (Math.hypot(m.x - SQUARE.x, m.y - SQUARE.y) > SQUARE.r) put('machine', m.x, m.y);
   } else {
     for (const { mark, x, y, big } of nearby(match.scene)) { const at = spot(f, x, y, 0); if (at.out) continue; if (mark === 'token') { c.fillStyle = INK; c.beginPath(); c.arc(at.x, at.y, s * 0.19, 0, 7); c.fill(); c.fillStyle = '#ffcf4a'; c.beginPath(); c.arc(at.x, at.y, s * 0.12, 0, 7); c.fill(); } else paintMark(c, mark, at.x, at.y, s * (big ? 1.35 : mark === 'bug' ? 0.85 : mark === 'thing' ? 0.7 : 0.95)); }
-    const far = (m: { x: number; y: number }) => Math.hypot(m.x - f.x - f.w / f.k / 2, m.y - f.y - f.h / f.k / 2), closest = Math.min(...machines.map(far));
-    for (const m of machines) if (far(m) === closest || !spot(f, m.x, m.y, 0).out) put('machine', m.x, m.y);
+    const far = (m: { x: number; y: number }) => Math.hypot(m.x - f.x - f.w / f.k / 2, m.y - f.y - f.h / f.k / 2), shops = machines.filter((m) => m.kind !== 'upgrades'), closest = Math.min(...shops.map(far));
+    for (const m of shops) if (far(m) === closest || !spot(f, m.x, m.y, 0).out) put('machine', m.x, m.y); put('workshop', SQUARE.x, SQUARE.y);
   }
   const bits = new Map(match.scene.bits.map((b) => [b.id, b])), friends = new Set(match.friends.map(([id]) => id)); for (const b of bits.values()) if (b.ally && !friends.has(b.id)) put('ally', b.x, b.y);
   for (const [id, name, fx, fy, hp] of match.friends) {
@@ -122,7 +122,7 @@ export class BigMap {
       h('div', { class: 'island' }, this.island,
         PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
       h('div', { class: 'key' },
-        h('div', { class: 'legend' }, mark('me', x.mapMe), mark('ally', x.mapAlly), mark('first', x.mapFirst), mark('strong', x.mapStrong), mark('machine', x.machine), mark('market', x.market), mark('mega', x.bug.monolith), this.share),
+        h('div', { class: 'legend' }, mark('me', x.mapMe), mark('ally', x.mapAlly), mark('first', x.mapFirst), mark('strong', x.mapStrong), mark('machine', x.machine), mark('workshop', x.workshop), mark('market', x.market), mark('mega', x.bug.monolith), this.share),
         h('div', { class: 'legend' }, RINGS.map((ring) => h('span', null, h('i', { style: `background:${RING_COLORS[ring]}`, 'aria-hidden': 'true' }), x.ring[ring])),
           h('div', { class: 'legend' }, h('b', null, x.onRadar), mark('chest', x.mapChest), mark('ride', x.mapRide), mark('bug', x.mapBug), mark('thing', x.mapThing))),
         this.market, this.ranking));

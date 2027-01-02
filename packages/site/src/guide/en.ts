@@ -40,7 +40,7 @@ ${p.keys()}
 <h2>What you see while playing</h2>
 ${p.tour('hud-en', 'Game screen during a match', [
   { x: 14.5, y: 4.5, title: 'Your tokens', text: 'What you are carrying. It is your money and also your score, and you lose it if you get deleted. Until your first upload, a line below says what to go for next. Later, what you would get for staying.' },
-  { x: 82.5, y: 15, title: 'Map and ranking', text: `The red arrow is you, the small green faces are your friends and the allies nearby, and the crown is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The machines are there too. The button next to it or <kbd>N</kbd> turns it into a radar that follows you and shows what is close, but not your rivals, except whoever leads or carries an MK5. Click the map or press <kbd>M</kbd> to see it bigger, with names and a legend. Below is who carries the most tokens right now, and your place.` },
+  { x: 82.5, y: 15, title: 'Map and ranking', text: `The red arrow is you, the small green faces are your friends and the allies nearby, and the crown is whoever is in the lead, once they carry ${p.facts.leaderFrom} tokens. The machines are there too, and a golden arrow marks the workshop. The button next to it or <kbd>N</kbd> turns it into a radar that follows you and shows what is close, but not your rivals, except whoever leads or carries an MK5. Click the map or press <kbd>M</kbd> to see it bigger, with names and a legend. Below is who carries the most tokens right now, and your place.` },
   { x: 42, y: 34, title: 'Your bit', text: 'It has a white ring on the ground. Above it is its health and, if you wear armour, a blue bar. The crown goes to whoever is in the lead.' },
   { x: 14, y: 31, title: 'Other bits', text: 'Above each one you see its name, its health, its armour in blue and the tokens it carries, if it has more than a few. The small face next to the name marks a bot.' },
   { x: 18.8, y: 91.5, title: 'Health and armour', text: `The blue bar is your armour, and it is spent first. You start with ${p.facts.health} health. After ${p.facts.healAfter} seconds without taking damage you begin to heal.` },
@@ -197,14 +197,14 @@ ${p.table(['What you do', 'What happens to the tokens'], [
     machines: {
       title: 'Machines and shop', lead: 'Where to spend your tokens. The machines have what you need, the portable shop the basics, and the black market the strongest things.', alt: 'Two bits in front of two machines, at sunset',
       body: (p, to) => `
-<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same, except the last upgrades: the red one opens at the consumables and the blue one at the weapons. You can be attacked while you browse, so make up your mind before you get there.</p>
+<p>Get close to a machine and press <kbd>F</kbd>. Buy with the mouse or with the number keys, and change shelf with <kbd>Tab</kbd>. They all sell the same: the red one opens at the consumables and the blue one at the weapons. There is one in each village and four more in <strong>the square</strong>, where the two roads of the middle cross. When none is in sight, an arrow at the edge of the screen leads to the closest one. You can be attacked while you browse, so make up your mind before you get there.</p>
 ${p.figure('shop-en', 'Game screen with the list of a machine', 'The list opens on one side and the match goes on.')}
 <h2>Weapons</h2>
 ${p.shelf('hardware', { smg: 'A lot of bullets in a moment, up close.', shotgun: 'For fighting up close.', double: 'Two blasts almost at once, then a long reload.', rifle: 'A lot of steady damage, but heavy.', burst: `${p.WEAPONS.burst.burst.shots} accurate bullets each time you shoot.`, raygun: 'Goes through everyone in its way.', ammo: `They fit every weapon of the same kind as the one you carry. The price depends on the kind: ${p.bulletPrices()}.` })}
 <p>When you buy a weapon you drop the one you had found before. The basic one stays with you. All the numbers are in ${to('weapons', 'Weapons')}.</p>
 <h2 id="upgrades">Upgrades</h2>
-<p>Under upgrades, the machine improves <strong>the weapon in your hands</strong>, a basic one too, step by step:</p>
-${p.upgrades(['Step', 'Shoots and reloads', 'Damage', 'Where', 'Price'], ['Any machine', 'Only in the middle'])}
+<p><strong>Weapons are only improved in the workshop.</strong> It stands in the square, in the ${to('island', 'middle of the island')}, under a golden beam of light. It improves the weapon in your hands, a basic one too, step by step:</p>
+${p.upgrades(['Step', 'Shoots and reloads', 'Damage', 'Price'])}
 <p>It only takes tokens that you have won on the island in that life. <strong>The upgrade is only for that life too:</strong> if you upload the weapon, it is kept as you found it, and you get back half of what its upgrades cost, whether you paid for them or not. If you get deleted, it falls to the ground with its upgrades and somebody else takes it.</p>
 <p>With an MK5 you beat nearly anybody who has the same weapon. Not two at once. And everybody sees on the map who carries one.</p>
 <h2>Defence</h2>
@@ -227,7 +227,7 @@ ${p.table(['Where', 'With armour', 'With a weapon'], [['Coast', p.percent(p.BOX_
 <p>The ones in the ${to('island', 'middle of the island')} are golden, may have ${p.t.armor.medium.toLowerCase()} and tend to have the dearest weapons.</p>
 <p><strong>It makes a noise that gives you away,</strong> even if nobody can see you. Once open, the chest goes, and another one turns up somewhere else, just as far from the sea.</p>
 <h2 id="market">The black market</h2>
-<p><strong>The strongest things are not bought at home.</strong> They are got on the island, by buying them in the black market or by taking them from whoever has them. One stall opens in the ${to('island', 'middle of the island')}, each time in a different place, with one of each thing. The map says where it is, what is left and for how long.</p>
+<p><strong>The strongest things are not bought at home.</strong> They are got on the island, by buying them in the black market or by taking them from whoever has them. It opens on one of the four roads that leave the square, each time on a different one, with one of each thing. A violet beam of light shows where. The map says where it is, what is left and for how long.</p>
 ${p.market(['What', 'Price'])}
 <p>It opens for ${p.n(p.MARKET.open / 60)} minutes with a weapon, an ability and a ${p.t.armor.heavy.toLowerCase()}, and whoever comes first takes them. It only takes tokens that you have won on the island in that life, not the ones you brought. What you buy is yours if you ${to('upload', 'get out with it')}, and if you get deleted somebody else can take it.</p>
 <h2>The portable shop</h2>
@@ -420,8 +420,8 @@ ${p.map('Map of the island from above, with its areas and machines')}
 <p>You start by the sea, where there is little to fear. How far in you go is up to you, and the ground tells you where you are: green on the coast, orange and villages inland, and purple in the middle. The dotted lines on the map say where each part ends.</p>
 ${p.table(['Where', 'What lives there', 'What there is'], [
   ['Coast', 'Leaks and worms. There is always one close by.', 'Simple chests, and scooters where the roads end.'],
-  ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'The machines and better chests.'],
-  ['Middle', 'More daemons, Sniffers, The Firewall, The Ransomware and The Overflow.', 'The best chests and the most tokens. A pair of machines too.'],
+  ['Inland', 'Packs of daemons, Trojans, shells, miners and The Goose.', 'Villages with a machine in each, and better chests.'],
+  ['Middle', 'More daemons, Sniffers, The Firewall, The Ransomware and The Overflow.', 'The best chests and the most tokens. In the square, the workshop, four machines and, close by, the black market.'],
 ])}
 <p>Bugs stay in their part of the island, although some will follow you for a while. The Goose can chase you as far as the beach. And now and then ${to('bugs', 'The Monolith')} falls somewhere away from the coast, and it takes several of you.</p>
 <h2>Areas</h2>

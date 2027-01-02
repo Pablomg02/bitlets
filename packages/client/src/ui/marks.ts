@@ -3,7 +3,7 @@ import { draw, type Face } from './icons.ts';
 
 const INK = PALETTE.ink;
 /** What the maps can point at. `me` looks to the right, and is turned to wherever one aims. */
-export type MarkId = 'me' | 'ally' | 'first' | 'strong' | 'machine' | 'market' | 'mega' | 'share' | 'chest' | 'ride' | 'bug' | 'thing';
+export type MarkId = 'me' | 'ally' | 'first' | 'strong' | 'machine' | 'workshop' | 'market' | 'mega' | 'share' | 'chest' | 'ride' | 'bug' | 'thing';
 /** The same drawing goes on the maps and in the legend, so that there is only one thing to learn. Few pieces and big ones: on the small map they are as tall as a letter. */
 export const MARKS: Record<MarkId, readonly [shape: string, faces: readonly Face[]]> = {
   me: ['M28 16 6 27l4-11L6 5Z', [['#ff6a5a', 'M28 16 10 16 6 5Z'], ['#d9342a', 'M28 16 6 27l4-11Z']]],
@@ -11,6 +11,7 @@ export const MARKS: Record<MarkId, readonly [shape: string, faces: readonly Face
   first: ['M4 26V9l7 6 5-10 5 10 7-6v17Z', [['#ffe48a', 'M4 9l7 6 5-10v21H4Z'], ['#ffcf4a', 'M28 9l-7 6-5-10v21h12Z'], ['#e9a52c', 'M4 22h24v4H4Z']]],
   strong: ['M2 9h20V6h4v3h4v7H18l-1 4h-5l-2 7H3l3-11H2Z', [['#ffb25e', 'M2 9h28v3H2Z'], ['#ff7a2c', 'M2 12h28v4H2Z'], ['#c8501a', 'M6 16h7l-3 11H3Z'], ['#ffb25e', 'M13 16h5l-1 4h-5ZM22 6h4v3h-4Z']]],
   machine: ['M6 3h20v26H6Z', [['#9dbcf7', 'M6 3h20v6H6Z'], ['#5f86d8', 'M6 9h20v20H6Z'], ['#eafaff', 'M9 9h9v11H9Z'], ['#ffcf5a', 'M21 9h3v3h-3Z'], ['#ff8f7a', 'M21 14h3v6h-3Z'], [INK, 'M9 23h14v4H9Z']]],
+  workshop: ['M16 2l13 13h-6v14H9V15H3Z', [['#ffe08a', 'M16 2v13H3Z'], ['#ffc23d', 'M16 2l13 13H16Z'], ['#ffb52e', 'M9 15h7v14H9Z'], ['#d98f2b', 'M16 15h7v14h-7Z'], [INK, 'M9 21h14v3H9Z']]],
   market: ['M4 4h24l3 9h-3v15H4V13H1Z', [['#a78ee9', 'M4 4h6L8 13H1Z'], ['#fff4e2', 'M10 4h6v9H8Z'], ['#a78ee9', 'M16 4h6l2 9h-8Z'], ['#fff4e2', 'M22 4h6l3 9h-7Z'], ['#4b3a86', 'M4 13h24v15H4Z'], ['#ffe48a', 'M16 14l6 6H10Z'], ['#e9a52c', 'M10 20h12l-6 7Z']]],
   mega: ['M3 5h26v23H3Z', [['#ff8cc6', 'M3 5h26v6H3Z'], ['#e0559f', 'M3 11h26v17H3Z'], ['#ffffff', 'M8 12h5v6H8ZM19 12h5v6h-5ZM8 22h16v3H8Z']]],
   share: ['M11 4h10l7 7v10l-7 7H11l-7-7V11Z', [['#ffcf4a', 'M11 4h10l7 7v10l-7 7H11l-7-7V11Z'], ['#ffe48a', 'M11 4h10l-4 8-8 5-5 4V11Z'], ['#fff4c4', 'M13 11h6l3 5-3 5h-6l-3-5Z']]],

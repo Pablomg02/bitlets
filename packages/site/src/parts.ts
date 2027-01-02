@@ -70,8 +70,8 @@ export function partsFor(language: Language, words: Words, image: (name: string)
       return `<li>${img(picture, '')}<div><h3>${name}</h3><p>${text[item] ?? (item in PATCHES ? patchText(item as PatchId) : '')}</p></div>${item === 'ammo' ? '' : cost(item)}</li>`;
     }).join('')}</ul>`,
     armor: (from: Record<ArmorId, string>) => cards(ARMOR_IDS.map((id) => ({ picture: `armor-${id}`, alt: '', title: t.armor[id], text: from[id], note: `${t.rarity[ARMOR[id].rarity]}. ${words.points}: ${ARMOR[id].points}` }))),
-    /** What the machines make of a weapon, step by step. */
-    upgrades: (head: string[], where: [string, string]) => table(head, UPGRADES.map((u) => [`MK${u.mk}`, `+${percent(u.rate - 1)}`, `+${percent(u.damage - 1)}`, where[u.middle ? 1 : 0]!, tokens(u.price)])),
+    /** What the workshop makes of a weapon, step by step. */
+    upgrades: (head: string[]) => table(head, UPGRADES.map((u) => [`MK${u.mk}`, `+${percent(u.rate - 1)}`, `+${percent(u.damage - 1)}`, tokens(u.price)])),
     /** What the black market may have, from the dearest to the cheapest. */
     market: (head: string[]) => table(head, [...WARES].sort((a, b) => MARKET.price[b] - MARKET.price[a]).map((w) => [w in ABILITIES ? t.ability[w as AbilityId] : w in ARMOR ? t.armor[w as ArmorId] : t.weapon[w as WeaponId], tokens(MARKET.price[w])])),
     bonus: () => `<ul class="bars">${BONUS.map((b) => `<li><span>${tokens(b.from)}</span><i style="width:${(b.part / BONUS.at(-1)!.part) * 100}%"></i><span>+${tokens(bonusFor(b.from, b.from))}</span></li>`).join('')}</ul>`,
@@ -83,7 +83,7 @@ export function partsFor(language: Language, words: Words, image: (name: string)
     machines: (head: string[], which: 'compute' | 'give') => table(head, THING_IDS.filter((id) => thingOf(id)[which]).map((id) => { const o = thingOf(id); return [t.plot.what[id], tokens(o.price), n(o[which]!), ...(which === 'compute' ? [n(o.power!)] : [`${n(o.w)} × ${n(o.d)}`])]; })),
     city: { plots: n(SEATS), streets: n(CITY.rows.length), away: n(CITY.away) },
     plot: { size: PLOT.cells, grid: n(PLOT.grid), trial: tokens(PLOT.trial), hours: n(TIP.hours), tip: (compute: number) => tokens(tipOf(compute)), points: (compute: number) => n(pointsADay(compute)), sale: percent(PLOT.sale), undo: n(PLOT.undo), wind: n(thingOf('windmill').give! + 4), paint: tokens(Math.max(...Object.values(PAINTS.roof))), shelf: n(WEEKLY.length), choice: n(CHOICE) },
-    map: (alt: string) => { const at = (x: number, y: number) => `left:${((x / WORLD_W) * 100).toFixed(1)}%;top:${((y / WORLD_H) * 100).toFixed(1)}%`; return `<figure class="map"><div>${img('map', alt)}${PLACES.map(([z, x, y]) => `<span style="${at(x, y)}">${t.zone[z]}</span>`).join('')}${getWorld().machines.map((m) => `<i class="${m.kind}" style="${at(m.x, m.y)}"></i>`).join('')}</div><figcaption><i></i> ${words.machinesHere}</figcaption></figure>`; },
+    map: (alt: string) => { const at = (x: number, y: number) => `left:${((x / WORLD_W) * 100).toFixed(1)}%;top:${((y / WORLD_H) * 100).toFixed(1)}%`; return `<figure class="map"><div>${img('map', alt)}${PLACES.map(([z, x, y]) => `<span style="${at(x, y)}">${t.zone[z]}</span>`).join('')}${getWorld().machines.map((m) => `<i class="${m.kind}" style="${at(m.x, m.y)}"></i>`).join('')}</div><figcaption><i></i> ${words.machinesHere} <i class="upgrades"></i> ${t.workshop}</figcaption></figure>`; },
   };
 }
 export type Parts = ReturnType<typeof partsFor>;

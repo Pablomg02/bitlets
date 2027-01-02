@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, farIn, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
+import { ROADS, ROAD_W, ROAD_X, ROAD_Y, Rng, SQUARE, TILES_X, TILES_Y, TILE_H, TILE_W, WORLD_H, WORLD_W, clamp, coast, farIn, getWorld, lerp, onRoad, tileAt, zoneAt, type House, type Pond, type TileCode, type Tree } from '@bitlets/shared';
 import { Mesher, matte, mix, ripple, type Point } from './geometry.ts';
 import { GROUND, MOODS, PALETTE as P, type Mood } from './palette.ts';
 import { moodAt } from './sky.ts';
@@ -111,6 +111,8 @@ export class Island {
     const ground = new Mesher(false, 21 + ti + tj), solid = new Mesher(false, 22 + ti * 3 + tj), windows = new Mesher(true), bulbs = new Mesher(true);
     this.soil(ground, ti, tj);
     if (code === 'P' || code === 'G') for (let x = 800; x < 1960; x += 76) for (let y = 30; y < 600; y += 76) if (r() > 0.03) solid.box(x0 + x + 36, 0, y0 + y + 36, 74, 2 + r() * 1.4, 74, Math.floor(x / 76 + y / 76) % 2 ? P.plaza : P.plaza2, { jitter: 0.02 });
+    // The rest of the square: one of its corners already has the floor of every town.
+    if (inside(SQUARE.x, SQUARE.y)) for (let i = -5; i <= 5; i++) for (let j = -4; j <= 4; j++) { const x = SQUARE.x + i * 76, y = SQUARE.y + j * 76; if (Math.hypot(i / 5.6, j / 4.6) < 1 && !(i > 0 && j < 0) && !onRoad(x, y, 66)) solid.box(x, 0, y, 74, 2 + r() * 1.4, 74, (i + j) % 2 ? P.plaza : P.plaza2, { jitter: 0.02 }); }
     this.roads(solid, x0, y0, x1, y1, town);
 
     w.houses.filter((h) => inside(h.x, h.y)).forEach((h, i) => this.house(solid, windows, h, i, rng));
@@ -225,7 +227,7 @@ export class Island {
     const r = rng.next, z = zoneAt(x0 + 1000, y0 + 500), [, tone] = GROUND[z === 'sea' ? 'forest' : z], ruins = code === 'X' || code === 'R';
     for (let i = 0; i < 420; i++) {
       const x = x0 + r() * TILE_W, y = y0 + r() * TILE_H;
-      if (coast(x, y) < 120 || ((code === 'P' || code === 'G') && x > x0 + 780 && y < y0 + 612) || onRoad(x, y, 34) || this.world.inPond(x, y, 1.2) || !this.world.free(x, y, 12)) continue;
+      if (coast(x, y) < 120 || ((code === 'P' || code === 'G') && x > x0 + 780 && y < y0 + 612) || Math.hypot(x - SQUARE.x, y - SQUARE.y) < SQUARE.r || onRoad(x, y, 34) || this.world.inPond(x, y, 1.2) || !this.world.free(x, y, 12)) continue;
       if (i % 9 === 0) solid.add('ico0', P.rock, { x, y: 3, z: y, s: 4 + r() * 6, ry: i });
       else if (i % 3 === 0) { const c = ruins ? '#9fe8f2' : rng.pick(P.flowers); for (let q = 0; q < 3; q++) ground.add('ico0', c, { x: x + r() * 18, y: 7, z: y + r() * 18, s: 3.2 }); }
       else { const c = mix(tone, i % 2 ? '#ffffff' : '#fff3b0', 0.45); for (let q = 0; q < 3; q++) ground.add('cone6', c, { x: x + q * 5, y: 6, z: y + r() * 6, sx: 2.6, sy: 12 + r() * 7, sz: 2.6, rz: (q - 1) * 0.25 }); }

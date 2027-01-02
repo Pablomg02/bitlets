@@ -23,7 +23,8 @@ among the AIs. That game is Bitlets. The irony is the point: players think they 
 | Bit | Every character, whether a person or a bot |
 | Bug | The creatures of the island |
 | Token | The currency, and also your score |
-| Machines | The vending machines. All of them sell weapons, armour and consumables, and [improve weapons](#upgrades) |
+| Machines | The vending machines. All of them sell weapons, armour and consumables |
+| Workshop | The only place that [improves weapons](#upgrades), in [the square](#the-square) |
 | Portable shop | The basics from anywhere, dearer and with a wait |
 | Upload to the cloud | Leaving the match with what you carry |
 
@@ -182,7 +183,7 @@ These figures move a lot from one measurement to another: in the one before, wit
 
 | | Machine | Portable shop |
 |---|---|---|
-| Where | 13, none of them on the coast. The typical spot has one 42 m away | Anywhere, with B |
+| Where | 12, none of them on the coast: one in each of the eight villages, for the first weapon, and four in [the square](#the-square) | Anywhere, with B |
 | What | Weapons, armour, bomb vests, bullets and consumables | Patch, light armour, armour charge and bullets. Never weapons |
 | Price | Three quarters of what each thing is worth | About half as much again as a machine |
 | When | At once | 4 s later. Being hit or uploading cancels it |
@@ -202,13 +203,13 @@ sells what they do not. Every number is in `MARKET`, in `content.ts`.
 
 | | |
 |---|---|
-| Where | One of five places in the ruins, never the same twice in a row. The next one is on the map a minute before |
+| Where | On one of the four roads that leave [the square](#the-square), some 25 m from it and never the same twice in a row. The next one is on the map a minute before |
 | When | Open for 4 minutes and closed for 1, or sooner if nothing is left |
 | What | One of each: a freezer or a laser, meteors or a helper, and heavy armour |
 | Price | 450 for the weapon, 350 for the ability and 250 for the armour. All of them are worth less |
 
 - **Only tokens won on the island in that life pay.** Somebody who lands with 500 would only have to walk there. What was brought stays as it was.
-- **One of each, and a different place each time,** so that what is rare goes on being rare and nobody can wait at the door for those who come to spend.
+- **One of each, and a different place each time,** so that what is rare goes on being rare. All of them are close to the square, on purpose: going there is meant to be disputed.
 - **Everybody knows where it is and what is left,** from the map. Coming in with a lot of tokens is a risk, and that is the point.
 - **What is bought is like anything found:** it goes home with an upload, and falls with whoever is deleted. The armoury does not sell it.
 - **It does not lower the step of [the bonus](#the-bonus-for-staying),** but there are fewer tokens left for it to add to. Buying or leaving with more is the decision.
@@ -753,21 +754,22 @@ Each weapon that can have them, over 14 rooms of 12 minutes in which the 40 bots
 
 ### Upgrades
 
-In the middle of a match there was little left to spend a lot of tokens on, and nothing that made one stay with what one had won. A machine improves the weapon in the hands, step by step. The numbers are in `UPGRADES`, in `content.ts`.
+In the middle of a match there was little left to spend a lot of tokens on, and nothing that made one stay with what one had won. The workshop improves the weapon in the hands, step by step. The numbers are in `UPGRADES`, in `content.ts`.
 
-| Step | Price | In all | Shoots and reloads | Damage | Where |
-|---|---|---|---|---|---|
-| MK2 | 100 | 100 | 10% faster | 4% more | Any machine |
-| MK3 | 250 | 350 | 18% | 7% | Any machine |
-| MK4 | 600 | 950 | 27% | 13% | The machines in the middle |
-| MK5 | 1,250 | 2,200 | 38% | 13.5% | The machines in the middle |
+| Step | Price | In all | Shoots and reloads | Damage |
+|---|---|---|---|---|
+| MK2 | 100 | 100 | 10% faster | 4% more |
+| MK3 | 250 | 350 | 18% | 7% |
+| MK4 | 600 | 950 | 27% | 13% |
+| MK5 | 1,250 | 2,200 | 38% | 13.5% |
 
 - **Only tokens won on the island in that life pay,** as in the black market. What was brought stays as it was.
+- **Only the workshop does it,** in the middle of [the square](#the-square). Before, any machine did the first two steps and nobody knew where the rest were done. One place is easier to find and harder to use.
 - **It is for that life.** The weapon goes home as it was found, trait included. An MK5 would be over the 500 tokens that can be brought in, so at home nobody could ever use it, and whoever landed with one would have risked nothing for it.
 - **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved. If both that one and the one that was found fall, one of them can be taken, like everything that somebody leaves. That is what makes it worth more. A protected weapon stays in the inventory of its owner, so what falls is a copy on loan, for that match only: a real one would be made out of nothing.
 - **Uploading gives back half of what the steps cost,** to whoever has the weapon then, whoever paid for them. Without it, an MK5 meant up to 4,400 tokens that never got home, and nobody who counts would want one. Half is what selling anything gives. It has no bonus, and counts neither for the league nor for challenges. So whoever carries an MK5 is worth 1,100 more to whoever deletes them and gets out.
 - **Everybody sees it.** Each one has its step next to its name, and whoever carries an MK5 is on the map of everybody, unless they are hidden.
-- **Any weapon can be improved,** the basic ones and the ones that bugs lend too, so whoever is learning has a first step close by.
+- **Any weapon can be improved,** the basic ones and the ones that bugs lend too, so nobody needs a good one before going there.
 - **The first steps are cheap and give the most,** and each one after costs more for less. At the beginning MK2 was 5% and 3%, and nobody who tried it noticed. Reaching the end is hard: of the lives of normal bots, 42% would win 400 tokens if they never uploaded, 21% would win 800 and 4% would win 2,200.
 - **It never touches how far it reaches nor how fast one runs,** so there is always a way out. And no shot deletes somebody in full health: that is why it is mostly the rate and not the damage.
 
@@ -787,9 +789,9 @@ Two normal bots with the same weapon, one of them improved. 400 fights for each 
 - **The sniper rifle gains the least and the freezer the most.** Watch that one and the machine pistol.
 - **It counts less than the kind of weapon and than armour.** An MK5 rifle still loses most fights against an ordinary raygun, at least between bots.
 
-- **The machine only does the step that was on the screen,** to the weapon that was on it. Two quick clicks are not two steps.
+- **The workshop only does the step that was on the screen,** to the weapon that was on it. Two quick clicks are not two steps.
 
-In six whole matches of 20 minutes, bots buy 39 MK2 and five MK3 in each one, hardly ever an MK4 and never an MK5: what that one does has only been measured in fights set up for it. They upload less, because they spend it: 19 times and 11,200 tokens in each match, against 28 and 17,700 in the same ones without upgrades. They are deleted as often, 170 times against 180, so nobody has become untouchable. People will save more: watch `t_buy` and whether whoever gets to MK5 is ever deleted.
+Before there was a workshop, in six whole matches of 20 minutes, bots bought 39 MK2 and five MK3 in each one, hardly ever an MK4 and never an MK5: what that one does has only been measured in fights set up for it. They upload less, because they spend it: 19 times and 11,200 tokens in each match, against 28 and 17,700 in the same ones without upgrades. They are deleted as often, 170 times against 180, so nobody has become untouchable. People will save more: watch `t_buy` and whether whoever gets to MK5 is ever deleted.
 
 ### Armour
 
@@ -1149,18 +1151,45 @@ Up to 400 × 280 m for 40 bits, bots included. Rooms fill with [bots](#bots) whe
 | Ring | Bugs | What there is | How it looks |
 |---|---|---|---|
 | Coast | Leaks and worms, always one close by. None with a weapon | Where one lands. Simple chests, and a scooter at the end of each road | Green: farms, lakes and woods |
-| Inland | Packs of daemons, Trojans, shells, miners and The Goose | The machines, in villages by the roads, and better chests | Orange, with some darker woods |
-| Middle | More daemons, Sniffers, The Firewall, The Ransomware, The Overflow and the rest | The best chests and most tokens, and one pair of machines | Violet: ruins and crystals, deeper towards the centre |
+| Inland | Packs of daemons, Trojans, shells, miners and The Goose | Villages by the roads with a machine in each, and better chests | Orange, with some darker woods |
+| Middle | More daemons, Sniffers, The Firewall, The Ransomware, The Overflow and the rest | The best chests and most tokens, and [the square](#the-square) | Violet: ruins and crystals, deeper towards the centre |
 
 - **Every bug belongs to a ring** and comes back in it. It may follow somebody out of it, but not for long. The Goose never goes to the coast by itself.
 - **The colour of the ground says where one is,** and the map has a dotted line around the inland and another around the middle.
 - **The small map has two faces:** the whole island, or a radar around one's own bit, about twice as wide as the picture. `N` or the button next to it changes it, and it stays as it was left. What is out of the radar but
-  already on the map of everybody waits at its edge: the closest machine, the team, whoever leads, MK5 weapons, the market and The Monolith.
+  already on the map of everybody waits at its edge: the closest machine, the workshop, the team, whoever leads, MK5 weapons, the market and The Monolith.
 - **The radar never gives a rival away:** not them, nor what they ride, nor their helper. Only the leader and the MK5 weapons, which are on everybody's map anyway. It shows machines, chests, free vehicles, bugs and what is on the
   ground. To be surprised is part of the game. A chest or a vehicle that goes away while one looks does say that somebody is there: that is for whoever pays attention.
 - **A map is read at a glance.** Each thing has one icon, the same on both maps and in the legend, with two or three words. What is behind is seen through them, and more so when somebody is there.
 - **Walls in the ruins stop bullets,** so the middle has more cover than the rest, for whoever goes in and for whoever waits there.
 - **Bots do the same as people should:** the ones with nothing hunt by the sea, the ones with something to spend look for a machine, and the well armed go in.
+
+### The square
+
+In a match nobody could tell where things were: most machines were in villages far from the middle, all of them looked alike, and the black market jumped between five places in the ruins. Now what is most worth having is in the middle of the island, where
+its two roads cross. `SQUARE`, in `world.ts`, says where.
+
+- **The workshop is in the middle of it,** golden and with an arrow up on a mast. There is only one, and only there are weapons improved.
+- **Four machines around it,** which sell the same as the rest. Villages keep one each, so that the first weapon is never far.
+- **The black market opens on one of the four roads that leave it.**
+- **Being crowded is the point.** Everybody has to go to the same place for what makes one strongest, so getting there and getting out is part of the price. There are crates at the corners to hide behind.
+- **It can be seen from afar.** The workshop and the open market have a beam of light, gold and violet, and every place has its name over it. The beams start above the heads, unlike the one of whoever uploads, and fade as one comes close, so that they cover nobody.
+- **Arrows at the edge of the picture** say which way the workshop, the closest machine and the black market are, and how far, when they are out of sight. The closest machine has none when it is one of the square. They are faint until what one carries pays for something there. The one of the market is only there while it has something left or is about to open.
+
+Eight matches of 20 minutes with 40 bots, and the same ones as it was before:
+
+| In each match | Before | Now |
+|---|---|---|
+| Deleted within 22 m of the workshop | 2 | 9 |
+| Deleted in all | 181 | 175 |
+| MK2, MK3 and MK4 | 39, 5 and 0.1 | 16, 3 and 0.4 |
+| Bought in the black market | 3.1 | 3.6 |
+| Uploads | 20 | 24 |
+
+- **It moves where people are deleted, not how often.**
+- **Improving a weapon is rarer,** because one has to go in for it. Bots go less than people will: watch `t_buy`, and whether whoever is learning ever gets an MK2.
+
+### What changed with the rings
 
 A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island that there was before, of 300 × 210 m and with everything mixed, and on this one:
 

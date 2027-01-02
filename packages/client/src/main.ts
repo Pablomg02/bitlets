@@ -248,7 +248,7 @@ function start() {
     sign.update(match && !connection?.cut && !connection?.over && !dialog.open ? renewal.left : null, isPrivate);
     cut.update(match && connection?.cut && !connection.over && !dialog.open ? connection.waits : null);
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);
-    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
+    overlay.draw(m, view, { names: settings.names && (!!match || !menu.sheet), signs: !!match || !menu.sheet, places: match ? hud.covered : null, hint: match && !dialog.open ? hud.hint(match) : null, button: hands.fingers, guide, still: !settings.shake });
   }
   void document.fonts.load('20px "Titan One"'); menu.show(); void seek(true);
   world.then(({ GameView }) => requestAnimationFrame(() => {
