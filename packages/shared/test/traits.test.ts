@@ -4,6 +4,7 @@ import { ARMOR, BUGS, Lens, MAX_HP, MEGA, Rng, SHELVES, Sim, SnapshotReader, Sna
 import { withTrait } from '../src/traits.ts';
 import { deal, stepMarket } from '../src/sim/market.ts';
 import { gunInside } from '../src/sim/boxes.ts';
+import { bestDistance } from '../src/sim/tactics.ts';
 
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); sim.step(1 / 60); } };
 const every = WEAPON_IDS.flatMap((id) => traitsOf(id).map((trait): Held & { trait: TraitId } => ({ id, skin: 'stock', trait })));
@@ -72,3 +73,8 @@ test('it travels in the snapshots: in the hands, on the back, on others and on t
   sim.swap(me); const after = look(me).me!; assert.deepEqual([after.trait, after.back!.trait, after.back!.weapon], [undefined, 'swift', 'laser']);
 });
 
+test('the best distance for a bot does not depend on the trait, neither its own nor the one of the other', () => {
+  for (const w of every) for (const o of WEAPON_IDS) { assert.equal(bestDistance(w, o), bestDistance(w.id, o), `${w.id} ${w.trait} against ${o}`); assert.equal(bestDistance(o, w), bestDistance(o, w.id), `${o} against ${w.id} ${w.trait}`); }
+  // Distances are remembered, so what whoever asks first gets has to be right too: two that carry the same fight from close by.
+  for (const w of every) assert.ok(bestDistance(w, w.id) < 100, `${w.id} ${w.trait}: ${bestDistance(w, w.id)}`);
+});

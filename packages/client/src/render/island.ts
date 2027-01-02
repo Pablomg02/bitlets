@@ -9,6 +9,11 @@ const TAU = Math.PI * 2, CELL = 100;
 const CUT_X = 2, CUT_Y = 2, SMALL = 1000;
 /** Side of the best shadow map, and how far from surfaces its shadows start. */
 const SHADOWS = 2048, NORMAL_BIAS = 2.4;
+/** The lowest ground a shadow can fall on. Leave room for the soft edges and the bias of the coarsest shadow map. */
+const BOTTOM = -60, SHADOW_MARGIN = 20;
+/** After the upload three.js only needs the count and bounds. These attributes never change or move to another canvas. */
+const EMPTY = new Float32Array(0);
+function release(this: THREE.BufferAttribute) { this.array = EMPTY; }
 /** Same number for the same place, so neighbouring pieces fit without talking to each other. */
 const noise = (i: number, j: number, s = 0) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -25,18 +30,32 @@ export class Island {
   private ponds: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; pond: Pond }[] = [];
   /** What is left to build, in order. */
   private pending: (() => void)[] = [];
-  /** Pieces that have not been drawn yet. They are drawn once wherever they are, because that is what sends them to the graphics card: otherwise all would go at once when the map is photographed. */
-  private fresh: THREE.Mesh[] = []; private drawn = 0;
+  /** Draw each piece once wherever it is, so uploads are spread out rather than all coming when the map is photographed. */
+  private pieces: THREE.Mesh[] = []; private drawn = 0; private warm = 0;
+  private singleCanvas: boolean;
+  private view = new THREE.Frustum(); private projection = new THREE.Matrix4(); private shadow = new THREE.Box3();
   private from: readonly [number, number, number] = MOODS.morning.sunFrom;
   private fog = new THREE.Fog('#fff', 1800, 3600);
 
-  constructor(x: number, y: number) {
+  constructor(x: number, y: number, canvas?: HTMLCanvasElement) {
     const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(SHADOWS, SHADOWS); Object.assign(s.camera, { left: -1150, right: 1150, top: 1150, bottom: -1150, near: 100, far: 3600 }); s.bias = -0.0006; s.normalBias = NORMAL_BIAS; s.radius = 3;
     this.lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffa850', 0, 300, 1.4));
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps); this.scene.fog = this.fog; this.scene.background = new THREE.Color();
     this.light(MOODS.morning);
     // The scene does not move. If three.js believes it might, it works out where every piece of the island is on every frame.
     this.scene.matrixAutoUpdate = false;
+    this.singleCanvas = !!canvas;
+    canvas?.addEventListener('webglcontextlost', () => {
+      // Discard the old buffers before three.js gets a new context. Once restored, build again nearest first, keeping the actors and map.
+      this.clearShadows();
+      for (const piece of this.pieces) { this.scene.remove(piece); piece.geometry.dispose(); }
+      for (const { mesh } of this.ponds) { this.scene.remove(mesh); mesh.geometry.dispose(); }
+      this.ponds = []; this.pieces = []; this.warm = this.drawn = 0; this.pending = [];
+      this.plan(this.sun.target.position.x, this.sun.target.position.z);
+    });
+    this.plan(x, y);
+  }
+  private plan(x: number, y: number) {
     const tiles: [number, number][] = [], far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
     for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) tiles.push([i, j]);
     this.pending.push(() => this.sea(), ...tiles.sort((a, b) => far(a) - far(b)).map((t) => () => this.tile(...t)));
@@ -46,7 +65,10 @@ export class Island {
   setShadows(size: number) {
     const s = this.sun.shadow; if (s.mapSize.x === size) return;
     // Coarser shadows need more room to not fall on the very surface that casts them.
-    s.mapSize.set(size, size); s.normalBias = (NORMAL_BIAS * SHADOWS) / size; s.map?.dispose(); s.map = null as unknown as THREE.WebGLRenderTarget;
+    s.mapSize.set(size, size); s.normalBias = (NORMAL_BIAS * SHADOWS) / size; this.clearShadows();
+  }
+  private clearShadows() {
+    const s = this.sun.shadow; s.map?.dispose(); s.map = null as unknown as THREE.WebGLRenderTarget;
   }
 
   /* ---------- Light ---------- */
@@ -58,8 +80,10 @@ export class Island {
   /** `day` goes from 0 to 1: morning, sunset, night and morning again. */
   setDay(day: number) { this.light(moodAt(day)); }
   /** Moves the shadows, the lit lamps and the ripples to where the camera is looking. */
-  follow(x: number, y: number, t: number, distance: number) {
-    for (const m of this.fresh.splice(0, this.drawn)) m.frustumCulled = true; this.drawn = this.fresh.length;
+  follow(x: number, y: number, t: number, distance: number, camera?: THREE.Camera) {
+    while (this.warm < this.drawn) this.pieces[this.warm++]!.frustumCulled = true;
+    this.drawn = this.pieces.length;
+    if (camera) this.cull(camera);
     this.fog.near = distance * 1.2; this.fog.far = distance * 2.7;
     const k = 1700 / Math.hypot(...this.from), qx = Math.round(x / 20) * 20, qy = Math.round((y - 200) / 20) * 20;
     this.sun.target.position.set(qx, 0, qy); this.sun.position.set(qx + this.from[0] * k, this.from[1] * k, qy + this.from[2] * k);
@@ -71,30 +95,50 @@ export class Island {
     }
   }
 
+  /** A flat patch of ground fits poorly in the sphere that three.js checks. Keep its actual bounds and anywhere its shadow could land. */
+  private cull(camera: THREE.Camera) {
+    const { view, shadow, from } = this;
+    view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (let i = 0; i < this.warm; i++) {
+      const part = this.pieces[i]!, box = part.geometry.boundingBox!;
+      part.visible = view.intersectsBox(box);
+      if (part.visible || !part.castShadow) continue;
+      // Sweep the box away from the sun, down to the deepest part of the beach.
+      const reach = (box.max.y - BOTTOM + SHADOW_MARGIN) / from[1], dx = -from[0] * reach, dz = -from[2] * reach;
+      shadow.min.set(box.min.x + Math.min(0, dx), BOTTOM, box.min.z + Math.min(0, dz));
+      shadow.max.set(box.max.x + Math.max(0, dx), box.max.y, box.max.z + Math.max(0, dz));
+      part.visible = view.intersectsBox(shadow.expandByScalar(SHADOW_MARGIN));
+    }
+  }
+
   /** Renders the whole island from above, once, for the maps. */
   photograph(renderer: THREE.WebGLRenderer, width: number, height: number, hide: (v: boolean) => void): HTMLCanvasElement {
     const h = (WORLD_W * height) / width, cam = new THREE.OrthographicCamera(-WORLD_W / 2, WORLD_W / 2, h / 2, -h / 2, 10, 40000), size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), s = this.sun.shadow.camera, old = { left: s.left, right: s.right, top: s.top, bottom: s.bottom, far: s.far };
     cam.position.set(WORLD_W / 2, 9000, WORLD_H / 2); cam.up.set(0, 0, -1); cam.lookAt(WORLD_W / 2, 0, WORLD_H / 2);
-    this.light(MOODS.morning); hide(true);
+    this.light(MOODS.morning); hide(true); for (const part of this.pieces) part.visible = true;
     // Out of reach instead of removed: without fog every shader would have to be written again just for this.
     this.fog.near = 1e6; this.fog.far = 2e6; const half = Math.hypot(WORLD_W, WORLD_H) / 2 + 80; Object.assign(s, { left: -half, right: half, top: half, bottom: -half, far: half * 3.2 }); s.updateProjectionMatrix();
     const k = (half * 1.5) / Math.hypot(...this.from); this.sun.target.position.set(WORLD_W / 2, 0, WORLD_H / 2); this.sun.position.set(WORLD_W / 2 + this.from[0] * k, this.from[1] * k, WORLD_H / 2 + this.from[2] * k);
-    renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.render(this.scene, cam);
+    renderer.setDrawingBufferSize(width, height, 1); renderer.render(this.scene, cam);
     const out = document.createElement('canvas'); out.width = width; out.height = height; out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
+    renderer.setDrawingBufferSize(size.x, size.y, ratio); hide(false); Object.assign(s, old); s.updateProjectionMatrix();
     return out;
   }
 
   /* ---------- Building ---------- */
+  private fixed(g: THREE.BufferGeometry, material: THREE.Material, shadow: boolean, receive = true) {
+    if (!g.attributes.position!.count) return;
+    g.computeBoundingBox(); g.boundingSphere = g.boundingBox!.getBoundingSphere(new THREE.Sphere());
+    if (this.singleCanvas) for (const a of Object.values(g.attributes)) if (a instanceof THREE.BufferAttribute) a.onUpload(release);
+    const mesh = new THREE.Mesh(g, material); mesh.castShadow = shadow; mesh.receiveShadow = receive; mesh.matrixAutoUpdate = mesh.frustumCulled = false;
+    this.pieces.push(mesh); this.scene.add(mesh);
+  }
   private add(m: Mesher, material: THREE.Material, shadow: boolean, x0: number, y0: number) {
     if (!m.triangles) return;
     // The camera is always well above everything, so nobody sees what looks down. It still casts shadows, though.
     const keep = (up: number) => shadow || up > -0.96, [nx, ny] = m.triangles < SMALL ? [1, 1] : [CUT_X, CUT_Y];
     const piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * nx), 0, nx - 1) + nx * clamp(Math.floor(((y - y0) / TILE_H) * ny), 0, ny - 1);
-    for (const g of m.split(nx * ny, piece, keep)) {
-      if (!g.attributes.position!.count) continue;
-      const x = new THREE.Mesh(g, material); x.castShadow = shadow; x.receiveShadow = true; x.matrixAutoUpdate = false; x.frustumCulled = false; this.fresh.push(x); this.scene.add(x);
-    }
+    for (const g of m.split(nx * ny, piece, keep)) this.fixed(g, material, shadow);
   }
   private sea() {
     const g = new Mesher(false, 9), c = 260, at = (i: number, j: number): Point => [i * c + (noise(i, j, 4) - 0.5) * 150, -9 - noise(i, j, 5) * 5, j * c + (noise(i, j, 6) - 0.5) * 150];
@@ -102,7 +146,9 @@ export class Island {
       const shore = coast((i + 0.5) * c, (j + 0.5) * c); if (shore > 420) continue;
       g.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), mix('#97e0ee', '#6fb6e6', clamp(-shore / 1600, 0, 1)), 0.05);
     }
-    this.scene.add(new THREE.Mesh(g.build(), this.water));
+    // Inland the sea can be completely out of sight. Keep each stretch of coast separate.
+    const count = 4, side = (v: number, length: number) => clamp(Math.floor(v * count / length), 0, count - 1);
+    for (const part of g.split(count * count, (x, z) => side(x, WORLD_W) + count * side(z, WORLD_H))) this.fixed(part, this.water, false, false);
   }
 
   private tile(ti: number, tj: number) {
@@ -149,7 +195,7 @@ export class Island {
   }
 
   private soil(m: Mesher, ti: number, tj: number) {
-    const at = (i: number, j: number): Point => { const x = i * CELL + (noise(i, j) - 0.5) * 58, y = j * CELL + (noise(i, j, 1) - 0.5) * 58, d = coast(x, y); return [x, d < 0 ? Math.max(-60, d * 0.17) : 0, y]; };
+    const at = (i: number, j: number): Point => { const x = i * CELL + (noise(i, j) - 0.5) * 58, y = j * CELL + (noise(i, j, 1) - 0.5) * 58, d = coast(x, y); return [x, d < 0 ? Math.max(BOTTOM, d * 0.17) : 0, y]; };
     const nx = TILE_W / CELL, ny = TILE_H / CELL, i0 = ti === 0 ? -3 : ti * nx, i1 = (ti + 1) * nx + (ti === TILES_X - 1 ? 3 : 0), j0 = tj === 0 ? -3 : tj * ny, j1 = (tj + 1) * ny + (tj === TILES_Y - 1 ? 3 : 0);
     for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) for (const half of [0, 1]) {
       const x = (i + (half ? 0.66 : 0.33)) * CELL, y = (j + (half ? 0.33 : 0.66)) * CELL, d = coast(x, y); if (d < -300) continue;
