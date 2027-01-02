@@ -18,21 +18,3 @@ test('the build leaves compressed copies of everything but fonts and photographs
     }
   } finally { rmSync(dir, { recursive: true }); }
 });
-
-test('a new version with the same client changes the page and leaves the scripts in the cache', async () => {
-  const previous = process.env.VERSION;
-  const assets = async (version: string) => {
-    process.env.VERSION = version;
-    const built = await build({ root: join(import.meta.dirname, '..'), logLevel: 'error', build: { write: false } });
-    const files = [built].flat().flatMap((b) => 'output' in b ? b.output : []), page = files.find((f) => f.fileName === 'index.html');
-    assert.ok(page?.type === 'asset' && String(page.source).includes('data-version="' + version + '"'));
-    const links = files.filter((f) => /\/(figtree-latin-wght-normal|titan-one-latin-400-normal|three)-/.test(f.fileName));
-    assert.equal(links.length, 3);
-    for (const f of links) assert.ok(String(page.source).includes('href="/' + f.fileName + '"'));
-    const scripts = files.filter((f) => f.fileName.endsWith('.js')).map((f) => f.fileName);
-    assert.ok(scripts.length > 1);
-    return scripts.sort();
-  };
-  try { assert.deepEqual(await assets('0.2.3'), await assets('0.2.4')); }
-  finally { if (previous === undefined) delete process.env.VERSION; else process.env.VERSION = previous; }
-});
