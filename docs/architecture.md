@@ -23,6 +23,7 @@ browser ──HTTP──> /            static client
 - What a weapon does is always asked with `gunStats` (`content.ts`), which knows about its trait. `WEAPONS` is only for what does not depend on one.
 - The island is in `packages/shared/src/world.ts`, made of tiles that go in rings: `ringAt` says how far in a place is. What lives in each ring and what its boxes hold is in `content.ts`, and
   where everything starts and comes back in `sim/places.ts`.
+- A simulation can happen on another ground: `SimOptions.world` is anything that answers the questions of `Ground` (`world.ts`), and `lead` moves the bugs that somebody puts in it. The island has the bugs, the boxes and the market, so it goes with `bugs: false`. In the browser, `Match` takes the same ground.
 - A bug that is only strolling moves at every third tick, as often as positions are sent, and half as often if nobody has it on the screen (`rests` in `sim/bugs.ts`). What it owes is added up, so it goes as far.
 - Boxes, which players know as chests, are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
 - The Ransomware and The Overflow are in `sim/big.ts`. The rest of the bugs that carry a weapon are in `sim/armed.ts`, and how each weapon is used by them in `WIELD`. How wide The Overflow is comes from its health (`girthOf`), so it is not sent.
