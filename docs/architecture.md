@@ -368,7 +368,7 @@ Something that somebody plays alone runs in their browser, and the server plays 
 - **Browsers do not agree on the last digit** of `Math.sin`, `Math.hypot` and the like. It makes no difference to the points, and a test changes that digit at random to make sure. Firefox and Node gave exactly the same in 40 rounds. If it ever made a difference, the number of the server is the one that counts and the one that is
   shown.
 
-A tape of the firing range is 15 KB. COST
+A tape of the firing range is 15 KB, and playing it again takes from 11 to 14 ms of one laptop core (Ryzen AI 7 350, Node 22, with other work going on), and 50 the first time after starting. With the pauses it is an answer in about 0.4 s, and 12 at once are all done in 5.
 
 ### Two-step verification
 
