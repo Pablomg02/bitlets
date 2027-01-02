@@ -31,7 +31,7 @@ export function askToLeave(dialog: Dialog, go: () => void) {
 export function offerReturn(dialog: Dialog, seconds: number | null, go: () => void, over: () => void) {
   const x = t().cut, until = Date.now() + (seconds ?? 0) * 1000, left = h('p', null), count = () => Math.ceil((until - Date.now()) / 1000);
   const tick = () => { if (!left.isConnected || !dialog.open) return; if (count() <= 0) { dialog.close(); over(); return; } left.textContent = fill(x.left, { n: count() }); setTimeout(tick, 250); };
-  dialog.show(h('h2', null, x.there), h('p', null, x.still), seconds === null ? null : left, h('button', { class: 'main', type: 'button', onclick: go }, x.goBack), h('button', { type: 'button', onclick: () => dialog.close() }, x.leaveIt));
+  dialog.show(h('h2', null, x.there), h('p', null, x.still), seconds === null ? null : left, h('button', { class: 'main', type: 'button', onclick: go }, x.goBack), h('button', { type: 'button', onclick: () => dialog.close() }, x.leaveIt)); /* Going back is not an answer: what they carry is at stake. */ dialog.leaves(() => {});
   if (seconds !== null) tick();
 }
 

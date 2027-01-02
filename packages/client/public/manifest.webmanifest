@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Bitlets",
+  "short_name": "Bitlets",
+  "description": "A free, casual multiplayer extraction game: fight for the resources of Cache Island, get them out in time and build your house.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#c4e6ee",
+  "theme_color": "#c4e6ee",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

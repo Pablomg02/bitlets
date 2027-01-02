@@ -1601,6 +1601,14 @@ Thumbs get a little help to aim, because they cover what they aim at. The browse
 - It has to stay behind a mouse. In a model of three players shooting at somebody who dodges, over the pistol, the fast rifle and the freezer at 150, 250 and 380
   units, a thumb goes from 21.6 to 25.6 of damage per second. An ordinary mouse makes 30.0 and a good one 36.7. It is a model: watch it with people.
 
+The menu, the plot and the city work both ways too, in any size from 320 x 568 and away from the notch of the phone. Going back, with the button of the phone or with a finger from the edge, closes what was
+opened last, and in a match it asks before leaving.
+
+### Installing it
+
+There is no app in any store. The game can be put on the home screen from the browser, and then it opens without bars. On a phone or a tablet the menu says so until it is put away, and afterwards it stays among the options. What it
+offers is what can be done there: the button of the browser if it has one, the steps to follow by hand, or which browser to open it in. It never gets in the way of playing, and nothing in the game depends on having done it.
+
 ## Look
 
 Low-poly 3D in pastel colours without textures: warm light, cool shadows. The world is pastel and the bits are vivid. Low camera by
