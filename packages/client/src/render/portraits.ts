@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ExtraId, Look, WeaponId, WeaponSkin } from '@bitlets/shared';
 import { Actors } from './actors.ts';
-import { Mesher, matte } from './geometry.ts';
+import { Mesher, matte, releaseBuffers, releaseModels } from './geometry.ts';
 import { weaponModel } from './models.ts';
 import { GROUND, PALETTE } from './palette.ts';
 import { emptyScene, type SceneState } from './scene.ts';
@@ -17,6 +17,9 @@ export class Portraits {
   constructor() {
     const sun = new THREE.DirectionalLight('#ffe6c0', 0.8); sun.position.set(-260, 620, 420);
     this.scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.6), this.weapon); this.weapon.visible = false;
+    this.renderer.domElement.addEventListener('webglcontextlost', () => {
+      releaseBuffers(this.scene); if (this.set) releaseBuffers(this.set.scene); releaseModels();
+    });
   }
 
   bit(canvas: HTMLCanvasElement, look: Look, weapon: WeaponId, t: number, skin: WeaponSkin = 'stock', side = false, marks = 0) {
