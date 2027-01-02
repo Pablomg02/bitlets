@@ -68,29 +68,39 @@ export class LeagueSheet {
     if (this.tab === 'all') { this.stop(); return [h('h2', null, x.tabRanking), this.periods(), ...this.all()]; }
     if (!this.visit) {
       this.visit = new AbortController(); const { signal } = this.visit;
-      const refresh = () => this.visible(signal, () => { this.timer = setTimeout(refresh, AGAIN_MS); void this.ask(signal); this.draw(); });
+      const refresh = () => this.visible(signal, () => { this.timer = setTimeout(refresh, AGAIN_MS); this.ask(signal); this.draw(); });
       if (document.hidden) document.addEventListener('visibilitychange', refresh, { once: true, signal });
-      else { this.timer = setTimeout(refresh, AGAIN_MS); void this.ask(signal); }
+      else { this.timer = setTimeout(refresh, AGAIN_MS); this.ask(signal); }
     }
     this.draw(); return [h('h2', null, x.tabRanking), this.periods(), this.body];
   }
   private periods() { const x = t().league; return tabs(t().tabRanking, [{ value: 'week' as const, label: x.week }, { value: 'all' as const, label: x.all }], this.tab, (v) => { this.tab = v; this.act.redraw(); }); }
 
-  private async ask(signal: AbortSignal) {
-    const { name } = this; if (!name || this.asking) return; this.asking = true;
-    const r = await api.league(name), at = Date.now();
-    if (!r.ok && r.error === 'signed_out') { if (this.current(signal)) { this.asking = false; this.act.signedOut(); } return; }
-    const show = (reply: typeof r, when: number) => {
-      this.asking = false; const p = this.act.profile()!;
-      if (reply.ok) { const { league } = reply.value; this.known = { state: reply.value, name, at: when }; this.error = null; if (p.league?.league !== league || this.told) { p.league = { league, last: null }; this.act.redraw(); return; } }
-      else this.error = reply.error;
-      this.draw();
-    };
+  private ask(signal: AbortSignal) {
+    if (!this.name || this.asking) return;
+    this.asking = true; void this.read(signal, this.name);
+  }
+  private async read(signal: AbortSignal, name: string, told?: number) {
+    const r = await api.league(name, told), at = Date.now();
+    // Either reply can say that the account changed while the page was open, even in a hidden tab.
+    const error = r.ok ? (r.value.name === name ? null : 'other_account') : r.error;
+    if (error === 'signed_out' || error === 'other_account') {
+      if (!this.current(signal)) return;
+      this.known = null; this.told = null; this.faces.clear(); this.asking = false;
+      if (error === 'signed_out') this.act.signedOut();
+      else { this.error = error; this.draw(); }
+      return;
+    }
     this.visible(signal, () => {
-      if (!r.ok || !r.value.last) { show(r, at); return; }
-      // What it says of the last week is told here, so the next time there is nothing to tell.
-      const { last } = r.value, p = this.act.profile()!; this.told = last; if (p.league) p.league.last = null;
-      void api.league(name, last.week).then((again) => { const when = Date.now(); this.visible(signal, () => again.ok ? show(again, when) : show(r, at)); });
+      // If the acknowledgement failed, the first reply is still good.
+      if (!r.ok) { this.asking = false; if (told === undefined) { this.error = r.error; this.draw(); } return; }
+      const p = this.act.profile()!, { league } = r.value, last = told === undefined ? r.value.last : null;
+      this.known = { state: r.value, name, at }; this.error = null; this.asking = !!last;
+      if (last) this.told = last;
+      if (p.league?.league !== league || last) { p.league = { league, last: null }; this.act.redraw(); }
+      else this.draw();
+      // Show last week before telling the server that it has been seen.
+      if (last) this.visible(signal, () => void this.read(signal, name, last.week));
     });
   }
 

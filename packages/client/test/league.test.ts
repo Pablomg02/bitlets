@@ -17,7 +17,7 @@ test('the list that one is looking at stays, however long', (t) => {
 const week = 2990, last = { week: week - 1, league: 0, place: 2, points: 400, played: true, moved: 1 as const };
 const person = (created = 1) => ({ name: 'Ada', created, look: { ...DEFAULT_LOOK }, league: { league: 1, last: null } }) as Profile;
 type Answer = Awaited<ReturnType<typeof api.league>>;
-const group = (patch: Partial<LeagueState> = {}): Answer => ({ ok: true, value: {
+const group = (patch: Partial<LeagueState> & { name?: string } = {}): Answer => ({ ok: true, value: {
   name: 'Ada', week, league: 1, group: 2, seat: 0, computed: 0, won: 0, compute: 60, played: true,
   since: weekStart(week), shown: true, people: [], last: null, now: Date.now(), ...patch,
 } });
@@ -25,8 +25,8 @@ const group = (patch: Partial<LeagueState> = {}): Answer => ({ ok: true, value: 
 function table(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: weekStart(week) });
   const root = new Box('div'), events = new EventTarget(), frames: FrameRequestCallback[] = [], painted: { canvas: Box; look: Look }[] = [];
-  const requests: { name: string; told?: number; answer(r: Answer): void }[] = [];
-  t.mock.method(api, 'league', (name: string, told?: number) => new Promise<Answer>((answer) => requests.push({ name, told, answer })));
+  const requests: { name: string; told?: number; resultShown: boolean; answer(r: Answer): void }[] = [];
+  t.mock.method(api, 'league', (name: string, told?: number) => new Promise<Answer>((answer) => requests.push({ name, told, resultShown: !!root.querySelector('.told-week'), answer })));
   t.mock.method(api, 'leaderboard', async () => ({ ok: true, value: [] }));
   t.mock.method(document, 'addEventListener', events.addEventListener.bind(events));
   t.mock.method(globalThis, 'requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
@@ -68,10 +68,41 @@ test('a late picture or reply cannot reach a new visit, another account or the a
 
 test('closing the sheet while an acknowledgement travels leaves the next visit alone', async (t) => {
   const p = table(t); p.draw(); await p.answer(group({ last })); assert.equal(p.requests[1]!.told, last.week);
+  assert.ok(p.requests[1]!.resultShown, 'last week is visible before the second request');
   p.sheet.reset(); p.draw(); await p.answer(group({ league: 2 }));
   await p.answer(group(), 1); assert.equal(p.session.profile!.league!.league, 2); assert.equal(p.root.querySelector('.told-week'), null);
   p.hidden(true); p.frame(); assert.equal(p.painted.length, 0);
   p.sheet.reset(); p.hidden(false); assert.equal(p.painted.length, 0); assert.equal(p.requests.length, 3);
+});
+
+test('waiting for an acknowledgement blocks another refresh and a network error leaves the result in place', async (t) => {
+  const p = table(t); p.draw(); await p.answer(group({ last }));
+  t.mock.timers.tick(60_000); assert.equal(p.requests.length, 2);
+  await p.answer({ ok: false, error: 'offline' }); assert.ok(p.root.querySelector('.told-week')); assert.ok(p.root.querySelector('.mine'));
+  t.mock.timers.tick(60_000); assert.equal(p.requests.length, 3); assert.equal(p.requests[2]!.told, undefined);
+});
+
+for (const stage of ['table', 'acknowledgement'] as const) {
+  for (const error of ['signed_out', 'other_account'] as const) test(`a hidden ${stage} reply with ${error} clears the old table immediately`, async (t) => {
+    const p = table(t); p.draw(); await p.answer(group()); t.mock.timers.tick(60_000);
+    if (stage === 'acknowledgement') await p.answer(group({ last }));
+    assert.ok(p.root.querySelector('.mine')); p.hidden(true); await p.answer({ ok: false, error });
+    assert.equal(p.root.querySelector('.mine'), null); assert.equal(p.root.querySelector('.told-week'), null);
+    if (error === 'signed_out') assert.equal(p.session.profile, null);
+    else { assert.ok(p.session.profile); assert.match(p.root.querySelector('.error')!.text, /another account/); }
+    p.hidden(false); p.frame(); assert.equal(p.root.querySelector('.mine'), null);
+  });
+}
+
+test('replies addressed to someone else and obsolete acknowledgements cannot change who is playing', async (t) => {
+  const p = table(t); p.draw(); await p.answer(group({ name: 'Bea', last }));
+  assert.equal(p.requests.length, 1); assert.equal(p.faces().length, 0); assert.match(p.root.querySelector('.error')!.text, /another account/);
+  for (const error of ['signed_out', 'other_account'] as const) {
+    t.mock.timers.tick(60_000); await p.answer(group({ last })); const pending = p.requests.length - 1;
+    p.session.profile = person(pending); p.draw(); await p.answer(group({ league: 2 }));
+    p.hidden(true); await p.answer({ ok: false, error }, pending); p.hidden(false);
+    assert.equal(p.session.profile?.league?.league, 2); assert.ok(p.root.querySelector('.mine')); assert.equal(p.root.querySelector('.error'), null);
+  }
 });
 
 test('the weekly table refreshes and tells last week only while it can be seen', async (t) => {
