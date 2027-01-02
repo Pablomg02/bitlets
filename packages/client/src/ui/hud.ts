@@ -111,7 +111,7 @@ export class Hud {
     if (typeof p.item === 'string') words.item = itemName(p.item as ItemId);
     if (typeof p.armor === 'string') words.armor = itemName(p.armor as ItemId);
     if (typeof p.bug === 'string') words.bug = x.bug[p.bug as keyof typeof x.bug];
-    this.say(fill(code === 'pact_ready' && this.act.fingers() ? x.pact.readyTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') || code === 'round_won' ? 6 : 2.8);
+    this.say(fill(this.act.fingers() && code === 'pact_ready' ? x.pact.readyTouch : this.act.fingers() && code === 'no_bullets_swap' ? x.swapTouch : x.notice[code], words), code === 'pact_ready' || code === 'betrayed' || code === 'discovered' || code === 'big_bug' ? 4 : code.startsWith('mega') || code === 'round_won' ? 6 : 2.8);
   }
 
   /** Repaints an element only when what it shows has changed. */
@@ -139,7 +139,8 @@ export class Hud {
   tried(match: Match) { const why = needsVest(match); if (why) this.say(why, 4); }
 
   /** What the map and the buttons take in their corners. */
-  get covered(): DOMRect[] { return this.corners.map((c) => c.at); }
+  get covered(): DOMRect[] { return [...this.corners.map((c) => c.at), ...this.thumbs]; }
+  /** Where the thumbs and their buttons are. */ private thumbs: DOMRect[] = [];
   get busy() { return this.shop !== null || this.bigMap.open; }
   toggleMap() { const open = this.bigMap.open; this.close(); if (!open) this.bigMap.show(this.alone); }
   /** Opens the shop if that is what the key would do. Returns true when it has handled it. */
@@ -186,7 +187,7 @@ export class Hud {
   }
   /** What is in a corner lets see whoever is behind it. In a fight, or with a rival right behind, a click there is a shot. With somebody who is only close it still opens the map, or that would fail too often. A finger has no other way to open it, so it only waits for the end of the fight. */
   private uncover(match: Match, view: GameView, dt: number) {
-    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); this.wide = this.corners[0]!.at.width || this.wide; }
+    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); this.thumbs = this.act.fingers() ? [...this.root.parentElement!.querySelectorAll('.stick:not(.held) b, .bar > .slot, .bar > .vitals')].map((e) => e.getBoundingClientRect()).filter((r) => r.width) : []; this.wide = this.corners[0]!.at.width || this.wide; }
     const fingers = this.act.fingers(), { bits, bugs } = match.scene, points = [...bits, ...bugs].map((b) => ({ at: view.project(b.x, b.y, 35), rival: !('me' in b) || (!b.me && !b.ally) }));
     for (const { e, at } of this.corners) {
       const behind = points.filter(({ at: [x, y] }) => x > at.left - 25 && x < at.right + 25 && y > at.top - 25 && y < at.bottom + TAG), rival = behind.some((p) => p.rival);
@@ -298,7 +299,7 @@ export class Hud {
     this.when(this.menuButton, x.play, () => this.label(this.menuButton, 'Esc', menuIcon(), x.menuKey, x.menuKey));
     // Next to the thumb and not in the corner.
     if (this.useButton.parentElement !== home) home.prepend(this.useButton);
-    this.useButton.hidden = !hint; if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, hint.more ? h('small', null, hint.more) : null)));
+    this.useButton.hidden = !hint; if (hint) this.when(this.useButton, `${hint.text} ${hint.more} ${hint.use.k}`, () => this.useButton.replaceChildren(...this.picture(match, hint.use), h('span', null, hint.text, (hint.more ?? '').split('\n').filter(Boolean).map((m) => h('small', null, m)))));
     // Standing still leaves the mouse free, so a box can be opened with it too.
     this.useButton.classList.toggle('touch', hint?.use.k !== 'open');
   }

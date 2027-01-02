@@ -41,7 +41,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 /* Small phones. */
 @media (orientation: landscape) and (max-width: 830px) { .fingers { --v: calc(var(--l) + 126px); } .fingers .use { right: calc(var(--cx) + 184px); bottom: calc(var(--b) + 62px); max-width: 220px; font-size: 16px; } .fingers .toast { bottom: calc(var(--b) + 120px); } }
 @media (orientation: landscape) and (max-height: 370px) { .fingers .side { width: 150px; } .fingers .side .ranking { display: none; } .fingers .start .face { gap: 9px; padding-top: 14px; } }
-@media (orientation: portrait) and (max-width: 350px) { .fingers .exits { grid-template-columns: repeat(2, 50px); } .fingers .goal { top: calc(var(--t) + 161px); } .fingers .shop .tabs button { padding: 5px 8px; } .fingers .use { bottom: calc(var(--cy) + 178px); max-width: 200px; } .fingers .slot.small.p0 { --x: -118px; --y: 112px; } .fingers .slot.small.p1 { --x: -44px; --y: 146px; } .fingers .slot.small.p2 { --x: 14px; --y: 156px; } }
+@media (orientation: portrait) and (max-width: 350px) { .fingers .exits { grid-template-columns: repeat(2, 50px); } .fingers .goal { top: calc(var(--t) + 161px); } .fingers .shop .tabs button { padding: 5px 4px; font-size: 13px; } .fingers .use { bottom: calc(var(--cy) + 178px); max-width: 200px; } .fingers .slot.small.p0 { --x: -118px; --y: 112px; } .fingers .slot.small.p1 { --x: -44px; --y: 146px; } .fingers .slot.small.p2 { --x: 14px; --y: 156px; } }
 
 /* The shop takes the place of what cannot be used meanwhile, and what the game says goes between it and the bar. */
 .fingers .shop .close { position: absolute; z-index: 1; right: 10px; top: 10px; width: 46px; min-height: 46px; padding: 0; background: none; font-size: 20px; } .fingers .shop .face { padding-top: 14px; }
@@ -52,3 +52,33 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .fingers :is(button, .links a, .menu nav a) { min-height: 44px; } .fingers .links a { display: inline-flex; align-items: center; } .fingers .minimap { min-height: 0; } .fingers .turn { width: 46px; padding: 6px 6px 4px 8px; } .fingers .turn b { display: none; } .fingers :is(.sheet, .atlas) .close { width: 44px; } .fingers .help { display: none; }
 .fingers .choice.colors { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } .fingers .choice button { min-width: 44px; }
 .fingers .option { gap: 10px; } .fingers .option .choice { width: min(310px, 72%); }
+
+/* What follows corrects the above for each shape of phone, so it goes last. */
+/* On a low screen the cross and the last tab of a machine share the line. */
+@media (max-height: 480px) { .fingers .shop h2:has(+ .tabs) + .tabs { padding-right: 50px; } .fingers .shop { right: var(--r); width: min(620px, calc(100% - var(--l) - var(--r) - 165px)); } }
+/* Upright, the sign of using something: over the buttons of the right thumb and never on top of one's own bit. With little height it only says what is left behind. */
+@media (orientation: portrait) { .fingers .use { bottom: calc(var(--cy) + 140px); max-width: min(426px, calc(100% - var(--cx) - var(--l) - 75px)); font-size: 15px; line-height: 1.05; } }
+@media (orientation: portrait) and (max-height: 700px) { .fingers .use small:not(:last-child) { display: none; } .fingers { --cy: calc(var(--b) + 122px); } }
+/* And on its side, also in phones with a notch. */
+@media (orientation: landscape) and (max-width: 1040px) { .fingers { --v: calc(var(--l) + 126px); } .fingers .use { right: calc(var(--cx) + 184px); bottom: calc(var(--b) + 62px); max-width: min(300px, calc(100% - var(--cx) - var(--l) - 324px)); font-size: 15px; } .fingers .toast { bottom: calc(var(--b) + 120px); } }
+@media (orientation: landscape) and (max-height: 480px) { .fingers .use small:not(:last-child) { display: none; } .fingers .slot.small.p2 { --x: -172px; --y: 93px; } }
+/* On the narrowest ones, the ways out in a single line. */
+@media (orientation: portrait) and (max-width: 350px) {
+  .fingers .side { width: 104px; } .fingers .score { font-size: 30px; } .fingers .score .coin { width: 32px; height: 32px; }
+  .fingers .exits { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: calc(100% - var(--l) - var(--r) - 108px); } .fingers .exit { width: 100%; }
+  .fingers .goal { top: calc(var(--t) + 106px); } .fingers .use { bottom: calc(var(--cy) + 140px); } .fingers .use .icon { display: none; }
+}
+/* The longest words have to fit in their buttons. */
+.fingers .exit { padding: 4px 0; font-size: 11.5px; } .fingers .bar > .slot:is(.first, .second) { --w: 60px; padding: 3px 0; letter-spacing: -0.02em; }
+@media (orientation: landscape) and (max-width: 600px) { .fingers .use .icon { display: none; } }
+/* The sign of an elimination, away from the notch and from the rest of the corner. */
+.fingers .round { left: calc(var(--l) + 2px); top: calc(var(--t) + 144px); }
+@media (orientation: landscape) and (max-height: 480px) { .fingers .round { left: calc(var(--l) + 160px); right: calc(var(--r) + 228px); top: var(--t); width: auto; max-width: none; justify-content: center; gap: 0 10px; font-size: 13px; text-align: center; } .fingers .round span { white-space: normal; } .fingers .hud.with-round .zone:not(.won) { top: calc(var(--t) + 62px); } }
+@media (orientation: portrait) { .fingers .hud.with-round .zone:not(.won) { top: calc(var(--t) + 208px); } .fingers .hud.with-round .toast { max-width: 84%; } }
+/* The whole map, with nothing over it. */
+.fingers:has(.atlas:not([hidden])) .use { display: none; }
+@media (min-height: 481px) { .fingers .atlas { top: var(--t); } }
+@media (max-height: 480px) { .fingers .atlas { width: min(calc(100% - var(--l) - var(--r)), calc((var(--high) - 20px) * 1.43 + 262px)); } }
+@media (orientation: portrait) and (max-height: 700px) { .fingers .hud.with-round .zone:not(.won) { display: none; } .fingers .hud.with-round .toast { bottom: auto; top: calc(var(--t) + 208px); } }
+/* While there is no connection the controls do nothing, and one wants to see the bit: the sign goes over them. */
+@media (orientation: portrait) { .fingers .cut:not(.brief) { top: auto; bottom: var(--b); } }
