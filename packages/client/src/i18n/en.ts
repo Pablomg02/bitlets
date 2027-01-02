@@ -112,6 +112,16 @@ export const en = {
     report: 'Report the plot of {name}', reportTitle: 'Report the plot of {name}?', reportText: 'Do it if it draws something that insults, is sexual or gives away details of somebody. Whoever runs the server will look at it, and {name} will not know that it was you.', reportSend: 'Report', reportedTitle: 'Report sent', reportedText: 'Thank you. Whoever runs the server will look at the plot and decide. Until then it can still be seen.', reportedMany: 'You have reported a lot today. Try again tomorrow.', barredTitle: 'Your plot is out of sight', barredText: 'Whoever runs the server has taken it away because it draws something that cannot be there. Your neighbours see a bot in your place. Change it and write to them so that they show it again: the privacy page says how.',
   },
 
+  install: {
+    title: 'Install the game', hint: 'You can play in the browser, but you can also install the game!', how: 'See how', now: 'Install',
+    pitch: 'It goes next to your other apps and opens without the bars of the browser. It is free and updates by itself.',
+    share: 'Tap {share} Share. If you do not see it, tap the three dots next to the address first.', shareOld: 'Tap {share} Share, in the bar of Safari.', shareMenu: 'Tap {share} Share, next to the address or in the menu of the browser.',
+    toHome: 'Look for “Add to Home Screen”. You may have to scroll down or tap “View More”.', addAsApp: 'Leave “Open as Web App” on and tap “Add”.', add: 'Tap “Add”.',
+    chrome: ['Tap the three dots, next to the address.', 'Tap “Install and create shortcut” or “Add to Home screen”.'], firefox: ['Tap the three dots, next to the address.', 'Tap “Install” or “Add to Home screen”.'],
+    samsung: ['Tap the three lines of the menu.', 'Tap “Add page to” and then “Home screen”.'], edge: ['Open the menu of the browser.', 'Look for “Add to phone” or “Add to Home screen”.'], any: ['Open the menu of the browser.', 'Look for “Install” or “Add to Home screen”.'], confirm: 'Say yes to what it asks.',
+    apart: 'The installed game starts apart from this browser. To keep what you have here, create an account first and sign in there.', again: 'When you open it, it may ask you to sign in again.',
+    insideApp: 'You have opened this page inside another app, and nothing can be installed from there. Open it in {browser}: look for that in the menu of the app, or copy the address.', elsewhere: 'This browser cannot install it. Open the game in {browser}: copy the address and paste it there.', nowhere: 'This browser does not let you install it. You can try with Chrome or Edge: copy the address and paste it there.', playHere: 'If you would rather not, everything works here just the same.',
+  },
   suggest: {
     title: 'Suggest improvements', why: 'The game is just starting, so this is when your ideas count the most.',
     reward: 'If you sign in, it goes in your name, and later on you may get rewards as a thank you.', named: 'It goes in your name, {name}. Later on you may get rewards as a thank you.',

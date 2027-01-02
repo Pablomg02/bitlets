@@ -112,6 +112,16 @@ export const es: Texts = {
     report: 'Avisar de la parcela de {name}', reportTitle: '¿Avisar de la parcela de {name}?', reportText: 'Hazlo si dibuja algo que insulta, es sexual o cuenta datos de alguien. Lo mirará quien lleva el servidor, y {name} no sabrá que has sido tú.', reportSend: 'Avisar', reportedTitle: 'Aviso enviado', reportedText: 'Gracias. Quien lleva el servidor mirará la parcela y decidirá. Mientras tanto se sigue viendo.', reportedMany: 'Has avisado muchas veces hoy. Prueba mañana.', barredTitle: 'Tu parcela está fuera de la vista', barredText: 'Quien lleva el servidor la ha quitado porque dibuja algo que no puede estar ahí. Tus vecinos ven un bot en tu lugar. Cámbialo y escríbele para que la vuelva a enseñar: sus datos están en la página de privacidad.',
   },
 
+  install: {
+    title: 'Instala el juego', hint: '¡Puedes jugar desde el navegador, pero también puedes instalar el juego!', how: 'Ver cómo', now: 'Instalar',
+    pitch: 'Queda junto a tus otras aplicaciones y se abre sin las barras del navegador. Es gratis y se actualiza solo.',
+    share: 'Toca {share} Compartir. Si no lo ves, toca antes los tres puntos que hay junto a la dirección.', shareOld: 'Toca {share} Compartir, en la barra de Safari.', shareMenu: 'Toca {share} Compartir, junto a la dirección o en el menú del navegador.',
+    toHome: 'Busca «Añadir a pantalla de inicio». Puede que tengas que bajar o tocar «Ver más».', addAsApp: 'Deja activado «Abrir como app web» y toca «Añadir».', add: 'Toca «Añadir».',
+    chrome: ['Toca los tres puntos, junto a la dirección.', 'Toca «Instalar y crear acceso directo» o «Añadir a pantalla de inicio».'], firefox: ['Toca los tres puntos, junto a la dirección.', 'Toca «Instalar» o «Añadir a pantalla de inicio».'],
+    samsung: ['Toca las tres líneas del menú.', 'Toca «Añadir página a» y luego «Pantalla de inicio».'], edge: ['Abre el menú del navegador.', 'Busca «Agregar al teléfono» o «Añadir a pantalla de inicio».'], any: ['Abre el menú del navegador.', 'Busca «Instalar» o «Añadir a pantalla de inicio».'], confirm: 'Acepta lo que te pregunte.',
+    apart: 'El juego instalado empieza aparte de este navegador. Para conservar lo que tienes aquí, crea antes una cuenta y entra allí con ella.', again: 'Al abrirlo, puede que te pida entrar otra vez en tu cuenta.',
+    insideApp: 'Has abierto esta página dentro de otra aplicación, y desde ahí no se puede instalar nada. Ábrela en {browser}: búscalo en el menú de la aplicación o copia la dirección.', elsewhere: 'Este navegador no puede instalarlo. Abre el juego en {browser}: copia la dirección y pégala allí.', nowhere: 'Este navegador no deja instalarlo. Puedes probar con Chrome o Edge: copia la dirección y pégala allí.', playHere: 'Si no te apetece, aquí funciona todo igual.',
+  },
   suggest: {
     title: 'Proponer mejoras', why: 'El juego está empezando, así que ahora es cuando más cuentan tus ideas.',
     reward: 'Si inicias sesión irá a tu nombre, y más adelante podrás recibir recompensas como agradecimiento.', named: 'Irá a tu nombre, {name}. Más adelante podrás recibir recompensas como agradecimiento.',
