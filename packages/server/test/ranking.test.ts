@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { Accounts } from '../src/storage/accounts.ts';
 import { openDatabase, transaction } from '../src/storage/database.ts';
 import { ranking } from '../src/storage/ranking.ts';
 
@@ -39,6 +40,27 @@ test('only a large ranking needs running counts, with ties and hidden people lef
   ]) { transaction(db, () => db.exec(change)); compare(); }
   assert.throws(() => transaction(db, () => { db.exec('UPDATE accounts SET tokens=0, spent=0'); compare(); throw new Error('cancel'); }), /cancel/);
   compare();
+});
+
+test('a profile sees the current balance, visibility and place after a purchase or a reset', (t) => {
+  const db = openDatabase(':memory:'), accounts = new Accounts(db); t.after(() => db.close());
+  assert.equal(accounts.profile(1), null);
+  crowd(db);
+  const read = () => {
+    const p = accounts.profile(1)!;
+    return [p.name, p.tokens, p.inRanking, p.rank];
+  };
+  db.exec('UPDATE accounts SET tokens=100, spent=0, in_ranking=1');
+  db.exec('UPDATE accounts SET tokens=40 WHERE id=1');
+  assert.deepEqual(read(), ['Guest1', 40, true, 6000]);
+  assert.deepEqual(read(), ['Guest1', 40, true, 6000]);
+  db.exec("UPDATE accounts SET name='Renamed', tokens=20, spent=20, in_ranking=0 WHERE id=1");
+  db.exec('UPDATE accounts SET in_ranking=0 WHERE id=2; UPDATE accounts SET tokens=40 WHERE id=3');
+  assert.deepEqual(read(), ['Renamed', 20, false, 5998]);
+  db.exec('UPDATE accounts SET tokens=0, spent=0');
+  assert.deepEqual(read(), ['Renamed', 0, false, 1]);
+  db.exec('DELETE FROM accounts WHERE id=1');
+  assert.equal(accounts.profile(1), null);
 });
 
 test('changes from another connection invalidate counts even across a rollback', (t) => {
