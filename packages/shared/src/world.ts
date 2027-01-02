@@ -411,6 +411,8 @@ export class World {
   }
 }
 
+/** What a simulation asks of the ground that it happens on. The island is one, and anything else that answers the same can take its place. */
+export type Ground = Pick<World, 'free' | 'pushOut' | 'insideWall' | 'cast' | 'sees' | 'inPond' | 'machines' | 'stalls' | 'vehicles'>;
 let shared: World | undefined;
 /** The island is immutable, so everybody uses the same instance. */
 export const getWorld = (): World => (shared ??= new World());
