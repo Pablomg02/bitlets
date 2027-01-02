@@ -52,7 +52,7 @@ function show(sim: Sim, b: Bit) {
 export function stepSign({ sign }: Bit, dt: number) { sign.up -= dt; sign.wait -= dt; sign.word -= dt; }
 
 /** A bot leaves somebody alone for so long. */
-function settle(sim: Sim, b: Bit, o: Bit, seconds: number) {
+export function settle(sim: Sim, b: Bit, o: Bit, seconds: number) {
   const brain = b.brain!; brain.manners.calm.set(whose(o), sim.time + seconds);
   if (brain.foe === o) brain.foe = null; if (brain.target === o) brain.target = null;
   // Their helpers would go on with it.

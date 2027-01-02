@@ -30,7 +30,7 @@ export interface Tokens {
   island: Both<Record<OnIsland, number>>;
 }
 /** What `t_flow` has on the island. The rest happens in the accounts. */
-export type OnIsland = Exclude<TokenFlow, 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus'>;
+export type OnIsland = Exclude<TokenFlow, 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund'>;
 export interface EntryRow { /** Up to that much, and more than in the row before. */ brought: number; /** What they really brought. */ average: number; lives: number; uploads: number; /** Tokens taken home per life, counting those that end in nothing. */ home: Range; kills: Range; deaths: Range; missing: Missing }
 export interface Entry { answer: string; rows: EntryRow[] }
 
@@ -165,7 +165,7 @@ const ISLAND = ['bug', 'entry', 'start', 'sale', 'machine', 'vanished', 'removed
 function tokens(flows: FlowSum[], lives: LifeSum[], hours: number, crowd: Crowd): Tokens {
   // Bots never bring anything and have no accounts, so in these there is nothing to tell apart.
   const flow = (s: 'entry' | Exclude<TokenFlow, OnIsland>) => total(flows.filter((f) => f.source === s), (f) => f.tokens), most = limitFor('people', crowd), saves = lives.filter((l) => l.bot === 0 && (l.ending === 'uploaded' || l.ending === 'stopped'));
-  const bonus = flow('bonus'), home = total(saves, (l) => l.tokens) + bonus, uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), looks = flow('looks'), plots = flow('plot'), sold = flow('plot_sale'), tips = flow('tip'), arms = flow('armory'), out = brought + gear + looks + plots + arms / 2 - sold - tips, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
+  const bonus = flow('bonus'), home = total(saves, (l) => l.tokens) + bonus + flow('refund'), uploads = total(saves, (l) => l.count), brought = flow('entry'), gear = flow('gear'), looks = flow('looks'), plots = flow('plot'), sold = flow('plot_sale'), tips = flow('tip'), arms = flow('armory'), out = brought + gear + looks + plots + arms / 2 - sold - tips, range = scale(countRange(uploads, HAUL_STREAK, most), per(home, uploads));
   const used: Range = home ? { value: out / home, low: out / range.high, high: range.low ? out / range.low : Infinity } : UNKNOWN, perHour = per(home - out, hours);
   const missing = used.high < 1 || used.low > 1 ? 0 : missingFor(uploads, needed('halve', HAUL_STREAK, most), hours), raygun = costOf('raygun', 'machine')!;
   let answer = nobody('people');

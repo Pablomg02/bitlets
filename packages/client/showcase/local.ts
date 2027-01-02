@@ -5,7 +5,7 @@ const ROOM_SIZE = 40;
 type Join = Extract<ClientMessage, { t: 'join' }>;
 
 /** Nobody has an account here, so there is nowhere to save anything. The end says what an account would get. */
-const host: RoomHost = { finish: (p, ending, tokens) => { const bonus = ending === 'uploaded' ? bonusOf(p.bit.life, tokens) : 0; return { saved: false, balance: null, ...(bonus ? { bonus } : {}) }; } };
+const host: RoomHost = { finish: (p, ending, tokens) => { const bonus = ending === 'uploaded' ? bonusOf(p.bit.life, tokens) : 0; const { refund } = p.bit.life; return { saved: false, balance: null, ...(refund ? { refund } : {}), ...(bonus ? { bonus } : {}) }; } };
 
 /** Stands in for the connection to the server: a room of its own at the other end, in this same page. */
 export class LocalSocket {

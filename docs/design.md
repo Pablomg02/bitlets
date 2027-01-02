@@ -123,7 +123,7 @@ Every token is worth the same and being deleted costs them all, so without anyth
 - **What The Ransomware takes has to be won again,** also for the step.
 - **It only goes to the saved tokens.** Leagues, challenges, errands and records count what was won. Private matches save nothing, so they give none.
 - **One line under the tokens** says what uploading would add and how much is missing for the next step, from 100 on and never with somebody close in a fight. Until the first upload, that place is for [what to go for next](#the-first-weapon).
-- **Nothing more is needed to make it dangerous.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s and 2,000, 28 s.
+- **The more one has, the more dangerous it is.** From 100 tokens on whoever is in the lead is on everybody's map, the number can be read over each one, and uploading 800 takes 16 s and 2,000, 28 s. From 600 on, [somebody comes](#going-after-whoever-has-a-lot).
 - **What is big is the reward, and not the strength.** The last steps are there so that there is always something left to bet for, next to [the upgrades](#upgrades), which take the same tokens: whoever buys an MK5 goes up to the last step and has nothing left to add it to.
 
 Where the first four steps come from: 14 matches of 28 minutes with bots, 4,438 lives, each one always uploading at its own fixed amount and 25 s from one life to the next. Tokens saved every 10 minutes, give or take 15 to 50, with a last step of 50%:
@@ -157,6 +157,26 @@ Above 800, measured again with the upgrades in the game: 12 matches of 20 minute
 - **Hardly anybody gets to the end:** 1% of the lives of normal bots win 2,000 and 6% win 1,200, if they never upload before.
 - **It puts few more tokens into the accounts:** 3.5% more if everybody plays as the bots do now. People who are deleted less gain more, so watch the bonus in the balance report.
 - **Two friends get to the last step with 1,000 each,** by the same rule as for the others.
+
+### Going after whoever has a lot
+
+The map says who is in the lead and the beam of an upload is seen from far away, but no bot came for it: somebody in the lead could upload 1,600 in peace. The numbers are in `HUNT`, in `content.ts`.
+
+- **From 600 tokens on, a bot goes after whoever is in the lead,** and after whoever uploads that much close to it. From 1,200 on, two. People and bots alike.
+- **They are bold, have a weapon that they have found and are well.** The easy ones never go. They do not stop for bugs on their way.
+- **Whoever is hunted is told.** There is time to get ready: they come from up to 75 m away.
+- **Once they fall or give up, a minute of peace.** They give up after 45 s. So there is a way to play it: deal with whoever comes, and upload then.
+- **A pact and the peace around The Monolith call them off,** and they lose whoever hides. So does a white flag, if they accept it, and with so much at stake they hardly ever do.
+
+| | Before | Now |
+|---|---|---|
+| Uploading 2,000 in any place, without ever shooting back | 10 of 18 get out | 5 of 18 |
+| The same in the emptiest place of the island | 17 of 18 | 8 of 18 |
+| Deleted every 10 minutes with 600 or more: normal bot | 3.9 | 6.1 |
+| The same: normal bot that takes half of the damage | 1.4 | 2.0 |
+| The same one wins 2,000 in a life, if it does not upload before | 12% | 8% |
+
+These figures move a lot from one measurement to another: in the one before, with nearly the same rules, the two deletions were 4.6 and 2.8. Everybody together is deleted hardly more than before, 161 times against 152 in matches of 18 minutes. With two from the beginning and half a minute of peace, 2,000 was out of reach: 5%. People are not bots: watch how many hauls of each step get out, in `t_haul`.
 
 ### Machines and the portable shop
 
@@ -727,30 +747,31 @@ In the middle of a match there was little left to spend a lot of tokens on, and 
 
 | Step | Price | In all | Shoots and reloads | Damage | Where |
 |---|---|---|---|---|---|
-| MK2 | 100 | 100 | 5% faster | 3% more | Any machine |
-| MK3 | 250 | 350 | 9% | 6% | Any machine |
-| MK4 | 600 | 950 | 18% | 12% | The machines in the middle |
-| MK5 | 1,250 | 2,200 | 35% | 13% | The machines in the middle |
+| MK2 | 100 | 100 | 10% faster | 4% more | Any machine |
+| MK3 | 250 | 350 | 18% | 7% | Any machine |
+| MK4 | 600 | 950 | 27% | 13% | The machines in the middle |
+| MK5 | 1,250 | 2,200 | 38% | 13.5% | The machines in the middle |
 
 - **Only tokens won on the island in that life pay,** as in the black market. What was brought stays as it was.
 - **It is for that life.** The weapon goes home as it was found, trait included. An MK5 would be over the 500 tokens that can be brought in, so at home nobody could ever use it, and whoever landed with one would have risked nothing for it.
 - **Whoever deletes its owner gets it as it is,** also a basic weapon that has been improved. If both that one and the one that was found fall, one of them can be taken, like everything that somebody leaves. That is what makes it worth more. A protected weapon stays in the inventory of its owner, so what falls is a copy on loan, for that match only: a real one would be made out of nothing.
+- **Uploading gives back half of what the steps cost,** to whoever has the weapon then, whoever paid for them. Without it, an MK5 meant up to 4,400 tokens that never got home, and nobody who counts would want one. Half is what selling anything gives. It has no bonus, and counts neither for the league nor for challenges. So whoever carries an MK5 is worth 1,100 more to whoever deletes them and gets out.
 - **Everybody sees it.** Each one has its step next to its name, and whoever carries an MK5 is on the map of everybody, unless they are hidden.
 - **Any weapon can be improved,** the basic ones and the ones that bugs lend too, so whoever is learning has a first step close by.
-- **The first steps are cheap and the last ones are not,** for about the same. Reaching the end is hard: of the lives of normal bots, 42% would win 400 tokens if they never uploaded, 21% would win 800 and 4% would win 2,200.
+- **The first steps are cheap and give the most,** and each one after costs more for less. At the beginning MK2 was 5% and 3%, and nobody who tried it noticed. Reaching the end is hard: of the lives of normal bots, 42% would win 400 tokens if they never uploaded, 21% would win 800 and 4% would win 2,200.
 - **It never touches how far it reaches nor how fast one runs,** so there is always a way out. And no shot deletes somebody in full health: that is why it is mostly the rate and not the damage.
 
-Two normal bots with the same weapon, one of them improved. 800 fights for each of the nine weapons that can be found and each step, and 400 against two:
+Two normal bots with the same weapon, one of them improved. 400 fights for each of the nine weapons that can be found and each step, and 300 against two or between hard bots:
 
 | | Wins | From the worst weapon to the best |
 |---|---|---|
-| MK2 | 60% | 58% to 68% |
-| MK3 | 70% | 59% to 83% |
-| MK4 | 76% | 66% to 88% |
-| MK5 | 82% | 69% to 93% |
-| MK5, between hard bots | 69% | 60% to 81% |
-| MK5 against two at once | 3% | 0% to 7% |
-| MK5 against two that arrive one after the other | 41% | 28% to 54% |
+| MK2 | 66% | 61% to 71% |
+| MK3 | 74% | 64% to 87% |
+| MK4 | 79% | 67% to 91% |
+| MK5 | 82% | 70% to 92% |
+| MK5, between hard bots | 69% | 58% to 82% |
+| MK5 against two at once | 3% | 1% to 5% |
+| MK5 against two that arrive one after the other | 43% | 29% to 53% |
 
 - **Stronger than anybody, not than everybody.** That is what was looked for.
 - **The sniper rifle gains the least and the freezer the most.** Watch that one and the machine pistol.
@@ -1154,8 +1175,8 @@ A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island
 | Shell | Up to thirteen, inland and in the middle. Armour in front and skin behind. Turns slowly |
 | Worm | Up to thirty, most of them on the coast. Splits in two when it is deleted, once |
 | Miner | Up to ten, inland and in the middle. Never moves. Digs up tokens while nobody is around, and calls for help when it is attacked |
-| The Firewall | One, at the centre of the ruins. Paints the ground red before it strikes |
-| The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Nobody knows who wrote it |
+| The Firewall | One, at the centre of the ruins. Paints the ground red before it strikes, and [throws things](#the-big-ones-from-afar) at whoever shoots from afar |
+| The Goose | One, always loose. Faster than you. Honks and paints a small circle right before it bites. Runs in a straight line at whoever shoots from afar. Nobody knows who wrote it |
 | [The Ransomware](#the-ransomware-and-the-overflow) | One, in the middle. Slow and tough. Freezes, and then comes to take tokens |
 | [The Overflow](#the-ransomware-and-the-overflow) | One, in the middle. Sweeps the ground with a laser. The less health it has, the bigger and the more dangerous |
 | [The Monolith](#the-monolith) | Now and then, inland or in the middle. Announced on the map. Takes several bits, and pays all of them |
@@ -1166,6 +1187,22 @@ A bot that starts with a basic weapon, over 16 rooms of 14 minutes on the island
 - **Miner.** It finds a token every 2 s, up to 60, and they lie next to it for everybody to see. It stops while somebody is within 13 m, so waiting next to one is good for
   nothing. At the first blow the small bugs within 20 m come for 8 s, but not the ones with a weapon. It does not see whoever is hidden, so then nobody comes.
 - All of them come back somewhere else in their ring, like the ones with weapons, and never close to anybody.
+
+### The big ones from afar
+
+Somebody with a pistol who only walked backwards deleted The Firewall every time, in 22 s and without a scratch. The same went for The Goose, which bit once, and nearly for the other two. So now:
+
+- **The Firewall, The Ransomware and The Overflow throw something** at whoever hurts them from where they do not reach, every 3 or 4 seconds. It falls where that bit is going to be, 0.85 s later and with the ground in red, for 26 or 20. Whoever walks in a straight line is hit, and whoever turns is not.
+- **The Goose stops, honks and runs in a straight line,** at more than twice its speed, to where somebody was. Whoever steps aside is safe.
+- **Left alone for 20 s, The Firewall and The Goose mend,** 1% every second. The two with a weapon do not: they are for several, who come and go, and when they did bots never brought them down.
+
+| One with a pistol, 24 tries | Before | Now |
+|---|---|---|
+| The Firewall, walking backwards | Always falls, no damage | Never falls: it deletes them |
+| The Firewall, dodging what it throws | Always, no damage | Always, no damage |
+| The Goose, walking backwards | Always, 10 of damage | 96%, 33 of damage |
+
+Among bots nothing changes much: over 12 matches of 18 minutes The Firewall falls 0.8 times in each one (1.0 before), The Goose 3.4 (3.9), The Overflow 0.8 (0.9) and The Ransomware 0.9 (0.8).
 
 ### The Ransomware and The Overflow
 
@@ -1181,6 +1218,7 @@ The Monolith: here, whoever helps you may also be who takes it from you.
 | Blow all around, 1.9 m from its edge | 20, with 0.8 s of red ground | 26, and up to 39, with 0.9 s of red ground |
 | It leaves | The weapon it uses, a rare or ultra rare ability, medium armour, a consumable and energy | The same |
 
+- **From where they do not reach, they throw something.** See [below](#the-big-ones-from-afar).
 - **Everything is seen and heard before it hurts.** The line is the one of the sniper rifle, which everybody already knows, with a noise when it appears. The blow has the same red circle as The Firewall, and is there so that nobody can hug them. It hits exactly what is red: they stop when it appears.
 - **They stand still to shoot, and stay with the same one until they have,** whoever hurts them meanwhile. While they reload, between 2 and 3 s, they do not even strike whoever is next to them: that is the moment to go for them.
 - **The Ransomware only robs whoever has been frozen.** It slides up to them in at most 1.2 s, if they carry something, opens for 0.65 s and keeps half of their tokens, as much as they would have dropped. Its other blows only hurt, also those next to the one it has come for, so there is one thing to learn: not to be frozen. From close there is no way out of it. From 8.5 m there is

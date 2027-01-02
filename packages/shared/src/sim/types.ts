@@ -22,6 +22,8 @@ export interface Life {
   handed?: number;
   /** Tokens won on the island, also those that it has spent and the part of its team when they are picked up together. They say the step of the bonus. */
   won?: number;
+  /** What it gets back for the upgrades of the weapons that it has uploaded with. */
+  refund?: number;
   /** What it has spent of the tokens that others had brought. */
   spare?: number;
   /** Things bought in the black market. */
@@ -68,6 +70,8 @@ export interface Brain {
   shy: number;
   /** It goes to The Monolith. */
   raid: boolean;
+  /** Whoever it is after because of what they carry. See hunt.ts. */
+  prey: Bit | null; /** Seconds that it has been after them. */ hunting: number;
   manners: Manners;
 }
 
@@ -149,6 +153,8 @@ export interface Bug {
   worn: Worn | null; pile: number; /** How many of them somebody had brought from their account. */ brought: number;
   /** Whether the last ones that it took were from a bot. Only the counters of tokens use it. */
   robbed: boolean;
+  /** Seconds since somebody hurt it, and until it can throw something or charge again. Only the big ones. */
+  unhurt: number; far: number;
   /** Seconds that a call for help lasts: for who has called, until it can call again, and for who comes, how long it takes no notice of the distance. */
   called: number;
   /** Seconds until it can be heard calling again when nobody can come. */
@@ -156,6 +162,9 @@ export interface Bug {
   /** For half a worm, the whole one; and for the whole one, its halves once it has split. */
   whole: Bug | null; halves: Bug[] | null;
 }
+
+/** What a big bug has thrown: everybody sees where it is going to fall. */
+export interface Lob { by: Bug; x: number; y: number; r: number; left: number; warning: number }
 
 export interface Vehicle {
   id: number; kind: VehicleId; x: number; y: number; a: number;
@@ -201,7 +210,7 @@ export type DeletedBy = { kind: 'bit'; bit: Bit; weapon: WeaponId } | { kind: 'b
  */
 export type TokenFlow = 'bug' | 'entry' | 'start' | 'sale'
   | 'machine' | 'vanished' | 'removed' | 'upload'
-  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus';
+  | 'looks' | 'gear' | 'plot' | 'plot_sale' | 'tip' | 'armory' | 'bonus' | 'refund';
 
 /** What the outside world wants to know about. Every method is optional work: the simulation never waits for it. */
 export interface SimEvents {

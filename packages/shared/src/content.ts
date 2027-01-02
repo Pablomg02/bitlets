@@ -1,7 +1,7 @@
 /** Everything that can be tuned or collected. Ids are stable: they are stored in databases and sent over the network. */
 
 /** Bump when a balance number changes, so telemetry from different versions is never mixed. */
-export const BALANCE_VERSION = 26;
+export const BALANCE_VERSION = 27;
 
 /**
  * How hard something is to come by, never how strong it is. `basic` is what you choose before a match and never lose; the others are found on the island.
@@ -100,15 +100,17 @@ export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 export const TRAIT_ODDS = { trojan: 0.3, sniffer: 0.6, ransomware: 1, overflow: 1, firewall: 1, goose: 1, monolith: 1, chest: 0.5, market: 1 } as const;
 /**
  * What a machine does to the weapon in the hands, step by step and only for that life. They are paid with tokens won on the island in it, as in the black market. `damage` and `rate` are how many times as much as
- * at the beginning, and reloading goes with the rate. Each step costs about twice as much as the one before for about the same: whoever gets to the end beats nearly anybody with the same weapon, and not two at
+ * at the beginning, and reloading goes with the rate. Each step costs about twice as much as the one before for less and less: whoever gets to the end beats nearly anybody with the same weapon, and not two at
  * once. It has to be mostly the rate: with more damage the double barrel would delete through medium armour, and the sniper rifle with one shot. The last ones are only done in the `middle`.
  */
 export const UPGRADES = [
-  { mk: 2, price: 100, damage: 1.03, rate: 1.05, middle: false },
-  { mk: 3, price: 250, damage: 1.06, rate: 1.09, middle: false },
-  { mk: 4, price: 600, damage: 1.12, rate: 1.18, middle: true },
-  { mk: 5, price: 1250, damage: 1.13, rate: 1.35, middle: true },
+  { mk: 2, price: 100, damage: 1.04, rate: 1.1, middle: false },
+  { mk: 3, price: 250, damage: 1.07, rate: 1.18, middle: false },
+  { mk: 4, price: 600, damage: 1.13, rate: 1.27, middle: true },
+  { mk: 5, price: 1250, damage: 1.135, rate: 1.38, middle: true },
 ] as const;
+/** The part of what its steps cost that whoever uploads with a weapon gets back, whoever paid for them. */
+export const UPGRADE_BACK = 0.5;
 export type Upgrade = (typeof UPGRADES)[number];
 /** Without one, it is as it came. */
 export type Mk = Upgrade['mk'];
@@ -298,6 +300,10 @@ export interface BugSpec {
    * A blow all around for those that carry a weapon and are too big to be hugged: how far it gets from its edge, the seconds that the ground is red before, how hard it pushes and the least there is until
    * the next. The one that `takes` slides at `rush` towards whoever has just been frozen, for at most `slide` seconds, and that blow, with a `warning` of its own, keeps that part of their tokens. They fall with the rest.
    */
+  /** When it is hurt from where it does not reach, it throws something every so many seconds to where whoever does it is going to be. The ground is red before. */
+  throws?: { radius: number; damage: number; warning: number; every: number; push: number };
+  /** The same for the one that runs: after a `warning` it goes for them at so much `speed`, for so many seconds. */
+  charges?: { speed: number; seconds: number; warning: number; every: number };
   blow?: { reach: number; warning: number; push: number; rest: number; takes?: { part: number; rush: number; slide: number; warning: number } };
   /** How far from a machine it starts: whoever goes to buy has to be able to. */
   village?: number;
@@ -309,15 +315,15 @@ export interface BugSpec {
 export const BUGS = {
   leak: { hp: 35, speed: 75, damage: 6, radius: 17, tokens: 5, sight: 110, leash: 380, abilityDrop: 0.08, bullets: 0.6, patch: 0.04, back: 12 },
   daemon: { hp: 54, speed: 200, damage: 11, radius: 19, tokens: 15, sight: 290, leash: 800, abilityDrop: 0.22, bullets: 0.85, patch: 0.1 },
-  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1 },
-  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1 },
+  firewall: { hp: 900, speed: 85, damage: 38, radius: 52, tokens: 250, sight: 330, leash: 520, abilityDrop: 1, bullets: 1, patch: 1, throws: { radius: 85, damage: 26, warning: 0.85, every: 3.2, push: 260 } },
+  goose: { hp: 1200, speed: 245, damage: 26, radius: 32, tokens: 400, sight: 430, leash: 1500, abilityDrop: 1, bullets: 1, patch: 1, charges: { speed: 640, seconds: 1.6, warning: 0.55, every: 3.6 } },
   trojan: { hp: 150, speed: 165, damage: 0, radius: 21, tokens: 25, sight: 290, leash: 700, abilityDrop: 0.3, bullets: 1, patch: 0.15, arms: ['shotgun', 'rifle', 'smg'], count: { inland: 6, middle: 4 }, back: 150 },
   sniffer: { hp: 90, speed: 180, radius: 20, damage: 0, tokens: 50, sight: 600, leash: 900, abilityDrop: 0.5, bullets: 1, patch: 0.2, arms: ['sniper'], count: { middle: 3 }, back: 300 },
   shell: { hp: 90, speed: 95, damage: 15, radius: 25, tokens: 20, sight: 230, leash: 600, abilityDrop: 0.2, bullets: 0.8, patch: 0.12, wears: ['light', 'light', 'medium'], behind: { from: 1.9, times: 1.5 }, turn: 1.4, count: { inland: 9, middle: 4 }, back: 180 },
   worm: { hp: 36, speed: 125, damage: 8, radius: 18, tokens: 10, sight: 200, leash: 500, abilityDrop: 0.14, bullets: 0.7, patch: 0.08, splits: 0.75, count: { coast: 24, inland: 6 }, back: 60 },
   miner: { hp: 130, speed: 0, damage: 14, radius: 24, tokens: 10, sight: 260, leash: 400, abilityDrop: 0.25, bullets: 0.9, patch: 0.15, digs: { seconds: 2, most: 60, alone: 520 }, calls: { reach: 800, seconds: 8, echo: 1.5 }, count: { inland: 7, middle: 3 }, back: 240 },
-  ransomware: { hp: 1500, speed: 80, damage: 20, radius: 50, tokens: 180, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['freezer'], blow: { reach: 75, warning: 0.8, push: 380, rest: 2.6, takes: { part: 0.5, rush: 300, slide: 1.2, warning: 0.65 } }, village: 800, count: { middle: 1 }, back: 300 },
-  overflow: { hp: 1300, speed: 90, damage: 26, radius: 42, tokens: 220, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['laser'], blow: { reach: 75, warning: 0.9, push: 460, rest: 3 }, grows: { radius: 62, heat: 0.6, burst: 1.5, rest: 0.55, sweep: 1.25, blow: 1.5 }, village: 800, count: { middle: 1 }, back: 300 },
+  ransomware: { hp: 1500, speed: 80, damage: 20, radius: 50, tokens: 180, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['freezer'], blow: { reach: 75, warning: 0.8, push: 380, rest: 2.6, takes: { part: 0.5, rush: 300, slide: 1.2, warning: 0.65 } }, throws: { radius: 85, damage: 20, warning: 0.9, every: 3.8, push: 220 }, village: 800, count: { middle: 1 }, back: 300 },
+  overflow: { hp: 1300, speed: 90, damage: 26, radius: 42, tokens: 220, sight: 450, leash: 700, abilityDrop: 1, bullets: 1, patch: 1, arms: ['laser'], blow: { reach: 75, warning: 0.9, push: 460, rest: 3 }, throws: { radius: 85, damage: 20, warning: 0.9, every: 3.8, push: 220 }, grows: { radius: 62, heat: 0.6, burst: 1.5, rest: 0.55, sweep: 1.25, blow: 1.5 }, village: 800, count: { middle: 1 }, back: 300 },
   /** Everything else about it is in MEGA. Its tokens are for all of those who help, between them. */
   monolith: { hp: 6000, speed: 40, damage: 40, radius: 95, tokens: 2000, sight: 620, leash: 120, abilityDrop: 0, bullets: 0, patch: 0 },
 } as const satisfies Record<string, BugSpec>;
@@ -328,6 +334,9 @@ export const PACKS: Record<RingId, { wild: readonly BugId[]; town: readonly BugI
   inland: { wild: ['leak', 'leak', 'daemon', 'daemon', 'daemon', 'daemon'], town: ['leak', 'leak', 'daemon', 'daemon'] },
   middle: { wild: ['daemon', 'daemon', 'daemon', 'daemon'], town: ['daemon', 'daemon'] },
 };
+
+/** The Firewall and The Goose mend when nobody has hurt them for so many seconds, by this part of their health every second. The two with a weapon do not: they are for several, who come and go. */
+export const BIG_MENDS = { after: 20, part: 0.01 } as const;
 
 /** The biggest radius: whoever hits something from its edge has to look this much further for its middle. */
 export const WIDEST_BUG = Math.max(...Object.values(BUGS).map((b) => b.radius));
@@ -489,6 +498,11 @@ export const BOT_CALM = { sure: 1.25, temper: 0.6, rich: 0.25 } as const;
  * those with more temper than `loyal`, from 0 to 1. With more health than `over`, they let a hit pass that often: there it may be a stray bullet.
  */
 export const BOT_RAID = { keen: 0.5, poor: 0.1, far: 5500, loyal: 0.9, peace: 1100, forgives: { over: 30, odds: 0.96 } } as const;
+/**
+ * How bots go after whoever has a lot, people and bots alike: whoever is in the lead, if that is `from` tokens or more, from as far as `far`, and whoever uploads that much, from `beam`. At most `most` of them at
+ * a time, and one more from `more` tokens on, who give up after `gives` seconds, and nobody else for `rest` seconds after the last one of them. They are bold, from `temper` on, have a weapon that they have found and are in good health.
+ */
+export const HUNT = { from: 600, more: 1200, far: 3000, beam: 1500, most: 1, rest: 60, gives: 45, temper: 0.35, hp: 70 } as const;
 /** Bots of each level in a match that mixes them, out of ten. */
 export const BOT_MIX: Record<BotLevel, number> = { easy: 4, normal: 4, hard: 2 };
 /** What whoever creates a match can choose. */

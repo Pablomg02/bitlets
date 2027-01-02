@@ -1,6 +1,6 @@
 /** What the machines do to the weapon in the hands. It is for that life: the weapon goes home as it was found, and whoever deletes its owner gets it as it is. See UPGRADES in content.ts. */
-import { UPGRADES, type Mk, type Upgrade, type WeaponId } from '../content.ts';
-import type { Held } from '../gun.ts';
+import { UPGRADES, UPGRADE_BACK, type Mk, type Upgrade, type WeaponId } from '../content.ts';
+import { backOf, type Held } from '../gun.ts';
 import type { NoticeCode } from '../protocol.ts';
 import { getWorld, ringAt } from '../world.ts';
 import { wonOf } from './brought.ts';
@@ -12,6 +12,9 @@ import type { Bit } from './types.ts';
 export const nextFor = ({ mk }: Pick<Held, 'mk'>): Upgrade | null => UPGRADES[mk ? mk - 1 : 0] ?? null;
 /** Whether the machine with that place in the list of the island can do it. */
 export function doesUpgrade(machine: number, step: Upgrade): boolean { const m = getWorld().machines[machine]; return !!m && (!step.middle || ringAt(m.x, m.y) === 'middle'); }
+
+/** What uploading with its weapons gives back. It is paid to whoever has them, like selling them. */
+export const refundOf = (b: Bit) => UPGRADES.reduce((n, u) => n + [b.weapon, backOf(b)].reduce((q, w) => q + (w?.mk && u.mk <= w.mk ? u.price * UPGRADE_BACK : 0), 0), 0);
 
 /** The weapon and the step that somebody had in front of them when they asked. */
 export interface Asked { weapon: WeaponId; mk: Mk }

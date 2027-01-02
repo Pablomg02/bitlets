@@ -1,4 +1,4 @@
-import { BUGS, type BugId, type BugSpec } from '../content.ts';
+import { BIG_MENDS, BUGS, WIELD, type BugId, type BugSpec } from '../content.ts';
 import { TAU, angleTo, clamp, lerp } from '../math.ts';
 import { decayPush, slide, thaw } from '../movement.ts';
 import { SNAPSHOT_RATE, TICK_RATE } from '../protocol.ts';
@@ -6,7 +6,7 @@ import { WORLD_H, WORLD_W, ringAt } from '../world.ts';
 import type { Sim } from './sim.ts';
 import type { Bug } from './types.ts';
 import { updateHelper } from './abilities.ts';
-import { callReach, dig, share, wearFor } from './kinds.ts';
+import { callReach, dig, fullHp, share, wearFor } from './kinds.ts';
 import { armFor, updateArmed } from './armed.ts';
 import { updateBig } from './big.ts';
 import { steer } from './bots.ts';
@@ -18,7 +18,7 @@ export const SLAM_RADIUS = 150, SLAM_WARNING = 0.9, BITE_WARNING = 0.28, BITE_RE
 export const newBug = (sim: Sim, type: BugId, x: number, y: number): Bug => ({
   kind: 'bug', id: sim.id(), type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: BUGS[type].radius, a: sim.rng.range(0, TAU), homeX: x, homeY: y, goalX: x, goalY: y,
   hp: BUGS[type].hp, gone: false, respawn: 0, owed: 0, alone: false, target: null, wait: sim.rng.next(), windup: 0, recover: 0, chase: 0, rest: 0, pull: null, owner: null, prey: null, left: 0, frost: 0,
-  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, line: 0, rush: 0, pound: 0, mark: null, ahead: 0, lead: 0, heat: null, worn: wearFor(sim, BUGS[type]), pile: 0, brought: 0, robbed: true, called: 0, echo: 0, whole: null, halves: null,
+  gun: armFor(sim, type), drawn: false, burst: 0, side: 1, calm: 0, aimedAt: null, line: 0, rush: 0, pound: 0, mark: null, ahead: 0, lead: 0, heat: null, worn: wearFor(sim, BUGS[type]), pile: 0, brought: 0, robbed: true, called: 0, echo: 0, unhurt: 99, far: 1, whole: null, halves: null,
 });
 
 /**
@@ -44,7 +44,10 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
     Object.assign(bug, newBug(sim, bug.type, bug.homeX, bug.homeY), { id: bug.id });
     return;
   }
-  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt;
+  bug.wait -= dt; bug.rest -= dt; bug.chase -= dt; bug.recover -= dt; bug.called -= dt; bug.echo -= dt; bug.unhurt += dt; bug.far -= dt;
+  // Left alone The Firewall and The Goose mend, so wearing it down little by little is no way to do it.
+  if (spec.radius > 30 && !bug.gun && !bug.target && bug.unhurt > BIG_MENDS.after && bug.hp < fullHp(bug)) bug.hp = Math.min(fullHp(bug), bug.hp + fullHp(bug) * BIG_MENDS.part * dt);
+  if (spec.throws && bug.unhurt < 2 && bug.far <= 0) lob(sim, bug, spec.throws);
   if (bug.wait <= 0) { const late = -bug.wait; bug.wait = rng.range(0.25, 0.45); decide(sim, bug); dig(sim, bug, bug.wait + late); }
 
   // The ones with a weapon never bite, not even whoever has just gone out of their sight.
@@ -54,9 +57,13 @@ export function updateBug(sim: Sim, bug: Bug, dt: number) {
   else if (bug.windup > 0) {
     if ((bug.windup -= dt) <= 0) strike(sim, bug);
   } else if (t) {
-    const d = Math.hypot(t.x - bug.x, t.y - bug.y);
+    const d = Math.hypot(t.x - bug.x, t.y - bug.y), { charges } = spec; if (charges) { if (bug.line > 0 && (bug.line -= dt) <= 0) { bug.rush = charges.seconds; bug.ahead = Math.atan2(t.y + t.vy * 0.25 - bug.y, t.x + t.vx * 0.25 - bug.x); } else bug.rush -= dt; }
     dir = Math.atan2(t.y - bug.y, t.x - bug.x);
-    if (d >= (bug.type === 'firewall' ? 120 : bug.r + t.r + 10)) speed = spec.speed;
+    // Hurt from where it does not get to: it stops, honks and runs in a straight line to where they are, so whoever steps aside is safe.
+    if (charges && bug.line <= 0 && bug.rush <= 0 && bug.far <= 0 && bug.unhurt < 1 && d > 220) { bug.far = charges.every; bug.line = charges.warning; sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: bug.r + 30, c: '#ff6a5a', left: charges.warning }); }
+    if (bug.line > 0) speed = 0;
+    else if (charges && bug.rush > 0) { dir = bug.ahead; speed = charges.speed; if (d < bug.r + t.r + 8 && !t.gone) { bug.rush = 0; bug.recover = 0.9; if (sim.hurt(t, spec.damage, bug)) { t.kx += Math.cos(dir) * 420; t.ky += Math.sin(dir) * 420; } } }
+    else if (d >= (bug.type === 'firewall' ? 120 : bug.r + t.r + 10)) speed = spec.speed;
     else if (bug.recover <= 0 && (!spec.turn || Math.abs(angleTo(bug.a, dir)) < 0.8)) {
       bug.windup = bug.type === 'firewall' ? SLAM_WARNING : BITE_WARNING;
       if (bug.type === 'firewall') sim.emit(bug.x, bug.y, { k: 'warn', x: bug.x, y: bug.y, r: SLAM_RADIUS, c: '#ff6a5a', left: SLAM_WARNING });
@@ -92,6 +99,21 @@ function decide(sim: Sim, bug: Bug) {
     bug.goalX = clamp(cx + rng.range(-reach, reach), 80, WORLD_W - 80); bug.goalY = clamp(cy + rng.range(-reach, reach), 80, WORLD_H - 80);
     // The coast is for those who have just arrived. It only gets there after somebody.
     if (goose && ringAt(bug.goalX, bug.goalY) === 'coast') { bug.goalX = bug.x; bug.goalY = bug.y; } else if (goose) { bug.homeX = bug.goalX; bug.homeY = bug.goalY; }
+  }
+}
+
+/** To where whoever is hurting it is going to be, if it cannot get to them with what it has. */
+function lob(sim: Sim, bug: Bug, { radius, warning, every }: NonNullable<BugSpec['throws']>) {
+  const t = bug.target; if (!t || t.gone || isHidden(t)) return; const d = Math.hypot(t.x - bug.x, t.y - bug.y);
+  if (d < (bug.gun ? WIELD[bug.gun.weapon.id]!.reach : SLAM_RADIUS + 20) && sim.world.sees(bug, t)) return;
+  const x = t.x + t.vx * warning * 0.8, y = t.y + t.vy * warning * 0.8; bug.far = every * sim.rng.range(0.85, 1.15); sim.lobs.push({ by: bug, x, y, r: radius, left: warning, warning }); sim.emit(x, y, { k: 'warn', x, y, r: radius, c: '#ff6a5a', left: warning });
+}
+/** What was in the air when it was deleted does not fall. */
+export function stepLobs(sim: Sim, dt: number) {
+  const due = sim.lobs.filter((q) => (q.left -= dt) <= 0); sim.lobs = sim.lobs.filter((q) => q.left > 0 && !q.by.gone);
+  for (const { by, x, y, r } of due) {
+    if (by.gone) continue; const { damage, push } = (BUGS[by.type] as BugSpec).throws!; sim.ring(x, y, r, '#ffffff', true);
+    for (const b of sim.bitsNear(x, y, r)) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1; if (sim.hurt(b, damage, by)) { b.kx += (dx / d) * push; b.ky += (dy / d) * push; } }
   }
 }
 

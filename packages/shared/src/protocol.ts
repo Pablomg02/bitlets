@@ -13,7 +13,7 @@ import type { Unlock } from './unlocks.ts';
 import type { Worn } from './sim/armor.ts';
 
 /** Bump it when older clients would not understand: they are told to reload. */
-export const PROTOCOL = 29;
+export const PROTOCOL = 30;
 export const TICK_RATE = 60;
 export const SNAPSHOT_RATE = 20;
 /** Entities further than this from the player are not sent. */
@@ -177,7 +177,7 @@ export type UseHint =
 
 /** Notices are codes: the client translates them. */
 export type NoticeCode =
-  | 'market_sold' | 'market_won' | 'upgraded' | 'upgrade_most' | 'upgrade_middle' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
+  | 'hunted' | 'market_sold' | 'market_won' | 'upgraded' | 'upgrade_most' | 'upgrade_middle' | 'welcome' | 'took_weapon' | 'lent_weapon' | 'took_ability' | 'bought' | 'not_enough' | 'patches_full' | 'took_armor' | 'armor_worn' | 'armor_none' | 'armor_full' | 'already_yours' | 'team_full'
   | 'pact_ready' | 'pact_asked' | 'pact_offer' | 'pact_silence' | 'pact_yes' | 'pact_rich' | 'pact_armed' | 'friendly_fire' | 'betrayed' | 'you_deleted' | 'big_bug' | 'upload_hit' | 'upload_moved' | 'battery_empty'
   | 'discovered' | 'no_bullets' | 'no_bullets_swap' | 'bullets_full' | 'bullets_none' | 'order_hit' | 'order_busy' | 'order_upload' | 'order_dropped' | 'frozen' | 'open_hit' | 'open_moved' | 'mega_coming' | 'mega_share' | 'mega_little' | 'mega_left' | 'ransomed' | 'friend_in' | 'friend_deleted' | 'friend_up' | 'friend_left';
 
@@ -227,6 +227,8 @@ export type ServerMessage =
       stored?: number; storedAbility?: number; storedArmor?: number;
       /** What uploading so much has added, which is not in the tokens of the summary. */
       bonus?: number;
+      /** What it gets back for the upgrades of its weapons, which is not in the tokens of the summary either. */
+      refund?: number;
       /** It beats every upload that the account had made before. */
       best?: 1;
       /** The challenge that is closest to being done. For a guest, as if this life had been the first one of an account. */

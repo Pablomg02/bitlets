@@ -6,7 +6,7 @@ import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } fr
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
-import { type FxEvent, type UseHint } from '../protocol.ts';
+import { TICK_RATE, type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
 import { withTrait } from '../traits.ts';
 import { MACHINE_SIZE, METRE, WORLD_H, WORLD_W, getWorld, ringAt, zoneAt, type Machine, type World } from '../world.ts';
@@ -14,7 +14,8 @@ import { alarm, botName, newBrain, think } from './bots.ts';
 import { callOff, stepAbilities, stepMeteors, useAbility } from './abilities.ts';
 import { absorb, armorFrom, exchange, isBetter, remains, type Worn } from './armor.ts';
 import { boxNear, openBox, placeBoxes, stepBoxes, stopOpening } from './boxes.ts';
-import { rests, updateBug } from './bugs.ts';
+import { rests, updateBug, stepLobs } from './bugs.ts';
+import { stepHunt } from './hunt.ts';
 import { bulletsLeft, lent, nothingGiven, spendGiven, takeBullets } from './given.ts';
 import { broughtPart, hand } from './brought.ts';
 import { blow, cry, isLast, noteHurt, oddsFor, split, tokensOf, wornBy } from './kinds.ts';
@@ -28,7 +29,7 @@ import { breakPeace, isAccident, noSign, stepSign } from './peace.ts';
 import { upgrade, type Asked } from './upgrades.ts';
 import { buy, cancelOrder, costFor, order, stepOrder, teamLeft } from './shop.ts';
 import { bulletsOf, change, reload, shoot } from './weapons.ts';
-import type { Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
+import type { Lob, Bit, Box, Bug, Bullet, DeletedBy, Frost, Held, Life, Loot, Mega, Meteor, PlacedFx, SimEvents, Smoke, Vehicle } from './types.ts';
 
 const TOUCH = 28, LOOT_PULL = 95, TAKE_REACH = 52, MACHINE_REACH = 92, RIDE_REACH = 58, SHARE_REACH = 700;
 /** How close to the walls of a machine, and to somebody to offer a pact to, one has walked up to them: then they go before a vehicle that happens to be there. */
@@ -71,6 +72,10 @@ export class Sim {
   bugs: Bug[] = [];
   /** Those about to hit somebody, for whoever wants to dodge. */
   striking: Bug[] = [];
+  /** What the big bugs have thrown and is about to fall. */
+  lobs: Lob[] = [];
+  /** When bots were last sent after somebody. See hunt.ts. */
+  hunted = new Map<Bit, number>();
   bullets: Bullet[] = [];
   meteors: Meteor[] = [];
   frosts: Frost[] = [];
@@ -208,7 +213,7 @@ export class Sim {
     const from = by.kind === 'bit' ? by : null;
     if (target.kind === 'bug') {
       const { dealt, through } = blow(target, damage, by, x, y); if (target === this.mega?.bug) helped(this, from, Math.min(target.hp, through)); else if (from) noteHurt(target, from, through); target.hp -= through;
-      if (from) { from.quarrel = { with: target, at: this.time }; if (target.owner) target.owner.quarrel = { with: from, at: this.time }; else { target.target = from; target.chase = Math.max(target.chase, 3); cry(this, target, from); } this.events.hit(from, weapon!, dealt); }
+      if (from) { from.quarrel = { with: target, at: this.time }; if (target.owner) target.owner.quarrel = { with: from, at: this.time }; else { target.target = from; target.unhurt = 0; target.chase = Math.max(target.chase, 3); cry(this, target, from); } this.events.hit(from, weapon!, dealt); }
       this.emit(target.x, target.y, { k: 'hurt', x: target.x, y: target.y, n: Math.round(dealt), o: from?.id ?? -1, v: target.id, ...(through > 0 ? {} : { armor: 1 as const }) });
       if (target.hp <= 0) this.deleteBug(target, from);
       return true;
@@ -339,9 +344,11 @@ export class Sim {
     this.halo(b, 44, '#ffcf5a');
   }
 
+  /** It and the members of its team who are close enough to share what they pick up. */
+  partners(b: Bit): Bit[] { return this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH); }
   /** Whoever picks up tokens shares them with the team members close by. */
   private earn(b: Bit, tokens: number, brought = 0) {
-    const team = this.bits.filter((o) => !o.gone && Sim.side(o) === Sim.side(b) && Math.hypot(o.x - b.x, o.y - b.y) < SHARE_REACH);
+    const team = this.partners(b);
     for (const o of team) { o.tokens += tokens / team.length; hand(o, brought / team.length); o.life.won = (o.life.won ?? 0) + (tokens - brought) * Math.min(1, BONUS_SHARED / team.length); }
   }
 
@@ -475,6 +482,7 @@ export class Sim {
     // The helpers and the halves that have gone do not come back.
     if (left) this.bugs = this.bugs.filter((m) => !(m.owner || m.whole) || !m.gone);
     if (this.meteors.length) stepMeteors(this, dt);
+    if (this.lobs.length) stepLobs(this, dt); if (this.ticks % TICK_RATE === 0) stepHunt(this);
     this.separate(); if (this.mega) stepMega(this, this.mega, dt);
     if (this.market) stepMarket(this.market, dt); stepPatches(this, dt);
     this.stepBullets(dt);

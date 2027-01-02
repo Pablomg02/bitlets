@@ -136,7 +136,7 @@ export class Menu {
   /** A life has ended: what it leaves in the account, or what waits for one. The rest is read again with the menu. */
   received(m: Extract<ServerMessage, { t: 'end' }>) {
     const { profile: p, claims } = this.session, { weapon, ability, armor, supplies } = m;
-    const known = claims.some((c) => c.token === m.claim); if (m.claim && !known) claims.push({ token: m.claim, tokens: m.summary.tokens + (m.bonus ?? 0), things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
+    const known = claims.some((c) => c.token === m.claim); if (m.claim && !known) claims.push({ token: m.claim, tokens: m.summary.tokens + (m.bonus ?? 0) + (m.refund ?? 0), things: !!(weapon || ability || armor || supplies), until: Date.now() + CLAIM_MINUTES * 60_000 });
     this.opened = this.first.says(p ? m.opens : !this.copy && m.how === 'uploaded' && !known ? this.first.upload() : null); if (!p || !m.saved) return; if (m.balance !== null) { for (const g of GOOD_IDS) if (GOODS[g] > p.tokens && GOODS[g] <= m.balance && !p.bought.includes(g)) this.fresh.add(g); p.tokens = m.balance; }
     const there = (list: { id: number }[], id: number) => list.some((s) => s.id === id); this.back = {};
     if (m.stored && weapon) { this.back.chosen = m.stored; if (!there(p.stored, m.stored)) p.stored.push({ id: m.stored, weapon: weapon.id, skin: weapon.skin, ...(weapon.trait ? { trait: weapon.trait } : {}), until: 0 }); }
