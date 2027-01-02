@@ -141,7 +141,9 @@ export class PlotWorld {
       if (u.old) { const k = u.age / GONE; if (k >= 1) { this.leave(); this.puff(r.x, 0, r.front - 50, r.w * 0.42, 34, 1.9); this.onTold('floor'); } else { const y = k < 0.4 ? 1 + Math.sin((k / 0.4) * Math.PI * 0.5) * 0.12 : 1.12 * (1 - ((k - 0.4) / 0.6) ** 2), w = 1 + (1 - y) * 0.16; u.old.scale.set(w, Math.max(0.01, y), w); } } u.floors.forEach((f, i) => { const k = (u.age - READY - i * BETWEEN) / DROP; f.root.visible = k > 0; if (k <= 0) return; f.root.position.y = bounce(Math.min(1, k * 0.8)) * 210; if (k > 0.69 && !f.told) { f.told = true; this.puff(r.x, i * FLOOR, r.front - 30, r.w * 0.52, 18, 1.5); this.onTold(i === u.floors.length - 1 ? 'grown' : 'floor'); } });
       if (u.age > READY + (u.floors.length - 1) * BETWEEN + DROP * 1.3) this.endRise();
     }
-    this.puffs = this.puffs.filter((p) => (p.age += dt) < p.life); const d = this.dummy; this.puffs.forEach((p, i) => { const k = p.age / p.life; p.x += p.vx * dt * (1 - k); p.z += p.vz * dt * (1 - k); p.y += p.vy * dt * (1 - k); d.position.set(p.x, p.y, p.z); d.rotation.set(k * 3 + i, i, 0); d.scale.setScalar(p.size * Math.sin(Math.PI * Math.min(1, 0.25 + k * 0.75))); d.updateMatrix(); this.dust.setMatrixAt(i, d.matrix); }); this.dust.count = this.puffs.length; if (this.puffs.length) this.dust.instanceMatrix.needsUpdate = true;
+    this.puffs = this.puffs.filter((p) => (p.age += dt) < p.life); const d = this.dummy; this.puffs.forEach((p, i) => { const k = p.age / p.life; p.x += p.vx * dt * (1 - k); p.z += p.vz * dt * (1 - k); p.y += p.vy * dt * (1 - k); d.position.set(p.x, p.y, p.z); d.rotation.set(k * 3 + i, i, 0); d.scale.setScalar(p.size * Math.sin(Math.PI * Math.min(1, 0.25 + k * 0.75))); d.updateMatrix(); this.dust.setMatrixAt(i, d.matrix); });
+    const dust = this.dust; dust.count = this.puffs.length;
+    if (dust.count) { dust.instanceMatrix.updateRange.count = dust.count * dust.instanceMatrix.itemSize; dust.instanceMatrix.needsUpdate = true; }
   }
 
   /* ---------- What is pointed out ---------- */
@@ -182,7 +184,9 @@ export class PlotWorld {
   /* ---------- Drawing ---------- */
   look(e: Eye, now = false) { const k = kept(e, this.plot.house, this.room); if (now || this.calm) { this.eye = k; this.want = null; } else this.want = k; }
   on(p: Point) { return project(p, this.eye, this.frame); }
-  draw(renderer: THREE.WebGLRenderer, t: number, dt: number) {
+  draw(renderer: THREE.WebGLRenderer, t: number, dt: number, shadows = this.sun.shadow.mapSize.x) {
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x !== shadows) { shadow.mapSize.set(shadows, shadows); shadow.map?.setSize(shadows, shadows); shadow.normalBias = (1.7 * 2048) / shadows; }
     this.prepare(Infinity);
     this.animate(dt); if (this.dirty) this.settle();
     const { frame: a, room: b } = this; if (a !== b) { const k = this.calm || a.width !== b.width || a.height !== b.height ? 1 : 1 - Math.exp(-dt * 9), q = (n: 'x' | 'y' | 'w' | 'h') => lerp(a[n], b[n], k); this.frame = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 1 ? b : { ...b, x: q('x'), y: q('y'), w: q('w'), h: q('h') }; }
@@ -192,7 +196,9 @@ export class PlotWorld {
     const k = 1500 / Math.hypot(...mood.sunFrom); this.sun.position.set(mood.sunFrom[0] * k, mood.sunFrom[1] * k, mood.sunFrom[2] * k); this.lamps.forEach((l, i) => { const o = this.lit[i]; l.intensity = o ? lerp(o.day, o.night, night) : 0; if (o) { l.position.set(...o.at); l.color.set(o.color); l.distance = o.far; } });
     // The lights take turns, each at its own pace.
     if (!this.calm) for (const [i, l] of (['blinkA', 'blinkB', 'blinkC'] as const).entries()) (this.skins[l] as THREE.MeshBasicMaterial).color.setScalar(Math.sin(t * (2.1 + i * 1.3) + i * 2) + Math.sin(t * (5.3 - i) + i) * 0.6 > -0.5 ? 1 : 0.34);
-    const seat = new Map<string, number>(), d = this.dummy; for (const q of this.turning) { const n = seat.get(q.what) ?? 0; seat.set(q.what, n + 1); pose(d, q, t, this.calm); d.updateMatrix(); for (const l of ['solid', 'glow']) this.movers.get(`${q.what} ${l}`)?.setMatrixAt(n, d.matrix); } for (const m of this.movers.values()) if (m.count) m.instanceMatrix.needsUpdate = true; d.rotation.order = 'XYZ';
+    const seat = new Map<string, number>(), d = this.dummy; for (const q of this.turning) { const n = seat.get(q.what) ?? 0; seat.set(q.what, n + 1); pose(d, q, t, this.calm); d.updateMatrix(); for (const l of ['solid', 'glow']) this.movers.get(`${q.what} ${l}`)?.setMatrixAt(n, d.matrix); }
+    for (const m of this.movers.values()) if (m.count) { m.instanceMatrix.updateRange.count = m.count * m.instanceMatrix.itemSize; m.instanceMatrix.needsUpdate = true; }
+    d.rotation.order = 'XYZ';
     const at = this.ghostRoot.userData as Partial<Place>; if (this.ghost_) this.ghostRoot.position.set(at.x!, at.y! + (this.calm ? 6 : 8 + Math.sin(t * 4) * 3), at.z!); if (this.pointed) { this.arrow.position.set(this.pointed[0], this.pointed[1] + (this.calm ? 0 : Math.abs(Math.sin(t * 3.4)) * 9), this.pointed[2]); this.arrow.rotation.y = this.calm ? 0 : t * 1.6; }
     (this.shine.material as THREE.MeshBasicMaterial).opacity = this.calm ? 0.28 : 0.2 + Math.sin(t * 4.5) * 0.12; this.walker.step(dt); const w = this.walker, bit: BitView = { id: 1, name: '', bot: false, look: this.owner.look, x: w.x, y: w.z, a: w.a, vx: w.vx, vy: w.vz, hp: 100, tokens: 0, weapon: this.owner.weapon, skin: this.owner.skin, phase: w.phase, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' };
     this.actors.glow = mood.glow; this.actors.draw({ ...emptyScene(), bits: [bit] }, t);
@@ -203,14 +209,17 @@ export class PlotWorld {
 
   /** Small pictures of what can be bought, taken with the same renderer between two frames. */
   photograph(renderer: THREE.WebGLRenderer, wanted: readonly { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]) {
-    const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 6000), sun = new THREE.DirectionalLight('#ffe6c0', 0.72), W = 192, H = 144; sun.position.set(-260, 620, 420); scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.72)); scene.background = new THREE.Color(); cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    for (const { kind, canvas } of wanted) {
-      const level = Math.min(HOUSES.length - 1, this.plot.house + 1), own = kind === 'house' ? [...Array.from({ length: floorsOf(level) }, (_, f) => floor(level, f, this.plot.paint)), roof(level, COLORS[this.owner.look.color] ?? COLORS[0]!, this.plot.paint)] : null, root = new THREE.Group(); for (const p of own ?? [this.piece(kind as ThingId, true, looks(kind as ThingId, 1))]) this.group(p, this.skins, root);
-      const mover = kind === 'house' ? null : MOVING[kind]; let extra: Piece | null = null; if (mover) { extra = moving[mover.what](); this.group(extra, this.skins, root, mover); }
-      const box = new THREE.Box3().setFromObject(root), middle = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, far = (r * (kind === 'windmill' || (kind !== 'house' && thingOf(kind).inside) ? 0.9 : 0.72)) / Math.tan((12 * Math.PI) / 180), turn = kind === 'house' ? 0.35 : 0.5; scene.add(root); (scene.background as THREE.Color).set(kind === 'house' ? '#bfe3f0' : isServer(kind) && kind !== 'mega' ? '#c3cdf2' : '#bfe6c0');
-      cam.position.set(middle.x + Math.sin(turn) * far, middle.y + far * 0.42, middle.z + Math.cos(turn) * far); cam.lookAt(middle); renderer.render(scene, cam); canvas.width = W; canvas.height = H; canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0, W, H); scene.remove(root); for (const p of own ?? []) release(p); if (extra) release(extra);
-    }
-    renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
+    const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 6000), sun = new THREE.DirectionalLight('#ffe6c0', 0.72), W = 192, H = 144; sun.position.set(-260, 620, 420); scene.add(sun, new THREE.HemisphereLight('#b4ccff', '#ffd2b8', 0.72)); scene.background = new THREE.Color(); cam.aspect = W / H; cam.updateProjectionMatrix();
+    // Changing the pixel ratio on its own would resize the drawing buffer twice more.
+    renderer.setDrawingBufferSize(W, H, 1);
+    try {
+      for (const { kind, canvas } of wanted) {
+        const level = Math.min(HOUSES.length - 1, this.plot.house + 1), own = kind === 'house' ? [...Array.from({ length: floorsOf(level) }, (_, f) => floor(level, f, this.plot.paint)), roof(level, COLORS[this.owner.look.color] ?? COLORS[0]!, this.plot.paint)] : null, root = new THREE.Group(); for (const p of own ?? [this.piece(kind as ThingId, true, looks(kind as ThingId, 1))]) this.group(p, this.skins, root);
+        const mover = kind === 'house' ? null : MOVING[kind]; let extra: Piece | null = null; if (mover) { extra = moving[mover.what](); this.group(extra, this.skins, root, mover); }
+        const box = new THREE.Box3().setFromObject(root), middle = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, far = (r * (kind === 'windmill' || (kind !== 'house' && thingOf(kind).inside) ? 0.9 : 0.72)) / Math.tan((12 * Math.PI) / 180), turn = kind === 'house' ? 0.35 : 0.5; scene.add(root); (scene.background as THREE.Color).set(kind === 'house' ? '#bfe3f0' : isServer(kind) && kind !== 'mega' ? '#c3cdf2' : '#bfe6c0');
+        cam.position.set(middle.x + Math.sin(turn) * far, middle.y + far * 0.42, middle.z + Math.cos(turn) * far); cam.lookAt(middle); renderer.render(scene, cam); canvas.width = W; canvas.height = H; canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0, W, H); scene.remove(root); for (const p of own ?? []) release(p); if (extra) release(extra);
+      }
+    } finally { renderer.setDrawingBufferSize(size.x, size.y, ratio); }
   }
   /** Leaves nothing in the graphics card. Models that a match also uses are only let go: if one is needed again it goes back by itself. */
   dispose() {
