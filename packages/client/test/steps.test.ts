@@ -171,6 +171,17 @@ test('the armoury says one limit, marks what does not fit and explains itself wh
   memory.clear(); const own = await open(armed()); own.menu.toArmory(); own.get('take 11')!.press(); assert.ok(own.all('.outfit')[0]!.text.includes(fill(en.armory.worth, { n: 180, max: MAX_ENTRY })));
 });
 
+test('hiding the menu stops the weekly table even while its panel stays on the page', async (t) => {
+  memory.clear(); const page = await open(person({ totals: { opened: 99 } })), asks = () => page.asked.filter((a) => a === '/api/me/league').length;
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  for (let visit = 1; visit <= 3; visit++) {
+    page.menu.root.hidden = false; page.menu.open('ranking'); await new Promise((done) => setImmediate(done)); assert.equal(asks(), visit);
+    const body = page.menu.root.querySelector('.league')!; assert.ok(body.firstElementChild);
+    page.menu.hide(); assert.equal(body.firstElementChild, null);
+    t.mock.timers.tick(180_000); assert.equal(asks(), visit);
+  }
+});
+
 test('going up is told once, and the rest of the ways a week ends stay where they were', async () => {
   const last = { week: 1, league: 1, place: 2, points: 50, played: true }, told = async (moved: -1 | 0 | 1) => { memory.clear(); const said: unknown[] = [], page = await open(person({ totals: { opened: 99 }, league: { league: 1, last: { ...last, moved } } }), {}, said); await page.menu.load(); return { n: said.length, asked: page.asked.filter((a) => a === '/api/me/league').length, line: page.all('.last-week').length }; };
   const up = await told(1); assert.ok(up.n >= 1 && up.asked === up.n); assert.equal(up.line, 0); assert.deepEqual(await told(0), { n: 0, asked: 0, line: 1 }); assert.equal((await told(-1)).line, 1);
