@@ -576,6 +576,13 @@ ${p.bench(['Level', 'Price', 'Capacity it asks for', 'Wait after each weapon'])}
 <p>Trees, benches, a fence, string lights or a vegetable patch help in nothing, and make the place yours. In <strong>${p.t.plot.week.week}</strong> there are ${p.plot.shelf} more that change every Monday. They all come back in later weeks at the same price, and what you have bought is yours for good.</p>
 <p>The house also asks you for things from the island, such as opening chests, making a pact or helping to bring down ${p.t.bug.monolith}. You choose one errand out of ${p.plot.choice}, without hurry, and you can change it without losing anything. In return it gives you something that is not sold anywhere. Only public matches count.</p>
 <p><strong>If you go all in, there is a trophy.</strong> The house gives it to you, without any errand, the first time that you upload with an MK5 weapon or with the ${to('upload', 'bonus')} of +${p.percent(p.BONUS.at(-1)!.part)}.</p>
+<h2>Waves of bugs</h2>
+<p>In <strong>${p.t.plot.defence.tab}</strong> you can call the bugs to your plot. They come for your servers in waves, each one stronger than the last, and you fight them with the basic weapons that everybody has. What makes the difference is what you build: turrets, mortars and captchas, with ${p.plot.defences.levels} levels each and ${p.plot.defences.most} at most.</p>
+<ul>
+<li>You cannot lose anything that you own. What breaks is missing until the next day, and then it is whole again for free.</li>
+<li>Stand next to something damaged to mend it.</li>
+<li>The house gives you something for your garden at waves ${p.plot.defences.gifts}. There are no tokens to win.</li>
+</ul>
 <h2>Building</h2>
 <ul>
 <li>Press <strong>${p.t.plot.build}</strong>, choose something and then its place. The ground shows where it fits: a white edge if it does, stripes if it does not. Places inside light up.</li>

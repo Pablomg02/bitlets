@@ -3,11 +3,11 @@
  * grows, the sails of the windmills and one's own bit.
  */
 import * as THREE from 'three';
-import { COLORS, HOUSES, METRE, PLOT, Rng, airOf, areaOf, clamp, houseArea, lerp, thingOf, type Air, type Area, type Look, type Paint, type Plot, type Spot, type Thing, type ThingId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { COLORS, HOUSES, METRE, NO_WAVES, isDefence, PLOT, Rng, airOf, areaOf, clamp, houseArea, lerp, thingOf, type Air, type Area, type Look, type Paint, type Plot, type Spot, type Thing, type ThingId, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { Actors } from '../render/actors.ts';
 import { Mesher, matte, mix, primitive, releaseBuffers } from '../render/geometry.ts';
 import { PALETTE as P } from '../render/palette.ts';
-import { emptyScene, type BitView } from '../render/scene.ts';
+import { emptyScene, type BitView, type SceneState } from '../render/scene.ts';
 import { moodAt } from '../render/sky.ts';
 import { LENS, arrival, kept, project, ray, standing, toward, type Eye, type Frame, type Point } from './camera.ts';
 import { hourOf, lightAt, onwards } from './clock.ts';
@@ -16,7 +16,7 @@ import { LAYERS, release, skins, type Layer, type Piece } from './kit.ts';
 import { FLOOR, HALF, SLAB, edge, floorAt, floorsOf, into, placeOf, rooms, slotAt, topOf, type Box, type Place } from './layout.ts';
 import { merge, type Part } from './merge.ts';
 import { balance, isServer, windsOf } from './place.ts';
-import { MOVERS, MOVING, build, looks, moving, nameOf, pose, type Turning } from './things.ts';
+import { MOVERS, MOVING, build, looks, moving, nameOf, pose, type Aim, type Turning } from './things.ts';
 import { Walker } from './walk.ts';
 
 export interface Owner { look: Look; weapon: WeaponId; skin: WeaponSkin; guns: readonly Gun[]; gear: Gear; tokens: number }
@@ -40,7 +40,10 @@ export class PlotWorld {
   readonly scene = new THREE.Scene();
   eye: Eye; /** Where the camera is going, if it is going anywhere. */ want: Eye | null = null; frame: Frame; /** The free part of the window that it is moving to. */ room: Frame;
   /** Whether nothing jumps or bounces. */
-  calm = false; onTold: (what: Told) => void = () => {};
+  calm = false;
+  /** While somebody defends the plot: who is there, and where its turrets look. */
+  play: { scene: SceneState; aims: ReadonlyMap<number, Aim>; kick: boolean } | null = null; private broken: readonly number[] = NO_WAVES.broken;
+  onTold: (what: Told) => void = () => {};
   private plot: Plot; private owner: Owner; private camera = new THREE.PerspectiveCamera(LENS, 1.6, 60, 9000);
   private sun = new THREE.DirectionalLight(); private fill = new THREE.HemisphereLight(); private lamps = Array.from({ length: 4 }, () => new THREE.PointLight('#ffffff', 0, 300, 1.2)); private fog = new THREE.Fog('#ffffff', 2000, 5000); private lit: { at: Point; color: string; day: number; night: number; far: number }[] = [];
   private skins = skins(); private jewel = matte({ emissive: '#8a5cff', emissiveIntensity: 0.1 }) as THREE.MeshLambertMaterial; private pale = skins(0.82); private faint = skins(0.42);
@@ -63,7 +66,7 @@ export class PlotWorld {
     this.hint = flat(0.5); this.mark = flat(0.95); this.arrow = new THREE.Mesh(arrowShape(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); this.arrow.visible = false; this.shine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#fff6d8', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); this.shine.visible = false; this.shine.renderOrder = 2; this.scene.add(this.arrow, this.shine, this.ghostRoot);
     this.dust = new THREE.InstancedMesh(primitive('ico0'), new THREE.MeshLambertMaterial({ color: '#fff6e6', emissive: '#ffffff', emissiveIntensity: 0.16 }), DUST); this.dust.frustumCulled = false; this.dust.count = 0; this.scene.add(this.dust);
     this.actors = new Actors(this.scene); this.walker = new Walker(plot, new Rng(plot.next * 31 + 7)); this.update(plot, owner);
-    const { on } = balance(plot), kinds = new Map(plot.things.map((t) => { const works = !isServer(t.kind) || on.has(t.id), look = looks(t.kind, t.id); return [`${t.kind} ${works} ${look}`, () => { this.piece(t.kind, works, look); }]; }));
+    const { on } = balance(plot), kinds = new Map(plot.things.map((t) => { const works = this.works(t, on), look = looks(t.kind, t.id); return [`${t.kind} ${works} ${look}`, () => { this.piece(t.kind, works, look); }]; }));
     this.pending = [...land((m) => this.scene.add(m)), ...Array.from({ length: floorsOf(plot.house) }, (_, f) => () => { this.early.push(floor(plot.house, f, plot.paint)); }), ...kinds.values(), () => { this.house(); }, () => { this.settle(); }];
   }
 
@@ -75,6 +78,9 @@ export class PlotWorld {
   update(plot: Plot, owner: Owner = this.owner) { if (plot !== this.plot) this.walker.update(plot); if (plot === this.plot && owner === this.owner && !this.dirty) return; this.plot = plot; this.owner = owner; this.dirty = true;
     // What was on its way down may have been refused.
     this.loose = this.loose.filter((l) => { const there = plot.things.some((t) => t.id === l.id); if (!there) this.scene.remove(l.root); return there; }); if (this.rising && this.rising.level !== plot.house) this.endRise(); }
+  /** What has broken today is seen broken. */
+  breaks(ids: readonly number[]) { if (ids.length === this.broken.length && ids.every((id) => this.broken.includes(id))) return; this.broken = [...ids]; this.dirty = true; }
+  private works(t: Pick<Thing, 'id' | 'kind'>, on: ReadonlySet<number>) { return isDefence(t.kind) ? !this.broken.includes(t.id) : !isServer(t.kind) || on.has(t.id); }
   private piece(kind: ThingId, on: boolean, look: number): Piece { const key = nameOf(kind, on, look, this.owner.look); let p = this.pieces.get(key); if (!p) this.pieces.set(key, (p = build(kind, on, look, this.owner.look))); return p; }
   private house() {
     const { house } = this.plot, color = COLORS[this.owner.look.color] ?? COLORS[0]!, paint = this.trying ?? this.plot.paint, key = `${house} ${color} ${paint.roof} ${paint.walls}`; if (this.shell?.key !== key) { if (this.shell) for (const p of [...this.shell.floors, this.shell.roof]) release(p); this.shell = { key, floors: Array.from({ length: floorsOf(house) }, (_, f) => this.early.shift() ?? floor(house, f, paint)), roof: roof(house, color, paint) }; }
@@ -89,8 +95,8 @@ export class PlotWorld {
     const add = (p: Piece, m: THREE.Matrix4) => { for (const l of LAYERS) { const g = p.layers[l]; if (g) parts[l].push({ g, m }); } }; if (this.ghost_?.id !== undefined) away.add(this.ghost_.id);
     if (!this.rising) for (const p of [...floors, roof, goods]) add(p, here); this.turning = []; this.lit = [];
     for (const t of plot.things) {
-      if (this.rising && t.floor !== null) continue; const at = placeOf(t.kind, t, plot.house), on = !isServer(t.kind) || b.on.has(t.id); if (away.has(t.id)) continue; add(this.piece(t.kind, on, looks(t.kind, t.id)), matrix(at));
-      const mover = MOVING[t.kind]; if (mover) { const a = QUARTER * at.turn; this.turning.push({ what: mover.what, x: at.x + Math.sin(a) * mover.z, y: mover.y, z: at.z + Math.cos(a) * mover.z, turn: a, seed: t.id, wind: thingOf(t.kind).air ? windsOf(plot, t) : 0 }); }
+      if (this.rising && t.floor !== null) continue; const at = placeOf(t.kind, t, plot.house), on = this.works(t, b.on); if (away.has(t.id)) continue; add(this.piece(t.kind, on, looks(t.kind, t.id)), matrix(at));
+      const mover = MOVING[t.kind]; if (mover && (on || !isDefence(t.kind))) { const a = QUARTER * at.turn; this.turning.push({ what: mover.what, x: at.x + Math.sin(a) * mover.z, y: mover.y, z: at.z + Math.cos(a) * mover.z, turn: a, seed: t.id, wind: thingOf(t.kind).air ? windsOf(plot, t) : 0, level: t.level ?? 1 }); }
       if (t.kind === 'mega' && on) this.lit.push({ at: [at.x, 90, at.z + 130], color: '#8df2ff', day: 0.35, night: 0.8, far: 340 }); if (t.kind === 'reactor') this.lit.push({ at: [at.x + 20, 90, at.z + 80], color: '#8df5b4', day: 0.2, night: 0.7, far: 260 });
     }
     const r = rooms(plot.house), warm = this.plot.things.some((t) => t.floor !== null && b.on.has(t.id));
@@ -105,7 +111,7 @@ export class PlotWorld {
   /** Something new, or in another place: it falls from the hand. */
   drop(id: number) {
     const t = this.plot.things.find((o) => o.id === id); if (!t) return; const at = placeOf(t.kind, t, this.plot.house); this.visit(at.x, at.z); if (this.calm) { this.onTold('land'); return; }
-    const root = this.group(this.piece(t.kind, !isServer(t.kind) || balance(this.plot).on.has(id), looks(t.kind, id))); root.position.set(at.x, at.y, at.z); root.rotation.y = QUARTER * at.turn; this.scene.add(root); this.loose = this.loose.filter((l) => { if (l.id === id) this.scene.remove(l.root); return l.id !== id; }); this.loose.push({ id, root, age: 0, from: t.floor === null ? 74 : 16, told: false }); this.dirty = true;
+    const root = this.group(this.piece(t.kind, this.works(t, balance(this.plot).on), looks(t.kind, id))); root.position.set(at.x, at.y, at.z); root.rotation.y = QUARTER * at.turn; this.scene.add(root); this.loose = this.loose.filter((l) => { if (l.id === id) this.scene.remove(l.root); return l.id !== id; }); this.loose.push({ id, root, age: 0, from: t.floor === null ? 74 : 16, told: false }); this.dirty = true;
   }
   visit(x: number, z: number) { this.walker.visit(x, z); }
   /** One's own bit, led by hand: towards somewhere, or to a place. */
@@ -159,7 +165,7 @@ export class PlotWorld {
     for (const t of marks.blocked ?? []) footprint(m, areaOf(t.kind, t), false, thingOf(t.kind).flat ? 3.4 : 0);
     for (const s of marks.slots ?? []) { const mine = !!g && g.spot.floor === s.spot.floor && g.spot.x === s.spot.x; frameOf(m, slotAt(this.plot.house, s.spot.floor!, s.spot.x), mine ? '#ffcf4a' : s.swap ? '#c9a4ff' : '#8df2ff', mine ? 3.4 : 2, mine ? 'none' : s.swap ? 'swap' : 'plus'); }
     if (g && g.spot.floor === null) footprint(m, areaOf(g.kind, g.spot), g.fits); for (const w of marks.air ?? []) breeze(m, w.area, w.air);
-    if (marks.chosen) { const t = marks.chosen, at = placeOf(t.kind, t, this.plot.house), piece = this.piece(t.kind, !isServer(t.kind) || balance(this.plot).on.has(t.id), looks(t.kind, t.id)), tall = piece.height; this.shine.geometry = piece.layers.solid!; this.shine.position.set(at.x, at.y, at.z); this.shine.rotation.y = QUARTER * at.turn; this.shine.visible = true; if (t.floor === null) corners(m, areaOf(t.kind, t)); else frameOf(m, at, '#ffcf4a', 3.4, 'none'); this.pointed = [at.x, at.y + (MOVING[t.kind]?.what === 'gem' ? 96 : tall) + 16, at.z]; }
+    if (marks.chosen) { const t = marks.chosen, at = placeOf(t.kind, t, this.plot.house), piece = this.piece(t.kind, this.works(t, balance(this.plot).on), looks(t.kind, t.id)), tall = piece.height; this.shine.geometry = piece.layers.solid!; this.shine.position.set(at.x, at.y, at.z); this.shine.rotation.y = QUARTER * at.turn; this.shine.visible = true; if (t.floor === null) corners(m, areaOf(t.kind, t)); else frameOf(m, at, '#ffcf4a', 3.4, 'none'); this.pointed = [at.x, at.y + (MOVING[t.kind]?.what === 'gem' ? 96 : tall) + 16, at.z]; }
     for (const [mesh, q] of [[this.hint, h], [this.mark, m]] as const) { mesh.geometry.dispose(); mesh.visible = q.triangles > 0; mesh.geometry = q.triangles ? q.build() : new THREE.BufferGeometry(); }
     this.arrow.visible = !!this.pointed;
   }
@@ -196,12 +202,12 @@ export class PlotWorld {
     const k = 1500 / Math.hypot(...mood.sunFrom); this.sun.position.set(mood.sunFrom[0] * k, mood.sunFrom[1] * k, mood.sunFrom[2] * k); this.lamps.forEach((l, i) => { const o = this.lit[i]; l.intensity = o ? lerp(o.day, o.night, night) : 0; if (o) { l.position.set(...o.at); l.color.set(o.color); l.distance = o.far; } });
     // The lights take turns, each at its own pace.
     if (!this.calm) for (const [i, l] of (['blinkA', 'blinkB', 'blinkC'] as const).entries()) (this.skins[l] as THREE.MeshBasicMaterial).color.setScalar(Math.sin(t * (2.1 + i * 1.3) + i * 2) + Math.sin(t * (5.3 - i) + i) * 0.6 > -0.5 ? 1 : 0.34);
-    const seat = new Map<string, number>(), d = this.dummy; for (const q of this.turning) { const n = seat.get(q.what) ?? 0; seat.set(q.what, n + 1); pose(d, q, t, this.calm); d.updateMatrix(); for (const l of ['solid', 'glow']) this.movers.get(`${q.what} ${l}`)?.setMatrixAt(n, d.matrix); }
+    const seat = new Map<string, number>(), d = this.dummy; for (const q of this.turning) { const n = seat.get(q.what) ?? 0; seat.set(q.what, n + 1); pose(d, q, t, this.calm, this.play?.aims.get(q.seed)); d.updateMatrix(); for (const l of ['solid', 'glow']) this.movers.get(`${q.what} ${l}`)?.setMatrixAt(n, d.matrix); }
     for (const m of this.movers.values()) if (m.count) { m.instanceMatrix.updateRange.count = m.count * m.instanceMatrix.itemSize; m.instanceMatrix.needsUpdate = true; }
     d.rotation.order = 'XYZ';
     const at = this.ghostRoot.userData as Partial<Place>; if (this.ghost_) this.ghostRoot.position.set(at.x!, at.y! + (this.calm ? 6 : 8 + Math.sin(t * 4) * 3), at.z!); if (this.pointed) { this.arrow.position.set(this.pointed[0], this.pointed[1] + (this.calm ? 0 : Math.abs(Math.sin(t * 3.4)) * 9), this.pointed[2]); this.arrow.rotation.y = this.calm ? 0 : t * 1.6; }
     (this.shine.material as THREE.MeshBasicMaterial).opacity = this.calm ? 0.28 : 0.2 + Math.sin(t * 4.5) * 0.12; this.walker.step(dt); const w = this.walker, bit: BitView = { id: 1, name: '', bot: false, look: this.owner.look, x: w.x, y: w.z, a: w.a, vx: w.vx, vy: w.vz, hp: 100, tokens: 0, weapon: this.owner.weapon, skin: this.owner.skin, phase: w.phase, recoil: 0, squash: 1, flash: 0, shield: false, cloak: false, vest: false, overclock: false, encrypt: false, firing: false, traitor: false, ride: null, upload: 0, me: false, ally: false, crown: false, mood: 'calm' };
-    this.actors.glow = mood.glow; this.actors.draw({ ...emptyScene(), bits: [bit] }, t);
+    this.actors.glow = mood.glow; this.actors.kick = !!this.play?.kick; if (this.play) /* One shader in each frame, while nobody has come yet. */ this.actors.rehearse(); this.actors.draw(this.play?.scene ?? { ...emptyScene(), bits: [bit] }, t);
     this.watch(renderer.domElement);
     c.position.set(...(standing(eye) as [number, number, number])); c.rotation.set(-eye.pitch, eye.yaw, 0, 'YXZ'); c.aspect = f.width / f.height; c.setViewOffset(f.width, f.height, f.width / 2 - f.x - f.w / 2, f.height / 2 - f.y - f.h / 2, f.width, f.height); c.updateProjectionMatrix(); renderer.render(this.scene, c);
   }

@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { setImmediate as breathe } from 'node:timers/promises';
-import { DEEP_HAUL, STEPS, bonusFor, bonusOf, prizeFor, PRIZED, isAllIn, reachedIn, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, type RangeState, weekOf, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId, isTrait, type TraitId, STAND_AT, climbed, levelsOf, masteryOf, usedMost, WEAPON_IDS, type Climb, type Levels, DAILY, useBench, type BenchRefusal } from '@bitlets/shared';
+import { DEEP_HAUL, STEPS, bonusFor, bonusOf, prizeFor, PRIZED, isAllIn, reachedIn, startsWith, type Step, act, opening, hasOpened, reached, TOUGH, type Plot, ABILITIES, AMMO_IDS, ARMOR, fullArmor, GOODS, MAX_STORED_PATCHES, PATCH_IDS, armorSale, maxStoredBullets, noStock, noSupplies, packSupplies, LEAST_HAUL, PROTECTED_DAYS, activeChallenges, advance, nearest, partsOf, rewardFor, UNLOCK_IDS, WEAPONS, canStartWith, BASE_WEAPONS, MAX_STORED, abilitySale, isDone, isFree, isGood, isUnlock, readLook, saleValue, statsOf, wearable, type Good, type AbilityId, type Held, type Reward, type Span, type TimedId, type TimedStat, type Nearest, type Look, type Life, type Stats, type Unlock, type WeaponId, type WeaponSkin, type ArmorId, type Stock, type Supplies, type Worn, type PlotRefusal, type PlotState, type CityState, type RangeState, weekOf, chase, pointsOf, type LeagueResult, type LeagueState, type ErrandId, isTrait, type TraitId, STAND_AT, climbed, levelsOf, masteryOf, usedMost, WEAPON_IDS, type Climb, type Levels, DAILY, useBench, type BenchRefusal, featsFor, type FeatId } from '@bitlets/shared';
 import { MOST_DAYS } from '../config.ts';
 import { Reports, type Reported } from './reports.ts';
 import { Armories, noMarks, type Marks } from './armories.ts';
@@ -22,6 +22,7 @@ import { Plots, mend, paidFor, readAction, type Kept } from './plots.ts';
 import { Suggestions } from './suggestions.ts';
 import { Tickets } from './tickets.ts';
 import type { Vault } from './vault.ts';
+import { Waves } from './waves.ts';
 
 const DAY = 86_400_000;
 /** For the queue of passwords: who has already shown a right one goes before anybody else, so that nothing makes them start again. */
@@ -114,7 +115,7 @@ export const cleanLook = (v: unknown, owned?: ReadonlySet<string>): Look => wear
 export class Accounts {
   private db: DatabaseSync;
   private now: () => number;
-  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private errands: Errands; private cities: Cities; private reports: Reports; private leagues: Leagues; private ranges: Ranges; private armories: Armories; private benches: Benches; private cityTurn: Promise<unknown> = Promise.resolve();
+  private sessions: Sessions; private second: SecondStep; private tickets: Tickets; private notices: Notices; private previous: PreviousRecovery; private passwords: Passwords; private plots: Plots; private errands: Errands; private cities: Cities; private reports: Reports; private leagues: Leagues; private ranges: Ranges; private waves: Waves; private armories: Armories; private benches: Benches; private cityTurn: Promise<unknown> = Promise.resolve();
   /** What guests uploaded, until they create an account. */
   readonly claims: Claims; readonly suggestions: Suggestions;
   /** Told about tokens spent on looks. */
@@ -127,7 +128,7 @@ export class Accounts {
   onDeleted: (id: number) => void = () => {};
   /** Without a vault everything works except two-step verification. */
   constructor(db: DatabaseSync, now: () => number = Date.now, vault: Vault | null = null, passwords = new Passwords()) {
-    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.errands = new Errands(db); this.cities = new Cities(db, now); this.reports = new Reports(db, now); this.leagues = new Leagues(db, now); this.ranges = new Ranges(db, now); this.armories = new Armories(db); this.benches = new Benches(db);
+    this.passwords = passwords; this.db = db; this.now = now; this.sessions = new Sessions(db, now); this.second = new SecondStep(db, now, vault); this.tickets = new Tickets(now); this.notices = new Notices(db, now); this.previous = new PreviousRecovery(db, now); this.claims = new Claims(db, now); this.suggestions = new Suggestions(db, now); this.plots = new Plots(db, now); this.errands = new Errands(db); this.cities = new Cities(db, now); this.reports = new Reports(db, now); this.leagues = new Leagues(db, now); this.ranges = new Ranges(db, now); this.waves = new Waves(db, now); this.armories = new Armories(db); this.benches = new Benches(db);
   }
 
   /* ---------- Signing up and in ---------- */
@@ -336,7 +337,7 @@ export class Accounts {
       // What challenges gave is for ever. The ones still to do start from zero.
       const kept = [...this.collection(id)].filter((i) => isUnlock(i) || i.startsWith('skin:'));
       // Nor does the menu close what it had opened.
-      const opened = opening(reached(this.totals(id))); for (const table of ['weapon_stats', 'totals', 'collection', 'ranges']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
+      const opened = opening(reached(this.totals(id))); for (const table of ['weapon_stats', 'totals', 'collection', 'ranges', 'waves']) this.db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(id);
       this.open(id, opened);
       // What has been won stays won, or it could be won again.
       this.db.prepare('DELETE FROM challenges WHERE account = ? AND won IS NULL').run(id); this.errands.restart(id);
@@ -372,7 +373,7 @@ export class Accounts {
       two_factor: all('SELECT since, ending, entry_failures, entry_wait, session_failures, session_wait FROM two_factor WHERE account = ?')[0] ?? null, backup_codes: { left: this.second.backupLeft(account) },
       previous_recovery: all('SELECT since, until FROM previous_recovery WHERE account = ?'), notices: all('SELECT kind, at, new_password, new_recovery FROM notices WHERE account = ?'), reserved_names: all('SELECT name, name_key, until, by_host FROM reserved_names WHERE account = ?'),
       weapon_stats: all('SELECT weapon, seconds, kills, deaths FROM weapon_stats WHERE account = ?'), totals: all('SELECT stat, value FROM totals WHERE account = ?'),
-      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* Only the ones that they sent, and not whose plot it was. That somebody has reported theirs, and when, would say who: there may be only one neighbour. */ plot_reports: all("SELECT at, 'you' AS reporter, settled FROM plot_reports WHERE reporter = ? ORDER BY at"), leagues: all('SELECT league, week, grp, seat, since, at, computed, won, seen, pace, held, played, last FROM leagues WHERE account = ?').map((l) => ({ ...l, last: JSON.parse((l as { last: string | null }).last ?? 'null') })), ranges: all('SELECT week, points FROM ranges WHERE account = ?'), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), errands: all('SELECT id, value, doing, given FROM errands WHERE account = ? ORDER BY id'), benches: all('SELECT traits, used FROM benches WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount, bought, trait FROM stored WHERE account = ?'),
+      collection: all('SELECT item, since FROM collection WHERE account = ? ORDER BY since'), bought: all('SELECT item, since, price FROM bought WHERE account = ? ORDER BY since, item'), plots: all('SELECT house, things, next, at, spent, since, paint FROM plots WHERE account = ?').map((p) => ({ ...p, things: JSON.parse((p as { things: string }).things), paint: JSON.parse((p as { paint: string }).paint) })), seats: all('SELECT city, seat, until FROM seats WHERE account = ?'), /* Only the ones that they sent, and not whose plot it was. That somebody has reported theirs, and when, would say who: there may be only one neighbour. */ plot_reports: all("SELECT at, 'you' AS reporter, settled FROM plot_reports WHERE reporter = ? ORDER BY at"), leagues: all('SELECT league, week, grp, seat, since, at, computed, won, seen, pace, held, played, last FROM leagues WHERE account = ?').map((l) => ({ ...l, last: JSON.parse((l as { last: string | null }).last ?? 'null') })), ranges: all('SELECT week, points FROM ranges WHERE account = ?'), waves: all('SELECT best, day, broken FROM waves WHERE account = ?').map((w) => ({ ...w, broken: JSON.parse((w as { broken: string }).broken) })), challenges: all('SELECT id, ends, value, won FROM challenges WHERE account = ?'), errands: all('SELECT id, value, doing, given FROM errands WHERE account = ? ORDER BY id'), benches: all('SELECT traits, used FROM benches WHERE account = ?'), stored: all('SELECT id, kind, item, skin, since, until, amount, bought, trait FROM stored WHERE account = ?'),
       suggestions: all('SELECT id, at, text, mark FROM suggestions WHERE account = ? ORDER BY id'),
     };
   }
@@ -497,7 +498,7 @@ export class Accounts {
       const { back, ...found } = this.plots.open(id), { gifts } = this.errands.of(id); if (gifts.length) found.plot = { ...found.plot, gifts }; let kept: Kept = found;
       if (back) { kept = { ...found, spent: this.unspend(id, found.spent, back) }; this.add(id, back); this.leagues.settle(id, false); this.plots.save(id, kept); told.push(['plot_sale', back]); }
       const left = work(kept, (...t) => void told.push(t)); if (typeof left === 'string') return left; if (left !== kept) { this.leagues.settle(id, this.inLeague(id)); this.plots.save(id, left); }
-      const now = this.errands.of(id); return { plot: now.gifts.length ? { ...left.plot, gifts: now.gifts } : left.plot, now: this.now(), errands: now.errands, bench: this.benches.of(id) };
+      const now = this.errands.of(id); return { plot: now.gifts.length ? { ...left.plot, gifts: now.gifts } : left.plot, now: this.now(), errands: now.errands, bench: this.benches.of(id), waves: this.waves.of(id) };
     });
     for (const t of told) this.onPlot(...t);
     return r;
@@ -521,6 +522,10 @@ export class Accounts {
       if (more < 0 && kept.spent + more < 0) r.plot.past = { n: r.plot.past!.n, done: [] };
       return { ...kept, plot: r.plot, spent: more < 0 ? this.unspend(id, kept.spent, -more) : kept.spent + more };
     });
+  }
+  /** Writes down a round against the waves that the server has seen from the beginning to the end. Returns the plot and what the house gives for it the first time. */
+  defended({ session }: Pick<Signed, 'session'>, round: { held: number; broken: readonly number[]; day: number }): (PlotState & { given: FeatId[] }) | Refusal {
+    const given: FeatId[] = [], r = this.withPlot(session, (kept) => { this.waves.add(session.account, round); for (const id of featsFor(round.held)) if (this.errands.feat(session.account, id)) given.push(id); return kept; }); return typeof r === 'string' ? r : { ...r, given };
   }
   /** Chooses an errand of the house, or takes what it gives for one that is done. */
   errand({ session }: Pick<Signed, 'session'>, asked: unknown): PlotState | Refusal { const ask = readAsk(asked); return this.withPlot(session, (kept) => (typeof ask === 'string' ? ask : this.errands.ask(session.account, kept.plot, ask) ?? kept)); }

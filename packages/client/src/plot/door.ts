@@ -2,7 +2,7 @@
  * What the rest of the page knows about the plot: when it is behind the menu, when somebody is in it and when it has to go. Nothing of it stays while a match goes on. This part is small and is always
  * here; the picture and what one builds with come later, with `index.ts`.
  */
-import { ERRANDS, cityName, uncollected, type Step } from '@bitlets/shared';
+import { ERRANDS, NO_WAVES, cityName, yardPlan, uncollected, type Step } from '@bitlets/shared';
 import type { Audio } from '../audio/index.ts';
 import { dayOf, fill, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile } from '../net/api.ts';
@@ -17,6 +17,7 @@ import type { CityPage, CityWorld, RangePage } from '../city/index.ts';
 import { Lodging, type Trouble } from '../city/lodging.ts';
 import type { Lived, Self } from '../city/people.ts';
 import type { PlotPage } from './page.ts';
+import type { Hands, WavesPage } from './waves-page.ts';
 import type { Owner, PlotWorld } from './world.ts';
 
 type Lib = typeof import('./index.ts');
@@ -24,7 +25,7 @@ export interface House {
   stage: HTMLElement; audio: Audio; view(): GameView | null; profile(): Profile | null; take(p: Profile): void; owner(): Omit<Owner, 'tokens'>;
   /** The menu has to be written again, because there is something new to say. */
   news(): void; /** Goes back to the menu, with what has gone wrong if anything has. */ menu(error?: string): void; signUp(): void; play(): void; /** Opens what they can take to a match. */ armory(): void; /** Whether the menu has opened that for them yet. */ opened(step: Step): boolean; /** What they have marked as their goal. */ plan(): Plan | null; setPlan(p: Plan | null): void; /** Asks the server again how the account is. */ refresh(): void;
-  /** What this browser remembers about the plot, and that it has changed. */ notes(): Notes; noted(): void; /** Whether they have been in the city, and that they have. */ strolled(): boolean; stroll(): void; /** Whether the keys, the mouse and the thumbs move a bit that is not in a match: the one of the firing range. */ hands(on: boolean): void;
+  /** What this browser remembers about the plot, and that it has changed. */ notes(): Notes; noted(): void; /** Whether they have been in the city, and that they have. */ strolled(): boolean; stroll(): void; /** The keys, the mouse and the thumbs, for a bit that is not in a match: in the firing range and defending the plot. */ hands: Hands;
 }
 /** What comes next in their plot: how much they have of what it takes. `can` when it is enough. */
 export interface Ahead { text: string; have: number; total: number; can: boolean }
@@ -48,6 +49,10 @@ export class Door {
   private town: Town | null = null; private lodging: Lodging; private looked = 0; private looking = false;
   /** The firing range, while somebody is in it. The page draws it as a match. */
   range: RangePage | null = null;
+  /** A round against the waves, while somebody defends their plot. */
+  private siege: WavesPage | null = null;
+  /** Whether what is pressed moves somebody in one of these. */
+  get playing() { return !!this.range?.playing || !!this.siege?.playing; }
   /** They have asked to live in the city, and nothing has said that they do. */
   private hoping = false; /** Whether a guest has been told that what they build is not kept. */ private warned = false;
   constructor(house: House) { this.house = house; this.mine = new PlotStore({ load: api.plot, build: api.build, errand: api.errand, bench: api.bench }, { tokens: () => house.profile()?.tokens ?? 0, take: (p) => this.take(p) });
@@ -56,7 +61,7 @@ export class Door {
   /** The server says how the account is now, which may be another one. */
   private take(p: Profile) { const other = p.created !== this.last?.created; if (!other) this.last = p; this.house.take(p); if (other) this.account(p); }
   /** Whether somebody is in it. */
-  get inside() { return !!this.page || !!this.town || !!this.range; }
+  get inside() { return !!this.page || !!this.siege || !!this.town || !!this.range; }
 
   /** The account may be another one, or have something new. */
   account(p: Profile | null) {
@@ -66,7 +71,7 @@ export class Door {
   private get owner(): Owner { return { ...this.house.owner(), tokens: this.of?.tokens ?? 0 }; }
   /** Its owner may look different, or have other things to show. */
   private dress() { const { world, of } = this; if (!world || !of?.plot) return; const o = this.owner, worn = JSON.stringify(o); if (worn === this.worn) return; this.worn = worn; world.update(of.plot, o); }
-  private changed(s: PlotStore, error: ApiError | null) { if (s === this.of && s.plot) { this.world?.update(s.plot); this.dress(); this.page?.changed(error); } if (error && s === this.mine) this.house.refresh(); if (!this.inside) this.house.news(); }
+  private changed(s: PlotStore, error: ApiError | null) { if (s === this.of && s.plot) { this.world?.update(s.plot); if (!this.siege) this.world?.breaks((s.waves ?? NO_WAVES).broken); this.dress(); this.page?.changed(error); } if (error && s === this.mine) this.house.refresh(); if (!this.inside) this.house.news(); }
 
   /** What comes next, or null if there is nothing or it is not known yet. */
   ahead(): Ahead | null {
@@ -92,9 +97,27 @@ export class Door {
   /** Goes in. */
   async enter(): Promise<ApiError | null> {
     const turn = ++this.opening, store = await this.whose(); if (typeof store === 'string') return store; if (turn !== this.opening || this.page || !store.plot || !this.house.view()) return null; const guest = store !== this.mine;
-    this.show(store); while (this.world && !this.world.prepare(HURRY)) await new Promise(requestAnimationFrame); if (turn !== this.opening || !this.world) return null; const { world } = this, view = this.house.view()!; this.endCity(); this.endRange(); this.house.stage.classList.add('at-home'); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing');
-    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, armory: () => { this.leave(); this.house.armory(); }, guns: () => (this.house.profile()?.stored ?? []).map(({ id, weapon, skin, trait, until }) => ({ id, weapon, skin, ...(trait ? { trait } : {}), safe: until > store.time })), opened: (step) => this.house.opened(step), plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), notes: () => this.house.notes(), noted: () => this.house.noted(), moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, city: () => this.toCity(), loses: () => this.loses(guest), photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
+    this.show(store); while (this.world && !this.world.prepare(HURRY)) await new Promise(requestAnimationFrame); if (turn !== this.opening || !this.world) return null; const { world } = this, view = this.house.view()!; this.endCity(); this.endRange(); this.endSiege(); this.house.stage.classList.add('at-home'); this.behind = false; this.fading = 0; this.house.stage.classList.remove('changing');
+    this.page = new this.lib!.PlotPage({ world, store, audio: this.house.audio, trial: guest, act: { leave: () => this.leave(), signUp: () => { this.leave(); this.house.signUp(); }, play: () => { this.leave(); this.house.play(); }, armory: () => { this.leave(); this.house.armory(); }, guns: () => (this.house.profile()?.stored ?? []).map(({ id, weapon, skin, trait, until }) => ({ id, weapon, skin, ...(trait ? { trait } : {}), safe: until > store.time })), opened: (step) => this.house.opened(step), plan: () => this.house.plan(), setPlan: (q) => this.house.setPlan(q), notes: () => this.house.notes(), noted: () => this.house.noted(), moment: () => this.moment, turnSky: () => { world.sky = this.turnSky(); }, city: () => this.toCity(), defend: (counts) => this.defend(counts), loses: () => this.loses(guest), photograph: (wanted) => world.photograph(view.renderer, wanted) } }); this.house.stage.append(this.page.root); this.page.begin(); return null;
   }
+  /* ---------- The waves ---------- */
+  /** To defend the plot. A round that counts is played with what the server says that there is, and one to practise, with everything whole. It stays in the plot if it cannot start, and says why. */
+  private async defend(counts: boolean): Promise<ApiError | null> {
+    const turn = ++this.opening, { of: store, world, lib } = this, view = this.house.view(); if (!store?.plot || !world || !lib || !view) return null; const whose = this.house.profile()?.name ?? '', real = counts && store === this.mine, { look, skin, weapon } = this.house.owner(), ours = { look, ...(weapon === 'pistol' ? { skin } : {}) };
+    // What has just been built has to be there.
+    if (real && store.busy) return 'slow_down'; const r = real ? await api.startWaves(whose) : null; if (r && !r.ok) return r.error; if (turn !== this.opening || this.world !== world || !store.plot) return null;
+    const best = store.waves?.best ?? 0, round = r ? r.value : { seed: Math.floor(Math.random() * 2 ** 31), plan: yardPlan(store.plot), broken: [] }; this.page?.end(); this.page = null; this.endSiege();
+    this.siege = new lib.WavesPage({
+      world, audio: this.house.audio, hands: this.house.hands, counts: real, round: { seed: round.seed, plan: round.plan, broken: round.broken, ...ours }, act: {
+        home: () => void this.fromSiege(), again: () => void this.defend(counts).then((e) => { if (e) void this.fromSiege(e); }),
+        send: async (tape) => { const a = await api.endWaves(r?.ok ? r.value.id : '', tape, whose); if (!a.ok) return a; store.hear(a.value); return { ok: true, value: { held: a.value.held, given: a.value.given, best } }; },
+      },
+    });
+    this.house.stage.append(this.siege.root); this.siege.begin(); return null;
+  }
+  private async fromSiege(error?: ApiError) { const e = (await this.enter()) ?? error; if (e) this.page?.tell(e); }
+  private endSiege() { if (!this.siege) return; this.siege.end(); this.siege = null; this.world?.breaks((this.of?.waves ?? NO_WAVES).broken); }
+
   private turnSky() { this.light = MOMENTS[(MOMENTS.indexOf(this.moment) + 1) % MOMENTS.length]!; return LIGHT[this.light]; }
 
   /** Whether a guest who leaves would lose what they have built, and has not been told. */
@@ -126,7 +149,7 @@ export class Door {
     const turn = ++this.opening; let lib: typeof import('../city/index.ts'); try { lib = await import('../city/index.ts'); } catch (e) { console.error(e); return; } const view = this.house.view(); if (turn !== this.opening || !this.town || !view) return;
     const name = this.house.profile()?.name ?? null, whose = name ?? ''; this.endCity(); this.house.stage.classList.remove('at-home');
     // While it is being drawn, each frame does a part of what is missing.
-    const ready = async () => { while (!view.ready && this.range) await new Promise(requestAnimationFrame); }, range = (this.range = new lib.RangePage({ audio: this.house.audio, name, act: { city: () => void this.fromRange(), signUp: () => { this.leave(); this.house.signUp(); }, look: () => this.house.owner().look, hands: (on) => this.house.hands(on), ready, board: async () => { const r = await api.range(); return r.ok && r.value.name !== whose ? { ok: false, error: 'other_account' } : r; }, start: () => api.startRound(whose), send: (round, tape) => api.sendRound(round, tape, whose) } }));
+    const ready = async () => { while (!view.ready && this.range) await new Promise(requestAnimationFrame); }, range = (this.range = new lib.RangePage({ audio: this.house.audio, name, act: { city: () => void this.fromRange(), signUp: () => { this.leave(); this.house.signUp(); }, look: () => this.house.owner().look, hands: (on) => this.house.hands.on(on), ready, board: async () => { const r = await api.range(); return r.ok && r.value.name !== whose ? { ok: false, error: 'other_account' } : r; }, start: () => api.startRound(whose), send: (round, tape) => api.sendRound(round, tape, whose) } }));
     this.house.stage.append(range.root); range.begin();
   }
   private async fromRange() { const e = await this.toCity(); if (e && this.range) { this.leave(); this.house.menu(t().error[e]); } }
@@ -147,7 +170,7 @@ export class Door {
 
   private show(store: PlotStore) { if (this.world && this.of === store) return; this.drop(); this.of = store; const o = this.owner; this.worn = JSON.stringify(o); this.world = new this.lib!.PlotWorld(store.plot!, o, this.frame(), this.house.view()!.shadows); this.world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.world.sky = this.light && LIGHT[this.light]; }
   private leave() {
-    this.opening++; this.endCity(); this.endRange(); this.page?.end(); this.page = null; if (this.of !== this.mine) this.drop(); else this.behind = !!this.world; this.house.menu();
+    this.opening++; this.endCity(); this.endRange(); this.endSiege(); this.page?.end(); this.page = null; if (this.of !== this.mine) this.drop(); else this.behind = !!this.world; this.house.menu();
     // The menu has to be there to know what it leaves free.
     if (this.behind && this.world) { this.world.room = this.frame(); this.world.look(this.lib!.arrival(this.of!.plot!.house, this.world.room)); }
   }
@@ -155,7 +178,7 @@ export class Door {
   fit() { if (!this.behind || this.inside || !this.world || !this.of?.plot) return; this.world.frame = this.world.room = this.frame(); this.world.look(this.lib!.arrival(this.of.plot.house, this.world.room), true); }
   private drop() { this.world?.dispose(); this.world = null; this.of = null; this.behind = false; this.house.stage.classList.remove('at-home'); }
   /** A match starts: everything goes. */
-  close() { this.opening++; this.endCity(); this.endRange(); this.page?.end(); this.page = null; this.drop(); this.fading = 0; this.house.stage.classList.remove('changing'); }
+  close() { this.opening++; this.endCity(); this.endRange(); this.endSiege(); this.page?.end(); this.page = null; this.drop(); this.fading = 0; this.house.stage.classList.remove('changing'); }
 
   /** What the menu leaves free: next to it or, on a phone that stands, above it. */
   private frame(): Frame {
@@ -170,6 +193,9 @@ export class Door {
       const { page, world } = this.town; this.watch(); const building = view.build(); page.animate(dt);
       const busy = world.busy; if (busy) world.prepare(BUILDING);
       view.adapt('city', now, building || busy); world.draw(view.renderer, now, dt, view.shadows); return true;
+    }
+    if (this.siege) {
+      const building = view.build(); this.siege.animate(dt); view.adapt('plot', now, building); this.world!.draw(view.renderer, now, dt, view.shadows); this.siege.paint(); return true;
     }
     if (this.page) {
       const building = view.build(); this.page.animate(dt);

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { DEFAULT_LOOK, FIRST_PAINT, GIFT, HOUSES, NO_ERRANDS, PAINTS, PLOT, PROTOCOL, THINGS, NO_BENCH, THING_IDS, act, newPlot, saleOf, type Plot, type PlotAction, type PlotState, type ServerMessage, type Thing, type Turn } from '@bitlets/shared';
+import { DEFAULT_LOOK, FIRST_PAINT, GIFT, HOUSES, NO_ERRANDS, NO_WAVES, PAINTS, PLOT, PROTOCOL, THINGS, NO_BENCH, THING_IDS, act, newPlot, saleOf, type Plot, type PlotAction, type PlotState, type ServerMessage, type Thing, type Turn } from '@bitlets/shared';
 import { BUILDS_PER_MINUTE } from '../src/api/api.ts';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
@@ -43,7 +43,7 @@ async function someone(tokens = 0) {
 const last = (s: PlotState) => s.plot.things.at(-1)!;
 
 test('a plot is new the first time it is opened, and waiting gives nothing', async () => {
-  const a = await someone(), known = async () => (await call('GET', `/api/me/plot?knows=${THING_IDS.length}`, undefined, a.cookie)).body; time += 10 * DAY; assert.deepEqual(await known(), { plot: newPlot(), now: time, errands: NO_ERRANDS, bench: NO_BENCH }); time += 12 * HOUR; await known(); assert.equal((await a.me()).tokens, 0);
+  const a = await someone(), known = async () => (await call('GET', `/api/me/plot?knows=${THING_IDS.length}`, undefined, a.cookie)).body; time += 10 * DAY; assert.deepEqual(await known(), { plot: newPlot(), now: time, errands: NO_ERRANDS, bench: NO_BENCH, waves: NO_WAVES }); time += 12 * HOUR; await known(); assert.equal((await a.me()).tokens, 0);
   assert.equal((await call('GET', '/api/me/plot')).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot', { do: { a: 'grow' }, cost: HOUSES[1]!.price })).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot/collect', {})).body.error, 'signed_out');
 });
 

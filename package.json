@@ -23,6 +23,7 @@
     "loadtest": "tsx tools/loadtest/main.ts",
     "arena": "tsx tools/arena/main.ts",
     "neighbours": "tsx tools/neighbours/main.ts",
+    "waves": "tsx tools/waves/main.ts",
     "report": "tsx --no-warnings packages/server/src/reports/main.ts",
     "suggestions": "tsx --no-warnings packages/server/src/suggestions/main.ts",
     "image": "podman build -t localhost/bitlets ."

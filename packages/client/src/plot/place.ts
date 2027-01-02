@@ -24,9 +24,9 @@ export function slots(plot: Plot, kind: ThingId, self = 0): Slot[] {
 /** Out of sight, behind the wall. */
 const hidden = (plot: Plot) => { const h = houseArea(plot.house); return { x: h.x, y: 0, w: h.w, d: h.y }; };
 /** What hides whatever is behind it, seen from the street. */
-const TALL: ReadonlySet<ThingId> = new Set<ThingId>(['mega', 'reactor', 'windmill', 'generator', 'parasol', 'tree', 'sapling', 'goose', 'gem', 'statue', 'sunflowers', 'swing', 'arcade', 'telescope', 'fountain', 'stage', 'dish', 'flag', 'cloud', 'goo', 'padlock', 'shard', 'trophy', 'armstand']);
+const TALL: ReadonlySet<ThingId> = new Set<ThingId>(['mega', 'reactor', 'windmill', 'generator', 'parasol', 'tree', 'sapling', 'goose', 'gem', 'statue', 'sunflowers', 'swing', 'arcade', 'telescope', 'fountain', 'stage', 'dish', 'flag', 'cloud', 'goo', 'padlock', 'shard', 'trophy', 'armstand', 'scarecrow', 'siren', 'golem']);
 /** What can be moved out of the way without asking: small, and only there to be looked at. */
-export const isSmall = (kind: ThingId) => { const { w, d, inside, give, compute } = thingOf(kind); return !inside && !give && !compute && w * d <= 2; };
+export const isSmall = (kind: ThingId) => { const { w, d, inside, give, compute, defends } = thingOf(kind); return !inside && !give && !compute && !defends && w * d <= 2; };
 /** A good place to start from, close to a cell: free, in sight, without hiding anything and out of the way of the house when it grows. Never on top of `away`. Null if there is no room. */
 export function suggest(plot: Plot, kind: ThingId, near: { x: number; y: number }, turn: Turn = 0, self = 0, away: Area | null = null): Spot | null {
   if (thingOf(kind).inside) { const list = slots(plot, kind, self), of = (s: Spot) => thingOf(plot.things.find((t) => t.floor === s.floor && t.x === s.x)!.kind).compute ?? 0; return (list.find((s) => !s.swap) ?? list.sort((a, b) => of(a.spot) - of(b.spot))[0])?.spot ?? null; }
@@ -108,9 +108,9 @@ export function becalmed(before: Plot, after: Plot): { ids: number[]; less: numb
 }
 export const windsOf = (plot: Plot, t: Thing) => energyOf(plot, t) - thingOf(t.kind).give!;
 export const isServer = (kind: ThingId) => !!thingOf(kind).compute;
-export type Shelf = 'servers' | 'energy' | 'garden';
-export const SHELVES: Record<Shelf, ThingId[]> = { servers: [], energy: [], garden: [] };
-/* The workbench is with the house: see page.ts. */ for (const id of Object.keys(THINGS)) if (isThing(id) && id !== 'workbench') SHELVES[thingOf(id).compute ? 'servers' : thingOf(id).give ? 'energy' : 'garden'].push(id);
+export type Shelf = 'servers' | 'energy' | 'garden' | 'defence';
+export const SHELVES: Record<Shelf, ThingId[]> = { servers: [], energy: [], garden: [], defence: [] };
+/* The workbench is with the house: see page.ts. */ for (const id of Object.keys(THINGS)) if (isThing(id) && id !== 'workbench') SHELVES[shelfOf(id)].push(id);
 /** The garden in parts, so that one finds things on a phone. What the week brings and what the house gives are apart. */
 export type Part = 'week' | 'plants' | 'things' | 'given';
 export const PARTS: readonly Part[] = ['week', 'plants', 'things', 'given'];
@@ -120,4 +120,4 @@ export const partOf = (kind: ThingId): Part => (isWeekly(kind) ? 'week' : thingO
 export const waresOf = (part: Part) => SHELVES.garden.filter((k) => partOf(k) === part).sort((a, b) => THINGS[a].price - THINGS[b].price);
 /** Whether somebody can buy one now. */
 export const isOffered = (kind: ThingId, now: number) => !thingOf(kind).given && onSale(kind, now);
-export const shelfOf = (kind: ThingId): Shelf => (thingOf(kind).compute ? 'servers' : thingOf(kind).give ? 'energy' : 'garden');
+export function shelfOf(kind: ThingId): Shelf { return thingOf(kind).compute ? 'servers' : thingOf(kind).give ? 'energy' : thingOf(kind).defends ? 'defence' : 'garden'; }

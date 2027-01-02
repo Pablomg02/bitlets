@@ -4,11 +4,15 @@ import type { FloatingNumber, Match } from '../net/match.ts';
 import { ARMOR_BLUE, HEALTH, PALETTE, PLACE_COLORS } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
+
 import type { Guide } from '../touch/thumbs.ts';
 import { paintBadge } from './badges.ts';
 import type { Hint } from './hud.ts';
 import { paintMark } from './marks.ts';
 import { NAME_FONT, writeName } from './names.ts';
+
+/** What it takes to draw over a picture, whichever it is, and to point at it. */
+export type Screen = Pick<GameView, 'project' | 'ground'>;
 import { destinations, spread, type Place, type PlaceKind } from './places.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif';
@@ -55,7 +59,7 @@ export class Overlay {
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; this.edge.className = 'danger'; this.edge.hidden = true; canvas.before(this.edge); }
   resize(w: number, h: number) { const r = Math.min(2, devicePixelRatio || 1); this.w = w; this.h = h; this.canvas.width = w * r; this.canvas.height = h * r; this.c.setTransform(r, 0, 0, r, 0, 0); }
 
-  draw(match: Match, view: GameView, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; /** Whether to say where to buy and to improve a weapon, and what covers the corners: no arrow goes under it. */ places: readonly DOMRect[] | null; hint: Hint | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
+  draw(match: Match, view: Screen, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; /** Whether to say where to buy and to improve a weapon, and what covers the corners: no arrow goes under it. */ places: readonly DOMRect[] | null; hint: Hint | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
     const { c, w, h } = this, { scene, id } = match; c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.lineJoin = 'round';
     const me = scene.bits.find((b) => b.id === id); if (o.guide && me) this.guide(me, o.guide, view);
     if (o.names) {
@@ -94,7 +98,7 @@ export class Overlay {
     if (match.me?.order && me) { const [x, y] = view.project(me.x, me.y, 136); c.textAlign = 'center'; this.outlined(String(Math.max(1, Math.ceil(match.me.order.left))), x, y, 26, ARMOR_BLUE); }
   }
   /** A white flag over whoever says that it is not shooting, on top of whatever else is written there. It tells itself apart by its shape, so it needs no colour. */
-  private signs({ scene, me }: Match, view: GameView, names: boolean, still: boolean) {
+  private signs({ scene, me }: Match, view: Screen, names: boolean, still: boolean) {
     const now = performance.now() / 1000, before = this.raised; this.raised = null;
     for (const b of scene.bits) if (b.peace) {
       const since = before?.get(b.id) ?? now, k = still ? 1 : Math.min(1, (now - since) / 0.18), [x, y] = view.project(b.x, b.y, headOf(b)); (this.raised ??= new Map()).set(b.id, since);
@@ -111,7 +115,7 @@ export class Overlay {
   }
 
   /** The name of each place that is in sight, over it. Whoever is close enough to use it already reads it in the hint. */
-  private named({ scene, market }: Match, view: GameView, hint: Hint | null) {
+  private named({ scene, market }: Match, view: Screen, hint: Hint | null) {
     const x = t(), using = hint?.use, write = (at: { x: number; y: number }, kind: PlaceKind, text: string, size: number, color: string) => {
       const [px, py] = view.project(at.x, at.y, SIGN_HEIGHT[kind]); if (px < -90 || py < -30 || px > this.w + 90 || py > this.h + 30) return; this.c.textAlign = 'center'; this.outlined(text, px, Math.max(size, py), size, color);
     };
@@ -122,7 +126,7 @@ export class Overlay {
     });
   }
   /** The same arrows as for friends, for the places that are out of the picture. They are faint until what we carry pays for something there. */
-  private places(match: Match, me: { x: number; y: number }, view: GameView, corners: readonly DOMRect[], away: readonly Away[]) {
+  private places(match: Match, me: { x: number; y: number }, view: Screen, corners: readonly DOMRect[], away: readonly Away[]) {
     const { c, w, h } = this, names = t(), [across, down] = this.oval();
     const out = destinations(me, match.me!, match.market, match.wares, match.scene.edge).filter((p) => !this.inPicture(p, me, view)), way = (p: { x: number; y: number }) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
     // On a phone there is no room for the names next to the buttons: the drawing and the colour are those of the place.
@@ -139,7 +143,7 @@ export class Overlay {
     });
   }
   /** The friends who are out of the picture. */
-  private away(match: Match, me: { x: number; y: number }, view: GameView): Away[] {
+  private away(match: Match, me: { x: number; y: number }, view: Screen): Away[] {
     const out: Away[] = [];
     for (const [id, name, fx, fy, hp] of match.friends) {
       if (!hp) continue;
@@ -151,7 +155,7 @@ export class Overlay {
   /** Half of the width and of the height of the oval where arrows go, which leaves the corners to the map and the buttons. */
   private oval(): [number, number] { return [this.w / 2 - 64, this.h / 2 - Math.min(96, this.h * 0.17)]; }
   /** Far behind the camera the projection makes no sense. */
-  private inPicture(at: { x: number; y: number }, me: { x: number; y: number }, view: GameView): boolean {
+  private inPicture(at: { x: number; y: number }, me: { x: number; y: number }, view: Screen): boolean {
     if (Math.hypot(at.x - me.x, at.y - me.y) >= 1200) return false; const [x, y] = view.project(at.x, at.y, 30); return x > 0 && y > 0 && x < this.w && y < this.h;
   }
 
@@ -168,7 +172,7 @@ export class Overlay {
     }
   }
   /** Thumbs have no cursor: a strip on the ground shows where they aim, as far as it reaches. For what lands somewhere, the circle that it takes. */
-  private guide(me: { x: number; y: number }, { a, length, radius, skill }: Guide, view: GameView) {
+  private guide(me: { x: number; y: number }, { a, length, radius, skill }: Guide, view: Screen) {
     const { c } = this, ca = Math.cos(a), sa = Math.sin(a), path = (points: Shape, circle = false) => {
       c.beginPath();
       for (let i = 0; i < points.length; i++) {
@@ -225,7 +229,7 @@ export class Overlay {
   }
   /** The small face that marks a bot. The better it plays, the worse it looks at you. */
   private face(x: number, y: number, level: BotLevel = 'easy') { const { c } = this; c.fillStyle = INK; c.fillRect(x, y, 13, 13); const [fill, eyes] = EYES[level]; for (const e of eyes) this.poly(e, x + 6.5, y + 6.5, 1, fill); }
-  private damage(n: FloatingNumber, view: GameView) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 86 - (1 - k) ** 2 * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
+  private damage(n: FloatingNumber, view: Screen) { const k = n.age / 0.7, [x, y] = view.project(n.x + n.dx, n.y, 86 - (1 - k) ** 2 * 42), { c } = this; c.globalAlpha = 1 - k * k; c.textAlign = 'center'; this.outlined(String(n.n), x, y, n.n > 30 ? 26 : 19, n.kind === 'armor' ? ARMOR_BLUE : n.kind === 'mine' ? '#ff6a5a' : '#fff'); c.globalAlpha = 1; }
   /** The lines of a text, cut again where they do not fit. */
   private fit(text: string): string[] {
     this.c.font = `13px ${TITLE}`; const out: string[] = [];

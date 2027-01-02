@@ -34,7 +34,6 @@ export const NO_BENCH: BenchState = { traits: [], used: null };
 export const benchOf = ({ things }: Pick<Plot, 'things'>): Thing | null => things.find((t) => t.kind === 'workbench') ?? null;
 /** From 1. */
 export const benchLevel = ({ level }: Pick<Thing, 'level'>) => level ?? 1;
-export const isLevel = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= BENCH_LEVELS.length;
 /** Milliseconds until it can put on another one. With a better bench the same wait is shorter, and a clock that goes back never makes it longer than a whole one. */
 export function benchWait({ used }: BenchState, level: number, now: number): number { const all = BENCH_LEVELS[level - 1]!.hours * 3_600_000; return used === null ? 0 : Math.max(0, Math.min(all, used + all - now)); }
 

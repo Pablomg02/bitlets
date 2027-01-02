@@ -408,7 +408,7 @@ export class Match {
   }
   private touches(q: Bullet, bug: boolean): boolean {
     const { bits, bugs } = this.scene, reach = BIT_RADIUS + 4;
-    for (const b of bits) if (Math.abs(b.x - q.x) < reach && b.id !== q.by && !(b.ally && q.by === this.id) && Math.hypot(b.x - q.x, b.y - q.y) < reach) return true;
+    for (const b of bits) if (Math.abs(b.x - q.x) < reach && b.id !== q.by && !(b.ally && q.by === this.id) && !((b.ally || b.me) && this.mates.has(q.by)) && Math.hypot(b.x - q.x, b.y - q.y) < reach) return true;
     // Bugs do not hurt each other.
     for (let i = 0; i < bugs.length; i++) {
       const b = bugs[i]!, r = this.radii[i]!;

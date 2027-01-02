@@ -49,4 +49,4 @@ export function* assemble(home: Home, near: boolean, pieces: Pieces): Generator<
   }
   yield; const built = yield* join(solid); yield; const lights = glimmer(shining); return { solid: built, lights, clear: glass.length ? yield* join(glass) : null };
 }
-export const movers = ({ plot }: Home): Mover[] => plot.things.flatMap((t) => { const mover = MOVING[t.kind]; if (!mover) return []; const at = placeOf(t.kind, t, plot.house), a = QUARTER * at.turn; return [{ what: mover.what, x: at.x + Math.sin(a) * mover.z, y: mover.y, z: at.z + Math.cos(a) * mover.z, turn: a, seed: t.id, wind: thingOf(t.kind).air ? windsOf(plot, t) : 0 }]; });
+export const movers = ({ plot }: Home): Mover[] => plot.things.flatMap((t) => { const mover = MOVING[t.kind]; if (!mover) return []; const at = placeOf(t.kind, t, plot.house), a = QUARTER * at.turn; return [{ what: mover.what, x: at.x + Math.sin(a) * mover.z, y: mover.y, z: at.z + Math.cos(a) * mover.z, turn: a, seed: t.id, wind: thingOf(t.kind).air ? windsOf(plot, t) : 0, level: 1 }]; });

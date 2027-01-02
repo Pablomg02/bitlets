@@ -576,6 +576,13 @@ ${p.bench(['Nivel', 'Precio', 'Capacidad que pide', 'Espera después de cada arm
 <p>Los árboles, los bancos, una valla, las tiras de luces o un huerto no ayudan en nada, pero hacen que el sitio sea tuyo. En <strong>${p.t.plot.week.week}</strong> hay otras ${p.plot.shelf} cosas que cambian cada lunes. Todas vuelven alguna otra semana al mismo precio, y lo que has comprado es tuyo para siempre.</p>
 <p>La casa también te pide cosas de la isla, como abrir cofres, hacer un pacto o ayudar a derribar a ${p.t.bug.monolith}. Eliges un encargo entre ${p.plot.choice}, sin prisa, y puedes cambiarlo sin perder nada. A cambio te da algo que no se vende en ningún sitio. Solo cuentan las partidas públicas.</p>
 <p><strong>Si vas a por todas, hay un trofeo.</strong> Te lo da la casa, sin pedirte ningún encargo, la primera vez que subes a la nube con un arma MK5 o con el ${to('upload', 'extra')} de +${p.percent(p.BONUS.at(-1)!.part)}.</p>
+<h2>Oleadas de bichos</h2>
+<p>En <strong>${p.t.plot.defence.tab}</strong> puedes llamar a los bichos a tu parcela. Vienen a por tus servidores en oleadas, cada una más fuerte que la anterior, y luchas contra ellos con las armas básicas que tiene todo el mundo. Lo que marca la diferencia es lo que construyes: torretas, morteros y captchas, con ${p.plot.defences.levels} niveles cada uno y ${p.plot.defences.most} como mucho.</p>
+<ul>
+<li>No puedes perder nada de lo que tienes. Lo que se rompe falta hasta el día siguiente, y entonces vuelve a estar entero gratis.</li>
+<li>Ponte al lado de algo dañado para repararlo.</li>
+<li>La casa te da algo para el jardín en las oleadas ${p.plot.defences.gifts}. No se ganan tokens.</li>
+</ul>
 <h2>Construir</h2>
 <ul>
 <li>Pulsa <strong>${p.t.plot.build}</strong>, elige algo y luego su sitio. El suelo te dice dónde cabe: un borde blanco si cabe y rayas si no. Dentro de casa, los huecos se iluminan.</li>
