@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { digest, newToken } from './passwords.ts';
 
 const DAY = 86_400_000;
@@ -31,6 +31,8 @@ export interface SessionInfo { id: string; created: number; seen: number; device
 /** Who is signed in, and where. */
 export class Sessions {
   private db: DatabaseSync; private now: () => number;
+  // Keep the compiled statements on this connection. Always look up the session again, including after a wait.
+  private byToken?: StatementSync; private openFor?: StatementSync; private byId?: StatementSync;
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; }
 
   /**
@@ -57,7 +59,8 @@ export class Sessions {
   /** Who a cookie belongs to. */
   of(token: string | null): Session | null {
     if (!token) return null;
-    const now = this.now(), s = this.db.prepare('SELECT id, account, seen, expires, kept FROM sessions WHERE token = ? AND expires > ?').get(digest(token), now) as { id: string; account: number; seen: number; expires: number; kept: number } | undefined;
+    this.byToken ??= this.db.prepare('SELECT id, account, seen, expires, kept FROM sessions WHERE token = ? AND expires > ?');
+    const now = this.now(), s = this.byToken.get(digest(token), now) as { id: string; account: number; seen: number; expires: number; kept: number } | undefined;
     if (!s) return null;
     // One that has not come yet is from a clock that was ahead.
     if (Math.abs(now - s.seen) >= SEEN_EVERY) this.use(s.id, s.account);
@@ -74,9 +77,12 @@ export class Sessions {
     return () => { if (this.now() < next) return; next = this.now() + SEEN_EVERY; this.use(id, account); };
   }
   /** Whether it is still open. Asked again after every wait: it may have been closed from somewhere else. */
-  isOpen({ id, account }: Session) { return !!this.db.prepare('SELECT 1 FROM sessions WHERE id = ? AND account = ? AND expires > ?').get(id, account, this.now()); }
+  isOpen({ id, account }: Session) {
+    this.openFor ??= this.db.prepare('SELECT 1 FROM sessions WHERE id = ? AND account = ? AND expires > ?');
+    return !!this.openFor.get(id, account, this.now());
+  }
   /** Whether it is still there, also if it has expired. */
-  has(id: string) { return !!this.db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(id); }
+  has(id: string) { this.byId ??= this.db.prepare('SELECT 1 FROM sessions WHERE id = ?'); return !!this.byId.get(id); }
   list({ id, account }: Session): SessionInfo[] {
     return (this.db.prepare('SELECT id, created, seen, kept, browser, system FROM sessions WHERE account = ? AND expires > ? ORDER BY seen DESC, created DESC').all(account, this.now()) as { id: string; created: number; seen: number; kept: number; browser: string | null; system: string | null }[])
       .map(({ browser, system, kept, ...s }) => ({ ...s, kept: !!kept, device: browser && system ? { browser, system } : null, current: s.id === id }));
