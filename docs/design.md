@@ -522,7 +522,17 @@ On which day each one comes, in [the same simulation as the rest of the plot](#w
 - **Quick trigger, on any weapon.** It won 65% of them against normal bots and 61% against hard ones, all weapons together, and up to 73% with the laser. That is as much as an MK2. The other four traits are about even, from 45 to 51%. If its numbers change, it can come in.
 - **Big calibre on the raygun.** It loses in general, but when both wear light armour it won from 59 to 75%, because it takes one hit less. Whoever can choose it would wear it then.
 
-Whether newcomers suffer, as it was [measured for the armoury](#the-armoury): @@NEW@@
+Whether newcomers suffer, measured as with [the armoury](#the-armoury): 16 easy bots with a basic weapon among 24 normal ones that start every life with a rifle, a shotgun or a burst rifle and light armour. In the last column each of those weapons has a trait of the bench: double magazine, long barrel and big calibre. 48 rooms of 14 minutes for each column:
+
+| Newcomers, when the other 24 come in with | A basic weapon | A weapon and light armour | The same with a trait |
+|---|---|---|---|
+| Times deleted per 10 min | 3.0 | 3.1 | 3.2 |
+| Deletions per 10 min | 1.5 | 1.4 | 1.4 |
+| Lives that end in the first minute | 22% | 24% | 25% |
+
+- **A trait adds nothing that can be told from chance** to what a weapon and armour already do, which is little. Chance moves the first two rows by about 0.1 and the last one by two points. Those who wear it delete and are deleted as often with the trait as without it.
+- It is also more than what can happen: the bench puts one on a weapon each 6 hours at best, and here everybody has one in every life.
+- These are bots, and they fight badly with some traits. Measure it again when that changes, and watch in the [balance report](telemetry.md) how newcomers do.
 
 ### The shelf of the week
 
