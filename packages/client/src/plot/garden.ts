@@ -7,6 +7,7 @@ import { BODY, bodyModel, boxModel, eyesModel, hatModel, pickModel, vehicleModel
 import { monolithFace } from '../render/monolith.ts';
 import { PALETTE as P } from '../render/palette.ts';
 import { Kit, LEDS, type Piece } from './kit.ts';
+import { small } from './monuments.ts';
 
 const UP = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2, DARK = '#4d4778', CASE = '#5d5590', LID = '#8f86c4', SLOT = '#352e60', GOLD = '#ffcf4a', AMBER = '#e2a92e', CREAM = P.trim, PIPE = '#6b6596', STEEL = '#e6dff5', PALE = '#d9cdee', WOOD = '#c98c66', PLANK = '#eec19a', CORAL = '#ef8b70', GRASS = '#5fb37f', LEAF = '#7cc98f', PINK = '#ff8fb0', SUN = '#ffd34d';
 const around = (n: number, r: number, f: (x: number, z: number, a: number, i: number) => void, from = 0) => { for (let i = 0; i < n; i++) { const a = from + (i / n) * TAU; f(Math.sin(a) * r, Math.cos(a) * r, a, i); } };
@@ -183,6 +184,11 @@ export const GARDEN: Partial<Record<ThingId, (k: Kit, kind: number, who?: Look) 
     k.put(weaponModel('rifle', 'stock', false, 3), -18, 24, 7, 21, [-0.62, Math.PI / 2, 0]); k.put(weaponModel('katana', 'stock', false, 3), 20, 23, 11, 21, [-0.62, -Math.PI / 2, 0]);
     k.m.box(0, 9, 11, 22, 6, 2, GOLD); for (const [x, c] of [[-31, '#ff9d8a'], [31, '#c7a8f2']] as const) { k.m.add('cone4', GRASS, { x, y: 9, z: 9, s: 3.4, sy: 9 }); bloom(k, x, 16, 9, c, 4.4); } k.pool(0, 6, 78, '#c98a2e');
   },
+
+  /* ---------- For helping the city ---------- */
+  minirocket(k) { small(k, 'rocket'); },
+  miniworm(k) { small(k, 'worm'); },
+  miniclock(k) { small(k, 'clock'); },
 };
 /** Whether it looks like its owner. */
 export const isPortrait = (kind: ThingId) => kind === 'statue';

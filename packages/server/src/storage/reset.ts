@@ -6,7 +6,7 @@ import { BASICS } from './accounts.ts';
  * What people have done and have, in tables of their own. A test makes sure that every table with accounts is here or among what stays. Seats go because a city is for whoever has a plot, and
  * asking for one again is what makes somebody visible. What was reported of plots goes with what they drew, but not that the host has somebody out of sight.
  */
-const GOES = ['weapon_stats', 'totals', 'collection', 'bought', 'plots', 'seats', 'plot_reports', 'leagues', 'ranges', 'errands', 'benches', 'challenges', 'stored', /* Of guests. */ 'claims'] as const;
+const GOES = ['weapon_stats', 'totals', 'collection', 'bought', 'plots', 'seats', 'monuments', 'monument_help', 'plot_reports', 'leagues', 'ranges', 'errands', 'benches', 'challenges', 'stored', /* Of guests. */ 'claims'] as const;
 
 /**
  * Puts the progress of everybody back to zero: each account is as if it had just been created, with its name, look, sessions, secrets and whether it hides. Call it in a transaction, so that it happens

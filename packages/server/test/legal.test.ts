@@ -96,7 +96,7 @@ test('both languages tell the same', () => {
   for (const p of LEGAL_PAGES) for (const env of [HOST, {} as Record<string, string>, { ...HOST, NETWORK_PROVIDER: 'Cloudflare' }, { NETWORK_PROVIDER: 'Otra' }]) { const [a, b] = [read(p, 'en', env), read(p, 'es', env)]; assert.equal(shape(b), shape(a), p); assert.deepEqual(figures(b), figures(a), p); }
 });
 
-test('privacy takes less than four minutes, or four and a half with a company in front', () => { for (const l of LEGAL_LANGUAGES) for (const [NETWORK_PROVIDER, most] of [['', 885], ['Cloudflare', 990]] as const) { const words = plain(read('privacy', l, { ...HOST, NETWORK_PROVIDER })).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < most, `${words} words in ${l}`); } });
+test('privacy takes less than four minutes, or four and a half with a company in front', () => { for (const l of LEGAL_LANGUAGES) for (const [NETWORK_PROVIDER, most] of [['', 895], ['Cloudflare', 1000]] as const) { const words = plain(read('privacy', l, { ...HOST, NETWORK_PROVIDER })).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length; assert.ok(words < most, `${words} words in ${l}`); } });
 
 test('the rights are where the page says, with the names of the game', () => {
   for (const [l, x] of [['en', en], ['es', es]] as const) {

@@ -1,12 +1,12 @@
 import { LEAST_HAUL, leagueOf, ARMOR, BOT_CHOICES, ERRANDS, FRIENDS, goalNow, marksAt, masteryOf, CLAIM_MINUTES, PROTECTED_DAYS, TIMED, hasSupplies, noSupplies, partsOf, type AbilityId, type BotChoice, type LeagueResult, type Look, type Mode, MODES, type Nearest, type ServerMessage, type Supplies, type WeaponId, type WeaponSkin, type Worn, type TraitId, type Stats, type Unlock } from '@bitlets/shared';
-import { challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
+import { broughtText, challengeCount, challengeText, duration, fill, itemName, list, number, rewardName, suppliesNames, t, timedCount, timedText, partName, weaponName } from '../i18n/index.ts';
 import type { Studio } from '../render/studio.ts';
 import { leagueBadge } from './badges.ts';
 import { endedAlone } from './away.ts';
 import { closest, livesAway, type Goal } from './closest.ts';
 import { kit, type Again, type Entry } from './armory.ts';
 import { choice, faceOf, h, plate, tokens } from './dom.ts';
-import { abilityIcon, armorIcon, houseIcon, trophyIcon } from './icons.ts';
+import { abilityIcon, armorIcon, cityIcon, houseIcon, trophyIcon } from './icons.ts';
 import type { Ahead } from '../plot/door.ts';
 import { leagueTitle, placeText } from './league.ts';
 import { errandCount, errandText } from '../plot/errand.ts';
@@ -88,7 +88,7 @@ export class Dialog {
     draw(); const menu = (main = false) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.menu }, x.toMenu), keep = (main: boolean) => h('button', { class: main ? 'main' : '', type: 'button', onclick: o.keep }, x.keepThem);
     this.show(h('div', { class: 'told' }, ...(up ? this.saved(m, o) : this.lost(m, o, kept)), up ? h('p', null, kept) : null, things, same,
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
-      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, m.levels ? h('div', { class: 'found won ups' }, h('h3', null, x.levels.up), h('div', null, climbs(m.levels, o.studio, o.look))) : null, m.stand ? this.feat(x.plot.feats.stand, x.plot.what.armstand, !m.saved) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, goal, fold, rest, bring),
+      won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, m.levels ? h('div', { class: 'found won ups' }, h('h3', null, x.levels.up), h('div', null, climbs(m.levels, o.studio, o.look))) : null, m.stand ? this.feat(x.plot.feats.stand, x.plot.what.armstand, !m.saved) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, m.helped ? h('p', { class: 'for-city' }, cityIcon(), h('span', null, fill(x.city.monument.ended, { what: broughtText(m.helped.id, m.helped.n), name: x.city.monument.name[m.helped.id] }))) : null, goal, fold, rest, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
       h('div', { class: 'ways' }, claim ? keep(true) : null, m.cut || o.updating ? null : again(!claim), !claim && !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, o.watch ? h('button', { type: 'button', onclick: o.watch }, x.round.watch) : null, menu((!!m.cut || o.updating) && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });

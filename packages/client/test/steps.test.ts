@@ -235,6 +235,8 @@ test('the end of a match has one goal and the rest behind one press, and what do
   show({ unlocked: ['hat:pirate'], saved: false }, { ...worn, guest: true }); assert.equal(seen('.won figure button').length, 0, 'a guest has nothing to put on'); show({ how: 'deleted', by: { bit: 'Zip', weapon: 'rifle', mastery: 7 } }); assert.ok(told().includes(fill(en.levels.theirs, { n: 7 })));
   // With the first upload of the day in the same life, both are there, and the tokens count in the total.
   show({ daily: 50, levels: { account: 4 } }, worn); for (const w of [fill(en.levels.account, { n: 4 }), fill(en.dailyGot, { n: 50 })]) assert.ok(told().includes(w), w);
+  // What it has brought to what the city builds, in a line, and nothing if it has brought nothing.
+  const help = fill(en.city.monument.ended, { what: '3 bugs', name: en.city.monument.name.worm }); show({ how: 'deleted', helped: { id: 'worm', n: 3 } }); assert.ok(told().includes(help)); show({ helped: { id: 'clock', n: 1 } }); assert.ok(told().includes('1 chest ')); show({}); assert.equal(seen('.for-city').length, 0);
   show({}, { opened: 'New here' }); assert.ok(told().includes('New here')); show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
 });
 

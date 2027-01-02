@@ -85,6 +85,10 @@ export const THINGS = {
   armstand: { price: 0, w: 2, d: 1, given: true },
   // What it does is in bench.ts. This is its first level.
   workbench: { price: BENCH_LEVELS[0].price, w: 2, d: 1, low: true, only: true },
+  // For having helped the city with each of its monuments: see monument.ts.
+  minirocket: { price: 0, w: 2, d: 2, given: true },
+  miniworm: { price: 0, w: 2, d: 2, given: true },
+  miniclock: { price: 0, w: 2, d: 2, given: true },
   // Add at the end: a page from before says how many of these it knows. See `known`.
 } as const satisfies Record<string, ThingSpec>;
 export type ThingId = keyof typeof THINGS;

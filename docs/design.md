@@ -580,7 +580,7 @@ The house asks for something from the island and gives a thing that is not sold 
 - **The last step needs a bonus.** Whoever wins 2,000 and spends them all uploads nothing that it adds to, so it only counts with an MK5.
 - **Whoever does not have it sees it in the garden, with how it is won.** The last screen says it when it comes, also to guests, who get it with the account.
 - It is like the rest in everything else: there is one, it is not sold, and starting over keeps it.
-- **The weapon stand** is the other one that nobody asks for. It comes with the first weapon at [mastery 6](#the-mastery-of-a-weapon).
+- **The weapon stand** is the other one that nobody asks for. It comes with the first weapon at [mastery 6](#the-mastery-of-a-weapon). So do the small ones of what [the city builds](#the-monuments), once they are finished.
 
 The collection keeps two records more, the biggest bonus and the best upgrade that one has uploaded. Accounts from before 0.13 start them from zero, because what they had was not kept. They show once there is something to show, and go with the rest of the totals when starting over.
 
@@ -641,7 +641,7 @@ One's plot is in a city, with neighbours to visit. It is only for looking: nobod
 - **A city has 14 plots,** in three terraces, one above another. In each one lives a person or a bot, so no street is ever empty and it is good with nobody else around.
 - **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. When what they build is written again, those that are already there have a slightly different plot from one day to the next. They only use what is always on sale, so what comes from the shelf or from an errand is always of a person. After some weeks or months they move out, and another one starts from nothing.
 - **A person gets a seat when they say that they want to live there,** in the city with the most people that still has room. A bot makes way for them. Having a plot is not enough, nor is following a link, so nobody is seen without having chosen to go in.
-- **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
+- **Neighbours see the house, what there is in the plot and where, the name, the look and which [monuments](#the-monuments) one has helped with.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).
 - **Somebody who finds a plot offensive can report it.** It is one press and a question, without writing anything. Nothing is hidden by itself, or a few people could hide anybody: whoever runs the server looks at it and decides. What they take out of sight, only they can show again, and its owner is told.
 - **The seat waits for 30 days without coming,** and a month more if the server has been stopped for over a week. Then it is free, and whoever comes back and goes in again has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
@@ -661,6 +661,41 @@ A place to go to from the city. It is a match with nobody else in it, so a weapo
 - **The server counts the points.** The number at the end is its own, from [playing the round again](architecture.md#played-alone-and-checked).
 
 `PAR` is what a program that reacts in 0.28 seconds and shakes a little gets with each weapon, on average. It has not been compared with people yet: if they are always first or always last, that is the number to change.
+
+### The monuments
+
+The neighbours of a city build something together, one monument after another, with what they do on the island anyway. They stand behind the last street and are seen from all the city. The numbers are in `MONUMENTS` and `BUILDING`, in `packages/shared/src/monument.ts`.
+
+| | It asks for | In all | The bots of the city bring, in a day |
+|---|---|---|---|
+| The Rocket | Tokens won and uploaded | 40,000 | 1,600 |
+| The Great Worm | Bugs deleted | 20,000 | 800 |
+| The Clock Tower | Chests opened | 400 | 16 |
+
+- **Nobody gives anything up for it.** What one wins is still one's own. Only public matches with an account count, and only for whoever lives in the city. Tokens that were brought do not, as in the leagues. Bugs and chests count also when one is deleted afterwards.
+- **It grows in five stages** and takes five days at least, however much they bring. What they bring faster than that is kept for the next stages.
+- **The bots build every day, as many as ever.** It does not depend on how many people live there nor on whether they come: a city where thirteen have left does not stop, and nobody can tell from the pace who is behind a bot. Each monument has its own pace, and some days go better than others.
+- **Everything is counted at midnight (UTC).** One's own help shows at once, and that of the others the day after. A monument also opens at midnight, so that it does not say who has just brought the last piece.
+- **One reads who has helped, and never how much.** Only neighbours who can be seen now. Whoever hides or has moved helps, and has helped, without a name, and it comes back with them.
+- **When it is finished it stays,** and the next one begins. They go round: each kind has its own place, and when a city has finished one again it has one more star. So there are never more than four.
+- **Whoever has helped, however little, gets a small one for their plot,** once for each kind. It is like what [the house gives](#errands-from-the-house): it is not sold, and starting over keeps it. It gives nothing else: no tokens, points or advantage.
+- **Nobody has to.** There is no day on which one has to be there, and the game tells nobody that they have not helped. The last screen of a match says what one has brought, in a line, and nothing when it is nothing.
+- **Without an account,** or without a place in a city, one sees an example.
+
+How many days each one takes, with simulated people who play half an hour on each day that they come. Somebody who is learning wins 300 tokens, deletes 150 bugs and opens 3 chests in that time, and somebody who plays well 825, 400 and 6. Tokens are those of [what it costs](#what-it-costs). The rest has been guessed from bots, which
+delete from 260 to 400 bugs and open from 0.3 to 4 chests, so it is what to look at first with people.
+
+| Who lives there | Days, on average | Least and most |
+|---|---|---|
+| Nobody who comes | 26 | 19 to 34 |
+| One who comes two days a week | 25 | 16 to 34 |
+| One who is learning, every day | 22 | 17 to 28 |
+| One who plays well, every day | 18 | 14 to 22 |
+| One who plays four hours a day | 6 | 5 to 9 |
+| Five who are learning, five days a week | 15 | 12 to 19 |
+| Fourteen who are learning, five days a week | 9 | 8 to 11 |
+| Fourteen who play well, every day | 5 | 5 to 5 |
+| Fourteen who play four hours a day | 5 | 5 to 5 |
 
 ## Weekly leagues
 

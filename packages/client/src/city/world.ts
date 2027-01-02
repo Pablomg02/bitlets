@@ -16,24 +16,26 @@ import { Pieces, assemble, movers, type Built, type Mover } from './home.ts';
 import { glimmer, join } from './join.ts';
 import { LANTERN, landscape } from './land.ts';
 import { DEEP, GAP, SEA, SITES, STEP, TERRACES, picked } from './layout.ts';
+import { PEAK, PLACES, heightOf, raise, raisedUnder, sameRaised, type Raised } from './monuments.ts';
 import { alike, type Home } from './people.ts';
 import * as skins from './skins.ts';
 
 const DUSK = 2.2, /** Seconds that the camera takes, and a house to come up. */ GO = 0.42, RISE = 0.55, /** Houses with everything that are kept at once. */ MOST = 6;
 interface House { home: Home; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; movers: Mover[]; /** Seconds since it came up. */ age: number }
-type Speed = Record<keyof Stand, number>;
+type Full = Required<Stand>; type Speed = Record<keyof Stand, number>;
 
 export class CityWorld {
-  readonly scene = new THREE.Scene(); readonly homes: Home[]; /** Somebody else lives there now, or their plot has changed. */ onChange: (seat: number) => void = () => {}; /** Whether nothing jumps or bounces. */ calm = false; /** The light that they have chosen, or null for that of their clock. */ sky: number | null = null;
-  now: Stand; private want: Stand; private speed: Speed = { x: 0, row: 0, k: 0, up: 0 }; private lens: Lens; private aims: Frame;
+  readonly scene = new THREE.Scene(); readonly homes: Home[]; /** Somebody else lives there now, or their plot has changed. */ onChange: (seat: number) => void = () => {}; /** What the city builds has changed. */ onRaised: () => void = () => {}; /** Whether nothing jumps or bounces. */ calm = false; /** The light that they have chosen, or null for that of their clock. */ sky: number | null = null;
+  now: Full; private want: Full; private speed: Speed = { x: 0, row: 0, k: 0, up: 0, peak: 0 }; private lens: Lens; private aims: Frame;
   private camera = new THREE.PerspectiveCamera(LENS, 1.6, 40, 22_000); private sun = new THREE.DirectionalLight(); private fill = new THREE.HemisphereLight(); private fog = new THREE.Fog('#ffffff', 3000, 9000); private hour: number | null = null; private lit = -1; private dirty = true; private region = '';
   private time = skins.hour(); private solid = skins.solid(this.time); private open = skins.solid(this.time, true); private sea = matte() as THREE.MeshLambertMaterial; private lights = skins.lights(this.time); private wire = skins.wire(this.time); private glints = skins.glints(this.time); private folkSkin = skins.folk(this.time); private glass = matte({ transparent: true, opacity: 0.3, depthWrite: false, emissive: '#bfeaff', emissiveIntensity: 0.22 }); private jewel = matte({ emissive: '#8a5cff', emissiveIntensity: 0.1 }) as THREE.MeshLambertMaterial; private rays = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); private back = skins.sky(this.time);
   private pieces = new Pieces(); private houses: House[]; private folk: Folk; /** A mesh for each kind of what moves, and another one if it has something that shines. */ private turning = new Map<Moving, THREE.InstancedMesh[]>(); private clouds: THREE.Mesh | null = null; private boats: THREE.InstancedMesh | null = null; private beam: THREE.Mesh | null = null; private dummy = new THREE.Object3D(); private seen: { eye: Eye; frame: Frame };
   /** What is left to build, in small steps. What somebody is waiting for goes first. */
   private work: Generator<void>; private close: { seat: number; steps: Generator<void> } | null = null; private standsReady = false; private done = false;
 
-  constructor(homes: Home[], at: number, frame: Frame, shadows = 2048) {
-    this.homes = homes; const s = SITES[at]!; this.now = { x: s.x, row: s.row, k: 1, up: 0.4 }; this.want = { ...this.now }; this.aims = frame; this.lens = new Lens(homes.map((h) => h.plot.house), frame); this.seen = { eye: this.lens.eye(this.now), frame };
+  /** What the city builds: see monuments.ts. */ raised: readonly Raised[]; private monuments: THREE.Group | null = null;
+  constructor(homes: Home[], at: number, frame: Frame, shadows = 2048, raised: readonly Raised[] = []) {
+    this.homes = homes; this.raised = raised; const s = SITES[at]!; this.now = { x: s.x, row: s.row, k: 1, up: 0.4, peak: 0 }; this.want = { ...this.now }; this.aims = frame; this.lens = new Lens(homes.map((h) => h.plot.house), frame); this.seen = { eye: this.lens.eye(this.now), frame };
     const c = this.sun.shadow; this.sun.castShadow = true; c.mapSize.set(shadows, shadows); c.autoUpdate = false; c.bias = -0.0004; c.radius = 3; this.scene.fog = this.fog; this.scene.add(this.sun, this.sun.target, this.fill);
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.back.material); sky.frustumCulled = false; sky.renderOrder = -10; this.scene.add(sky); this.folk = new Folk(this.scene, this.folkSkin);
     this.houses = homes.map((home): House => { const root = new THREE.Group(), { x, y, z } = SITES[home.seat]!; root.position.set(x, y, z); this.scene.add(root); return { home, root, far: null, near: null, movers: [], age: 0 }; }); this.work = this.everything(at);
@@ -50,14 +52,18 @@ export class CityWorld {
     yield* this.build(at, true); for (const seat of own) yield* this.settle(seat); for (const seat of own.slice(1, 3)) yield* this.build(seat, true); this.folk.crowd(row);
     // First the street and the sea, which is what one sees on arriving. The rest comes while one is there.
     let ready = 0; for (const _ of land) { if (++ready === 40) { this.standsReady = true; } yield; }
-    this.standsReady = true; for (const seat of order) if (!own.includes(seat)) { yield* this.settle(seat); yield; } for (const o of TERRACES) if (o.row !== row) { this.folk.crowd(o.row); yield; } this.done = true;
+    this.standsReady = true; yield* this.erect(this.raised); for (const seat of order) if (!own.includes(seat)) { yield* this.settle(seat); yield; } for (const o of TERRACES) if (o.row !== row) { this.folk.crowd(o.row); yield; } this.done = true;
   }
   private *settle(seat: number): Generator<void> { const h = this.houses[seat]!; if (h.far) return; yield* this.build(seat, false); h.movers = movers(h.home); h.age = this.standsReady ? 0 : RISE; this.folk.settle(h.home); this.dirty = true; }
   private *build(seat: number, near: boolean): Generator<void> { const h = this.houses[seat]!, o = this.group(yield* assemble(h.home, near, this.pieces), near); h.root.add(o); if (near) h.near = o; else h.far = o; this.choose(); this.dirty = true; }
+  private *erect(list: readonly Raised[]): Generator<void> {
+    if (!list.length) return; const { solid, lights } = yield* raise(list), old = this.monuments, o = this.group({ solid, lights, clear: null }, true); this.scene.add(o); this.monuments = o; this.raised = list; this.dirty = true; if (old) { this.scene.remove(old); releaseBuffers(old); }
+  }
   /** Looks again at who is where, a seat in each step, and changes only what is not the same. The camera stays where it is. */
-  renew(who: (seat: number) => Home) { this.fresh = this.changes(who); }
+  renew(who: (seat: number) => Home, raised = this.raised) { this.fresh = this.changes(who, raised); }
   private fresh: Generator<void> | null = null;
-  private *changes(who: (seat: number) => Home): Generator<void> {
+  private *changes(who: (seat: number) => Home, raised: readonly Raised[]): Generator<void> {
+    if (!sameRaised(raised, this.raised)) { yield* this.erect(raised); this.onRaised(); }
     for (const h of this.houses) {
       const { seat } = h.home; if (h.home.own) continue; const home = who(seat), was = h.home; yield; if (alike(was, home)) continue;
       // The new one is built whole before the old one goes.
@@ -103,9 +109,9 @@ export class CityWorld {
   get least() { return this.lens.least; }
   /** How far to the left and to the right of the middle one can go, looking at the hill. */
   get side() { return this.want.k < 0 ? 0 : this.lens.side; }
-  get goal(): Stand { return this.want; }
+  get goal(): Full { return this.want; }
   /** Goes there softly, or at once. */
-  go(s: Partial<Stand>, now = false) { this.want = this.lens.kept({ ...this.want, ...s }); if (now || this.calm) { this.now = { ...this.want }; this.speed = { x: 0, row: 0, k: 0, up: 0 }; } }
+  go(s: Partial<Stand>, now = false) { const to = this.lens.kept({ ...this.want, ...s }); this.want = { ...to, peak: to.peak ?? 0 }; if (now || this.calm) { this.now = { ...this.want }; this.speed = { x: 0, row: 0, k: 0, up: 0, peak: 0 }; } }
   /** Dots for each unit where one looks. */
   get scale() { return this.lens.scale(this.now); }
   closer(ratio: number) { return this.lens.closer(ratio, this.want); }
@@ -113,11 +119,14 @@ export class CityWorld {
   under(x: number, y: number) { return picked(ray(x, y, this.seen.eye, this.seen.frame), this.homes.map((h) => h.plot.house)); }
   /** Where the name of a house goes, and how far away it is. */
   sign(seat: number): Point { const { x, y, z } = SITES[seat]!, { house } = this.homes[seat]!.plot; return project([x, y + topOf(house) + (house > 1 ? 74 : house ? 62 : 34), z - 200], this.seen.eye, this.seen.frame); }
+  /** What the city builds, under a dot of the window, and where the name of each one goes. */
+  raisedAt(x: number, y: number) { return raisedUnder(ray(x, y, this.seen.eye, this.seen.frame), this.raised); }
+  raisedSign(i: number): Point { const o = this.raised[i]!; return project([PLACES[o.place]!, PEAK.y + heightOf(o) + 40, PEAK.z], this.seen.eye, this.seen.frame); }
   visit(seat: number | null) { this.folk.visit(seat); }
   /** Somebody has just moved in: their house comes up again and those who are in the street go to say hello. */
   welcome(seat: number) { if (!this.calm) this.houses[seat]!.age = 0; this.folk.greet(seat); }
   private move(dt: number) {
-    const { now: a, want: b, speed: v } = this, time = GO * (1 + Math.min(0.8, Math.hypot((b.x - a.x) / GAP, b.row - a.row) * 0.16)); for (const q of ['x', 'row', 'k', 'up'] as const) { [a[q], v[q]] = glide(a[q], b[q], v[q], time, dt); const small = q === 'x' ? 0.4 : 0.0006; if (Math.abs(a[q] - b[q]) < small && Math.abs(v[q]) < small * 4) { a[q] = b[q]; v[q] = 0; } }
+    const { now: a, want: b, speed: v } = this, time = GO * (1 + Math.min(0.8, Math.hypot((b.x - a.x) / GAP, b.row - a.row) * 0.16)); for (const q of ['x', 'row', 'k', 'up', 'peak'] as const) { [a[q], v[q]] = glide(a[q], b[q], v[q], time, dt); const small = q === 'x' ? 0.4 : 0.0006; if (Math.abs(a[q] - b[q]) < small && Math.abs(v[q]) < small * 4) { a[q] = b[q]; v[q] = 0; } }
   }
 
   /* ---------- Drawing ---------- */

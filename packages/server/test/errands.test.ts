@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { ERRANDS, FIRST_THINGS, LATE, LEAST_HAUL, NO_ERRANDS, PROTOCOL, THINGS, THING_IDS, WEEKLY, newLife, offered, shelfAt, type ErrandId, type Life, type PlotState, type ServerMessage, type Thing, type ThingId } from '@bitlets/shared';
+import { ERRANDS, FIRST_THINGS, LATE, LEAST_HAUL, NO_ERRANDS, PROTOCOL, THINGS, THING_IDS, WEEKLY, newLife, offered, shelfAt, type CityState, type ErrandId, type Life, type PlotState, type ServerMessage, type Thing, type ThingId } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { readAsk } from '../src/storage/errands.ts';
@@ -44,6 +44,10 @@ test('an errand goes on with what happens in a public match, and the last screen
 });
 test('nothing of a private match counts', async () => {
   const a = await someone(); await a.ask('choose', 'boxes'); const { code } = (await call('POST', '/api/rooms', {}, a.cookie)).body, m = await play(a.cookie, code); await m.open(); assert.equal(m.bit.life.boxes, 1); m.falls(); const end = await m.wait('end'); assert.deepEqual([end.saved, end.errand], [false, undefined]); await m.leave(); assert.deepEqual((await a.plot()).errands!.values, {});
+});
+test('the last screen of a public match says what it has brought to the city, and a private one brings nothing', async () => {
+  const a = await someone(), { name } = (await call('GET', '/api/me', undefined, a.cookie)).body, ends = async (room = '') => { const m = await play(a.cookie, room); m.bit.life.bugs = { worm: 3 }; m.falls(); const { helped } = await m.wait('end'); await m.leave(); return helped; }, own = async () => ((await call('GET', '/api/me/city', undefined, a.cookie)).body as CityState).monument!.own;
+  assert.equal((await call('POST', '/api/me/city/enter', { as: name }, a.cookie)).status, 200); const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.exec('UPDATE monuments SET n = 1'); db.close(); assert.deepEqual(await ends(), { id: 'worm', n: 3 }); assert.equal(await own(), 3); assert.equal(await ends((await call('POST', '/api/rooms', {}, a.cookie)).body.code), undefined); assert.equal(await own(), 3);
 });
 test('what the page says that it has done is not even read', async () => {
   const a = await someone(); await a.ask('choose', 'worms'); for (const more of [{ value: 99 }, { values: { worms: 99 } }, { given: 1 }]) await call('POST', `/api/me/plot/errand${KNOWS}`, { ask: { e: 'choose', id: 'worms', ...more }, ...more }, a.cookie); assert.deepEqual((await a.plot()).errands, { now: 'worms', values: {} }); assert.equal((await a.ask('collect', 'worms')).body.error, 'not_yours'); assert.equal((await a.build(put('wormery', 0), 0)).body.error, 'not_yours');
