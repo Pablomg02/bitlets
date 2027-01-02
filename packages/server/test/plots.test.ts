@@ -43,7 +43,7 @@ async function someone(tokens = 0) {
 const last = (s: PlotState) => s.plot.things.at(-1)!;
 
 test('a plot is new the first time it is opened, and waiting gives nothing', async () => {
-  const a = await someone(), known = async () => (await call('GET', `/api/me/plot?knows=${THING_IDS.length}`, undefined, a.cookie)).body; time += 10 * DAY; assert.deepEqual(await known(), { plot: newPlot(), now: time, errands: NO_ERRANDS, bench: NO_BENCH }); time += 12 * HOUR; await known(); assert.equal((await a.me()).tokens, 0);
+  const a = await someone(), known = async () => (await call('GET', `/api/me/plot?knows=${THING_IDS.length}`, undefined, a.cookie)).body; time += 10 * DAY; assert.deepEqual(await known(), { plot: newPlot(), now: time, errands: NO_ERRANDS, bench: NO_BENCH, pets: [] }); time += 12 * HOUR; await known(); assert.equal((await a.me()).tokens, 0);
   assert.equal((await call('GET', '/api/me/plot')).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot', { do: { a: 'grow' }, cost: HOUSES[1]!.price })).body.error, 'signed_out'); assert.equal((await call('POST', '/api/me/plot/collect', {})).body.error, 'signed_out');
 });
 
