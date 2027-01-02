@@ -66,7 +66,7 @@ function start() {
     if (a.k === 'shop') hud.togglePortable(match);
     if (a.k === 'shelf') { if (typeof hud.shop !== 'number') return false; if (!a.again) hud.nextShelf(); }
     if (a.k === 'map' && match.me) hud.toggleMap();
-    if (a.k === 'turn') { settings.radar = !settings.radar; saveSettings(settings); }
+    if (a.k === 'turn' && !hud.busy) { settings.radar = !settings.radar; saveSettings(settings); }
     if (a.k === 'menu') { if (dialog.hurry()) return true; if (hud.throwing !== null) hud.throwing = null; else if (hud.busy) hud.close(); else if (!match.me || connection.over) toMenu(); else if (dialog.open) dialog.close(); else if (connection.cut) { asked = true; askToLeave(dialog, () => toMenu()); } else { input.release(); thumbs.release(); dialog.leave(/* In a private match all of it is a copy. */ isPrivate ? [] : menu.carried(match.me), () => toMenu(), menu.session.friends); } }
     return true;
   };

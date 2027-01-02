@@ -16,24 +16,23 @@ export const GROUND = 0.76, FAINT = 0.34;
 /** Pixels of a mark: on the radar, on the small map with the whole island, and on the big one, which has less room on a phone. */
 const SIZES = { radar: 21, small: 15, big: 27, phone: 19 } as const;
 
-/** The island for the small map. Its trees and stones are smaller than a pixel there, and without mixing them first they come out as noise. */
-let soft: { of: HTMLCanvasElement; is: HTMLCanvasElement } | null = null;
-function soften(picture: HTMLCanvasElement): HTMLCanvasElement {
-  if (soft?.of === picture) return soft.is; let is = picture;
-  // By halves, or most of the picture would be skipped instead of mixed.
-  for (let n = 0; n < 2; n++) { const half = h('canvas', { width: Math.round(is.width / 2), height: Math.round(is.height / 2) }); half.getContext('2d')!.drawImage(is, 0, 0, half.width, half.height); is = half; }
-  soft = { of: picture, is }; return is;
+/** What the ground looks like on each map. It never changes during a match, so it is made once and then only copied. */
+const grounds = new Map<'small' | 'radar' | 'big', { of: HTMLCanvasElement; is: HTMLCanvasElement }>();
+function ground(kind: 'small' | 'radar' | 'big', picture: HTMLCanvasElement): HTMLCanvasElement {
+  const made = grounds.get(kind); if (made?.of === picture) return made.is;
+  // The trees and stones are smaller than a pixel on the small map, and come out as noise unless they are mixed first: by halves, or most of the picture would be skipped.
+  let from = picture; const shrink = (w: number, tall: number) => { const c = h('canvas', { width: w, height: tall }); c.getContext('2d')!.drawImage(from, 0, 0, w, tall); return c; };
+  if (kind === 'small') for (let n = 0; n < 2; n++) from = shrink(Math.round(from.width / 2), Math.round(from.height / 2));
+  const is = kind === 'small' ? shrink(600, Math.round((600 * WORLD_H) / WORLD_W)) : shrink(WIDTH, HEIGHT), c = is.getContext('2d')!;
+  // Paler than the island itself, so that the marks are what is seen first. Close up, big dots would be like houses.
+  c.fillStyle = 'rgb(255 248 236 / 0.2)'; c.fillRect(0, 0, is.width, is.height); drawRings(c, is.width / WORLD_W, kind === 'radar' ? 0.55 : 1); grounds.set(kind, { of: picture, is }); return is;
 }
-function drawIsland(c: CanvasRenderingContext2D, f: Frame, picture: HTMLCanvasElement | null) {
-  c.fillStyle = '#83c9e8'; c.fillRect(0, 0, f.w, f.h); if (!picture) return;
-  c.drawImage(isWhole(f) && f.w < picture.width / 2 ? soften(picture) : picture, -f.x * f.k, -f.y * f.k, WORLD_W * f.k, WORLD_H * f.k);
-  // Paler than the island itself, so that the marks are what is seen first.
-  c.fillStyle = 'rgb(255 248 236 / 0.2)'; c.fillRect(0, 0, f.w, f.h); drawRings(c, f);
+function drawIsland(c: CanvasRenderingContext2D, f: Frame, kind: 'small' | 'radar' | 'big', picture: HTMLCanvasElement | null) {
+  c.fillStyle = '#9cd3ea'; c.fillRect(0, 0, f.w, f.h); if (picture) c.drawImage(ground(kind, picture), -f.x * f.k, -f.y * f.k, WORLD_W * f.k, WORLD_H * f.k);
 }
 /** A dotted line around the inland and another around the middle, with the corners of the tiles made round. */
-function drawRings(c: CanvasRenderingContext2D, f: Frame) {
-  // Close up, the dots would be as big as a house.
-  const thin = isWhole(f) ? 1 : 0.35; c.save(); c.scale(f.k, f.k); c.translate(-f.x, -f.y); c.lineCap = 'round'; c.lineJoin = 'round';
+function drawRings(c: CanvasRenderingContext2D, k: number, thin: number) {
+  c.save(); c.scale(k, k); c.lineCap = 'round'; c.lineJoin = 'round';
   for (let n = 1; n < RINGS.length; n++) {
     const rows = new Map<number, [number, number]>(); for (const ring of RINGS.slice(n)) for (const [i, j] of RING_TILES[ring]) { const r = rows.get(j) ?? [i, i]; rows.set(j, [Math.min(r[0], i), Math.max(r[1], i)]); }
     // Down by the right and up by the left.
@@ -88,10 +87,10 @@ function drawMega(c: CanvasRenderingContext2D, [state, px, py, left, hp]: MegaRo
   c.fillStyle = INK; c.fillRect(x - s * 0.8, y + s * 0.7, s * 1.6, s * 0.44); c.fillStyle = '#ffcf5a'; c.fillRect(x - s * 0.69, y + s * 0.81, s * 1.38 * (hp / 1000), s * 0.22);
 }
 
-/** The small map: the whole island, or what is around whoever plays. What goes on behind can be seen through it. */
-export function drawMap(canvas: HTMLCanvasElement, match: Match, picture: HTMLCanvasElement | null, radar: boolean, ground: number) {
-  const c = canvas.getContext('2d')!, { width: w, height: tall } = canvas, me = match.scene.bits.find((b) => b.me), f = radar && me ? around(me, w, tall) : whole(w, tall), sharp = w / (canvas.clientWidth || w);
-  c.clearRect(0, 0, w, tall); drawIsland(c, f, picture); c.globalCompositeOperation = 'destination-in'; c.globalAlpha = ground; c.fillStyle = INK; c.fillRect(0, 0, w, tall); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+/** The small map: the whole island, or what is around whoever plays. What goes on behind can be seen through it. `wide` is what it takes on the screen, and `shown` how much of its ground is seen. */
+export function drawMap(canvas: HTMLCanvasElement, match: Match, picture: HTMLCanvasElement | null, radar: boolean, shown: number, wide: number) {
+  const c = canvas.getContext('2d')!, { width: w, height: tall } = canvas, me = match.scene.bits.find((b) => b.me), f = radar && me ? around(me, w, tall) : whole(w, tall), sharp = w / wide;
+  c.clearRect(0, 0, w, tall); drawIsland(c, f, isWhole(f) ? 'small' : 'radar', picture); c.globalCompositeOperation = 'destination-in'; c.globalAlpha = shown; c.fillStyle = INK; c.fillRect(0, 0, w, tall); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   if (!isWhole(f)) { c.strokeStyle = '#fff'; c.globalAlpha = 0.5; c.lineWidth = 1.5 * sharp; for (const r of [0.24, 0.46]) { c.beginPath(); c.arc(w / 2, tall / 2, tall * r, 0, 7); c.stroke(); } c.globalAlpha = 1; }
   drawMarks(c, match, f, (isWhole(f) ? SIZES.small : SIZES.radar) * sharp);
 }
@@ -107,7 +106,7 @@ export class BigMap {
   /** The first ones, next to the marks that say where they are. */
   readonly ranking = h('div', { class: 'ranking' });
   /** When the black market opens or closes, and what it has. */
-  private clock = h('b', null); private wares = h('span', null); private market = h('div', { class: 'market' }, this.clock, this.wares); private stock = '';
+  private clock = h('b', null); private wares = h('span', null); private market = h('div', { class: 'market' }, this.clock, this.wares); private stock: string | null = null;
   /** Only while it waits for us. */
   private share = h('span', null);
   /** Clicking anywhere on it closes it. */
@@ -116,7 +115,7 @@ export class BigMap {
 
   get open() { return !this.root.hidden; }
   show() {
-    const x = t(), at = (px: number, py: number) => `left:${((px / WORLD_W) * 100).toFixed(1)}%;top:${((py / WORLD_H) * 100).toFixed(1)}%`, mark = (id: MarkId, text: string) => h('span', null, markIcon(id), text); this.stock = '';
+    const x = t(), at = (px: number, py: number) => `left:${((px / WORLD_W) * 100).toFixed(1)}%;top:${((py / WORLD_H) * 100).toFixed(1)}%`, mark = (id: MarkId, text: string) => h('span', null, markIcon(id), text); this.stock = null;
     this.share.replaceChildren(markIcon('share'), x.mapShare);
     faceOf(this.root).replaceChildren(
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
@@ -133,7 +132,7 @@ export class BigMap {
   draw(match: Match, picture: HTMLCanvasElement | null) {
     if (!this.open) return; this.sells(match); this.share.hidden = match.mega?.[0] !== 3; const f = whole(WIDTH, HEIGHT);
     // The picture of the island arrives once and never changes.
-    if (this.drawn !== picture) { this.drawn = picture; drawIsland(this.island.getContext('2d')!, f, picture); }
+    if (this.drawn !== picture) { this.drawn = picture; drawIsland(this.island.getContext('2d')!, f, 'big', picture); }
     const c = this.marks.getContext('2d')!, wide = this.marks.clientWidth || WIDTH; c.clearRect(0, 0, WIDTH, HEIGHT); drawMarks(c, match, f, ((wide < 520 ? SIZES.phone : SIZES.big) * WIDTH) / wide, true);
   }
   private sells({ market, wares }: Match) {

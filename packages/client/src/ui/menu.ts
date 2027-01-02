@@ -294,7 +294,7 @@ export class Menu {
   }
   /** Puts what hangs from the top under the name that it is about. */
   private point() { const e = this.nav.querySelector<HTMLElement>('.hang'), tab = e && this.nav.querySelector<HTMLElement>(`[data-item="${e.dataset.of}"]`); if (!e || !tab) return; const at = tab.offsetLeft + tab.offsetWidth / 2, room = this.nav.offsetWidth - e.offsetWidth, left = Math.max(Math.min(0, room), Math.min(at - e.offsetWidth / 2, Math.max(0, room))); e.style.left = `${left}px`; e.style.top = `${this.nav.offsetHeight + 8}px`; /* With other names in between it would point at one of them. */ e.classList.toggle('apart', tab.offsetTop + tab.offsetHeight < this.nav.offsetHeight - 4); e.style.setProperty('--at', `${at - left}px`); }
-  private keys() { const x = t(); return ([[x.moveWith, x.moveKeys], [x.mouse, x.aimKeys], [x.space, x.shootKey], ['Q  E', x.abilityKeys], ['F', x.useKey], ['R', x.reloadKey], ['X', x.swapKey], ['1  2  3', x.patchKeys], ['T', x.uploadKey], ['G', x.peaceKey], ['B', x.shopKey], ['M', x.mapKey]] as const).map(([k, v]) => h('div', null, h('b', null, k), h('span', null, v))); }
+  private keys() { const x = t(); return ([[x.moveWith, x.moveKeys], [x.mouse, x.aimKeys], [x.space, x.shootKey], ['Q  E', x.abilityKeys], ['F', x.useKey], ['R', x.reloadKey], ['X', x.swapKey], ['1  2  3', x.patchKeys], ['T', x.uploadKey], ['G', x.peaceKey], ['B', x.shopKey], ['M', x.mapKey], ['N', x.turnKey]] as const).map(([k, v]) => h('div', null, h('b', null, k), h('span', null, v))); }
 
   /* ---------- Left panel ---------- */
   /** What they want from the shop, if they have marked something. Otherwise the goal is the one of their plot. */

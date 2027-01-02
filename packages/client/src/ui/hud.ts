@@ -53,9 +53,9 @@ export class Hud {
   private mapButton = h('button', { type: 'button', class: 'minimap', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: (e) => { if (e.detail < 2) this.act.map(); } }, this.map);
   private bigMap = new BigMap(() => this.act.map());
   private turnButton = h('button', { type: 'button', class: 'turn', onpointerdown: (e) => e.stopPropagation(), onmousedown: (e) => e.preventDefault(), onclick: () => this.act.turn() });
-  private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.mapButton, this.turnButton, this.ranking);
+  private ranking = h('div', { class: 'ranking' }); private side = plate({ class: 'side' }, this.mapButton, this.ranking);
   /** How much of the ground the small map shows now. */
-  private ground: number = GROUND;
+  private ground: number = GROUND; /** How wide it is on the screen. */ private wide = MAP_W;
   private zone = h('div', { class: 'zone' }); private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('span', null); private health = h('b', { style: `background:${HEALTH.ours}` }); private plates = h('b', { style: `background:${ARMOR_BLUE}` }); private armour = h('div', { class: 'meter' }, this.plates); private charge = h('b', { style: 'background:var(--gold)' });
   private wearing = h('div', { class: 'gauge thin', hidden: true }, armorIcon('medium'), this.armour); private ride = h('span', null); private battery = h('div', { class: 'gauge thin', hidden: true }, bolt(), h('div', { class: 'meter' }, this.charge));
@@ -86,7 +86,7 @@ export class Hud {
   private step = -1; private goalFor = 0;
 
   constructor(act: HudActions) {
-    this.act = act;
+    this.act = act; this.side.append(this.turnButton);
     this.root = h('div', { class: 'hud', hidden: true }, this.coins, this.goal, this.zone, this.toast, this.side,
       h('div', { class: 'bar' }, plate({ class: 'vitals' }, this.status, this.wearing, h('div', { class: 'gauge' }, heart(), h('div', { class: 'meter' }, this.health)), this.ride, this.battery), this.gun, this.other, this.abilities.map((a) => a.button), this.slots),
       this.exits, this.store, this.bigMap.root);
@@ -169,7 +169,7 @@ export class Hud {
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     const radar = this.act.radar(); this.when(this.turnButton, `${radar}${t().play}`, () => { this.turnButton.replaceChildren(h('b', null, 'N'), radar ? islandIcon() : radarIcon()); this.turnButton.title = this.turnButton.ariaLabel = radar ? t().showIsland : t().showRadar; });
     this.ground += ((this.side.classList.contains('clear') ? FAINT : GROUND) - this.ground) * Math.min(1, dt * 12); this.side.classList.toggle('under', this.bigMap.open);
-    if (!this.bigMap.open) drawMap(this.map, match, view.map, radar, this.ground); this.bigMap.draw(match, view.map);
+    if (!this.busy) drawMap(this.map, match, view.map, radar, this.ground, this.wide); this.bigMap.draw(match, view.map);
   }
 
   private get fighting() { return this.calm < CALM; }
@@ -180,7 +180,7 @@ export class Hud {
   }
   /** What is in a corner lets see whoever is behind it. In a fight, or with a rival right behind, a click there is a shot. With somebody who is only close it still opens the map, or that would fail too often. A finger has no other way to open it, so it only waits for the end of the fight. */
   private uncover(match: Match, view: GameView, dt: number) {
-    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); }
+    if ((this.measureIn -= dt) <= 0) { this.measureIn = 0.5; this.corners = [this.side, this.exits].map((e) => ({ e, at: e.getBoundingClientRect() })); this.wide = this.corners[0]!.at.width || this.wide; }
     const fingers = this.act.fingers(), { bits, bugs } = match.scene, points = [...bits, ...bugs].map((b) => ({ at: view.project(b.x, b.y, 35), rival: !('me' in b) || (!b.me && !b.ally) }));
     for (const { e, at } of this.corners) {
       const behind = points.filter(({ at: [x, y] }) => x > at.left - 25 && x < at.right + 25 && y > at.top - 25 && y < at.bottom + TAG), rival = behind.some((p) => p.rival);
