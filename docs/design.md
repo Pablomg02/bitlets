@@ -603,6 +603,22 @@ One's plot is in a city, with neighbours to visit. It is only for looking: nobod
 - **Somebody who finds a plot offensive can report it.** It is one press and a question, without writing anything. Nothing is hidden by itself, or a few people could hide anybody: whoever runs the server looks at it and decides. What they take out of sight, only they can show again, and its owner is told.
 - **The seat waits for 30 days without coming,** and a month more if the server has been stopped for over a week. Then it is free, and whoever comes back and goes in again has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
 
+### The firing range
+
+A place to go to from the city. It is a match with nobody else in it, so a weapon does there what it does on the island. The numbers are in `RANGE`, `TARGETS` and `PAR`, in `packages/shared/src/range.ts`.
+
+- **A round lasts a minute,** after three seconds to get ready. There are four targets at once, and one that falls or has been there for too long gives way to another in half a second. Close ones that stand still are worth 1 point, close ones that stroll and far ones that stand still 2, and far ones that
+  run 3. All four kinds come out as many times, so no round is luckier than another. One walks inside a small box, and the picture does not move: every target is in it on any screen.
+- **The weapon of the round is the same for everybody** and changes every Monday. All of them come out before any does again, but for the blades, which would not reach.
+- **Practice has no clock,** with any weapon and any trait that it can have, also for whoever has never had it. The targets have the health of a bit. Bullets never end, but one has to reload.
+- **It gives nothing:** no tokens, no points for the league, and no statistics, challenges or discoveries. Nothing is spent or lost either. Only the best round of the week is kept, for the board.
+- **The board is the one of the city,** with the neighbours who have a round this week. Whoever is not seen in the city is not seen there. Without a place in a city one is among bots, and nobody else sees it.
+- **Bots have theirs, and say that they are bots.** Each one has its skill, from a third of what somebody who shoots well gets to a bit more, and plays from one to six rounds over the week. So the board moves with nobody else around, and the first place is within reach.
+- **Without an account** there are rounds and practice, and the board is an example.
+- **The server counts the points.** The number at the end is its own, from [playing the round again](architecture.md#played-alone-and-checked).
+
+`PAR` is what a program that reacts in 0.28 seconds and shakes a little gets with each weapon, on average. It has not been compared with people yet: if they are always first or always last, that is the number to change.
+
 ## Weekly leagues
 
 The ranking of all time is one list where nobody new will ever reach the first ones. A league starts from zero every Monday at 00:00 UTC, with the weekly challenges, among 14 who have about as much as oneself. Every number is in `LEAGUE` and

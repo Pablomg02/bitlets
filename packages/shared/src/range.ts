@@ -16,7 +16,7 @@ const DAY = 86_400_000, STEP = 1 / TICK_RATE;
 export const RANGE = {
   /** What a round lasts, after the seconds in which one gets ready. */ seconds: 60, ready: 3,
   /** Open ground on the coast, far from anything that could get in the way. The tests check that it stays so. */ x: 12_480, y: 10_200,
-  /** How far from the middle one can walk in a round and in practice, and where targets can be: what fits in the picture of any screen, with what covers it at the bottom. */ box: [70, 60], yard: [320, 330], sight: [285, 320, 250],
+  /** How far from the middle one can walk in a round and in practice, and where targets can be: what fits in the picture of any screen, with what covers it at the bottom. */ box: [70, 60], yard: [320, 330], sight: [285, 270, 250],
   /** Targets at once, seconds until another one takes the place of each, and how far apart they are. */ up: 4, pause: 0.5, apart: 90,
   /** Damage that each one takes: in practice, as much as a bit. */ hp: 36, practice: 100,
   /** How far a moving one goes to each side. */ stroll: 75,

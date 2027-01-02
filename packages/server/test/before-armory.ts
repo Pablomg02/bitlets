@@ -1,5 +1,7 @@
+/** Leaves a database as it was before the firing range, for the same. */
+export const BEFORE_RANGE = 'DROP TABLE ranges; PRAGMA user_version = 23;';
 /** Leaves a database as it was before weapons had traits, for the same. */
-export const BEFORE_TRAITS = 'ALTER TABLE stored DROP COLUMN trait; PRAGMA user_version = 22;';
+export const BEFORE_TRAITS = `${BEFORE_RANGE} ALTER TABLE stored DROP COLUMN trait; PRAGMA user_version = 22;`;
 /** Leaves a database as it was before the progress of everybody could go back to zero, for the same. */
 export const BEFORE_RESETS = `${BEFORE_TRAITS} DROP TABLE resets; ALTER TABLE accounts DROP COLUMN progress_reset; PRAGMA user_version = 21;`;
 /** Leaves a database as it was before the armoury, for the tests that go back from there to an older one. The number is that of the version just before the one that adds it. */
