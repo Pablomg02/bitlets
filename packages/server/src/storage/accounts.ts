@@ -9,6 +9,7 @@ import { Claims } from './claims.ts';
 import { Errands, readAsk } from './errands.ts';
 import { transaction } from './database.ts';
 import { Leagues } from './leagues.ts';
+import { ranking } from './ranking.ts';
 import { isName, isNewName, nameKey } from './names.ts';
 import { Notices, type Notice } from './notices.ts';
 import { Busy, Passwords, asHandedOut, isSame, isSecret, newRecoveryCode, passwordProblem } from './passwords.ts';
@@ -729,16 +730,22 @@ export class Accounts {
   setInRanking(id: number, show: boolean) { this.db.prepare('UPDATE accounts SET in_ranking = ? WHERE id = ?').run(Number(show), id); }
   setLook(id: number, look: unknown) { this.db.prepare('UPDATE accounts SET look = ? WHERE id = ?').run(JSON.stringify(cleanLook(look, this.owned(id))), id); }
 
+  private profileRow?: StatementSync;
+  private place?: ReturnType<typeof ranking>;
   profile(id: number): Profile | null {
-    // Also here, for accounts that had already done a challenge when it was added.
-    const league = transaction(this.db, () => { if (!this.nameOf(id)) return null; this.award(id); this.stand(id); return this.leagues.brief(id); });
-    const a = this.db.prepare('SELECT name, tokens, tokens + spent AS worth, look, created, in_ranking AS shown, name_removed AS removed, progress_reset AS reset FROM accounts WHERE id = ?').get(id) as { name: string; tokens: number; worth: number; look: string; created: number; shown: number; removed: number | null; reset: number | null } | undefined;
-    if (!a) return null;
-    // Whoever has left the ranking does not count for anybody: a place that skips a number would give away that someone is hidden.
-    const { n } = this.db.prepare('SELECT count(*) AS n FROM accounts WHERE in_ranking = 1 AND tokens + spent > ?').get(a.worth) as { n: number };
+    // Read the account and count richer players in the same transaction, also when the host changes the ranking.
+    const header = transaction(this.db, () => {
+      const a = (this.profileRow ??= this.db.prepare('SELECT name, tokens, tokens + spent AS worth, look, created, in_ranking AS shown, name_removed AS removed, progress_reset AS reset FROM accounts WHERE id = ?')).get(id) as { name: string; tokens: number; worth: number; look: string; created: number; shown: number; removed: number | null; reset: number | null } | undefined;
+      if (!a) return null;
+      // An existing account may already meet the requirements for a new award.
+      this.award(id); this.stand(id);
+      return { a, league: this.leagues.brief(id), rank: (this.place ??= ranking(this.db))(a.worth) };
+    });
+    if (!header) return null;
+    const { a, league, rank } = header;
     const collection = this.collection(id), bought = this.bought(id);
     return {
-      name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), new Set([...collection, ...bought])), rank: n + 1, created: a.created, bought,
+      name: a.name, tokens: a.tokens, look: cleanLook(JSON.parse(a.look), new Set([...collection, ...bought])), rank, created: a.created, bought,
       weapons: (this.db.prepare('SELECT weapon AS id, seconds, kills, deaths FROM weapon_stats WHERE account = ? ORDER BY seconds DESC').all(id) as Profile['weapons']).filter((w) => w.id in WEAPONS).map((w) => ({ ...w })),
       collection: [...collection],
       totals: this.totals(id), stored: this.stored(id), storedAbilities: this.storedAbilities(id), storedArmor: this.storedArmor(id), supplies: this.supplies(id), armory: this.armories.worth(id),
