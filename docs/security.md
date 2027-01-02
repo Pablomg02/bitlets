@@ -46,7 +46,7 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | Bits in matches, those that wait for somebody who has lost the connection included | `MAX_PER_ADDRESS`. Coming back to one is never refused |
 | Looking at the city | 60 a minute |
 | Looking at one's league | 60 a minute |
-| Private rooms | 2 open. Also 2 for a /56, and 4 for a /48 |
+| Private rooms, the waiting rooms of eliminations included | 2 open. Also 2 for a /56, and 4 for a /48 |
 
 When too many passwords arrive at once, those who have asked for least go first. **Nobody can lock another player out by failing on purpose**, and so there is no limit for a name from all
 addresses together: guessing from thousands of them is slowed down and not stopped. A good password or the second step do stop it.

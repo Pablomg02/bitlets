@@ -85,7 +85,7 @@ export class Dialog {
       earlier ? h('p', null, fill(earlier.tokens ? x.waitsFor : x.waitsForThings, { n: number(earlier.tokens), m: earlier.minutes })) : null,
       won.length ? h('div', { class: 'found won' }, h('h3', null, x.unlockedNow), h('div', null, won)) : null, o.opened ? h('p', { class: 'opens' }, o.opened) : null, goal, fold, rest, bring),
       // There is nowhere to play again when the server has stopped. Always in sight, however much there is above.
-      h('div', { class: 'ways' }, claim ? keep(true) : null, m.cut || o.updating ? null : again(!claim), !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, o.watch ? h('button', { type: 'button', onclick: o.watch }, x.round.watch) : null, menu((!!m.cut || o.updating) && !claim)));
+      h('div', { class: 'ways' }, claim ? keep(true) : null, m.cut || o.updating ? null : again(!claim), !claim && !up && earlier ? keep(false) : null, o.saved() !== null ? toPlot : null, o.watch ? h('button', { type: 'button', onclick: o.watch }, x.round.watch) : null, menu((!!m.cut || o.updating) && !claim)));
     void o.fresh?.then(() => { if (kept.isConnected) draw(); });
   }
 
@@ -102,9 +102,9 @@ export class Dialog {
     if (m.away) return endedAlone(m, isPrivate, kept); const { by, summary: { lost } } = m;
     const x = t(), { weapon: w, hp } = by ?? {}, who = by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : by?.edge ? x.round.byEdge : x.deletedPlain;
     // Near the end half of what one carried goes home, and the prize with it.
-    const home = m.summary.tokens + (m.prize ?? 0);
+    const home = isPrivate ? 0 : m.summary.tokens + (m.prize ?? 0);
     return [...(m.place ? [h('h2', null, fill(x.round.place, { n: m.place, of: m.of ?? 0 })), home ? this.counting(home) : null, home ? h('p', { class: 'best' }, fill(m.prize ? x.round.home : x.round.homeOnly, { n: number(m.prize ?? 0) })) : null, h('p', null, h('b', null, who))] : [h('h2', null, who)]), w || hp ? h('div', { class: 'killer' }, w ? picture('gun', (c) => studio.gun(c, w, 'stock', true)) : null, h('div', null, w ? h('p', null, h('small', null, x.inHand), h('b', null, x.weapon[w])) : null, hp ? h('div', null, h('div', { class: 'meter' }, h('b', { style: `width:${hp}%` })), h('small', null, fill(x.healthLeft, { n: hp }))) : null)) : null,
-      h('p', null, by?.vest ? x.lostVest : home ? (m.claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : '') : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), updating ? h('p', null, x.error.updating) : null, toppled ? this.topple(toppled) : null];
+      h('p', null, by?.vest ? x.lostVest : home ? (m.claim ? fill(x.uploadedGuest, { n: CLAIM_MINUTES }) : '') : lost > 9 ? fill(x.lostSome, { n: number(lost) }) : wore ? '' : x.lostNothing, wore && !by?.vest ? ` ${x.armory.lost}` : '', ' ', kept), isPrivate && m.place ? h('p', null, x.uploadedPrivate) : null, updating ? h('p', null, x.error.updating) : null, toppled ? this.topple(toppled) : null];
   }
   /** The tokens go up one after another, unless whoever is looking prefers things not to move. */
   private counting(n: number, great = false) {

@@ -169,7 +169,7 @@ export class Hud {
     if (match.won) this.triumph(); else this.arrive(zoneAt(bit.x, bit.y), dt, !!match.nearMega); this.uncover(match, view, dt);
     if (typeof this.shop === 'number') { const m = getWorld().machines[this.shop]!; if (Math.hypot(m.x - bit.x, m.y + 20 - bit.y) > 120) this.close(); }
     this.alone = !!match.round; this.root.classList.toggle('with-round', this.alone); this.wares = match.wares; if (this.shop === 'market') { const [x, y] = getWorld().stalls[match.market?.[0] ?? 0]!; if (!match.market?.[1] || Math.hypot(x - bit.x, y + 20 - bit.y) > MARKET.reach) this.close(); }
-    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt); this.peace(match, bit, dt); this.next(me, match);
+    this.score(me, dt); this.consumables(me, dt); this.vitals(me, match); this.buttons(match, me); this.shelves(me, match); this.explain(me, dt, match.round?.[11] !== 0); this.peace(match, bit, dt); this.next(me, match);
     const standing = JSON.stringify([match.top, match.rank, me.tokens]); this.when(this.ranking, standing, () => this.ranking.replaceChildren(...this.rows(match, me, 1))); if (this.bigMap.open) this.when(this.bigMap.ranking, standing, () => this.bigMap.ranking.replaceChildren(...this.rows(match, me, 4)));
     const radar = this.act.radar(); this.when(this.turnButton, `${radar}${t().play}`, () => { this.turnButton.replaceChildren(h('b', null, 'N'), radar ? islandIcon() : radarIcon()); this.turnButton.title = this.turnButton.ariaLabel = radar ? t().showIsland : t().showRadar; });
     this.ground += ((this.side.classList.contains('clear') ? FAINT : GROUND) - this.ground) * Math.min(1, dt * 12); this.side.classList.toggle('under', this.bigMap.open);
@@ -194,14 +194,14 @@ export class Hud {
     }
   }
   /** What uploading is for, once in the life of a player: with something to lose, and when nobody is about to take it. */
-  private explain(me: Self, dt: number) {
+  private explain(me: Self, dt: number, /** In an elimination, only until the cloud closes. */ can: boolean) {
     if (me.upload && this.act.untaught()) this.act.taught();
     if (this.lesson > 0) {
       // Whoever has had the time to read it does not need it again.
       const cut = this.fighting || this.busy || this.about !== 'upload'; this.lesson -= dt;
       if (this.lesson <= 0 || (cut && this.lesson < LESSON - READ)) this.act.taught();
       if (cut || this.lesson <= 0 || me.upload) { this.lesson = 0; if (this.about === 'upload') this.say('', 0); }
-    } else if (me.tokens >= WORTH_KEEPING && !this.fighting && !this.company && !this.busy && this.toastFor <= 0 && this.act.untaught()) {
+    } else if (can && me.tokens >= WORTH_KEEPING && !this.fighting && !this.company && !this.busy && this.toastFor <= 0 && this.act.untaught()) {
       this.lesson = LESSON; this.say(this.act.fingers() ? t().uploadWhyTouch : t().uploadWhy, LESSON, 'upload');
     }
     this.uploadButton.classList.toggle('nudge', this.lesson > 0);
@@ -218,7 +218,7 @@ export class Hud {
   /** What to go for next, one thing at a time, until it has gone home once. It says nothing while there is something better to look at, nor how to upload: that is what `explain` is for. */
   private next(me: Self, match: Match) {
     // In an elimination there are other things to go for.
-    if (match.round) { const line = this.done || this.busy || (this.fighting && this.company) ? '' : prizeLine(match); if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.remove('reached'); return; }
+    if (match.round) { const line = this.done || this.busy || !this.act.counts() || (this.fighting && this.company) ? '' : prizeLine(match); if (line) this.goal.textContent = line; this.goal.classList.toggle('on', !!line); this.goal.classList.remove('reached'); return; }
     const x = t(), armed = !isBase(me.weapon) || (!!me.back && !isBase(me.back.weapon));
     const text = !this.act.newcomer() || this.done || this.busy || me.upload || this.lesson > 0 || (this.fighting && this.company) ? ''
       : !armed ? (me.tokens < FIRST_GUN ? fill(x.nextWeapon, { n: me.hunted, total: FIRST_WEAPON.bugs }) : x.buyWeapon) : !me.armor ? (me.tokens < FIRST_ARMOR ? fill(x.nextArmor, { n: number(me.tokens), total: number(FIRST_ARMOR) }) : x.buyArmor) : me.tokens >= WORTH_KEEPING && !this.act.untaught() ? x.nextUpload : '';

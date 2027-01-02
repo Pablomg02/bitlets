@@ -311,7 +311,7 @@ export class Room {
   close() {
     for (const p of this.players) {
       const tokens = Math.floor(p.bit.tokens);
-      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); if (this.mode === 'king') this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit), tokens); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
+      if (!p.bit.gone) { this.end(p, 'uploaded', tokens, 0, undefined, true); if (this.mode === 'king') this.telemetry?.life(p.bit, 'stopped', tokens + gearWorth(p.bit), tokens); else this.telemetry?.round(p.bit, tokens + gearWorth(p.bit)); this.telemetry?.flow('upload', tokens, false); p.bit.tokens -= tokens; }
       p.ws?.close(1012);
     }
     this.players.clear(); this.sim.empty();

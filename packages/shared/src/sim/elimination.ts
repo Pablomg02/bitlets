@@ -73,7 +73,10 @@ export function stepRound(sim: Sim, round: Round, dt: number) {
   if (round.winner) { round.winner.shield = 1; if ((round.victory -= dt) <= 0) leave(sim, round); return; }
   closeIn(sim, round, dt); wipe(sim, round, dt);
   // What is outside has been wiped. None of it comes back.
-  for (const m of sim.bugs) if (!m.owner && (m.gone ? isOutside(round, { x: m.homeX, y: m.homeY }) : outOf(round.now, m) > m.r)) { if (!m.gone) sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); m.gone = true; m.respawn = Infinity; }
+  for (const m of sim.bugs) if (!m.owner && (m.gone ? isOutside(round, { x: m.homeX, y: m.homeY }) : outOf(round.now, m) > m.r)) {
+    // What The Ransomware had taken goes with it.
+    if (!m.gone) { sim.emit(m.x, m.y, { k: 'puff', x: m.x, y: m.y }); if (m.type === 'ransomware' && m.pile) { sim.events.flow('vanished', m.pile, m.robbed); m.pile = 0; } }
+    m.gone = true; m.respawn = Infinity; }
 }
 /** The last one goes home with everything. */
 function leave(sim: Sim, round: Round) { round.over = true; if (round.winner && !round.winner.gone) sim.finishUpload(round.winner); }

@@ -83,7 +83,7 @@ export class GameView {
     if (o.aside) c.setViewOffset(aspect * 1000, 1000, -o.aside * aspect * 1000, 0, aspect * 1000, 1000); else c.clearViewOffset();
     c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.island.setDay(day); this.island.follow(this.x, this.y, t, D); this.actors.glow = this.island.glow; this.actors.kick = o.kick;
-    this.edge.draw(scene, t); this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
+    this.edge.draw(scene, t, !this.ready); this.actors.draw(this.ready ? scene : NOBODY, t); this.renderer.render(this.island.scene, c);
   }
 
   /** From the world to the screen, in CSS pixels. `z` is the height above the ground. */

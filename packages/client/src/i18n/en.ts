@@ -193,7 +193,7 @@ export const en = {
     title: 'How do you want to play?', which: 'How you will play', code: 'Code', enter: 'Enter', own: 'A match of your own', ownHelp: 'With your friends, or only with bots. Nothing of what you win or lose there is saved.',
     playing: '{n} playing now', nobody: 'Nobody yet, but there are bots', oneWaits: 'One person is waiting. It starts in {s} s', someWait: '{n} people are waiting. It starts in {s} s',
     king: { name: 'King of the island', text: 'An endless match. Win tokens, upload them whenever you want and come back as many times as you like.', long: 'No end', keep: 'You keep what you upload' },
-    elimination: { name: 'Elimination', text: 'Everybody starts at once and there is only one life. The island gets wiped from the sea inwards until one is left.', long: '{n} bits, 7 minutes', keep: 'Up to +{n} tokens' },
+    elimination: { name: 'Elimination', text: 'Everybody starts at once and there is only one life. The island gets wiped from the sea inwards until one is left.', long: '{n} bits, {m} minutes', keep: 'Up to +{n} tokens' },
   },
   round: {
     begins: 'One life. Stay inside the circle and be the last one left', left: '{n} of {of} left', closes: 'The island shrinks in {time}', closing: 'The island is shrinking: {time}', closed: 'There is no island left', inwards: '{n} m', outside: 'Get back inside!',
@@ -201,10 +201,10 @@ export const en = {
     place: 'Place {n} of {of}', won: 'Last bit standing!', prize: '+{n} for winning', home: 'Half of what you won, and {n} for your place', homeOnly: 'Half of what you won goes home', byEdge: 'You were wiped with the island', watch: 'See how it ends',
     watching: 'You are watching {name}', looking: 'You are watching the match', winner: '{name} has won', next: 'Watch another',
     alone: 'Looking for more people. Bots take the other {left} places.', only: 'It is only you so far. Bots take the other {left} places.', people: 'There are {n} of you. Bots take the other {left} places.', hosts: '{name} will start it.', still: 'The match from before has not ended yet. You are in the next one.', start: 'Start',
-    rules: 'You can upload and leave during the first minutes. Afterwards, only the last ones take something home.', played: 'Eliminations', wins: 'Eliminations won', best: 'Best place', nth: 'no. {n}',
+    rules: 'You can upload and leave during the first minutes. Afterwards, only the last ones take something home.', played: 'Eliminations played', wins: 'Eliminations won', best: 'Best place', nth: 'no. {n}',
   },
   prepare: {
-    helpOnce: 'You can bring up to {max} in things. Your tokens stay at home.', riskyOnce: 'You lose it if you get deleted, unless you win.', leftHome: 'You can bring up to {max} here, so this stays at home: {what}.',
+    helpOnce: 'You can bring up to {max} in things. Your tokens stay at home.', riskyOnce: 'If you get deleted or leave, you lose it. If you upload in time or win, it comes back with you.', leftHome: 'You can bring up to {max} here, so this stays at home: {what}.',
     title: 'What are you taking to the island?', help: 'You can take up to {max} tokens’ worth of things. Basic weapons and abilities do not count.',
     safe: 'You keep it', safeHelp: 'It is still yours if you get deleted or leave.', risky: 'You can lose it', riskyHelp: 'If you get deleted or leave, you lose it. If you upload, it comes back with you.', lent: 'From your inventory',
     base: 'Basic weapon', baseHelp: 'It always goes with you, even if you take another one.', oneAbility: 'One ability, besides {name}', keptHelp: 'You cannot lose it while the protection lasts, but it takes up room.', points: '{n} points',

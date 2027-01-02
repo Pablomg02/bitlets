@@ -224,3 +224,10 @@ test('an elimination takes less, no tokens, and what does not fit stays at home 
   // The endless one still has the tokens that they had chosen.
   key('Escape'); await wait(); page.get('mode king')!.press(); assert.ok(page.menu.entry > 0);
 });
+
+test('looking at an elimination and going back leaves everything as it was for the endless one', async () => {
+  memory.clear(); const page = await open(armed({ stored: [{ id: 13, weapon: 'raygun', skin: 'stock', until: 0 }] })); page.menu.toArmory(); page.get('take 13')!.press(); page.menu.open(null); await getReady(page, 'elimination'); assert.equal(page.menu.stored, null); key('Escape'); assert.deepEqual([page.menu.sheet, page.menu.mode, page.menu.stored?.id], ['modes', 'king', 13]);
+  await wait(); page.get('mode elimination')!.press(); page.menu.open('inventory'); assert.deepEqual([page.menu.mode, page.menu.stored?.id], ['king', 13]);
+});
+
+test('a server with only the endless match does not ask', async () => { memory.clear(); const page = await open(null, { everything: true, signup: false, onlyKing: true }); pressPlay(page); assert.equal(page.menu.sheet, 'prepare'); });

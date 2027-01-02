@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import {
-  ABILITIES, AMMO_IDS, CLAIM_MINUTES, FRIENDS, mostIn, prizeFor, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice, UPDATE_SECONDS,
+  ABILITIES, AMMO_IDS, ELIMINATION, CLAIM_MINUTES, FRIENDS, mostIn, prizeFor, abilityOut, abilitySale, canStartWith, hasSkin, isFree, PROTOCOL, TICK_RATE, armorPrice, armorSale, entryWith, hasSupplies, isEntry, noSupplies, saleValue, suppliesOut, suppliesPrice, UPDATE_SECONDS,
   type AbilityId, type Away, type BotChoice, type ClientMessage, type Life, type Mode, type ServerMessage, type SpawnOptions, type Supplies, type WeaponId, type Worn, bonusOf, isAllIn, reachedIn,
 } from '@bitlets/shared';
 import { Limiter, Places, shares } from '../api/limiter.ts';
@@ -85,7 +85,7 @@ export class Rooms implements RoomHost {
   constructor(config: Config, accounts: Accounts, telemetry: Telemetry | null, lookEvery = LOOK_MS) {
     this.config = config; this.accounts = accounts; this.telemetry = telemetry; this.era = accounts.resets(); this.watch = setInterval(() => this.look(), lookEvery);
     this.connections = new Places(config.maxPerAddress); this.joins = new Limiter(JOINS_PER_CONNECTION * config.maxPerAddress, 60_000, Date.now);
-    this.timer = setTimeout(() => this.advance(), 0);
+    this.lobbies.size = Math.min(config.roomSize, ELIMINATION.size); this.timer = setTimeout(() => this.advance(), 0);
   }
 
   get playerCount() { let n = this.lobbies.waiting.length; for (const r of this.rooms.values()) n += r.players.size; return n; }
@@ -136,7 +136,7 @@ export class Rooms implements RoomHost {
 
   /* ---------- Rooms ---------- */
   open(isPrivate: boolean, owner = '', bots: BotChoice = 'mixed', mode: Mode = 'king'): Room | null {
-    if (!this.fits(isPrivate, owner)) return null;
+    if (!this.fits(isPrivate, owner, mode)) return null;
     const room = new Room(this.newCode(), isPrivate, owner, this.config.roomSize, randomInt(2 ** 31), this, this.telemetry, bots, mode);
     room.era = this.era; this.rooms.set(room.code, room);
     return room;
@@ -157,13 +157,14 @@ export class Rooms implements RoomHost {
     if (!room.players.size) { room.close(); this.rooms.delete(room.code); return true; } room.begin(); return true;
   }
   /** Whether there is room for one more match. A waiting room takes up as much as the match that comes out of it. */
-  private fits(isPrivate: boolean, owner: string): boolean {
+  private fits(isPrivate: boolean, owner: string, mode: Mode = 'king'): boolean {
     const { maxRooms } = this.config, lobbies = [...this.lobbies.private.values()]; if (this.closed || this.updating || this.rooms.size >= maxRooms) return false;
+    // Some room is always left for the endless match of everybody, so that neither private ones nor eliminations, which take a room each time, can close it.
+    const all = [...[...this.rooms.values()].filter((r) => r.isPrivate && !r.invite), ...lobbies], kept = maxRooms > 1 ? Math.max(1, Math.floor(maxRooms / 4)) : 0, others = all.length + [...this.rooms.values()].filter((r) => !r.isPrivate && r.mode === 'elimination').length;
+    if (!isPrivate && mode === 'elimination') return others < maxRooms - kept;
     // Asked with no owner it is for somebody who already has a waiting room.
     if (isPrivate && owner) {
-      // Some room is always left for public matches, so nobody can close the server by opening private ones.
-      const all = [...[...this.rooms.values()].filter((r) => r.isPrivate && !r.invite), ...lobbies], kept = maxRooms > 1 ? Math.max(1, Math.floor(maxRooms / 4)) : 0;
-      if (all.length >= maxRooms - kept || networksOf(owner).some((net, i) => all.filter((r) => networksOf(r.owner).includes(net)).length >= ROOMS_PER_ADDRESS[i]!)) return false;
+      if (others >= maxRooms - kept || networksOf(owner).some((net, i) => all.filter((r) => networksOf(r.owner).includes(net)).length >= ROOMS_PER_ADDRESS[i]!)) return false;
     }
     return true;
   }
@@ -237,8 +238,9 @@ export class Rooms implements RoomHost {
     if (p.account !== null) { const { unlocked, won, bonus, prize, refund, most, trophy, sold, abilitySold, armorSold, supplies: kept, best, next, errand, opens, stored, storedAbility, storedArmor } = this.accounts.record(p.account, { life: p.bit.life, ending, tokens, weapon, ability, armor, supplies, marks: p.marks }); const balance = this.accounts.profile(p.account)?.tokens ?? null, league = balance === null ? null : this.accounts.leagueAfter(p.account, { life: p.bit.life, tokens }); return { saved: true, balance, ...(bonus ? { bonus } : {}), ...(prize ? { prize } : {}), ...(refund ? { refund } : {}), ...(most ? { most: 1 as const } : {}), ...(trophy ? { trophy: 1 as const } : {}), ...(league ? { league } : {}), ...(weapon ? { weapon: { ...weapon, sold } } : {}), ...(ability ? { ability: { id: ability, sold: abilitySold } } : {}), ...report(armor, armorSold, supplies, kept), ...(unlocked.length ? { unlocked } : {}), ...(won.length ? { won } : {}), ...(best ? { best: 1 as const } : {}), ...(next ? { next } : {}), ...(errand ? { errand } : {}), ...(opens ? { opens } : {}), ...(stored ? { stored } : {}), ...(storedAbility ? { storedAbility } : {}), ...(storedArmor ? { storedArmor } : {}) }; }
     // Nothing is kept for an account that cannot be created, or to give it nothing. Nor is there any challenge to talk about.
     if (!this.config.allowSignup) return { saved: false, balance: null };
-    const next = this.nextFor(p.bit.life, ending, tokens);
-    if ((ending !== 'uploaded' && tokens < 1) || (tokens < 1 && !weapon && !ability && !armor && !hasSupplies(supplies) && !p.bit.life.refund)) return { saved: false, balance: null, ...next };
+    const next = this.nextFor(p.bit.life, ending, tokens), { life } = p.bit, prized = !!life.round?.place && prizeFor(life.round.place, reachedIn(life)) > 0;
+    // A prize is worth keeping even if everything else had been spent.
+    if (!prized && ((ending !== 'uploaded' && tokens < 1) || (tokens < 1 && !weapon && !ability && !armor && !hasSupplies(supplies) && !life.refund))) return { saved: false, balance: null, ...next };
     // Always the token that the browser already has for returning to its match, and never a new one: that would be lost with the message if the connection is down, and a
     // connection can be down for a while before anyone notices. The browser tries to return, and finds the haul, as `join` does below. Each life has its own token.
     this.accounts.claims.keep(p.resume, { tokens, weapon, ability, armor, supplies, life: p.bit.life });
@@ -264,6 +266,11 @@ export class Rooms implements RoomHost {
   private spawnOptions(account: number | null, m: Join, wanted: Wanted, isPrivate: boolean, mode: Mode): Spawn {
     const work = () => this.takeWhat(account, m, wanted, isPrivate, mode); if (account === null) return work(); const { taken, marks } = this.accounts.together(() => this.accounts.taking(account, work)); return { ...taken, marks };
   }
+  /** What the others read. Nobody without an account goes by the name of one. */
+  private nameFor(account: number | null, asked: string): string {
+    if (account !== null) return this.accounts.nameOf(account)!; const name = isNewName(asked) ? asked : `Guest-${randomInt(1000, 9999)}`;
+    return this.accounts.exists(name) ? `${[...name].slice(0, 11).join('')}-${randomInt(1000, 9999)}` : name;
+  }
   private takeWhat(account: number | null, m: Join, { entry: asked, supplies: extra }: Wanted, isPrivate: boolean, mode: Mode): SpawnOptions {
     const { accounts } = this, most = mostIn(mode), mine = account !== null ? accounts.stored(account).find((s) => s.id === m.stored) : undefined, gun = mine && entryWith(mine.weapon, null, 0, most) >= 0 ? accounts.takeOut(account!, mine.id, isPrivate) : null, stored = gun?.weapon ?? null;
     const waiting = account !== null ? accounts.storedAbilities(account).find((s) => s.id === m.storedAbility) : undefined, taken = waiting && entryWith(stored?.id ?? null, waiting.ability, 0, most) >= 0 ? accounts.takeOutAbility(account!, waiting.id, isPrivate) : null, found = taken?.ability ?? null;
@@ -272,8 +279,7 @@ export class Rooms implements RoomHost {
     const supplies = account !== null ? accounts.takeSupplies(account, extra, stored ? [stored.id, base] : [base], left(worn), isPrivate) : noSupplies();
     const entry = mode === 'king' && isEntry(asked) && asked > 0 && asked <= left(worn + suppliesPrice(supplies)) && account !== null && this.accounts.bring(account, asked) ? asked : 0, skin = m.weapon === base && owned && hasSkin(base, m.skin, owned) ? m.skin : 'stock';
     const [a, b] = Array.isArray(m.abilities) ? m.abilities : [], ok = (x: unknown): x is AbilityId => typeof x === 'string' && Object.hasOwn(ABILITIES, x) && isFree(x as AbilityId);
-    let name = account !== null ? this.accounts.nameOf(account)! : isNewName(m.name) ? m.name : `Guest-${randomInt(1000, 9999)}`;
-    if (account === null && this.accounts.exists(name)) name = `${[...name].slice(0, 11).join('')}-${randomInt(1000, 9999)}`;
+    const name = this.nameFor(account, m.name);
     const free: [AbilityId, AbilityId] = ok(a) && ok(b) && a !== b ? [a, b] : ['dash', 'blink'];
     return {
       name, look: cleanLook(m.look, owned), tokens: entry, gear: (gun && !gun.safe ? saleValue(gun.weapon.id) : 0) + (taken && !taken.safe ? abilitySale(taken.ability) : 0) + (armor ? armorSale(armor.id, armor.points) : 0), armor, supplies, weapon: stored ?? { id: base, skin }, base: { id: base, skin },
@@ -364,7 +370,7 @@ export class Rooms implements RoomHost {
       const who = account ?? m.resume, late = typeof m.resume === 'string' ? this.lostOf(who!).get(who!) : undefined; if (late) { ws.send(JSON.stringify(this.stillGood(late.end))); ws.close(1000); return; }
       if (this.updating) { refuse('updating'); return; }
       if (m.friends !== undefined && !team) { refuse('no_team'); return; }
-      if (lobby) { if (!this.joins.ok(address) || !this.hasRoom(address) || (!lobby.code && this.rooms.size >= this.config.maxRooms)) refuse('full'); else wait(m, lobby); return; }
+      if (lobby) { if (!this.joins.ok(address) || !this.hasRoom(address) || (!lobby.code && !this.fits(false, '', 'elimination'))) refuse('full'); else wait(m, lobby); return; }
       const room = !this.joins.ok(address) || !this.hasRoom(address) ? 'full' : team ? this.meet(team) : this.pick(code, typeof m.resume === 'string');
       if (typeof room === 'string') { refuse(room); return; }
       const crew = team ? this.friends.enter(team, room) : 0;
@@ -376,7 +382,7 @@ export class Rooms implements RoomHost {
     };
     /** Until it starts, nothing is taken out of the account. */
     const wait = (m: Join, lobby: Lobby) => {
-      const name = account !== null ? this.accounts.nameOf(account)! : isNewName(m.name) ? m.name : 'Guest', who: Waiter = { account, address, name, say: (said) => { if (ws.readyState === 1) ws.send(JSON.stringify(said)); }, refuse: (why) => { waiter = null; this.entries.delete(who); refuse(why); } };
+      const name = this.nameFor(account, m.name), who: Waiter = { account, address, name, say: (said) => { if (ws.readyState === 1) ws.send(JSON.stringify(said)); }, refuse: (why) => { waiter = null; this.entries.delete(who); refuse(why); } };
       const no = this.lobbies.enter(lobby, who); if (no) { refuse(no); return; }
       waiter = who; this.entries.set(who, (room) => {
         waiter = null; this.entries.delete(who); if (ws.readyState !== 1) return;
@@ -384,7 +390,7 @@ export class Rooms implements RoomHost {
         if (account !== null && this.accounts.nameOf(account) === null) account = null;
         if (account !== null && this.absent(account, undefined)) { refuse('elsewhere'); return; }
         // Something that is wrong with one of them is not to leave the rest without a match.
-        try { enter(m, room, null, 0); } catch (e) { console.error('Somebody could not go into an elimination:', e); refuse('kicked'); }
+        try { enter({ ...m, name }, room, null, 0); } catch (e) { console.error('Somebody could not go into an elimination:', e); refuse('kicked'); }
       });
     };
     const stopWaiting = () => { if (!waiter) return; const who = waiter; waiter = null; this.entries.delete(who); this.lobbies.leave(who); };
@@ -396,6 +402,8 @@ export class Rooms implements RoomHost {
       // After leaving, being replaced by another tab or closing the server, this connection has no say.
       if (player.ws !== ws || !room.players.has(player)) return;
       playing();
+      // Nobody comes back to an elimination: asking for it would only take things out of the inventory.
+      if (m.t === 'again' && room.mode === 'elimination') return;
       if (m.t === 'again') { this.startOver(); if (!room.players.has(player)) return; if (this.updating && player.bit.gone) { refuse('updating'); return; } if (player.bit.gone && chosen) restart(seat, chosen, m); } else { room.receive(player, m); if (m.t === 'leave') ws.close(1000); }
     };
     const spend = () => { const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - refill) / 1000) * MESSAGES_PER_SECOND) - 1; refill = now; if (budget < -MESSAGES_PER_SECOND) refuse('kicked'); return budget >= 0; };

@@ -91,6 +91,8 @@ function start() {
   const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => !!match?.me && !dialog.open && !connection?.over, skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
   /** How the private match that they are creating will be played. */
   let making: Mode = 'king';
+  /** They are out of an elimination and have asked to see how it ends. */
+  let watching = false;
   const menu = new Menu(settings, studio, { play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, making, (mode) => { making = mode; }, () => void createRoom()), enter: (code) => void enter(code), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), news: (done) => tellNews(dialog, done), plotLine: (other) => door?.line(other) ?? { text: '', ready: 0, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
@@ -153,10 +155,10 @@ function start() {
     const friends = code || menu.mode !== 'king' ? null : menu.session.friends; greeting = !!friends; connect(code, { name: settings.name, look: settings.look, weapon: menu.basic.weapon, skin: menu.basic.skin, abilities: settings.abilities, entry: menu.mode === 'king' ? menu.entry : 0, mode: menu.mode, ...(menu.stored ? { stored: menu.stored.id } : {}), ...(menu.found ? { storedAbility: menu.found.id } : {}), ...(menu.armor ? { storedArmor: menu.armor.id } : {}), supplies: menu.supplies, ...(friends ? { friends } : {}) });
   }
   function connect(code: string | null, options: JoinOptions, resume?: string) {
-    clearTimeout(search); connection?.leave(); returning = resume !== undefined; connection = new Connection(code, options, {
+    watching = false; clearTimeout(search); connection?.leave(); returning = resume !== undefined; connection = new Connection(code, options, {
       message: (m) => receive(m),
       // Closing a session ends its match as if the bit had been deleted, and says why afterwards.
-      status: (s, error) => { if (s === 'reconnecting' && !match) { toMenu(t().error.offline); return; } if (s === 'playing' && asked) { asked = false; dialog.close(); } if (error === 'no_team' || error === 'team_full') befriend(null); if (s === 'closed' && (!connection?.over || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
+      status: (s, error) => { if (s === 'reconnecting' && !match) { toMenu(t().error.offline); return; } if (s === 'playing' && asked) { asked = false; dialog.close(); } if (error === 'no_team' || error === 'team_full') befriend(null); /* With the final screen in front it does not matter any more, but whoever is watching would be left looking at a picture that does not move. */ if (s === 'closed' && (!connection?.over || watching || error === 'kicked')) toMenu(t().error[error ?? 'offline']); },
     }, resume);
   }
   /** Back to the bit that is still on the island. It goes in with nothing else: all that it has is there. */
@@ -211,24 +213,25 @@ function start() {
     hud.over(); if (m.how === 'uploaded' && !m.cut && !settings.home) { settings.home = true; saveSettings(settings); }
     hud.close(); input.release(); thumbs.release(); const earlier = menu.waiting(), { profile } = menu.session; /* What was read after opening the page already counts. */ if (match || !profile) menu.received(m);
     // What was brought in went with it. Bringing as much again is for them to say, not for the button to do.
-    if (m.how === 'deleted' && settings.entry) menu.setEntry(0); const fresh = profile ? api.me().then((r) => { if (r.ok && r.value && menu.session.profile) menu.refresh(r.value); }) : null;
+    if (m.how === 'deleted' && settings.entry && !m.of) menu.setEntry(0); const fresh = profile ? api.me().then((r) => { if (r.ok && r.value && menu.session.profile) menu.refresh(r.value); }) : null;
     const show = () => dialog.ended(m, {
       studio, look: settings.look, menu: () => toMenu(), again: () => { if (m.of) { rejoin(); return; } dialog.close(); hud.start(); if (!connection?.alive) { void play(room); return; } connection.send({ t: 'again', entry: menu.entry, supplies: menu.supplies, stored: menu.stored?.id ?? null, storedAbility: menu.found?.id ?? null, storedArmor: menu.armor?.id ?? null }); },
-      watch: m.of && m.place !== 1 && !m.cut && !m.away && match ? () => dialog.close() : null,
+      watch: m.of && m.place !== 1 && !m.cut && !m.away && match ? () => { watching = true; dialog.close(); } : null,
       entry: profile && !m.of ? () => ({ value: menu.entry, options: menu.entryOptions(), pick: (n) => menu.setEntry(n) }) : null, packing: () => menu.packing(), pack: (on) => menu.pack(on), offers: () => menu.offers(), outfit: () => (isPrivate ? null : menu.again()), wore,
       isPrivate, guest: !profile, earlier, ahead: () => door?.ahead() ?? null, saved: () => menu.session.profile?.tokens ?? null, fresh, toppled, updating: renewal.coming, opened: menu.opened, toPlot: () => { toMenu(); void home(); }, keep: () => { toMenu(); menu.keep(); },
     });
     if (m.how === 'uploaded' || !match) show(); else dialog.later(LAST_LOOK_MS, show);
   }
   /** Another elimination. It is another match, with its own waiting room: nobody comes back to the one where they have been deleted. */
-  function rejoin() { menu.mode = 'elimination'; void play(room); }
+  function rejoin() { watching = false; menu.playing('elimination'); void play(room); }
   function toMenu(error = '') {
-    const left = !!connection?.cut && !connection.over; if (!left) keepToken(null); connection?.leave(); connection = null; match = null; cut.update(null); input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
-    if (error && menu.session.room) { menu.session.room = null; address(); }
+    watching = false; const left = !!connection?.cut && !connection.over; if (!left) keepToken(null); connection?.leave(); connection = null; match = null; cut.update(null); input.enabled = false; thumbs.release(); hud.stop(); dialog.close(); audio.music('menu');
+    // Without a network it is still a good one.
+    if (error && error !== t().error.offline && menu.session.room) { menu.session.room = null; address(); }
     menu.show(error); void seek(false, left ? TIMES : 0);
   }
   async function createRoom() {
-    dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots, making); menu.working(false); menu.playing(making);
+    dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots, making); menu.working(false);
     // Whoever closes the window without going in would lose the match that they have just created: it goes back to it.
     const show = (code: string) => dialog.room(code, () => { dialog.close(); menu.session.room = code; address(); menu.depart(() => show(code), making); }, () => { dialog.close(); menu.session.room = null; address(); menu.render(); });
     if (r.ok) show(r.value.code); else menu.show(t().error[r.error]);
@@ -236,7 +239,7 @@ function start() {
 
   /** With the code of somebody else. What one can take depends on how it is played. */
   async function enter(code: string) {
-    menu.working(true); const r = await api.room(code); menu.working(false); if (!r.ok) { menu.session.room = null; address(); menu.say(t().error[r.error === 'not_found' ? 'no_room' : r.error]); return; }
+    menu.working(true); const r = await api.room(code); menu.working(false); if (!r.ok) { const gone = r.error === 'not_found'; if (gone) { menu.session.room = null; address(); } menu.say(t().error[gone ? 'no_room' : r.error]); return; }
     menu.session.room = code; address(); menu.depart(null, r.value.mode);
   }
 
@@ -267,7 +270,7 @@ function start() {
     view.draw(m.scene, focus, m.day, { tilt: settings.camera === 'low' ? 42 : 60, shake: settings.shake ? m.shake : 0, kick: settings.shake, aside: match || !wide ? 0 : 0.14, lookAhead: !!match }, now, dt);
     if (match?.me) { if (tokens !== null && match.me.tokens > tokens) audio.ui('coin'); tokens = match.me.tokens; }
     if (match) hud.update(match, view, dt, input.firing || thumbs.firing); else menu.animate(now);
-    round.update(match, performance.now() / 1000, !dialog.open);
+    round.update(match, performance.now() / 1000, watching && !dialog.open);
     sign.update(match && !connection?.cut && !connection?.over && !dialog.open ? renewal.left : null, isPrivate);
     cut.update(match && connection?.cut && !connection.over && !dialog.open ? connection.waits : null);
     const guide = thumbs.draw(hands.fingers && !!match?.me && !dialog.open && !connection?.over);

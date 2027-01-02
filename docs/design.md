@@ -57,10 +57,10 @@ Play asks [how to play](#the-window-of-modes) first. What the rest of this docum
 
 Everybody starts at once, whoever is deleted is out, and the island is wiped from the sea inwards until there is one left. The endless match has no beginning, no end and no winner: this one has the three. The numbers are in `packages/shared/src/modes.ts`.
 
-1. **Wait** up to 15 seconds for other people. Bots take the places that are left, up to 24.
+1. **Wait** about 15 seconds for other people, a little more if somebody comes at the last moment. Bots take the places that are left, up to 24.
 2. **Land on the coast,** all around and away from each other. At random over the island, those deleted in the first minute went from 15% to 24%.
 3. **Hunt and buy** as always. The closer to the middle, the better, and the edge pushes everybody there.
-4. **Leave or stay.** One can upload until 4:45, before the last three circles. Afterwards the cloud is closed.
+4. **Leave or stay.** One can start to upload until 4:45, before the last three circles. Afterwards the cloud is closed.
 5. **Be the last one.** The winner has 6 seconds to pick up what is around, and then goes home with everything.
 
 ### The edge
@@ -112,7 +112,7 @@ Hard bots are 17% of them and win 35%. With `npm run arena -- --eliminations 48`
 
 - **The final screen says the place** before anything else, what goes home and why.
 - **Whoever is out can watch** the others, starting with whoever deleted them, or go to another match at once. Nobody has to wait. They see what the one they follow could see, and can tell nobody in the game.
-- **A cut in the connection** works as in [the endless one](#when-the-connection-drops). When [a new version](#when-a-new-version-comes-in) comes in, everybody alive goes home with what they carry, without a prize.
+- **A cut in the connection** works as in [the endless one](#when-the-connection-drops). When [a new version](#when-a-new-version-comes-in) comes in, everybody alive goes home with what they carry, without a prize unless they had already won.
 
 ### Matches of one's own
 

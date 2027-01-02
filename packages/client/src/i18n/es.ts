@@ -192,7 +192,7 @@ export const es: Texts = {
     title: '¿Cómo quieres jugar?', which: 'Cómo vais a jugar', code: 'Código', enter: 'Entrar', own: 'Una partida propia', ownHelp: 'Con tus amigos, o solo con bots. Lo que ganes o pierdas ahí no se guarda.',
     playing: '{n} jugando ahora', nobody: 'Todavía nadie, pero hay bots', oneWaits: 'Hay una persona esperando. Empieza en {s} s', someWait: 'Hay {n} personas esperando. Empieza en {s} s',
     king: { name: 'Rey de la isla', text: 'Una partida sin fin. Gana tokens, súbelos cuando quieras y vuelve todas las veces que te apetezca.', long: 'Sin final', keep: 'Te quedas lo que subas' },
-    elimination: { name: 'Eliminación', text: 'Empezáis todos a la vez y solo hay una vida. La isla se va borrando desde el mar hasta que queda uno.', long: '{n} bits, 7 minutos', keep: 'Hasta +{n} tokens' },
+    elimination: { name: 'Eliminación', text: 'Empezáis todos a la vez y solo hay una vida. La isla se va borrando desde el mar hasta que queda uno.', long: '{n} bits, {m} minutos', keep: 'Hasta +{n} tokens' },
   },
   round: {
     begins: 'Una sola vida. Quédate dentro del círculo y sé el último en pie', left: 'Quedan {n} de {of}', closes: 'La isla encoge en {time}', closing: 'La isla está encogiendo: {time}', closed: 'Ya no queda isla', inwards: '{n} m', outside: '¡Vuelve dentro!',
@@ -200,10 +200,10 @@ export const es: Texts = {
     place: 'Puesto {n} de {of}', won: '¡Último bit en pie!', prize: '+{n} por ganar', home: 'La mitad de lo que ganaste y {n} por tu puesto', homeOnly: 'La mitad de lo que ganaste llega a casa', byEdge: 'Te has borrado con la isla', watch: 'Ver cómo acaba',
     watching: 'Estás viendo a {name}', looking: 'Estás viendo la partida', winner: 'Ha ganado {name}', next: 'Ver a otro',
     alone: 'Buscando a más gente. Los bots ocupan los otros {left} huecos.', only: 'Por ahora solo estás tú. Los bots ocupan los otros {left} huecos.', people: 'Sois {n}. Los bots ocupan los otros {left} huecos.', hosts: 'La empieza {name}.', still: 'La partida de antes no ha acabado todavía. Entras en la siguiente.', start: 'Empezar',
-    rules: 'Durante los primeros minutos puedes subir e irte. Después, solo los últimos se llevan algo a casa.', played: 'Eliminaciones', wins: 'Eliminaciones ganadas', best: 'Mejor puesto', nth: 'n.º {n}',
+    rules: 'Durante los primeros minutos puedes subir e irte. Después, solo los últimos se llevan algo a casa.', played: 'Eliminaciones jugadas', wins: 'Eliminaciones ganadas', best: 'Mejor puesto', nth: 'n.º {n}',
   },
   prepare: {
-    helpOnce: 'Puedes llevar cosas por valor de hasta {max}. Tus tokens se quedan en casa.', riskyOnce: 'Lo pierdes si te eliminan, salvo que ganes.', leftHome: 'Aquí puedes llevar hasta {max}, así que esto se queda en casa: {what}.',
+    helpOnce: 'Puedes llevar cosas por valor de hasta {max}. Tus tokens se quedan en casa.', riskyOnce: 'Si te borran o te sales, lo pierdes. Si subes a tiempo o ganas, vuelve contigo.', leftHome: 'Aquí puedes llevar hasta {max}, así que esto se queda en casa: {what}.',
     title: '¿Qué te llevas a la isla?', help: 'Caben cosas por valor de {max} tokens como mucho. Las armas y habilidades básicas no cuentan.',
     safe: 'No lo pierdes', safeHelp: 'Sigue siendo tuyo aunque te borren o te salgas.', risky: 'Lo puedes perder', riskyHelp: 'Si te borran o te sales, lo pierdes. Si subes a la nube, vuelve contigo.', lent: 'De tu inventario',
     base: 'Arma básica', baseHelp: 'Va siempre contigo, aunque lleves otra.', oneAbility: 'Una habilidad, además de {name}', keptHelp: 'No lo pierdes mientras dure la protección, pero ocupa sitio.', points: '{n} puntos',

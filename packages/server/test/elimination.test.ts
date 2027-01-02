@@ -122,3 +122,25 @@ test('somebody may come at the last moment, but not hold the rest for ever', () 
   now = 0; for (let i = 0; i < 20; i++) { lobbies.enter(lobbies.public, someone()); now += 3000; lobbies.tick(); if (started.length > 1) break; } assert.ok(now <= (ELIMINATION.wait + 10) * 1000 + 3000, `${now}`);
   for (let i = 0; i < ELIMINATION.size; i++) assert.equal(lobbies.enter(lobbies.public, someone()), null); assert.equal(lobbies.enter(lobbies.public, someone()), 'full'); lobbies.tick(); assert.equal(started.at(-1), ELIMINATION.size, 'with everybody in there is nothing to wait for');
 });
+
+test('eliminations never take the room of the endless match', async () => {
+  const s = await startServer(readConfig({ PORT: '0', DATA_DIR: join(dir, 'small'), MAX_ROOMS: '2', ROOM_SIZE: '10' }, dir), { passwords: new QuickPasswords() }), old = server; server = s;
+  try {
+    const a = await page(), told = await a.hear('lobby'); assert.equal(told.of, 10, 'a small server has small ones'); const { sim } = await begin([a]); assert.equal(sim.bits.length, 10);
+    const b = await page(); assert.equal((await b.hear('error')).code, 'full'); const k = await page('', { mode: 'king' }); assert.equal((await k.hear('welcome')).mode, 'king'); await out([a, k]);
+  } finally { server = old; await s.close(); }
+});
+
+test('the prize of a guest waits for an account even if nothing else is left, and nobody uses the name of another', async () => {
+  const u = await signUp(), code = (await post('/api/rooms', { mode: 'elimination' })).body.code as string, x = await page('', { mode: undefined, name: u.name }, `?room=${code}`), shown = (await x.hear('lobby')).names![0]!; assert.ok(shown !== u.name && shown.startsWith(u.name.slice(0, 5)), shown); x.send({ t: 'leave' }); await x.closed;
+  const g = await page(); await g.hear('lobby'); const { sim, bits: [me] } = await begin([g]); for (const b of bots(sim).slice(1)) sim.wiped(b); me.tokens = 0; me.life.won = 700; sim.hurt(me, 9999, bots(sim)[0]);
+  const e = await g.hear('end'); assert.deepEqual([e.place, e.summary.tokens, e.prize, typeof e.claim], [2, 0, ELIMINATION.prizes[1], 'string']); const made = await post('/api/signup', { name: `last_${++n}`, password: 'correct horse', claim: [e.claim] }); assert.equal((await get('/api/me', made.cookie)).tokens, ELIMINATION.prizes[1]); await out([g]);
+});
+
+test('asking for another life in an elimination takes nothing out of the inventory', async () => {
+  const u = await signUp(), gun = keep(u.id, 'weapon', 'rifle'), a = await page(u.cookie); await a.hear('lobby'); const { sim, bits: [me] } = await begin([a]); sim.hurt(me, 9999, bots(sim)[0]); await a.hear('end'); a.send({ t: 'again', entry: 0, stored: gun }); await new Promise((ok) => setTimeout(ok, 60)); assert.ok(me.gone); assert.equal((await get('/api/me', u.cookie)).stored.length, 1); await out([a]);
+});
+
+test('those who wait hear something every few seconds', () => {
+  let now = 0, said = 0; const lobbies = new Lobbies(() => true, () => false, () => now); lobbies.open('AAAAAA', '', 'mixed'); lobbies.enter(lobbies.private.get('AAAAAA')!, { account: null, address: '', name: 'x', say() { said++; }, refuse() {} }); for (let i = 0; i < 100; i++) { now += 200; lobbies.tick(); } assert.equal(said, 6);
+});

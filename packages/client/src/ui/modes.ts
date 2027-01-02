@@ -1,5 +1,5 @@
 /** The window that opens with Play: how to play, and below it a match of one's own. */
-import { ELIMINATION, type Mode } from '@bitlets/shared';
+import { ELIMINATION, LONGEST, type Mode } from '@bitlets/shared';
 import { fill, number, t } from '../i18n/index.ts';
 import { api, type Modes } from '../net/api.ts';
 import { h } from './dom.ts';
@@ -34,7 +34,7 @@ export class ModesSheet {
     };
     const field = h('input', { value: this.code, maxLength: 8, placeholder: x.code, 'aria-label': x.code, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, 'data-item': 'code', oninput: () => { this.code = field.value.replace(/[^a-z0-9]/gi, '').toUpperCase(); if (field.value !== this.code) field.value = this.code; go.disabled = busy || !this.code; } });
     const go = h('button', { type: 'submit', 'data-item': 'enter', disabled: busy || !this.code }, x.enter);
-    return [h('h2', null, x.title), h('div', { class: 'modes' }, card('king', crownIcon(), [x.king.long, x.king.keep]), card('elimination', lastIcon(), [fill(x.elimination.long, { n: ELIMINATION.size }), fill(x.elimination.keep, { n: number(ELIMINATION.prizes[0]) })])),
+    return [h('h2', null, x.title), h('div', { class: 'modes' }, card('king', crownIcon(), [x.king.long, x.king.keep]), card('elimination', lastIcon(), [fill(x.elimination.long, { n: ELIMINATION.size, m: Math.floor(LONGEST / 60) }), fill(x.elimination.keep, { n: number(ELIMINATION.prizes[0]) })])),
       ...(rooms ? [h('section', { class: 'own-match' }, h('h3', null, x.own), h('p', { class: 'note' }, x.ownHelp), h('div', { class: 'own-ways' }, h('form', { onsubmit: (e: Event) => { e.preventDefault(); if (this.code && !busy) this.act.enter(this.code); } }, field, go), create ? h('button', { type: 'button', 'data-item': 'create', disabled: busy, onclick: () => this.act.create() }, t().createRoom) : null))] : [])];
   }
 }

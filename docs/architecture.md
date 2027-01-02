@@ -75,12 +75,12 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
 
 ## Rooms
 
-- **Play** and King of the island joins the fullest public room with space, or opens one.
+- **King of the island** joins the fullest public room with space, or opens one.
 - **Elimination** goes through a waiting room first (`match/lobbies.ts`): one for everybody and one for each private match. Nothing leaves the account until it starts. Then there is a new `Room` for those who were waiting, which takes nobody else and closes when nobody is in it.
 - **What a mode changes** is in `packages/shared/src/modes.ts` (numbers) and `sim/elimination.ts` (the edge, places and who has won, which the simulation asks for). `Room.mode` says which one it is, and everything that says no mode is the endless one.
 - **Whoever is out of an elimination** keeps the connection and gets the snapshots of the bit that they follow (`watches`), so they are never sent more than what that one could see.
 - **A private elimination** keeps its code: those who come back to it, or come late, wait for the next one. The first of those who wait says when.
-- **Create match** opens a private room with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
+- **Create match** opens a private room, or a waiting room for an elimination, with a six-character code and the bots that its creator wants. Private rooms never write tokens, collection or telemetry, so
   friends cannot trade deletions for profit.
 - `GET /api/modes` says how many people there are in each mode and how many wait, and `POST /api/rooms/look` which mode is behind a code.
 - Empty rooms close after a minute. One address may have two private rooms open at once.
@@ -537,7 +537,7 @@ the options. It only accepts servers on the same computer unless you say the ser
 | `DATA_DIR` | `./data` | Where the database lives |
 | `SERVER_NAME` | `Bitlets` | Shown in the menu, under the title, unless it is `Bitlets`. 40 letters at most |
 | `ROOM_SIZE` | `40` | Bits per room, bots included |
-| `MAX_ROOMS` | `8` | Rooms open at once. A quarter of them, at least one, is kept for public matches |
+| `MAX_ROOMS` | `8` | Rooms open at once. A quarter of them, at least one, is kept for King of the island: neither private matches nor eliminations can take it |
 | `ALLOW_PRIVATE_ROOMS` | `true` | Whether players can create matches |
 | `ALLOW_SIGNUP` | `true` | Whether new accounts can be created |
 | `SUGGESTIONS` | `false` | Whether the menu has a form where players [suggest improvements](#suggestions). Off by default, because ideas about the game are of little use to someone who only hosts it |

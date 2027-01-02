@@ -112,7 +112,7 @@ export class Menu {
   depart(back: (() => void) | null = null, mode: Mode | null = null) {
     if (this.busy) return; const { room, friends } = this.session;
     // Friends play the endless one, and the code of a private match says which one it is. Whoever has not taken anything home yet goes straight to the one that has room to learn.
-    if (!room) { if (friends) mode = 'king'; else if (!mode && !this.first.before && !this.first.has('armory')) mode = 'king'; if (!mode) { this.first.leave(); this.error = ''; if (this.sheet !== 'modes') this.open('modes'); this.openedAt = performance.now(); this.panel.querySelector<HTMLElement>('.mode')?.focus({ preventScroll: true }); return; } }
+    if (!room) { if (friends || this.session.info?.onlyKing) mode = 'king'; else if (!mode && !this.first.before && !this.first.has('armory')) mode = 'king'; if (!mode) { this.first.leave(); this.error = ''; if (this.sheet !== 'modes') this.open('modes'); this.openedAt = performance.now(); this.panel.querySelector<HTMLElement>('.mode')?.focus({ preventScroll: true }); return; } }
     // Somebody may have given them a link, and only the server knows what is behind it.
     else if (!mode) { this.act.enter(room); return; }
     // The second click of a double click on Play is not an answer either.
@@ -125,11 +125,13 @@ export class Menu {
   }
   /** What they are going to play. What was chosen and does not fit in it stays at home, from what can be told apart the least: it says so. */
   playing(mode: Mode) {
+    // What had stayed at home for another way of playing is chosen again, unless something else has taken its place.
+    const { aside } = this; this.aside = {}; for (const slot of Object.keys(aside) as Slot[]) if (!this[slot === 'chosen' ? 'stored' : slot === 'chosenAbility' ? 'found' : 'armor']) this[slot] = aside[slot]!;
     this.mode = mode; const out: string[] = [], { stored, found, armor } = this;
-    if (this.room(this.worn) < 0 && armor) { this.chosenArmor = null; out.push(itemName(armor.armor)); } if (this.room() < 0 && found) { this.chosenAbility = null; out.push(t().ability[found.ability]); } if (this.room() < 0 && stored) { this.chosen = null; out.push(weaponName(stored.weapon, stored.skin, stored.trait)); }
+    if (this.room(this.worn) < 0 && armor) { this.aside.chosenArmor = armor.id; this.chosenArmor = null; out.push(itemName(armor.armor)); } if (this.room() < 0 && found) { this.aside.chosenAbility = found.id; this.chosenAbility = null; out.push(t().ability[found.ability]); } if (this.room() < 0 && stored) { this.aside.chosen = stored.id; this.chosen = null; out.push(weaponName(stored.weapon, stored.skin, stored.trait)); }
     this.left = out.length ? fill(t().prepare.leftHome, { what: list(out), max: number(this.limit) }) : '';
   }
-  /** What had to stay at home for the way of playing that they have chosen. */ private left = '';
+  /** What had to stay at home for the way of playing that they have chosen: what it says, and which ones. */ private left = ''; private aside: Partial<Record<Slot, number>> = {};
   private get limit() { return mostIn(this.mode); }
   /** Closes that window without going anywhere. Once they are on their way it is too late. */
   private stay() { if (this.busy) return; const { before, sheet } = this, back = sheet === 'prepare' && !before && !this.session.room && !this.session.friends; this.open(null); if (before) before.go(); else if (back) this.depart(); else this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); }
@@ -147,10 +149,10 @@ export class Menu {
   private onePatch(id: PatchId, n: 1 | -1) { const { patches } = this.supplies, stock = this.session.profile?.supplies.patches[id] ?? 0; if (n > 0 && patches.length < MAX_PATCHES && patches.filter((q) => q === id).length < stock && PATCHES[id].price > this.room(this.worn + suppliesPrice(this.supplies))) this.say(fill(t().prepare.tooMuch, { max: this.limit })); else this.takePatch(id, n); }
   /** To where something that has just opened is. */
   private introduce(step: Step) { this.first.meet(step); if (step === 'city') { this.act.city(); return; } const s: Sheet = step === 'league' ? 'ranking' : step === 'shop' ? 'shop' : 'inventory'; if (this.sheet !== s) this.open(s); if (step === 'challenges') this.bag.dare(); else if (step === 'armory') this.bag.home(); this.render(); }
-  show(error = '') { /* What the window said may no longer be so, such as that it was a private match. */ if (this.sheet === 'prepare' || this.sheet === 'modes') this.open(null); this.mode = 'king'; this.first.visit(); this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
+  show(error = '') { /* What the window said may no longer be so, such as that it was a private match. */ if (this.sheet === 'prepare' || this.sheet === 'modes') this.open(null); this.playing('king'); this.first.visit(); this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.ways.watch(false); this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
-  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.ways.watch(this.sheet === 'modes'); this.pressed = null; this.yielded = ''; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') { this.first.meet('armory'); this.bag.home(); } this.returning = this.homeward = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
+  open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; /* Everything but that window is about the endless one. */ if (this.sheet !== 'prepare') this.playing('king'); this.ways.watch(this.sheet === 'modes'); this.pressed = null; this.yielded = ''; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') { this.first.meet('armory'); this.bag.home(); } this.returning = this.homeward = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
   /** Opens the form for suggestions. With `later`, once the server has said that it takes them. */
   askForIdeas(later = false) { if (later) this.wanted = true; else if (this.sheet !== 'suggest') this.open('suggest'); }
   /** Goes straight to creating an account, to keep a haul or, with `homeward`, to have a plot. */
@@ -271,7 +273,7 @@ export class Menu {
   say(error: string) { this.error = error; this.render(); }
   /** The match has it now. What is protected stays, and stays chosen. A private match only has a copy of the rest, so it can go again. Returns whether any of it can be lost. */
   taken(isPrivate: boolean, wears: Outfit | null): boolean {
-    this.copy = isPrivate; this.first.leave();
+    this.copy = isPrivate; this.aside = {}; this.first.leave();
     if (wears) { this.settings.outfit = wears; saveSettings(this.settings); } this.armory.reset();
     const { stored, found, armor } = this; if (!isPrivate) this.back = {}; else { if (stored && !isProtected(stored)) this.back.chosen = stored.id; if (found && !isProtected(found)) this.back.chosenAbility = found.id; if (armor) this.back.chosenArmor = armor.id; }
     // They have left the inventory, and the page would count on them until it asks again.

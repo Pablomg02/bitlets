@@ -114,3 +114,12 @@ test('without a network it counts down, tries less often once the bit has gone, 
   const before = Fake.all.length; assert.ok(before > 20); wait(40); assert.equal(c.waits, 0); const then = Fake.all.length; wait(30); assert.ok(Fake.all.length - then < 10, `${Fake.all.length - then} tries`); assert.ok(c.alive);
   place.run('http://localhost/', () => c.hurry()); assert.equal(Fake.all.at(-1)!.readyState, 1); wait(300); assert.equal(said.at(-1), 'closed'); assert.ok(!c.alive);
 });
+
+test('a cut in the waiting room of an elimination goes back to waiting, however the connection is lost', async (t) => {
+  const net = new Network(), href = await net.open(), code = server.rooms.invite(href, 'easy', 'elimination')!, lobby = server.rooms.lobbies.private.get(code)!, said: string[] = [], heard: string[] = [];
+  const c = place.run(href, () => new Connection(code, { name: 'Tester', look: { shape: 'pill', color: 1, eyes: 'dots', hat: 'none' }, weapon: 'pistol', skin: 'stock', abilities: ['dash', 'blink'], entry: 0 }, { message: (m) => { heard.push(m.t); }, status: (s, e) => { said.push(e ? `${s} ${e}` : s); } }));
+  t.after(() => { c.leave(); net.close(); }); const until = async (test: () => unknown, what: string) => { for (const end = Date.now() + 20_000; !test(); await sleep(10)) if (Date.now() > end) throw new Error(`Never ${what}: ${said.join()} ${heard.join()}`); };
+  await until(() => lobby.waiting.length === 1, 'waited'); net.reset(); await until(() => !lobby.waiting.length, 'left'); await until(() => lobby.waiting.length === 1, 'waited again');
+  const before = lobby.waiting[0]; net.cut(); await sleep(12_600); net.heal(); await until(() => lobby.waiting.length === 1 && lobby.waiting[0] !== before, 'noticed the silence'); await until(() => heard.at(-1) === 'lobby', 'heard it');
+  assert.deepEqual(said, ['connecting']); c.start(); await until(() => heard.includes('welcome'), 'started'); assert.equal(said.at(-1), 'playing');
+});
