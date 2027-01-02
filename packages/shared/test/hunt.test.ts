@@ -28,7 +28,7 @@ test('only the ones that are bold, armed and well go, and they give up when ther
 test('a pact, a white flag, no bullets or too much time call it off, and the minute of peace begins then', () => {
   const ends: [string, (c: ReturnType<typeof chase>, b: Bit) => void][] = [['pact', ({ me }, b) => { b.boss = me; }], ['flag', ({ sim, me }, b) => { b.brain!.manners.calm.set(me.life, sim.time + 30); }], ['bullets', (_c, b) => { b.weapon.loaded = b.base.loaded = 0; for (const k of Object.keys(b.ammo)) b.ammo[k as 'rifle'] = 0; }], ['time', (_c, b) => { b.brain!.hunting = HUNT.gives; }]];
   for (const [why, end] of ends) {
-    const c = chase(HUNT.from, [2400]), [b] = c.bots as [Bit]; run(c.sim, 1.1); assert.deepEqual(c.after(), [true], why); run(c.sim, 5); end(c, b); run(c.sim, 1.1, () => { if (why === 'bullets') for (const k of Object.keys(b.ammo)) b.ammo[k as 'rifle'] = 0; }); assert.deepEqual(c.after(), [false], why); assert.ok(b.brain!.target !== c.me || why === 'time', why);
+    const c = chase(HUNT.from, [2400]), [b] = c.bots as [Bit]; run(c.sim, 1.1); assert.deepEqual(c.after(), [true], why); run(c.sim, 5); end(c, b); run(c.sim, 1.1, () => { if (why === 'bullets') for (const k of Object.keys(b.ammo)) b.ammo[k as 'rifle'] = 0; }); assert.deepEqual(c.after(), [false], why); assert.ok(b.brain!.target !== c.me, why);
     const since = c.sim.time - c.sim.hunted.get(c.me)!; assert.ok(since < 2.2, `${why} ${since}`);
   }
 });

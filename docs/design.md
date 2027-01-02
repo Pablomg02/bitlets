@@ -166,7 +166,7 @@ The map says who is in the lead and the beam of an upload is seen from far away,
 - **They are bold, have a weapon that they have found and are well.** The easy ones never go. They do not stop for bugs on their way.
 - **Whoever is hunted is told.** There is time to get ready: they come from up to 75 m away.
 - **Once they fall or give up, a minute of peace.** They give up after 45 s. So there is a way to play it: deal with whoever comes, and upload then.
-- **A pact, a white flag and the peace around The Monolith call them off,** and they lose whoever hides.
+- **A pact and the peace around The Monolith call them off,** and they lose whoever hides. So does a white flag, if they accept it, and with so much at stake they hardly ever do.
 
 | | Before | Now |
 |---|---|---|

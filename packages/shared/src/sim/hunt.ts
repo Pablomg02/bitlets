@@ -5,7 +5,7 @@
 import { HUNT } from '../content.ts';
 import { isArmed } from '../gun.ts';
 import { shareRaid } from './mega.ts';
-import { holdsBack } from './peace.ts';
+import { holdsBack, settle } from './peace.ts';
 import { isHidden } from './patches.ts';
 import type { Sim } from './sim.ts';
 import type { Bit, Brain } from './types.ts';
@@ -27,7 +27,10 @@ export function stepHunt(sim: Sim) {
   for (const b of sim.bits) {
     const { brain } = b, prey = brain?.prey; if (!brain || !prey) continue;
     // The rest begins once nobody is after it any more.
-    if (b.gone || b.hp < 45 || ++brain.hunting > HUNT.gives || !reachOf(prey, lead) || !isFree(sim, b, prey)) { brain.prey = null; if (brain.foe === prey && (sim.sameTeam(b, prey) || holdsBack(sim, b, prey))) brain.foe = null; } else sim.hunted.set(prey, sim.time);
+    const tired = ++brain.hunting > HUNT.gives; if (b.gone || b.hp < 45 || tired || !reachOf(prey, lead) || !isFree(sim, b, prey)) {
+      // Whoever gives up leaves them alone for as long as the rest lasts, unless they come for it.
+      if (tired) settle(sim, b, prey, HUNT.rest); brain.prey = null; if (brain.foe === prey && (sim.sameTeam(b, prey) || holdsBack(sim, b, prey) || shareRaid(sim, b, prey))) brain.foe = null;
+    } else sim.hunted.set(prey, sim.time);
   }
   for (const [b, at] of sim.hunted) if (b.gone || sim.time - at > HUNT.rest) sim.hunted.delete(b);
   for (const prey of sim.bits) {
