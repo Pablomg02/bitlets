@@ -210,7 +210,7 @@ Pressing Play opens one window, and everything that goes to the island is chosen
 | You delete a bug | Tokens drop on the ground; anyone can take them |
 | You delete a bit | Half of theirs drops; the other half disappears |
 | You buy from a machine | Your score goes down by the price |
-| You upload | All of them go to your account, with [a bonus](#the-bonus-for-staying) if you have won a lot. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables |
+| You upload | All of them go to your account, with [a bonus](#the-bonus-for-staying) if you have won a lot. The weapon and the ability you have found go to your inventory, and so do your armour, bullets and consumables. The bugs that you carry in [jars](#bugs-in-a-jar) go to your plot |
 | It is your first upload of the day, in a public match | 50 more, if that life has won at least 50 |
 | You buy in [the armoury](#the-armoury) | It comes out of the saved ones |
 | You sell something stored | You get half its price |
@@ -550,13 +550,36 @@ Four things for the garden that are on sale until Monday at 00:00 UTC, when the 
 - **What one has bought is like anything else.** It stays, moves and sells by the same rules, whatever is on the shelf.
 - All twelve cost 21,270 tokens: 35 hours of whoever is learning and 13 of whoever plays well.
 
+### Pets
+
+Bugs that somebody has brought home alive [in a jar](#bugs-in-a-jar). They walk around the plot for good, and nobody has to do anything for them: they do not eat, being away costs nothing, and they never help on the island. What each kind is, is in `PETS`, in `content.ts`, and the rest in `packages/shared/src/pets.ts`.
+
+- **Up to 4 are out at once and 24 in all.** The rest wait at home, in their jars. One that arrives goes out if there is room. With 24 already, those that come next go free, and the final screen says so.
+- **Their names come from a list of 24,** in both languages, so that nobody reads what somebody else has written. Each one arrives with a name that no other there has, and its owner can choose another.
+- **They cannot be sold.** They can be let go, which gives nothing and asks first, because there is no way back.
+- **Starting over keeps them,** as the rest of the plot. Putting everybody back to zero does not.
+- **Neighbours see the ones that are out,** with their names. Guests have none in their trial plot: one that they upload waits for their account, as the rest does.
+- **The worm in its glass box is something else.** The house gives it for an errand, it is a thing of the garden, and it takes no place among the pets. Catching a bug does not count for an errand or a challenge that asks to delete it.
+
+Each kind goes around in its own way:
+
+| Pet | Rarity | At home |
+|---|---|---|
+| Leak | Common | Strolls |
+| Worm | Common | Crawls slowly and hardly ever stops |
+| Daemon | Rare | Runs from end to end |
+| Shell | Rare | Stands guard by the door |
+| Miner | Rare | Digs, always in the same place |
+| Trojan | Ultra rare | Stays still for so long that it looks like something else |
+| Sniffer | Ultra rare | Follows its owner |
+
 ### Errands from the house
 
 The house asks for something from the island and gives a thing that is not sold anywhere, so that the plot tells what its owner has done. They are in `ERRANDS`, in `packages/shared/src/errands.ts`.
 
 | Errand | It gives | How often a bot does it in 30 minutes |
 |---|---|---|
-| Delete 5 worms | A pet worm | 9 to 20 worms |
+| Delete 5 worms | A worm in its glass box | 9 to 20 worms |
 | Open 4 chests | A box of flowers | 0.4 to 5 chests |
 | Ride 1.5 km | A retired scooter | They do not ride |
 | Delete 3 miners | A mine cart | 1 to 2 miners |
@@ -639,9 +662,9 @@ When the capacity for the next level of [the workbench](#the-workbench) is there
 One's plot is in a city, with neighbours to visit. It is only for looking: nobody can touch, take or leave anything in the plot of somebody else. Every number is in `CITY`, in `packages/shared/src/city.ts`.
 
 - **A city has 14 plots,** in three terraces, one above another. In each one lives a person or a bot, so no street is ever empty and it is good with nobody else around.
-- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. When what they build is written again, those that are already there have a slightly different plot from one day to the next. They only use what is always on sale, so what comes from the shelf or from an errand is always of a person. After some weeks or months they move out, and another one starts from nothing.
+- **Bots are always marked as bots.** A person may have the same name as a bot of their city, and the mark is what tells them apart. Bots build by the rules of the plot with the tokens that somebody with their patience would have earned. When what they build is written again, those that are already there have a slightly different plot from one day to the next. They only use what is always on sale, so what comes from the shelf or from an errand, and any pet, is always of a person. After some weeks or months they move out, and another one starts from nothing.
 - **A person gets a seat when they say that they want to live there,** in the city with the most people that still has room. A bot makes way for them. Having a plot is not enough, nor is following a link, so nobody is seen without having chosen to go in.
-- **Neighbours see the house, what there is in the plot and where, the name and the look.** Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
+- **Neighbours see the house, what there is in the plot and where, the name and the look.** Also [the pets](#pets) that are out, with their names. Never tokens, what anything cost, when it was bought, what the servers have made, what one keeps, or when somebody was last here.
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).
 - **Somebody who finds a plot offensive can report it.** It is one press and a question, without writing anything. Nothing is hidden by itself, or a few people could hide anybody: whoever runs the server looks at it and decides. What they take out of sight, only they can show again, and its owner is told.
 - **The seat waits for 30 days without coming,** and a month more if the server has been stopped for over a week. Then it is free, and whoever comes back and goes in again has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
@@ -1047,6 +1070,7 @@ Patch is one of them. The code calls all of them patches.
 | Bullet box | 30 | Fills the reserve of the weapon in the hands or, if it uses no bullets, of the other one |
 | Frost grenade | 50 | Thrown up to 8 m away. Whoever is within 2.8 m when it lands goes at half speed for 3 s |
 | Smoke | 40 | A cloud 7.5 m wide, where you are, for 6 s. Nobody can see who is inside |
+| Jar | 40 | Catches alive the closest weak bug within 2.8 m, to take it home as [a pet](#bugs-in-a-jar) |
 
 **People find them.** The first bug that somebody deletes in each life always drops a Patch, which cannot go to the inventory. After that, a leak drops something 4 times out of 100, a daemon 10, a
 trojan 15, a sniffer 20, a shell 12, a worm 8 and a miner 15. The big ones always do.
@@ -1086,6 +1110,38 @@ kind, over 12 rooms of 15 minutes, to within half a deletion:
 | Smoke | 3.5 | 4.0 |
 
 People will get more out of the grenade and the smoke than bots do, so watch them with real players.
+
+### Bugs in a jar
+
+A jar catches a bug alive. It is used like any other consumable, with its key or its button, and nothing has to be aimed.
+
+| Bug | Goes in with at most | Rarity |
+|---|---|---|
+| Leak, worm and the halves of a worm | 50% of its health | Common |
+| Daemon, shell and miner | 35% | Rare |
+| Trojan and sniffer | 20% | Ultra rare |
+
+- **One sees when it can be done.** With a jar, the bar of each bug has a mark where it gets weak. From there on it has a jar above it, and the button of the jar lights up. Used too early, or on one of the big ones, it says why and is not spent.
+- **The big ones do not fit:** The Overflow, The Ransomware and The Monolith. Nor do helpers.
+- **It pays less than deleting it.** The bug leaves no tokens, weapon or anything else, it does not count as deleted, and nobody can sell it, dead or alive. So a jar costs 40 and gives no tokens back.
+- **It is no way out of a fight.** By the time that a dangerous bug goes in, most of the fight is over. Another one comes back later, as after deleting it, and catching it ends the cloak and gives one away in smoke.
+- **The full jar stays in its place,** among the three consumables. To make room, press twice and the bug goes free. It never helps.
+- **Whoever is deleted drops them,** and anybody with a free place can pick them up. Uploading takes them [home](#pets). Empty jars go to the inventory, as the other consumables.
+
+What happens to them in each case:
+
+| Case | The bugs in jars |
+|---|---|
+| Private match | They can be caught, and nothing goes home |
+| Guest | They wait for the account, with the rest of the upload |
+| Elimination | They go home with whoever uploads in time or wins. The rest lose them |
+| The server stops or is updated | They go home, as if they had been uploaded |
+| The connection drops | They wait with the bit. If it is deleted meanwhile, what is said afterwards names them |
+| Leaving the match | Lost |
+| Friends and allies | Of whoever used the jar. To hand one over, there is no other way than being deleted |
+| Bots | They catch one at a time when they have a jar, never one whose weapon they could take. They upload it like the rest, and it goes nowhere |
+
+With a pistol and a jar that worked from any distance, which is more than one can do, a normal bot alone with a Trojan needed 3.9 s instead of 5.4, and beat a sniffer 39 times out of 100 instead of 23. That was with a quarter of their health, and now it is a fifth. In rooms of 40 bots, with jars and without them, they delete each other as often, upload as often and get as many tokens out of bugs.
 
 ## Challenges
 
