@@ -35,8 +35,8 @@ const TEAM = '#7ef0b0';
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, market: 150, open: 62 };
 /** Hats that would hide the health if it were not higher. */
 const TALL: ReadonlySet<Hat> = new Set<Hat>(['cone', 'plant', 'tinfoil', 'anvil', 'tophat']);
-/** Health under which the picture warns, and seconds of each beat. */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** Health under which the picture warns, and seconds of each beat. */
 const LOW_HEALTH = 30, BEAT = 1.5;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88, ransomware: 150, overflow: 140, monolith: 320 } as const;
 
@@ -53,7 +53,7 @@ export class Overlay {
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d')!; this.edge.className = 'danger'; this.edge.hidden = true; canvas.before(this.edge); }
   resize(w: number, h: number) { const r = Math.min(2, devicePixelRatio || 1); this.w = w; this.h = h; this.canvas.width = w * r; this.canvas.height = h * r; this.c.setTransform(r, 0, 0, r, 0, 0); }
 
-  draw(match: Match, view: GameView, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; hint: Hint | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
+  draw(match: Match, view: GameView, o: { names: boolean; /** Whether to show who is making the sign of peace. */ signs: boolean; /** Whether to say where to buy and to improve a weapon. */ places: boolean; hint: Hint | null; /** Whether a button on the screen already says what the hint does: it only has to show with what. */ button: boolean; /** Where the thumb is aiming. */ guide: Guide | null; /** Nothing may move that does not have to. */ still: boolean }) {
     const { c, w, h } = this, { scene, id } = match; c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.lineJoin = 'round';
     const me = scene.bits.find((b) => b.id === id); if (o.guide && me) this.guide(me, o.guide, view);
     if (o.names) {
@@ -77,8 +77,8 @@ export class Overlay {
       }
       for (const b of scene.bugs) if (b.type === 'monolith') { if (match.nearMega) this.mega(b.hp, match.mega![5]); } else if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
-    if (o.names) this.named(match, view, o.hint);
-    if (o.names && me && match.me) this.places(match, me, view);
+    if (o.places) this.named(match, view, o.hint);
+    if (o.places && me && match.me) this.places(match, me, view);
     if (o.signs) this.signs(match, view, o.names, o.still);
     for (const n of match.numbers) this.damage(n, view);
     if (me) this.friends(match, me, view);
@@ -120,9 +120,9 @@ export class Overlay {
   /** The same arrows as for friends, for the places that are out of the picture. They are faint until what we carry pays for something there. */
   private places(match: Match, me: { x: number; y: number }, view: GameView) {
     const { c, w, h } = this, x = t(), names: Record<PlaceKind, string> = { workshop: x.workshop, market: x.market, machine: x.machine }, [across, down] = this.oval();
-    const out = destinations(me, match.me!, match.market, match.wares).filter((p) => !this.inPicture(p, me, view)), way = (p: Place) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
+    const out = destinations(me, match.me!, match.market, match.wares).filter((p) => !this.inPicture(p, me, view)), way = (p: { x: number; y: number }) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
     // On a phone there is no room for the names next to the buttons: the drawing and the colour are those of the place.
-    const low = h < LOW; spread(out.map(way), across, down, low ? 60 : ARROWS).forEach((a, i) => {
+    const low = h < LOW, friends = this.away(match, me, view).map((f) => way(f)); spread(out.map(way), across, down, low ? 60 : ARROWS, friends).forEach((a, i) => {
       const p = out[i]!, to = way(p), ca = Math.cos(to), sa = Math.sin(to), px = w / 2 + Math.cos(a) * across, py = Math.min(h / 2 + Math.sin(a) * down, h - (low ? 104 : 128)), size = (p.worth ? 1.15 : 0.9) * (low ? 0.85 : 1), color = PLACE_COLORS[p.kind];
       c.globalAlpha = p.worth ? 1 : 0.62;
       const tip: Shape = [[28, 0], [17, -9], [17, 9]], edge: Shape = [[33, 0], [15, -15], [15, 15]], turned = (list: Shape): Shape => list.map(([q, r]) => [q * ca - r * sa, q * sa + r * ca]);
@@ -132,6 +132,10 @@ export class Overlay {
       if (low || !p.worth) this.outlined(far, px, ty, 12); else { c.font = `13px ${TITLE}`; const half = c.measureText(names[p.kind]).width / 2 + 6, tx = clamp(px, half, w - half); this.outlined(names[p.kind], tx, ty - (under ? 0 : 14), 13, color); this.outlined(far, tx, ty + (under ? 14 : 0), 12); }
       c.globalAlpha = 1;
     });
+  }
+  /** The friends who are out of the picture. */
+  private away(match: Match, me: { x: number; y: number }, view: GameView) {
+    return match.friends.flatMap(([id, name, fx, fy, hp]) => { const { x, y } = match.scene.bits.find((b) => b.id === id) ?? { x: fx, y: fy }; return hp && !this.inPicture({ x, y }, me, view) ? [{ name, x, y }] : []; });
   }
   /** Half of the width and of the height of the oval where arrows go, which leaves the corners to the map and the buttons. */
   private oval(): [number, number] { return [this.w / 2 - 64, this.h / 2 - Math.min(96, this.h * 0.17)]; }
@@ -143,9 +147,8 @@ export class Overlay {
   /** Whoever is out of the picture: which way and how far. */
   private friends(match: Match, me: { x: number; y: number }, view: GameView) {
     const { c, w, h } = this;
-    for (const [id, name, fx, fy, hp] of match.friends) {
-      if (!hp) continue; const { x, y } = match.scene.bits.find((b) => b.id === id) ?? { x: fx, y: fy }, dx = x - me.x, dy = y - me.y, far = Math.hypot(dx, dy);
-      if (this.inPicture({ x, y }, me, view)) continue;
+    for (const { name, x, y } of this.away(match, me, view)) {
+      const dx = x - me.x, dy = y - me.y, far = Math.hypot(dx, dy);
       const a = Math.atan2(dy * 0.75, dx), ca = Math.cos(a), sa = Math.sin(a), [across, down] = this.oval(), px = w / 2 + ca * across, py = h / 2 + sa * down;
       const turned = (list: Shape): Shape => list.map(([p, q]) => [p * ca - q * sa, p * sa + q * ca]);
       this.poly(turned([[17, 0], [-10, -14], [-5, 0], [-10, 14]]), px, py, 1, INK); this.poly(turned([[11, 0], [-5, -8], [-1, 0], [-5, 8]]), px, py, 1, TEAM);

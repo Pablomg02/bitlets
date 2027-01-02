@@ -22,7 +22,12 @@ test('the black market only has an arrow when going there makes sense', () => {
   assert.equal(where(rich, [2, 1, 4, 0, 0]).has('market'), false, 'there is nothing left'); assert.equal(where(rich, [2, 0, 55, 0, 0]).has('market'), false); assert.equal(where(rich, [2, 0, 20, 0, 0]).get('market')!.worth, false, 'it is about to open');
 });
 
+test('close to the square there is no arrow to each of its machines: the one of the workshop leads there, also for the first weapon', () => {
+  const me = { ...rich, won: 0 }; for (const x of [SQUARE.x - 6, SQUARE.x + 6]) { const out = destinations({ x, y: SQUARE.y - 1000 }, me, null, []); assert.deepEqual(out.map((p) => [p.kind, p.worth]), [['workshop', true]]); }
+});
+
 test('arrows that point the same way go next to each other, and the rest stay where they were', () => {
   const at = (a: number) => [Math.cos(a) * 500, Math.sin(a) * 300] as const, [a, b, c, d] = spread([0.1, 0.12, 0.08, 3], 500, 300, 80) as [number, number, number, number];
   assert.deepEqual([a, d], [0.1, 3]); const all = [a, b, c, d].map(at); for (const [i, p] of all.entries()) for (const q of all.slice(i + 1)) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 80); for (const q of [b, c]) assert.ok(Math.abs(q - a) < 0.7);
+  const [beside] = spread([1], 500, 300, 80, [1]) as [number], [p, q] = [at(beside), at(1)]; assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 80, 'friends stay where they are');
 });

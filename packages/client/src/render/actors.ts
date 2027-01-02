@@ -264,9 +264,10 @@ export class Actors {
   }
 
   /* ---------- Vehicles, machines, bullets and loot ---------- */
-  /** A column of light over what is worth finding. Wider and fainter than the one of whoever uploads, and it starts above the heads, so nobody hides in it nor takes one for the other. */
-  private beacon(x: number, y: number, tint: string, t: number) {
-    for (const [r, o] of [[34, 0.13], [15, 0.24 + Math.sin(t * 1.6) * 0.05]] as const) this.flat(this.beam, x, 640, y, 1, tint, o).scale.set(r, 980, r);
+  /** A column of light over what is worth finding. Wider and fainter than the one of whoever uploads, and it starts above the heads, so nobody hides in it nor takes one for the other. Seen from the south it would cover whoever is behind, so it fades as we come close: by then its name is in sight. */
+  private beacon(s: SceneState, x: number, y: number, tint: string, t: number) {
+    const me = s.bits.find((b) => b.me), near = me ? clamp((Math.hypot(me.x - x, me.y - y) - 700) / 500, 0.2, 1) : 1;
+    for (const [r, o] of [[34, 0.13], [15, 0.24 + Math.sin(t * 1.6) * 0.05]] as const) this.flat(this.beam, x, 640, y, 1, tint, o * near).scale.set(r, 980, r);
     const k = (t * 0.35) % 1; this.flat(this.ringShape, x, 4, y, 70 + k * 90, tint, (1 - k) * 0.7);
   }
   private things(s: SceneState, t: number) {
@@ -274,10 +275,10 @@ export class Actors {
       const m = this.solid('vehicle'); m.geometry = vehicleModel(v.kind); m.position.set(v.x, 0, v.y); m.rotation.order = 'YXZ'; m.rotation.set(0, Math.PI / 2 - v.a, v.driver >= 0 ? 0 : 0.1); m.scale.setScalar(1.12);
       if (v.driver < 0) { const b = this.solid('battery', this.lit, false); b.geometry = unitBox(); b.position.set(v.x, v.kind === 'moto' ? 77 : 56, v.y); b.scale.set(34 * v.battery + 1, 5, 5); }
     }
-    for (const m of s.machines) { const a = this.solid('machine'); a.receiveShadow = true; a.geometry = machineModel(m.kind); a.position.set(m.x, 0, m.y); const f = this.solid('front', this.lit, false); f.geometry = machineFront(m.kind); f.position.copy(a.position); if (m.kind === 'upgrades') this.beacon(m.x, m.y, PLACE_COLORS.workshop, t); }
+    for (const m of s.machines) { const a = this.solid('machine'); a.receiveShadow = true; a.geometry = machineModel(m.kind); a.position.set(m.x, 0, m.y); const f = this.solid('front', this.lit, false); f.geometry = machineFront(m.kind); f.position.copy(a.position); if (m.kind === 'upgrades') this.beacon(s, m.x, m.y, PLACE_COLORS.workshop, t); }
     if (s.machines.length) getWorld().stalls.forEach(([x, y], i) => {
       const open = s.market === i, a = this.solid('machine'); a.receiveShadow = true; a.geometry = stallModel(open); a.position.set(x, 0, y); if (!open) return;
-      const f = this.solid('front', this.lit, false); f.geometry = stallFront(); f.position.copy(a.position); this.beacon(x, y, PLACE_COLORS.market, t);
+      const f = this.solid('front', this.lit, false); f.geometry = stallFront(); f.position.copy(a.position); this.beacon(s, x, y, PLACE_COLORS.market, t);
     });
     for (const o of s.boxes) {
       // Somebody is at it: it shakes, and the lid gives a little.

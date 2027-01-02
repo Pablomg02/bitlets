@@ -28,7 +28,7 @@ const ZONE_OF: Record<TileCode, ZoneId> = {
 };
 
 /** Where the name of each zone goes on a map. */
-export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 11000, 3420], ['ruins', 7000, 3450], ['autumn', 4500, 3420], ['node', 5000, 9500], ['farm', 1150, 3650], ['firewall', 6950, 6300], ['power', 9250, 5300], ['motherboard', 3150, 5400], ['lakes', 14950, 6780]];
+export const PLACES: [Exclude<ZoneId, 'sea'>, number, number][] = [['forest', 11000, 3420], ['ruins', 7000, 3450], ['autumn', 4500, 3420], ['node', 5000, 9500], ['farm', 1150, 3650], ['firewall', 6950, 6300], ['power', 9250, 5480], ['motherboard', 3150, 5400], ['lakes', 14950, 6780]];
 
 /** How wide and how deep a machine is. */
 export const MACHINE_SIZE = [64, 40] as const;
@@ -388,7 +388,7 @@ export class World {
       [50, 1340, 44], [840, 1330, 40],
     ] as const).forEach(([x, y, radius], k) => put.tree(tx + x, ty + y, radius, k % 3 === 1 ? 1 : [0, 2, 3, 4][k % 4]!));
     for (const [x, y, radius] of [[1010, 1120, 46], [1066, 1150, 40], [1660, 1160, 44], [500, 560, 38], [1480, 420, 36], [330, 900, 40], [1850, 960, 40], [1130, 290, 34]] as const) put.bush(tx + x, ty + y, radius);
-    put.machine(tx + 1000, ty + 585, 'hardware');
+    put.machine(tx + 1330, ty + 585, 'hardware');
     for (const [x, y] of [[1160, 1170], [1250, 960], [1640, 1050]] as const) this.benches.push([tx + x, ty + y]);
     put.vehicle(tx + 830, ty + 625, 'scooter'); put.vehicle(tx + 870, ty + 625, 'scooter'); put.vehicle(tx + 560, ty + 800, 'moto');
   }

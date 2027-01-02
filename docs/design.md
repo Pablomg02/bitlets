@@ -1168,8 +1168,8 @@ its two roads cross. `SQUARE`, in `world.ts`, says where.
 - **Four machines around it,** which sell the same as the rest. Villages keep one each, so that the first weapon is never far.
 - **The black market opens on one of the four roads that leave it.**
 - **Being crowded is the point.** Everybody has to go to the same place for what makes one strongest, so getting there and getting out is part of the price. There are crates at the corners to hide behind.
-- **It can be seen from afar.** The workshop and the open market have a beam of light, gold and violet, and every place has its name over it. The beams start above the heads, unlike the one of whoever uploads.
-- **Arrows at the edge of the picture** say which way the workshop, the closest machine and the black market are, and how far, when they are out of sight. They are faint until what one carries pays for something there. The one of the market is only there while it has something left or is about to open.
+- **It can be seen from afar.** The workshop and the open market have a beam of light, gold and violet, and every place has its name over it. The beams start above the heads, unlike the one of whoever uploads, and fade as one comes close, so that they cover nobody.
+- **Arrows at the edge of the picture** say which way the workshop, the closest machine and the black market are, and how far, when they are out of sight. The closest machine has none when it is one of the square. They are faint until what one carries pays for something there. The one of the market is only there while it has something left or is about to open.
 
 Eight matches of 20 minutes with 40 bots, and the same ones as it was before:
 

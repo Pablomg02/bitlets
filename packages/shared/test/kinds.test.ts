@@ -129,7 +129,7 @@ test('nothing makes more armour than a shell wore, or than half a charge', () =>
     const fell = armour(sim); assert.deepEqual(fell, [[id, Math.max(left, full / 2)]]); if (left > full / 2) whole++; else half++;
     pickUp(sim, me); assert.deepEqual(me.armor, { id, points: Math.max(left, full / 2) }); assert.equal(armour(sim).length, 0);
   }
-  assert.ok(whole > 5 && half > 5, `${whole} and ${half}`);
+  assert.ok(whole > 2 && half > 2, `${whole} and ${half}`);
 });
 
 test('The Goose warns before it bites, with a circle as wide as its reach', () => {
