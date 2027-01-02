@@ -1,4 +1,4 @@
-import { MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
+import { ELIMINATION, MAX_TEAM, METRE, WORLD_H, WORLD_W } from '@bitlets/shared';
 import type { GuideTexts } from './index.ts';
 
 export const en: GuideTexts = {
@@ -13,7 +13,7 @@ export const en: GuideTexts = {
     start: {
       title: 'Quick start', lead: 'What you need for your first match, in two minutes. The other chapters cover the rest.', alt: 'Seven bits by the town pond, with a few tokens on the ground',
       body: (p, to) => `
-<p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it.</p>
+<p>You play as a <strong>bit</strong>, and you fight ${p.roomSize - 1} others for the resources of Cache Island: its tokens. Some of them are people and some are bots. Your first matches never end and nobody wins: you join one that is already running, get what you can and leave when you like. The hard part is leaving with it. Later you can also play ${to('modes', 'eliminations')}, where only one is left.</p>
 <p>What you get out is yours. With an account, it builds ${to('plot', 'the house')} of the AI you play for, which starts with one old computer.</p>
 <h2>Your first match</h2>
 ${p.steps([
@@ -33,6 +33,29 @@ ${p.keys()}
 <li><strong>Leave the big bugs alone</strong> while you only have a pistol. Come back with something better, or with company.</li>
 </ul>
 <p>Want to know more? Start with ${to('bugs', 'bugs')}, where tokens come from, or with ${to('upload', 'how to upload')} without getting caught.</p>`,
+    },
+    modes: {
+      title: 'Ways to play', lead: 'An endless match, or one that ends when a single bit is left. You choose each time you press Play.', alt: '',
+      body: (p, to) => `
+${p.figure('modes-en', 'Window to choose how to play', 'The two ways to play. Below, a match of your own.')}
+<p>This window is there from your first upload on. Before that, <strong>${p.t.play}</strong> takes you straight to king of the island, where there is more room to learn.</p>
+<h2>${p.t.modes.king.name}</h2>
+<p>The match never ends and is already running when you come in. Win tokens, ${to('upload', 'upload them')} whenever you want and come back as many times as you like. The other chapters are about this one, and nearly all of it is true in an elimination too.</p>
+<h2>${p.t.modes.elimination.name}</h2>
+${p.figure('elimination-en', 'Game screen during an elimination: a wall of light crosses the island', 'The edge. What is behind it has been wiped.')}
+<p>${p.n(ELIMINATION.size)} bits start at the same time, with one life each, and the last one left wins. It takes six or seven minutes. First you wait about ${p.n(ELIMINATION.wait)} seconds for other people, and bots take the empty places.</p>
+<ul class="plain">
+<li><strong>The island gets wiped</strong> from the sea inwards, in ${p.n(ELIMINATION.edge.length)} steps. The white circle on the map is where the edge stops next, and an arrow takes you there. Outside you lose health, more with each step, and no armour helps.</li>
+<li><strong>You bring less:</strong> things worth up to ${p.n(ELIMINATION.most)} tokens. Your saved tokens stay at home.</li>
+<li><strong>You can upload and leave</strong> only during the first ${p.n(Math.floor(ELIMINATION.uploads / 60))} minutes and ${p.n(ELIMINATION.uploads % 60)} seconds, and without the ${to('upload', 'bonus for staying')}. Your match ends there. Afterwards the cloud is closed.</li>
+<li><strong>Everybody is on their own.</strong> There are no ${to('pacts', 'pacts')} and no teams of friends. The Monolith does not come either.</li>
+</ul>
+<h3>What the last ones take home</h3>
+${p.table(['Place', 'What you carried', 'Prize, up to'], ELIMINATION.prizes.map((v, i) => [p.n(i + 1), i ? `${p.percent(ELIMINATION.keeps)} of the tokens you had won` : 'All of it, things too', p.tokens(v)]))}
+<p>The prize is never more than what you have won yourself in that match, so hiding until the end gives you nothing. From place ${p.n(ELIMINATION.prizes.length + 1)} down you lose what you carried, as always.</p>
+<p>If you are out, you can stay and see how it ends, or go and play another one.</p>
+<h2>A match of your own</h2>
+<p>Both can also be played in ${to('friends', 'a private match')}, with your friends or only with bots. Nothing is saved there, so it is a good place to practise.</p>`,
     },
     screen: {
       title: 'Screen and controls', lead: 'What everything on the screen is, and what every key does.', alt: 'Two bits face to face by a lake',
@@ -59,13 +82,13 @@ ${p.keys()}
 <p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, what you have walked up to (a chest, a machine or somebody to offer a pact to), a vehicle, and last what is only around. Just after being hurt, the vehicle goes before the chest, the machine and the pact, so that you can get away.</p>
 <h2>Before you go in</h2>
 ${p.figure('menu-en', 'Main menu of the game', 'The menu: playing, the challenges, your plot and the city.')}
-<p>Pressing <strong>${p.t.play}</strong> opens a window to choose what you take to the island. It is there from your first upload on: before that there is nothing to choose and you go straight in.</p>
+<p>Pressing <strong>${p.t.play}</strong> asks you ${to('modes', 'how you want to play')} and then what you take to the island. Both windows are there from your first upload on: before that there is nothing to choose and you go straight in.</p>
 ${p.figure('prepare-en', 'Window to choose what to take to the island', 'On the left, what you keep. On the right, what you can lose and what it is worth.')}
-<p>On one side is what you keep, and on the other what you lose if you get deleted. Each thing says what it is worth, and up to ${p.n(p.ENTRY.at(-1)!)} tokens fit in all:</p>
+<p>On one side is what you keep, and on the other what you lose if you get deleted. Each thing says what it is worth, and up to ${p.n(p.ENTRY.at(-1)!)} tokens fit in all, or ${p.n(ELIMINATION.most)} in an elimination:</p>
 <ul class="plain">
 <li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It always goes with you, and you keep it even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}, and the bullets, consumables and armour you kept from other matches.</li>
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
-<li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
+<li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved, except to an elimination. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>
 <p>Along the top are how your bit looks, ${to('tokens', 'the shop')}, ${to('collection', 'your inventory')} and the ranking. At first there is less: each of your first ${p.ALL_OPEN} uploads opens something new, and the menu tells you what comes next.</p>
 <p>In <strong>Options</strong> you can change the volume of the sound and the music, lower the picture quality if the game stutters, tilt the camera further, turn off the shake or hide the names.</p>`,
@@ -97,19 +120,19 @@ ${p.table(['', 'Guest', 'Account'], [
 <li>In the menu, press <strong>${p.t.withFriend}</strong>. The link is copied: send it.</li>
 <li>Go in whenever you like, before or after your friends. Whoever opens the link lands as close to you as possible.</li>
 </ol>
-<p>There can be up to ${p.FRIENDS.most} of you, in a public match. You cannot hurt each other, you share the tokens you pick up close together, and you always see where the others are. What you upload is saved, as always.</p>
+<p>There can be up to ${p.FRIENDS.most} of you, in a public match of king of the island. You cannot hurt each other, you share the tokens you pick up close together, and you always see where the others are. What you upload is saved, as always.</p>
 <p>Everybody lands on the coast, also when the others are further in. If you have just been fighting another bit, your friends land about ${p.metres(p.FRIENDS.away)} away: coming to help takes a walk.</p>
 <p>If you are deleted or you upload, you can come back to your friends. The link works while any of you is playing, and for ${p.FRIENDS.minutes} minutes more.</p>
 <h2>A private match</h2>
 <ol class="plain">
-<li>In the menu, press <strong>${p.t.createRoom}</strong>, which is there after your first uploads, and choose how well the bots play.</li>
-<li>Copy the link and send it to your friends.</li>
-<li>Go in yourself: an empty match closes after a minute. Whoever opens the link only has to press <strong>Join</strong>.</li>
+<li>Press <strong>${p.t.play}</strong> and, below the ${to('modes', 'ways to play')}, <strong>${p.t.createRoom}</strong>. It is there after your first uploads. Choose how you will play and how well the bots do.</li>
+<li>Copy the link and send it to your friends. They can also write its code in that same window.</li>
+<li>Go in yourself: an empty match closes after a minute. Whoever opens the link only has to press <strong>Join</strong>. An elimination starts when the first one who went in says so.</li>
 </ol>
 <p>It is the same island with the same bugs. Bots fill the empty places. They can be a mix, as in public matches, or all easy, normal or hard.</p>
 ${p.tip('<strong>Nothing is saved in a private match.</strong> No tokens, no discoveries, no statistics. Otherwise two friends could take turns losing on purpose to get rich. If you bring tokens from your account, you get them back when you leave.')}
 <h2>If there are more of you</h2>
-<p>Pressing Play puts you in the fullest public match with room left, so it is easy to end up together. Whoever is not on your team is a rival until ${to('pacts', 'you make a pact')}.</p>
+<p>In king of the island you go into the fullest public match with room left, so it is easy to end up together. In an elimination, whoever presses at about the same time plays the same one. Whoever is not on your team is a rival until ${to('pacts', 'you make a pact')}.</p>
 <h2>A server of your own</h2>
 <p>The code of Bitlets is free. If you want your own rules, such as a different number of bits or no new accounts, anyone can run a server. The developer guide explains how.</p>`,
     },
@@ -181,7 +204,7 @@ ${p.table(['What you do', 'What happens to the tokens'], [
 <h2>Spend or save?</h2>
 <p>Every purchase makes you stronger and moves you down the ranking. There is no right answer: a ${p.t.weapon.rifle.toLowerCase()} for ${p.cost('rifle')} pays for itself if you know how to use it, and is money down the drain if you get deleted a minute later.</p>
 <h2>Starting with saved tokens</h2>
-<p>With an account, you can join a match with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
+<p>With an account, you can join a match of king of the island with ${p.ENTRY.slice(1, -1).map((v) => p.n(v)).join(', ')} or ${p.n(p.ENTRY.at(-1)!)} of your tokens. They give you no advantage when you land: you have to reach a machine alive to spend them, and you lose them if you get deleted.</p>
 <p>The limit is ${p.n(p.ENTRY.at(-1)!)} so that nobody can buy their way to the top. We tried it with bots for hours and, on average, <strong>going in with nothing works out best</strong>. Bring tokens if you have a plan, not just in case.</p>
 <p>You can also get ready at home, in ${to('collection', 'the armoury')}: it is dearer than a machine, but you land with it.</p>
 <p>If you go in with a stored weapon, what it is worth counts towards the limit. That is more than what a machine asks for it: with a ${p.t.weapon.raygun.toLowerCase()} you can bring up to ${p.n(Math.max(...p.ENTRY.filter((v) => v <= p.entryWith('raygun'))))} tokens. The abilities that have to be found count the same way: ${p.n(p.ABILITIES.repair.price)} for a ${p.t.rarity.rare.toLowerCase()} one, ${p.n(p.ABILITIES.blades.price)} for an ${p.t.rarity.ultra.toLowerCase()} one and ${p.n(p.ABILITIES.meteors.price)} for a ${p.t.rarity.legendary.toLowerCase()} one. So do the bullets, the consumables and the armour that you bring from the inventory.</p>
@@ -255,7 +278,7 @@ ${p.uploads()}
 <h2>The bonus for staying</h2>
 <p>The more you win in one life, the more uploading adds. The most, with ${p.n(p.BONUS.at(-1)!.from)} tokens, doubles it. Spending does not take you back a step. What you brought does not count. The line under your tokens says how many are missing for the next step.</p>
 ${p.bonus()}
-<p>It is only yours once you have uploaded: if you get deleted, you lose it with the rest. It does not count for the league nor for challenges, and there is none in private matches.</p>
+<p>It is only yours once you have uploaded: if you get deleted, you lose it with the rest. It does not count for the league nor for challenges, and there is none in private matches nor in ${to('modes', 'eliminations')}, which have prizes instead.</p>
 <h2>Not getting caught</h2>
 <ul class="plain">
 <li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>

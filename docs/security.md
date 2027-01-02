@@ -61,6 +61,7 @@ The server decides everything. A changed browser can only say which keys are pre
 - **Aim cannot be checked.** A program that aims for somebody looks like somebody who aims well.
 - **What goes into a match leaves the account at that moment,** in one step with everything else, so there are never two of anything.
 - **Messages** are 4 KB at most and 90 a second. Whoever sends many more, or does not read the answers, is cut.
+- **Whoever is out of an elimination** is sent what the bit that they watch could see. They could tell somebody outside the game, as in any other.
 - **People can agree to help each other** in a public match, or play with several accounts. The game does not try to find out.
 
 ## What a neighbour can find out

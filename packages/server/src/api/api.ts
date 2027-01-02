@@ -112,6 +112,10 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (!opened.ok(address)) return refused(res, 'slow_down');
         const code = rooms.invite(address, BOT_CHOICES.find((c) => c === body.bots), isMode(body.mode) ? body.mode : 'king'); return code ? json(res, 200, { code }) : json(res, 503, { error: 'rooms_full' });
       }
+      // To say what one is going into before choosing what to take.
+      case 'POST /api/rooms/look': {
+        if (!looked.ok(address)) return refused(res, 'slow_down'); const mode = typeof body.code === 'string' ? rooms.modeOf(body.code) : null; return mode ? json(res, 200, { mode }) : json(res, 404, { error: 'not_found' });
+      }
       case 'POST /api/friends': {
         if (!invited.ok(address)) return refused(res, 'slow_down');
         const code = rooms.friends.invite(address); return code ? json(res, 200, { code }) : json(res, 503, { error: 'slow_down' });

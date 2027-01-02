@@ -1,7 +1,7 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { key, memory, type Box } from './page.ts';
-import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, suppliesPrice, type ServerMessage, type Supplies } from '@bitlets/shared';
+import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, ELIMINATION, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, suppliesPrice, type ServerMessage, type Supplies } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
 import type { Studio } from '../src/render/studio.ts';
@@ -10,12 +10,14 @@ setLanguage('en');
 
 const INFO = { name: 'Bitlets', signup: true, privateRooms: true, friends: true, suggestions: true, source: '', guide: 'https://example.org', players: 0, operator: '' } as ServerInfo;
 const person = (o: Partial<Profile> = {}): Profile => ({ name: 'Ada', tokens: 0, look: { ...DEFAULT_LOOK }, rank: 3, created: 7, weapons: [], collection: ['pistol:stock', 'knife:stock'], bought: [], totals: {}, challenges: [], stored: [], storedAbilities: [], storedArmor: [], supplies: noStock(), armory: 0, twoFactor: false, backupLeft: 0, twoFactorEnds: null, notice: null, recovery: false, previousRecoveryUntil: null, nameChange: null, nameRemoved: null, progressReset: null, inRanking: true, league: null, ...o });
+/** The window of modes asks who is there for as long as it is open, so they are all closed at the end. */
+const menus: { hide(): void }[] = []; after(() => { for (const m of menus) m.hide(); });
 /** The real menu, with a server that says this. */
 async function open(who: Profile | null, info: Partial<ServerInfo> = {}, said: unknown[] = []) {
-  let profile = who; const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
-  const settings = loadSettings(), menu = new Menu(settings, { ready: false } as unknown as Studio, { play: () => void went.push('play'), createRoom() {}, invite() {}, alone() {}, changed() {}, plot: () => void went.push('plot'), city: () => void went.push('city'), news() {}, plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted: (r, done) => { said.push(r); done(false); } }), root = menu.root as unknown as Box;
+  let profile = who; const asked: string[] = [], went: string[] = []; globalThis.fetch = (async (path: string) => { asked.push(path); const answer: unknown = path === '/api/config' ? { ...INFO, ...info } : path === '/api/me' ? structuredClone(profile) : path === '/api/modes' ? { king: { people: 4 }, elimination: { people: 0, waiting: 2, seconds: 9 } } : []; return { ok: path !== '/api/me/league', json: async () => answer }; }) as unknown as typeof fetch;
+  const settings = loadSettings(), menu = new Menu(settings, { ready: false } as unknown as Studio, { play: () => void went.push('play'), createRoom: () => void went.push('create'), enter: (code) => { went.push(`enter ${code}`); menu.depart(null, 'king'); }, invite() {}, alone() {}, changed() {}, plot: () => void went.push('plot'), city: () => void went.push('city'), news() {}, plotLine: () => ({ text: 'x', ready: 0, ahead: null }), uncovered() {}, promoted: (r, done) => { said.push(r); done(false); } }), root = menu.root as unknown as Box;
   const all = (q: string) => root.querySelectorAll(q).filter((b) => { for (let p: Box | null = b; p; p = p.parentElement) if (p.hidden) return false; return true; }), page = { menu, settings, serve: (p: Profile) => { profile = p; }, asked, went, all, tabs: () => all('nav button').filter((b) => b.dataset.item?.startsWith('tab ')).map((b) => b.dataset.item!.slice(4)), count: () => all('button:not(.version), input, a').length, intro: () => all('.intro')[0]?.dataset.item?.slice(6) ?? null, left: () => all('.start')[0]!.text, get: (item: string) => all(`[data-item="${item}"]`)[0] ?? null, back: async () => { menu.show(); await new Promise((r) => setTimeout(r, 5)); } };
-  await page.back(); return page;
+  menus.push(menu); await page.back(); return page;
 }
 const TABS = { armory: 'inventory', league: 'ranking', shop: 'shop' } as const;
 
@@ -36,7 +38,7 @@ test('several uploads in a row open everything that they have to, and it is intr
 });
 
 test('whoever had an account before sees all of it, as it was, and nothing is introduced', async () => {
-  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.equal(page.get('suggest')!.parentElement, page.all('.version')[0]!.parentElement, 'next to the version, not among the ways to play'); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
+  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.equal(page.get('suggest')!.parentElement, page.all('.version')[0]!.parentElement, 'next to the version, not among the ways to play'); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
 });
 
 test('a guest opens the same with their uploads, and takes it along to an account', async () => {
@@ -73,11 +75,13 @@ test('a session that ends does not close the menu, and another account in the sa
 });
 
 const pressPlay = (page: Awaited<ReturnType<typeof open>>) => page.all('.play')[0]!.press(), sheet = (page: Awaited<ReturnType<typeof open>>) => page.all('.sheet')[0]!, SLOW = 400, wait = () => new Promise((r) => setTimeout(r, SLOW));
+/** Play, a way of playing and the window to choose what to take. */
+const getReady = async (page: Awaited<ReturnType<typeof open>>, mode: 'king' | 'elimination' = 'king') => { pressPlay(page); await wait(); page.get(`mode ${mode}`)!.press(); };
 test('whoever has nothing to choose goes straight in, and the rest choose in one window', async () => {
   memory.clear(); const first = await open(person()); pressPlay(first); assert.deepEqual([first.went, first.menu.sheet], [['play'], null]);
-  const page = await open(person({ totals: { uploads: ALL_OPEN }, tokens: 300 })); for (const text of [en.twoAbilities, en.prepare.base, en.bring]) assert.ok(!page.left().includes(text), text); pressPlay(page); assert.deepEqual([page.went, page.menu.sheet], [[], 'prepare']);
+  const page = await open(person({ totals: { uploads: ALL_OPEN }, tokens: 300 })); for (const text of [en.twoAbilities, en.prepare.base, en.bring]) assert.ok(!page.left().includes(text), text); pressPlay(page); assert.deepEqual([page.went, page.menu.sheet], [[], 'modes']); page.get('mode king')!.press(); assert.equal(page.menu.sheet, 'modes', 'the second click of a double click'); await wait(); page.get('mode king')!.press(); assert.deepEqual([page.went, page.menu.sheet], [[], 'prepare']);
   const text = sheet(page).text; for (const part of [en.twoAbilities, en.prepare.base, en.bring, en.prepare.safe, en.prepare.risky, en.prepare.empty, en.prepare.nothing, fill(en.prepare.help, { max: MAX_ENTRY })]) assert.ok(text.includes(part), part);
-  page.get('go')!.press(); assert.deepEqual(page.went, [], 'the second click of a double click'); await wait(); page.get('go')!.press(); assert.deepEqual(page.went, ['play']); key('Escape'); assert.equal(page.menu.sheet, null);
+  page.get('go')!.press(); assert.deepEqual(page.went, [], 'the second click of a double click'); await wait(); page.get('go')!.press(); assert.deepEqual(page.went, ['play']); key('Escape'); assert.equal(page.menu.sheet, 'modes', 'one step back'); key('Escape'); assert.equal(page.menu.sheet, null);
   // What was introduced next to Play has been read by whoever plays.
   memory.clear(); const news = await open(person({ totals: { uploads: 1 } })); assert.equal(news.intro(), 'armory'); pressPlay(news); assert.deepEqual(news.settings.met, ['armory']);
 });
@@ -107,7 +111,7 @@ test('what is not open yet cannot be reached from elsewhere', async () => {
 
 const armed = (o: Partial<Profile> = {}) => person({ tokens: 900, totals: { opened: 99 }, stored: [{ id: 11, weapon: 'rifle', skin: 'stock', until: 0 }], storedArmor: [{ id: 12, armor: 'light', points: 25 }], supplies: { ...noStock(), patches: { ...noStock().patches, patch: 2 } }, ...o });
 test('the window says what can be lost, what it is worth and what does not fit', async () => {
-  memory.clear(); const page = await open(armed({ stored: [{ id: 11, weapon: 'rifle', skin: 'stock', until: 0 }, { id: 13, weapon: 'raygun', skin: 'stock', until: 0 }, { id: 14, weapon: 'shotgun', skin: 'mint', until: Date.now() + 1e8 }], storedArmor: [{ id: 12, armor: 'heavy', points: 75 }] })), x = en.prepare; pressPlay(page); const foot = () => page.all('.way-out')[0]!.text, side = (c: string) => page.all(`.${c}`)[0]!, full = (n: number) => fill(x.full, { n, max: MAX_ENTRY });
+  memory.clear(); const page = await open(armed({ stored: [{ id: 11, weapon: 'rifle', skin: 'stock', until: 0 }, { id: 13, weapon: 'raygun', skin: 'stock', until: 0 }, { id: 14, weapon: 'shotgun', skin: 'mint', until: Date.now() + 1e8 }], storedArmor: [{ id: 12, armor: 'heavy', points: 75 }] })), x = en.prepare; await getReady(page); const foot = () => page.all('.way-out')[0]!.text, side = (c: string) => page.all(`.${c}`)[0]!, full = (n: number) => fill(x.full, { n, max: MAX_ENTRY });
   assert.ok(side('risky').querySelector('[data-item="gun 11"]')!.text.includes('180')); assert.ok(side('safe').querySelector('[data-item="gun 14"]')); assert.ok(!side('risky').querySelector('[data-item="gun 14"]')); assert.ok(foot().includes(full(0)) && foot().includes(x.nothing));
   // The basic weapon goes along with the other one.
   page.get('gun 11')!.press(); page.get('base knife stock')!.press(); assert.deepEqual([page.menu.stored?.id, page.menu.basic.weapon], [11, 'knife']); assert.ok(foot().includes(full(180)) && foot().includes(fill(x.stake, { n: 180 })));
@@ -117,29 +121,29 @@ test('the window says what can be lost, what it is worth and what does not fit',
 });
 
 test('the tokens make room for a thing, say so and do not go up again by themselves', async () => {
-  memory.clear(); const page = await open(armed()), x = en.prepare; pressPlay(page); const foot = () => page.all('.way-out')[0]!.text; page.all('.sheet .choice button').at(-1)!.press(); assert.equal(page.menu.entry, 500); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250); assert.ok(foot().includes(fill(x.fewer, { n: 250 })) && foot().includes(fill(x.full, { n: 430, max: MAX_ENTRY })));
+  memory.clear(); const page = await open(armed()), x = en.prepare; await getReady(page); const foot = () => page.all('.way-out')[0]!.text; page.all('.sheet .choice button').at(-1)!.press(); assert.equal(page.menu.entry, 500); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250); assert.ok(foot().includes(fill(x.fewer, { n: 250 })) && foot().includes(fill(x.full, { n: 430, max: MAX_ENTRY })));
   page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250); assert.ok(!foot().includes(fill(x.fewer, { n: 250 })));
 });
 
 test('a private match lends a copy, and closing the window goes back to where one was', async () => {
-  memory.clear(); const page = await open(armed()), went: string[] = [], foot = () => page.all('.way-out')[0]!.text; page.menu.session.room = 'ABCD'; page.menu.depart(() => void went.push('back')); page.get('gun 11')!.press(); assert.ok(sheet(page).text.includes(en.inventory.gearCopy) && !sheet(page).text.includes(en.prepare.risky)); assert.ok(foot().includes(en.prepare.nothing));
+  memory.clear(); const page = await open(armed()), went: string[] = [], foot = () => page.all('.way-out')[0]!.text; page.menu.session.room = 'ABCD'; page.menu.depart(() => void went.push('back'), 'king'); page.get('gun 11')!.press(); assert.ok(sheet(page).text.includes(en.inventory.gearCopy) && !sheet(page).text.includes(en.prepare.risky)); assert.ok(foot().includes(en.prepare.nothing));
   // Nor is the match lost by going to the armoury, and once on the way there is no going back.
   page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); page.menu.open(null); assert.ok(page.left().includes('ABCD')); pressPlay(page); page.menu.working(true); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet], [[], 'prepare']); page.menu.working(false); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet], [['back'], null]);
   // It did not get in: what the window said is no longer so.
-  pressPlay(page); page.menu.session.room = null; page.menu.show('gone'); assert.equal(page.menu.sheet, null); pressPlay(page); assert.ok(sheet(page).text.includes(en.prepare.risky) && foot().includes(fill(en.prepare.stake, { n: 180 }))); page.all('.sheet .close')[0]!.press(); assert.deepEqual(went, ['back']);
+  pressPlay(page); page.menu.session.room = null; page.menu.show('gone'); assert.equal(page.menu.sheet, null); await getReady(page); assert.ok(sheet(page).text.includes(en.prepare.risky) && foot().includes(fill(en.prepare.stake, { n: 180 }))); page.all('.sheet .close')[0]!.press(); assert.deepEqual(went, ['back']);
 });
 
 test('the tokens that something in the armoury had lowered do not go up when it is taken out', async () => {
-  memory.clear(); const page = await open(armed()); page.menu.setEntry(500); page.menu.toArmory(); page.get('take 11')!.press(); pressPlay(page); assert.equal(page.menu.entry, 250); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250);
+  memory.clear(); const page = await open(armed()); page.menu.setEntry(500); page.menu.toArmory(); page.get('take 11')!.press(); page.menu.open(null); await getReady(page); assert.equal(page.menu.entry, 250); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250);
 });
 
 test('bullets are worth what would go of them, and a consumable takes none of them out', async () => {
-  memory.clear(); const full = armed({ storedArmor: [{ id: 12, armor: 'heavy', points: 75 }], supplies: { patches: { ...noStock().patches, patch: 3 }, ammo: { ...noStock().ammo, rifle: 480, sniper: 16 } } }), page = await open(full); pressPlay(page); const worth = () => suppliesPrice({ patches: [], ammo: page.menu.supplies.ammo }), says = page.get('bullets rifle')!.text; page.get('bullets rifle')!.press(); assert.ok(says.includes(String(worth())) && worth() > 0, says);
+  memory.clear(); const full = armed({ storedArmor: [{ id: 12, armor: 'heavy', points: 75 }], supplies: { patches: { ...noStock().patches, patch: 3 }, ammo: { ...noStock().ammo, rifle: 480, sniper: 16 } } }), page = await open(full); await getReady(page); const worth = () => suppliesPrice({ patches: [], ammo: page.menu.supplies.ammo }), says = page.get('bullets rifle')!.text; page.get('bullets rifle')!.press(); assert.ok(says.includes(String(worth())) && worth() > 0, says);
   for (const item of ['gun 11', 'wear 12', 'bullets sniper']) page.get(item)!.press(); const before = page.menu.supplies.ammo; for (let i = 0; i < 3; i++) page.get('one patch')!.press(); assert.deepEqual(page.menu.supplies.ammo, before); assert.ok(page.all('.way-out')[0]!.text.includes(fill(en.prepare.tooMuch, { max: MAX_ENTRY })));
 });
 
 test('what is not paid for is said before going, with the way to pay for it', async () => {
-  memory.clear(); const page = await open(armed()); page.menu.toArmory(); page.get('sale medium')!.press(); pressPlay(page); assert.ok(sheet(page).text.includes(en.armory.unpaid)); page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); assert.ok(page.get('sale medium')!.attributes['aria-pressed'] === 'true');
+  memory.clear(); const page = await open(armed()); page.menu.toArmory(); page.get('sale medium')!.press(); await getReady(page); assert.ok(sheet(page).text.includes(en.armory.unpaid)); page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); assert.ok(page.get('sale medium')!.attributes['aria-pressed'] === 'true');
 });
 
 test('what was chosen stays chosen when the page is loaded again, and the tokens do not', async () => {
@@ -204,4 +208,19 @@ test('the end of a match has one goal and the rest behind one press, and what do
   // The trophy is at home, so there is a way there. Without an account there is not.
   const buttons = () => seen('button').length, before = (show({}), buttons()); show({ trophy: 1 }); assert.ok(told().includes(en.plot.feats.waits)); assert.equal(buttons(), before + 1); show({ trophy: 1, saved: false, claim: 'x' }, { guest: true }); assert.ok(told().includes(en.plot.feats.guest));
   show({}, { opened: 'New here' }); assert.ok(told().includes('New here')); show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
+});
+
+test('the window of modes says who is there, and has the way into a match of one\'s own', async () => {
+  memory.clear(); const page = await open(person({ totals: { uploads: ALL_OPEN } })); pressPlay(page); await wait(); const text = sheet(page).text, x = en.modes;
+  for (const part of [x.king.name, x.elimination.name, fill(x.playing, { n: 4 }), fill(x.someWait, { n: 2, s: 9 }), en.createRoom]) assert.ok(text.includes(part), part);
+  const field = page.get('code')! as Box & { value: string }; assert.equal(page.get('enter')!.disabled, true); field.value = 'ab-c d2'; field.fire('input'); assert.deepEqual([field.value, page.get('enter')!.disabled], ['ABCD2', false]); page.all('.own-ways form')[0]!.fire('submit'); assert.deepEqual(page.went, ['enter ABCD2']);
+  const more = await open(person({ totals: { uploads: ALL_OPEN } }), { privateRooms: false }); pressPlay(more); assert.equal(more.get('code'), null, 'a server without private matches'); assert.equal(more.get('create'), null);
+});
+
+test('an elimination takes less, no tokens, and what does not fit stays at home and is said', async () => {
+  memory.clear(); const page = await open(armed({ stored: [{ id: 13, weapon: 'raygun', skin: 'stock', until: 0 }, { id: 11, weapon: 'rifle', skin: 'stock', until: 0 }] })); page.menu.setEntry(500); page.menu.toArmory(); page.get('take 13')!.press(); page.menu.open(null); await getReady(page, 'elimination'); const foot = page.all('.way-out')[0]!.text, { most } = ELIMINATION;
+  assert.ok(foot.includes(fill(en.prepare.leftHome, { what: en.weapon.raygun, max: most })), foot); assert.ok(sheet(page).text.includes(fill(en.prepare.helpOnce, { max: most })) && sheet(page).text.includes(en.prepare.riskyOnce)); assert.ok(!sheet(page).text.includes(en.bring), 'no tokens');
+  page.get('gun 11')!.press(); assert.ok(page.all('.way-out')[0]!.text.includes(fill(en.prepare.full, { n: 180, max: most })));
+  // The endless one still has the tokens that they had chosen.
+  key('Escape'); await wait(); page.get('mode king')!.press(); assert.ok(page.menu.entry > 0);
 });

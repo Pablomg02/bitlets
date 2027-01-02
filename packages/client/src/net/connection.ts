@@ -98,6 +98,8 @@ export class Connection {
   private write(m: ClientMessage) { if (this.ws?.readyState !== WebSocket.OPEN) return false; this.ws.send(JSON.stringify(m)); return true; }
   /** What is pressed during a cut is thrown away. Returns whether it has gone out. */
   send(m: ClientMessage): boolean { if (m.t === 'again') this.over = false; return this.inside && !this.cut && this.write(m); }
+  /** While it waits for an elimination to start, before it is in any match. */
+  start() { this.write({ t: 'start' }); }
   get alive() { return !this.finished; }
   /** Back to the menu. */
   leave() { this.finish(); if (this.cut && !this.over) { /* It would arrive late, when they may want to go back. */ this.ws?.close(COMING_BACK); return; } this.write({ t: 'leave' }); this.ws?.close(); }

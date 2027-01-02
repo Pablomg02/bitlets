@@ -141,6 +141,8 @@ export class Rooms implements RoomHost {
     room.era = this.era; this.rooms.set(room.code, room);
     return room;
   }
+  /** What sort of private match a code leads to, or null if to none. */
+  modeOf(code: string): Mode | null { const named = code.toUpperCase(); return this.lobbies.private.has(named) ? 'elimination' : this.rooms.get(named)?.isPrivate ? 'king' : null; }
   private newCode() { let code = readable(6); while (this.rooms.has(code) || this.lobbies.private.has(code)) code = readable(6); return code; }
   /** A private match, or the waiting room of one if it is an elimination. Returns its code. */
   invite(owner: string, bots: BotChoice = 'mixed', mode: Mode = 'king'): string | null {

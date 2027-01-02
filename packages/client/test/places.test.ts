@@ -33,3 +33,8 @@ test('arrows that point the same way go next to each other, and the rest stay wh
   // Nor under the map, in the corner.
   const [out] = spread([-0.6], 500, 300, 80, [], (x, y) => x > 250 && y < -100) as [number], [x, y] = at(out); assert.ok(!(x > 250 && y < -100)); assert.ok(Math.abs(out + 0.6) < 0.5);
 });
+
+test('in an elimination there are no arrows to what has been wiped, and none shines towards what is about to be', () => {
+  const at = { x: SQUARE.x, y: SQUARE.y - 2000 }, kinds = (edge: Parameters<typeof destinations>[4]) => destinations(at, rich, null, [], edge).map((p) => [p.kind, p.worth]), all = { x: SQUARE.x, y: SQUARE.y, r: 1e5 }, here = { ...at, r: 500 };
+  assert.deepEqual(kinds({ ...all, to: all }), destinations(at, rich, null, []).map((p) => [p.kind, p.worth])); assert.ok(kinds({ ...all, to: here }).some(([k]) => k === 'workshop') && !kinds({ ...all, to: here }).find(([k]) => k === 'workshop')![1]); assert.ok(!kinds({ ...here, to: here }).some(([k]) => k === 'workshop'));
+});

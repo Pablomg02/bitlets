@@ -36,8 +36,8 @@ export function offerReturn(dialog: Dialog, seconds: number | null, go: () => vo
 }
 
 /** How a life ended without anybody there to see it: why, and all that went with it. */
-export function endedAlone({ by, left = {}, summary: { lost } }: Ending, isPrivate: boolean, kept: Node): Node[] {
+export function endedAlone({ by, left = {}, summary: { lost, tokens }, place, of, prize }: Ending, isPrivate: boolean, kept: Node): Node[] {
   const x = t(), y = x.cut, { weapon, ability, armor, supplies } = left;
   const what = [...(lost >= 1 ? [fill(x.armory.tokens, { n: number(lost) })] : []), ...(weapon ? [weaponName(weapon.id, weapon.skin, weapon.trait)] : []), ...(armor ? [itemName(armor.id)] : []), ...(ability ? [x.ability[ability]] : []), ...(supplies ? suppliesNames(supplies) : [])];
-  return [h('h2', null, by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : y.late), h('p', null, by ? y.meanwhile : fill(y.alone, { n: RESUME_SECONDS })), h('p', null, what.length ? fill(y.lost, { what: list(what) }) : y.nothing, isPrivate ? ` ${y.copy}` : ''), h('p', null, kept)];
+  return [h('h2', null, by?.bit ? fill(x.deletedBy, { name: by.bit }) : by?.bug ? x.deletedByBug[by.bug] : by?.vest ? x.deletedByVest : by?.edge ? x.round.byEdge : y.late), place ? h('p', { class: 'best' }, `${fill(x.round.place, { n: place, of: of ?? 0 })}${tokens + (prize ?? 0) ? `: +${number(tokens + (prize ?? 0))}` : ''}`) : document.createTextNode(''), h('p', null, by ? y.meanwhile : fill(y.alone, { n: RESUME_SECONDS })), h('p', null, what.length ? fill(y.lost, { what: list(what) }) : y.nothing, isPrivate ? ` ${y.copy}` : ''), h('p', null, kept)];
 }

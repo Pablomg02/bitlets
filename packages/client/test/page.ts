@@ -19,6 +19,7 @@ export class Box {
   querySelectorAll(s: string): Box[] { return this.boxes.flatMap((b) => [...(b.matches(s) ? [b] : []), ...b.querySelectorAll(s)]); } querySelector(s: string): Box | null { return this.querySelectorAll(s)[0] ?? null; }
   /** Presses it, as whoever looks at the page would: what holds it hears it first. */
   press() { if (this.disabled) throw new Error('it cannot be pressed'); const up: Box[] = []; for (let b: Box | null = this; b; b = b.parentElement) up.unshift(b); const e = { target: this, currentTarget: this, detail: 1 }; for (const b of up) for (const f of b.heard.click ?? []) f(e); this.onclick?.(e); }
+  /** Something else that happens to it. */ fire(k: string) { const e = { target: this, currentTarget: this, preventDefault() {} }; for (const f of this.heard[k] ?? []) f(e); (this as unknown as Record<string, ((e: object) => void) | undefined>)[`on${k}`]?.(e); }
 }
 const kept = new Map<string, string>(), keys: ((e: object) => void)[] = [];
 /** Presses a key, wherever one is. */

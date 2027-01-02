@@ -1,8 +1,10 @@
 import type { Told } from '../city/lodging.ts';
 import type { Language } from '../i18n/index.ts';
-import { THING_IDS, type Away, type AbilityId, type ArmorId, type BotChoice, type Good, type Stock, type Reward, type Span, type TimedId, type TimedStat, type Look, type WeaponId, type WeaponSkin, type PlotAction, type PlotRefusal, type PlotState, type ErrandAsk, type Outfit, type LeagueResult, type LeagueState, type TraitId } from '@bitlets/shared';
+import { THING_IDS, type Away, type AbilityId, type ArmorId, type BotChoice, type Mode, type Good, type Stock, type Reward, type Span, type TimedId, type TimedStat, type Look, type WeaponId, type WeaponSkin, type PlotAction, type PlotRefusal, type PlotState, type ErrandAsk, type Outfit, type LeagueResult, type LeagueState, type TraitId } from '@bitlets/shared';
 
 export interface ServerInfo { name: string; /** Which version of the game it is. Servers from before do not say it. */ version?: string; protocol: number; signup: boolean; privateRooms: boolean; /** Whether one can invite friends to a public match. */ friends?: boolean; /** Whether it takes suggestions. */ suggestions: boolean; source: string; /** Website with the guide, or an empty text if this server has none. */ guide: string; players: number; /** Who runs it, or an empty text if they have not said. */ operator: string; /** Days without use after which an account is deleted. */ inactiveDays: number; /** Days that whoever asks to stay signed in does. */ keptDays: number; /** Age to create an account without asking anyone. */ minimumAge: number; /** What whoever runs it wants to say in the menu, in each language. */ notice?: { en: string; es: string }; /** Whether the menu has everything from the start: the demo. */ everything?: boolean }
+/** `waiting` are those who have asked for the next elimination, and `seconds` how long until it starts, or null if nobody has. */
+export interface Modes { king: { people: number }; elimination: { people: number; waiting: number; seconds: number | null } }
 /** What to call this server, if whoever runs it gave it a name of its own. */
 export const ownName = (info: ServerInfo | null) => (info && info.name !== 'Bitlets' ? info.name : null);
 /** The guide of the game in a language. The website has English at its root and the others in folders. */
@@ -130,7 +132,11 @@ export const api = {
   suggest: (text: string, as?: string) => call<object>('POST', '/api/suggestions', { text, as }),
   /** The bit that this browser left on the island, or how it ended. A guest has a `token`. With `seen`, that they have read it. */
   away: (token: string | null) => call<Away>('POST', '/api/away', { ...(token ? { token } : {}) }), awaySeen: (token: string | null) => call<object>('POST', '/api/away', { ...(token ? { token } : {}), seen: true }),
-  createRoom: (bots: BotChoice) => call<{ code: string }>('POST', '/api/rooms', { bots }),
+  createRoom: (bots: BotChoice, mode: Mode) => call<{ code: string }>('POST', '/api/rooms', { bots, mode }),
+  /** How a private match is played. */
+  room: (code: string) => call<{ mode: Mode }>('POST', '/api/rooms/look', { code }),
+  /** How many people there are in each way of playing. */
+  modes: () => call<Modes>('GET', '/api/modes'),
   /** An invitation to play in the same team. */
   invite: () => call<{ code: string }>('POST', '/api/friends', {}),
   /** Who is playing with it right now. */
