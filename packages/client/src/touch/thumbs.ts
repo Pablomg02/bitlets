@@ -1,4 +1,4 @@
-import { ABILITIES, DASH, MUZZLE, PATCHES, PRESS, angleTo, clamp, getWorld, gunStats, type AbilityId, type PatchId } from '@bitlets/shared';
+import { ABILITIES, DASH, MUZZLE, PATCHES, PRESS, angleTo, clamp, gunStats, type AbilityId, type PatchId } from '@bitlets/shared';
 import type { Controls, Match } from '../net/match.ts';
 import type { GameView } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
@@ -101,17 +101,17 @@ export class Thumbs {
   release() { this.loose = false; this.drop(); this.trigger = 0; this.thrown = null; this.firing = false; this.guiding = null; }
 
   /** What the thumbs ask for during a tick of `dt` seconds. */
-  read(match: Match, view: GameView, dt: number): Controls {
+  read(match: Match, view: Pick<GameView, 'project' | 'ground'>, dt: number): Controls {
     const me = match.scene.bits.find((b) => b.me); if (!me) return { mx: 0, my: 0, a: this.a, fire: false, press: 0 };
     // On the screen the ground is seen at an angle. What counts is where the thumb points in the picture.
     const [sx, sy] = view.project(me.x, me.y, 20), way = (dx: number, dy: number) => { const k = AHEAD / Math.hypot(dx, dy), [x, y] = view.ground(sx + dx * k, sy + dy * k); return Math.atan2(y - me.y, x - me.x); };
     const { walk, aim } = this, { range, sight, speed } = gunStats(match.prediction?.gun.weapon ?? me.weapon), to = walk.on ? way(walk.dx, walk.dy) : null, shown = (p: Place) => { const [x, y] = view.project(p.x, p.y, 20); return x > 0 && y > 0 && x < this.surface.clientWidth && y < this.surface.clientHeight; };
-    const help = (a: number, reach: number, speed?: number) => helped(a, me, rivals(match.scene, me, reach, shown, speed));
+    const help = (a: number, reach: number, speed?: number) => helped(a, me, rivals(match.scene, me, reach, shown, speed, match.world));
     walk.held += dt; aim.held += dt; this.since += dt; this.trigger -= dt;
     if (aim.on) { this.a = way(aim.dx, aim.dy); this.since = 0; } else if (to !== null && this.since > LOOK_AHEAD && this.trigger <= 0) this.a += angleTo(this.a, to) * Math.min(1, dt * 12);
     this.firing = this.trigger > 0 || (aim.on && aim.far > SHOOT);
     let a = aim.on || this.trigger > 0 ? help(this.a, range + MUZZLE, speed) : this.a, press = 0;
-    const wall = (a: number, most: number) => getWorld().cast(me.x, me.y, a, most);
+    const wall = (a: number, most: number) => match.world.cast(me.x, me.y, a, most);
     this.guiding = aim.on && !sight && !me.ride ? { a, length: wall(a, range + MUZZLE), radius: 0, skill: false } : null;
     if (this.drag) {
       const d = this.drag, { skill } = d, [most, radius, stops] = AIMED[skill.id]!, far = Math.hypot(d.dx, d.dy), pointing = far > DEAD, dragged = pointing ? way(d.dx, d.dy) : to !== null && !aim.on && MOVES.includes(skill.id) ? to : a, at = skill.id === 'hook' ? help(dragged, most) : dragged;
@@ -129,7 +129,7 @@ export class Thumbs {
   }
   /** How far the first one in front is, or as far as it goes. */
   private near(match: Match, me: Place, a: number, most: number, shown: (p: Place) => boolean) {
-    const ahead = rivals(match.scene, me, most, shown).filter((p) => Math.abs(angleTo(a, Math.atan2(p.y - me.y, p.x - me.x))) < FRONT).map((p) => Math.hypot(p.x - me.x, p.y - me.y));
+    const ahead = rivals(match.scene, me, most, shown, undefined, match.world).filter((p) => Math.abs(angleTo(a, Math.atan2(p.y - me.y, p.x - me.x))) < FRONT).map((p) => Math.hypot(p.x - me.x, p.y - me.y));
     return Math.min(most, ...ahead);
   }
 

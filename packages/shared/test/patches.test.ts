@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMMO, BUGS, FLAG, FROST_SECONDS, Lens, SHELVES, PATCHES, PATCH_IDS, Rng, Sim, WEAPONS, isHidden, walkSpeed, type Bit, type BugId, type Held, type PatchId, type SpawnOptions } from '../src/index.ts';
+import { AMMO, BUGS, FLAG, FROST_SECONDS, Lens, SHELVES, PATCHES, PATCH_IDS, Rng, Sim, WEAPONS, isHidden, walkSpeed, getWorld, type Bit, type BugId, type Held, type PatchId, type SpawnOptions } from '../src/index.ts';
 import { patchOf } from '../src/sim/patches.ts';
 
 const { frost: FROST, smoke: SMOKE } = PATCHES;
@@ -50,7 +50,7 @@ test('it lands where it is thrown, no further than it can go and never behind a 
   const near = lands({ x: FIELD.x - 90, y: FIELD.y + 40 }); assert.ok(Math.hypot(near.x + 90, near.y - 40) < 8);
   const long = lands({ x: FIELD.x + 9000, y: FIELD.y }); assert.ok(Math.abs(long.x - FROST.reach) < 8 && Math.abs(long.y) < 1);
   const ahead = lands(); assert.ok(Math.abs(Math.atan2(ahead.y, ahead.x) - 1) < 0.01, 'without a place, where it looks');
-  const { sim } = field(), h = sim.world.houses[0]!, from = { x: h.x - 60, y: h.y + 60 }, wall = lands({ x: h.x + 200, y: h.y + 60 }, from); assert.ok(wall.x < 66, `${wall.x} units away`);
+  const { sim } = field(), h = getWorld().houses[0]!, from = { x: h.x - 60, y: h.y + 60 }, wall = lands({ x: h.x + 200, y: h.y + 60 }, from); assert.ok(wall.x < 66, `${wall.x} units away`);
 });
 
 test('nobody outside the team is sent who is inside smoke, nor anything that says where', () => {
