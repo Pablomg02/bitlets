@@ -119,8 +119,8 @@ Somebody seems to be about to come when they are looking at the window of modes 
 - **No pacts.** Only one can win. The [sign of peace](#the-sign-of-peace) stays: it promises nothing.
 - **Nobody is hunted** for going first. There is no need to push anybody towards anybody.
 
-In 48 matches with only bots there was always a winner, after 6:19 in the middle one and between 5:22 and 7:08. Of those deleted, 59% were by another bit, 30% by a bug and 1% by the edge, and 5% left in time. The winner went home with about 900, prize included, and a bit on average with 105.
-Hard bots are 17% of them and win 35%. With `npm run arena -- --eliminations 48` it can be measured again.
+In 96 matches with only bots there was always a winner, after 6:25 in the middle one and between 5:37 and 7:18 in nine out of ten. Of all the bits, 59% were deleted by another bit, 29% by a bug and 1% by the edge, and 7% left in time. The winner went home with about 860, prize included, and a bit on average with 100.
+Hard bots are 17% of them and win 39%, give or take 10. With `npm run arena -- --eliminations 96` it can be measured again.
 
 ### After falling
 
@@ -645,6 +645,22 @@ One's plot is in a city, with neighbours to visit. It is only for looking: nobod
 - **Whoever wants can stop being seen,** and go back to it, at any time and without a password. Everybody is seen at first. Others see a bot in the place of whoever hides, and the game does not say that there is a person. Somebody who tries hard [could work it out](security.md#what-a-neighbour-can-find-out).
 - **Somebody who finds a plot offensive can report it.** It is one press and a question, without writing anything. Nothing is hidden by itself, or a few people could hide anybody: whoever runs the server looks at it and decides. What they take out of sight, only they can show again, and its owner is told.
 - **The seat waits for 30 days without coming,** and a month more if the server has been stopped for over a week. Then it is free, and whoever comes back and goes in again has the same one if nobody has taken it, or another one if somebody has. The plot stays as it was. Starting over keeps the seat, and deleting the account frees it at once.
+
+### The firing range
+
+A place to go to from the city. It is a match with nobody else in it, so a weapon does there what it does on the island. The numbers are in `RANGE`, `TARGETS` and `PAR`, in `packages/shared/src/range.ts`.
+
+- **A round lasts a minute,** after three seconds to get ready. There are four targets at once, and one that falls or has been there for too long gives way to another in half a second. Close ones that stand still are worth 1 point, close ones that stroll and far ones that stand still 2, and far ones that
+  run 3. All four kinds come out as many times, so no round is luckier than another. One walks inside a small box, and the picture does not move: every target is in it on any screen.
+- **The weapon of the round is the same for everybody** and changes every Monday. All of them come out before any does again, but for the blades, which would not reach.
+- **Practice has no clock,** with any weapon and any trait that it can have, also for whoever has never had it. The targets have the health of a bit. Bullets never end, but one has to reload.
+- **It gives nothing:** no tokens, no points for the league, and no statistics, challenges or discoveries. Nothing is spent or lost either. Only the best round of the week is kept, for the board. A round that ends after its week has, on Monday, does not count, and says so.
+- **The board is the one of the city,** with the neighbours who have a round this week. Whoever is not seen in the city is not seen there. Without a place in a city one is among bots, and nobody else sees it.
+- **Bots have theirs, and say that they are bots.** Each one has its skill, from a third of what somebody who shoots well gets to a bit more, and plays from one to six rounds over the week. So the board moves with nobody else around, and the first place is within reach.
+- **Without an account** there are rounds and practice, and the board is an example.
+- **The server counts the points.** The number at the end is its own, from [playing the round again](architecture.md#played-alone-and-checked).
+
+`PAR` is what a program that reacts in 0.28 seconds and shakes a little gets with each weapon, on average. It has not been compared with people yet: if they are always first or always last, that is the number to change.
 
 ## Weekly leagues
 
@@ -1704,16 +1720,24 @@ alike. What changes is how soon they react, how well they aim, dodge and judge a
 - They [make peace](#the-sign-of-peace), but do not ride or offer pacts. They accept them, defend their boss and, now and then, betray.
 
 `npm run arena` makes them compete. In 2,500 duels between each two, with the same basic weapon and abilities, normal beats easy 79% of the time,
-hard beats normal 76% and hard beats easy 91%. In 12 matches of 15 minutes with the mix of the public ones:
+hard beats normal 76% and hard beats easy 90%. In 40 matches of 15 minutes with the mix of the public ones:
 
 | Every 10 minutes | Deletes | Is deleted | Tokens uploaded |
 |---|---|---|---|
-| Easy | 1.8 | 4.8 | 13 |
-| Normal | 4.1 | 4.8 | 97 |
-| Hard | 10.1 | 3.1 | 412 |
+| Easy | 1.3 | 3.1 | 55 ± 11 |
+| Normal | 2.0 | 2.1 | 167 ± 18 |
+| Hard | 3.2 | 1.4 | 496 ± 31 |
 
-On average a bit is deleted as often as with the first bots, 4.5 times against 4.7, so the island is no more violent than before. It is a little
-with hard ones only: 5.9 times. The easy ones are already better than the first bots, which lost 7 out of 10 duels against them.
+On average a bit is deleted 2.4 times, and 2.0 with hard ones only. On the smaller island that there was before [the rings](#what-changed-with-the-rings) it was between 4 and 5.
+
+**Hard bots see no further than normal ones** (`sight`, in `BOT_LEVELS`). They used to, and since the rings that left them hardly better than the normal ones in a whole match, although they won as many duels: they deleted 2.4 times, were deleted 1.7 and
+uploaded 214 tokens.
+
+- **A bot buys, uploads and goes further in only when it has nobody to attack.** There are more bugs on the bigger island, and whoever sees far always has one in sight. Hard ones spent 82% of the time after bugs and 10% with nobody to attack, when before the rings it was
+  48% and 38%. Now it is 57% and 35%.
+- **So they carried tokens and did not use them.** They spent 70 every 10 minutes, and now 379.
+- **The easy ones pay for it.** They upload 55 tokens instead of 92 and are deleted 3.1 times instead of 2.9. The normal ones hardly notice, and the island is no more violent than it was.
+- Measure them again in whole matches when the island or its bugs change: duels do not show this.
 
 ## Phones and tablets
 
