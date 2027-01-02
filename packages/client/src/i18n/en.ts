@@ -236,7 +236,7 @@ export const en = {
   },
   /** Levels: of the account, of each weapon and of each challenge. */
   levels: {
-    account: 'Level {n}', short: 'level {n}', weapon: 'Mastery {n} of {total}', step: 'Level {n} of {total}', next: '{n} of {total} for level {level}', most: 'There is no more to learn about it', up: 'You go up', marked: 'With a new mark', mark: 'Its mark of level {n}', theirs: 'Mastery {n} with it',
+    account: 'Level {n}', short: 'level {n}', weapon: 'Mastery {n} of {total}', step: 'Level {n} of {total}', next: '{n} of {total} for level {level}', most: 'There is no more to learn about it', up: 'You have levelled up', marked: 'With a new mark', mark: 'Its mark of level {n}', theirs: 'Mastery {n} with it',
     help: 'Your level goes up with what you do on the island. The mastery of each weapon goes up to {most}: deleting a bit with it counts 1, and an upload counts {haul} for the weapon that you held the longest. It marks your weapon, and with the first one at {stand} the house gives you something.',
   },
   challenge: { 'shape:toast': 'Get deleted {n} times', 'shape:mushroom': 'Delete {n} leaks', 'shape:star': 'Upload {n} tokens in one go', 'shape:onigiri': 'Play for {n} hours', 'eyes:visor': 'Delete {n} daemons', 'hat:cowboy': 'Ride {n} km', 'hat:pirate': 'Delete {n} bits', 'hat:duck': 'Delete The Goose', 'hat:chef': 'Make {n} pacts', 'weapon:katana': 'Delete {n} bits with the knife in hand' },
