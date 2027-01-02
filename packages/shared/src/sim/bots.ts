@@ -3,7 +3,7 @@ import { costOf } from '../economy.ts';
 import { foundOf, isArmed } from '../gun.ts';
 import { angleTo, clamp, lerp, type Rng } from '../math.ts';
 import { FROST_SECONDS, METEOR_SECONDS } from '../protocol.ts';
-import { WORLD_H, WORLD_W, ringAt } from '../world.ts';
+import { SQUARE, WORLD_H, WORLD_W, ringAt } from '../world.ts';
 import { abilityOut } from './abilities.ts';
 import { isBetter, outranks } from './armor.ts';
 import { wonOf } from './brought.ts';
@@ -18,7 +18,7 @@ import { costFor } from './shop.ts';
 import type { Sim } from './sim.ts';
 import { bestDistance, covets, bugCost, edge, escape, facing, gap, hidden, lifeOf, oddsOf, prizeOf, speedOf, type Foe } from './tactics.ts';
 import { classFor, handle, inHands, mightOf, needs, prefers, tierOf } from './weapons.ts';
-import { doesUpgrade, nextFor } from './upgrades.ts';
+import { nextFor } from './upgrades.ts';
 import { preyInSight } from './hunt.ts';
 import type { Bit, Brain, Loot } from './types.ts';
 
@@ -252,6 +252,10 @@ function nerve(b: Bit, brain: Brain): number {
 }
 function roam(sim: Sim, b: Bit, brain: Brain) {
   const want = nerve(b, brain), off = (x: number, y: number) => Math.abs(RINGS.indexOf(ringAt(x, y)) - want), here = off(b.x, b.y);
+  // Now and then those who dare go to the square, where there is always something to win and somebody to win it from.
+  if (want === RINGS.length - 1 && gap(b, SQUARE) < 4000 && sim.rng.chance(0.25)) {
+    const a = sim.rng.range(0, Math.PI * 2), d = sim.rng.range(150, 800), x = SQUARE.x + Math.cos(a) * d, y = SQUARE.y + Math.sin(a) * d; if (sim.world.free(x, y, 40)) { brain.goalX = x; brain.goalY = y; return; }
+  }
   // Somewhere around that is no further from where it wants to be. Anywhere else if there is no such place.
   for (let i = 0; i < 12; i++) {
     brain.goalX = clamp(b.x + sim.rng.range(-1500, 1500), 120, WORLD_W - 120); brain.goalY = clamp(b.y + sim.rng.range(-1100, 1100), 120, WORLD_H - 120);
@@ -284,12 +288,12 @@ function rarity(sim: Sim, b: Bit, brain: Brain): Ware | null {
   return m.stock.filter((w) => won >= MARKET.price[w] * 1.1 && (w === 'heavy' ? !outranks(b.armor, w) : w === 'meteors' || w === 'helper' ? abilityOut(b) === null : tierOf(b) < WEAPONS[w].tier)).sort((x, y) => MARKET.price[y] - MARKET.price[x])[0] ?? null;
 }
 /** Whether it goes on risking what it has to get to the next step: the bold ones that have already come far with their weapon. */
-const saves = (b: Bit, { skill, temper }: Brain) => { const own = foundOf(b), step = own && nextFor(own); return !!step?.middle && skill.judgement >= 0.5 && temper > 0.5 && b.tokens < step.price * 1.2; };
+const saves = (b: Bit, { skill, temper }: Brain) => { const own = foundOf(b), step = own && nextFor(own); return !!step && step.mk > 3 && skill.judgement >= 0.5 && temper > 0.5 && b.tokens < step.price * 1.2; };
 /** Makes its weapon better with what it has won, once there is nothing else that it wants. The easy ones only know about the first step. Returns whether it is on its way. */
 function improve(sim: Sim, b: Bit, brain: Brain): boolean {
   const own = foundOf(b), step = own && nextFor(own); if (!step || (step.mk > 2 && (brain.skill.judgement < 0.5 || !b.armor)) || wonOf(b.life, b.tokens) < step.price * 1.15) return false;
-  let best = step.middle ? 3400 : 2600; sim.world.machines.forEach((m, i) => { const d = gap(b, m); if (d < best && doesUpgrade(i, step)) { best = d; brain.detour = [m.x, m.y + 44]; } });
-  if (!brain.detour) return false; if (best < 95) { if (b.weapon !== own) sim.swap(b); if (b.weapon === own) sim.upgrade(b); } return true;
+  const d = gap(b, SQUARE); if (d > 5200) return false; brain.detour = [SQUARE.x, SQUARE.y + 44];
+  if (d < 95) { if (b.weapon !== own) sim.swap(b); if (b.weapon === own) sim.upgrade(b); } return true;
 }
 function shop(sim: Sim, b: Bit, brain: Brain) {
   const rare = b.boss || brain.shy > 0 || b.order ? null : rarity(sim, b, brain);

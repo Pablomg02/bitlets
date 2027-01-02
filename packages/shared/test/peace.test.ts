@@ -54,7 +54,7 @@ test('temper, the odds and what the other one carries decide', () => {
 });
 test('whoever goes back on it is not believed again in that life, by anybody who saw it', () => {
   for (const s of seeds.slice(0, 6)) {
-    const { sim, me, bot, wait } = meet(s), other = enter(sim, X + 200, 'pistol', 'hard'), far = enter(sim, X + 2400, 'pistol', 'hard'); other.brain!.temper = 0; makePeace(sim, me); wait(1);
+    const { sim, me, bot, wait } = meet(s), other = enter(sim, X + 200, 'pistol', 'hard'), far = enter(sim, X + 2400, 'pistol', 'hard'); other.brain!.temper = 0; makePeace(sim, me); wait(1, () => Object.assign(other, { x: X + 200, y: Y }));
     sim.hurt(bot, 5, me); assert.equal(atPeace(sim, bot, me), false); assert.equal(bot.brain!.foe, me); assert.deepEqual([bot, other, far].map((b) => b.brain!.manners.liars.has(me.life)), [true, true, false]);
     me.sign.wait = 0; makePeace(sim, me); wait(PEACE.deaf + 1); assert.equal(atPeace(sim, bot, me), false);
     sim.forfeit(me); sim.place(me, 0); assert.equal(bot.brain!.manners.liars.has(me.life), false, 'a new life starts clean');

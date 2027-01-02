@@ -1,13 +1,14 @@
-import { t } from '../i18n/index.ts';
+import { fill, t } from '../i18n/index.ts';
 import { SEEN_MK, getWorld, ARMOR, BUGS, MAX_HP, METRE, clamp, type BotLevel, type Hat, type UseHint } from '@bitlets/shared';
 import type { FloatingNumber, Match } from '../net/match.ts';
-import { ARMOR_BLUE, HEALTH, PALETTE } from '../render/palette.ts';
+import { ARMOR_BLUE, HEALTH, PALETTE, PLACE_COLORS } from '../render/palette.ts';
 import type { BitView } from '../render/scene.ts';
 import type { GameView } from '../render/view.ts';
 import type { Guide } from '../touch/thumbs.ts';
 import { paintBadge } from './badges.ts';
 import type { Hint } from './hud.ts';
 import { NAME_FONT, writeName } from './names.ts';
+import { destinations, spread, type Place, type PlaceKind } from './places.ts';
 
 const INK = PALETTE.ink, TITLE = '"Titan One", "Figtree Variable", sans-serif';
 type Shape = readonly (readonly [number, number])[];
@@ -21,12 +22,21 @@ const EYES: Record<BotLevel, [string, Shape[]]> = {
   normal: ['#ffcf5a', [[[-5, -0.5], [-1, -0.5], [-1, 2], [-5, 2]], [[1, -0.5], [5, -0.5], [5, 2], [1, 2]]]],
   hard: ['#ff7a6a', [[[-5.2, -3.6], [-0.8, 0.4], [-0.8, 3], [-5.2, 3]], [[5.2, -3.6], [0.8, 0.4], [0.8, 3], [5.2, 3]]]],
 };
+/** What each place has on its sign: an arrow up, a gem and a machine with its tray. Each has its shape, for whoever does not tell the colours apart. */
+const SIGNS: Record<PlaceKind, [Shape, string][]> = {
+  workshop: [[[[0, -9], [9, 0], [4, 0], [4, 8], [-4, 8], [-4, 0], [-9, 0]], INK]],
+  market: [[[[0, -9], [8, -1], [0, 9], [-8, -1]], INK], [[[0, -5.5], [4.5, -1], [0, 5], [-4.5, -1]], '#ffcf5a']],
+  machine: [[[[-6.5, -9], [6.5, -9], [6.5, 9], [-6.5, 9]], INK], [[[-4, -6.5], [4, -6.5], [4, 1], [-4, 1]], '#fff3d0'], [[[-4, 4], [4, 4], [4, 6.5], [-4, 6.5]], '#ffcf4a']],
+};
+/** How high the name of each place goes, and how far apart their arrows are. */
+const SIGN_HEIGHT: Record<PlaceKind, number> = { workshop: 205, market: 150, machine: 158 }, ARROWS = 86, LOW = 500;
 /** The colour of our team on the map, too. */
 const TEAM = '#7ef0b0';
 const RAISE: Record<UseHint['k'], number> = { take: 34, dismount: 84, pact: 136, accept: 136, ride: 72, machine: 150, market: 150, open: 62 };
 /** Hats that would hide the health if it were not higher. */
 const TALL: ReadonlySet<Hat> = new Set<Hat>(['cone', 'plant', 'tinfoil', 'anvil', 'tophat']);
 /** Health under which the picture warns, and seconds of each beat. */
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const LOW_HEALTH = 30, BEAT = 1.5;
 const BUG_HEIGHT = { leak: 58, daemon: 58, firewall: 150, goose: 125, trojan: 66, sniffer: 72, shell: 72, worm: 50, miner: 88, ransomware: 150, overflow: 140, monolith: 320 } as const;
 
@@ -67,11 +77,13 @@ export class Overlay {
       }
       for (const b of scene.bugs) if (b.type === 'monolith') { if (match.nearMega) this.mega(b.hp, match.mega![5]); } else if (b.hp < 1) { const [x, y] = view.project(b.x, b.y, BUG_HEIGHT[b.type]); this.bar(x, y, BUGS[b.type].radius > 30 ? 90 : 34, b.hp, '#ffcf5a'); }
     }
+    if (o.names) this.named(match, view, o.hint);
+    if (o.names && me && match.me) this.places(match, me, view);
     if (o.signs) this.signs(match, view, o.names, o.still);
     for (const n of match.numbers) this.damage(n, view);
     if (me) this.friends(match, me, view);
     this.warn(match.me?.hp ?? MAX_HP, o.still);
-    if (o.hint && me && !(o.button && o.hint.use.k === 'dismount')) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, RAISE[o.hint.use.k]); if (o.button) this.poly([[-11, -13], [11, -14], [1, 8]], x, y, 1, INK), this.poly([[-6.5, -10], [6.5, -10.5], [0.5, 3]], x, y, 1, '#ffcf4a'); else this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text, o.hint.more); }
+    if (o.hint && me && !(o.button && o.hint.use.k === 'dismount')) { const at = this.target(match, o.hint.use) ?? me, [x, y] = view.project(at.x, at.y, o.hint.use.k === 'machine' && scene.machines[o.hint.use.machine]?.kind === 'upgrades' ? SIGN_HEIGHT.workshop : RAISE[o.hint.use.k]); if (o.button) this.poly([[-11, -13], [11, -14], [1, 8]], x, y, 1, INK), this.poly([[-6.5, -10], [6.5, -10.5], [0.5, 3]], x, y, 1, '#ffcf4a'); else this.key(clamp(x, 90, w - 90), clamp(y, 60, h - 130), 'F', o.hint.text, o.hint.more); }
     if (match.me?.upload && me) { const [x, y] = view.project(me.x, me.y, 104), [done, total] = match.me.upload; c.textAlign = 'center'; this.outlined(String(Math.ceil(total - done)), x, y, 40, '#ffe48a'); }
     if (match.opening > 0 && me) { const [x, y] = view.project(me.x, me.y, 104); this.bar(x, y, 64, match.opening, '#ffcf4a'); }
     // The same for what is on its way, smaller.
@@ -94,14 +106,47 @@ export class Overlay {
     this.poly(pole, x, y, k, '#c98c66'); for (let i = 0; i < 3; i++) this.poly([top[i]!, top[i + 1]!, ...(i === 2 ? [notch] : []), low[i + 1]!, low[i]!], x, y, k, i === 1 ? '#dfe3fb' : '#ffffff');
   }
 
-  /** Whoever is out of the picture: which way and how far. They go around an oval, which leaves the corners to the map and the buttons. */
+  /** The name of each place that is in sight, over it. Whoever is close enough to use it already reads it in the hint. */
+  private named({ scene, market }: Match, view: GameView, hint: Hint | null) {
+    const x = t(), using = hint?.use, write = (at: { x: number; y: number }, kind: PlaceKind, text: string, size: number, color: string) => {
+      const [px, py] = view.project(at.x, at.y, SIGN_HEIGHT[kind]); if (px < -90 || py < -30 || px > this.w + 90 || py > this.h + 30) return; this.c.textAlign = 'center'; this.outlined(text, px, Math.max(size, py), size, color);
+    };
+    scene.machines.forEach((m, i) => { if (using?.k === 'machine' && using.machine === i) return; if (m.kind === 'upgrades') write(m, 'workshop', x.workshop, 24, PLACE_COLORS.workshop); else write(m, 'machine', x.machine, 14, '#fff'); });
+    if (scene.machines.length) getWorld().stalls.forEach(([sx, sy], i) => {
+      const at = { x: sx, y: sy }, here = market?.[0] === i; if (here && market[1]) { if (using?.k !== 'market') write(at, 'market', `${x.market} ${clock(market[2])}`, 20, PLACE_COLORS.market); return; }
+      write(at, 'market', here ? fill(x.marketSoon, { time: clock(market![2]) }) : x.marketShut, 14, '#d5cfea');
+    });
+  }
+  /** The same arrows as for friends, for the places that are out of the picture. They are faint until what we carry pays for something there. */
+  private places(match: Match, me: { x: number; y: number }, view: GameView) {
+    const { c, w, h } = this, x = t(), names: Record<PlaceKind, string> = { workshop: x.workshop, market: x.market, machine: x.machine }, [across, down] = this.oval();
+    const out = destinations(me, match.me!, match.market, match.wares).filter((p) => !this.inPicture(p, me, view)), way = (p: Place) => Math.atan2((p.y - me.y) * 0.75, p.x - me.x);
+    // On a phone there is no room for the names next to the buttons: the drawing and the colour are those of the place.
+    const low = h < LOW; spread(out.map(way), across, down, low ? 60 : ARROWS).forEach((a, i) => {
+      const p = out[i]!, to = way(p), ca = Math.cos(to), sa = Math.sin(to), px = w / 2 + Math.cos(a) * across, py = Math.min(h / 2 + Math.sin(a) * down, h - (low ? 104 : 128)), size = (p.worth ? 1.15 : 0.9) * (low ? 0.85 : 1), color = PLACE_COLORS[p.kind];
+      c.globalAlpha = p.worth ? 1 : 0.62;
+      const tip: Shape = [[28, 0], [17, -9], [17, 9]], edge: Shape = [[33, 0], [15, -15], [15, 15]], turned = (list: Shape): Shape => list.map(([q, r]) => [q * ca - r * sa, q * sa + r * ca]);
+      this.poly(turned(edge), px, py, size, INK); this.poly([[-15, -16], [16, -15], [15, 16], [-16, 15]], px, py, size, INK); this.poly(turned(tip), px, py, size, color); this.poly([[-12, -13], [13, -12], [12, 13], [-13, 12]], px, py, size, color);
+      for (const [shape, tint] of SIGNS[p.kind]) this.poly(shape, px, py, size, tint);
+      const far = `${Math.round(Math.hypot(p.x - me.x, p.y - me.y) / METRE)} m`, under = Math.sin(a) <= 0.7, ty = py + (under ? 1 : -1) * (low ? 25 : 30); c.textAlign = 'center';
+      if (low || !p.worth) this.outlined(far, px, ty, 12); else { c.font = `13px ${TITLE}`; const half = c.measureText(names[p.kind]).width / 2 + 6, tx = clamp(px, half, w - half); this.outlined(names[p.kind], tx, ty - (under ? 0 : 14), 13, color); this.outlined(far, tx, ty + (under ? 14 : 0), 12); }
+      c.globalAlpha = 1;
+    });
+  }
+  /** Half of the width and of the height of the oval where arrows go, which leaves the corners to the map and the buttons. */
+  private oval(): [number, number] { return [this.w / 2 - 64, this.h / 2 - Math.min(96, this.h * 0.17)]; }
+  /** Far behind the camera the projection makes no sense. */
+  private inPicture(at: { x: number; y: number }, me: { x: number; y: number }, view: GameView): boolean {
+    if (Math.hypot(at.x - me.x, at.y - me.y) >= 1200) return false; const [x, y] = view.project(at.x, at.y, 30); return x > 0 && y > 0 && x < this.w && y < this.h;
+  }
+
+  /** Whoever is out of the picture: which way and how far. */
   private friends(match: Match, me: { x: number; y: number }, view: GameView) {
     const { c, w, h } = this;
     for (const [id, name, fx, fy, hp] of match.friends) {
       if (!hp) continue; const { x, y } = match.scene.bits.find((b) => b.id === id) ?? { x: fx, y: fy }, dx = x - me.x, dy = y - me.y, far = Math.hypot(dx, dy);
-      // Far behind the camera the projection makes no sense.
-      if (far < 1200) { const [px, py] = view.project(x, y, 30); if (px > 0 && py > 0 && px < w && py < h) continue; }
-      const a = Math.atan2(dy * 0.75, dx), ca = Math.cos(a), sa = Math.sin(a), px = w / 2 + ca * (w / 2 - 64), py = h / 2 + sa * (h / 2 - Math.min(96, h * 0.17));
+      if (this.inPicture({ x, y }, me, view)) continue;
+      const a = Math.atan2(dy * 0.75, dx), ca = Math.cos(a), sa = Math.sin(a), [across, down] = this.oval(), px = w / 2 + ca * across, py = h / 2 + sa * down;
       const turned = (list: Shape): Shape => list.map(([p, q]) => [p * ca - q * sa, p * sa + q * ca]);
       this.poly(turned([[17, 0], [-10, -14], [-5, 0], [-10, 14]]), px, py, 1, INK); this.poly(turned([[11, 0], [-5, -8], [-1, 0], [-5, 8]]), px, py, 1, TEAM);
       c.textAlign = 'center'; const ty = py + (sa > 0.3 ? -34 : 22); c.font = `800 14px ${NAME_FONT}`; c.lineWidth = 4; c.strokeStyle = INK;
