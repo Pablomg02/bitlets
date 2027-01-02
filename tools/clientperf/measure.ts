@@ -47,9 +47,9 @@ const PROBE = `(() => {
     if (webgl2) timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     return c;
   };
-  // The island is photographed for the map as soon as it is complete.
+  // The map copies the whole stage without scaling it. The plot shop also copies the stage, with a width and height.
   const copy = CanvasRenderingContext2D.prototype.drawImage;
-  CanvasRenderingContext2D.prototype.drawImage = function (from, ...a) { copy.call(this, from, ...a); if (gl && from === gl.canvas && !gl.isContextLost()) P.island ||= performance.now(); };
+  CanvasRenderingContext2D.prototype.drawImage = function (from, ...a) { copy.call(this, from, ...a); if (gl && from === gl.canvas && a.length === 2 && !gl.isContextLost()) P.island ||= performance.now(); };
   const open = [], discard = () => { for (const q of open) gl.deleteQuery(q); open.length = 0; };
   P.stop = () => { P.on = false; discard(); return { frames: P.frames.slice(1), gpu: P.gpu }; };
   const raf = window.requestAnimationFrame.bind(window); let previous = 0, now = 0, work = 0;
@@ -68,6 +68,14 @@ const PROBE = `(() => {
 interface Row { [name: string]: number }
 const at = (list: number[], k: number) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * k))]! : NaN; };
 const median = (list: number[]) => { const s = [...list].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n]! : (s[n - 1]! + s[n]!) / 2; };
+
+/** Some runs end before the graphics card answers. Keep null in the raw JSON and show NaN if none answered. */
+function medians(rows: Row[]): Row {
+  return Object.fromEntries(Object.keys(rows[0]!).map((key) => {
+    const values = rows.map((r) => r[key]!);
+    return [key, Math.round(median(key.endsWith(' gpu') ? values.filter(Number.isFinite) : values) * 10) / 10];
+  }));
+}
 
 /** An incomplete run would look like a fast one. Keep the deadline even if the page stops answering. */
 async function waitFor(what: string, seconds: number, every: number, ready: () => Promise<unknown>) {
@@ -132,6 +140,6 @@ process.once('exit', () => server.kill()); for (const s of ['SIGINT', 'SIGTERM']
 try {
   await waitFor('the built game server (run npm run build first)', 10, 100, () => fetch(`${url}healthz`).then((r) => r.ok, () => false));
   const table: Record<string, Row> = {}, raw: Record<string, Row[]> = {};
-  for (const cpu of args.cpu.split(',').map(Number)) { const rows: Row[] = []; for (let i = 0; i < Number(args.runs); i++) rows.push(await once(url, cpu)); raw[`${cpu}x`] = rows; table[`${cpu}x`] = Object.fromEntries(Object.keys(rows[0]!).map((k) => [k, Math.round(median(rows.map((r) => r[k]!)) * 10) / 10])); }
+  for (const cpu of args.cpu.split(',').map(Number)) { const rows: Row[] = []; for (let i = 0; i < Number(args.runs); i++) rows.push(await once(url, cpu)); raw[`${cpu}x`] = rows; table[`${cpu}x`] = medians(rows); }
   if (args.json) console.log(JSON.stringify(raw)); else console.table(Object.fromEntries(Object.keys(Object.values(table)[0]!).map((k) => [k, Object.fromEntries(Object.entries(table).map(([c, r]) => [c, r[k]]))])));
 } finally { server.kill(); await sleep(300); rmSync(data, { recursive: true, force: true }); }
