@@ -53,5 +53,27 @@ export class Pace {
   }
   private wait() { const now = this.patience; this.patience = Math.min(MAX_PATIENCE, now * 2); return now; }
   private go(level: number) { this.level = level; this.good = 0; this.restart(); return true; }
-  private restart() { this.frames = []; this.seconds = 0; this.settling = SETTLE; }
+  /** After arriving somewhere, let it settle again without forgetting which levels have been tried. */
+  restart() { this.frames.length = 0; this.seconds = 0; this.settling = SETTLE; }
+}
+
+export type Place = 'island' | 'plot' | 'city';
+
+/** The three pictures share one canvas. A busy city tells us nothing about a match on the island. */
+export class AdaptiveQuality {
+  private places: { island: Pace; plot?: Pace; city?: Pace };
+  private current: Pace;
+  private before: number | null = null;
+  constructor(level: number) {
+    this.current = new Pace(level, LEVELS.length - 1); this.places = { island: this.current };
+  }
+  get level() { return this.current.level; }
+
+  /** Ignore time spent on another picture or preparing a frame. True only for a new decision. */
+  frame(place: Place, t: number, building: boolean): boolean {
+    const pace = this.places[place] ??= new Pace(this.places.island.level, LEVELS.length - 1);
+    const before = this.before; this.before = building ? null : t;
+    if (pace !== this.current) { this.current = pace; pace.restart(); return false; }
+    return !building && before !== null && pace.frame(t - before);
+  }
 }
