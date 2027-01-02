@@ -262,7 +262,7 @@ export class Room {
     p.end = { t: 'end' as const, how, ...(by ? { by } : {}), ...(cut ? { cut: 1 as const } : {}), ...(how === 'uploaded' && !this.isPrivate && foundOf(p.bit)?.given ? { lent: 1 as const } : {}), summary, ...(p.bit.life.round ? { of: p.bit.life.round.of, ...(p.bit.life.round.place ? { place: p.bit.life.round.place } : {}) } : {}), ...saved };
     p.left = how === 'deleted' ? lostWith(p.bit) : null; p.unseen = true; this.send(p, p.end);
     if (this.mode === 'king') this.telemetry?.visit(p.lives, p.uploaded, cut ? 'stopped' : how === 'deleted' && !by ? 'left' : how); p.uploaded ||= how === 'uploaded';
-    if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false); if (saved.refund) this.telemetry?.flow('refund', saved.refund, false); if (saved.prize) this.telemetry?.flow('prize', saved.prize, false);
+    if (saved.bonus) this.telemetry?.flow('bonus', saved.bonus, false); if (saved.refund) this.telemetry?.flow('refund', saved.refund, false); if (saved.prize) this.telemetry?.flow('prize', saved.prize, false); if (saved.daily) this.telemetry?.flow('daily', saved.daily, false);
     if (cut) return;
     if (how === 'uploaded') this.tell(p, 'friend_up'); else if (by) this.tell(p, 'friend_deleted');
   }

@@ -251,6 +251,8 @@ export type ServerMessage =
       place?: number; of?: number; prize?: number;
       /** What it gets back for the upgrades of its weapons, which is not in the tokens of the summary either. */
       refund?: number;
+      /** What the first upload of the day has added, which is not in the tokens of the summary either. */
+      daily?: number;
       /** The bonus is the biggest that the account has had. */
       most?: 1;
       /** It has won the trophy of the plot. For a guest, as if this life had been the first one of an account. */

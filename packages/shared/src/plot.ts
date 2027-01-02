@@ -2,8 +2,8 @@
  * The plot of each player: a house, servers, what gives them energy and decoration. Pure functions: the page uses them to show what would happen and the server to decide it. Every number of it is
  * here. How long each step takes is in docs/design.md.
  */
+import { BENCH_LEVELS, levelOf, type BenchState } from './bench.ts';
 import type { Errands } from './errands.ts';
-import { clamp } from './math.ts';
 import { onSale } from './shelf.ts';
 
 /** Cells along each side, each a metre wide. It never gets smaller: people would have to move what they have built. The street is in front, after the last row. */
@@ -23,7 +23,7 @@ export const HOUSES: readonly HouseSpec[] = [
 ];
 
 /** `inside` takes one place on a floor. The rest stands outside, on `w` by `d` cells. Servers have `compute` and use `power`; stations `give` it. */
-export interface ThingSpec { price: number; inside?: true; w: number; d: number; compute?: number; power?: number; give?: number; /** Whether it gives more with room around it: see `airOf`. */ air?: true; /** Something to walk over. */ flat?: true; /** Low enough for the wind to go over it. What is flat is too. */ low?: true; /** The house gives it for an errand: it cannot be bought or sold, and there is only one. */ given?: true }
+export interface ThingSpec { price: number; inside?: true; w: number; d: number; compute?: number; power?: number; give?: number; /** Whether it gives more with room around it: see `airOf`. */ air?: true; /** Something to walk over. */ flat?: true; /** Low enough for the wind to go over it. What is flat is too. */ low?: true; /** The house gives it for an errand: it cannot be bought or sold, and there is only one. */ given?: true; /** One is all that there can be. */ only?: true }
 export const THINGS = {
   // The better one is, the less room and energy each unit of computing takes.
   old: { price: 120, inside: true, w: 1, d: 1, compute: 2, power: 2 },
@@ -81,6 +81,8 @@ export const THINGS = {
   shard: { price: 0, w: 2, d: 2, given: true },
   // Only for going all the way on the island: see FEATS in errands.ts.
   trophy: { price: 0, w: 1, d: 1, given: true },
+  // What it does is in bench.ts. This is its first level.
+  workbench: { price: BENCH_LEVELS[0].price, w: 2, d: 1, low: true, only: true },
   // Add at the end: a page from before says how many of these it knows. See `known`.
 } as const satisfies Record<string, ThingSpec>;
 export type ThingId = keyof typeof THINGS;
@@ -95,8 +97,8 @@ export interface Spot { floor: number | null; x: number; y: number; turn: Turn }
 export type Turn = 0 | 1 | 2 | 3;
 export const isTurn = (v: unknown): v is Turn => v === 0 || v === 1 || v === 2 || v === 3;
 /** `paid` is what it cost, if it was not there from the start, and `at` when it was bought, in milliseconds, for as long as all of it comes back. `was` is the server
- * that it has taken the place of, and what that one gave: during that time it can come back. */
-export interface Thing extends Spot { id: number; kind: ThingId; paid?: number; at?: number; was?: Was }
+ * that it has taken the place of, and what that one gave: during that time it can come back. `level` is of the workbench, from the second one on. */
+export interface Thing extends Spot { id: number; kind: ThingId; paid?: number; at?: number; was?: Was; level?: number }
 export interface Was { kind: ThingId; paid?: number; at?: number; gave: number }
 export interface Plot { /** Which of HOUSES. */ house: number; things: Thing[]; /** The next `id`. */ next: number; paint: Paint; /** What the house has given, once each. Whatever of it is not in `things` is put away. */ gifts?: readonly ThingId[]; /** Not there until something changes. */ past?: Past }
 /** What has been done in the last minutes, from the first to the last, to undo it backwards. `n` is how many times the plot has changed in all: whoever undoes says it, so nobody undoes something other than what they see. */
@@ -123,9 +125,9 @@ export const paintCost = ({ paint }: Pick<Plot, 'paint'>, part: PlotPart, color:
 export const FIRST_PAINT: Paint = { roof: 'coral', walls: 'sky', has: [] };
 
 /** `undo` takes back the last change, and `n` is the one of `Past` that the page has seen. With `on`, which is the same number, something goes together with the change before it, if nothing else has happened since. */
-export type PlotAction = ({ a: 'undo'; n: number } | { a: 'grow' } | ({ a: 'put'; kind: ThingId } & Spot) | ({ a: 'move'; id: number } & Spot) | { a: 'swap'; id: number; kind: ThingId } | { a: 'sell'; id: number } | { a: 'paint'; part: PlotPart; color: RoofColor | WallColor }) & { on?: number };
-/** Why not: it does not go there, there is something there, there is no such thing or colour, there is no bigger house, there are too many things, it is not on sale this week it has not been given or is already out, or that is not the last thing that was done or it is too late to undo it. */
-export type PlotRefusal = 'bad_spot' | 'taken' | 'no_thing' | 'biggest' | 'plot_full' | 'not_now' | 'not_yours' | 'not_last';
+export type PlotAction = ({ a: 'undo'; n: number } | { a: 'grow' } | ({ a: 'put'; kind: ThingId } & Spot) | ({ a: 'move'; id: number } & Spot) | { a: 'swap'; id: number; kind: ThingId } | { a: 'sell'; id: number } | { a: 'improve'; id: number } | { a: 'paint'; part: PlotPart; color: RoofColor | WallColor }) & { on?: number };
+/** Why not: it does not go there, there is something there, there is no such thing or colour, there is no bigger house, there are too many things, it is not on sale this week it has not been given or is already out, that is not the last thing that was done or it is too late to undo it, the servers do not compute enough for it, or it is as good as it gets. */
+export type PlotRefusal = 'bad_spot' | 'taken' | 'no_thing' | 'biggest' | 'plot_full' | 'not_now' | 'not_yours' | 'not_last' | 'low_capacity' | 'top_level';
 
 const LAND: readonly [ThingId, number, number][] = [
   ['tree', 1, 1], ['tree', 3, 0], ['tree', 14, 0], ['tree', 16, 1], ['tree', 0, 5], ['tree', 17, 6], ['tree', 2, 8], ['tree', 15, 9], ['tree', 1, 12], ['tree', 16, 13], ['tree', 4, 15], ['tree', 13, 16], ['tree', 0, 16],
@@ -169,7 +171,7 @@ export const putAway = ({ gifts = [], things }: Pick<Plot, 'gifts' | 'things'>) 
 export const giveBack = (it: Pick<Thing, 'paid' | 'at'>, now = Date.now()) => (isFresh(it, now) ? it.paid ?? 0 : Math.floor((it.paid ?? 0) * PLOT.sale));
 /** How many more of a kind there can be: what one walks over has a limit of its own, and servers only that of the house. */
 export function leftOf({ house, things }: Plot, kind: ThingId): number {
-  const { inside, flat } = thingOf(kind), most = inside ? HOUSES[house]!.slots.reduce((n, s) => n + s, 0) : flat ? PLOT.flat : PLOT.most;
+  const { inside, flat, only } = thingOf(kind); if (only && things.some((t) => t.kind === kind)) return 0; const most = inside ? HOUSES[house]!.slots.reduce((n, s) => n + s, 0) : flat ? PLOT.flat : PLOT.most;
   return Math.max(0, most - things.reduce((n, t) => { const s = thingOf(t.kind); return n + Number(!!s.inside === !!inside && !!s.flat === !!flat); }, 0));
 }
 
@@ -202,13 +204,18 @@ function change(plot: Plot, o: Exclude<PlotAction, { a: 'undo' }>, now: number):
     return plot.things.some((t) => t.floor === null && overlap(areaOf(t.kind, t), houseArea(house))) ? 'taken' : { plot: { ...plot, house }, cost: next.price };
   }
   if (o.a === 'put') {
-    if (!isThing(o.kind)) return 'no_thing'; if (thingOf(o.kind).given && !putAway(plot).includes(o.kind)) return 'not_yours'; if (!onSale(o.kind, now)) return 'not_now'; if (!thingOf(o.kind).inside && !leftOf(plot, o.kind)) return 'plot_full';
+    if (!isThing(o.kind)) return 'no_thing'; if (thingOf(o.kind).given && !putAway(plot).includes(o.kind)) return 'not_yours'; if (!onSale(o.kind, now)) return 'not_now'; if (!thingOf(o.kind).inside && !leftOf(plot, o.kind)) return 'plot_full'; if (o.kind === 'workbench' && earning(plot, now) < BENCH_LEVELS[0].compute) return 'low_capacity';
     const { kind, floor, x, y, turn } = o, paid = thingOf(kind).price, no = fits(plot, kind, o); return no ?? { plot: { ...plot, things: [...plot.things, { id: plot.next, kind, floor, x, y, turn, paid, at: now }], next: plot.next + 1 }, cost: paid };
   }
   if (o.a === 'paint') {
     if (!isColor(o.part, o.color)) return 'no_thing'; const { part, color } = o, cost = paintCost(plot, part, color), { has } = plot.paint; return { plot: { ...plot, paint: { ...plot.paint, [part]: color, has: cost ? [...has, `${part}:${color}`] : has } }, cost };
   }
   const it = plot.things.find((t) => t.id === o.id); if (!it) return 'no_thing';
+  // Undoing it gives all of it back while it is new, as with everything. Selling the bench gives what it does by when it was bought.
+  if (o.a === 'improve') {
+    if (it.kind !== 'workbench') return 'no_thing'; const next = BENCH_LEVELS[levelOf(it)]; if (!next) return 'top_level'; if (earning(plot, now) < next.compute) return 'low_capacity';
+    return { plot: { ...plot, things: plot.things.map((t) => (t === it ? { ...t, level: levelOf(it) + 1, paid: (t.paid ?? 0) + next.price } : t)) }, cost: next.price };
+  }
   // One server in the place of another: what the old one gives is taken off the price.
   if (o.a === 'swap') {
     if (!isThing(o.kind) || !thingOf(o.kind).inside || !thingOf(it.kind).inside) return 'no_thing'; if (o.kind === it.kind) return 'taken';
@@ -254,17 +261,12 @@ export function balanceOf(plot: Pick<Plot, 'house' | 'things'>): Balance {
   return { power, used, wanted, compute, on };
 }
 
-/** What servers give while one is away: `scale` tokens a day for a compute of 1, growing with its square root, and it waits full after so many hours. A tip next to what playing gives. */
-export const TIP = { scale: 8, hours: 24 } as const;
-export const tipOf = (compute: number) => Math.round(TIP.scale * Math.sqrt(compute));
-/** The points that it gives in the leagues in a day: see `pointsOf`. That is what capacity is for. */
+/** The points that it gives in the leagues in a day: see `pointsOf`. That and the workbench are what capacity is for. */
 export const pointsADay = (compute: number) => compute * 24;
-/** The computing that the tip counts. What is so new that all of it comes back does not, nor does the energy it gives: otherwise buying and giving back would be a way of making tokens. */
+/** The computing that counts, for the leagues and for the workbench. What is so new that all of it comes back does not, nor does the energy it gives: otherwise buying and giving back would be a way of having it for nothing. */
 export const earning = (plot: Plot, now: number) => balanceOf({ ...plot, things: plot.things.filter((t) => !isFresh(t, now)) }).compute;
-/** What there is to collect, with fractions: what there was, and what has been made since. It never goes down because time goes by, nor above what fits. */
-export const waiting = (before: number, compute: number, seconds: number) => { const most = tipOf(compute) * (TIP.hours / 24); return Math.max(before, Math.min(most, before + (tipOf(compute) * clamp(seconds, 0, TIP.hours * 3600)) / 86_400)); };
 
-/** What the server says of a plot: `waiting` is what there is to collect right now, and `now` what time it is there. */
-export interface PlotState { plot: Plot; waiting: number; now: number; /** How the errands of the house go. Only for accounts. */ errands?: Errands }
+/** What the server says of a plot: `now` is what time it is there. */
+export interface PlotState { plot: Plot; now: number; /** How the errands of the house go. Only for accounts. */ errands?: Errands; /** What their workbench knows. Only for accounts. */ bench?: BenchState }
 /** What a page that knows so many kinds can draw. One that was open before an update must not break because somebody has something newer. */
 export const known = <T extends Pick<Thing, 'kind'>>(things: readonly T[], kinds: number): T[] => things.filter((t) => THING_IDS.indexOf(t.kind) < kinds);

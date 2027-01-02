@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { FIRST_PAINT, GIFT, HOUSES, PAINTS, earning, fits, isColor, isFresh, isPlotPart, isThing, isTurn, newPlot, thingOf, waiting, type Change, type Paint, type Past, type Piece, type Plot, type PlotAction, type PlotRefusal, type Thing } from '@bitlets/shared';
+import { FIRST_PAINT, GIFT, HOUSES, PAINTS, fits, isColor, isFresh, isLevel, isPlotPart, isThing, isTurn, newPlot, thingOf, type Change, type Paint, type Past, type Piece, type Plot, type PlotAction, type PlotRefusal, type Thing } from '@bitlets/shared';
 
-/** The plot of an account, with `waiting` as it is right now. `spent` is what has gone into what is there. */
-export interface Kept { plot: Plot; waiting: number; spent: number }
+/** The plot of an account. `spent` is what has gone into what is there. */
+export interface Kept { plot: Plot; spent: number }
 /** What was paid for all that is there and for the colours. */
 export const paidFor = ({ things, paint }: Plot) => things.reduce((n, t) => n + (t.paid ?? 0), 0) + paint.has.reduce((n, c) => { const [part, color] = c.split(':'); return n + (PAINTS[part as 'roof'] as Record<string, number>)[color!]!; }, 0);
-type Row = { house: number; things: string; next: number; waiting: number; at: number; spent: number; paint: string };
+type Row = { house: number; things: string; next: number; spent: number; paint: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const number = (v: unknown) => (typeof v === 'number' ? v : NaN);
@@ -17,7 +17,7 @@ function readWhat(v: Record<string, unknown>): PlotAction | PlotRefusal | 'bad_r
   if (a === 'grow') return { a };
   if (a === 'paint') return readPaint(v);
   if (a === 'swap') return Number.isSafeInteger(id) && isThing(kind) ? { a, id: id as number, kind } : 'no_thing';
-  if (a === 'sell') return Number.isSafeInteger(id) ? { a, id: id as number } : 'no_thing';
+  if (a === 'sell' || a === 'improve') return Number.isSafeInteger(id) ? { a, id: id as number } : 'no_thing';
   if (a !== 'put' && a !== 'move') return 'bad_request';
   if (a === 'put' ? !isThing(kind) : !Number.isSafeInteger(id)) return 'no_thing';
   if ((v.floor !== null && !Number.isSafeInteger(v.floor)) || !Number.isSafeInteger(v.x) || !Number.isSafeInteger(v.y) || !isTurn(v.turn)) return 'bad_spot';
@@ -39,7 +39,7 @@ function before({ was, at }: Record<string, unknown>, now: number): Pick<Thing, 
   const { kind, paid, gave } = was; return { was: { kind, ...(Number.isSafeInteger(paid) && (paid as number) >= 0 ? { paid: paid as number } : {}), ...(typeof was.at === 'number' && isFresh({ at: was.at }, now) ? { at: was.at } : {}), gave: gave as number } };
 }
 /** A stored thing as it is used, if its kind is still in the game. Whether it fits is another matter. */
-function thingFrom(t: Record<string, unknown>, now: number): Thing | null { return Number.isSafeInteger(t.id) && (t.id as number) >= 1 && isThing(t.kind) ? { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...receipt(t, now), ...before(t, now) } : null; }
+function thingFrom(t: Record<string, unknown>, now: number): Thing | null { return Number.isSafeInteger(t.id) && (t.id as number) >= 1 && isThing(t.kind) ? { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...receipt(t, now), ...before(t, now), ...(t.kind === 'workbench' && isLevel(t.level) && t.level > 1 ? { level: t.level } : {}) } : null; }
 
 /** What was done in the last minutes. One that is too old, or that cannot be read any more, goes with everything from before it. */
 function pastFrom({ n, done }: Record<string, unknown>, now: number): Past | undefined {
@@ -76,6 +76,7 @@ export function mend(house: number, stored: unknown, next: number, paint: unknow
     last = Math.max(last, t.id as number); const thing = thingFrom(t, now); if (!thing) { back += receipt(t, now).paid ?? 0; same = false; continue; }
     // What the house gives is there once. Anything of it that has to go is only put away.
     if (thingOf(thing.kind).given && plot.things.some((o) => o.kind === thing.kind)) { same = false; continue; }
+    if (thingOf(thing.kind).only && plot.things.some((o) => o.kind === thing.kind)) { back += thing.paid ?? 0; same = false; continue; }
     if (fits(plot, thing.kind, thing) === null) plot.things.push(thing); else { back += thing.paid ?? 0; same = false; }
   }
   // Undoing counts on everything being as it was left.
@@ -87,18 +88,17 @@ export class Plots {
   private db: DatabaseSync; private now: () => number;
   constructor(db: DatabaseSync, now: () => number) { this.db = db; this.now = now; }
 
-  /** The first time it makes a new one, and from then on it gives a tip. `back` is what has to be given back because the rules have changed: `save` it if there is any. */
+  /** The first time it makes a new one. `back` is what has to be given back because the rules have changed: `save` it if there is any. */
   open(account: number): Kept & { back: number } {
-    const row = this.db.prepare('SELECT house, things, next, waiting, at, spent, paint FROM plots WHERE account = ?').get(account) as Row | undefined;
+    const row = this.db.prepare('SELECT house, things, next, spent, paint FROM plots WHERE account = ?').get(account) as Row | undefined;
     if (!row) {
-      const plot = newPlot(), now = this.now(); this.db.prepare('INSERT INTO plots (account, house, things, next, waiting, at, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, 0, ?, ?)').run(account, plot.house, JSON.stringify(plot.things), plot.next, now, now, JSON.stringify(plot.paint));
-      return { plot, waiting: 0, spent: 0, back: 0 };
+      const plot = newPlot(), now = this.now(); this.db.prepare('INSERT INTO plots (account, house, things, next, spent, since, paint) VALUES (?, ?, ?, ?, 0, ?, ?)').run(account, plot.house, JSON.stringify(plot.things), plot.next, now, JSON.stringify(plot.paint));
+      return { plot, spent: 0, back: 0 };
     }
     const { plot, back } = mend(row.house, JSON.parse(row.things), row.next, JSON.parse(row.paint), this.now());
-    return { plot, waiting: waiting(row.waiting, earning(plot, this.now()), (this.now() - row.at) / 1000), spent: row.spent, back };
+    return { plot, spent: row.spent, back };
   }
-  /** From now on the tip is counted with the servers that it has now. */
-  save(account: number, { plot, waiting: there, spent }: Kept) {
-    this.db.prepare('UPDATE plots SET house = ?, things = ?, next = ?, waiting = ?, at = ?, spent = ?, paint = ? WHERE account = ?').run(plot.house, packed(plot), plot.next, there, this.now(), spent, JSON.stringify(plot.paint), account);
+  save(account: number, { plot, spent }: Kept) {
+    this.db.prepare('UPDATE plots SET house = ?, things = ?, next = ?, spent = ?, paint = ? WHERE account = ?').run(plot.house, packed(plot), plot.next, spent, JSON.stringify(plot.paint), account);
   }
 }
