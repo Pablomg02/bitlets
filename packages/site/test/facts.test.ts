@@ -118,7 +118,7 @@ test('weapons: time on the ground and real rate of fire', () => {
 
 test('what the interface shows of other bits', () => {
   const source = (file: string) => readFileSync(join(import.meta.dirname, '../../client/src/ui', file), 'utf8');
-  assert.match(source('overlay.ts'), new RegExp(`b\\.tokens >= ${FACTS.shownFrom}\\b`)); assert.match(source('map.ts'), new RegExp(`best\\[2\\] >= ${FACTS.leaderFrom}\\b`));
+  assert.match(source('overlay.ts'), new RegExp(`b\\.tokens >= ${FACTS.shownFrom}\\b`)); assert.match(source('map.ts'), /best\[2\] >= LEAD\b/); assert.match(source('../net/match.ts'), new RegExp(`LEAD = ${FACTS.leaderFrom};`));
 });
 
 test('bots bring the special skins, on every weapon, and lose whoever is cloaked', () => {

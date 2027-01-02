@@ -15,6 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
+    '0.14': ['The small map is bigger and lets you see what is behind it. With N, or the button in its corner, it turns into a radar that follows you and shows what is close.', 'When you open the whole map, each thing has its own icon and a short legend.'],
     '0.13': ['Upload with an MK5 weapon or with the +100%, and the house gives you a trophy for your plot.', 'Your biggest bonus and your best upgrade are now kept in your collection.', 'The Goose charges if you keep hitting it without letting it reach you: step aside.'],
     '0.12': ['Upgrades are felt more, and uploading with the weapon gives back half of what they cost.', 'If you carry 600 tokens or more, somebody comes for you. You are told.', 'The big bugs now answer whoever shoots at them from afar.'],
     '0.11': ['The bonus for uploading no longer stops at +40%: it goes up to +100% if you win 2,000 tokens in one life.'],
@@ -213,11 +214,11 @@ export const en = {
     canHave: 'You can already afford it: {name}', saving: 'Next: {name}', none: 'You have everything. There is nothing left to sell you.', plain: 'Plain', nothing: 'Nothing', paintHelp: 'It goes on any weapon you carry, also the ones you find or buy, and you never lose it. A weapon with a skin of its own keeps it.',
   },
   trying: 'You are only trying it on', locked: 'locked', unlockedNow: 'Unlocked',
-  machine: 'Machine', machineSells: 'weapons, armour and consumables', shelf: { hardware: 'Weapons', armor: 'Defence', patches: 'Consumables', upgrades: 'Upgrades' },
+  machine: 'Machine', shelf: { hardware: 'Weapons', armor: 'Defence', patches: 'Consumables', upgrades: 'Upgrades' },
   portable: 'Shop', portableTitle: 'Portable shop', portableHelp: 'Dearer than a machine. It takes {n} s to arrive, and you pay then. If you are hit, it is cancelled.', arriving: '{item}: {n} s', shopKey: 'Portable shop',
   upgrade: { help: 'For this life, with tokens won on the island. Upload with the weapon and half comes back.', does: 'Fire and reload +{rate}%, damage +{damage}%', done: 'Done', middle: 'Only in the middle of the island', seen: 'Everybody sees you on the map' },
-  market: 'Black market', marketHelp: 'One of each thing, and it pays with what you have won in this life.', marketEmpty: 'Nothing left. It opens somewhere else soon.', marketSoon: 'The black market opens in {time}', marketHas: 'Black market, {time} left: {what}', mapMarket: 'The black market: it sells what the machines do not, and it moves',
-  openMap: 'Open the map (M)', closeMap: 'Close the map', mapMe: 'You', mapAlly: 'Your team', mapStrong: 'Carries an MK5 weapon: it falls if you delete them', mapFirst: 'In the lead', mapMega: 'The Monolith: it takes several, and everyone who helps gets a share', ring: { coast: 'Coast: small bugs', inland: 'Inland: packs and machines', middle: 'Middle: the worst bugs and the best chests' },
+  market: 'Black market', marketHelp: 'One of each thing, and it pays with what you have won in this life.', marketEmpty: 'Nothing left. It opens somewhere else soon.', marketOpens: 'The black market opens in', marketCloses: 'The black market closes in',
+  openMap: 'Open the map (M)', closeMap: 'Close the map', mapMe: 'You', mapAlly: 'Your team', mapStrong: 'MK5 weapon', mapFirst: 'In the lead', ring: { coast: 'Coast: easy', inland: 'Inland: medium', middle: 'Middle: hard' }, onRadar: 'On the radar', mapChest: 'Chest', mapRide: 'Vehicle', mapBug: 'Bug', mapThing: 'Item', mapShare: 'Your share', showRadar: 'See only what is close (N)', showIsland: 'See the whole island (N)',
   vehicle: { scooter: 'Scooter', moto: 'Motorbike' },
   bug: { leak: 'a leak', daemon: 'a daemon', firewall: 'The Firewall', goose: 'The Goose', trojan: 'a Trojan', sniffer: 'a Sniffer', shell: 'a shell', worm: 'a worm', miner: 'a miner', monolith: 'The Monolith', ransomware: 'The Ransomware', overflow: 'The Overflow' },
   zone: { forest: 'Random Forest', autumn: 'Decision Trees', farm: 'Server Farm', lakes: 'Data Lakes', ruins: 'Legacy Code', firewall: 'The Firewall', node: 'Node', motherboard: 'Motherboard', power: 'Power Supply', sea: 'The Sea' },

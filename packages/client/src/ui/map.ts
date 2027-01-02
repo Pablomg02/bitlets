@@ -1,79 +1,104 @@
-import { MARKET, PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type MarketRow, type MegaRow, type RingId } from '@bitlets/shared';
-import { fill, itemName, number, t } from '../i18n/index.ts';
-import type { Match } from '../net/match.ts';
+import { ABILITIES, ARMOR, MARKET, PLACES, RINGS, RING_TILES, TILE_H, TILE_W, WORLD_H, WORLD_W, getWorld, type AbilityId, type ArmorId, type MarketRow, type MegaRow, type RingId, type Ware, type WeaponId } from '@bitlets/shared';
+import { itemName, t } from '../i18n/index.ts';
+import { LEAD, type Match } from '../net/match.ts';
 import { PALETTE } from '../render/palette.ts';
-import { faceOf, h, plate } from './dom.ts';
+import { faceOf, h, plate, tokens } from './dom.ts';
+import { abilityIcon, armorIcon, weaponIcon } from './icons.ts';
+import { markIcon, paintMark, type MarkId } from './marks.ts';
+import { around, isWhole, nearby, spot, whole, type Frame } from './radar.ts';
 
-const INK = PALETTE.ink, COLORS = { me: '#ff4b3e', ally: '#7ef0b0', first: '#ffcf4a', machine: '#7fa8f0', mega: '#e0559f', market: '#8b6fe0', strong: '#ff8a3c' } as const;
+const INK = PALETTE.ink, TITLE = "'Titan One', sans-serif", ALLY = '#7ef0b0';
 /** More or less the colour of the ground in each one. */
 const RING_COLORS: Record<RingId, string> = { coast: '#cbe49c', inland: '#f3cfa0', middle: '#a99be8' };
 const WIDTH = 1200, HEIGHT = Math.round((WIDTH * WORLD_H) / WORLD_W);
+/** How much of the ground is seen on the small map, over what goes on behind, and when there is somebody there. The marks are always whole. */
+export const GROUND = 0.76, FAINT = 0.34;
+/** Pixels of a mark: on the radar, on the small map with the whole island, and on the big one, which has less room on a phone. */
+const SIZES = { radar: 21, small: 15, big: 27, phone: 19 } as const;
 
-/** The letter of the machines on the big map, for whoever does not tell them by the colour. */
-const letter = () => t().machine[0]!;
-
-const drawIsland = (canvas: HTMLCanvasElement, picture: HTMLCanvasElement | null) => { const c = canvas.getContext('2d')!; c.fillStyle = '#83c9e8'; c.fillRect(0, 0, canvas.width, canvas.height); if (picture) { c.drawImage(picture, 0, 0, canvas.width, canvas.height); drawRings(c, canvas.width / WORLD_W); } };
+/** The island for the small map. Its trees and stones are smaller than a pixel there, and without mixing them first they come out as noise. */
+let soft: { of: HTMLCanvasElement; is: HTMLCanvasElement } | null = null;
+function soften(picture: HTMLCanvasElement): HTMLCanvasElement {
+  if (soft?.of === picture) return soft.is; let is = picture;
+  // By halves, or most of the picture would be skipped instead of mixed.
+  for (let n = 0; n < 2; n++) { const half = h('canvas', { width: Math.round(is.width / 2), height: Math.round(is.height / 2) }); half.getContext('2d')!.drawImage(is, 0, 0, half.width, half.height); is = half; }
+  soft = { of: picture, is }; return is;
+}
+function drawIsland(c: CanvasRenderingContext2D, f: Frame, picture: HTMLCanvasElement | null) {
+  c.fillStyle = '#83c9e8'; c.fillRect(0, 0, f.w, f.h); if (!picture) return;
+  c.drawImage(isWhole(f) && f.w < picture.width / 2 ? soften(picture) : picture, -f.x * f.k, -f.y * f.k, WORLD_W * f.k, WORLD_H * f.k);
+  // Paler than the island itself, so that the marks are what is seen first.
+  c.fillStyle = 'rgb(255 248 236 / 0.2)'; c.fillRect(0, 0, f.w, f.h); drawRings(c, f);
+}
 /** A dotted line around the inland and another around the middle, with the corners of the tiles made round. */
-function drawRings(c: CanvasRenderingContext2D, k: number) {
-  c.save(); c.scale(k, k); c.lineCap = 'round'; c.lineJoin = 'round';
+function drawRings(c: CanvasRenderingContext2D, f: Frame) {
+  // Close up, the dots would be as big as a house.
+  const thin = isWhole(f) ? 1 : 0.35; c.save(); c.scale(f.k, f.k); c.translate(-f.x, -f.y); c.lineCap = 'round'; c.lineJoin = 'round';
   for (let n = 1; n < RINGS.length; n++) {
     const rows = new Map<number, [number, number]>(); for (const ring of RINGS.slice(n)) for (const [i, j] of RING_TILES[ring]) { const r = rows.get(j) ?? [i, i]; rows.set(j, [Math.min(r[0], i), Math.max(r[1], i)]); }
     // Down by the right and up by the left.
     const lines = [...rows].sort((a, b) => a[0] - b[0]), right = lines.flatMap(([j, [, i]]) => [[i + 1, j], [i + 1, j + 1]]), left = lines.reverse().flatMap(([j, [i]]) => [[i, j + 1], [i, j]]);
     const all = [...right, ...left] as [number, number][], turns = all.filter(([x, y], q) => { const [a, b] = all.at(q - 1)!, [e, f] = all[(q + 1) % all.length]!; return (x !== a || y !== b) && !((a === x && x === e) || (b === y && y === f)); }), at = (q: number) => { const [x, y] = turns[q % turns.length]!; return [x * TILE_W, y * TILE_H] as const; };
     c.beginPath(); c.moveTo((at(0)[0] + at(1)[0]) / 2, (at(0)[1] + at(1)[1]) / 2); for (let q = 1; q <= turns.length; q++) c.arcTo(...at(q), (at(q)[0] + at(q + 1)[0]) / 2, (at(q)[1] + at(q + 1)[1]) / 2, 600); c.closePath();
-    c.setLineDash([1, 190]); c.lineWidth = 90; c.strokeStyle = INK; c.globalAlpha = 0.55; c.stroke(); c.lineWidth = 50; c.strokeStyle = '#ffffff'; c.globalAlpha = 0.95; c.stroke();
+    c.setLineDash([1, 190 * thin]); c.lineWidth = 90 * thin; c.strokeStyle = INK; c.globalAlpha = 0.55; c.stroke(); c.lineWidth = 50 * thin; c.strokeStyle = '#ffffff'; c.globalAlpha = 0.95; c.stroke();
   }
   c.restore();
 }
-/** The machines and everybody we may know about. `size` is how big the marks are. With `big`, the machines are too, and carry their letter. */
-function drawMarks(canvas: HTMLCanvasElement, match: Match, size = 1, big = false) {
-  const c = canvas.getContext('2d')!, k = canvas.width / WORLD_W;
-  const dot = (x: number, y: number, r: number, color: string) => { c.beginPath(); c.arc(x * k, y * k, (r + 2) * size, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x * k, y * k, r * size, 0, 7); c.fillStyle = color; c.fill(); };
-  const box = (x: number, y: number, w: number, tall: number, color: string) => { c.fillStyle = color; c.fillRect(x - (w / 2) * size, y - (tall / 2) * size, w * size, tall * size); };
-  for (const m of getWorld().machines) {
-    const color = COLORS.machine, x = m.x * k, y = m.y * k; if (!big) { box(x, y, 10, 12, INK); box(x, y, 6, 8, color); continue; }
+/** Letters that can be read on top of anything. */
+function write(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color = '#fff', font = `400 ${size}px ${TITLE}`) {
+  c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = size * 0.32; c.strokeStyle = INK; c.strokeText(text, x, y); c.fillStyle = color; c.fillText(text, x, y);
+}
+/** Everything that we may know about. `s` is the size of a mark, and with `names` friends have theirs. */
+function drawMarks(c: CanvasRenderingContext2D, match: Match, f: Frame, s: number, names = false) {
+  const all = isWhole(f), me = match.scene.bits.find((b) => b.me);
+  /** What is out of the radar is at its edge, smaller. */
+  const put = (mark: MarkId, x: number, y: number, size = s) => { const at = spot(f, x, y, s * 0.62); paintMark(c, mark, at.x, at.y, at.out ? size * 0.72 : size); return at; };
+  const { machines } = getWorld();
+  if (all) {
     // Most are in pairs, one next to the other: each goes to its side so that both can be seen.
-    const beside = x + (m.kind === 'patches' ? -8 : 8) * size; box(beside, y, 18, 18, INK); box(beside, y, 14, 14, color);
-    c.font = `400 ${11 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(letter(), beside, y + 0.5 * size);
+    for (const m of machines) paintMark(c, 'machine', m.x * f.k + (m.kind === 'patches' ? -0.42 : 0.42) * s, m.y * f.k, s);
+  } else {
+    for (const { mark, x, y, big } of nearby(match.scene)) { const at = spot(f, x, y, 0); if (at.out) continue; if (mark === 'token') { c.fillStyle = INK; c.beginPath(); c.arc(at.x, at.y, s * 0.19, 0, 7); c.fill(); c.fillStyle = '#ffcf4a'; c.beginPath(); c.arc(at.x, at.y, s * 0.12, 0, 7); c.fill(); } else paintMark(c, mark, at.x, at.y, s * (big ? 1.35 : mark === 'bug' ? 0.85 : mark === 'thing' ? 0.7 : 0.95)); }
+    const far = (m: { x: number; y: number }) => Math.hypot(m.x - f.x - f.w / f.k / 2, m.y - f.y - f.h / f.k / 2), closest = Math.min(...machines.map(far));
+    for (const m of machines) if (far(m) === closest || !spot(f, m.x, m.y, 0).out) put('machine', m.x, m.y);
   }
-  const bits = new Map(match.scene.bits.map((b) => [b.id, b])); for (const b of bits.values()) if (b.ally) dot(b.x, b.y, 4, COLORS.ally);
+  const bits = new Map(match.scene.bits.map((b) => [b.id, b])), friends = new Set(match.friends.map(([id]) => id)); for (const b of bits.values()) if (b.ally && !friends.has(b.id)) put('ally', b.x, b.y);
   for (const [id, name, fx, fy, hp] of match.friends) {
-    if (!hp) continue; const { x, y } = bits.get(id) ?? { x: fx, y: fy }; dot(x, y, 5, COLORS.ally); if (!big) continue;
-    c.font = `800 ${14 * size}px 'Figtree Variable', system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4 * size; c.strokeStyle = INK;
-    const half = c.measureText(name).width / 2 + 4 * size, at = Math.min(canvas.width - half, Math.max(half, x * k)), up = y * k > 34 * size ? -18 : 18; c.strokeText(name, at, y * k + up * size); c.fillStyle = COLORS.ally; c.fillText(name, at, y * k + up * size);
+    if (!hp) continue; const { x, y } = bits.get(id) ?? { x: fx, y: fy }, at = put('ally', x, y); if (!names) continue;
+    const size = s * 0.52, font = `800 ${size}px 'Figtree Variable', system-ui, sans-serif`; c.font = font; const half = c.measureText(name).width / 2 + size * 0.3; write(c, name, Math.min(f.w - half, Math.max(half, at.x)), at.y + (at.y > s * 1.3 ? -0.8 : 0.8) * s, size, ALLY, font);
   }
-  const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= 100 && best[3] >= 0) dot(best[3], best[4], 5, COLORS.first);
-  for (const [id, x, y] of match.strong) if (id !== match.id) { dot(x, y, 7, COLORS.strong); c.font = `400 ${11 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText('5', x * k, y * k + 0.5 * size); }
-  if (match.market) drawMarket(c, match.market, k, size);
-  if (match.mega) drawMega(c, match.mega, k, size);
-  const me = match.scene.bits.find((b) => b.me); if (me) dot(me.x, me.y, 6, COLORS.me);
+  const best = match.top[0]; if (best && best[0] !== match.id && best[2] >= LEAD && best[3] >= 0) put('first', best[3], best[4]);
+  for (const [id, x, y] of match.strong) if (id !== match.id) put('strong', x, y);
+  if (match.market) drawMarket(c, match.market, put, s);
+  if (match.mega) drawMega(c, match.mega, put, s);
+  if (me) { const { x, y } = spot(f, me.x, me.y, 0); paintMark(c, 'me', x, y, s * 1.1, me.a); }
+}
+type Put = (mark: MarkId, x: number, y: number, size?: number) => { x: number; y: number; out: boolean };
+
+/** The black market, faint with the seconds left while it is still closed. */
+function drawMarket(c: CanvasRenderingContext2D, [stall, open, left]: MarketRow, put: Put, s: number) {
+  const [px, py] = getWorld().stalls[stall]!; c.globalAlpha = open ? 1 : 0.65; const { x, y, out } = put('market', px, py); c.globalAlpha = 1;
+  if (!open && !out && left <= MARKET.closed) write(c, String(left), x, y + s * 0.85, s * 0.6);
+}
+/** The Monolith: rings and the seconds left until it falls, its health while it is here and a coin where our part waits. */
+function drawMega(c: CanvasRenderingContext2D, [state, px, py, left, hp]: MegaRow, put: Put, s: number) {
+  const { x, y, out } = put(state === 3 ? 'share' : 'mega', px, py, s * 1.25);
+  if (state === 1) for (const late of [0, 0.5]) { const q = (performance.now() / 1600 + late) % 1; c.beginPath(); c.arc(x, y, s * (0.6 + q), 0, 7); c.lineWidth = s * 0.18; c.strokeStyle = '#e0559f'; c.globalAlpha = 1 - q; c.stroke(); c.globalAlpha = 1; }
+  if (out) return; if (state !== 2) { write(c, String(left), x, y + s * 1.15, s * 0.85); return; }
+  c.fillStyle = INK; c.fillRect(x - s * 0.8, y + s * 0.7, s * 1.6, s * 0.44); c.fillStyle = '#ffcf5a'; c.fillRect(x - s * 0.69, y + s * 0.81, s * 1.38 * (hp / 1000), s * 0.22);
 }
 
-/** The black market: a dark square with a gem. Faint with the seconds left while it is still closed. */
-function drawMarket(c: CanvasRenderingContext2D, [at, open, left]: MarketRow, k: number, size: number) {
-  const [px, py] = getWorld().stalls[at]!, x = px * k, y = py * k, r = 8 * size; c.globalAlpha = open ? 1 : 0.6;
-  c.fillStyle = INK; c.fillRect(x - r - 2 * size, y - r - 2 * size, (r + 2 * size) * 2, (r + 2 * size) * 2); c.fillStyle = COLORS.market; c.fillRect(x - r, y - r, r * 2, r * 2);
-  c.beginPath(); c.moveTo(x, y - r * 0.75); c.lineTo(x + r * 0.55, y); c.lineTo(x, y + r * 0.75); c.lineTo(x - r * 0.55, y); c.closePath(); c.fillStyle = '#ffcf5a'; c.fill(); c.globalAlpha = 1;
-  if (!open && left <= MARKET.closed) { c.font = `400 ${15 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5 * size; c.strokeStyle = INK; c.strokeText(String(left), x, y + 20 * size); c.fillStyle = '#fff'; c.fillText(String(left), x, y + 20 * size); }
+/** The small map: the whole island, or what is around whoever plays. What goes on behind can be seen through it. */
+export function drawMap(canvas: HTMLCanvasElement, match: Match, picture: HTMLCanvasElement | null, radar: boolean, ground: number) {
+  const c = canvas.getContext('2d')!, { width: w, height: tall } = canvas, me = match.scene.bits.find((b) => b.me), f = radar && me ? around(me, w, tall) : whole(w, tall), sharp = w / (canvas.clientWidth || w);
+  c.clearRect(0, 0, w, tall); drawIsland(c, f, picture); c.globalCompositeOperation = 'destination-in'; c.globalAlpha = ground; c.fillStyle = INK; c.fillRect(0, 0, w, tall); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  if (!isWhole(f)) { c.strokeStyle = '#fff'; c.globalAlpha = 0.5; c.lineWidth = 1.5 * sharp; for (const r of [0.24, 0.46]) { c.beginPath(); c.arc(w / 2, tall / 2, tall * r, 0, 7); c.stroke(); } c.globalAlpha = 1; }
+  drawMarks(c, match, f, (isWhole(f) ? SIZES.small : SIZES.radar) * sharp);
 }
-/** The Monolith: a face, with rings and the seconds left until it falls, its health while it is here and a coin where our part waits. */
-function drawMega(c: CanvasRenderingContext2D, [state, px, py, left, hp]: MegaRow, k: number, size: number) {
-  const x = px * k, y = py * k, r = 13 * size, box = (dx: number, dy: number, w: number, tall: number, color: string) => { c.fillStyle = color; c.fillRect(x + dx * size - (w * size) / 2, y + dy * size - (tall * size) / 2, w * size, tall * size); };
-  const say = (text: string, dy: number) => { c.font = `400 ${26 * size}px 'Titan One', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 8 * size; c.strokeStyle = INK; c.strokeText(text, x, y + dy * size); c.fillStyle = '#fff'; c.fillText(text, x, y + dy * size); };
-  if (state === 1) for (const late of [0, 0.5]) { const q = (performance.now() / 1600 + late) % 1; c.beginPath(); c.arc(x, y, r + q * 26 * size, 0, 7); c.lineWidth = 5 * size; c.strokeStyle = COLORS.mega; c.globalAlpha = 1 - q; c.stroke(); c.globalAlpha = 1; }
-  if (state === 3) { c.beginPath(); c.arc(x, y, r + 3 * size, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x, y, r - 1 * size, 0, 7); c.fillStyle = '#ffcf4a'; c.fill(); say(String(left), 32); return; }
-  box(0, 0, 32, 28, INK); box(0, 0, 26, 22, COLORS.mega); for (const s of [-1, 1]) box(s * 6, -3, 5, 6, '#fff'); box(0, 5, 16, 3, '#fff');
-  if (state === 1) say(String(left), 34); else { box(0, 23, 44, 12, INK); c.fillStyle = '#ffcf5a'; c.fillRect(x - 19 * size, y + 20 * size, 38 * size * (hp / 1000), 6 * size); }
-}
-
-export function drawMap(canvas: HTMLCanvasElement, match: Match, picture: HTMLCanvasElement | null) { drawIsland(canvas, picture); drawMarks(canvas, match); }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-function marketText({ market, wares }: Match): string {
-  const x = t(); return !market ? '' : !market[1] ? fill(x.marketSoon, { time: clock(market[2]) }) : wares.length ? fill(x.marketHas, { time: clock(market[2]), what: wares.map((w) => `${itemName(w)} (${number(MARKET.price[w])})`).join(', ') }) : x.marketEmpty;
-}
-/** The whole island in the middle of the screen, with the names of things. The match goes on behind it. */
+const wareIcon = (w: Ware) => (w in ARMOR ? armorIcon(w as ArmorId) : w in ABILITIES ? abilityIcon(w as AbilityId) : weaponIcon(w as WeaponId));
+/** The whole island in the middle of the screen, with the names of things. The match goes on behind it, and is seen through it. */
 export class BigMap {
   private island = h('canvas', { width: WIDTH, height: HEIGHT });
   /** Apart, so that the names of the zones go under the marks and never hide anybody. */
@@ -81,29 +106,38 @@ export class BigMap {
   private drawn: HTMLCanvasElement | null | undefined;
   /** The first ones, next to the marks that say where they are. */
   readonly ranking = h('div', { class: 'ranking' });
-  /** What the black market has, or when it opens. */
-  private market = h('p', { class: 'market' });
+  /** When the black market opens or closes, and what it has. */
+  private clock = h('b', null); private wares = h('span', null); private market = h('div', { class: 'market' }, this.clock, this.wares); private stock = '';
+  /** Only while it waits for us. */
+  private share = h('span', null);
   /** Clicking anywhere on it closes it. */
   readonly root: HTMLElement;
   constructor(close: () => void) { this.root = plate({ class: 'atlas', hidden: true, onclick: close, onpointerdown: (e) => e.stopPropagation() }); }
 
   get open() { return !this.root.hidden; }
   show() {
-    const x = t(), at = (px: number, py: number) => `left:${((px / WORLD_W) * 100).toFixed(1)}%;top:${((py / WORLD_H) * 100).toFixed(1)}%`;
-    const mark = (color: string, text: string, inside = '') => h('span', null, h('i', { class: inside && 'square', style: `background:${color}`, 'aria-hidden': 'true' }, inside), text);
+    const x = t(), at = (px: number, py: number) => `left:${((px / WORLD_W) * 100).toFixed(1)}%;top:${((py / WORLD_H) * 100).toFixed(1)}%`, mark = (id: MarkId, text: string) => h('span', null, markIcon(id), text); this.stock = '';
+    this.share.replaceChildren(markIcon('share'), x.mapShare);
     faceOf(this.root).replaceChildren(
       h('button', { type: 'button', class: 'close', 'aria-label': x.closeMap }, '✕'),
       h('div', { class: 'island' }, this.island,
-        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks), this.market,
-      h('div', { class: 'legend' }, RINGS.map((ring) => mark(RING_COLORS[ring], x.ring[ring]))),
-      h('div', { class: 'legend' }, mark(COLORS.machine, `${x.machine}: ${x.machineSells}`, letter()), mark(COLORS.me, x.mapMe), mark(COLORS.ally, x.mapAlly), mark(COLORS.first, x.mapFirst), mark(COLORS.strong, x.mapStrong), mark(COLORS.mega, x.mapMega), mark(COLORS.market, x.mapMarket)), this.ranking);
+        PLACES.map(([zone, px, py]) => h('span', { style: at(px, py) }, x.zone[zone])), this.marks),
+      h('div', { class: 'key' },
+        h('div', { class: 'legend' }, mark('me', x.mapMe), mark('ally', x.mapAlly), mark('first', x.mapFirst), mark('strong', x.mapStrong), mark('machine', x.machine), mark('market', x.market), mark('mega', x.bug.monolith), this.share),
+        h('div', { class: 'legend' }, RINGS.map((ring) => h('span', null, h('i', { style: `background:${RING_COLORS[ring]}`, 'aria-hidden': 'true' }), x.ring[ring])),
+          h('div', { class: 'legend' }, h('b', null, x.onRadar), mark('chest', x.mapChest), mark('ride', x.mapRide), mark('bug', x.mapBug), mark('thing', x.mapThing))),
+        this.market, this.ranking));
     this.root.hidden = false;
   }
   hide() { this.root.hidden = true; }
   draw(match: Match, picture: HTMLCanvasElement | null) {
-    if (!this.open) return; const text = marketText(match); if (this.market.textContent !== text) this.market.textContent = text;
+    if (!this.open) return; this.sells(match); this.share.hidden = match.mega?.[0] !== 3; const f = whole(WIDTH, HEIGHT);
     // The picture of the island arrives once and never changes.
-    if (this.drawn !== picture) { this.drawn = picture; drawIsland(this.island, picture); }
-    this.marks.getContext('2d')!.clearRect(0, 0, WIDTH, HEIGHT); drawMarks(this.marks, match, WIDTH / (this.marks.clientWidth || WIDTH), true);
+    if (this.drawn !== picture) { this.drawn = picture; drawIsland(this.island.getContext('2d')!, f, picture); }
+    const c = this.marks.getContext('2d')!, wide = this.marks.clientWidth || WIDTH; c.clearRect(0, 0, WIDTH, HEIGHT); drawMarks(c, match, f, ((wide < 520 ? SIZES.phone : SIZES.big) * WIDTH) / wide, true);
+  }
+  private sells({ market, wares }: Match) {
+    const x = t(); this.market.hidden = !market; if (!market) return; const time = `${market[1] ? x.marketCloses : x.marketOpens} ${clock(market[2])}`, stock = market[1] ? `${wares}` : '-'; if (this.clock.textContent !== time) this.clock.textContent = time;
+    if (this.stock !== stock) { this.stock = stock; this.wares.replaceChildren(...wares.map((w) => h('span', null, wareIcon(w), h('small', null, itemName(w)), tokens(MARKET.price[w])))); }
   }
 }
