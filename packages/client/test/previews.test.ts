@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box } from './page.ts';
 import { DEFAULT_LOOK, EXTRAS } from '@bitlets/shared';
+import { Demo } from '../src/demo.ts';
 import { t } from '../src/i18n/index.ts';
 import { BEST, CLOSE } from '../src/render/rehearsal.ts';
 import type { Studio } from '../src/render/studio.ts';
+import { Card } from '../src/ui/card.ts';
 import { Wardrobe, type Player } from '../src/ui/wardrobe.ts';
 
 test('a trail thumbnail samples the whole walk and paints only its last frame', (context) => {
@@ -25,4 +27,26 @@ test('a trail thumbnail samples the whole walk and paints only its last frame', 
     const canvas = page.querySelector(`[data-item="${kind}:${id}"] canvas`)!;
     assert.ok(canvas); assert.ok(samples.slice(0, -1).every(([target]) => target === null)); assert.equal(samples.at(-1)![0], canvas);
   }
+});
+
+test('a card without room for a picture starts no match, and turning the screen pauses or resumes it', (context) => {
+  const short = { matches: true };
+  context.mock.method(globalThis, 'matchMedia', (q: string) => { assert.equal(q, '(max-height: 480px)'); return short; });
+  const update = context.mock.method(Demo.prototype, 'update'), paint = context.mock.fn(), look = context.mock.fn(() => DEFAULT_LOOK);
+  const card = new Card({ demo: paint } as unknown as Studio, look, () => new Set());
+  const weapon = card.on(document.createElement('button'), { weapon: 'rifle' }), patch = card.on(document.createElement('button'), { patch: 'smoke' });
+  assert.ok(weapon instanceof Box && patch instanceof Box);
+  const check = (starts: number, frames: number) => {
+    assert.equal(look.mock.callCount(), starts); assert.equal(update.mock.callCount(), frames); assert.equal(paint.mock.callCount(), frames);
+  };
+  weapon.press(); card.animate(1); check(0, 0);
+  assert.equal(card.root.hidden, false); assert.equal(weapon.getAttribute('aria-describedby'), 'card');
+  short.matches = false; card.animate(1.01); check(1, 1);
+  short.matches = true; card.animate(30); check(1, 1);
+  short.matches = false; card.animate(30.01); check(1, 2);
+  assert.ok(Math.abs(update.mock.calls[1]!.arguments[0] - 0.01) < 1e-6, 'time hidden does not count');
+  short.matches = true; patch.press(); card.animate(31); check(1, 2);
+  short.matches = false; card.animate(31.01); check(2, 3);
+  card.hide(); card.animate(35); check(2, 3);
+  patch.press(); card.animate(35.01); check(3, 4);
 });

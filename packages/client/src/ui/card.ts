@@ -13,7 +13,8 @@ const keyOf = (s: Shown) => ('ability' in s ? `ability:${s.ability}` : 'patch' i
 export class Card {
   readonly root = plate({ class: 'card', role: 'tooltip', id: 'card', hidden: true });
   private studio: Studio; private look: () => Look; private owned: () => ReadonlySet<string>;
-  private canvas = h('canvas', { class: 'demo' }); private demo: Demo | null = null; private shown = ''; private anchor: HTMLElement | null = null; private home: HTMLElement | null = null; private last = 0;
+  private short = matchMedia(`(max-height: ${SHORT}px)`);
+  private canvas = h('canvas', { class: 'demo' }); private demo: Demo | null = null; private shown: Shown | null = null; private anchor: HTMLElement | null = null; private home: HTMLElement | null = null; private last = 0;
 
   constructor(studio: Studio, look: () => Look, owned: () => ReadonlySet<string>) {
     this.studio = studio; this.look = look; this.owned = owned;
@@ -36,16 +37,23 @@ export class Card {
     e.addEventListener('click', show, true);
     return e;
   }
-  hide() { this.anchor?.removeAttribute('aria-describedby'); this.root.hidden = true; this.demo = null; this.shown = ''; this.anchor = null; }
+  private stop() {
+    if (!this.demo) return;
+    this.demo = null; this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+  hide() { this.anchor?.removeAttribute('aria-describedby'); this.root.hidden = true; this.stop(); this.shown = null; this.anchor = null; }
   /** The menu paints its buttons again after every choice: this follows whichever took the place of the one it was for. */
   follow() {
     if (!this.shown || this.anchor?.isConnected) return;
-    const e = this.home?.querySelector<HTMLElement>(`[data-card="${this.shown}"]`); if (e) { this.anchor = e; e.setAttribute('aria-describedby', 'card'); } else this.hide();
+    const e = this.home?.querySelector<HTMLElement>(`[data-card="${keyOf(this.shown)}"]`); if (e) { this.anchor = e; e.setAttribute('aria-describedby', 'card'); } else this.hide();
   }
 
   private show(what: Shown, anchor: HTMLElement) {
-    this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate'); const key = keyOf(what);
-    if (this.shown !== key) { this.shown = key; this.demo = new Demo(what, this.look()); this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height); faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon, what.trait)))); }
+    this.anchor?.removeAttribute('aria-describedby'); this.anchor = anchor; anchor.setAttribute('aria-describedby', 'card'); this.home = anchor.closest('.plate');
+    if (!this.shown || keyOf(this.shown) !== keyOf(what)) {
+      this.stop(); this.shown = what;
+      faceOf(this.root).replaceChildren(this.canvas, h('div', { class: 'about' }, ...('ability' in what ? this.ability(what.ability) : 'patch' in what ? this.patch(what.patch) : this.weapon(what.weapon, what.trait))));
+    }
     this.root.hidden = false; this.place(anchor);
   }
   /** Next to the panel of what it explains, on the side with room, and at the same height. On a screen with little height there is no side to speak of: it takes the half where they are not pressing, over what they go in with. */
@@ -82,7 +90,10 @@ export class Card {
 
   /** Called every frame while the menu is visible. */
   animate(time: number) {
-    const dt = Math.min(0.1, Math.max(0, time - this.last)); this.last = time; if (!this.demo || this.root.hidden) return;
+    const dt = Math.min(0.1, Math.max(0, time - this.last)); this.last = time;
+    // On a short screen the card is text only. Start or resume the demonstration when the screen turns.
+    if (!this.shown || this.root.hidden || this.short.matches) return;
+    this.demo ??= new Demo(this.shown, this.look());
     this.demo.update(dt); this.studio.demo(this.canvas, this.demo.match.scene, PLACE, time);
   }
 }
