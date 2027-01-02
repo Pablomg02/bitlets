@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -75,12 +75,43 @@ test('only names with a hash are kept, and the page is never checked against an 
 
 test('asking only for the headers says the same, without the file', async () => {
   const [head, whole] = [await get('/assets/app-1a2b.js', 'br', 'HEAD'), await get('/assets/app-1a2b.js', 'br')];
-  assert.equal(head.body.length, 0); for (const h of ['content-encoding', 'content-type', 'vary', 'cache-control']) assert.equal(head.headers[h], whole.headers[h]);
+  assert.equal(head.body.length, 0); for (const h of ['content-encoding', 'content-type', 'content-length', 'vary', 'cache-control']) assert.equal(head.headers[h], whole.headers[h]);
+  assert.equal(Number(head.headers['content-length']), whole.body.length);
+});
+
+test('visits at the same time keep each copy of an asset apart, even with different query strings', async () => {
+  const file = 'assets/match-1234.js', body = Buffer.from('const score = 1;\n'.repeat(10_000));
+  assert.equal((await get('/' + file, 'br')).status, 404);
+  writeFileSync(join(site, file), body); compress(site);
+  await Promise.all(Array.from({ length: 18 }, async (_, i) => {
+    const encoding = ['br', 'gzip', 'identity'][i % 3], r = await get('/' + file + '?visit=' + i, encoding);
+    assert.equal(r.status, 200); if (encoding !== 'identity') assert.equal(Number(r.headers['content-length']), r.body.length);
+    assert.equal(r.headers['content-encoding'], encoding === 'identity' ? undefined : encoding);
+    assert.deepEqual(encoding === 'br' ? brotliDecompressSync(r.body) : encoding === 'gzip' ? gunzipSync(r.body) : r.body, body);
+  }));
+});
+
+test('a HEAD or a stream leaves no stale size or address when the build changes', async () => {
+  const file = 'assets/large-4321.js', path = '/' + file;
+  writeFileSync(join(site, file), 'first');
+  assert.equal((await get(path, '', 'HEAD')).headers['content-length'], '5');
+  unlinkSync(join(site, file)); assert.equal((await get(path)).status, 404);
+  for (const n of [230_000, 180_000]) {
+    const data = randomBytes(n); writeFileSync(join(site, file), data);
+    assert.deepEqual((await get(path)).body, data);
+  }
+  unlinkSync(join(site, file)); assert.equal((await get(path)).status, 404);
+});
+
+test('a path through the assets directory cannot make an unversioned file immutable', async () => {
+  for (const path of ['/assets/..%2findex.html', '/assets/..%2fdata.json']) {
+    const r = await get(path); assert.equal(r.status, 200); assert.equal(r.headers['cache-control'], 'no-cache');
+  }
 });
 
 test('what is not there is not found, whatever the browser takes', async () => {
   for (const end of ['', '.br', '.gz']) writeFileSync(join(dir, `secret.txt${end}`), 'outside');
-  for (const accept of ['br', 'gzip', '']) for (const path of ['/nothing.js', '/assets', '/assets/', '/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt']) {
+  for (const accept of ['br', 'gzip', '']) for (const path of ['/nothing.js', '/assets', '/assets/', '/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/assets/tiny-1a2b.js%00', '/assets/app-1a2b.js/no-file']) {
     const r = await get(path, accept); assert.equal(r.status, 404, path); assert.equal(r.headers['content-encoding'], undefined); assert.ok(!r.body.includes('outside'));
   }
 });
