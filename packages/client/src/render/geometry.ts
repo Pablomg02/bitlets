@@ -180,3 +180,17 @@ const cache = new Map<string, THREE.BufferGeometry>();
 export function cached(key: string, build: () => THREE.BufferGeometry): THREE.BufferGeometry { let g = cache.get(key); if (!g) cache.set(key, (g = build())); return g; }
 /** Builds a geometry with a Mesher, once. */
 export const model = (key: string, build: (m: Mesher) => void, smooth = false, seed = 6) => cached(key, () => { const m = new Mesher(smooth, seed); build(m); return m.build(); });
+
+/** Before three.js restores a context, let it forget the old buffers and the shadow maps. The meshes and their data stay ready to draw again. */
+export function releaseBuffers(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.geometry.dispose();
+    if (o instanceof THREE.InstancedMesh || o instanceof THREE.DirectionalLight) o.dispose();
+  });
+}
+
+/** Even a model no longer in the scene can still hold buffers. The two canvases share these models and each uploads its own copy again as needed. */
+export function releaseModels() {
+  for (const g of made.values()) g.dispose();
+  for (const g of cache.values()) g.dispose();
+}
