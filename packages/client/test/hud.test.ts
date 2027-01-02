@@ -5,8 +5,10 @@ import type { Box } from './page.ts';
 import { Lens, Sim } from '@bitlets/shared';
 import { number, setLanguage } from '../src/i18n/index.ts';
 import { Match } from '../src/net/match.ts';
+import type { BugView } from '../src/render/scene.ts';
 import type { GameView } from '../src/render/view.ts';
 import { Hud, type HudActions } from '../src/ui/hud.ts';
+import { Overlay } from '../src/ui/overlay.ts';
 
 test('moving a leader leaves score nodes alone, but tokens, ammunition and language still update', () => {
   const sim = new Sim({ seed: 3, bugs: false }), me = sim.spawn({ name: 'Byte', tokens: 100 });
@@ -29,4 +31,17 @@ test('moving a leader leaves score nodes alone, but tokens, ammunition and langu
   assert.ok(root.querySelector('.ranking .mine')!.textContent.includes(number(456)));
   match.top[0]![2]++; draw(); assert.ok(first.textContent.includes(number(12346)));
   setLanguage('es'); draw(); assert.ok(first.textContent.includes(number(12346))); setLanguage('en');
+});
+
+test('a bug just outside the picture still has the visible part of its health bar', () => {
+  const bars: number[] = [];
+  const pen = { setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, fill() {}, fillRect(x: number) { bars.push(x); } };
+  const canvas = { before() {}, getContext: () => pen } as unknown as HTMLCanvasElement;
+  const overlay = new Overlay(canvas), match = new Match(1, true);
+  const view = { project: (x: number, y: number) => [x, y] } as unknown as GameView;
+  const bug = (x: number, y: number) => ({ id: x, type: 'daemon', x, y, hp: 0.6 } as BugView);
+  match.scene.bugs = [bug(-10, 20), bug(330, 100), bug(-100, 50), bug(50, -20), bug(50, 230)];
+  Object.assign(globalThis, { devicePixelRatio: 1 }); overlay.resize(320, 200);
+  overlay.draw(match, view, { names: true, signs: true, places: null, hint: null, button: false, guide: null, still: true });
+  assert.equal(bars.length, 2); assert.ok(bars[0]! < 0 && bars[1]! < 320);
 });
