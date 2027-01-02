@@ -1159,7 +1159,7 @@ What happens to them in each case:
 
 With a pistol and a jar that worked from any distance, which is more than one can do, a normal bot alone with a Trojan needed 3.9 s instead of 5.4, and beat a sniffer 39 times out of 100 instead of 23. Over 150 fights of each. In 24 rooms of 40 bots for 14 minutes, with jars and as many without them, they delete each other as often, upload as often and get as many tokens out of bugs.
 
-A bot only stops shooting to use its jar when nothing else is after it. When it did it in the middle of a pack, an easy one lost 38 of health to four daemons instead of 11, and was deleted 5 times out of 200. Now it loses 19 instead of 12 and is never deleted, and normal and hard ones lose the same with a jar and without.
+A bot only stops shooting to use its jar when nothing else is after it. When it did it in the middle of a pack, an easy one lost 38 of health to four daemons instead of 11, and was deleted 5 times out of 200. Now it loses 19 instead of 12 and is never deleted, and normal and hard ones lose about the same with a jar and without.
 
 ## Challenges
 
