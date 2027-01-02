@@ -1,4 +1,4 @@
-import { BUGS, angleTo, getWorld } from '@bitlets/shared';
+import { BUGS, angleTo, getWorld, type Ground } from '@bitlets/shared';
 import type { SceneState } from '../render/scene.ts';
 
 /**
@@ -16,8 +16,7 @@ export function helped(a: number, me: Place, targets: readonly Place[]): number 
   return a + off * PULL * (1 - (off / CONE) ** 2);
 }
 /** Everybody within `reach` that the player can see: on the screen and without a wall in between. The server does not even send whoever is hidden. Each one is where something thrown at `speed` would find it. */
-export function rivals(scene: SceneState, me: Place, reach: number, shown: (p: Place) => boolean, speed = Infinity): Place[] {
-  const world = getWorld();
+export function rivals(scene: SceneState, me: Place, reach: number, shown: (p: Place) => boolean, speed = Infinity, world: Ground = getWorld()): Place[] {
   return [...scene.bits.filter((b) => !b.me && !b.ally && !b.cloak), ...scene.bugs.filter((b) => b.helper !== 'ours')].filter((o) => Math.hypot(o.x - me.x, o.y - me.y) < reach + ('type' in o ? BUGS[o.type].radius : 0) && shown(o) && world.sees(me, o))
     .map((o) => { const k = Math.hypot(o.x - me.x, o.y - me.y) / speed, [vx, vy] = 'vx' in o ? [o.vx, o.vy] : [Math.cos(o.a) * o.speed, Math.sin(o.a) * o.speed]; return { x: o.x + vx * k, y: o.y + vy * k }; });
 }

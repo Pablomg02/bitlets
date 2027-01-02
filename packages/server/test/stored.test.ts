@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
 import { ABILITY_IDS, FIRST_WEAPON, MAX_ENTRY, MAX_STORED, PROTOCOL, Sim, abilitySale, entryWith, isBase, isFree, newLife, saleValue, type AbilityId, type ClientMessage, type Held, type ServerMessage, type WeaponId } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
+import { notFirst } from './daily.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-stored-')), sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -22,11 +22,9 @@ async function call(method: string, path: string, body?: object, cookie = '') {
 const RAY: Held = { id: 'raygun', skin: 'mint' };
 /** Without what the challenges of the week may have given. */
 const loose = <T extends { until: number }>(list: T[]) => list.filter((s) => !s.until);
-/** As if they had already had what the first upload of the day gives, which has tests of its own. */
-const notFirst = (id: number) => { const db = new DatabaseSync(join(dir, 'bitlets.sqlite')); db.prepare('UPDATE accounts SET daily = 1e6 WHERE id = ?').run(id); db.close(); };
 /** Someone with weapons in the inventory and tokens in the account. */
 async function someone(weapons: Held[] = [], tokens = 0, claim?: string) {
-  const { cookie, body } = await call('POST', '/api/signup', { name: `keeper_${++n}`, password: 'correct horse', claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account; notFirst(id);
+  const { cookie, body } = await call('POST', '/api/signup', { name: `keeper_${++n}`, password: 'correct horse', claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account; notFirst(dir, id);
   for (const weapon of weapons) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens: 0, weapon }); if (tokens) server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens });
   return { cookie, id, claimed: body.claimed, has: () => loose(server.accounts.stored(id)).map((s) => `${s.weapon}:${s.skin}`), first: () => loose(server.accounts.stored(id))[0]!.id, tokens: () => server.accounts.profile(id)!.tokens };
 }

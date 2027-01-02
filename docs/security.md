@@ -45,7 +45,8 @@ For each address. An IPv6 /64 counts as one address. The /56 around it has four 
 | Connections to matches | `MAX_PER_ADDRESS`, and five times as many entries a minute |
 | Bits in matches, those that wait for somebody who has lost the connection included | `MAX_PER_ADDRESS`. Coming back to one is never refused |
 | Looking at the city | 60 a minute |
-| Looking at one's league | 60 a minute |
+| Looking at one's league, or at the board of the firing range | 60 a minute |
+| Rounds of the firing range | 10 started and 10 sent a minute. 12 wait for their turn to be played again, and the rest are told to come back |
 | Private rooms, the waiting rooms of eliminations included | 2 open. Also 2 for a /56, and 4 for a /48 |
 
 When too many passwords arrive at once, those who have asked for least go first. **Nobody can lock another player out by failing on purpose**, and so there is no limit for a name from all
@@ -59,6 +60,8 @@ The server decides everything. A changed browser can only say which keys are pre
 - **What cannot be seen is not sent:** whoever is hidden, and whatever is over 1,500 units away. That is further than the screen shows, so a changed browser can see a little more around. The place of the
   five richest is for everybody, and so is where The Monolith is. Friends who play together always get each other's.
 - **Aim cannot be checked.** A program that aims for somebody looks like somebody who aims well.
+- **The firing range** is played in the browser. The server gives the seed, takes only what was pressed, and plays the round again to count the points. It has to arrive between 2 seconds early and 30 late, once, and for the last round that the account has started. A program can still aim for somebody, or
+  slow the game down by those 30 seconds: that is why a record gives nothing but a place on a board.
 - **What goes into a match leaves the account at that moment,** in one step with everything else, so there are never two of anything.
 - **Messages** are 4 KB at most and 90 a second. Whoever sends many more, or does not read the answers, is cut.
 - **Whoever is out of an elimination** is sent what the bit that they watch could see. They could tell somebody outside the game, as in any other.
@@ -71,6 +74,7 @@ Somebody may want to follow one person. In a [city](design.md#the-city):
 - **They only see their own city,** and cannot choose it or ask for another. With many new accounts they could end up in the right one, sooner on a small server. `SIGNUPS_PER_HOUR` slows that down.
 - **They can notice changes.** If a plot changes while they look, its owner is there at that moment. If they look every day, they know on which days it changes. The number of each thing says in which order they were put.
 - **A new name does not hide anybody:** the same plot is still in the same seat. Hiding does.
+- **A best round on the board says that they have been here this week,** and not when. But somebody who looks often sees it change.
 - **Whoever turns into a bot** has hidden, has deleted the account or has been away for about a month. The answers do not say which, but it can be worked out: a new person never gets the seat of whoever hides, so somebody who fills the city with new accounts learns which seats are really free.
 - **Nobody is there without asking for it.** Only a request that another site cannot make gives a seat. Whoever has none is not told about any city.
 

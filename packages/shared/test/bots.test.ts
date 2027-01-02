@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOT_LEVEL_IDS, BOT_MIX, Lens, Sim, type Bit, type BotLevel, fullArmor } from '../src/index.ts';
+import { newBug } from '../src/sim/bugs.ts';
 
 const run = (sim: Sim, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { sim.step(1 / 60); each?.(); } };
 const at = (b: Bit, x: number, more: Partial<Bit> = {}) => Object.assign(b, { x, y: 5060, shield: 0, a: 0, ...more });
@@ -42,6 +43,16 @@ test('a hard bot heals, and buys what it needs', () => {
   const sim = new Sim({ seed: 5, bugs: false }), b = sim.spawn({ name: 'b', bot: 'hard' }), m = sim.world.machines.find((o) => o.kind === 'patches')!;
   Object.assign(b, { x: m.x, y: m.y + 60, shield: 0, tokens: 80, hp: 40 }); run(sim, 4);
   assert.ok(b.hp >= 90, `${b.hp} health`); assert.ok(b.patches.length >= 1);
+});
+
+test('a hard bot goes shopping instead of after a bug that is far away', () => {
+  // When it went for all of them it always had one in sight, and it never bought or uploaded: see "Bots" in docs/design.md.
+  const hunts = (away: number) => {
+    const sim = new Sim({ seed: 5, bugs: false }), m = sim.world.machines[0]!, b = sim.spawn({ name: 'b', bot: 'hard' }); Object.assign(b, { x: m.x, y: m.y + 200, shield: 0, tokens: 400 });
+    const a = Array.from({ length: 64 }, (_, i) => (i / 64) * Math.PI * 2).find((t) => { const p = { x: b.x + Math.cos(t) * away, y: b.y + Math.sin(t) * away }; return sim.world.free(p.x, p.y, 30) && sim.world.sees(b, p); }); assert.ok(a !== undefined, 'there is somewhere in sight');
+    const leak = newBug(sim, 'leak', b.x + Math.cos(a) * away, b.y + Math.sin(a) * away); sim.bugs.push(leak); let hunted = false; run(sim, 1, () => { hunted ||= b.brain!.target === leak; }); return hunted;
+  };
+  assert.deepEqual([hunts(500), hunts(800)], [true, false]);
 });
 
 test('nobody starts uploading with someone in front, and a bot that is hit defends itself', () => {
