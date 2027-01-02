@@ -361,6 +361,21 @@ Measured with a group of 14 of the fullest plots: an answer takes 1 to 2 ms, clo
 Measured with 14 of the fullest plots, 323 things each: 254 KB, that travel as 23. The first answer takes 13 ms, in pieces of 1.7 (2.3 at most), and the next ones 1. With 60 requests at once from another program they are all answered in 0.1 to 0.5 s, and the longest pause is
 from 3 to 23 ms on a busy laptop: as much as 60 requests for `/api/config`, which do nothing. Finding a city takes 2 ms with 20,000 people who live in one, and 8 with 200,000.
 
+### Played alone, and checked
+
+Something that somebody plays alone runs in their browser, and the server plays it again to know how it went. The [firing range](design.md#the-firing-range) is the first one.
+
+- **`packages/shared/src/tape.ts`** writes down what is pressed on each step, in four letters whatever it is: a tape. What is played is what the tape says and not what was pressed, so rounding is the same on both sides. Anything that only depends on how it starts and on those steps, and that ends by
+  itself, is a `Playable`.
+- **`src/judge.ts`** plays a tape again, one at a time and in pieces of 2 ms with 15 of rest, so it never takes more than an eighth of the thread of the matches, however many wait. It knows nothing of what is played. It takes 12 at most, and the rest are told to come back.
+- **`src/rounds.ts`** gives the seed and the weapon, remembers since when, and takes each round once, on time and with all its steps. It is in memory: if the server stops, the rounds on their way are lost. The answer is kept for a minute, for a page that has not heard it. Starting over forgets all of it, also what is being played again at that moment, so nothing comes back.
+- **`src/storage/ranges.ts`** keeps the best round of each account, of one week. The daily job deletes those of the weeks before.
+- **`POST /api/me/range/start`** refuses a page of another version, because with other rules the same steps would come to something else. **`POST /api/me/range/score`** is the only request that may be longer than 4 KB, and only with a session. **`GET /api/me/range`** gives the board: only people, as in the city.
+- **Browsers do not agree on the last digit** of `Math.sin`, `Math.hypot` and the like. It makes no difference to the points, and a test changes that digit at random to make sure. Firefox and Node gave exactly the same in 40 rounds. If it ever made a difference, the number of the server is the one that counts and the one that is
+  shown.
+
+A tape of the firing range is 15 KB, and playing it again takes from 11 to 14 ms of one laptop core (Ryzen AI 7 350, Node 22, with other work going on), and 50 the first time after starting. With the pauses it is an answer in about 0.4 s, and 12 at once are all done in 5.
+
 ### Two-step verification
 
 - Optional. A code from an authenticator app (TOTP: SHA-1, 6 digits, 30 seconds, one step of tolerance) or one of 10 backup codes.
@@ -438,7 +453,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/install` | Putting the game on the home screen: which browsers can, how, and what the menu says about it |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
-| `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours |
+| `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours. `range-page.ts` is the firing range, which is drawn as a match, and `shots.ts` the round that goes on in the page |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
