@@ -1,6 +1,6 @@
-import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, ordinary, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, gunWorth, isBare, isSold, maxStoredBullets, noBullets, noOutfit, ordinary, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId, TRAIT_WORTH } from '@bitlets/shared';
 import { fill, itemName, number, t } from '../i18n/index.ts';
-import { api, type ApiError, type Profile, type Stored, type StoredArmor } from '../net/api.ts';
+import { api, gunOf, type ApiError, type Profile, type Stored, type StoredArmor } from '../net/api.ts';
 import { bottle, choice, h, tokens } from './dom.ts';
 import { ammoIcon, armorIcon, weaponIcon } from './icons.ts';
 
@@ -55,7 +55,7 @@ export class Armory {
   private order(): Outfit { const { patches, ammo } = this.outfit(); return { weapon: this.extra.weapon, armor: this.extra.armor, patches, ammo }; }
   bill(p: Profile): Bill { return billFor(this.order(), this.home(p)); }
   /** What everything that goes would be worth. */
-  private worth(p: Profile) { const { weapon, armor, supplies, ability } = this.act.now(), { extra } = this; return ability + (weapon && !extra.weapon ? priceOf(weapon.weapon) ?? 0 : 0) + (armor && !extra.armor ? armorPrice(armor.armor, armor.points) : 0) + suppliesPrice(supplies) + outfitWorth(this.bill(p)); }
+  private worth(p: Profile) { const { weapon, armor, supplies, ability } = this.act.now(), { extra } = this; return ability + (weapon && !extra.weapon ? gunWorth(gunOf(weapon)) : 0) + (armor && !extra.armor ? armorPrice(armor.armor, armor.points) : 0) + suppliesPrice(supplies) + outfitWorth(this.bill(p)); }
   private stops(p: Profile, bill: Bill, worth: number): string {
     const y = t().armory; if (worth > MAX_ENTRY) return fill(t().inventory.tooDear, { max: MAX_ENTRY });
     const no = bill.cost ? whyNotBuy(bill, { weapons: p.stored.filter((s) => s.until <= Date.now()).length, armor: p.storedArmor.length, supplies: p.supplies }, p.armory) : null, value = outfitWorth(bill);
@@ -125,8 +125,8 @@ export class Armory {
     // The account may have changed while the answer was on its way: then it says nothing about this one.
     if (this.act.profile()?.created !== p.created) return ''; if (!r.ok) { await this.act.refused(r.error); return t().error[r.error]; } this.act.paid(r.value.profile); return null;
   }
-  /** The one of that kind that goes: what cannot be lost before the rest, and the piece with the most points. */
-  private gun(p: Profile, id: WeaponId): Stored | null { const guns = ordinary(p.stored).filter((s) => s.weapon === id); return guns.find((s) => s.until > Date.now()) ?? guns.at(-1) ?? null; }
+  /** The one of that kind that goes: what cannot be lost before the rest, one with a trait only if there is no other, and the piece with the most points. */
+  private gun(p: Profile, id: WeaponId): Stored | null { const guns = ordinary(p.stored).filter((s) => s.weapon === id).sort((a, b) => Number(!a.trait) - Number(!b.trait)); return guns.find((s) => s.until > Date.now()) ?? guns.at(-1) ?? null; }
   private piece(p: Profile, id: ArmorId): StoredArmor | null { return bestPiece(p.storedArmor, (s) => s.armor, id); }
   /** Chooses at home what an outfit has. What is not there stays out. */
   private wear(o: Outfit, keep: Pick<Chosen, 'weapon' | 'armor'> | null) {
@@ -141,7 +141,7 @@ export class Armory {
     const p = this.act.profile(), last = this.act.last(); if (!p || !last || isBare(last)) return null; const now = this.act.now(), ammo = { ...last.ammo }; for (const k of AMMO_IDS) ammo[k] = Math.min(ammo[k], this.room(k, last.weapon));
     const outfit: Outfit = { ...last, ammo }, bill = billFor(outfit, this.home(p)), rest = { ...outfit, weapon: bill.never.includes(outfit.weapon!) ? null : outfit.weapon, armor: bill.never.includes(outfit.armor!) ? null : outfit.armor }, short = bill.cost - p.tokens, y = t().armory; if (isBare(rest)) return null;
     const sorted = (s: readonly string[]) => [...s].sort().join(), on = !bill.cost && (now.weapon?.weapon ?? null) === rest.weapon && (now.armor?.armor ?? null) === rest.armor && sorted(now.supplies.patches) === sorted(rest.patches) && AMMO_IDS.every((k) => now.supplies.ammo[k] === rest.ammo[k]);
-    const why = this.stops(p, bill, outfitWorth(rest) + now.ability) || (short > 0 ? fill(y.short, { n: number(short) }) : ''), never = bill.never.map((i) => itemName(i)).join(', ');
+    const gun = rest.weapon && !bill.weapon ? this.gun(p, rest.weapon) : null, why = this.stops(p, bill, outfitWorth(rest) + (gun?.trait ? TRAIT_WORTH : 0) + now.ability) || (short > 0 ? fill(y.short, { n: number(short) }) : ''), never = bill.never.map((i) => itemName(i)).join(', ');
     return { outfit: rest, cost: bill.cost, why, never: never && fill(y.never, { what: never }), on, press: async () => {
       // Otherwise the second click of a double click would leave at home what the first one has just paid for.
       if (this.deaf) return ''; if (on) { this.reset(); this.act.wear(null, null, [], noBullets()); return ''; } if (why) return why; this.lost = rest; const no = bill.cost ? await this.buy(rest, bill.cost) : null; this.lost = null; if (no !== null) return this.again()?.on ? '' : no; this.asked = performance.now(); this.wear(rest, null); return '';

@@ -147,6 +147,13 @@ test('what is not paid for is said before going, with the way to pay for it', as
   memory.clear(); const page = await open(armed()); page.menu.toArmory(); page.get('sale medium')!.press(); await getReady(page); assert.ok(sheet(page).text.includes(en.armory.unpaid)); page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); assert.ok(page.get('sale medium')!.attributes['aria-pressed'] === 'true');
 });
 
+test('what no longer fits once the trait counts stays at home, and it says so', async () => {
+  memory.clear(); const laser = (trait?: 'long') => armed({ stored: [{ id: 11, weapon: 'laser', skin: 'stock', until: 0, ...(trait ? { trait } : {}) }] }), first = await open(laser()); first.menu.toArmory(); for (const item of ['take 11', 'take 12']) first.get(item)!.press(); assert.deepEqual([first.menu.stored?.id, first.menu.armor?.id], [11, 12], '465 of 500');
+  // The workbench of the plot has put one on it meanwhile, in this page or in another one.
+  first.serve(laser('long')); await first.back(); assert.deepEqual([first.menu.stored?.id, first.menu.armor], [11, null]); const again = await open(laser('long')); assert.deepEqual([again.menu.stored?.id, again.menu.armor], [11, null]); const plain = await open(laser()); assert.equal(plain.menu.stored?.id, 11);
+  memory.clear(); const last = await open(laser()); last.menu.toArmory(); for (const item of ['take 11', 'take 12']) last.get(item)!.press(); const next = await open(laser('long')); assert.ok(next.left().includes(fill(en.prepare.leftHome, { what: en.armor.light, max: MAX_ENTRY })), next.left());
+});
+
 test('what was chosen stays chosen when the page is loaded again, and the tokens do not', async () => {
   memory.clear(); const first = await open(armed()); first.menu.toArmory(); for (const item of ['take 11', 'take 12', 'one patch', 'one patch']) first.get(item)!.press(); first.menu.setEntry(100); assert.equal(first.menu.entry, 100);
   const again = await open(armed()), goes = (m: InstanceType<typeof Menu>): [string | undefined, string | undefined, Supplies['patches']] => [m.stored?.weapon, m.armor?.armor, m.supplies.patches]; assert.deepEqual(goes(again.menu), ['rifle', 'light', ['patch', 'patch']]); assert.equal(again.menu.entry, 0); assert.ok(!again.left().includes(en.inventory.gone));
@@ -226,6 +233,8 @@ test('the end of a match has one goal and the rest behind one press, and what do
   const on = seen('.won figure button'); assert.equal(on.length, 1, 'a weapon is not worn'); assert.equal(on[0]!.text, en.shop.wear); on[0]!.press(); assert.equal(look.hat, 'pirate'); assert.equal(on[0]!.text, en.shop.worn); assert.ok(on[0]!.disabled);
   assert.equal(seen('.level-of').length, 0); seen('.fold')[0]!.press(); assert.equal(seen('.level-of').length, 2); seen('.fold')[0]!.press();
   show({ unlocked: ['hat:pirate'], saved: false }, { ...worn, guest: true }); assert.equal(seen('.won figure button').length, 0, 'a guest has nothing to put on'); show({ how: 'deleted', by: { bit: 'Zip', weapon: 'rifle', mastery: 7 } }); assert.ok(told().includes(fill(en.levels.theirs, { n: 7 })));
+  // With the first upload of the day in the same life, both are there, and the tokens count in the total.
+  show({ daily: 50, levels: { account: 4 } }, worn); for (const w of [fill(en.levels.account, { n: 4 }), fill(en.dailyGot, { n: 50 })]) assert.ok(told().includes(w), w);
   show({}, { opened: 'New here' }); assert.ok(told().includes('New here')); show({ best: 1 }); assert.equal(seen('h2')[0]!.text, en.newBest); assert.ok(seen('.great').length >= 2);
 });
 
