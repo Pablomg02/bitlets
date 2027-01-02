@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { ALL_OPEN, PROTOCOL, UNLOCK_IDS, newPlot, noSupplies, type Life } from '@bitlets/shared';
+import { ALL_OPEN, DAILY, PROTOCOL, UNLOCK_IDS, newPlot, noSupplies, type Life } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
@@ -31,17 +31,17 @@ const all = (db: DatabaseSync, tables = TABLES(db)) => Object.fromEntries(tables
 
 /** What is left alone. With what goes, every table that there is: a new one has to be put in one of the two. */
 const STAYS = ['sessions', 'two_factor', 'backup_codes', 'previous_recovery', 'notices', 'reserved_names', 'suggestions', /* Nothing about anyone. */ 'host_actions', 'inactive_periods', 'retention_job', 'deleted_accounts'];
-const GOES = ['weapon_stats', 'totals', 'collection', 'bought', 'plots', 'seats', 'plot_reports', 'leagues', 'ranges', 'errands', 'challenges', 'stored', 'claims'];
+const GOES = ['weapon_stats', 'totals', 'collection', 'bought', 'plots', 'seats', 'plot_reports', 'leagues', 'ranges', 'errands', 'benches', 'challenges', 'stored', 'claims'];
 
 /** A hat that has to be won. */
 const HAT = UNLOCK_IDS.find((u) => u.startsWith('hat:'))!.slice(4);
 /** Somebody with something in every table, and hidden everywhere. Returns their number. */
 async function somebody(db: DatabaseSync, name: string, uploads = 3) {
   const accounts = new Accounts(db, Date.now, null, new QuickPasswords()), r = await accounts.signUp(name, PASSWORD, {}, browser); assert.ok(typeof r === 'object'); const id = r.account, now = Date.now(), plot = newPlot(), run = (sql: string, ...v: (string | number | Buffer)[]) => db.prepare(sql).run(...v);
-  run('UPDATE accounts SET tokens = 5000, spent = 900, in_ranking = 0, in_city = 0, barred = 5, renamed = 6, name_removed = 7, look = ? WHERE id = ?', JSON.stringify({ shape: 'pill', color: 3, eyes: 'dots', hat: HAT }), id);
+  run('UPDATE accounts SET tokens = 5000, spent = 900, daily = 20000, in_ranking = 0, in_city = 0, barred = 5, renamed = 6, name_removed = 7, look = ? WHERE id = ?', JSON.stringify({ shape: 'pill', color: 3, eyes: 'dots', hat: HAT }), id);
   run('INSERT INTO weapon_stats VALUES (?, ?, 9, 9, 9)', id, 'rifle'); for (const [k, v] of [['uploads', uploads], ['matches', 30], ['best_upload', 800]] as const) run('INSERT INTO totals VALUES (?, ?, ?)', id, k, v);
   for (const item of ['rifle:stock', 'weapon:shotgun', `hat:${HAT}`, 'skin:pistol:mint']) run('INSERT INTO collection VALUES (?, ?, 1)', id, item); run("INSERT INTO bought VALUES (?, 'shape:cloud', 1, 900)", id);
-  run('INSERT INTO plots VALUES (?, 2, ?, 9, 40.5, ?, 700, 1, ?)', id, JSON.stringify(plot.things), now, JSON.stringify(plot.paint)); run('INSERT INTO seats VALUES (?, 1, ?, ?)', id, id % 14, now + 1e9); run('INSERT INTO plot_reports VALUES (?, ?, ?, 0)', id, id, now);
+  run('INSERT INTO plots VALUES (?, 2, ?, 9, ?, 700, 1, ?)', id, JSON.stringify(plot.things), now, JSON.stringify(plot.paint)); run("INSERT INTO benches VALUES (?, 'long', 5)", id); run('INSERT INTO seats VALUES (?, 1, ?, ?)', id, id % 14, now + 1e9); run('INSERT INTO plot_reports VALUES (?, ?, ?, 0)', id, id, now);
   run("INSERT INTO leagues (account, league, week, grp, seat, last) VALUES (?, 2, 9, 1, ?, '{}')", id, id); run('INSERT INTO ranges VALUES (?, 9, 40)', id); run("INSERT INTO errands VALUES (?, 'x', 3, 1, 0)", id); run("INSERT INTO errands VALUES (?, 'y', 3, 0, 1)", id); run("INSERT INTO challenges VALUES (?, 'a', ?, 3, 'skin:x')", id, now + 1e9);
   run("INSERT INTO stored (account, kind, item, skin, since, until, bought) VALUES (?, 'weapon', 'rifle', 'stock', 1, ?, 1)", id, now + 1e9); run("INSERT INTO stored (account, kind, item, skin, since, amount) VALUES (?, 'ammo', 'rifle', 'stock', 1, 60)", id); run('INSERT INTO claims VALUES (?, ?, ?)', `claim ${name}`, now + 1e9, '{}');
   run('INSERT INTO two_factor (account, secret, since, step) VALUES (?, ?, 1, 1)', id, Buffer.from('x')); run('INSERT INTO backup_codes VALUES (?, ?)', id, Buffer.from('x')); run("INSERT INTO previous_recovery VALUES (?, 'x', 1, ?)", id, now + 1e9); run("INSERT INTO notices (account, kind, at) VALUES (?, 'ended', 1)", id); run('INSERT INTO reserved_names (name, name_key, account, until) VALUES (?, ?, ?, ?)', `${name}_old`, `${name}_old`.toLowerCase(), id, now + 1e9); run("INSERT INTO suggestions (account, at, text, hash) VALUES (?, 1, 'More hats', ?)", id, Buffer.from(name));
@@ -52,10 +52,10 @@ test('everything that somebody has done goes, and the account stays as it was', 
   const dir = fresh(t), db = openDatabase(dir), ada = await somebody(db, 'Ada'), leo = await somebody(db, 'Leo', 40); db.prepare("INSERT INTO totals VALUES (?, 'opened', 99)").run(leo);
   const bea = new Accounts(db, Date.now, null, new QuickPasswords()); assert.ok(typeof (await bea.signUp('Bea', PASSWORD, {}, browser)) === 'object'); assert.deepEqual([...STAYS, ...GOES, 'accounts', 'resets'].sort(), TABLES(db), 'a new table has to say whether it goes'); for (const table of GOES) assert.ok(db.prepare(`SELECT 1 FROM ${table}`).get(), `${table} is empty, so this proves nothing`);
   const before = all(db, STAYS), people = db.prepare('SELECT * FROM accounts').all() as Record<string, unknown>[], now = Date.now(); assert.equal(transaction(db, () => startEverybodyOver(db, now)), 3);
-  assert.deepEqual(all(db, STAYS), before); assert.deepEqual((db.prepare('SELECT * FROM accounts').all() as Record<string, unknown>[]).map((r) => ({ ...r })), people.map((p) => ({ ...p, tokens: 0, spent: 0, progress_reset: now })), 'names, secrets, looks, whether they hide and when they were used are the same');
+  assert.deepEqual(all(db, STAYS), before); assert.deepEqual((db.prepare('SELECT * FROM accounts').all() as Record<string, unknown>[]).map((r) => ({ ...r })), people.map((p) => ({ ...p, tokens: 0, spent: 0, daily: 0, progress_reset: now })), 'names, secrets, looks, whether they hide and when they were used are the same');
   for (const table of GOES) if (!['totals', 'collection'].includes(table)) assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n, 0, table);
   // As if they had just signed up, but that the menu does not close what it had opened.
-  const accounts = new Accounts(db), mine = accounts.exportAll({ account: ada }), nobody = accounts.exportAll({ account: 3 }); for (const k of ['weapon_stats', 'bought', 'plots', 'seats', 'leagues', 'ranges', 'challenges', 'errands', 'stored', 'plot_reports'] as const) assert.deepEqual(mine[k], nobody[k], k); assert.deepEqual(mine.collection, nobody.collection); assert.ok(mine.collection.length);
+  const accounts = new Accounts(db), mine = accounts.exportAll({ account: ada }), nobody = accounts.exportAll({ account: 3 }); for (const k of ['weapon_stats', 'bought', 'plots', 'seats', 'leagues', 'ranges', 'challenges', 'errands', 'benches', 'stored', 'plot_reports'] as const) assert.deepEqual(mine[k], nobody[k], k); assert.deepEqual(mine.collection, nobody.collection); assert.ok(mine.collection.length);
   assert.deepEqual([mine.totals, accounts.exportAll({ account: leo }).totals, nobody.totals], [[{ stat: 'opened', value: 3 }], [{ stat: 'opened', value: 99 }], []]);
   const p = accounts.profile(ada)!; assert.deepEqual([p.tokens, p.stored, p.bought, p.league, p.progressReset, p.inRanking], [0, [], [], null, now, false]); assert.equal(p.look.hat, 'none', 'it has to be won again'); assert.equal(p.look.shape, 'pill');
   // They can go on from there, and ids are never used twice.
@@ -117,7 +117,7 @@ test('matches end, and nothing of what is in them comes back', async (t) => {
   assert.deepEqual(within(dir, (db) => [db.prepare('SELECT count(*) AS n FROM claims').get()!.n, db.prepare("SELECT count(*) AS n FROM totals WHERE stat != 'opened'").get()!.n]), [0, 0]); assert.deepEqual((await call('POST', '/api/away', {}, a.cookie)).body, { bit: null, end: null, room: null }); assert.deepEqual((await call('GET', '/api/leaderboard')).body, []);
   assert.equal(logged.length, was + 1); assert.match(logged.at(-1)!, /^Tool for hosts, [\dT:-]+Z: somebody put the progress of everybody back to zero$/);
   // The session is still good, and the next match counts.
-  const again = await play(t, a.cookie); again.player.bit.tokens = 70; again.room.sim.events.uploaded?.(again.player.bit, 70); assert.equal(a.tokens(), 70);
+  const again = await play(t, a.cookie); again.player.bit.tokens = 70; again.room.sim.events.uploaded?.(again.player.bit, 70); assert.equal(a.tokens(), 70 + DAILY, 'and it is the first upload of the day again');
 });
 
 test('a life that ends before the server has noticed saves nothing either, and the next one is in a match of its own', async (t) => {
@@ -148,4 +148,4 @@ test('a notice that nobody could see is none', () => { for (const no of ['\u200b
 test('what the host says goes to everybody, as it is', async () => { const said = 'El domingo <b>no</b> se juega & ya'; assert.deepEqual((await call('GET', '/api/config')).body.notice, { en: said, es: said }); });
 
 const life = (o: Partial<Life> = {}) => ({ seconds: 9, kills: 0, metres: 0, pacts: 0, bugs: {}, weapons: {}, held: new Set(), brought: 0, gear: 0, packed: 0, sold: 0, ...o }) as unknown as Life;
-test('after it, people earn and lose as always', async () => { const a = await signUp(); within(dir, (db) => transaction(db, () => startEverybodyOver(db, 1))); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 60, supplies: noSupplies() }); assert.equal(a.tokens(), 60); assert.equal(typeof server.accounts.plot({ session: server.accounts.session(a.cookie.split('=')[1]!)! }), 'object'); });
+test('after it, people earn and lose as always', async () => { const a = await signUp(); within(dir, (db) => transaction(db, () => startEverybodyOver(db, 1))); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 60, supplies: noSupplies() }); assert.equal(a.tokens(), 60 + DAILY); assert.equal(typeof server.accounts.plot({ session: server.accounts.session(a.cookie.split('=')[1]!)! }), 'object'); });
