@@ -129,7 +129,7 @@ function start() {
     // The one from before may not be good any more.
     if (code) { const r = await api.friends(code); if (!r.ok && r.error === 'not_found') code = null; }
     if (!code) { const r = await api.invite(); if (!r.ok) { menu.working(false); menu.say(t().error[r.error]); return; } befriend((code = r.value.code)); }
-    menu.working(false); dialog.friends(code, () => menu.look(), () => { dialog.close(); menu.depart(() => void play(null), { lent: false }); });
+    menu.working(false); dialog.friends(code, () => menu.look(), () => { dialog.close(); menu.depart(); });
   }
 
   async function play(code: string | null) {
@@ -215,7 +215,7 @@ function start() {
   async function createRoom() {
     dialog.close(); menu.working(true); const r = await api.createRoom(settings.bots); menu.working(false);
     // Whoever closes the window without going in would lose the match that they have just created: it goes back to it.
-    const show = (code: string) => dialog.room(code, () => { dialog.close(); menu.depart(() => void play(code), { lent: true, back: () => show(code) }); });
+    const show = (code: string) => dialog.room(code, () => { dialog.close(); menu.session.room = code; menu.depart(() => show(code)); }, () => { dialog.close(); menu.session.room = null; menu.render(); });
     if (r.ok) show(r.value.code); else menu.show(t().error[r.error]);
   }
 

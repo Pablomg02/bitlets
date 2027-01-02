@@ -1,4 +1,4 @@
-import { AMMO_IDS, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId } from '@bitlets/shared';
+import { AMMO_IDS, MAX_PATCHES, PATCHES, isBase, isFree, startBullets, type Self, isBare, BASE_WEAPONS, armorPrice, isCutShort, maxStoredBullets, noSupplies, packSupplies, suppliesPrice, whyNot, type AmmoId, type PatchId, type Supplies, type Outfit, abilityPrice, ENTRY_OPTIONS, MAX_ENTRY, GOODS, GOOD_IDS, canStartWith, entryWith, hasSkin, priceOf, statsOf, wearable, type AbilityId, type Good, type ServerMessage, type WeaponId, type WeaponSkin, type Worn, type LeagueResult, type Step, CLAIM_MINUTES, VERSION, isAlpha, type TraitId } from '@bitlets/shared';
 import { LANGUAGES, fill, itemName, language, list, partName, suppliesNames, weaponName, number, setLanguage, t, type Language } from '../i18n/index.ts';
 import { api, guideIn, ownName, type Profile, type ServerInfo, type Stored, type StoredAbility, type StoredArmor } from '../net/api.ts';
 import type { Ahead } from '../plot/door.ts';
@@ -48,7 +48,7 @@ export class Menu {
   private homeward = false; /** What the last upload has opened, in words. */ opened = '';
   /** What is open, for whoever is new. */ readonly first: FirstDay; /** What was pressed last in the sheet, for what has gone wrong to be said right there. */ private pressed: string | null = null;
   private start = plate({ class: 'start' }); private nav = h('nav', null); private panel = plate({ class: 'sheet', hidden: true }); private help = h('div', { class: 'help' });
-  private challenges: ChallengesPlace; private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private window: Prepare; /** Where the window to prepare leads, and where closing it goes back to. `lent` when it is to a private match. */ private way: { go(): void; back: (() => void) | null; lent: boolean } = { go: () => this.act.play(), back: null, lent: false }; /** What had to make room for what was chosen last. */ private yielded = ''; private openedAt = -Infinity; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
+  private challenges: ChallengesPlace; private card: Card; private wardrobe: Wardrobe; private bag: Inventory; private armory: Armory; private league: LeagueSheet; private window: Prepare; /** Where closing the window to prepare goes back to, for a match that they have just created. */ private before: { room: string | null; go(): void } | null = null; /** What had to make room for what was chosen last. */ private yielded = ''; private openedAt = -Infinity; private error = ''; /** Something has been asked for, and it is on its way. */ busy = false; private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: Settings, studio: Studio, act: MenuActions) {
     this.settings = settings; this.challenges = new ChallengesPlace(studio, () => this.introduce('challenges')); this.act = act; this.first = new FirstDay(settings, this.session);
@@ -66,16 +66,18 @@ export class Menu {
     });
     this.bag = new Inventory(studio, this.card, this.armory, { redraw, weapon: (w, skin) => this.arm(w, skin), take: (id) => this.take('chosen', id), takeAbility: (id) => this.take('chosenAbility', id), takeArmor: (id) => this.take('chosenArmor', id), takePatch: (p, n) => this.takePatch(p, n), takeBullets: (k) => this.takeBullets(k), sell: (id) => void this.sell(id), ability: (a) => this.choose(a), signUp: () => { this.open('account'); this.forms.go('signUp'); } });
     this.window = new Prepare(studio, this.card, {
-      base: (w, skin) => { this.settings.skin = skin; this.packs(() => this.set('weapon', w)); }, ability: (a) => this.packs(() => this.choose(a)), weapon: (id) => this.bring('chosen', id), found: (id) => this.bring('chosenAbility', id), armor: (id) => this.bring('chosenArmor', id),
-      patch: (p, n) => this.packs(() => this.takePatch(p, n)), bullets: (k) => this.packs(() => this.takeBullets(k)), armory: () => this.toArmory(),
+      patch: (p, n) => this.packs(() => this.onePatch(p, n)), base: (w, skin) => { this.settings.skin = skin; this.packs(() => this.set('weapon', w)); }, ability: (a) => this.packs(() => this.choose(a)), weapon: (id) => this.bring('chosen', id), found: (id) => this.bring('chosenAbility', id), armor: (id) => this.bring('chosenArmor', id),
+      bullets: (k) => this.packs(() => this.takeBullets(k)), armory: () => this.toArmory(),
       // The second click of a double click on Play is not an answer to what it has just opened.
-      go: () => { if (performance.now() - this.openedAt > DEAF_MS) this.way.go(); },
+      go: () => { if (performance.now() - this.openedAt > DEAF_MS) this.act.play(); },
     });
     this.league = new LeagueSheet(studio, { profile: () => this.session.profile, open: () => !!this.session.info?.signup, signUp: () => { this.open('account'); this.forms.go('signUp'); }, redraw, signedOut: () => { this.signedOut(); this.changed(); this.render(); } });
     this.root = h('div', { class: 'menu' }, this.start, this.nav, this.panel, this.help, this.card.root);
     for (const [e, inside] of [[this.start, false], [this.panel, true]] as const) e.addEventListener('click', (c) => { this.pressed = inside ? (c.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item ?? '' : null; }, true);
     addEventListener('resize', () => this.point());
-    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.sheet === 'prepare' && !this.root.hidden && !this.busy) { e.preventDefault(); this.stay(); } });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.sheet === 'prepare' && !this.root.hidden && !this.root.parentElement?.querySelector('.dialog:not([hidden])')) { e.preventDefault(); this.stay(); } });
+    // Whoever holds Enter on Play has not pressed what it opens.
+    this.root.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter' && this.sheet === 'prepare') e.preventDefault(); });
   }
 
   /** Who is playing with the invitation. Null when it could not find out. If it is not good any more it is forgotten, and the menu says so. */
@@ -104,13 +106,18 @@ export class Menu {
   }
   /** Straight to what one goes in with. */
   toArmory() { if (!this.first.has('armory')) { this.say(this.first.next); return; } if (this.sheet !== 'inventory') this.open('inventory'); this.bag.home(); this.render(); }
-  /** Everybody who goes to the island from the menu goes through here: first the window to choose what to take, and then `go`. Whoever has nothing to choose yet goes straight in. */
-  depart(go: () => void = () => this.act.play(), { lent = !!this.session.room, back = null }: { lent?: boolean; back?: (() => void) | null } = {}) {
-    if (this.busy) return; if (!this.first.before && !this.first.has('armory')) { go(); return; }
-    this.first.leave(); this.error = ''; if (this.sheet !== 'prepare') this.open('prepare'); this.way = { go, back, lent }; this.openedAt = performance.now(); this.render(); this.panel.querySelector<HTMLElement>('[data-item="go"]')?.focus({ preventScroll: true });
+  /** Everybody who goes to the island from the menu goes through here: first the window to choose what to take, and then to the match of `session.room` or a public one. Whoever has nothing to choose yet goes straight in. */
+  depart(back: (() => void) | null = null) {
+    if (this.busy) return; const { room } = this.session; if (back) this.before = { room, go: back }; else if (this.before?.room !== room) this.before = null;
+    if (!this.first.before && !this.first.has('armory')) { this.act.play(); return; }
+    // What made the tokens lower before is not in sight here, so taking it out does not raise them either.
+    if (this.entry < this.settings.entry) this.setEntry(this.entry);
+    this.first.leave(); this.error = ''; if (this.sheet !== 'prepare') this.open('prepare'); this.openedAt = performance.now(); this.render(); this.panel.querySelector<HTMLElement>('[data-item="go"]')?.focus({ preventScroll: true });
   }
-  /** Closes that window without going anywhere. */
-  private stay() { const { back } = this.way; this.open(null); if (back) back(); else this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); }
+  /** Closes that window without going anywhere. Once they are on their way it is too late. */
+  private stay() { if (this.busy) return; const { before } = this; this.open(null); if (before) before.go(); else this.start.querySelector<HTMLElement>('.play')?.focus({ preventScroll: true }); }
+  /** Out of the match that the address or they themselves had chosen, and of the team. */
+  private leaveThem() { this.session.room = null; this.act.alone(); this.depart(); }
   /** Something is chosen in that window. The tokens make room for it, and it says so: they do not go up again by themselves. */
   private packs(choose: () => void) { const before = this.entry; this.yielded = ''; this.error = ''; choose(); const { entry } = this; if (entry >= before) return; this.setEntry(entry); this.yielded = entry ? fill(t().prepare.fewer, { n: number(entry) }) : t().prepare.noTokens; this.render(); }
   /** Something from the inventory, if it fits with the rest. Nothing else is taken out to make room for it, except what was in its place. */
@@ -119,9 +126,11 @@ export class Menu {
     const left = slot === 'chosen' ? entryWith(gun?.weapon ?? null, found?.ability ?? null, this.worn + packed) : slot === 'chosenAbility' ? entryWith(stored?.weapon ?? null, power?.ability ?? null, this.worn + packed) : this.room(packed + (piece ? armorPrice(piece.armor, piece.points) : 0));
     if (id !== null && left < 0) { this.yielded = ''; this.say(fill(t().prepare.tooMuch, { max: MAX_ENTRY })); return; } this.packs(() => this.take(slot, id));
   }
+  /** One more or one less, which takes nothing out either. What there is no more of, or no hand for, is said as always. */
+  private onePatch(id: PatchId, n: 1 | -1) { const { patches } = this.supplies, stock = this.session.profile?.supplies.patches[id] ?? 0; if (n > 0 && patches.length < MAX_PATCHES && patches.filter((q) => q === id).length < stock && PATCHES[id].price > this.room(this.worn + suppliesPrice(this.supplies))) this.say(fill(t().prepare.tooMuch, { max: MAX_ENTRY })); else this.takePatch(id, n); }
   /** To where something that has just opened is. */
   private introduce(step: Step) { this.first.meet(step); if (step === 'city') { this.act.city(); return; } const s: Sheet = step === 'league' ? 'ranking' : step === 'shop' ? 'shop' : 'inventory'; if (this.sheet !== s) this.open(s); if (step === 'challenges') this.bag.dare(); else if (step === 'armory') this.bag.home(); this.render(); }
-  show(error = '') { this.first.visit(); this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
+  show(error = '') { /* What the window said may no longer be so, such as that it was a private match. */ if (this.sheet === 'prepare') this.open(null); this.first.visit(); this.armory.reset(); this.error = error; this.back = {}; this.forgetLate(); this.leaves = false; this.busy = false; this.root.hidden = false; void this.load(); this.render(); }
   hide() { this.root.hidden = true; this.sheet = null; this.card.hide(); this.wardrobe.reset(); }
   working(on: boolean) { this.busy = on; if (on) this.error = ''; this.render(); }
   open(s: Sheet | null) { if (this.sheet === 'shop') this.fresh.clear(); this.sheet = this.sheet === s ? null : s; this.pressed = null; this.yielded = ''; if (this.sheet === 'ranking') this.first.meet('league'); if (this.sheet === 'shop') this.first.meet('shop'); if (this.sheet === 'inventory') { this.first.meet('armory'); this.bag.home(); } this.returning = this.homeward = false; this.held = null; this.forms.reset(); this.ideas.reset(); this.wardrobe.reset(); this.bag.reset(); if (!s) this.armory.reset(); this.league.reset(); this.card.hide(); this.render(); faceOf(this.panel).scrollTop = 0; if (!this.sheet) this.act.uncovered(); }
@@ -308,7 +317,7 @@ export class Menu {
     const tabs: [Sheet, string][] = [['bit', x.tabBit], ...(first.has('shop') ? [['shop', `${x.tabShop}${this.fresh.size ? ` (${this.fresh.size})` : ''}`] as [Sheet, string]] : []), ...(first.has('armory') ? [['inventory', x.tabInventory] as [Sheet, string]] : []), ...(first.has('league') ? [['ranking', x.tabRanking] as [Sheet, string]] : []), ['options', x.tabOptions], ['account', this.session.profile ? `${x.tabAccount}${warning(this.session.profile) ? ' (1)' : ''}` : x.signIn]];
     this.nav.replaceChildren(...tabs.map(([s, name]) => h('button', { type: 'button', 'data-item': `tab ${s}`, 'aria-pressed': this.sheet === s, onclick: () => this.open(s) }, name)), ...(guide ? [h('a', { href: guide, target: '_blank', rel: 'noopener' }, x.guide)] : []));
     const news = first.show(!this.sheet && !this.root.hidden); if (news && news !== 'city' && news !== 'challenges') { const of = news === 'league' ? 'tab ranking' : news === 'shop' ? 'tab shop' : 'tab inventory'; this.nav.querySelector(`[data-item="${of}"]`)!.classList.add('new'); this.nav.append(h('div', { class: 'hang', 'data-of': of }, first.introduce(news, () => this.introduce(news)))); this.point(); }
-    this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet || this.settings.played; this.root.classList.toggle('with-sheet', !!this.sheet); this.root.classList.toggle('preparing', this.sheet === 'prepare');
+    this.panel.hidden = !this.sheet; this.help.hidden = !!this.sheet || this.settings.played; this.root.classList.toggle('with-sheet', !!this.sheet); this.root.classList.toggle('preparing', this.sheet === 'prepare'); if (this.sheet === 'prepare') { this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-label', x.prepare.title); } else { this.panel.removeAttribute('role'); this.panel.removeAttribute('aria-label'); }
     if (this.sheet) faceOf(this.panel).replaceChildren(h('button', { type: 'button', class: 'close', onclick: () => { if (this.sheet === 'prepare') this.stay(); else this.open(null); }, 'aria-label': x.close }, '✕'), ...this[this.sheet]());
     if (this.sheet && this.error && this.pressed) { const e = [...this.panel.querySelectorAll<HTMLElement>('.thing[data-item]')].find((b) => b.dataset.item === this.pressed); e?.append(h('small', { class: 'why' }, this.error)); }
     this.help.replaceChildren(...this.keys());
@@ -354,7 +363,7 @@ export class Menu {
       // Here too, and not only in the corner: this is where whoever arrives is looking.
       info && !p ? h('div', { class: info.signup ? 'enter pair' : 'enter' }, h('button', { type: 'button', disabled: this.busy, onclick: () => this.enter('signIn') }, x.signIn), info.signup ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.enter('signUp') }, x.signUp) : null) : null,
       info?.friends && !room ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.invite() }, friends ? x.friendsLink : x.withFriend) : null,
-      friends && !room ? h('button', { type: 'button', class: 'plain', disabled: this.busy, onclick: () => { this.act.alone(); this.depart(); } }, x.playAlone) : null,
+      friends || room ? h('button', { type: 'button', class: 'plain', disabled: this.busy, onclick: () => this.leaveThem() }, x.playAlone) : null,
       first.next ? h('p', { class: 'note opens' }, first.next) : null,
       info?.privateRooms && !room && first.has('league') ? h('button', { type: 'button', disabled: this.busy, onclick: () => this.act.createRoom() }, x.createRoom) : null,
       info ? h('p', { class: 'note' }, info.players ? fill(x.playersOnline, { n: info.players }) : x.nobodyOnline) : null,
@@ -364,7 +373,7 @@ export class Menu {
   /* ---------- Sheets ---------- */
   private prepare(): HTMLElement[] {
     const { basic: base, stored, found, armor, supplies, abilities, owned, busy, yielded: note } = this, { profile } = this.session;
-    return this.window.render({ profile, owned, base, abilities, stored, found, armor, supplies, entry: { ...this.bets(), pick: (n) => { this.setEntry(n); this.yielded = this.error = ''; this.render(); } }, lent: this.way.lent, unpaid: !!profile && this.armory.unpaid(profile), busy, wrong: this.error, note });
+    return this.window.render({ profile, owned, base, abilities, stored, found, armor, supplies, entry: { ...this.bets(), pick: (n) => { this.setEntry(n); this.yielded = this.error = ''; this.render(); } }, lent: !!this.session.room, unpaid: !!profile && this.armory.unpaid(profile), busy, wrong: this.error, note });
   }
   private bit(): HTMLElement[] { return [...this.complaint(), ...this.wardrobe.render(this.player)]; }
   private shop(): HTMLElement[] { return [...this.complaint(), ...this.wardrobe.shop(this.player)]; }

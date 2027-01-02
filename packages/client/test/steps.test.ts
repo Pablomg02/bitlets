@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { key, memory, type Box } from './page.ts';
-import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
+import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, suppliesPrice, type ServerMessage, type Supplies } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
 import type { Studio } from '../src/render/studio.ts';
@@ -122,8 +122,20 @@ test('the tokens make room for a thing, say so and do not go up again by themsel
 });
 
 test('a private match lends a copy, and closing the window goes back to where one was', async () => {
-  memory.clear(); const page = await open(armed()), went: string[] = []; page.menu.depart(() => void went.push('room'), { lent: true, back: () => void went.push('back') }); page.get('gun 11')!.press(); assert.ok(sheet(page).text.includes(en.inventory.gearCopy) && !sheet(page).text.includes(en.prepare.risky)); assert.ok(page.all('.way-out')[0]!.text.includes(en.prepare.nothing));
-  await wait(); page.get('go')!.press(); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet, page.went], [['room', 'back'], null, []]); pressPlay(page); assert.ok(sheet(page).text.includes(en.prepare.risky), 'the next one is a match like any other');
+  memory.clear(); const page = await open(armed()), went: string[] = [], foot = () => page.all('.way-out')[0]!.text; page.menu.session.room = 'ABCD'; page.menu.depart(() => void went.push('back')); page.get('gun 11')!.press(); assert.ok(sheet(page).text.includes(en.inventory.gearCopy) && !sheet(page).text.includes(en.prepare.risky)); assert.ok(foot().includes(en.prepare.nothing));
+  // Nor is the match lost by going to the armoury, and once on the way there is no going back.
+  page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); page.menu.open(null); assert.ok(page.left().includes('ABCD')); pressPlay(page); page.menu.working(true); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet], [[], 'prepare']); page.menu.working(false); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet], [['back'], null]);
+  // It did not get in: what the window said is no longer so.
+  pressPlay(page); page.menu.session.room = null; page.menu.show('gone'); assert.equal(page.menu.sheet, null); pressPlay(page); assert.ok(sheet(page).text.includes(en.prepare.risky) && foot().includes(fill(en.prepare.stake, { n: 180 }))); page.all('.sheet .close')[0]!.press(); assert.deepEqual(went, ['back']);
+});
+
+test('the tokens that something in the armoury had lowered do not go up when it is taken out', async () => {
+  memory.clear(); const page = await open(armed()); page.menu.setEntry(500); page.menu.toArmory(); page.get('take 11')!.press(); pressPlay(page); assert.equal(page.menu.entry, 250); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250);
+});
+
+test('bullets are worth what would go of them, and a consumable takes none of them out', async () => {
+  memory.clear(); const full = armed({ storedArmor: [{ id: 12, armor: 'heavy', points: 75 }], supplies: { patches: { ...noStock().patches, patch: 3 }, ammo: { ...noStock().ammo, rifle: 480, sniper: 16 } } }), page = await open(full); pressPlay(page); const worth = () => suppliesPrice({ patches: [], ammo: page.menu.supplies.ammo }), says = page.get('bullets rifle')!.text; page.get('bullets rifle')!.press(); assert.ok(says.includes(String(worth())) && worth() > 0, says);
+  for (const item of ['gun 11', 'wear 12', 'bullets sniper']) page.get(item)!.press(); const before = page.menu.supplies.ammo; for (let i = 0; i < 3; i++) page.get('one patch')!.press(); assert.deepEqual(page.menu.supplies.ammo, before); assert.ok(page.all('.way-out')[0]!.text.includes(fill(en.prepare.tooMuch, { max: MAX_ENTRY })));
 });
 
 test('what is not paid for is said before going, with the way to pay for it', async () => {

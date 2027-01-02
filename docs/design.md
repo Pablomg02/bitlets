@@ -96,7 +96,7 @@ Pressing Play opens one window, and everything that goes to the island is chosen
 - **What does not fit says so,** and nothing that was chosen is taken out to make room for it. Only the tokens go down, which the window says, and they do not go up again by themselves.
 - **The basic weapon goes along with any other,** so choosing one does not take out the other.
 - **It is only for choosing.** Buying is in [the armoury](#the-armoury), one press away. What was chosen there and not paid for stays behind, and the window says so.
-- **Every way in from the menu goes through it:** with friends, a private match, where nothing can be lost because it is a copy, and the plot. The final screen has its own way of choosing, so playing again is as quick as before. So is going from the armoury, which already says what goes.
+- **Every way in from the menu goes through it:** with friends, a private match, where nothing can be lost because it is a copy, and the plot. A match that one has created or opened stays chosen until one plays on one's own. The final screen has its own way of choosing, so playing again is as quick as before. So is going from the armoury, which already says what goes.
 
 ## Tokens
 
@@ -1034,8 +1034,8 @@ bet, like bringing tokens: what goes can be lost. Every number is in `ARMORY`, i
 - **What is bought can be worth 250 at most until it has won something.** That is the limit of an outfit made only with tokens. What was found on the island does not count. What was bought stops counting when it comes back from a life that won at least 50 tokens (`LEAST_HAUL`), in tokens or in
   things. Otherwise landing and uploading at once, which takes eight seconds, would go round the limit. While it is out it counts too, because it may come back. So an outfit can go up to 500 with what one has won.
 - **Only the limit that is closer is in sight,** of the 250 and the 500, what does not fit says so before pressing it, and the reason why something has not been taken is on the thing and next to the button. With both, people read that there was room in one, ran into the other and went in without armour.
-- **No tokens go without being in sight.** The amount to bring in starts at none in each visit, and it is next to the button to the island and on it, and can be changed there. From the plot, where it cannot be seen, whoever has chosen something that can be lost goes through the menu first.
-- **Nothing is spent until one presses a button with the whole price on it.** Choosing something that is not at home only adds it to the outfit. Pressing Play with something chosen and not bought says so once.
+- **No tokens go without being in sight.** The amount to bring in starts at none in each visit, and it is in the window that Play opens and next to the button of the armoury, and can be changed in both. From the plot one goes through that window too.
+- **Nothing is spent until one presses a button with the whole price on it.** Choosing something that is not at home only adds it to the outfit. It stays behind if it is not bought, and the window that Play opens says so.
 - **The same again.** The menu and the final screen offer the outfit of the last time in one press: what is at home goes, and the button says what the rest costs. Then there is still Play to press. Armour with less than half of its points is changed for a new piece. What nobody
   sells stays out, and it says so.
 - **It never pays to buy and sell.** Weapons and armour give back half, and the rest nothing. It does not count as spent in the ranking either, or going round would raise a place.

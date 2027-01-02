@@ -1,4 +1,4 @@
-import { AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, MAX_ENTRY, PATCHES, PATCH_IDS, abilityPrice, armorPrice, bulletsPrice, canStartWith, hasSkin, priceOf, skinsOf, suppliesPrice, type AbilityId, type AmmoId, type PatchId, type Supplies, type WeaponId, type WeaponSkin } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, BASE_WEAPONS, FREE_ABILITIES, MAX_ENTRY, PATCHES, PATCH_IDS, abilityPrice, armorPrice, bulletsPrice, canStartWith, hasSkin, priceOf, skinsOf, startBullets, suppliesPrice, type AbilityId, type AmmoId, type PatchId, type Supplies, type WeaponId, type WeaponSkin } from '@bitlets/shared';
 import { fill, itemName, number, t, weaponName } from '../i18n/index.ts';
 import type { Profile, Stored, StoredAbility, StoredArmor } from '../net/api.ts';
 import type { Studio } from '../render/studio.ts';
@@ -57,6 +57,8 @@ export class Prepare {
 
   private risky(o: Packing, sum: ReturnType<typeof worthOf>) {
     const x = t(), y = x.prepare, { profile: p, supplies, entry } = o, room = MAX_ENTRY - sum.things, stock = p?.supplies, worn = o.armor ? armorPrice(o.armor.armor, o.armor.points) : 0;
+    // What would go of each class: no more than what fits with the bullets that everybody starts with.
+    const start = startBullets([...(o.stored ? [o.stored.weapon] : []), o.base.weapon]), most = (k: AmmoId) => Math.min(stock?.ammo[k] ?? 0, AMMO[k].max - start[k]);
     const things = !p || !stock ? [] : [
       ...p.stored.filter((s) => !isProtected(s)).map((s) => this.weapon(o, s, room + sum.gun)),
       ...p.storedArmor.map((s) => { const on = o.armor?.id === s.id, worth = armorPrice(s.armor, s.points); return this.thing({ item: `wear ${s.id}`, on, pick: () => this.act.armor(on ? null : s.id), art: armorIcon(s.armor), name: itemName(s.armor), says: fill(y.points, { n: s.points }), worth, over: !on && worth > room + worn }); }),
@@ -65,7 +67,7 @@ export class Prepare {
         const n = supplies.patches.filter((r) => r === q).length, total = stock.patches[q], worth = PATCHES[q].price, b = this.thing({ item: `one ${q}`, on: n > 0, pick: () => this.act.patch(q, 1), art: bottle(q), name: x.patch[q], says: n ? fill(x.inventory.taking, { n, total }) : fill(x.inventory.have, { n: total }), worth: worth * Math.max(1, n), over: !n && worth > room, card: { patch: q } }); b.classList.add('flask');
         return h('div', { class: 'place' }, b, n ? h('button', { type: 'button', class: 'sell', 'data-item': `less ${q}`, 'aria-label': `${x.inventory.takeOut}: ${x.patch[q]}`, onclick: () => this.act.patch(q, -1) }, x.inventory.takeOut) : null);
       }),
-      ...AMMO_IDS.filter((k) => stock.ammo[k]).map((k) => { const n = supplies.ammo[k], total = stock.ammo[k]; return this.thing({ item: `bullets ${k}`, on: n > 0, pick: () => this.act.bullets(k), art: ammoIcon(k), name: fill(x.forKind, { kind: x.ammo[k] }), says: n ? fill(x.inventory.taking, { n: number(n), total: number(total) }) : fill(x.inventory.have, { n: number(total) }), worth: bulletsPrice(k, n || total), over: !n && room < 1 }); }),
+      ...AMMO_IDS.filter((k) => stock.ammo[k]).map((k) => { const n = supplies.ammo[k], total = stock.ammo[k]; return this.thing({ item: `bullets ${k}`, on: n > 0, pick: () => this.act.bullets(k), art: ammoIcon(k), name: fill(x.forKind, { kind: x.ammo[k] }), says: n ? fill(x.inventory.taking, { n: number(n), total: number(total) }) : fill(x.inventory.have, { n: number(total) }), worth: bulletsPrice(k, n || most(k)), over: !n && room < 1 }); }),
     ];
     const bets = !!p && entry.options.some((e) => e.value > 0 && (!e.disabled || e.value <= p.tokens));
     return h('section', { class: o.lent ? 'bag safe' : 'bag risky' }, h('header', null, h('h3', null, o.lent ? y.lent : y.risky), h('p', null, o.lent ? x.inventory.gearCopy : y.riskyHelp)),

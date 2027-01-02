@@ -1,8 +1,8 @@
-import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, ordinary, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AbilityId, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
+import { AMMO, AMMO_IDS, ARMOR, ARMORY, MAX_ENTRY, MAX_PATCHES, PATCH_IDS, SHELVES, WEAPON_IDS, ammoOf, armorPrice, askedFor, bestPiece, billFor, bulletsPrice, isBare, isSold, maxStoredBullets, noBullets, noOutfit, ordinary, outfitWorth, priceOf, startBullets, suppliesPrice, whyNotBuy, type AmmoId, type ArmorId, type Bill, type Bullets, type Home, type ItemId, type Outfit, type PatchId, type Supplies, type WeaponId } from '@bitlets/shared';
 import { fill, itemName, number, t } from '../i18n/index.ts';
 import { api, type ApiError, type Profile, type Stored, type StoredArmor } from '../net/api.ts';
 import { bottle, choice, h, tokens } from './dom.ts';
-import { abilityIcon, ammoIcon, armorIcon, weaponIcon } from './icons.ts';
+import { ammoIcon, armorIcon, weaponIcon } from './icons.ts';
 
 /** What goes to the next match with what there is at home. `ability` is what the one from the inventory is worth. */
 export interface Chosen { weapon: Stored | null; armor: StoredArmor | null; supplies: Supplies; ability: number; base: WeaponId }
@@ -21,10 +21,9 @@ export interface Again { outfit: Outfit; cost: number; why: string; /** What nob
 const DEAF_MS = 500;
 const has = (o: Supplies) => o.patches.length > 0 || AMMO_IDS.some((k) => o.ammo[k] > 0);
 /** An outfit in a row of small drawings. Those of `lacks` are not at home yet. */
-export function kit(o: Outfit, lacks: Outfit = noOutfit(), abilities: readonly AbilityId[] = []) {
+export function kit(o: Outfit, lacks: Outfit = noOutfit()) {
   const x = t(), left = [...lacks.patches], parts: [Node, string, boolean, string?][] = [];
   if (o.weapon) parts.push([weaponIcon(o.weapon), x.weapon[o.weapon], lacks.weapon === o.weapon]); if (o.armor) parts.push([armorIcon(o.armor), itemName(o.armor), lacks.armor === o.armor]);
-  for (const a of abilities) parts.push([abilityIcon(a), x.ability[a], false]);
   // The last ones of each kind are the ones to buy.
   const seen: Partial<Record<PatchId, number>> = {}; for (const p of PATCH_IDS) { const n = o.patches.filter((q) => q === p).length, short = left.filter((q) => q === p).length; for (let i = 0; i < n; i++) parts.push([bottle(p), x.patch[p], (seen[p] = (seen[p] ?? 0) + 1) > n - short]); }
   for (const k of AMMO_IDS) if (o.ammo[k]) parts.push([ammoIcon(k), `${fill(x.forKind, { kind: x.ammo[k] })} (${number(o.ammo[k])})`, lacks.ammo[k] > 0, number(o.ammo[k])]);
