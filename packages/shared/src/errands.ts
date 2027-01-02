@@ -36,9 +36,17 @@ export const isErrand = (v: unknown): v is ErrandId => typeof v === 'string' && 
  * What the house gives by itself, to whoever does something rare on the island. Nobody has to choose it before: it would hurt to do it while on another errand. The ids are in databases, next to those of the
  * errands. `risk` is for uploading with one of the strongest weapons, or with the last step of the bonus, and `mastery` for getting to level STAND_AT with a weapon.
  */
-export const FEATS = { risk: { gives: 'trophy' }, mastery: { gives: 'armstand' } } as const satisfies Record<string, { gives: GivenId }>;
+export const FEATS = {
+  risk: { gives: 'trophy' }, mastery: { gives: 'armstand' },
+  // `held` are the waves to hold out against in one round: see waves.ts.
+  wave5: { gives: 'scarecrow', held: 5 }, wave10: { gives: 'siren', held: 10 }, wave15: { gives: 'cannon', held: 15 }, wave20: { gives: 'golem', held: 20 },
+} as const satisfies Record<string, { gives: GivenId; held?: number }>;
 export type FeatId = keyof typeof FEATS;
 export const FEAT_IDS = Object.keys(FEATS) as FeatId[];
+/** The waves that one of them asks for, or 0. */
+export const heldFor = (id: FeatId): number => { const f: { gives: GivenId; held?: number } = FEATS[id]; return f.held ?? 0; };
+/** Those that a round gives to whoever has held out against so many waves. */
+export const featsFor = (held: number): FeatId[] => FEAT_IDS.filter((id) => heldFor(id) > 0 && held >= heldFor(id));
 /** `mk` is the best upgrade that it has uploaded with and `won` all that it has won in that life, if anything of it was left for the bonus. */
 export const isAllIn = (mk: number, won: number, bonus: number) => mk >= SEEN_MK || (bonus > 0 && bonusStep(won) === BONUS.length - 1);
 
