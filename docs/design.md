@@ -1736,7 +1736,7 @@ uploaded 214 tokens.
 - **A bot buys, uploads and goes further in only when it has nobody to attack.** There are more bugs on the bigger island, and whoever sees far always has one in sight. Hard ones spent 82% of the time after bugs and 10% with nobody to attack, when before the rings it was
   48% and 38%. Now it is 57% and 35%.
 - **So they carried tokens and did not use them.** They spent 70 every 10 minutes, and now 379.
-- **Nobody else notices much.** Easy ones are deleted 3.1 times instead of 2.9, and the island is no more violent than it was.
+- **The easy ones pay for it.** They upload 55 tokens instead of 92 and are deleted 3.1 times instead of 2.9. The normal ones hardly notice, and the island is no more violent than it was.
 - Measure them again in whole matches when the island or its bugs change: duels do not show this.
 
 ## Phones and tablets
