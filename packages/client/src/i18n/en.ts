@@ -15,7 +15,7 @@ export const en = {
   alpha: 'Alpha {version}', version: 'Version {version}', changes: 'What has changed', wasReset: 'We have set everyone’s progress back to zero. Your account, your name and your look are still here.',
   /** What each version brought, for whoever plays. The newest goes first, and CONTRIBUTING.md says when to write here. */
   news: {
-    '0.17': ['There are two ways to play now. Press Play and choose: king of the island, which is the endless one, or elimination.', 'In an elimination everybody starts at once, with one life, and the island gets wiped until one is left. The last five get a prize.', 'Private matches can be eliminations too, and you can go into one by writing its code.'],
+    '0.17': ['There are two ways to play now. Press Play and choose: king of the island, which is the endless one, or elimination.', 'In an elimination everybody starts at once, with one life, and the island gets wiped until one is left. The last five get a prize.', 'Private matches can be eliminations too, and you can go into one by writing its code.', 'Waiting for an elimination is shorter: it starts at once if nobody else is around, and waits longer if somebody is coming.'],
     '0.16': ['Press Play and you choose what to take in a single window: what you keep on one side and what you can lose on the other, with what each thing is worth.'],
     '0.15': ['There is a square in the middle of the island now, with a workshop, the only place that improves weapons, and more machines.', 'The black market always opens close to it. Expect company.', 'When they are out of sight, arrows tell you which way they are and how far.'],
     '0.14': ['The small map is bigger and lets you see what is behind it. With N, or the button next to it, it turns into a radar that follows you and shows what is close.', 'When you open the whole map, each thing has its own icon and a short legend.'],
@@ -200,7 +200,7 @@ export const en = {
     first: 'Be the last one left: +{n}', prizes: 'The last {n} get a prize', now: 'If you fall now: {n}. If you win: {m}', shut: 'Closed',
     place: 'Place {n} of {of}', won: 'Last bit standing!', prize: '+{n} for winning', home: 'Half of what you won, and {n} for your place', homeOnly: 'Half of what you won goes home', byEdge: 'You were wiped with the island', watch: 'See how it ends',
     watching: 'You are watching {name}', looking: 'You are watching the match', winner: '{name} has won', next: 'Watch another',
-    alone: 'Looking for more people. Bots take the other {left} places.', only: 'It is only you so far. Bots take the other {left} places.', people: 'There are {n} of you. Bots take the other {left} places.', hosts: '{name} will start it.', still: 'The match from before has not ended yet. You are in the next one.', start: 'Start',
+    alone: 'Looking for more people. Bots take the other {left} places.', only: 'It is only you so far. Bots take the other {left} places.', people: 'There are {n} of you. Bots take the other {left} places.', hosts: '{name} will start it.', more: 'Somebody else seems to be coming.', still: 'The match from before has not ended yet. You are in the next one.', start: 'Start',
     rules: 'You can upload and leave during the first minutes. Afterwards, only the last ones take something home.', played: 'Eliminations played', wins: 'Eliminations won', best: 'Best place', nth: 'no. {n}',
   },
   prepare: {

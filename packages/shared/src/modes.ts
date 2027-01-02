@@ -10,8 +10,11 @@ export const isMode = (v: unknown): v is Mode => MODES.includes(v as never);
  * Elimination: everybody starts at once, whoever is deleted is out, and the island is wiped from the sea inwards until there is one left. Times are seconds from the start.
  */
 export const ELIMINATION = {
-  /** Bits in a match, and seconds that whoever presses first waits for others before bots take the places that are left. When somebody else comes in there are at least `joined` left, so that nobody starts without having seen where. */
-  size: 24, wait: 15, joined: 5,
+  /**
+   * Bits in a match, and how long those who press Play wait for other people before bots take the places that are left. It starts after `quiet` seconds with nobody else coming in, or `likely` if somebody seems to be about to, and never later than
+   * `wait` seconds after the first one.
+   */
+  size: 24, quiet: 3, likely: 6, wait: 15,
   /** Until when one can upload and leave. Afterwards only the last ones take something home. */
   uploads: 285,
   /** What one may bring, in things. Tokens stay at home: see "Elimination" in docs/design.md. */

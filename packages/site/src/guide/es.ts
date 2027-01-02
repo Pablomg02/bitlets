@@ -43,7 +43,7 @@ ${p.figure('modes-es', 'Ventana para elegir cómo jugar', 'Los dos modos de jueg
 <p>La partida no acaba nunca y ya está en marcha cuando entras. Gana tokens, ${to('upload', 'súbelos')} cuando quieras y vuelve todas las veces que te apetezca. Los demás capítulos hablan de este modo, y casi todo vale también para una eliminación.</p>
 <h2>${p.t.modes.elimination.name}</h2>
 ${p.figure('elimination-es', 'Pantalla del juego durante una eliminación: una pared de luz cruza la isla', 'El borde. Lo que queda detrás se ha borrado.')}
-<p>Empezáis ${p.n(ELIMINATION.size)} bits a la vez, con una sola vida cada uno, y gana el último en pie. Dura seis o siete minutos. Antes esperas unos ${p.n(ELIMINATION.wait)} segundos a que llegue más gente, y los bots ocupan los huecos.</p>
+<p>Empezáis ${p.n(ELIMINATION.size)} bits a la vez, con una sola vida cada uno, y gana el último en pie. Dura seis o siete minutos. Antes esperas unos segundos a que llegue más gente, hasta ${p.n(ELIMINATION.wait)} si no para de entrar, y los bots ocupan los huecos.</p>
 <ul class="plain">
 <li><strong>La isla se va borrando</strong> desde el mar hacia dentro, en ${p.n(ELIMINATION.edge.length)} pasos. El círculo blanco del mapa es donde se parará el borde la próxima vez, y una flecha te lleva hasta allí. Fuera pierdes vida, más en cada paso, y ninguna armadura te protege.</li>
 <li><strong>Puedes llevar menos:</strong> cosas por valor de hasta ${p.n(ELIMINATION.most)} tokens. Los tokens guardados se quedan en casa.</li>

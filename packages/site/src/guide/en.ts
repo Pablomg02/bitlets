@@ -43,7 +43,7 @@ ${p.figure('modes-en', 'Window to choose how to play', 'The two ways to play. Be
 <p>The match never ends and is already running when you come in. Win tokens, ${to('upload', 'upload them')} whenever you want and come back as many times as you like. The other chapters are about this one, and nearly all of it is true in an elimination too.</p>
 <h2>${p.t.modes.elimination.name}</h2>
 ${p.figure('elimination-en', 'Game screen during an elimination: a wall of light crosses the island', 'The edge. What is behind it has been wiped.')}
-<p>${p.n(ELIMINATION.size)} bits start at the same time, with one life each, and the last one left wins. It takes six or seven minutes. First you wait about ${p.n(ELIMINATION.wait)} seconds for other people, and bots take the empty places.</p>
+<p>${p.n(ELIMINATION.size)} bits start at the same time, with one life each, and the last one left wins. It takes six or seven minutes. First you wait a few seconds for other people, up to ${p.n(ELIMINATION.wait)} if they keep coming, and bots take the empty places.</p>
 <ul class="plain">
 <li><strong>The island gets wiped</strong> from the sea inwards, in ${p.n(ELIMINATION.edge.length)} steps. The white circle on the map is where the edge stops next, and an arrow takes you there. Outside you lose health, more with each step, and no armour helps.</li>
 <li><strong>You bring less:</strong> things worth up to ${p.n(ELIMINATION.most)} tokens. Your saved tokens stay at home.</li>

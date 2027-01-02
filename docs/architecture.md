@@ -76,7 +76,7 @@ row of `BOT_LEVELS` in `content.ts`, so all of them share the code.
 ## Rooms
 
 - **King of the island** joins the fullest public room with space, or opens one.
-- **Elimination** goes through a waiting room first (`match/lobbies.ts`): one for everybody and one for each private match. Nothing leaves the account until it starts. Then there is a new `Room` for those who were waiting, which takes nobody else and closes when nobody is in it.
+- **Elimination** goes through a waiting room first (`match/lobbies.ts`): one for everybody and one for each private match. How long it waits depends on whether anybody else may come: the page asks `GET /api/modes` every 2 seconds while somebody chooses, and the waiting room only looks at when it was last asked. Nothing leaves the account until it starts. Then there is a new `Room` for those who were waiting, which takes nobody else and closes when nobody is in it.
 - **What a mode changes** is in `packages/shared/src/modes.ts` (numbers) and `sim/elimination.ts` (the edge, places and who has won, which the simulation asks for). `Room.mode` says which one it is, and everything that says no mode is the endless one.
 - **Whoever is out of an elimination** keeps the connection and gets the snapshots of the bit that they follow (`watches`), so they are never sent more than what that one could see.
 - **A private elimination** keeps its code: those who come back to it, or come late, wait for the next one. The first of those who wait says when.

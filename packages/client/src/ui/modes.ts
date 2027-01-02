@@ -6,7 +6,7 @@ import { h } from './dom.ts';
 import { crownIcon, lastIcon } from './icons.ts';
 
 /** How often it asks how many people there are. */
-const ASK_MS = 3000;
+const ASK_MS = 2000;
 export interface ModesActions { pick(mode: Mode): void; /** Into the match of somebody who has given them its code. */ enter(code: string): void; create(): void; redraw(): void }
 export interface ModesShown { busy: boolean; /** Whether one can create a match, and whether there are any. */ create: boolean; rooms: boolean }
 
@@ -14,11 +14,13 @@ export class ModesSheet {
   private act: ModesActions; private now: Modes | null = null; private since = 0; private timer: ReturnType<typeof setTimeout> | undefined; /** What they have written of a code. */ private code = ''; private live = new Map<Mode, HTMLElement>();
   constructor(act: ModesActions) { this.act = act; }
 
-  /** Starts to ask, or stops. */
-  watch(on: boolean) { clearTimeout(this.timer); this.timer = undefined; if (on) void this.ask(); else { this.now = null; this.code = ''; } }
+  /** Starts to ask, or stops. Asking also tells the server that somebody is choosing, so whoever already waits for an elimination gives them a moment: that is why it goes on while they choose what to take. */
+  watch(on: boolean) { clearTimeout(this.timer); this.timer = undefined; this.on = on; if (on) void this.ask(); else { this.now = null; this.code = ''; } }
+  private on = false;
   private async ask() {
-    const r = await api.modes(); if (r.ok) { this.now = r.value; this.since = Date.now(); } this.tell();
-    clearTimeout(this.timer); this.timer = setTimeout(() => { if (this.live.get('king')?.isConnected) void this.ask(); }, ASK_MS);
+    // Nobody is choosing in a page that is out of sight.
+    const r = document.hidden ? null : await api.modes(); if (r?.ok) { this.now = r.value; this.since = Date.now(); } this.tell();
+    clearTimeout(this.timer); if (this.on) this.timer = setTimeout(() => void this.ask(), ASK_MS);
   }
   /** Only these words change, so that nobody loses what they are writing. */
   private tell() { for (const [mode, e] of this.live) e.textContent = this.words(mode); }
