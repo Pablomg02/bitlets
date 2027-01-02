@@ -34,11 +34,14 @@ const BUILDING = 4, HURRY = 12;
 const NEWS = 60_000, SOON = 10_000, FRESH = 5000;
 /** Seconds that the island takes to leave its place to the plot. */
 const FADE = 0.3;
+/** Seconds between attempts to bring in the plot behind the menu if the network is down. Opening it by hand never waits. */
+const RETRY = 5, LONGEST_RETRY = 60;
 
 /** The city that is on the page. `lives` is whether it is where they live, or one with bots only. */
 interface Town { page: CityPage; world: CityWorld; lib: typeof import('../city/index.ts'); city: Lived; lives: boolean; guest: boolean; self: Self }
 
 export class Door {
+  private retryAt = 0; private pause = RETRY;
   private house: House; private mine: PlotStore; private pretend: PlotStore | null = null; private last: Profile | null = null; private lib: Lib | null = null; private fetching: Promise<Lib> | null = null;
   private world: PlotWorld | null = null; private of: PlotStore | null = null; private page: PlotPage | null = null; private behind = false; private fading = 0; private worn = ''; private opening = 0; /** The light that they have chosen, until the page is closed. */ private light: Moment | null = null;
   /** The city, while somebody is in it, and what is known of it. */
@@ -76,7 +79,11 @@ export class Door {
   hit(x: number, y: number) { return this.behind && !this.inside && !!this.world?.under(x, y); }
   private get moment(): Moment { return this.light ?? momentOf(lightAt(hourOf(new Date()))); }
 
-  private fetch() { return (this.fetching ??= import('./index.ts').then((l) => (this.lib = l)).catch((e: unknown) => { this.fetching = null; throw e; })); }
+  private fetch() {
+    return (this.fetching ??= import('./index.ts').then((l) => (this.lib = l)).catch((e: unknown) => {
+      this.fetching = null; this.retryAt = performance.now() / 1000 + this.pause; this.pause = Math.min(LONGEST_RETRY, this.pause * 2); throw e;
+    }));
+  }
   /** The plot of whoever is here, once it is known. Without an account there is one to try. */
   private async whose(): Promise<PlotStore | ApiError> {
     const guest = !this.house.profile(); if (guest && !this.pretend) { const { keeper, purse } = trial(), s = (this.pretend = new PlotStore(keeper, purse)); s.onChange = (e) => this.changed(s, e); } const store = guest ? this.pretend! : this.mine;
@@ -136,7 +143,7 @@ export class Door {
     this.renew(town, lives ? state : pretend(state.now));
   }
   private renew(town: Town, city: Lived) { town.city = city; town.world.renew((seat) => town.lib.homeOf(city, town.self, seat)); }
-  private endCity() { if (!this.town) return; this.town.page.end(); this.town.world.dispose(); this.town = null; this.house.view()?.elsewhere(null); }
+  private endCity() { if (!this.town) return; this.town.page.end(); this.town.world.dispose(); this.town = null; }
 
   private show(store: PlotStore) { if (this.world && this.of === store) return; this.drop(); this.of = store; const o = this.owner; this.worn = JSON.stringify(o); this.world = new this.lib!.PlotWorld(store.plot!, o, this.frame(), this.house.view()!.shadows); this.world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.world.sky = this.light && LIGHT[this.light]; }
   private leave() {
@@ -157,14 +164,26 @@ export class Door {
   }
   /** Draws a frame of it. False when it is the turn of the island. */
   draw(now: number, dt: number): boolean {
-    const view = this.house.view(); if (!view || this.range) return false; if (this.town) { const { page, world } = this.town; this.watch(); view.build(); page.animate(dt); if (world.busy) world.prepare(BUILDING); else view.elsewhere(now); world.draw(view.renderer, now, dt); return true; } if (this.page) { view.build(); this.page.animate(dt); this.world!.draw(view.renderer, now, dt); return true; }
+    const view = this.house.view();
+    if (!view || this.range) return false;
+    if (this.town) {
+      const { page, world } = this.town; this.watch(); const building = view.build(); page.animate(dt);
+      const busy = world.busy; if (busy) world.prepare(BUILDING);
+      view.adapt('city', now, building || busy); world.draw(view.renderer, now, dt, view.shadows); return true;
+    }
+    if (this.page) {
+      const building = view.build(); this.page.animate(dt);
+      view.adapt('plot', now, building); this.world!.draw(view.renderer, now, dt, view.shadows); return true;
+    }
     if (!this.behind) {
       // The island goes first: it has to be ready for the match, and the page is quicker that way.
-      if (!this.mine.plot || !this.house.profile() || !view.ready || !view.map) return false; if (!this.lib) { void this.fetch().catch(() => {}); return false; }
+      if (!this.mine.plot || !this.house.profile() || !view.ready || !view.map) return false;
+      if (!this.lib) { if (!this.fetching && now >= this.retryAt) void this.fetch().catch(() => {}); return false; }
       this.show(this.mine); if (!this.world!.prepare(BUILDING)) return false;
       if (this.fading === 0 && this.seen) { this.fading = now; this.house.stage.classList.add('changing'); } if (this.seen && now - this.fading < FADE) return false; this.behind = true; this.fading = 0; this.house.stage.classList.remove('changing'); this.house.stage.classList.add('at-home');
     }
-    const { clientWidth: w, clientHeight: height } = this.house.stage, f = this.world!.frame; if (f.width !== w || f.height !== height) { this.world!.frame = this.world!.room = this.frame(); this.world!.look(this.lib!.arrival(this.of!.plot!.house, this.world!.room), true); } this.seen = false; this.world!.draw(view.renderer, now, dt); return true;
+    const { clientWidth: w, clientHeight: height } = this.house.stage, f = this.world!.frame; if (f.width !== w || f.height !== height) { this.world!.frame = this.world!.room = this.frame(); this.world!.look(this.lib!.arrival(this.of!.plot!.house, this.world!.room), true); }
+    this.seen = false; view.adapt('plot', now, view.build()); this.world!.draw(view.renderer, now, dt, view.shadows); return true;
   }
   /** Whether the island is what they have been looking at. After a match, one goes straight home. */
   private seen = true;

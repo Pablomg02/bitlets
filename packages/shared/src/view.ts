@@ -1,5 +1,6 @@
 import { ABILITIES, ABILITY_IDS, AMMO_IDS, ARMOR_IDS, BUGS, PATCH_IDS, SEEN_MK, TRAIT_IDS, VEHICLE_IDS, WEAPON_IDS, WARES, type BugId } from './content.ts';
 import { backOf, isAiming, loadedOf } from './gun.ts';
+import { packMarks, type Levels } from './mastery.ts';
 import { angleTo } from './math.ts';
 import { showsLine } from './sim/armed.ts';
 import { packArmor } from './sim/armor.ts';
@@ -22,7 +23,10 @@ const flagsOf = (b: Bit) =>
   (b.shield > 0 ? FLAG.shield : 0) | (isHidden(b) ? FLAG.cloak : 0) | (b.vest ? FLAG.vest : 0) | (b.overclock > 0 ? FLAG.overclock : 0) |
   (b.encrypt > 0 ? FLAG.encrypt : 0) | (b.firing ? FLAG.firing : 0) | (b.traitor ? FLAG.traitor : 0) | (b.dash > 0 ? FLAG.dash : 0) | (isAiming(b) && b.ride?.driver !== b ? FLAG.aiming : 0) | (b.repair > 0 ? FLAG.repair : 0) | (b.blades > 0 ? FLAG.blades : 0) | (b.frost > 0 ? FLAG.frost : 0) | (b.frozen > 0 ? FLAG.frozen : 0) | (b.sign.up > 0 ? FLAG.peace : 0);
 
-const infoOf = (b: Bit): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}), ...(b.league ? { league: b.league } : {}) });
+/** What is told of a bit the first time that it is seen. `mine` is for its own player, who is told more if it hides. */
+export const infoOf = (b: Bit, mine = false): BitInfo => ({ id: b.id, name: b.name, look: b.look, bot: b.bot, ...(b.brain ? { level: b.brain.level } : {}), ...(b.league ? { league: b.league } : {}), ...(b.levels && (mine || !b.levels.hides) ? shownOf(b.levels) : {}) });
+/** Only what is not nothing: most bits are bots, and have none. */
+const shownOf = (l: Levels) => { const marks = packMarks(l); return { ...(l.account > 1 ? { lv: l.account } : {}), ...(marks ? { marks } : {}) }; };
 const bitRow = (b: Bit): BitRow => [
   b.id, Math.round(b.x), Math.round(b.y), cents(b.a), Math.max(0, Math.ceil(b.hp)), WEAPON_IDS.indexOf(b.weapon.id), packFinish(b.weapon), flagsOf(b), Math.floor(b.tokens),
   b.ride?.id ?? -1, b.boss?.id ?? -1, b.upload ? Math.ceil(b.upload.total - b.upload.done) : 0, packArmor(b.armor),
@@ -128,7 +132,7 @@ export class Lens {
     const { sim } = this, { x, y } = at, inView = (a: number, b: number) => Math.abs(a - x) < VIEW_RADIUS && Math.abs(b - y) < VIEW_RADIUS;
     // Whoever is cloaked or inside smoke is not sent at all, nor what they drive or their helper.
     const shows = (b: Bit) => b === me || (b.cloak <= 0.15 && !b.fogged) || sim.sameTeam(b, me);
-    const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b)); } };
+    const fresh: BitInfo[] = [], meet = (b: Bit) => { if (!known.has(b.id)) { known.add(b.id); fresh.push(infoOf(b, b === me)); } };
     const bits: BitRow[] = [], bugs: BugRow[] = [], vehicles: VehicleRow[] = [], loot: LootRow[] = [], smokes: SmokeRow[] = [], boxes: BoxRow[] = [], fx: FxEvent[] = [];
     for (let i = 0; i < this.bits.length; i++) {
       const b = this.bits[i];

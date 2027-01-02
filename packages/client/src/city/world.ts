@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp } from '@bitlets/shared';
-import { matte, mix } from '../render/geometry.ts';
+import { matte, mix, releaseBuffers } from '../render/geometry.ts';
 import { moodAt } from '../render/sky.ts';
 import { LENS, project, ray, standing, type Eye, type Frame, type Point } from '../plot/camera.ts';
 import { hourOf, lightAt, onwards } from '../plot/clock.ts';
@@ -61,7 +61,7 @@ export class CityWorld {
     for (const h of this.houses) {
       const { seat } = h.home; if (h.home.own) continue; const home = who(seat), was = h.home; yield; if (alike(was, home)) continue;
       // The new one is built whole before the old one goes.
-      const far = this.group(yield* assemble(home, false, this.pieces), false), near = h.near ? this.group(yield* assemble(home, true, this.pieces), true) : null; for (const o of [h.far, h.near]) if (o) { h.root.remove(o); free(o); }
+      const far = this.group(yield* assemble(home, false, this.pieces), false), near = h.near ? this.group(yield* assemble(home, true, this.pieces), true) : null; for (const o of [h.far, h.near]) if (o) { h.root.remove(o); releaseBuffers(o); }
       h.home = this.homes[seat] = home; h.far = far; h.near = near; h.root.add(far, ...(near ? [near] : [])); if (near) near.visible = false; h.movers = movers(home); if (was.name !== home.name || was.bot !== home.bot) h.age = this.calm ? RISE : 0; this.folk.leave(seat); this.folk.settle(home); this.choose(); this.dirty = true;
       if (was.plot.house !== home.plot.house) this.measure(); this.onChange(seat); yield;
     }
@@ -89,7 +89,7 @@ export class CityWorld {
     const list = this.wanted(), seat = list.find((s) => !this.houses[s]!.near); if (seat === undefined) return false; const old = this.houses.filter((h) => h.near && !list.includes(h.home.seat)); if (old.length + list.length > MOST) this.drop(old.sort((a, b) => this.away(b) - this.away(a))[0]!); this.close = { seat, steps: this.build(seat, true) }; return true;
   }
   private away(h: House) { const s = SITES[h.home.seat]!; return Math.hypot(s.x - this.now.x, (s.row - this.now.row) * GAP * 2); }
-  private drop(h: House) { if (!h.near) return; h.root.remove(h.near); free(h.near); h.near = null; if (h.far) h.far.visible = true; this.dirty = true; }
+  private drop(h: House) { if (!h.near) return; h.root.remove(h.near); releaseBuffers(h.near); h.near = null; if (h.far) h.far.visible = true; this.dirty = true; }
   /** Shows each house as it is from here. */
   private choose() { const close = this.now.k > 0.4; for (const h of this.houses) { if (!h.near) continue; const near = !h.far || (close && this.away(h) < GAP * 2.6); if (h.near.visible !== near) { h.near.visible = near; this.dirty = true; } if (h.far && h.far.visible === near) { h.far.visible = !near; this.dirty = true; } } }
 
@@ -121,8 +121,15 @@ export class CityWorld {
   }
 
   /* ---------- Drawing ---------- */
-  draw(renderer: THREE.WebGLRenderer, t: number, dt: number) {
-    if (!this.canvas) { this.canvas = renderer.domElement; this.canvas.addEventListener('webglcontextrestored', this.again); }
+  draw(renderer: THREE.WebGLRenderer, t: number, dt: number, shadows = this.sun.shadow.mapSize.x) {
+    if (!this.canvas) {
+      this.canvas = renderer.domElement;
+      this.canvas.addEventListener('webglcontextlost', this.lost);
+      this.canvas.addEventListener('webglcontextrestored', this.again);
+    }
+    // The map stays in use between frames, so update both the target and what it shows.
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x !== shadows) { shadow.mapSize.set(shadows, shadows); shadow.map?.setSize(shadows, shadows); this.dirty = true; }
     this.move(dt); this.choose(); const { now, want, time } = this, up = Math.min(now.k, 1) > 0.5 && want.k > 0.5 ? hop(want.x - now.x, want.row - now.row) : 0; let eye = this.lens.eye({ ...now, k: now.k - up * Math.min(1, now.k) }), frame = this.aims;
     // A panel that opens or closes moves the picture softly to the part that is left.
     const h = this.shift; if (h) { h.k = Math.min(1, h.k + dt / 0.3); const k = this.calm ? 1 : h.k * h.k * (3 - 2 * h.k), { eye: e, frame: f } = h.from, n = (a: number, b: number) => lerp(a, b, k); eye = { u: n(e.u, eye.u), v: n(e.v, eye.v), far: n(e.far, eye.far), pitch: n(e.pitch, eye.pitch), yaw: 0 }; frame = { ...frame, x: n(f.x, frame.x), y: n(f.y, frame.y), w: n(f.w, frame.w), h: n(f.h, frame.h) }; if (k >= 1) this.shift = null; } this.seen = { eye, frame };
@@ -133,6 +140,7 @@ export class CityWorld {
     const c = this.camera; c.position.set(...(standing(eye) as [number, number, number])); c.rotation.set(-eye.pitch, 0, 0); c.aspect = frame.width / frame.height; c.setViewOffset(frame.width, frame.height, frame.width / 2 - frame.x - frame.w / 2, frame.height / 2 - frame.y - frame.h / 2, frame.width, frame.height); c.updateProjectionMatrix(); renderer.render(this.scene, c);
   }
   private canvas: HTMLCanvasElement | null = null;
+  private lost = () => releaseBuffers(this.scene);
   /** The graphics card has forgotten everything. Three sends it all again, except the map of shadows, which is only drawn when something changes. */
   private again = () => { this.dirty = true; };
   /** The sun looks at all the hill or, from close, at a part of the street. */
@@ -143,13 +151,18 @@ export class CityWorld {
   private animate(t: number, dt: number) {
     const d = this.dummy, still = this.calm; for (const h of this.houses) { if (!h.far) continue; if (h.age < RISE) { h.age += dt; const k = still ? 1 : Math.min(1, h.age / RISE), y = 1 - (1 - k) ** 3 + Math.sin(k * Math.PI) * 0.1; h.root.scale.set(1, Math.max(0.01, y), 1); this.dirty = true; if (k >= 1) h.root.scale.set(1, 1, 1); } }
     const n: Partial<Record<Moving, number>> = {}; for (const h of this.houses) for (const q of h.movers) { const i = n[q.what] ?? 0, p = h.root.position; if (i >= 400) continue; pose(d, { ...q, x: p.x + q.x, y: p.y + q.y * h.root.scale.y, z: p.z + q.z }, t, still); d.updateMatrix(); for (const m of this.turning.get(q.what) ?? []) m.setMatrixAt(i, d.matrix); n[q.what] = i + 1; }
-    for (const [what, list] of this.turning) for (const m of list) { m.count = n[what] ?? 0; if (m.count) m.instanceMatrix.needsUpdate = true; } d.rotation.order = 'XYZ'; if (this.clouds && !still) this.clouds.position.x = Math.sin(t * 0.006) * 900; if (this.beam) this.beam.rotation.y = still ? 0.5 : t * 0.32;
+    for (const [what, list] of this.turning) for (const m of list) {
+      m.count = n[what] ?? 0;
+      if (m.count) { m.instanceMatrix.updateRange.count = m.count * m.instanceMatrix.itemSize; m.instanceMatrix.needsUpdate = true; }
+    }
+    d.rotation.order = 'XYZ'; if (this.clouds && !still) this.clouds.position.x = Math.sin(t * 0.006) * 900; if (this.beam) this.beam.rotation.y = still ? 0.5 : t * 0.32;
     if (this.boats) { for (const [i, [x, z, s, a]] of ([[-1500, 1250, 1.5, 0.3], [700, 1900, 1.7, 2.7], [2700, 1500, 1.4, 0.6]] as const).entries()) { d.position.set(x + (still ? 0 : Math.sin(t * 0.03 + i * 2) * 320), SEA - 6 + (still ? 0 : Math.sin(t * 0.9 + i) * 4), z); d.rotation.set(still ? 0 : Math.sin(t * 0.7 + i) * 0.05, a, 0); d.scale.setScalar(s); d.updateMatrix(); this.boats.setMatrixAt(i, d.matrix); } this.boats.instanceMatrix.needsUpdate = true; }
   }
   /** Leaves nothing in the graphics card. */
   dispose() {
-    this.canvas?.removeEventListener('webglcontextrestored', this.again); this.done = true; this.close = this.fresh = null; this.work = (function* () {})(); this.sun.shadow.map?.dispose(); this.sun.dispose(); this.pieces.clear(); this.folk.dispose(); free(this.scene); for (const m of [this.solid, this.open, this.sea, this.lights, this.wire, this.glints, this.folkSkin, this.glass, this.jewel, this.rays, this.back.material]) m.dispose(); this.scene.clear();
+    this.canvas?.removeEventListener('webglcontextlost', this.lost);
+    this.canvas?.removeEventListener('webglcontextrestored', this.again);
+    this.done = true; this.close = this.fresh = null; this.work = (function* () {})(); this.pieces.clear(); this.folk.dispose(); releaseBuffers(this.scene);
+    for (const m of [this.solid, this.open, this.sea, this.lights, this.wire, this.glints, this.folkSkin, this.glass, this.jewel, this.rays, this.back.material]) m.dispose(); this.scene.clear();
   }
 }
-/** The geometries of something and all that it has inside. */
-function free(o: THREE.Object3D) { o.traverse((x) => { const m = x as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); if ((x as THREE.InstancedMesh).isInstancedMesh) (x as THREE.InstancedMesh).dispose(); }); }

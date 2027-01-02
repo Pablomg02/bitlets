@@ -524,6 +524,11 @@ ${p.figure('scooter', 'Dos patinetes aparcados junto a las máquinas')}
 <h2>Desafíos sin fecha límite</h2>
 <p>Desbloquean cuerpos, ojos y gorros para tu bit, y también la katana. Lo que dan es tuyo para siempre:</p>
 ${p.challenges()}
+<p>Después, cada uno tiene ${p.CHALLENGE_LEVELS - 1} niveles más. No dan nada más que una marca que dice hasta dónde has llegado.</p>
+<h2 id="levels">Niveles</h2>
+<p><strong>Tu nivel</strong> sube con lo que haces en la isla: borrar bits y bugs, hacer pactos y subir a la nube con al menos ${p.LEAST_HAUL} tokens ganados. No tiene tope, y los demás lo ven junto a tu nombre, salvo que te ocultes de la clasificación.</p>
+<p><strong>Cada arma tiene su maestría,</strong> de 1 a ${p.MASTERY_MOST}. Borrar a un bit con ella cuenta 1. Subir al menos ${p.LEAST_HAUL} tokens ganados en esa vida cuenta ${p.HAUL_POINTS}, para el arma que más rato has llevado en la mano. Al llegar a ${p.MARKED_AT.join(', ')} le sale un anillo dorado, y la primera que llega a ${p.STAND_AT} trae una panoplia para ${to('plot', 'tu parcela')}. A quien borras le sale lo bien que la manejas.</p>
+<p>Nada de esto da ventaja, y las partidas privadas no cuentan.</p>
 <h2>Descubrir</h2>
 ${p.figure('collection-es', 'Pantalla de la colección, con las skins sin descubrir en oscuro', 'Lo que no has llevado nunca sale en oscuro.')}
 <p>Descubres un arma o una skin la primera vez que la tienes en la mano. Da igual si la compras, la recoges del suelo o se la quitas a alguien, y se queda en tu colección aunque te borren un segundo después. Hay ${p.weaponCount} armas y ${p.skinCount} combinaciones.</p>

@@ -152,6 +152,12 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN progress_reset INTEGER;`,
   // What sets a weapon apart from the rest of its kind (see TRAITS in the shared package), if anything does.
   `ALTER TABLE stored ADD COLUMN trait TEXT;`,
+  // Uploads that count for the levels (see mastery.ts in the shared package): 'hauls' in all, and 'hauls_' and a weapon for those that were made with it. Nobody wrote down with which weapon the ones from
+  // before were, so they are shared out by the time that each one has been in the hands.
+  `INSERT OR REPLACE INTO totals SELECT account, 'hauls', value FROM totals WHERE stat = 'uploads' AND value > 0;
+   INSERT OR REPLACE INTO totals
+     SELECT w.account, 'hauls_' || w.weapon, u.value * w.seconds / (SELECT sum(seconds) FROM weapon_stats WHERE account = w.account) AS n
+     FROM weapon_stats w JOIN totals u ON u.account = w.account AND u.stat = 'uploads' WHERE w.seconds > 0 AND u.value * w.seconds >= (SELECT sum(seconds) FROM weapon_stats WHERE account = w.account);`,
   // The best round of each account in the firing range, in the week that it is from (see ranges.ts).
   `CREATE TABLE ranges (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, week INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points >= 0)) STRICT;
    CREATE INDEX ranges_by_week ON ranges (week);`,

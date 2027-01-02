@@ -6,6 +6,7 @@ import { BONUS_SHARED, DROP_SHARE, dropOnDeletion, saleValue, uploadSeconds } fr
 import { isAiming, addBullets, ammoOf, backOf, endBurst, foundOf, noBullets, shoots, stepGun, supply, takeAim } from '../gun.ts';
 import { Rng, TAU, clamp } from '../math.ts';
 import { BIT_RADIUS, DASH, blink, dashDirection, decayPush, drive, slide, stuck, walk, walkSpeed } from '../movement.ts';
+import type { Levels } from '../mastery.ts';
 import { ELIMINATION, type Mode } from '../modes.ts';
 import { TICK_RATE, type FxEvent, type UseHint } from '../protocol.ts';
 import { suppliesValue, type Supplies } from '../supplies.ts';
@@ -59,7 +60,7 @@ const silent: SimEvents = {
 };
 
 export interface SimOptions { seed: number; /** The endless one unless told otherwise. */ mode?: Mode; events?: Partial<SimEvents>; bugs?: boolean; /** How good the bots are that fill the room. */ bots?: BotChoice }
-export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel; /** Its badge. */ league?: number | null }
+export interface SpawnOptions { name: string; look?: Look; weapon?: Held; /** The basic weapon that goes with another one. A pistol unless told otherwise. */ base?: Held; protected?: boolean; protectedAbility?: boolean; /** What it takes from the inventory would sell for this much. */ gear?: number; abilities?: [AbilityId, AbilityId]; tokens?: number; /** See `Bit`. */ crew?: number; armor?: Worn | null; /** On top of the bullets that come with its weapons. */ supplies?: Supplies; bot?: BotLevel; /** Its badge. */ league?: number | null; /** See mastery.ts. */ levels?: Levels | null }
 
 export const newLife = (brought = 0, gear = 0, packed = 0): Life => ({ seconds: 0, kills: 0, brought, gear, packed, metres: 0, pacts: 0, sold: 0, bugs: {}, weapons: {}, held: new Set() });
 
@@ -136,7 +137,7 @@ export class Sim {
   spawn(o: SpawnOptions): Bit {
     const weapon: Held = o.weapon ?? { id: 'pistol', skin: 'stock' };
     const b: Bit = {
-      kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot, ...(o.league ? { league: o.league } : {}),
+      kind: 'bit', id: this.id(), name: o.name, look: o.look ?? DEFAULT_LOOK, bot: !!o.bot, ...(o.league ? { league: o.league } : {}), ...(o.levels ? { levels: o.levels } : {}),
       x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: BIT_RADIUS, mx: 0, my: 0, a: 0, firing: false, hp: MAX_HP, tokens: 0,
       weapon, base: weapon, found: null, ammo: noBullets(), reload: 0, protected: o.protected ?? false, protectedAbility: o.protectedAbility ?? false, abilities: o.abilities ?? ['dash', 'blink'], cooldowns: [0, 0], fireWait: 0, burst: 0,
       patches: [], given: nothingGiven(), bombs: 0, vest: false, armor: null, boss: null, crew: o.crew ?? 0, traitor: false, strayed: 0, warned: -1, offer: null, shield: 0, repair: 0, blades: 0, cuts: new Map(), quarrel: null, truce: 0, sign: noSign(), cloak: 0, overclock: 0, encrypt: 0, frost: 0, frozen: 0, immune: 0, chills: 0, chilledAt: -9, heat: null, fogged: false, exposed: 0, dash: 0, dashX: 0, dashY: 0,
@@ -576,7 +577,7 @@ export class Sim {
   }
   /** Who is in each column of the island, so that bullets and loot only look at whoever is more or less there. It is only good until the next call. */
   private inColumns(...lists: (Bit | Bug)[][]) {
-    const { columns } = this; for (const c of columns) if (c.length) c.length = 0;
+    const { columns } = this; for (const c of columns) clearTargets(c);
     for (const list of lists) for (const o of list) if (!o.gone) { if (o.r <= WIDEST) columns[columnOf(o.x)]!.push(o); else for (let c = columnOf(o.x - o.r), end = columnOf(o.x + o.r); c <= end; c++) columns[c]!.push(o); }
     return columns;
   }
@@ -586,7 +587,7 @@ export class Sim {
     this.bullets = this.bullets.filter((q) => {
       q.age += dt; if ((q.left -= dt) <= 0) return false;
       // Nobody moves until it hits, and then it is over: looking once for who is close enough is the same as looking on each half.
-      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5; if (close.length) close.length = 0;
+      const span = Math.max(Math.abs(q.vx), Math.abs(q.vy)) * dt + 5; clearTargets(close);
       for (let c = columnOf(q.x - WIDEST - span), end = columnOf(q.x + WIDEST + span); c <= end; c++) for (const o of columns[c]!) if (Math.abs(o.x - q.x) < o.r + span && Math.abs(o.y - q.y) < o.r + span) close.push(o);
       for (let i = 0; i < 2; i++) {
         q.x += (q.vx * dt) / 2; q.y += (q.vy * dt) / 2;
@@ -660,6 +661,9 @@ function letsGo(b: Bit): Held | null { const w = foundOf(b); return !w || !isWor
 
 /** How far the middle of a bit is from the walls of a machine. */
 const fromMachine = (m: { x: number; y: number }, b: Bit) => Math.hypot(Math.max(0, Math.abs(b.x - m.x) - MACHINE_SIZE[0] / 2), Math.max(0, Math.abs(b.y - m.y) - MACHINE_SIZE[1] / 2));
+
+/** Popping the few targets in each list lets the engine reuse its space on the next pass. */
+function clearTargets(list: (Bit | Bug)[]) { while (list.length) list.pop(); }
 
 function near<T extends { x: number; y: number; gone: boolean }>(list: T[], x: number, y: number, r: number): T[] {
   // It is asked thousands of times per second, nearly always about somebody who is far.

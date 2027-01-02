@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { COLORS, type Look, type ThingId } from '@bitlets/shared';
 import { gooEyes, gooModel, shackleModel } from '../render/big.ts';
 import { mix } from '../render/geometry.ts';
-import { BODY, bodyModel, boxModel, eyesModel, hatModel, pickModel, vehicleModel, wormModel } from '../render/models.ts';
+import { BODY, bodyModel, boxModel, eyesModel, hatModel, pickModel, vehicleModel, weaponModel, wormModel } from '../render/models.ts';
 import { monolithFace } from '../render/monolith.ts';
 import { PALETTE as P } from '../render/palette.ts';
 import { Kit, LEDS, type Piece } from './kit.ts';
@@ -175,6 +175,13 @@ export const GARDEN: Partial<Record<ThingId, (k: Kit, kind: number, who?: Look) 
     disc(k, 0, 63, 0, 15.4, AMBER); around(n, 16, (x, z, a) => k.m.box(x, 65, z, 11, 4, 3, '#ffe08a', { ry: a })); for (const s of [-1, 1]) k.m.add('torus', AMBER, { x: s * 18, y: 56, s: 9, sz: 10 });
     for (const [x, y, z, r] of [[-6, 67, 4, 0.4], [6, 68, 3, -0.5], [0, 71, -4, 0.2], [-1, 69, 8, 1.1]] as const) k.g.add('octahedron', '#ffd95c', { x, y, z, rx: r, rz: r, sx: 6, sy: 6, sz: 3, jitter: 0.05 });
     k.m.add('cone4', GRASS, { x: 9, y: 74, z: -4, s: 2.4, sy: 14 }); bloom(k, 10, 83, -4, PINK, 4.6); k.pool(0, 6, 78, '#c98a2e');
+  },
+  armstand(k) {
+    // What one is good at, for everybody who comes by: two weapons with their marks, and a target that has seen it all.
+    k.m.box(0, 0, 0, 74, 5, 32, PALE).box(0, 5, 0, 66, 4, 25, CASE); for (const s of [-1, 1]) k.m.box(s * 27, 9, -3, 6, 62, 6, WOOD).box(s * 27, 71, -3, 8, 4, 8, GOLD); k.m.box(0, 12, -4, 52, 52, 3, PLANK).box(0, 62, -3, 60, 6, 7, WOOD);
+    for (const [r, c, z] of [[19, CREAM, -1.6], [14, CORAL, -0.8], [9, CREAM, 0], [4.4, GOLD, 0.8]] as const) k.m.add('cylinder', c, { y: 38, z, rx: Math.PI / 2, sx: r, sy: 2.4, sz: r, jitter: 0.02 });
+    k.put(weaponModel('rifle', 'stock', false, 3), -18, 24, 7, 21, [-0.62, Math.PI / 2, 0]); k.put(weaponModel('katana', 'stock', false, 3), 20, 23, 11, 21, [-0.62, -Math.PI / 2, 0]);
+    k.m.box(0, 9, 11, 22, 6, 2, GOLD); for (const [x, c] of [[-31, '#ff9d8a'], [31, '#c7a8f2']] as const) { k.m.add('cone4', GRASS, { x, y: 9, z: 9, s: 3.4, sy: 9 }); bloom(k, x, 16, 9, c, 4.4); } k.pool(0, 6, 78, '#c98a2e');
   },
 };
 /** Whether it looks like its owner. */
