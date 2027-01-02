@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { ELIMINATION, PROTOCOL, SnapshotReader, type Bit, type ClientMessage, type ServerMessage } from '@bitlets/shared';
+import { DAILY, ELIMINATION, PROTOCOL, SnapshotReader, type Bit, type ClientMessage, type ServerMessage } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { Lobbies, type Lobby, type Waiter } from '../src/match/lobbies.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
@@ -70,7 +70,7 @@ test('going away before it starts costs nothing, and somebody with two pages is 
 
 test('the winner takes everything home with the prize, and the statistics know', async () => {
   const u = await signUp(), a = await page(u.cookie); await a.hear('lobby'); const { sim, bits: [me] } = await begin([a]) as { sim: any; bits: [Bit] }; me.tokens = 500; me.life.won = 700; for (const b of bots(sim)) sim.hurt(b, 9999, me); await until(() => sim.round.winner === me, 'it wins'); sim.round.victory = 0;
-  const end = await a.hear('end'), p = await get('/api/me', u.cookie), took = end.summary.tokens; assert.deepEqual([end.how, end.place, end.of, end.prize, end.bonus, p.tokens], ['uploaded', 1, ELIMINATION.size, ELIMINATION.prizes[0], undefined, took + ELIMINATION.prizes[0]]); assert.ok(took >= 500);
+  const end = await a.hear('end'), p = await get('/api/me', u.cookie), took = end.summary.tokens; assert.deepEqual([end.how, end.place, end.of, end.prize, end.bonus, p.tokens], ['uploaded', 1, ELIMINATION.size, ELIMINATION.prizes[0], undefined, took + ELIMINATION.prizes[0] + DAILY]); assert.ok(took >= 500);
   assert.deepEqual([p.totals.rounds, p.totals.round_wins, p.totals.round_top, p.totals.round_best, p.totals.uploads, p.totals.best_upload], [1, 1, 1, 1, 1, took], 'the prize is not a record'); await out([a]);
   // A worse one does not change the best place.
   const b = await page(u.cookie); await b.hear('lobby'); const two = await begin([b]); two.sim.hurt(two.bits[0]!, 9999, bots(two.sim)[0]!); const lost = await b.hear('end'); assert.deepEqual([lost.how, lost.place, lost.prize, lost.by?.bit !== undefined], ['deleted', ELIMINATION.size, undefined, true]);

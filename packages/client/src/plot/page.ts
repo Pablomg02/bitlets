@@ -37,6 +37,8 @@ export interface PageActions {
   /** Takes pictures of what can be bought. */ photograph(wanted: { kind: ThingId | 'house'; canvas: HTMLCanvasElement }[]): void;
 }
 
+/** What scrolls by itself in the panel, and stays where it was when it is written again. */
+const ROWS = '.wares, .shades > div, .at-bench .asks';
 /** Dots that a finger or the mouse can move and still be a tap, and how close a place inside has to be. */
 const STILL = 7, REACH = 90;
 /** The least that a cell may measure while one builds, in dots: with a finger and with the mouse. */
@@ -75,7 +77,7 @@ export class PlotPage {
   changed(error: ApiError | null) {
     const { asked, trait } = this.benching; if (asked && !this.store.working) { this.benching = { ...NOTHING }; if (!error && trait) { const x = t().plot.bench; this.audio.ui(asked.b === 'put' ? 'upload' : 'take'); this.say(fill(asked.b === 'put' ? x.put : x.learnt, { name: t().trait[trait] }), 4); } }
     this.world.update(this.plot); if (error === 'new_price') { this.audio.ui('denied'); this.selling = 0; this.say(t().plot.priceNow, 5); if (this.held) this.hold(this.held.spot); this.render(); return; } if (error) { this.audio.ui('denied'); this.drop(); this.chosen = null; this.making = null; this.say(error === 'slow_down' ? t().plot.tooFast : t().error[error] ?? t().error.offline, 5); }
-    if (this.chosen !== null && !this.plot.things.some((o) => o.id === this.chosen)) this.chosen = null; if (this.held) this.hold(this.held.spot); else this.render();
+    if (this.chosen !== null && !this.plot.things.some((o) => o.id === this.chosen)) this.chosen = null; if (this.held) this.hold(this.held.spot); else this.render(); /* What the bench knows now takes more room, or less. */ if (this.tray === 'bench') this.measure();
   }
   private say(text: string, seconds = 3) { this.toast.textContent = text; this.saying = seconds; }
   private heard(what: 'land' | 'floor' | 'grown') { if (what === 'land') this.audio.play({ k: 'lid', x: 0, y: 0 }, 160, 0); else if (what === 'floor') this.audio.play({ k: 'boom', x: 0, y: 0, r: 20 }, 120, 0); else { this.audio.ui('upload'); if (!this.tray && !this.held) this.homeward(); this.say(fill(t().plot.grown, { n: this.places(this.plot.house) }), 4); } }
@@ -141,7 +143,7 @@ export class PlotPage {
     if (done.cost >= DEAR && !o.sure) { o.sure = true; this.asked = performance.now(); this.render(); return; } if (o.sure && performance.now() - this.asked < PAUSE) return;
     if (!this.store.build(done.actions, done.cost)) { this.audio.ui('denied'); return; } this.lastPut = performance.now(); if (done.cost > 0) this.audio.ui('buy'); this.say('', 0); if ('kind' in o.what && this.act.plan() === o.kind) this.act.setPlan(null); this.world.update(this.plot); this.world.drop(done.id);
     // Decoration goes one after another; everything else, once.
-    const { kind } = o, more = 'kind' in o.what && SHELVES.garden.includes(kind) && !thingOf(kind).given && thingOf(kind).price <= this.store.tokens && thingOf(kind).price < DEAR, next = more ? along(this.plot, kind, o.spot, o.last) : null; if (!next) { this.drop(); if ('id' in o.what) { if (this.making) { this.resume(); return; } if (!o.carried || this.fingers) { this.chosen = o.what.id; this.render(); this.measure(); } } if (!o.carried) this.focus(kind, o.spot); const it = this.plot.things.find((q) => q.id === done.id); if (it) this.spoken.textContent = `${t().plot.what[kind]}. ${this.state(it, balance(this.plot))}`; if (it && thingOf(kind).air && windsOf(this.plot, it) === 4) this.say(fill(t().plot.windAll, { n: number(energyOf(this.plot, it)) }), 4); return; }
+    const { kind } = o, more = 'kind' in o.what && SHELVES.garden.includes(kind) && !thingOf(kind).given && thingOf(kind).price <= this.store.tokens && thingOf(kind).price < DEAR, next = more ? along(this.plot, kind, o.spot, o.last) : null; if (!next) { this.drop(); if ('id' in o.what) { if (this.making) { this.resume(); return; } if (!o.carried || this.fingers) { this.chosen = o.what.id; this.render(); this.measure(); } } if (!o.carried) this.focus(kind, o.spot); const it = this.plot.things.find((q) => q.id === done.id); if (it) this.spoken.textContent = `${t().plot.what[kind]}. ${this.state(it, balance(this.plot))}`; if (it && thingOf(kind).air && windsOf(this.plot, it) === 4) this.say(fill(t().plot.windAll, { n: number(energyOf(this.plot, it)) }), 4); /* To see what it does. */ if (kind === 'workbench' && 'kind' in o.what) this.open('bench'); return; }
     o.last = o.spot; this.marked = false; this.hold(next);
   }
   private turn() { const o = this.held; if (!o || thingOf(o.kind).inside) return; const a = areaOf(o.kind, o.spot); this.hold(around(o.kind, a.x + a.w / 2, a.y + a.d / 2, ((o.spot.turn + 1) % 4) as Turn)); }
@@ -302,8 +304,8 @@ export class PlotPage {
   render() {
     // What is in the way, or chosen, changes with the plot and with the tray. What is in the hand marks its own.
     if (!this.held) this.mark();
-    const at = document.activeElement, place = [this.figures, this.aim, this.tips, this.bottom].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, rows = [...this.bottom.querySelectorAll('.wares, .shades > div')].map((e) => e.scrollLeft), down = this.bottom.querySelector('.face')?.scrollTop ?? 0;
-    this.renderFigures(); this.renderTips(); this.renderAim(); if (!this.held?.carried) this.renderBottom(); this.renderSide(); this.renderUndo(); this.root.classList.toggle('building', this.held ? !this.held.carried || this.fingers : !!this.tray || this.chosen !== null || !!this.making || !!this.sweep || this.leaving); const face = this.bottom.querySelector('.face'); this.bottom.querySelectorAll('.wares, .shades > div').forEach((e, i) => { e.scrollLeft = rows[i] ?? 0; }); if (face) face.scrollTop = down;
+    const at = document.activeElement, place = [this.figures, this.aim, this.tips, this.bottom].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, rows = [...this.bottom.querySelectorAll(ROWS)].map((e) => [e.scrollLeft, e.scrollTop] as const), down = this.bottom.querySelector('.face')?.scrollTop ?? 0;
+    this.renderFigures(); this.renderTips(); this.renderAim(); if (!this.held?.carried) this.renderBottom(); this.renderSide(); this.renderUndo(); this.root.classList.toggle('building', this.held ? !this.held.carried || this.fingers : !!this.tray || this.chosen !== null || !!this.making || !!this.sweep || this.leaving); const face = this.bottom.querySelector('.face'); this.bottom.querySelectorAll(ROWS).forEach((e, i) => { [e.scrollLeft, e.scrollTop] = rows[i] ?? [0, 0]; }); if (face) face.scrollTop = down;
     if (place && i >= 0 && !at?.isConnected) { const s = stops(place); (s[i] ?? s.at(-1) ?? this.surface).focus({ preventScroll: true }); }
   }
   /** How things would be with what is in the hand, or null if nothing changes. */
@@ -417,7 +419,7 @@ export class PlotPage {
     if (!it) return this.store.tokens >= BENCH_LEVELS[0].price && !this.lacksCompute(1) ? line(y.canHave, 'house') : null; return this.act.guns().some((g) => !whyNotLearn(g, bench) || (!this.wait && canPut(g, bench).length)) ? line(y.canUse, 'bench') : null;
   }
   private work(ask: BenchAsk) { if (performance.now() - this.asked < PAUSE) return; this.benching = { ...this.benching, asked: ask }; if (!this.store.work(ask, ask.b === 'put' ? TRAIT_COST : 0)) { this.benching.asked = null; this.audio.ui('denied'); this.render(); } }
-  private aboutTo(id: number, trait: TraitId, apart = false) { this.benching = { id, trait, apart, asked: null }; this.asked = performance.now(); this.audio.ui('take'); this.render(); }
+  private aboutTo(id: number, trait: TraitId, apart = false) { this.benching = { id, trait, apart, asked: null }; this.asked = performance.now(); this.audio.ui('take'); this.render(); this.measure(); }
   private improve(it: Thing) {
     const next = BENCH_LEVELS[levelOf(it)]; if (!next) return; if (next.price >= DEAR && this.selling !== it.id) { this.selling = it.id; this.asked = performance.now(); this.render(); return; } if (this.selling && performance.now() - this.asked < PAUSE) return;
     this.selling = 0; if (!this.store.build([{ a: 'improve', id: it.id }], next.price)) { this.audio.ui('denied'); this.render(); return; } this.audio.ui('buy'); this.world.update(this.plot); this.world.drop(it.id); this.render();
@@ -426,7 +428,7 @@ export class PlotPage {
     const x = t().plot, y = x.bench, it = benchOf(this.plot), { bench } = this.store; if (!it) return [h('p', null, y.what)]; if (!bench) return [h('p', null, y.guest), h('div', { class: 'ways-of' }, h('button', { type: 'button', class: 'main', onclick: () => this.act.signUp() }, t().signUp))];
     const level = levelOf(it), next = BENCH_LEVELS[level], low = next ? this.lacksCompute(level + 1) : '', short = next ? next.price - this.store.tokens : 0, sure = this.selling === it.id, guns = this.act.guns().map((g) => ({ g, learn: whyNotLearn(g, bench), put: canPut(g, bench) })), rank = (o: (typeof guns)[number]) => (o.put.length ? 0 : !o.learn ? 1 : 2);
     return [
-      h('p', null, h('b', null, this.benchState(it)), ` ${bench.traits.length ? fill(y.knows, { what: list(bench.traits.map((q) => t().trait[q])) }) : y.knowsNone}`),
+      h('p', null, h('b', null, `${this.benchState(it)}.`), ` ${bench.traits.length ? fill(y.knows, { what: list(bench.traits.map((q) => t().trait[q])) }) : y.knowsNone}`),
       guns.length ? h('div', { class: 'asks' }, guns.sort((a, b) => rank(a) - rank(b) || a.g.id - b.g.id).map((o) => this.benchGun(o.g, o.learn, o.put))) : h('p', null, y.empty),
       h('div', { class: 'better' }, next ? h('p', null, fill(y.better, { n: level + 1, h: next.hours, was: BENCH_LEVELS[level - 1]!.hours }), low ? h('small', { class: 'bad' }, low) : null) : h('p', null, y.best), next && !low ? (short > 0 ? h('button', { type: 'button', onclick: () => this.act.play() }, fill(x.toIsland, { n: number(short) })) : h('button', { type: 'button', class: sure ? 'sure' : '', onclick: () => this.improve(it) }, fill(sure ? x.sure : y.improve, { n: number(next.price) }))) : null),
     ];

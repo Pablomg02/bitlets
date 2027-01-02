@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { ALL_OPEN, PROTOCOL, UNLOCK_IDS, newPlot, noSupplies, type Life } from '@bitlets/shared';
+import { ALL_OPEN, DAILY, PROTOCOL, UNLOCK_IDS, newPlot, noSupplies, type Life } from '@bitlets/shared';
 import { readConfig } from '../src/config.ts';
 import { startServer, type RunningServer } from '../src/server.ts';
 import { Accounts } from '../src/storage/accounts.ts';
@@ -117,7 +117,7 @@ test('matches end, and nothing of what is in them comes back', async (t) => {
   assert.deepEqual(within(dir, (db) => [db.prepare('SELECT count(*) AS n FROM claims').get()!.n, db.prepare("SELECT count(*) AS n FROM totals WHERE stat != 'opened'").get()!.n]), [0, 0]); assert.deepEqual((await call('POST', '/api/away', {}, a.cookie)).body, { bit: null, end: null, room: null }); assert.deepEqual((await call('GET', '/api/leaderboard')).body, []);
   assert.equal(logged.length, was + 1); assert.match(logged.at(-1)!, /^Tool for hosts, [\dT:-]+Z: somebody put the progress of everybody back to zero$/);
   // The session is still good, and the next match counts.
-  const again = await play(t, a.cookie); again.player.bit.tokens = 70; again.room.sim.events.uploaded?.(again.player.bit, 70); assert.equal(a.tokens(), 70);
+  const again = await play(t, a.cookie); again.player.bit.tokens = 70; again.room.sim.events.uploaded?.(again.player.bit, 70); assert.equal(a.tokens(), 70 + DAILY, 'and it is the first upload of the day again');
 });
 
 test('a life that ends before the server has noticed saves nothing either, and the next one is in a match of its own', async (t) => {
@@ -148,4 +148,4 @@ test('a notice that nobody could see is none', () => { for (const no of ['\u200b
 test('what the host says goes to everybody, as it is', async () => { const said = 'El domingo <b>no</b> se juega & ya'; assert.deepEqual((await call('GET', '/api/config')).body.notice, { en: said, es: said }); });
 
 const life = (o: Partial<Life> = {}) => ({ seconds: 9, kills: 0, metres: 0, pacts: 0, bugs: {}, weapons: {}, held: new Set(), brought: 0, gear: 0, packed: 0, sold: 0, ...o }) as unknown as Life;
-test('after it, people earn and lose as always', async () => { const a = await signUp(); within(dir, (db) => transaction(db, () => startEverybodyOver(db, 1))); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 60, supplies: noSupplies() }); assert.equal(a.tokens(), 60); assert.equal(typeof server.accounts.plot({ session: server.accounts.session(a.cookie.split('=')[1]!)! }), 'object'); });
+test('after it, people earn and lose as always', async () => { const a = await signUp(); within(dir, (db) => transaction(db, () => startEverybodyOver(db, 1))); server.accounts.record(a.id, { life: life(), ending: 'uploaded', tokens: 60, supplies: noSupplies() }); assert.equal(a.tokens(), 60 + DAILY); assert.equal(typeof server.accounts.plot({ session: server.accounts.session(a.cookie.split('=')[1]!)! }), 'object'); });
