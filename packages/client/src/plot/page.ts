@@ -58,11 +58,11 @@ export class PlotPage {
     this.world = o.world; this.store = o.store; this.audio = o.audio; this.act = o.act; this.trial = o.trial; this.world.calm = this.calm.matches; this.world.onTold = (what) => this.heard(what);
     this.root = h('div', { class: 'plot' }, this.surface, this.air, h('div', { class: 'high' }, this.figures, this.aim, this.tips, this.undoer), h('button', { type: 'button', class: 'out', onclick: () => this.goodbye(), 'aria-label': t().plot.leave }, '✕'), this.collect, this.toast, this.side, this.bottom, this.spoken);
     this.surface.setAttribute('aria-label', fill(t().plot.here, { plot: this.trial ? t().plot.trial : t().plot.title })); this.collect.onclick = () => this.gather(); this.undoer.onclick = () => this.undo(); this.shown = { tokens: this.store.tokens, capacity: balance(this.plot).compute };
-    this.listen(); this.watch = new ResizeObserver(() => this.measure(true)); this.render();
+    this.listen(); this.watch = new ResizeObserver(() => { this.measure(true); /* Only when the phone is turned: the bar of the browser comes and goes, and that is no reason to take away what they were looking at. */ const w = this.root.clientWidth; if (w !== this.wide) { this.wide = w; this.reframe(); } }); this.render();
   }
   private get plot() { return this.store.plot!; }
   /** Once it is on the page. */
-  begin() { this.watch.observe(this.root); this.measure(true); this.world.look(arrival(this.plot.house, this.world.room)); this.surface.focus({ preventScroll: true }); }
+  begin() { this.wide = this.root.clientWidth; this.watch.observe(this.root); this.measure(true); this.world.look(arrival(this.plot.house, this.world.room)); this.surface.focus({ preventScroll: true }); }
   end() { this.world.wear(null); this.watch.disconnect(); clearTimeout(this.pressed?.hold); removeEventListener('keydown', this.keys); removeEventListener('keyup', this.keys); removeEventListener('blur', this.still); this.still(); this.world.ghost(null); this.world.point({}); this.root.remove(); }
 
   /* ---------- What has changed ---------- */
@@ -78,10 +78,16 @@ export class PlotPage {
   /* ---------- The camera ---------- */
   /** The part of the window that nothing covers. */
   private measure(now = false) {
-    const w = this.root.clientWidth, height = this.root.clientHeight; if (!w || !height) return; const top = this.root.getBoundingClientRect(), low = (this.bottom.firstElementChild as HTMLElement | null)?.getBoundingClientRect(), stands = w < 640 && w < height && !this.held && !this.tray, high = Math.max(...(stands ? [this.figures, this.tips, this.aim] : [this.figures]).map((e) => e.getBoundingClientRect().bottom)), side = !!low && low.height > height * 0.6; this.root.style.setProperty('--low', `${side || !low ? 0 : height - (low.top - top.top)}px`);
-    const y = Math.min(height * 0.42, high - top.top + 6), f: Frame = { width: w, height, x: 0, y, w: side ? low.left - top.left : w, h: Math.max(90, (side || !low ? height : low.top - top.top) - y - 4) }; this.world.room = f; if (now) this.world.frame = f;
+    const w = this.root.clientWidth, height = this.root.clientHeight; if (!w || !height) return; const top = this.root.getBoundingClientRect(), low = (this.bottom.firstElementChild as HTMLElement | null)?.getBoundingClientRect(), stands = w < 640 && w < height && !this.held && !this.tray, high = Math.max(...(stands ? [this.figures, this.tips, this.aim] : [this.figures]).map((e) => e.getBoundingClientRect().bottom)), side = this.lift();
+    const y = Math.min(height * 0.42, high - top.top + 6), f: Frame = { width: w, height, x: 0, y, w: side && low ? low.left - top.left : w, h: Math.max(90, (side || !low ? height : low.top - top.top) - y - 4) }; this.world.room = f; if (now) this.world.frame = f;
   }
+  /** Puts what floats over the panel where it ends now. Returns whether the panel is at a side instead of at the foot. */
+  private lift(): boolean { const height = this.root.clientHeight, low = (this.bottom.firstElementChild as HTMLElement | null)?.getBoundingClientRect(), side = !!low && low.height > height * 0.6; this.root.style.setProperty('--low', `${side || !low ? 0 : height - (low.top - this.root.getBoundingClientRect().top)}px`); return side; }
   private homeward() { this.root.classList.remove('moved'); this.world.aside(false); this.world.look(arrival(this.plot.house, this.world.room)); }
+  /** How wide the page was the last time that it was framed. */
+  private wide = 0;
+  /** The same in a window of another shape: what is in the hand, what the panel is about, or all of it. */
+  private reframe() { const o = this.held ?? this.making, { tray } = this; if (o) this.focus(o.kind, o.spot); else if (tray && tray !== 'paint') this.focus(tray === 'house' || tray === 'errands' ? 'house' : tray === 'servers' ? 'rack' : 'path', null); else this.homeward(); }
   /** Looks at where things of a kind go. */
   private focus(kind: ThingId | 'house', spot: Spot | null) {
     const f = this.world.room, inside = kind !== 'house' && !!thingOf(kind).inside; this.world.aside(inside || kind === 'house'); if (kind === 'house') { const r = rooms(Math.min(HOUSES.length - 1, this.plot.house + 1)); this.world.look(growing(this.plot).way.length ? fit(cornersOf(r.x - r.w / 2 - 60, r.x + r.w / 2 + 60, 20, r.z - r.d / 2 - 40, r.front + 60), PITCH.ground, f) : fit(cornersOf(r.x - r.w / 2 - 50, r.x + r.w / 2 + 50, topOf(this.world.growing ? this.plot.house : Math.min(HOUSES.length - 1, this.plot.house + 1)) + 50, r.z, r.front + 70), PITCH.home, f)); return; }
@@ -96,7 +102,7 @@ export class PlotPage {
   private take(what: Goes, spot: Spot | null = null) {
     const thing = 'id' in what ? this.plot.things.find((o) => o.id === what.id) : null, kind = 'kind' in what ? what.kind : thing!.kind, at = spot ?? (thing ? { floor: thing.floor, x: thing.x, y: thing.y, turn: thing.turn } : propose(this.plot, kind));
     if (!at) { if (!thingOf(kind).inside && leftOf(this.plot, kind)) { this.makeRoom(kind); return; } this.audio.ui('denied'); this.say(thingOf(kind).inside ? t().plot.noSlot : t().plot.full, 4); return; } if ('kind' in what) this.making = null; this.sweep = null; this.chosen = null; this.note = null; this.held = { what, kind, spot: at, done: 'bad_spot', last: null, sure: false }; this.hold(at); this.measure(); this.focus(kind, at);
-    this.say(t().plot[thingOf(kind).inside ? 'slotPlace' : painted(kind) && 'kind' in what ? 'paintPlace' : this.fingers ? 'touchPlace' : 'mousePlace'], 3); this.surface.focus({ preventScroll: true });
+    this.say(t().plot[thingOf(kind).inside ? 'slotPlace' : painted(kind) && 'kind' in what ? (this.fingers ? 'touchPaint' : 'paintPlace') : this.fingers ? 'touchPlace' : 'mousePlace'], 3); this.surface.focus({ preventScroll: true });
   }
   /** It fits nowhere: shows the place with the least in its way, and what that is. */
   private makeRoom(kind: ThingId) {
@@ -117,7 +123,7 @@ export class PlotPage {
   /** Moves it to another place, and works out what would happen there. */
   private hold(spot: Spot) {
     const o = this.held; if (!o) return; const same = o.spot.x === spot.x && o.spot.y === spot.y && o.spot.floor === spot.floor && o.spot.turn === spot.turn; o.spot = spot; o.done = attempt(this.plot, o.what, spot, this.store.time); if (!same) o.sure = false;
-    this.world.ghost({ kind: o.kind, spot, fits: typeof o.done !== 'string', ...('id' in o.what ? { id: o.what.id } : {}) }); if (!same || !this.marked) this.mark(); this.render(); this.spoken.textContent = typeof o.done === 'string' ? this.why(o.done) : t().plot.fits;
+    this.world.ghost({ kind: o.kind, spot, fits: typeof o.done !== 'string', ...('id' in o.what ? { id: o.what.id } : {}) }); if (!same || !this.marked) this.mark(); this.render(); this.lift(); this.spoken.textContent = typeof o.done === 'string' ? this.why(o.done) : t().plot.fits;
   }
   private marked = false; private lastPut = 0;
   private mark() {
@@ -310,8 +316,8 @@ export class PlotPage {
   render() {
     // What is in the way, or chosen, changes with the plot and with the tray. What is in the hand marks its own.
     if (!this.held) this.mark();
-    const at = document.activeElement, place = [this.figures, this.aim, this.tips, this.bottom].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, rows = [...this.bottom.querySelectorAll('.wares, .shades > div')].map((e) => e.scrollLeft), down = this.bottom.querySelector('.face')?.scrollTop ?? 0;
-    this.renderFigures(); this.renderTips(); this.renderAim(); if (!this.held?.carried) this.renderBottom(); this.renderSide(); this.renderUndo(); this.root.classList.toggle('building', this.held ? !this.held.carried || this.fingers : !!this.tray || this.chosen !== null || !!this.making || !!this.sweep || this.leaving); const face = this.bottom.querySelector('.face'); this.bottom.querySelectorAll('.wares, .shades > div').forEach((e, i) => { e.scrollLeft = rows[i] ?? 0; }); if (face) face.scrollTop = down;
+    const at = document.activeElement, place = [this.figures, this.aim, this.tips, this.bottom].find((p) => p.contains(at)), i = place ? stops(place).indexOf(at as HTMLElement) : -1, rows = [...this.bottom.querySelectorAll('.wares, .shades > div')].map((e) => e.scrollLeft), panel = this.bottom.firstElementChild?.className, down = this.bottom.querySelector('.face')?.scrollTop ?? 0;
+    this.renderFigures(); this.renderTips(); this.renderAim(); if (!this.held?.carried) this.renderBottom(); this.renderSide(); this.renderUndo(); this.root.classList.toggle('building', this.held ? !this.held.carried || this.fingers : !!this.tray || this.chosen !== null || !!this.making || !!this.sweep || this.leaving); const face = this.bottom.querySelector('.face'); this.bottom.querySelectorAll('.wares, .shades > div').forEach((e, i) => { e.scrollLeft = rows[i] ?? 0; }); /* Another panel starts from its title. */ if (face && this.bottom.firstElementChild?.className === panel) face.scrollTop = down;
     if (place && i >= 0 && !at?.isConnected) { const s = stops(place); (s[i] ?? s.at(-1) ?? this.surface).focus({ preventScroll: true }); }
   }
   /** How things would be with what is in the hand, or null if nothing changes. */
