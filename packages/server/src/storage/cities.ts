@@ -40,7 +40,11 @@ export class Cities {
   /** Where whoever comes now goes: the city with the most people that has room or, if there is none, the first one where nobody lives. Whoever hides counts, because their seat is taken. */
   next(): number {
     const room = this.db.prepare('SELECT city FROM seats WHERE until IS NOT NULL GROUP BY city HAVING count(*) < ? ORDER BY count(*) DESC, city LIMIT 1').get(SEATS) as { city: number } | undefined;
-    return room?.city ?? (this.db.prepare('SELECT min(city) AS city FROM (SELECT 1 AS city UNION ALL SELECT city + 1 FROM seats WHERE until IS NOT NULL) WHERE city NOT IN (SELECT city FROM seats WHERE until IS NOT NULL)').get() as { city: number }).city;
+    if (room) return room.city;
+    // The first empty city is 1 or follows an occupied city. Check each candidate once using seats_taken.
+    return (this.db.prepare(`SELECT min(candidate) AS city FROM (
+      SELECT 1 AS candidate UNION ALL SELECT city + 1 FROM seats WHERE until IS NOT NULL GROUP BY city
+    ) WHERE NOT EXISTS (SELECT 1 FROM seats WHERE city = candidate AND until IS NOT NULL)`).get() as { city: number }).city;
   }
 
   private rows(city: number, except: number) {

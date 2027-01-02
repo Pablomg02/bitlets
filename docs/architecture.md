@@ -560,9 +560,9 @@ Leave some room for busy moments.
 
 After the players join, `--local` measures the server's average CPU use as a percentage of one core and the highest observed resident
 memory in MiB. It samples RSS at the start, every second and at the end, so short peaks can be missed. With `--json` these are
-`server.cpuPercent` and `server.peakRssMiB`. The process includes the fixed cost of running the source with `tsx`. A bundled server
-can use less memory. The simulated players compete for CPU on the same computer, so check the tool's own load before drawing
-conclusions about how many players fit.
+`server.cpuPercent` and `server.peakRssMiB`. The tool builds the current server and its workers in a temporary directory before the
+test. The figures exclude the build and the simulated players. Those players compete with the server for CPU, so check the tool's
+own load before drawing conclusions about how many players fit.
 
 To measure an existing server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`.
 Use `--url` for another address. It only accepts servers on the same computer unless you say the server is yours.
