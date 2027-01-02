@@ -9,6 +9,7 @@ import type { Config } from './config.ts';
 import { addressOf, createHandler, sameOrigin, sessionOf } from './http.ts';
 import { Rooms } from './match/rooms.ts';
 import { Rounds } from './rounds.ts';
+import { WaveRounds } from './waves.ts';
 import { Accounts } from './storage/accounts.ts';
 import { openDatabase } from './storage/database.ts';
 import { Passwords } from './storage/passwords.ts';
@@ -39,9 +40,9 @@ export async function startServer(config: Config, { now = Date.now, passwords = 
   accounts.onBought = (n) => telemetry.flow('looks', n, false);
   accounts.onPlot = (flow, n) => telemetry.flow(flow, n, false);
   accounts.onArmed = (n) => telemetry.flow('armory', n, false);
-  accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); rounds.forget(id); };
+  accounts.onDeleted = (id) => { telemetry.forgetWho(id); rooms.forget(id); rounds.forget(id); waves.forget(id); };
   accounts.claims.startOver();
-  const rooms = new Rooms(config, accounts, telemetry, lookEvery), rounds = new Rounds(now, () => accounts.resets()), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now, rounds));
+  const rooms = new Rooms(config, accounts, telemetry, lookEvery), rounds = new Rounds(now, () => accounts.resets()), waves = new WaveRounds(rounds.judge, now, () => accounts.resets()), http = createServer(REQUEST_TIMES, createHandler(config, accounts, rooms, now, rounds, waves));
   const crowd = new Crowd(config.trustProxy, config.maxPerAddress); rooms.onCrowded = () => crowd.refused();
   const retention = new Retention(db, accounts, {
     now, days: config.inactiveDays, backupDays: config.backupDays, isBusy: (id) => rooms.playing(id) || accounts.isReturning(id), isQuiet: () => rooms.playerCount === 0, disconnect: (sessions) => rooms.disconnect(sessions),

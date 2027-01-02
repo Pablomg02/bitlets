@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { FIRST_PAINT, GIFT, HOUSES, PAINTS, fits, isColor, isFresh, isLevel, isPlotPart, isThing, isTurn, newPlot, thingOf, type Change, type Paint, type Past, type Piece, type Plot, type PlotAction, type PlotRefusal, type Thing } from '@bitlets/shared';
+import { BENCH_LEVELS, DEFENCES, FIRST_PAINT, GIFT, HOUSES, PAINTS, fits, isColor, isDefence, isFresh, isPlotPart, isThing, isTurn, newPlot, thingOf, type Change, type Paint, type Past, type Piece, type Plot, type PlotAction, type PlotRefusal, type Thing } from '@bitlets/shared';
 
 /** The plot of an account. `spent` is what has gone into what is there. */
 export interface Kept { plot: Plot; spent: number }
@@ -38,8 +38,10 @@ function before({ was, at }: Record<string, unknown>, now: number): Pick<Thing, 
   if (!isRecord(was) || !isThing(was.kind) || !thingOf(was.kind).inside || !Number.isSafeInteger(was.gave) || (was.gave as number) < 0 || typeof at !== 'number' || !isFresh({ at }, now)) return {};
   const { kind, paid, gave } = was; return { was: { kind, ...(Number.isSafeInteger(paid) && (paid as number) >= 0 ? { paid: paid as number } : {}), ...(typeof was.at === 'number' && isFresh({ at: was.at }, now) ? { at: was.at } : {}), gave: gave as number } };
 }
+/** How many levels one of a kind can have, or 0 if it has none. */
+const levels = (kind: Thing['kind']) => (kind === 'workbench' ? BENCH_LEVELS.length : isDefence(kind) ? DEFENCES[kind].length : 0);
 /** A stored thing as it is used, if its kind is still in the game. Whether it fits is another matter. */
-function thingFrom(t: Record<string, unknown>, now: number): Thing | null { return Number.isSafeInteger(t.id) && (t.id as number) >= 1 && isThing(t.kind) ? { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...receipt(t, now), ...before(t, now), ...(t.kind === 'workbench' && isLevel(t.level) && t.level > 1 ? { level: t.level } : {}) } : null; }
+function thingFrom(t: Record<string, unknown>, now: number): Thing | null { return Number.isSafeInteger(t.id) && (t.id as number) >= 1 && isThing(t.kind) ? { id: t.id as number, kind: t.kind, floor: t.floor === null ? null : number(t.floor), x: number(t.x), y: number(t.y), turn: t.turn as Thing['turn'], ...receipt(t, now), ...before(t, now), ...(levels(t.kind) && Number.isInteger(t.level) && (t.level as number) > 1 ? { level: Math.min(levels(t.kind), t.level as number) } : {}) } : null; }
 
 /** What was done in the last minutes. One that is too old, or that cannot be read any more, goes with everything from before it. */
 function pastFrom({ n, done }: Record<string, unknown>, now: number): Past | undefined {

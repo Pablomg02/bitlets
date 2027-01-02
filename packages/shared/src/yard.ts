@@ -6,7 +6,7 @@ import { PLOT, areaOf, houseArea, thingOf, type Area, type Plot, type Thing, typ
 import { METRE, type Ground } from './world.ts';
 
 export const YARD = {
-  /** From the middle to each edge of the plot, and how much further there is ground around it. */ half: (PLOT.cells * METRE) / 2, around: 120,
+  /** From the middle to each edge of the plot, how much further somebody who defends it can go, and from how much further they come. */ half: (PLOT.cells * METRE) / 2, edge: 30, from: 90,
   /** How many cells more it counts to go through something than around it. It is only a detour: what there is in a garden neither stops nor slows down whoever attacks. */ detour: 1.5,
 } as const;
 /** What is outside in a plot, and how big the house is: all that counts of it here. */
@@ -16,7 +16,7 @@ export const yardPlan = ({ house, things }: Pick<Plot, 'house' | 'things'>): Yar
 /** A place, and a block on the ground from its corner. */
 export interface Place { x: number; y: number }
 export interface Block extends Place { w: number; h: number }
-const N = PLOT.cells, { half: HALF, around: AROUND } = YARD, WALL = 1, THING = 2, WATER = 4;
+const N = PLOT.cells, { half: HALF, edge: EDGE } = YARD, WALL = 1, THING = 2, WATER = 4;
 const cell = (v: number) => Math.floor((v + HALF) / METRE), within = (i: number) => i >= 0 && i < N;
 const blockOf = ({ x, y, w, d }: Area): Block => ({ x: x * METRE - HALF, y: y * METRE - HALF, w: w * METRE, h: d * METRE });
 export const middleOf = (kind: ThingId, t: Pick<Thing, 'x' | 'y' | 'turn'>): Place => { const b = blockOf(areaOf(kind, t)); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; };
@@ -63,12 +63,12 @@ export class Yard implements Ground {
   inPond(x: number, y: number) { return this.has(x, y, WATER); }
   insideWall(x: number, y: number) { return this.has(x, y, WALL); }
   free(x: number, y: number, r: number) {
-    if (Math.max(Math.abs(x), Math.abs(y)) + r > HALF + AROUND) return false;
+    if (Math.max(Math.abs(x), Math.abs(y)) + r > HALF + EDGE) return false;
     for (let j = cell(y - r); j <= cell(y + r); j++) for (let i = cell(x - r); i <= cell(x + r); i++) { if (!within(i) || !within(j) || !(this.cells[j * N + i]! & WALL)) continue; const p = closestIn({ x: i * METRE - HALF, y: j * METRE - HALF, w: METRE, h: METRE }, { x, y }); if ((p.x - x) ** 2 + (p.y - y) ** 2 < r * r) return false; }
     return true;
   }
   pushOut(e: Place, r: number) {
-    const most = HALF + AROUND - r; e.x = Math.max(-most, Math.min(most, e.x)); e.y = Math.max(-most, Math.min(most, e.y));
+    const most = HALF + EDGE - r; e.x = Math.max(-most, Math.min(most, e.x)); e.y = Math.max(-most, Math.min(most, e.y));
     for (let j = cell(e.y - r), to = cell(e.y + r); j <= to; j++) for (let i = cell(e.x - r), end = cell(e.x + r); i <= end; i++) {
       if (!within(i) || !within(j) || !(this.cells[j * N + i]! & WALL)) continue; const left = i * METRE - HALF, top = j * METRE - HALF, cx = Math.max(left, Math.min(left + METRE, e.x)), cy = Math.max(top, Math.min(top + METRE, e.y)), dx = e.x - cx, dy = e.y - cy, d = Math.sqrt(dx * dx + dy * dy);
       if (d >= r) continue; if (d > 0) { e.x = cx + (dx / d) * r; e.y = cy + (dy / d) * r; continue; }

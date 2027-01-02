@@ -169,6 +169,8 @@ const MIGRATIONS = [
   // The best round of each account in the firing range, in the week that it is from (see ranges.ts).
   `CREATE TABLE ranges (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, week INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points >= 0)) STRICT;
    CREATE INDEX ranges_by_week ON ranges (week);`,
+  // The best round of each account against the waves, in waves, and the things of its plot that broke on a day, as a list of their numbers (see waves.ts).
+  `CREATE TABLE waves (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, best INTEGER NOT NULL CHECK (best >= 0), day INTEGER NOT NULL, broken TEXT NOT NULL) STRICT;`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */

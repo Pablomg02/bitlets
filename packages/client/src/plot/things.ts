@@ -5,6 +5,7 @@ import { mix } from '../render/geometry.ts';
 import { bugModel, gemModel } from '../render/models.ts';
 import { PALETTE as P } from '../render/palette.ts';
 import { GARDEN, GARDEN_MOVING, GARDEN_SHAPES, gardenPose, isPortrait, type GardenMoving } from './garden.ts';
+import { GUARDS, GUARDS_MOVING, GUARD_SHAPES, type GuardMoving } from './guards.ts';
 import { Kit, LEDS, type Piece } from './kit.ts';
 
 const TAU = Math.PI * 2, DARK = '#4d4778', CASE = '#5d5590', LID = '#8f86c4', SLOT = '#352e60', GOLD = '#ffcf4a', AMBER = '#e2a92e', CREAM = P.trim, PIPE = '#6b6596', STEEL = '#e6dff5', SHADE = '#3a3463';
@@ -134,14 +135,14 @@ export const looks = (kind: ThingId, id: number) => id % (KINDS[kind] ?? 1);
 export const nameOf = (kind: ThingId, on: boolean, look: number, who?: Look) => `${kind} ${on} ${look}${who && isPortrait(kind) ? ` ${who.shape} ${who.finish ?? ''} ${who.eyes} ${who.hat} ${who.color}` : ''}`;
 /** `who` is the owner of the plot, for what looks like them. */
 export function build(kind: ThingId, on: boolean, look: number, who?: Look): Piece {
-  const k = new Kit(look + 1), server = SERVERS[kind]; if (server) { server(k, on); if (!on && kind !== 'mega') sleeping(k, 40, kind === 'old' ? 13 : 20); } else OUTSIDE[kind]?.(k, look, who); return k.build();
+  const k = new Kit(look + 1), server = SERVERS[kind]; if (server) { server(k, on); if (!on && kind !== 'mega') sleeping(k, 40, kind === 'old' ? 13 : 20); } else if (GUARDS[kind]) GUARDS[kind](k, on); else OUTSIDE[kind]?.(k, look, who); return k.build();
 }
 
 /** What moves by itself, in the colours that it has, and where it goes on top of what stays still. */
-export type Moving = 'rotor' | 'gem' | GardenMoving;
-export const MOVING: Partial<Record<ThingId, { what: Moving; y: number; z: number }>> = { windmill: { what: 'rotor', y: 132, z: 15 }, gem: { what: 'gem', y: 64, z: 0 }, ...GARDEN_MOVING };
+export type Moving = 'rotor' | 'gem' | GardenMoving | GuardMoving;
+export const MOVING: Partial<Record<ThingId, { what: Moving; y: number; z: number }>> = { windmill: { what: 'rotor', y: 132, z: 15 }, gem: { what: 'gem', y: 64, z: 0 }, ...GARDEN_MOVING, ...GUARDS_MOVING };
 const shapes: Record<Moving, () => Piece> = {
-  ...GARDEN_SHAPES,
+  ...GARDEN_SHAPES, ...GUARD_SHAPES,
   rotor: () => { const k = new Kit(); k.m.add('cylinder', '#ef8b70', { rx: Math.PI / 2, sx: 6, sy: 7, sz: 6 }); for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; k.m.add('box', CREAM, { x: -Math.sin(a) * 30, y: Math.cos(a) * 30, z: 1, rz: a, sx: 9, sy: 50, sz: 2 }).add('box', '#ef8b70', { x: -Math.sin(a) * 52, y: Math.cos(a) * 52, z: 1.4, rz: a, sx: 9.2, sy: 7, sz: 2 }); } return k.build(); },
   gem: () => { const k = new Kit(); k.put(gemModel(), 0, 0, 0, 23); return k.build(); },
 };
@@ -149,10 +150,15 @@ const made = new Map<Moving, Piece>(), once = (what: Moving) => () => { let p = 
 /** Each one is made only once, for all that turn. */
 export const moving = Object.fromEntries((Object.keys(shapes) as Moving[]).map((what) => [what, once(what)])) as Record<Moving, () => Piece>;
 export const MOVERS = Object.keys(shapes) as Moving[];
-/** Something that moves: what, where it is, which way its thing looks, a number to tell it apart and, of a windmill, on how many sides there is wind. */
-export interface Turning { what: Moving; x: number; y: number; z: number; turn: number; seed: number; wind: number }
+/** Something that moves: what, where it is, which way its thing looks, a number to tell it apart and, of a windmill, on how many sides there is wind. `level` is of what defends. */
+export interface Turning { what: Moving; x: number; y: number; z: number; turn: number; seed: number; wind: number; level: number }
+/** Where a turret looks, as the angles of a match, and how much its last shot still pushes it back, from 0 to 1. */
+export interface Aim { a: number; kick: number }
 /** Puts one of them as it is at a moment. */
-export function pose(d: THREE.Object3D, { what, x, y, z, turn, seed, wind }: Turning, t: number, still: boolean) {
+export function pose(d: THREE.Object3D, { what, x, y, z, turn, seed, wind, level }: Turning, t: number, still: boolean, aim?: Aim) {
   d.position.set(x, y, z); d.rotation.set(0, turn, 0, 'YXZ'); d.scale.setScalar(1); if (what === 'rotor') d.rotation.z = (still ? 0.4 : t * (0.7 + wind * 0.42)) + seed; else if (what === 'gem') { if (!still) { d.position.y += Math.sin(t * 1.4 + seed) * 3; d.rotation.y += t * 0.7 + seed; } }
+  else if (what === 'puzzle') { d.scale.setScalar(0.94 + level * 0.06); d.rotation.y += still ? 0 : Math.sin(t * 0.8 + seed) * 0.7; }
+  // On their own they look from side to side.
+  else if (what === 'barrel' || what === 'pot') { const ry = aim ? Math.PI / 2 - aim.a : turn + (still ? 0 : Math.sin(t * 0.45 + seed) * 0.9), back = (aim?.kick ?? 0) * 6; d.scale.setScalar(0.94 + level * 0.06); d.rotation.y = ry; d.position.x -= Math.sin(ry) * back; d.position.z -= Math.cos(ry) * back; }
   else { const p = gardenPose(what, still ? 0 : t, still ? 0 : seed); d.position.y += p.y ?? 0; d.rotation.x = p.rx ?? 0; d.rotation.y += p.ry ?? 0; d.scale.y = p.tall ?? 1; }
 }

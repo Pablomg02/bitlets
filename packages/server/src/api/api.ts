@@ -4,6 +4,7 @@ import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
 import { ROUND_BODY, type Rounds } from '../rounds.ts';
+import { WAVES_BODY, type WaveRounds } from '../waves.ts';
 import { Busy } from '../storage/passwords.ts';
 import { KEPT_DAYS, type Entry, type Session } from '../storage/sessions.ts';
 import { totpUri } from '../storage/totp.ts';
@@ -25,11 +26,13 @@ export const VISITS_PER_MINUTE = 60;
 export const LEAGUES_PER_MINUTE = 60;
 /** Rounds of the firing range that one address may start, and send, in a minute. One lasts a minute, and playing it again is what costs the most of all that somebody can ask for. */
 export const ROUNDS_PER_MINUTE = 10;
+/** And of those that defend a plot, which last some minutes. */
+export const DEFENCES_PER_MINUTE = 6;
 const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, not_last: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, low_capacity: 409, top_level: 409, no_bench: 409, bench_waits: 409, known_trait: 409, not_that_trait: 409, not_that_weapon: 409, no_thing: 404, no_round: 409, slow_down: 429 };
 
-export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number, rounds: Rounds) {
+export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number, rounds: Rounds, waves: WaveRounds) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
-  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now), ranked = new Limiter(LEAGUES_PER_MINUTE, MINUTE, now), shot = new Limiter(ROUNDS_PER_MINUTE, MINUTE, now);
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now), ranked = new Limiter(LEAGUES_PER_MINUTE, MINUTE, now), shot = new Limiter(ROUNDS_PER_MINUTE, MINUTE, now), held = new Limiter(DEFENCES_PER_MINUTE, MINUTE, now);
 
   const cookie = (req: IncomingMessage, token: string, seconds: number | null) => ({ 'Set-Cookie': sessionCookie(req, config.trustProxy, token, seconds) });
   const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
@@ -67,7 +70,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
     if (route === 'GET /api/me/range') { if (!session) return refused(res, 'signed_out'); return ranked.ok(address) ? json(res, 200, { name: accounts.nameOf(session.account), ...accounts.range(session.account) }) : refused(res, 'slow_down'); }
     if (req.method === 'GET') return json(res, 404, { error: 'not_found' });
     if (!sameOrigin(req, config.trustProxy)) return json(res, 403, { error: 'origin' });
-    const body = await readBody(req, session && route === 'POST /api/me/range/score' ? ROUND_BODY : undefined); if (!body) return json(res, 400, { error: 'bad_request' });
+    const body = await readBody(req, session && route === 'POST /api/me/range/score' ? ROUND_BODY : session && route === 'POST /api/me/waves/end' ? WAVES_BODY : undefined); if (!body) return json(res, 400, { error: 'bad_request' });
 
     // Only a plain yes keeps anyone signed in. With two-step verification it is asked next to the password, and the ticket remembers it.
     const device = deviceOf(req.headers['user-agent']), used = attempts.used(address), browser = { device, session, keep: body.keep === true, used };
@@ -194,6 +197,18 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         // The account may have gone meanwhile.
         const counted = accounts.addRound(id, r); return counted === null ? refused(res, 'signed_out') : json(res, 200, { name, points: r.points, counted, ...accounts.range(id) });
       }
+      // The plot is the one that the server has, as it is now. With what broke today missing.
+      case 'POST /api/me/waves/start': {
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (body.version !== VERSION) return json(res, 409, { error: 'version' }); if (!held.ok(address, 'start')) return refused(res, 'slow_down');
+        const r = accounts.plot(who); return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify(waves.start(id, r.plot, r.waves!)));
+      }
+      // As in the firing range, all that it is sent is what was pressed.
+      case 'POST /api/me/waves/end': {
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (!held.ok(address, 'end')) return refused(res, 'slow_down');
+        const how = await waves.finish(id, body.round, body.tape); if (typeof how === 'string') return refused(res, how);
+        // The account may have gone meanwhile.
+        if (!accounts.nameOf(id)) return refused(res, 'signed_out'); const r = accounts.defended(who, how); return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify({ ...plotFor(req, r), held: how.held }));
+      }
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));
         return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
@@ -228,7 +243,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'DELETE /api/me/name/notice': accounts.nameSeen(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
-        if (typeof r !== 'string') rounds.forget(id); return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
+        if (typeof r !== 'string') { rounds.forget(id); waves.forget(id); } return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
       }
       case 'DELETE /api/me': {
         const r = await guarded(name, () => accounts.erase(who, body, playing));

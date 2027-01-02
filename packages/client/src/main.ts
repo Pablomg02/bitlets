@@ -12,7 +12,7 @@ import { Install } from './install/index.ts';
 import { api } from './net/api.ts';
 import { keepToken, keptToken } from './net/away.ts';
 import { Connection, type JoinOptions } from './net/connection.ts';
-import { LEAD, Match } from './net/match.ts';
+import { LEAD, Match, type Controls } from './net/match.ts';
 import { Renewal } from './net/renewal.ts';
 import { Door } from './plot/door.ts';
 import { Studio } from './render/studio.ts';
@@ -26,7 +26,7 @@ import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
 import { tellNews } from './ui/news.ts';
-import { Overlay } from './ui/overlay.ts';
+import { Overlay, type Screen } from './ui/overlay.ts';
 import { RoundSign } from './ui/round.ts';
 import { UpdateSign } from './ui/updating.ts';
 
@@ -92,7 +92,7 @@ function start() {
   const hud = new Hud({ ability: (i) => input.press(i), reload: () => input.reload(), swap: () => input.swap(), patch: (i) => { if (match?.me?.patches[i] !== 'frost') usePatch(i); else hud.throwing = hud.throwing === i ? null : i; }, found: () => audio.ui('take'), buy, shop: () => act({ k: 'shop' }), use: () => act({ k: 'use' }), upload: () => act({ k: 'upload' }), counts: () => !isPrivate, peace: () => act({ k: 'peace' }), unhailed: () => !settings.hailed, hailed, menu: () => { hud.throwing = null; act({ k: 'menu' }); }, map: () => act({ k: 'map' }), turn: () => act({ k: 'turn' }), radar: () => settings.radar, outgoing, untaught: () => !settings.taught && !isPrivate, taught: () => { settings.taught = true; saveSettings(settings); }, newcomer: () => !settings.home && !menu.session.profile?.totals.uploads, fingers: () => hands.fingers });
   /** Says that a button can also be aimed, once. */
   let told = false;
-  const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => (match ? !!match.me && !dialog.open && !connection?.over : !!door?.range?.playing), skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
+  const thumbs = new Thumbs(stage, hud.root, () => hands.fingers, { playing: () => (match ? !!match.me && !dialog.open && !connection?.over : !!door?.playing), skill: (b) => hud.skill(b), press: (i) => input.press(i), throwAt: (i, at) => usePatch(i, at), blind: () => { if (!told) { told = true; hud.say(t().dragToAim, 3.5); } } });
   /** How the private match that they are creating will be played. */
   let making: Mode = 'king';
   /** They are out of an elimination and have asked to see how it ends. */
@@ -101,7 +101,7 @@ function start() {
   const menu: Menu = new Menu(settings, studio, { install, play: () => void play(menu.session.room), invite: () => void invite(), alone: () => befriend(null), createRoom: () => dialog.create(settings.bots, (bots) => { settings.bots = bots; saveSettings(settings); }, making, (mode) => { making = mode; }, () => void createRoom()), enter: (code) => void enter(code), changed: () => { attract?.dress(settings.look); view?.setQuality(settings.quality, settings.level); levels(); door?.account(menu.session.profile); }, plot: () => void home(), city: () => void town(), news: (done) => tellNews(dialog, done), plotLine: (other) => door?.line(other) ?? { text: '', ready: false, ahead: null }, uncovered: () => door?.fit(), promoted: (r, done) => { if (dialog.open) return; audio.ui('upload'); dialog.promoted(r, done); } });
   /** Their plot: behind the menu for whoever has one, and a page of its own. */
   door = new Door({
-    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => menu.depart(), armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } }, hands: (on) => { input.enabled = on; input.release(); thumbs.release(); debt = 0; },
+    stage, audio, view: () => view, profile: () => menu.session.profile, take: (p) => menu.refresh(p), news: () => { if (!menu.root.hidden) menu.render(); }, menu: (error) => { menu.show(error); menu.root.querySelector<HTMLElement>('.to-plot')?.focus({ preventScroll: true }); }, signUp: () => menu.keep(true), play: () => menu.depart(), armory: () => menu.toArmory(), opened: (step) => menu.first.has(step), plan: () => settings.plan, setPlan: (p) => { settings.plan = p; if (p) settings.wish = null; saveSettings(settings); }, refresh: () => void menu.load(), notes: () => settings.plot, noted: () => saveSettings(settings), strolled: () => settings.city, stroll: () => { if (!settings.city) { settings.city = true; saveSettings(settings); } }, hands: { on: (on) => { input.enabled = on; input.release(); thumbs.release(); debt = 0; }, read: (live, screen, step) => controls(live, screen, step), guide: (on) => thumbs.draw(on), fingers: () => hands.fingers, firing: () => input.firing || thumbs.firing, shakes: () => settings.shake },
     owner: () => { const { weapon, skin } = menu.basic, p = menu.session.profile, stored = p?.stored ?? []; return { look: settings.look, weapon, skin, guns: [...stored.map((s) => ({ id: s.weapon, skin: s.skin })), { id: weapon, skin }], gear: p ? { armor: p.storedArmor.map((s) => s.armor), patches: PATCH_IDS.flatMap((k) => Array<PatchId>(p.supplies.patches[k]).fill(k)), ammo: AMMO_IDS.filter((k) => p.supplies.ammo[k]) } : { armor: [], patches: [], ammo: [] } }; },
   });
   const home = () => away(() => door!.enter()), town = () => away(() => door!.toCity());
@@ -255,6 +255,12 @@ function start() {
   const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); thumbs.release(); };
   new ResizeObserver(resize).observe(stage); resize();
 
+  /** What is pressed right now, by whoever plays in the picture that `screen` draws. */
+  const controls = (live: Match, screen: Screen, step: number): Controls => {
+    const bit = live.scene.bits.find((b) => b.me), keys = input.read((x, y) => { const [gx, gy] = screen.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), touch = hands.fingers ? thumbs.read(live, screen, step) : null;
+    // A keyboard next to the screen can walk for a thumb.
+    return touch ? { ...(touch.mx || touch.my ? touch : { ...touch, mx: keys.mx, my: keys.my }), fire: touch.fire || keys.fire, press: touch.press | keys.press } : keys;
+  };
   function frame(ms: number) {
     if (!view) return;
     requestAnimationFrame(frame);
@@ -266,10 +272,8 @@ function start() {
     if (live && (match || view.ready)) {
       debt = Math.min(debt + dt, step * 8);
       for (; debt >= step; debt -= step) {
-        const bit = live.scene.bits.find((b) => b.me), free = range ? !range.playing : dialog.open || !!connection?.over || !!connection?.cut;
-        const keys = input.read((x, y) => { const [gx, gy] = view!.ground(x, y); return bit ? Math.atan2(gy - bit.y, gx - bit.x) : 0; }), touch = hands.fingers ? thumbs.read(live, view, step) : null;
-        // A keyboard next to the screen can walk for a thumb.
-        const c = touch ? { ...(touch.mx || touch.my ? touch : { ...touch, mx: keys.mx, my: keys.my }), fire: touch.fire || keys.fire, press: touch.press | keys.press } : keys, mine = free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c;
+        const free = range ? !range.playing : dialog.open || !!connection?.over || !!connection?.cut;
+        const c = controls(live, view, step), mine = free ? { ...c, mx: 0, my: 0, fire: false, press: 0 } : c;
         if (range) range.tick(mine); else { const out = match!.tick(mine); if (out) connection?.send(out); }
       }
       // Another round may have taken its place.

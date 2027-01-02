@@ -7,12 +7,13 @@ import { createFiles } from './files.ts';
 import { createLegal } from './legal/index.ts';
 import type { Rooms } from './match/rooms.ts';
 import { Rounds } from './rounds.ts';
+import { WaveRounds } from './waves.ts';
 import type { Accounts } from './storage/accounts.ts';
 
 export { addressOf, networkOf, sameOrigin, sessionOf } from './api/request.ts';
 
-export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now, rounds = new Rounds(now)) {
-  const api = createApi(config, accounts, rooms, now, rounds), file = createFiles(config), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
+export function createHandler(config: Config, accounts: Accounts, rooms: Rooms, now: () => number = Date.now, rounds = new Rounds(now), waves = new WaveRounds(rounds.judge, now)) {
+  const api = createApi(config, accounts, rooms, now, rounds, waves), file = createFiles(config), legal = createLegal(config, () => config.suggestions || accounts.suggestions.any());
 
   async function answer(req: IncomingMessage, res: ServerResponse) {
     protect(req, res, config.trustProxy);

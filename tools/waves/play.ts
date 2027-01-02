@@ -41,7 +41,7 @@ export function defended(plot: Plot, tokens: number, only: readonly DefenceId[] 
 /** A plot as bots of the city build it, with so many tokens, and then defences. */
 export const plotWith = (tokens: number, defences: number, seed: number, only?: readonly DefenceId[]) => defended(tokens ? replay(DIARIES[seed % DIARIES.length]!, tokens) : newPlot(), defences, only);
 
-export interface Round { held: number; seconds: number; broken: number; posts: number; tape: string }
+export interface Round { held: number; seconds: number; broken: number[]; posts: number; tape: string }
 export function round(plot: Plot, who: Player, seed: number, broken: readonly number[] = []): Round {
-  const g = new Defence({ seed, plan: yardPlan(plot), broken }), press = hands(who, seed); const tape: string[] = []; while (!g.over) { const q = press(g); tape.push(packTick({ mx: q[0], my: q[1], a: q[2] / 100, press: q[3] })); g.tick(q); } return { held: g.held, seconds: g.ticks / 60, broken: g.broken.length, posts: g.posts.length, tape: tape.join('') };
+  const g = new Defence({ seed, plan: yardPlan(plot), broken }), press = hands(who, seed); const tape: string[] = []; while (!g.over) { const q = press(g); tape.push(packTick({ mx: q[0], my: q[1], a: q[2] / 100, press: q[3] })); g.tick(q); } return { held: g.held, seconds: g.ticks / 60, broken: g.broken, posts: g.posts.length, tape: tape.join('') };
 }

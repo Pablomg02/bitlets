@@ -1,5 +1,5 @@
 /** The plot that one sees. What one does shows at once, and goes to whoever keeps it one thing after another. If it is refused, everything goes back to what is true. */
-import { act, heed, keepBench, type BenchAsk, type BenchState, type ErrandAsk, type Errands, type Plot, type PlotAction, type PlotState } from '@bitlets/shared';
+import { act, heed, keepBench, type BenchAsk, type BenchState, type ErrandAsk, type Errands, type Plot, type PlotAction, type PlotState, type WaveState } from '@bitlets/shared';
 import type { ApiError, Profile, Result } from '../net/api.ts';
 
 /** Where a plot is kept: the server or, without an account, the memory of this page. */
@@ -16,6 +16,8 @@ export class PlotStore {
   errands: Errands | null = null;
   /** What the workbench knows, as the server has said, or null without an account. */
   bench: BenchState | null = null;
+  /** How they have done against the waves, or null without an account. */
+  waves: WaveState | null = null;
   /** Called after every change, and with the reason when something has been refused. */
   onChange: (error: ApiError | null) => void = () => {};
   private keeper: Keeper; private purse: Purse; private known: Plot | null = null; private asked: Errands | null = null; private steps: Step[] = []; private going = false; private turn = 0;
@@ -32,7 +34,9 @@ export class PlotStore {
     this.accept(r.value); this.onChange(null); return null;
   }
   /** Nobody's any more: whoever was here has left. */
-  forget() { this.turn++; this.steps = []; this.going = false; this.plot = this.known = null; this.errands = this.asked = null; this.bench = null; }
+  forget() { this.turn++; this.steps = []; this.going = false; this.plot = this.known = null; this.errands = this.asked = null; this.bench = null; this.waves = null; }
+  /** The server has said how the plot is for another reason, such as a round against the waves. While something is still to be sent, the next answer says it too. */
+  hear(s: PlotState) { if (this.steps.length || !this.plot) return; this.accept(s); this.onChange(null); }
 
   /** False if the rules do not let it or there are not enough tokens. `shown` is the price that was on the button: at another one, because the ten minutes have ended meanwhile, nothing happens and it says so. They are undone at once, and with `joins` together with what was done just before. */
   build(actions: readonly PlotAction[], shown?: number, joins = false): boolean {
@@ -56,7 +60,7 @@ export class PlotStore {
   private accept(s: PlotState) {
     this.known = s.plot; this.asked = s.errands ?? null; this.ahead = s.now - Date.now(); let is: { plot: Plot; errands: Errands | null } = { plot: s.plot, errands: this.asked };
     for (const q of this.steps) { const r = 'o' in q ? act(is.plot, q.o, s.now) : 'bench' in q ? { plot: keepBench(is.plot) } : is.errands ? heed(is.plot, is.errands, q.ask) : is; if (typeof r === 'string') { is = { plot: s.plot, errands: this.asked }; break; } is = { errands: is.errands, ...r }; }
-    this.plot = is.plot; this.errands = is.errands; this.bench = s.bench ?? null;
+    this.plot = is.plot; this.errands = is.errands; this.bench = s.bench ?? null; this.waves = s.waves ?? null;
   }
   private async send() {
     if (this.going) return; this.going = true; const { turn } = this;

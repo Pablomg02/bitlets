@@ -20,8 +20,8 @@ import { METRE } from './world.ts';
 const STEP = 1 / TICK_RATE, DAY = 86_400_000;
 export const WAVES = {
   /** Seconds until the first one and between the end of one and the next, and the most that one waits for the last of it to fall. */ ready: 8, pause: 7, most: 40,
-  /** There are no more. Whoever gets here has won. */ last: 30,
-  /** Minutes that a round can last, whatever happens: what one has held out until then counts. */ minutes: 15,
+  /** There are no more. Whoever gets here has won. */ last: 40,
+  /** Minutes that a round can last, whatever happens: what one has held out until then counts. */ minutes: 18,
   /** What the servers stand in the smallest house and how much more in each bigger one, which has more walls to look after, and the part of it that comes back after each wave. */ servers: 300, house: 100, mends: 0.1,
   /** Health of all the bugs of the first wave, and how many times as much each one has as the one before. */ health: 210, grows: 1.19,
   /** At once, at most. From `tough` on they do not come in greater numbers as much as with more health, and bite harder. */ alive: 40, tough: 7, tougher: 1.1, bites: 1.035,
@@ -150,7 +150,7 @@ export class Defence implements Playable {
     this.held = this.wave++; this.servers = Math.min(this.whole, this.servers + this.whole * WAVES.mends); this.wait = WAVES.pause; this.coming = waveOf(this.yard, this.seed, this.wave);
   }
   private send({ kind, gate, hp }: Coming) {
-    const { sim } = this, { rng } = sim, out = YARD.around * 0.75, off = rng.range(-26, 26), x = Math.abs(gate.x) > Math.abs(gate.y) ? gate.x + Math.sign(gate.x) * out : gate.x + off, y = Math.abs(gate.x) > Math.abs(gate.y) ? gate.y + off : gate.y + out, bug = newBug(sim, kind, x, y); bug.hp = hp;
+    const { sim } = this, { rng } = sim, out = YARD.from, off = rng.range(-26, 26), x = Math.abs(gate.x) > Math.abs(gate.y) ? gate.x + Math.sign(gate.x) * out : gate.x + off, y = Math.abs(gate.x) > Math.abs(gate.y) ? gate.y + off : gate.y + out, bug = newBug(sim, kind, x, y); bug.hp = hp;
     if (bug.gun) { bug.gun.weapon = bug.gun.base = { id: 'smg', skin: bug.gun.weapon.skin }; bug.drawn = true; } sim.bugs.push(bug); sim.emit(x, y, { k: 'puff', x, y }); this.enlist(bug, kind, hp, this.wave);
   }
   private enlist(bug: Bug, kind: FoeId, whole: number, wave: number): Foe { const { rng } = this.sim, f: Foe = { bug, kind, whole, think: rng.next() * 0.25, lane: rng.range(-13, 13), prey: null, rest: 0.6, shots: 0, wave }; this.known.set(bug, f); return f; }
