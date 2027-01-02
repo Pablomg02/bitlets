@@ -526,7 +526,7 @@ ${p.figure('scooter', 'Dos patinetes aparcados junto a las máquinas')}
 ${p.challenges()}
 <p>Después, cada uno tiene ${p.CHALLENGE_LEVELS - 1} niveles más. No dan nada más que una marca que dice hasta dónde has llegado.</p>
 <h2 id="levels">Niveles</h2>
-<p><strong>Tu nivel</strong> sube con lo que haces en la isla: borrar bits y bugs, hacer pactos y subir a la nube con al menos ${p.LEAST_HAUL} tokens ganados. No tiene tope, y los demás lo ven junto a tu nombre.</p>
+<p><strong>Tu nivel</strong> sube con lo que haces en la isla: borrar bits y bugs, hacer pactos y subir a la nube con al menos ${p.LEAST_HAUL} tokens ganados. No tiene tope, y los demás lo ven junto a tu nombre, salvo que te ocultes de la clasificación.</p>
 <p><strong>Cada arma tiene su maestría,</strong> de 1 a ${p.MASTERY_MOST}. Borrar a un bit con ella cuenta 1. Subir al menos ${p.LEAST_HAUL} tokens ganados en esa vida cuenta ${p.HAUL_POINTS}, para el arma que más rato has llevado en la mano. Al llegar a ${p.MARKED_AT.join(', ')} le sale un anillo dorado, y la primera que llega a ${p.STAND_AT} trae una panoplia para ${to('plot', 'tu parcela')}. A quien borras le sale lo bien que la manejas.</p>
 <p>Nada de esto da ventaja, y las partidas privadas no cuentan.</p>
 <h2>Descubrir</h2>

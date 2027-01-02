@@ -45,17 +45,17 @@ export const wayOfWeapon = (w: WeaponId, stats: Stats): Way | null => { const l 
 
 /* ---------- What a life brings ---------- */
 /** What has gone up. Of challenges, only the levels that come after the one that gives something. */
-export interface Climb { account?: number; weapons?: { id: WeaponId; level: number }[]; challenges?: { id: Unlock; level: number }[] }
+export interface Climb { account?: number; weapons?: { id: WeaponId; level: number; /** It also has a mark that it did not have. */ marked?: true }[]; challenges?: { id: Unlock; level: number }[] }
 /** What is higher after a life than before, or null if nothing is. */
 export function climbed(before: Stats, after: Stats): Climb | null {
-  const account = levelOf(after), weapons = WEAPON_IDS.map((id) => ({ id, level: masteryOf(id, after) })).filter(({ id, level }) => level > masteryOf(id, before)), challenges = UNLOCK_IDS.map((id) => ({ id, level: challengeLevel(id, after) })).filter(({ id, level }) => level > 1 && level > challengeLevel(id, before));
+  const account = levelOf(after), weapons = WEAPON_IDS.map((id) => ({ id, level: masteryOf(id, after), was: masteryOf(id, before) })).filter(({ level, was }) => level > was).map(({ id, level, was }) => ({ id, level, ...(marksAt(level) > marksAt(was) ? { marked: true as const } : {}) })), challenges = UNLOCK_IDS.map((id) => ({ id, level: challengeLevel(id, after) })).filter(({ id, level }) => level > 1 && level > challengeLevel(id, before));
   const r: Climb = { ...(account > levelOf(before) ? { account } : {}), ...(weapons.length ? { weapons } : {}), ...(challenges.length ? { challenges } : {}) }; return Object.keys(r).length ? r : null;
 }
 
 /* ---------- What others see ---------- */
-/** What a bit has of all this in a match. `account` is 0 for whoever hides from the ranking: then nobody is told any number, and only the marks on the weapon are seen. */
-export interface Levels { account: number; weapons: Partial<Record<WeaponId, number>> }
-export const levelsOf = (stats: Stats, hides = false): Levels => ({ account: hides ? 0 : levelOf(stats), weapons: Object.fromEntries(WEAPON_IDS.map((w) => [w, masteryOf(w, stats)] as const).filter(([, n]) => n > 0)) });
+/** What a bit has of all this in a match. With `hides`, for whoever hides from the ranking, only they are told: to the others it has to look as if there were no account. */
+export interface Levels { account: number; weapons: Partial<Record<WeaponId, number>>; hides: boolean }
+export const levelsOf = (stats: Stats, hides = false): Levels => ({ account: levelOf(stats), hides, weapons: Object.fromEntries(WEAPON_IDS.map((w) => [w, masteryOf(w, stats)] as const).filter(([, n]) => n > 0)) });
 /** The marks of every weapon as one digit each, in the order of WEAPON_IDS and without the zeros at the end. They travel once, with the name: nobody has to be told when somebody changes weapon. */
 export const packMarks = ({ weapons }: Levels) => WEAPON_IDS.map((w) => marksAt(weapons[w] ?? 0)).join('').replace(/0+$/, '');
 export const marksOn = (w: WeaponId, packed = '') => Number(packed[WEAPON_IDS.indexOf(w)] ?? 0);

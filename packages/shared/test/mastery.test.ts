@@ -39,7 +39,7 @@ test('a life says what has gone up with it and nothing else', () => {
 });
 
 test('the others get the level and the marks in a few bytes, and no numbers of whoever hides', () => {
-  const stats = { kills: 300, kills_pistol: MASTERY[MARKED_AT[0] - 1]!, kills_shotgun: MASTERY[MASTERY_MOST - 1]!, kills_knife: 1 }, l = levelsOf(stats), marks = packMarks(l); assert.equal(l.account, levelOf(stats)); assert.equal(l.weapons.shotgun, MASTERY_MOST); assert.equal(levelsOf(stats, true).account, 0);
+  const stats = { kills: 300, kills_pistol: MASTERY[MARKED_AT[0] - 1]!, kills_shotgun: MASTERY[MASTERY_MOST - 1]!, kills_knife: 1 }, l = levelsOf(stats), marks = packMarks(l); assert.equal(l.account, levelOf(stats)); assert.equal(l.weapons.shotgun, MASTERY_MOST); assert.deepEqual(climbed({ kills_rifle: 1 }, { kills_rifle: 12 })?.weapons, [{ id: 'rifle', level: 4, marked: true }], 'also when it goes past the level of the mark'); assert.deepEqual(climbed({ kills_rifle: 12 }, { kills_rifle: 22 })?.weapons, [{ id: 'rifle', level: 5 }]);
   assert.deepEqual(WEAPON_IDS.filter((w) => marksOn(w, marks)), WEAPON_IDS.filter((w) => w === 'pistol' || w === 'shotgun')); assert.equal(marksOn('pistol', marks), 1); assert.equal(marksOn('shotgun', marks), MARKED_AT.length); assert.ok(marks.length <= WEAPON_IDS.length); assert.equal(packMarks(levelsOf({})), ''); assert.equal(marksOn('laser'), 0);
   assert.deepEqual([0, 2, 3, 6, 10].map(marksAt), [0, 0, 1, 2, 3]); assert.ok(STAND_AT <= MASTERY_MOST);
 });
@@ -48,6 +48,8 @@ test('levels change nothing in a match, and say nothing of whoever cannot be see
   const sim = new Sim({ seed: 5, bugs: false }), stats = { kills: 300, kills_pistol: 200 }, me = sim.spawn({ name: 'Ana' }), other = sim.spawn({ name: 'Leo', levels: levelsOf(stats) }); Object.assign(other, { x: me.x + 60, y: me.y, cloak: 5, shield: 0 });
   const look = (known: Set<number>) => new Lens(sim).snapshot(me, me, 1, 0, known, false), known = new Set<number>(); assert.ok(!look(known).info?.some((i) => i.id === other.id), 'cloaked');
   other.cloak = 0; const info = look(known).info?.find((i) => i.id === other.id); assert.equal(info?.lv, levelOf(stats)); assert.equal(marksOn('pistol', info?.marks), MARKED_AT.length); assert.ok(JSON.stringify({ lv: info!.lv, marks: info!.marks }).length < 40); assert.ok(!('lv' in new Lens(sim).snapshot(other, other, 1, 0, new Set(), false).info!.find((i) => i.id === me.id)!), 'nothing for whoever has none');
+  // Whoever hides is like a guest for the others, and sees their own.
+  other.levels = levelsOf(stats, true); const guest = sim.spawn({ name: 'Leo' }); Object.assign(guest, { x: me.x - 60, y: me.y }); const hidden = look(new Set()).info!, of = (id: number) => Object.keys(hidden.find((i) => i.id === id)!); assert.deepEqual(of(other.id), of(guest.id)); assert.equal(new Lens(sim).snapshot(other, other, 1, 0, new Set(), false).info!.find((i) => i.id === other.id)!.lv, levelOf(stats));
   // The same match with and without them.
   const run = (levels: boolean) => { const s = new Sim({ seed: 9 }); s.fillWithBots(6); if (levels) for (const b of s.bits) b.levels = levelsOf(stats); for (let i = 0; i < 600; i++) s.step(1 / 60); return s.bits.map((b) => [b.x, b.y, b.hp, b.tokens]); }; assert.deepEqual(run(true), run(false));
 });

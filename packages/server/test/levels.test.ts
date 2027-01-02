@@ -69,14 +69,16 @@ test('the others see the level and the marks, again when they change, and no num
   // It is deleted, and comes back knowing more and with something on.
   a.lives({ kills: 200, bugs: { goose: 1 }, weapons: weapons(MASTERY[MASTERY_MOST - 1]!) }); one.forget(); two.forget(); one.bit.shield = 0; one.sim.hurt(one.bit, 9999, two.bit); await one.wait('end'); one.send({ t: 'again', entry: 0, look: { ...one.bit.look, hat: 'duck', eyes: 'visor' } }); await one.wait('resume'); Object.assign(one.bit, { x: two.bit.x + 50, y: two.bit.y, shield: 999 });
   const then = await two.until(seen); assert.equal(marksOn('pistol', then.marks), 3); assert.deepEqual([then.look.hat, then.look.eyes], ['duck', 'dots'], 'only what is theirs'); assert.ok(then.lv! > first.lv!);
-  await one.leave(); await call('PUT', '/api/me/ranking', { show: false }, a.cookie); server.accounts.setInRanking(a.id, false); const back = await play(a.cookie); Object.assign(back.bit, { x: two.bit.x + 50, y: two.bit.y }); const hidden = await two.until(() => two.people.findLast((i) => i.id === back.bit.id)); assert.equal(hidden.lv, undefined); assert.equal(marksOn('pistol', hidden.marks), 3);
+  await one.leave(); await call('PUT', '/api/me/ranking', { show: false }, a.cookie); server.accounts.setInRanking(a.id, false); const back = await play(a.cookie); Object.assign(back.bit, { x: two.bit.x + 50, y: two.bit.y }); const hidden = await two.until(() => two.people.findLast((i) => i.id === back.bit.id)); assert.ok(!('lv' in hidden) && !('marks' in hidden)); const own = await back.until(() => back.people.find((i) => i.id === back.bit.id)); assert.equal(own.lv, then.lv); assert.equal(marksOn('pistol', own.marks), 3, 'they see their own');
+  // Going up while hidden is not told to the others, not even by telling them the same again.
+  a.lives({ kills: 200 }); back.forget(); two.forget(); back.bit.shield = 0; back.sim.hurt(back.bit, 9999, two.bit); await back.wait('end'); back.send({ t: 'again', entry: 0 }); await back.wait('resume'); Object.assign(back.bit, { x: two.bit.x + 50, y: two.bit.y, shield: 999 }); assert.ok((await back.until(() => back.people.find((i) => i.id === back.bit.id))).lv! > own.lv!); await sleep(200); assert.ok(!two.people.some((i) => i.id === back.bit.id));
   await back.leave(); await two.leave();
 });
 
 test('whoever is deleted reads how well the other knows the weapon, unless it is a bot or hides', async () => {
   const a = await someone(), b = await someone(); a.lives({ weapons: { pistol: used(MASTERY[3]!) } }); const one = await play(a.cookie);
   const by = async () => { const two = await play(b.cookie); two.bit.shield = 0; two.sim.hurt(two.bit, 9999, one.bit); const end = await two.wait('end'); await two.leave(); return end.by; }; assert.equal(masteryOf('pistol', await a.stats()), 4); assert.deepEqual([(await by())!.weapon, (await by())!.mastery], ['pistol' satisfies WeaponId, 4]);
-  one.bit.levels = { ...one.bit.levels!, account: 0 }; assert.equal((await by())!.mastery, undefined); await one.leave(); const two = await play(b.cookie); two.bit.shield = 0; two.sim.hurt(two.bit, 9999, two.sim.spawn({ name: 'Bot', bot: 'easy' })); assert.equal((await two.wait('end')).by!.mastery, undefined); await two.leave();
+  one.bit.levels = { ...one.bit.levels!, hides: true }; assert.equal((await by())!.mastery, undefined); await one.leave(); const two = await play(b.cookie); two.bit.shield = 0; two.sim.hurt(two.bit, 9999, two.sim.spawn({ name: 'Bot', bot: 'easy' })); assert.equal((await two.wait('end')).by!.mastery, undefined); await two.leave();
 });
 
 test('a private match counts for nothing, and what a guest did counts when the account comes', async () => {

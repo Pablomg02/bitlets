@@ -91,7 +91,7 @@ export class Menu {
   }
   async load() {
     void this.look().then((names) => { if (names) this.render(); });
-    const before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
+    const { look } = this.settings, unsaved = this.keeping, before = this.session.profile, [info, me] = await Promise.all([api.info(), api.me()]);
     if (info.ok) this.session.info = info.value; else this.error = t().error.offline;
     if (this.wanted && info.ok) { this.wanted = false; if (info.value.suggestions && !this.sheet) this.askForIdeas(); }
     // Signing in or out while this was on its way is newer than what it says.
@@ -99,7 +99,7 @@ export class Menu {
     if (me.ok && !me.value) { if (before) this.error = t().error.signed_out; this.session.profile = null; }
     // Without an account there is nothing unlocked, whatever this browser remembers.
     if (me.ok && !me.value) { this.signedOut(); this.changed(); }
-    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; this.settings.look = me.value.look; this.changed(); }
+    if (me.ok && me.value) { this.error = this.refresh(me.value) ?? this.error; /* What they have just put on is newer than what it says, also if it has been saved meanwhile. */ if (!unsaved && !this.keeping && this.settings.look === look) this.settings.look = me.value.look; this.changed(); }
     this.render(); this.promoted();
   }
   /** They have gone up to another league, and nobody has told them: once, and before anything else. */

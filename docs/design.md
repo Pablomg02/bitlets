@@ -1105,7 +1105,7 @@ Permanent challenges end in some hours, and after them only the weekly and month
 
 ### The mastery of a weapon
 
-One number for each weapon, from 1 to 10. Deleting a bit with it counts 1. An upload counts 3, if it takes home at least 50 won in that life, as in the [challenges](#weekly-and-monthly). It is for the weapon that has been in the hands the longest in that life, so changing it just before does nothing.
+One number for each weapon, from 1 to 10. Deleting a bit with it counts 1. An upload counts 3, if it takes home at least 50 won in that life, as in the [challenges](#weekly-and-monthly). It is for the weapon that has been in the hands the longest in that life, so changing it just before does nothing. The uploads from before there were levels all count, because nobody had written down how much was won in each one.
 
 | Level | Points in all | Easy bot | Normal | Hard |
 |---|---|---|---|---|
@@ -1121,6 +1121,7 @@ One number for each weapon, from 1 to 10. Deleting a bit with it counts 1. An up
 | 10, the third mark | 200 | 21 h | 12 h | 8 h |
 
 - Hours are with the weapon in the hands, at the pace of bots in six matches of 15 minutes with the mix of the public ones. In 10 minutes they delete 1.4, 2.0 and 2.6 bits and upload 0.1, 0.3 and 0.5 times. There are twelve weapons.
+- **Deleting the same person many times counts,** as it does in the challenges: two friends can go up like that, and all that they get is looks.
 - **The marks are golden rings on the weapon:** one, two and three, the last ones with a light. They go on any weapon of that kind that one holds, over skins and paints, like a paint: whoever takes it does not get them. They hardly stick out, so the weapon is as easy to recognise.
 - **The first weapon to get to level 6** comes with a weapon stand for the plot, which the house gives like [the risk trophy](#errands-from-the-house).
 
@@ -1152,8 +1153,8 @@ It goes up with what one does on the island and never with the time nor with tok
 | 100 | 199,980 | 180 h | 139 h | 110 h |
 
 - From 20 to 21 takes a normal bot half an hour, and from 50 to 51, an hour and a half. Two thirds of their points are from bugs: people who look for bits go quicker.
-- **What others see:** the level, next to the name from the second on, and the marks of the weapon in the hands. Whoever is deleted by somebody also reads their mastery of that weapon. It is only told of whoever is in sight or in the lead, as the name itself, so it gives away nobody who is hidden.
-- **Whoever leaves the ranking** shows no number. The marks stay, because they are part of how the weapon looks.
+- **What others see:** the level, next to the name from the second on, and the marks of the weapon in the hands. Whoever is deleted by somebody also reads their mastery of that weapon. It is told with the name: of whoever is in sight or in the lead, and of one's own friends wherever they are. So it gives away nobody who is hidden.
+- **Whoever hides from the ranking** shows none of it, neither the level nor the marks nor the mastery: to the others they look like a guest. They still see their own.
 
 ### More levels in each challenge
 

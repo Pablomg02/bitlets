@@ -33,7 +33,7 @@ export function climbs({ account, weapons = [], challenges = [] }: Climb, studio
   const x = t(), y = x.levels;
   return [
     ...(account ? [h('figure', { class: 'up' }, levelIcon(), h('figcaption', null, fill(y.account, { n: account })))] : []),
-    ...weapons.map(({ id, level }) => h('figure', { class: 'up' }, picture('gun', (c) => studio.gun(c, id, 'stock', true, marksAt(level))), h('figcaption', null, x.weapon[id], h('small', null, fill(y.weapon, { n: level, total: MASTERY_MOST })), marksAt(level) > marksAt(level - 1) ? h('small', null, y.marked) : null))),
+    ...weapons.map(({ id, level, marked }) => h('figure', { class: 'up' }, picture('gun', (c) => studio.gun(c, id, 'stock', true, marksAt(level))), h('figcaption', null, x.weapon[id], h('small', null, fill(y.weapon, { n: level, total: MASTERY_MOST })), marked ? h('small', null, y.marked) : null))),
     ...challenges.map(({ id, level }) => h('figure', { class: 'up' }, h('span', { class: 'medalled' }, reward(studio, id, look), medal(level)), h('figcaption', null, partName(id), h('small', null, fill(y.step, { n: level, total: CHALLENGE_LEVELS }))))),
   ];
 }
