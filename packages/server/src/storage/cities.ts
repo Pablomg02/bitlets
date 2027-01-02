@@ -40,7 +40,11 @@ export class Cities {
   /** Where whoever comes now goes: the city with the most people that has room or, if there is none, the first one where nobody lives. Whoever hides counts, because their seat is taken. */
   next(): number {
     const room = this.db.prepare('SELECT city FROM seats WHERE until IS NOT NULL GROUP BY city HAVING count(*) < ? ORDER BY count(*) DESC, city LIMIT 1').get(SEATS) as { city: number } | undefined;
-    return room?.city ?? (this.db.prepare('SELECT min(city) AS city FROM (SELECT 1 AS city UNION ALL SELECT city + 1 FROM seats WHERE until IS NOT NULL) WHERE city NOT IN (SELECT city FROM seats WHERE until IS NOT NULL)').get() as { city: number }).city;
+    if (room) return room.city;
+    // The first empty city is 1 or follows an occupied city. Check each candidate once using seats_taken.
+    return (this.db.prepare(`SELECT min(candidate) AS city FROM (
+      SELECT 1 AS candidate UNION ALL SELECT city + 1 FROM seats WHERE until IS NOT NULL GROUP BY city
+    ) WHERE NOT EXISTS (SELECT 1 FROM seats WHERE city = candidate AND until IS NOT NULL)`).get() as { city: number }).city;
   }
 
   private rows(city: number, except: number) {
@@ -51,6 +55,11 @@ export class Cities {
   people(city: number, except: number): Inhabitant[] { return this.rows(city, except).map((r) => ({ account: r.account, seat: r.seat, name: r.name, look: r.look, plot: this.seen(r) })); }
   /** Who the others can see in a seat, without working out any plot. */
   whoIs(city: number, seat: number): { account: number; name: string } | null { const r = this.db.prepare('SELECT s.account, a.name FROM seats s JOIN accounts a ON a.id = s.account WHERE s.city = ? AND s.seat = ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL').get(city, seat) as { account: number; name: string } | undefined; return r ?? null; }
+  /** The same people with their best round of a week in the firing range, or null if they have none, and without their plots. */
+  shooters(city: number, except: number, week: number) {
+    return this.db.prepare(`SELECT s.account, s.seat, a.name, a.look, r.points FROM seats s JOIN accounts a ON a.id = s.account LEFT JOIN ranges r ON r.account = s.account AND r.week = ?
+      WHERE s.city = ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL AND s.account != ? ORDER BY s.seat`).all(week, city, except) as unknown as (Omit<Inhabitant, 'plot'> & { points: number | null })[];
+  }
   /** Works out the plots that `people` will need, one at a time, with room for the matches between them. */
   async prepare(city: number, except: number) { for (const r of this.rows(city, except)) if (this.known.get(r.account)?.from !== this.from(r)) { this.seen(r); await breathe(); } }
 

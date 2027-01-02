@@ -47,8 +47,16 @@ type Floats = Float32Array<ArrayBuffer>;
 export class Mesher {
   private points: Floats = new Float32Array(2304); private normals: Floats | null; /** One colour per triangle. */ private colors: Floats = new Float32Array(768);
   private count = 0;
+  private home?: Int16Array; private faces?: Floats;
   private rng: Rng;
   constructor(smooth = false, seed = 7) { this.normals = smooth ? new Float32Array(2304) : null; this.rng = new Rng(seed); }
+
+  /** Start another mesh with the same storage. Built geometries have their own arrays. */
+  reset(seed = 7) {
+    // tri writes only the vertical component of a smooth normal.
+    this.normals?.fill(0, 0, this.count * 9);
+    this.count = 0; this.rng = new Rng(seed);
+  }
 
   get triangles() { return this.count; }
   /** Three numbers per corner. Writing here moves the corner. */
@@ -131,9 +139,12 @@ export class Mesher {
    * much it looks up (1) or down (-1). Triangles without area are dropped.
    */
   split(n: number, piece: (x: number, z: number) => number, keep: (up: number) => boolean = () => true): THREE.BufferGeometry[] {
-    const p = this.points, { colors, normals } = this, home = new Int16Array(this.count).fill(-1), sizes = new Array<number>(n).fill(0), faces = normals ?? new Float32Array(this.count * 3);
+    const p = this.points, { colors, normals } = this, sizes = new Array<number>(n).fill(0);
+    if (!this.home || this.home.length < this.count) this.home = new Int16Array(this.count);
+    if (!normals && (!this.faces || this.faces.length < this.count * 3)) this.faces = new Float32Array(this.count * 3);
+    const home = this.home, faces = normals ?? this.faces!;
     for (let t = 0, i = 0; t < this.count; t++, i += 9) {
-      if (!facing(p, i) || !keep(V.y)) continue;
+      if (!facing(p, i) || !keep(V.y)) { home[t] = -1; continue; }
       if (!normals) { faces[t * 3] = V.x; faces[t * 3 + 1] = V.y; faces[t * 3 + 2] = V.z; }
       sizes[home[t] = piece((p[i]! + p[i + 3]! + p[i + 6]!) / 3, (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3)]!++;
     }

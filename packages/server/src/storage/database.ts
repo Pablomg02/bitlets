@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { emptyWal, openFile, rewrite } from './file.ts';
+import { lastTip } from './last-tip.ts';
 import { nameKey } from './names.ts';
 
 /** Each entry upgrades the database by one version. Never edit one that has been released: add another. */
@@ -158,6 +159,16 @@ const MIGRATIONS = [
    INSERT OR REPLACE INTO totals
      SELECT w.account, 'hauls_' || w.weapon, u.value * w.seconds / (SELECT sum(seconds) FROM weapon_stats WHERE account = w.account) AS n
      FROM weapon_stats w JOIN totals u ON u.account = w.account AND u.stat = 'uploads' WHERE w.seconds > 0 AND u.value * w.seconds >= (SELECT sum(seconds) FROM weapon_stats WHERE account = w.account);`,
+  // Servers stop giving tokens. What each plot had waiting is paid here, once and to everybody, and `last_tip` (see last-tip.ts) says how much that is. `at` stays: it is when the plot last changed, which the leagues need. `daily` is the last day, counted from 1970, in which an upload
+  // got the tokens of the first one of the day.
+  `UPDATE accounts SET tokens = tokens + (SELECT last_tip(house, things, paint, waiting, at) FROM plots WHERE account = accounts.id) WHERE id IN (SELECT account FROM plots);
+   ALTER TABLE plots DROP COLUMN waiting;
+   ALTER TABLE accounts ADD COLUMN daily INTEGER NOT NULL DEFAULT 0;`,
+  // What the workbench of each account knows, as the names of the traits with spaces between them, and when it last put one on a weapon (see benches.ts). The bench itself is one more thing of the plot.
+  `CREATE TABLE benches (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, traits TEXT NOT NULL, used INTEGER) STRICT;`,
+  // The best round of each account in the firing range, in the week that it is from (see ranges.ts).
+  `CREATE TABLE ranges (account INTEGER PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, week INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points >= 0)) STRICT;
+   CREATE INDEX ranges_by_week ON ranges (week);`,
 ];
 export const VERSION = MIGRATIONS.length;
 /** From this version on, deleted data is overwritten. Files from before still have it. */
@@ -171,6 +182,7 @@ export function openDatabase(dir: string): DatabaseSync {
   if (version > MIGRATIONS.length) throw new Error('This database belongs to a newer version of Bitlets');
   // Once, and before the version changes: if it is interrupted, the next start does it. Nobody is playing yet.
   if (version > 0 && version < OVERWRITES) try { rewrite(db); emptyWal(db); } catch (e) { console.error('What was deleted before this version is still in the database file. It needs as much free space as the file takes:', e); }
+  db.function('last_tip', (house, things, paint, waiting, at) => lastTip(Number(house), String(things), String(paint), Number(waiting), Number(at), Date.now()));
   for (let v = version; v < MIGRATIONS.length; v++) transaction(db, () => db.exec(`${MIGRATIONS[v]!}\nPRAGMA user_version = ${v + 1};`));
   // Every time: another version may see more letters that look the same. It takes a second for half a million accounts.
   db.function('name_key', { deterministic: true }, (name) => nameKey(String(name)));

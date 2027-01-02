@@ -279,6 +279,7 @@ ${p.uploads()}
 <p>Cuanto más ganas en una misma vida, más añade subirlo. El máximo, con ${p.n(p.BONUS.at(-1)!.from)} tokens, lo dobla. Gastar no te hace bajar de tramo. Lo que traías no cuenta. La línea debajo de tus tokens dice cuántos te faltan para el siguiente.</p>
 ${p.bonus()}
 <p>Solo es tuyo cuando lo has subido: si te borran, lo pierdes con el resto. No cuenta para la liga ni para los desafíos, y no lo hay en las partidas privadas ni en las ${to('modes', 'eliminaciones')}, que en su lugar tienen premios.</p>
+<p><strong>La primera subida de cada día te da ${p.plot.daily.extra} más,</strong> si has ganado al menos ${p.plot.daily.least} en esa vida. Hace falta una cuenta, y el día cambia a medianoche UTC.</p>
 <h2>Que no te pillen</h2>
 <ul class="plain">
 <li>Aléjate de las carreteras y de las máquinas. El rayo solo se ve desde unos ${p.sight} metros, así que cuanta menos gente pase por ahí, mejor.</li>
@@ -318,7 +319,7 @@ ${p.quickest()}
 <h2 id="traits">Armas con rasgo</h2>
 <p>Un arma que se gana arriesgando puede ser algo distinta de las demás de su clase. Lo ves en su nombre antes de cogerla, y en el suelo la marca un anillo azul. Nunca es mejor sin más: cada rasgo da algo y quita algo.</p>
 ${p.traits()}
-<p>Los tienen los bugs que llevan armas, los cofres dorados, El Monolito y ${to('machines', 'el mercado negro')}. Las máquinas y la armería no. El rasgo va con el arma: si la subes, te lo quedas, y si te borran, pasa a otro.</p>
+<p>Los tienen los bugs que llevan armas, los cofres dorados, El Monolito y ${to('machines', 'el mercado negro')}. Las máquinas y la armería no, y ${to('plot', 'el banco de armas de tu parcela')} puede poner uno. El rasgo va con el arma: si la subes, te lo quedas, y si te borran, pasa a otro.</p>
 <h2>El congelador y el láser</h2>
 <p>Solo se venden en ${to('machines', 'el mercado negro')}. ${to('bugs', 'El Ransomware')} lleva un ${p.t.weapon.freezer.toLowerCase()} y ${to('bugs', 'El Desbordamiento')}, un ${p.t.weapon.laser.toLowerCase()}. También los dan El Monolito y algunos desafíos mensuales. Los dos usan balas de energía, y de cada una salen varios disparos.</p>
 <ul class="plain">
@@ -554,12 +555,21 @@ ${p.figure('shapes', 'Ocho de los cuerpos, cada uno con un complemento distinto'
 ${p.machines(['Servidor', 'Precio', 'Capacidad', 'Energía que usa'], 'compute')}
 ${p.machines(['Central', 'Precio', 'Energía que da', 'Casillas'], 'give')}
 <p>Cuanto más caro es un servidor, más partido le saca a la energía y al sitio. Si no hay energía para todos, el contador se pone rojo y dice cuánta falta. La que hay va a donde da más capacidad, así que otro servidor nunca te deja con menos. Un rack nuevo puede apagar el ordenador viejo hasta que pongas una placa solar. Los que no tienen energía se quedan a oscuras, con un rayo tachado delante, y vuelven en cuanto hay bastante. Nada se rompe nunca.</p>
-<p>La capacidad es para ${to('plot', 'tu liga')}: con ${p.n(10)} de capacidad consigues ${p.plot.points(10)} puntos al día, también mientras no estás. Los servidores te dejan además unos pocos tokens: ${p.plot.tip(10)} al día con una capacidad de ${p.n(10)}, y ${p.plot.tip(1000)} con ${p.n(1000)}. Te esperan en el tarro de la casa, como mucho los de ${p.plot.hours} horas: pulsa en él para recogerlos.</p>
+<p>La capacidad es para ${to('plot', 'tu liga')}: con ${p.n(10)} de capacidad consigues ${p.plot.points(10)} puntos al día, también mientras no estás. También sirve para mejorar el ${to('plot', 'banco de armas')}. Los servidores no dan tokens: esos se ganan en la isla.</p>
 <p>A los molinos les gusta el espacio. Cada uno da uno más por cada lado sin nada alto justo al lado, hasta ${p.plot.wind}. Los caminos, las flores, los estanques, los bancos y las rocas son bajos, así que el viento pasa por encima.</p>
 <h2>Una casa más grande</h2>
 ${p.houses(['Casa', 'Precio', 'Plantas', 'Servidores que caben'])}
 ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armería arriba, con un reactor y un jardín', 'La más grande, con un megaservidor al lado.')}
 <p>El suelo que ocupará la siguiente casa sale marcado mientras construyes. Las cosas pequeñas se apartan solas, y el juego te enseña qué más hay que mover. Tus tokens guardados llenan los tanques de la planta baja, y tus armas, tu armadura y tus consumibles se ven en la pared, y caben más en el ático cuando lo tengas. Pulsa ahí para prepararte para una partida.</p>
+<h2>El ${p.t.plot.what.workbench.toLowerCase()}</h2>
+<p>Les pone a tus armas los ${to('weapons', 'rasgos')} que traigas de la isla. Está en <strong>${p.t.plot.house}</strong> y tiene varios niveles. Cada uno se paga con tokens y pide más capacidad que el anterior.</p>
+${p.bench(['Nivel', 'Precio', 'Capacidad que pide', 'Espera después de cada arma'])}
+<ul>
+<li><strong>Para aprender un rasgo,</strong> desmonta un arma guardada que lo tenga. Te quedas sin el arma, y el banco conoce el rasgo para siempre.</li>
+<li><strong>Para ponerlo,</strong> elige un arma guardada que no tenga ninguno. Cuesta ${p.plot.bench.cost}, y después el banco tiene que esperar.</li>
+<li><strong>No vale para todo.</strong> Las armas básicas y las protegidas se quedan como están. ${p.plot.bench.never ? `Hay rasgos que serían demasiado fuertes si pudieras elegirlos, así que con este no trabaja: ${p.plot.bench.never}. ` : ''}Algún otro no vale para todas las armas. Te avisa antes de que pierdas nada.</li>
+<li><strong>Un arma con rasgo ocupa ${p.plot.bench.worth} más</strong> de los ${p.n(p.ENTRY.at(-1)!)} que puedes meter, venga de donde venga el rasgo.</li>
+</ul>
 <h2>Colores</h2>
 <p>En <strong>${p.t.plot.paint}</strong> eliges el tejado y las paredes, y los ves en tu casa antes de pagar. Tres de cada son gratis. Los demás cuestan hasta ${p.plot.paint}, una sola vez, y luego los cambias cuando quieras.</p>
 <h2>Un jardín a tu gusto</h2>
@@ -581,8 +591,9 @@ ${p.figure('plot-tower', 'Una torre con seis plantas de servidores y una armerí
 <h2>La ciudad</h2>
 ${p.figure('city-es', 'Una ladera junto al mar con tres calles de casas, desde pequeñas hasta torres, con nombres encima', 'La parcela dorada es la tuya, y las torres enseñan hasta dónde puede crecer una casa.')}
 <p>Con <strong>${p.t.city.title}</strong>, en el menú y en tu parcela, vas a una ladera junto al mar con ${p.city.plots} parcelas en ${p.city.streets} calles. Se va a mirar, y nadie puede tocar ni llevarse nada de la parcela de otro. Donde no hay una persona hay un bot, y siempre lo dice.</p>
-<p>Al principio solo miras, y nadie te ve. Si te gusta, pulsa <strong>${p.t.city.live}</strong>. Desde entonces tus vecinos ven tu nombre, tu bit, tu casa y lo que hay en tu parcela. Nunca ven tus tokens, tus armas ni cuándo has estado allí. Con el botón del ojo dejan de verte, y vuelven a verte, cuando tú quieras. Si faltas ${p.city.away} días, otra persona puede ocupar tu sitio. Tu parcela sigue siendo tuya, y puedes volver a mudarte. Si la parcela de alguien dibuja algo ofensivo, el botón de la bandera sirve para avisar.</p>
+<p>Al principio solo miras, y nadie te ve. Si te gusta, pulsa <strong>${p.t.city.live}</strong>. Desde entonces tus vecinos ven tu nombre, tu bit, tu casa, lo que hay en tu parcela y tu mejor ronda de la semana en el campo de tiro. Nunca ven tus tokens, tus armas ni cuándo has estado allí. Con el botón del ojo dejan de verte, y vuelven a verte, cuando tú quieras. Si faltas ${p.city.away} días, otra persona puede ocupar tu sitio. Tu parcela sigue siendo tuya, y puedes volver a mudarte. Si la parcela de alguien dibuja algo ofensivo, el botón de la bandera sirve para avisar.</p>
 <ul>
+<li>El botón de la diana te lleva al campo de tiro: un minuto de dianas con el arma de la semana, la misma para todos, o práctica sin reloj con cualquier arma y rasgo. Allí no se gasta ni se gana nada, salvo un puesto en el marcador de tu ciudad, que empieza de cero cada lunes.</li>
 <li>Pulsa en una casa para ir a verla, y otra vez para mirar dentro. Con la rueda o con dos dedos haces lo mismo, y vuelves a ver toda la ciudad.</li>
 <li>En una calle, arrastra de lado para pasear por ella, o arriba y abajo para cambiar de calle. Con el teclado, usa las flechas, <kbd>Intro</kbd> para acercarte y <kbd>Esc</kbd> para volver.</li>
 </ul>

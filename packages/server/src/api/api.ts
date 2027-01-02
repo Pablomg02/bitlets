@@ -3,6 +3,7 @@ import { BOT_CHOICES, isMode, FIRST_THINGS, PROTOCOL, THING_IDS, VERSION, known,
 import type { Config } from '../config.ts';
 import type { Rooms } from '../match/rooms.ts';
 import type { Accounts, Refusal, Signed } from '../storage/accounts.ts';
+import { ROUND_BODY, type Rounds } from '../rounds.ts';
 import { Busy } from '../storage/passwords.ts';
 import { KEPT_DAYS, type Entry, type Session } from '../storage/sessions.ts';
 import { totpUri } from '../storage/totp.ts';
@@ -22,11 +23,13 @@ export const BUILDS_PER_MINUTE = 300;
 export const VISITS_PER_MINUTE = 60;
 /** Times that one address may ask for its league in a minute. Each page that shows it asks once. */
 export const LEAGUES_PER_MINUTE = 60;
-const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, not_last: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, no_thing: 404, slow_down: 429 };
+/** Rounds of the firing range that one address may start, and send, in a minute. One lasts a minute, and playing it again is what costs the most of all that somebody can ask for. */
+export const ROUNDS_PER_MINUTE = 10;
+const STATUS: Partial<Record<Refusal, number>> = { wrong: 401, need_code: 401, bad_code: 401, ticket_expired: 401, signed_out: 401, name_taken: 409, name_removed: 409, playing: 409, too_soon: 409, not_found: 404, not_enough: 409, already_bought: 409, new_price: 409, taken: 409, not_now: 409, not_yours: 409, not_last: 409, biggest: 409, plot_full: 409, no_space: 409, armory_full: 409, low_capacity: 409, top_level: 409, no_bench: 409, bench_waits: 409, known_trait: 409, not_that_trait: 409, not_that_weapon: 409, no_thing: 404, no_round: 409, slow_down: 429 };
 
-export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number) {
+export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now: () => number, rounds: Rounds) {
   // Limits on a name are per address too: otherwise anyone could lock a player out by failing on purpose.
-  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now), ranked = new Limiter(LEAGUES_PER_MINUTE, MINUTE, now);
+  const tries = new Limiter(10, 5 * MINUTE, now), attempts = new Limiter(40, 5 * MINUTE, now), signups = new Limiter(config.signupsPerHour, 60 * MINUTE, now), opened = new Limiter(10, 10 * MINUTE, now), invited = new Limiter(10, 10 * MINUTE, now), looked = new Limiter(60, MINUTE, now), suggested = new Limiter(SUGGESTIONS_PER_HOUR, 60 * MINUTE, now), requests = new Limiter(REQUESTS_PER_MINUTE, MINUTE, now), built = new Limiter(BUILDS_PER_MINUTE, MINUTE, now), visited = new Limiter(VISITS_PER_MINUTE, MINUTE, now), ranked = new Limiter(LEAGUES_PER_MINUTE, MINUTE, now), shot = new Limiter(ROUNDS_PER_MINUTE, MINUTE, now);
 
   const cookie = (req: IncomingMessage, token: string, seconds: number | null) => ({ 'Set-Cookie': sessionCookie(req, config.trustProxy, token, seconds) });
   const key = (name: unknown) => (typeof name === 'string' ? name.toLowerCase().slice(0, 40) : '');
@@ -42,7 +45,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
 
   /** How many kinds of things the page knows: see `known`. One from before that was asked says nothing. */
   const kindsOf = (req: IncomingMessage) => { const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('knows')); return Number.isSafeInteger(n) && n > 0 ? n : FIRST_THINGS; };
-  const plotFor = <T extends PlotState>(req: IncomingMessage, r: T): T => { const n = kindsOf(req); return n >= THING_IDS.length ? r : { ...r, plot: { ...r.plot, things: known(r.plot.things, n), ...(r.plot.gifts ? { gifts: r.plot.gifts.filter((k) => THING_IDS.indexOf(k) < n) } : {}), /* It may be about something that it does not know. */ ...(r.plot.past ? { past: { n: r.plot.past.n, done: [] } } : {}) } }; };
+  const plotFor = <T extends PlotState>(req: IncomingMessage, r: T): T => { const n = kindsOf(req); return n >= THING_IDS.length ? r : { ...r, /* What servers had left for them: a page from then adds to it. */ waiting: 0, plot: { ...r.plot, things: known(r.plot.things, n), ...(r.plot.gifts ? { gifts: r.plot.gifts.filter((k) => THING_IDS.indexOf(k) < n) } : {}), /* It may be about something that it does not know. */ ...(r.plot.past ? { past: { n: r.plot.past.n, done: [] } } : {}) } }; };
   const cityFor = (req: IncomingMessage, text: string): string => { const n = kindsOf(req); if (n >= THING_IDS.length) return text; const c = JSON.parse(text) as CityState; return JSON.stringify({ ...c, people: c.people.map((p) => ({ ...p, plot: { ...p.plot, things: known(p.plot.things, n) } })) }); };
   const showCity = async (req: IncomingMessage, res: ServerResponse, session: Session, enter: boolean) => { const text = await accounts.city(session, enter), r = text && cityFor(req, text); /* With whose it is: another tab may have changed the account, and then the page is not to take it as its own. */ return r ? longJson(req, res, `{"name":${JSON.stringify(accounts.nameOf(session.account))},${r.slice(1)}`) : refused(res, 'signed_out'); };
 
@@ -60,9 +63,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       if (!session) return refused(res, 'signed_out'); if (!visited.ok(address)) return refused(res, 'slow_down');
       return showCity(req, res, session, false);
     }
+    // Only looking, as with the city: it makes nobody visible.
+    if (route === 'GET /api/me/range') { if (!session) return refused(res, 'signed_out'); return ranked.ok(address) ? json(res, 200, { name: accounts.nameOf(session.account), ...accounts.range(session.account) }) : refused(res, 'slow_down'); }
     if (req.method === 'GET') return json(res, 404, { error: 'not_found' });
     if (!sameOrigin(req, config.trustProxy)) return json(res, 403, { error: 'origin' });
-    const body = await readBody(req); if (!body) return json(res, 400, { error: 'bad_request' });
+    const body = await readBody(req, session && route === 'POST /api/me/range/score' ? ROUND_BODY : undefined); if (!body) return json(res, 400, { error: 'bad_request' });
 
     // Only a plain yes keeps anyone signed in. With two-step verification it is asked next to the password, and the ticket remembers it.
     const device = deviceOf(req.headers['user-agent']), used = attempts.used(address), browser = { device, session, keep: body.keep === true, used };
@@ -154,10 +159,11 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
         if (body.as !== name) return json(res, 409, { error: 'other_account' }); const no = accounts.equip(who, body.outfit, body.cost, rooms.marksOf(id));
         return no ? refused(res, no) : json(res, 200, { profile: accounts.profile(id) });
       }
-      case 'POST /api/me/plot': case 'POST /api/me/plot/collect': case 'POST /api/me/plot/errand': {
+      // Servers give no tokens any more. A page from before asks for them, and gets the plot and nothing else.
+      case 'POST /api/me/plot': case 'POST /api/me/plot/collect': case 'POST /api/me/plot/errand': case 'POST /api/me/plot/bench': {
         if (!built.ok(address)) return refused(res, 'slow_down');
-        const r = path.endsWith('/collect') ? accounts.collect(who) : path.endsWith('/errand') ? accounts.errand(who, body.ask) : accounts.build(who, body.do, body.cost);
-        return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify({ ...plotFor(req, r), profile: accounts.profile(id) }));
+        const r = path.endsWith('/collect') ? accounts.plot(who) : path.endsWith('/errand') ? accounts.errand(who, body.ask) : path.endsWith('/bench') ? accounts.bench(who, body.ask, body.cost) : accounts.build(who, body.do, body.cost);
+        return typeof r === 'string' ? refused(res, r) : longJson(req, res, JSON.stringify({ ...plotFor(req, r), ...(path.endsWith('/collect') ? { got: 0 } : {}), profile: accounts.profile(id) }));
       }
       case 'PUT /api/me/ranking': if (typeof body.show !== 'boolean') return json(res, 400, { error: 'bad_request' }); accounts.setInRanking(id, body.show); return json(res, 200, {});
       // From then on the neighbours see it. A link in another site can make a browser ask for something, but not like this.
@@ -175,6 +181,18 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'POST /api/me/league': {
         if (typeof body.as !== 'string') return json(res, 400, { error: 'bad_request' }); if (body.as !== name) return json(res, 409, { error: 'other_account' });
         if (!ranked.ok(address)) return refused(res, 'slow_down'); const r = accounts.league(session, body.told); return r ? json(res, 200, { name, ...r }) : refused(res, 'signed_out');
+      }
+      // `version` is the one of the page. With other rules, what was pressed would not come to the same.
+      case 'POST /api/me/range/start': {
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (body.version !== VERSION) return json(res, 409, { error: 'version' });
+        return shot.ok(address, 'start') ? json(res, 200, rounds.start(id)) : refused(res, 'slow_down');
+      }
+      // Only the server says how many points there are: it plays the round again with what was pressed, which is all that it is sent.
+      case 'POST /api/me/range/score': {
+        if (body.as !== name) return json(res, 409, { error: 'other_account' }); if (!shot.ok(address, 'score')) return refused(res, 'slow_down');
+        const r = await rounds.finish(id, body.round, body.tape); if (typeof r === 'string') return refused(res, r);
+        // The account may have gone meanwhile.
+        const counted = accounts.addRound(id, r); return counted === null ? refused(res, 'signed_out') : json(res, 200, { name, points: r.points, counted, ...accounts.range(id) });
       }
       case 'PUT /api/me/name': {
         const r = await guarded(name, () => accounts.rename(who, body.name, body));
@@ -210,7 +228,7 @@ export function createApi(config: Config, accounts: Accounts, rooms: Rooms, now:
       case 'DELETE /api/me/name/notice': accounts.nameSeen(session); return json(res, 200, {});
       case 'DELETE /api/me/progress': {
         const r = await guarded(name, () => accounts.clearProgress(who, body, playing));
-        return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
+        if (typeof r !== 'string') rounds.forget(id); return typeof r === 'string' ? refused(res, r) : json(res, 200, { profile: accounts.profile(id) });
       }
       case 'DELETE /api/me': {
         const r = await guarded(name, () => accounts.erase(who, body, playing));

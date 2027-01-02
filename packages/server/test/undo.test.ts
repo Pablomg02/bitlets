@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FIRST_PAINT, GIFT, HOUSES, PAINTS, PLOT, THINGS, WEEKLY, act, newPlot, saleOf, shelfAt, tipOf, weekEnds, weekOf, type Plot, type PlotAction, type PlotState, type Thing, type ThingId } from '@bitlets/shared';
+import { FIRST_PAINT, GIFT, HOUSES, PAINTS, PLOT, THINGS, WEEKLY, act, newPlot, saleOf, shelfAt, weekEnds, weekOf, type Plot, type PlotAction, type PlotState, type Thing, type ThingId } from '@bitlets/shared';
 import { Accounts } from '../src/storage/accounts.ts';
 import { openDatabase } from '../src/storage/database.ts';
 import { mend, readAction } from '../src/storage/plots.ts';
@@ -48,10 +48,10 @@ test('what was on sale last week comes back for what it gave, and the full plot 
   let k = 0; for (let y = 0; y < 18 && k < 200; y++) for (let x = 0; x < 18; x++) { const o = put('hedge', x, y), r = act(a.plot(), o, time); if (r === 'plot_full') k = 200; else if (typeof r !== 'string') a.go(o); } time += HOUR; assert.equal(k, 200);
   const first = a.plot().things.find((t) => t.kind === 'hedge')!, full = is(a.plot()); a.go({ a: 'sell', id: first.id }); a.go(put('hedge', first.x, first.y), second); a.go(a.undo()); a.go(a.undo()); assert.deepEqual(is(a.plot()), full);
 });
-test('a tip, a league point or a place cannot be made by undoing', async () => {
-  const a = await someone(60_000); a.plot(); const first = a.worth(); let got = 0;
-  for (let i = 0; i < 40; i++) { a.go(put('rack', 1, 0, 0)); const { id } = last(a.plot()); time += 4 * MIN; a.go({ a: 'sell', id }); time += 4 * MIN; a.go(a.undo()); a.go({ a: 'sell', id }); time += MIN; const r = accounts.collect({ session: a.session }); assert.ok(typeof r !== 'string'); got += r.got; }
-  assert.ok(got <= tipOf(2), String(got)); const { tokens, spent } = a.worth(); assert.deepEqual([tokens + spent, spent], [first.tokens + got, 0]);
+test('a token or a place cannot be made by undoing', async () => {
+  const a = await someone(60_000); a.plot(); const first = a.worth();
+  for (let i = 0; i < 40; i++) { a.go(put('rack', 1, 0, 0)); const { id } = last(a.plot()); time += 4 * MIN; a.go({ a: 'sell', id }); time += 4 * MIN; a.go(a.undo()); a.go({ a: 'sell', id }); time += MIN; }
+  const { tokens, spent } = a.worth(); assert.deepEqual([tokens + spent, spent], [first.tokens, 0]);
   // Less counted as spent than what was paid: undoing must not make more of it count.
   a.go(put('solar', 4, 7)); time += HOUR; db.prepare('UPDATE plots SET spent = 50 WHERE account = ?').run(a.id); a.go({ a: 'sell', id: last(a.plot()).id }); assert.deepEqual(a.plot().past!.done, []);
 });

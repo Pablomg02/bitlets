@@ -279,6 +279,7 @@ ${p.uploads()}
 <p>The more you win in one life, the more uploading adds. The most, with ${p.n(p.BONUS.at(-1)!.from)} tokens, doubles it. Spending does not take you back a step. What you brought does not count. The line under your tokens says how many are missing for the next step.</p>
 ${p.bonus()}
 <p>It is only yours once you have uploaded: if you get deleted, you lose it with the rest. It does not count for the league nor for challenges, and there is none in private matches nor in ${to('modes', 'eliminations')}, which have prizes instead.</p>
+<p><strong>The first upload of each day gives you ${p.plot.daily.extra} more,</strong> if you have won at least ${p.plot.daily.least} in that life. You need an account, and the day changes at midnight UTC.</p>
 <h2>Not getting caught</h2>
 <ul class="plain">
 <li>Get away from roads and machines. The beam can only be seen from about ${p.sight} metres, so the fewer people around, the better.</li>
@@ -318,7 +319,7 @@ ${p.quickest()}
 <h2 id="traits">Weapons with a trait</h2>
 <p>A weapon won with a risk may be a bit different from the rest of its kind. You see it in its name before you take it, and a blue ring marks it on the ground. It never makes a weapon simply better: each trait gives something and takes something away.</p>
 ${p.traits()}
-<p>The bugs that carry weapons, the golden chests, The Monolith and ${to('machines', 'the black market')} have them. Machines and the armoury do not. The trait stays with the weapon: if you upload it, you keep it, and if you are deleted, somebody else gets it.</p>
+<p>The bugs that carry weapons, the golden chests, The Monolith and ${to('machines', 'the black market')} have them. Machines and the armoury do not, and ${to('plot', 'the workbench of your plot')} can put one on. The trait stays with the weapon: if you upload it, you keep it, and if you are deleted, somebody else gets it.</p>
 <h2>The freezer and the laser</h2>
 <p>They are only sold in ${to('machines', 'the black market')}. ${to('bugs', 'The Ransomware')} carries a ${p.t.weapon.freezer.toLowerCase()} and ${to('bugs', 'The Overflow')}, a ${p.t.weapon.laser.toLowerCase()}. The Monolith and some monthly challenges give them too. Both use energy bullets, and several shots come out of each one.</p>
 <ul class="plain">
@@ -554,12 +555,21 @@ ${p.figure('shapes', 'Eight of the bodies, each with a different accessory')}
 ${p.machines(['Server', 'Price', 'Capacity', 'Energy it uses'], 'compute')}
 ${p.machines(['Station', 'Price', 'Energy it gives', 'Squares'], 'give')}
 <p>The dearer a server is, the more it does with each bit of energy and of room. If there is not enough energy for all, the counter turns red and says how much is short. What there is goes where it gives the most capacity, so another server never leaves you with less. A new rack may turn off the old computer until you put a solar panel. The ones without energy go dark, with a bolt crossed out in front, and come back as soon as there is enough. Nothing ever breaks.</p>
-<p>Capacity is for ${to('plot', 'your league')}: a capacity of ${p.n(10)} gives ${p.plot.points(10)} points a day, also while you are away. Your servers leave you a few tokens too: ${p.plot.tip(10)} a day with a capacity of ${p.n(10)}, and ${p.plot.tip(1000)} with ${p.n(1000)}. They wait in the jar of the house, up to ${p.plot.hours} hours of them: press on it to collect them.</p>
+<p>Capacity is for ${to('plot', 'your league')}: a capacity of ${p.n(10)} gives ${p.plot.points(10)} points a day, also while you are away. It also opens the levels of the ${to('plot', 'workbench')}. Servers do not give tokens: those come from the island.</p>
 <p>Windmills like room. Each one gives one more for each side with nothing tall right next to it, up to ${p.plot.wind}. Paths, flowers, ponds, benches and rocks are low, so the wind goes over them.</p>
 <h2>A bigger house</h2>
 ${p.houses(['House', 'Price', 'Floors', 'Servers that fit'])}
 ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on top, with a reactor and a garden', 'The biggest one, with a megaserver next to it.')}
 <p>The ground that the next house will take is marked while you build. Small things move out of its way by themselves, and the game shows you what else has to move. Your saved tokens fill the tanks on the ground floor, and your weapons, armour and consumables are on show on the wall, and more of them in the loft once you have one. Press there to get ready for a match.</p>
+<h2>The ${p.t.plot.what.workbench.toLowerCase()}</h2>
+<p>It puts on your weapons the ${to('weapons', 'traits')} that you bring from the island. You find it in <strong>${p.t.plot.house}</strong> and it has levels. Each one is paid with tokens and asks for more capacity than the one before.</p>
+${p.bench(['Level', 'Price', 'Capacity it asks for', 'Wait after each weapon'])}
+<ul>
+<li><strong>To learn a trait,</strong> take apart a stored weapon that has it. You lose the weapon, and the bench knows the trait for ever.</li>
+<li><strong>To put it on,</strong> choose a stored weapon without any. It costs ${p.plot.bench.cost}, and then the bench has to wait.</li>
+<li><strong>It does not work with everything.</strong> Basic weapons and protected ones stay as they are. ${p.plot.bench.never ? `Some traits would be too strong if you could choose them, so it does not do this one: ${p.plot.bench.never}. ` : ''}A few others do not go on every weapon. It tells you before you lose anything.</li>
+<li><strong>A weapon with a trait takes ${p.plot.bench.worth} more</strong> of the ${p.n(p.ENTRY.at(-1)!)} that you can bring in, wherever the trait comes from.</li>
+</ul>
 <h2>Colours</h2>
 <p>In <strong>${p.t.plot.paint}</strong> you choose the roof and the walls, and you see them on your house before you pay. Three of each are free. The rest cost up to ${p.plot.paint}, once, and then you can change back and forth.</p>
 <h2>A garden of your own</h2>
@@ -581,8 +591,9 @@ ${p.figure('plot-tower', 'A tower with six floors of servers and an armoury on t
 <h2>The city</h2>
 ${p.figure('city-en', 'A hillside by the sea with three streets of houses, from small ones to towers, with names above them', 'The golden plot is yours, and the towers show how far a house can grow.')}
 <p><strong>${p.t.city.title}</strong>, in the menu and in your plot, takes you to a hillside by the sea with ${p.city.plots} plots in ${p.city.streets} streets. You go to look at them, and nobody can touch or take anything in the plot of somebody else. Where there is no person there is a bot, and it always says so.</p>
-<p>At first you only look, and nobody sees you. If you like it, press <strong>${p.t.city.live}</strong>. From then on your neighbours see your name, your bit, your house and what is on your plot. They never see your tokens, your weapons or when you were there. The button with an eye lets you stop being seen, and be seen again, whenever you want. If you are away for ${p.city.away} days, somebody else may take your place. Your plot stays yours, and you can move in again. If the plot of somebody draws something offensive, the button with a flag lets you report it.</p>
+<p>At first you only look, and nobody sees you. If you like it, press <strong>${p.t.city.live}</strong>. From then on your neighbours see your name, your bit, your house, what is on your plot and your best round of the week in the firing range. They never see your tokens, your weapons or when you were there. The button with an eye lets you stop being seen, and be seen again, whenever you want. If you are away for ${p.city.away} days, somebody else may take your place. Your plot stays yours, and you can move in again. If the plot of somebody draws something offensive, the button with a flag lets you report it.</p>
 <ul>
+<li>The button with a target takes you to the firing range: a minute of targets with the weapon of the week, the same for everybody, or practice without a clock with any weapon and trait. Nothing is spent or won there, but for a place on the board of your city, which starts again every Monday.</li>
 <li>Press on a house to go and see it, and once more to look inside. The wheel or two fingers do the same, and take you back to see all of the city.</li>
 <li>In a street, drag sideways to walk along it, or up and down to change street. With the keyboard, use the arrows, <kbd>Enter</kbd> to come closer and <kbd>Esc</kbd> to go back.</li>
 </ul>

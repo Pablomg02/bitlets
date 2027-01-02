@@ -14,6 +14,7 @@ import { BEFORE_CITY } from './before-city.ts';
 import { BEFORE_PLOTS } from './before-plots.ts';
 import { BEFORE_SHOP } from './before-shop.ts';
 import { BEFORE_NAMES } from './before-names.ts';
+import { notFirst } from './daily.ts';
 import { QuickPasswords } from './quick-passwords.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bitlets-supplies-')), sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -32,7 +33,7 @@ const stock = (patches: Partial<Stock['patches']>, ammo: Partial<Bullets> = {}):
 const PACK = some(['patch', 'patch', 'smoke'], { pistol: 30, energy: 7 }), PACKED = stock({ patch: 2, smoke: 1 }, { pistol: 30, energy: 7 });
 
 async function someone(supplies = noSupplies(), o: { tokens?: number; armor?: Worn[]; claim?: string } = {}) {
-  const { cookie, body } = await call('POST', '/api/signup', { name: `packer_${++n}`, password: 'correct horse', claim: o.claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account;
+  const { cookie, body } = await call('POST', '/api/signup', { name: `packer_${++n}`, password: 'correct horse', claim: o.claim }), id = server.accounts.session(cookie.split('=')[1]!)!.account; notFirst(join(dir, 'live'), id);
   const give = (outcome: { supplies?: Supplies; armor?: Worn; tokens?: number }) => server.accounts.record(id, { life: newLife(), ending: 'uploaded', tokens: 0, ...outcome });
   give({ supplies, tokens: o.tokens ?? 0 }); for (const armor of o.armor ?? []) give({ armor });
   return { cookie, id, give, claimed: body.claimed, has: () => server.accounts.supplies(id), worn: () => server.accounts.storedArmor(id).map(({ armor, points }) => ({ id: armor, points })), piece: () => server.accounts.storedArmor(id)[0]!.id, tokens: () => server.accounts.profile(id)!.tokens };

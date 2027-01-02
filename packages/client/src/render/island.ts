@@ -59,7 +59,12 @@ export class Island {
   private plan(x: number, y: number) {
     const tiles: [number, number][] = [], far = ([i, j]: [number, number]) => Math.hypot((i + 0.5) * TILE_W - x, (j + 0.5) * TILE_H - y);
     for (let j = 0; j < TILES_Y; j++) for (let i = 0; i < TILES_X; i++) tiles.push([i, j]);
-    this.pending.push(() => this.sea(), ...tiles.sort((a, b) => far(a) - far(b)).map((t) => () => this.tile(...t)));
+    // Only the pending tiles keep these builders alive. A new plan after a context loss starts from scratch.
+    const ground = new Mesher(), solid = new Mesher(false, 9), windows = new Mesher(true), bulbs = new Mesher(true);
+    this.pending.push(() => this.sea(solid), ...tiles.sort((a, b) => far(a) - far(b)).map(([i, j]) => () => {
+      ground.reset(21 + i + j); solid.reset(22 + i * 3 + j); windows.reset(); bulbs.reset();
+      this.tile(i, j, ground, solid, windows, bulbs);
+    }));
   }
   get ready() { return this.pending.length === 0; }
   buildNext() { this.pending.shift()?.(); }
@@ -141,8 +146,8 @@ export class Island {
     const piece = (x: number, y: number) => clamp(Math.floor(((x - x0) / TILE_W) * nx), 0, nx - 1) + nx * clamp(Math.floor(((y - y0) / TILE_H) * ny), 0, ny - 1);
     for (const g of m.split(nx * ny, piece, keep)) this.fixed(g, material, shadow);
   }
-  private sea() {
-    const g = new Mesher(false, 9), c = 260, at = (i: number, j: number): Point => [i * c + (noise(i, j, 4) - 0.5) * 150, -9 - noise(i, j, 5) * 5, j * c + (noise(i, j, 6) - 0.5) * 150];
+  private sea(g: Mesher) {
+    const c = 260, at = (i: number, j: number): Point => [i * c + (noise(i, j, 4) - 0.5) * 150, -9 - noise(i, j, 5) * 5, j * c + (noise(i, j, 6) - 0.5) * 150];
     for (let i = -14; i < WORLD_W / c + 14; i++) for (let j = -14; j < WORLD_H / c + 12; j++) {
       const shore = coast((i + 0.5) * c, (j + 0.5) * c); if (shore > 420) continue;
       g.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), mix('#97e0ee', '#6fb6e6', clamp(-shore / 1600, 0, 1)), 0.05);
@@ -152,10 +157,9 @@ export class Island {
     for (const part of g.split(count * count, (x, z) => side(x, WORLD_W) + count * side(z, WORLD_H))) this.fixed(part, this.water, false, false);
   }
 
-  private tile(ti: number, tj: number) {
+  private tile(ti: number, tj: number, ground: Mesher, solid: Mesher, windows: Mesher, bulbs: Mesher) {
     const w = this.world, x0 = ti * TILE_W, y0 = tj * TILE_H, x1 = x0 + TILE_W, y1 = y0 + TILE_H, code = tileAt(x0 + 10, y0 + 10), town = 'PAG'.includes(code), rng = new Rng(100 + ti * 7 + tj * 31), r = rng.next;
     const inside = (x: number, y: number) => x >= x0 && x < x1 && y >= y0 && y < y1;
-    const ground = new Mesher(false, 21 + ti + tj), solid = new Mesher(false, 22 + ti * 3 + tj), windows = new Mesher(true), bulbs = new Mesher(true);
     this.soil(ground, ti, tj);
     if (code === 'P' || code === 'G') for (let x = 800; x < 1960; x += 76) for (let y = 30; y < 600; y += 76) if (r() > 0.03) solid.box(x0 + x + 36, 0, y0 + y + 36, 74, 2 + r() * 1.4, 74, Math.floor(x / 76 + y / 76) % 2 ? P.plaza : P.plaza2, { jitter: 0.02 });
     // The rest of the square: one of its corners already has the floor of every town.

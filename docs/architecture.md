@@ -23,6 +23,7 @@ browser ──HTTP──> /            static client
 - What a weapon does is always asked with `gunStats` (`content.ts`), which knows about its trait. `WEAPONS` is only for what does not depend on one.
 - The island is in `packages/shared/src/world.ts`, made of tiles that go in rings: `ringAt` says how far in a place is. What lives in each ring and what its boxes hold is in `content.ts`, and
   where everything starts and comes back in `sim/places.ts`.
+- A simulation can happen on another ground: `SimOptions.world` is anything that answers the questions of `Ground` (`world.ts`), and `lead` moves the bugs that somebody puts in it. The island has the bugs, the boxes and the market, so it goes with `bugs: false`. In the browser, `Match` takes the same ground.
 - A bug that is only strolling moves at every third tick, as often as positions are sent, and half as often if nobody has it on the screen (`rests` in `sim/bugs.ts`). What it owes is added up, so it goes as far.
 - Boxes, which players know as chests, are in `sim/boxes.ts`, and what makes a shell, a worm and a miner different in `sim/kinds.ts`. The browser of whoever opens a box is only told which one, and counts the seconds.
 - The Ransomware and The Overflow are in `sim/big.ts`. The rest of the bugs that carry a weapon are in `sim/armed.ts`, and how each weapon is used by them in `WIELD`. How wide The Overflow is comes from its health (`girthOf`), so it is not sent.
@@ -245,13 +246,13 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
 - **The plot** (`packages/shared/src/plot.ts`) is one row of `plots`, with everything that is in it as JSON. The page and the server decide with the same function, `act`: the page to show it at once, and the
   server again with what is stored, in the transaction that moves the tokens. So of two tabs, the second finds the place taken, the thing sold or another price.
   - A request says one action and the cost that the page has shown. `readAction` (`src/storage/plots.ts`) copies what the rules know out of it and nothing else.
-  - The tip is worked out when somebody asks, with the clock of the server. Each change first settles what there was with the servers from before it. `collect` pays whole tokens and leaves the fraction.
   - Each thing keeps what was paid for it (`paid`) and, while all of it comes back, when (`at`). `now` in `PlotState` is the clock of the server, for the page to work out the same. If one of them is a moment late, the cost is another one and nothing is sold.
     `at` goes away with the next change after those minutes. What was there from the start, and the first computer, have no `paid` and give nothing back.
   - **What was done in the last minutes** is in `past`: how each thing or colour was before, what that change cost, and `n`, which counts every change that there has been. `act` writes it down, and `undo` puts everything back as it was for the same tokens the other way round.
     A request to undo says the `n` that the page has seen, so if another tab has done something since, nothing happens (`not_last`). Only the last change can go, so there is always room for what comes back. With `on`, a change goes together with the one before it, as the pieces of a path do, and ends with the first of them: otherwise something could be earning and still be given back whole.
     It is in the same JSON as the things, as a first element without a number, so whoever only reads things passes over it. It is emptied when the house grows, when `mend` has had to change anything, and when less had counted as `spent` than what was paid. What is too old goes with the next change.
-  - What is so new that all of it comes back makes no tip, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making tokens. [Leagues](#weekly-leagues) count in the same way.
+  - What is so new that all of it comes back does not count for [leagues](#weekly-leagues) nor for the workbench, and neither does its energy (`earning`). Otherwise, buying servers and giving them back every nine minutes would be a way of making points.
+  - Servers gave tokens once. The migration that ended it paid what was waiting, with a function of its own (`src/storage/last-tip.ts`) that nothing else uses. `/api/me/plot/collect` stays for the pages from before, and always answers that there was nothing. `at` in `plots` is when it last changed, for the leagues.
   - What goes in is added to `spent` of the account, and to `spent` of the plot. Selling takes what was paid away from both and gives back that or half, so no circle raises a place in the ranking.
   - **When the rules change,** `mend` puts back what still fits, in order. What does not is given back at what was paid for it, also if its kind is not in the game any more. So a price, a kind or a place can change without breaking a plot. What was
     stored before prices were written down counts as if it had cost what it costs today.
@@ -259,8 +260,11 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   - The [errands](design.md#errands-from-the-house) are in `packages/shared/src/errands.ts` and `src/storage/errands.ts`, one row of `errands` for each one begun. They move inside `record`, in the same transaction as the rest of what a life leaves, and only there.
     `POST /api/me/plot/errand` chooses one or takes what it gives. What was given is that row and not the thing in the plot, so `act` refuses a second one and putting it away loses nothing. Its price is 0 and its `paid` too.
   - **A page from before does not know new kinds.** Each one says how many it knows (`?knows=`), and whoever says nothing gets those that there were then. So `THINGS` only grows at the end.
+  - **The [workbench](design.md#the-workbench)** (`packages/shared/src/bench.ts`, `src/storage/benches.ts`) is a thing with a `level`, bought and improved with `act` like the rest. What it knows and when it was last used are a row of `benches`, so selling it loses nothing and skips nothing.
+    `POST /api/me/plot/bench` says what to do, the row of the weapon and the cost that the page has shown. `useBench` decides, for the page and in the transaction that takes the weapon or the tokens. Of two tabs, the second finds the weapon gone, one that already has a trait, or a bench that waits. A weapon that is in a match is not in `stored`, so it is not found.
+    Using it takes `at` away from the bench and forgets the changes that had it, or one could use the best one and get everything back. The marks of what was bought in the armoury go with the trait, so a bought weapon is still one after the bench.
   - The colours are in `paint`, a column of their own. `PAINTS` has their names and prices. What each one looks like is for the page.
-  - A plot exists from the first time that its owner opens it. The tip counts from then.
+  - A plot exists from the first time that its owner opens it.
 - A look (`Look`) travels once to each person who meets the bit. Paints, trails and what comes with an upload are part of it, and the browser of whoever is watching draws them. Only a way of deleting goes in the
   effect itself, because who did it may be far away or hidden.
 - Every row about an account can be downloaded, except the secrets that protect it, and goes away with it.
@@ -326,7 +330,7 @@ SQLite works in the thread that runs the matches. Measured with 200,000 accounts
   also if the server was stopped.
 - **A week is closed for a whole group,** 14 at most, when the first of them does anything in another week. The rest have not touched their plots since, or it would be closed already. Each one gets a place, goes up or down, and keeps how it ended (`last`) until
   the page says that it has told them.
-- **Whoever asks, builds, collects or ends a public match is in the league of that week,** with their points since Monday. Until [the league has opened](#what-the-menu-opens) for an account only asking does it, and the rest writes the points down without a group. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
+- **Whoever asks, builds or ends a public match is in the league of that week,** with their points since Monday. Until [the league has opened](#what-the-menu-opens) for an account only asking does it, and the rest writes the points down without a group. The group is the last one of their league, or a new one if it is full, and the seat is any of the free ones. `UNIQUE (week, league, grp, seat)` has the last word.
 - **Bots are not in the database, nor sent.** `standings` puts one in every seat for which the server names nobody, in the page and in the server. Everybody is in the table that they see: whoever hides is a bot in those of the others, also when the week is closed.
 - **Others see each one as they were at midnight** (UTC): the points of then (`seen`), and what the servers of then have computed since (`pace`), or what was already shown (`held`) while that is more, which is when somebody has sold servers. Whoever takes part for the first time in a week is a bot for them until the next midnight.
 - **`POST /api/me/league`** answers with the group. It is not a `GET` because it gives a place, and it carries whose page it is, as in the city. `GET /api/me` only closes a week that has ended: it has the league and `last`. If the rules have changed, `GET /api/me/plot` changes the plot: then the points so far are written down without a group, and nobody is in one until they do something themselves.
@@ -356,6 +360,21 @@ Measured with a group of 14 of the fullest plots: an answer takes 1 to 2 ms, clo
 
 Measured with 14 of the fullest plots, 323 things each: 254 KB, that travel as 23. The first answer takes 13 ms, in pieces of 1.7 (2.3 at most), and the next ones 1. With 60 requests at once from another program they are all answered in 0.1 to 0.5 s, and the longest pause is
 from 3 to 23 ms on a busy laptop: as much as 60 requests for `/api/config`, which do nothing. Finding a city takes 2 ms with 20,000 people who live in one, and 8 with 200,000.
+
+### Played alone, and checked
+
+Something that somebody plays alone runs in their browser, and the server plays it again to know how it went. The [firing range](design.md#the-firing-range) is the first one.
+
+- **`packages/shared/src/tape.ts`** writes down what is pressed on each step, in four letters whatever it is: a tape. What is played is what the tape says and not what was pressed, so rounding is the same on both sides. Anything that only depends on how it starts and on those steps, and that ends by
+  itself, is a `Playable`.
+- **`src/judge.ts`** plays a tape again, one at a time and in pieces of 2 ms with 15 of rest, so it never takes more than an eighth of the thread of the matches, however many wait. It knows nothing of what is played. It takes 12 at most, and the rest are told to come back.
+- **`src/rounds.ts`** gives the seed and the weapon, remembers since when, and takes each round once, on time and with all its steps. It is in memory: if the server stops, the rounds on their way are lost. The answer is kept for a minute, for a page that has not heard it. Starting over forgets all of it, also what is being played again at that moment, so nothing comes back.
+- **`src/storage/ranges.ts`** keeps the best round of each account, of one week. The daily job deletes those of the weeks before.
+- **`POST /api/me/range/start`** refuses a page of another version, because with other rules the same steps would come to something else. **`POST /api/me/range/score`** is the only request that may be longer than 4 KB, and only with a session. **`GET /api/me/range`** gives the board: only people, as in the city.
+- **Browsers do not agree on the last digit** of `Math.sin`, `Math.hypot` and the like. It makes no difference to the points, and a test changes that digit at random to make sure. Firefox and Node gave exactly the same in 40 rounds. If it ever made a difference, the number of the server is the one that counts and the one that is
+  shown.
+
+A tape of the firing range is 15 KB, and playing it again takes from 11 to 14 ms of one laptop core (Ryzen AI 7 350, Node 22, with other work going on), and 50 the first time after starting. With the pauses it is an answer in about 0.4 s, and 12 at once are all done in 5.
 
 ### Two-step verification
 
@@ -434,7 +453,7 @@ With `SUGGESTIONS=true` the menu has a form, which also opens at `/suggest`, and
 | `src/install` | Putting the game on the home screen: which browsers can, how, and what the menu says about it |
 | `src/i18n` | All the texts. English is the reference and the tests check that Spanish matches |
 | `src/plot` | One's own plot: its picture, the camera, choosing where things go and what to do next |
-| `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours |
+| `src/city` | The city: its picture, the camera that goes from the hill to a street, and visiting the neighbours. `range-page.ts` is the firing range, which is drawn as a match, and `shots.ts` the round that goes on in the page |
 | `src/attract.ts` | The match between bots behind the menu, simulated in the browser |
 | `src/demo.ts` | The demonstrations of the cards: a few seconds of a real match, with the rules of `packages/shared` |
 
@@ -532,9 +551,9 @@ Leave some room for busy moments.
 
 After the players join, `--local` measures the server's average CPU use as a percentage of one core and the highest observed resident
 memory in MiB. It samples RSS at the start, every second and at the end, so short peaks can be missed. With `--json` these are
-`server.cpuPercent` and `server.peakRssMiB`. The process includes the fixed cost of running the source with `tsx`. A bundled server
-can use less memory. The simulated players compete for CPU on the same computer, so check the tool's own load before drawing
-conclusions about how many players fit.
+`server.cpuPercent` and `server.peakRssMiB`. The tool builds the current server and its workers in a temporary directory before the
+test. The figures exclude the build and the simulated players. Those players compete with the server for CPU, so check the tool's
+own load before drawing conclusions about how many players fit.
 
 To measure an existing server, start it with `MAX_PER_ADDRESS=1000` and run `npm run loadtest -- --players 200 --seconds 60`.
 Use `--url` for another address. It only accepts servers on the same computer unless you say the server is yours.
