@@ -21,13 +21,17 @@ export const isWhole = (f: Frame) => f.k * WORLD_W <= f.w + 1 && f.k * WORLD_H <
  * What is close and the radar draws, from the least to the most important. Nothing of it says where a rival is: neither who they are, nor what they ride, nor what helps them. That would change what it
  * takes to surprise somebody, and it is not for a map to decide.
  */
-export function nearby({ loot, vehicles, boxes, bugs }: SceneState): { mark: MarkId | 'token'; x: number; y: number; /** The great bugs are drawn bigger. */ big?: boolean }[] {
-  return [
-    ...loot.filter((l) => l.kind === 'token').map(({ x, y }) => ({ mark: 'token' as const, x, y })),
-    ...loot.filter((l) => l.kind !== 'token').map(({ x, y }) => ({ mark: 'thing' as const, x, y })),
-    ...vehicles.filter((v) => v.driver < 0 && v.battery > 0).map(({ x, y }) => ({ mark: 'ride' as const, x, y })),
-    ...boxes.filter((b) => !b.k).map(({ x, y }) => ({ mark: 'chest' as const, x, y })),
-    ...bugs.filter((b) => !b.helper && b.type !== 'monolith').map(({ x, y, type }) => ({ mark: 'bug' as const, x, y, big: GREAT.has(type) })),
-  ];
+export function eachNearby({ loot, vehicles, boxes, bugs }: SceneState, show: (mark: MarkId | 'token', x: number, y: number, big?: boolean) => void) {
+  for (const l of loot) if (l.kind === 'token') show('token', l.x, l.y);
+  for (const l of loot) if (l.kind !== 'token') show('thing', l.x, l.y);
+  for (const v of vehicles) if (v.driver < 0 && v.battery > 0) show('ride', v.x, v.y);
+  for (const b of boxes) if (!b.k) show('chest', b.x, b.y);
+  for (const b of bugs) if (!b.helper && b.type !== 'monolith') show('bug', b.x, b.y, GREAT.has(b.type));
+}
+/** The same marks as a list, for callers that need to keep them. */
+export function nearby(scene: SceneState) {
+  const marks: { mark: MarkId | 'token'; x: number; y: number; /** The great bugs are drawn bigger. */ big?: boolean }[] = [];
+  eachNearby(scene, (mark, x, y, big) => marks.push(big === undefined ? { mark, x, y } : { mark, x, y, big }));
+  return marks;
 }
 const GREAT: ReadonlySet<BugId> = new Set<BugId>(['firewall', 'goose', 'ransomware', 'overflow']);
