@@ -53,7 +53,7 @@ export class Card {
     const area = this.root.parentElement; if (!area) return;
     const all = area.getBoundingClientRect(), panel = (anchor.closest('.plate') ?? anchor).getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = this.root.offsetWidth, height = this.root.offsetHeight, right = panel.right + 14;
     if (all.height <= SHORT) {
-      const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? all.top + 44) - all.top + 4, under = (anchor.closest('.plate')?.querySelector('.outfit')?.getBoundingClientRect().top ?? all.bottom) - all.top;
+      const top = (area.querySelector('nav')?.getBoundingClientRect().bottom ?? all.top + 44) - all.top + 4, under = (anchor.closest('.plate')?.querySelector('.outfit, .way-out')?.getBoundingClientRect().top ?? all.bottom) - all.top;
       this.root.style.left = `${Math.round(a.left + a.width / 2 < all.left + all.width / 2 ? all.width - w - 12 : 12)}px`; this.root.style.top = `${Math.round(Math.max(4, Math.min(top, under - height - 4)))}px`; return;
     }
     if (all.width <= 860) { this.root.style.left = ''; this.root.style.top = `${Math.round((area.querySelector('nav')?.getBoundingClientRect().bottom ?? 50) + 6)}px`; return; }

@@ -58,10 +58,12 @@ ${p.keys()}
 <h3>F does what makes sense</h3>
 <p><kbd>F</kbd> does almost everything, and the game shows what it will do next to whatever you would use. When several things are at hand, this is the order: accept a pact, take something from the ground, get off a vehicle, what you have walked up to (a chest, a machine or somebody to offer a pact to), a vehicle, and last what is only around. Just after being hurt, the vehicle goes before the chest, the machine and the pact, so that you can get away.</p>
 <h2>Before you go in</h2>
-${p.figure('menu-en', 'Main menu of the game', 'The menu: what you go in with, your plot and the tokens you bring in.')}
-<p>In the menu you choose what you take to the island. If you do not see the buttons, press <strong>${p.t.inventory.goes}</strong>:</p>
+${p.figure('menu-en', 'Main menu of the game', 'The menu: playing, the challenges, your plot and the city.')}
+<p>Pressing <strong>${p.t.play}</strong> opens a window to choose what you take to the island. It is there from your first upload on: before that there is nothing to choose and you go straight in.</p>
+${p.figure('prepare-en', 'Window to choose what to take to the island', 'On the left, what you keep. On the right, what you can lose and what it is worth.')}
+<p>On one side is what you keep, and on the other what you lose if you get deleted. Each thing says what it is worth, and up to ${p.n(p.ENTRY.at(-1)!)} tokens fit in all:</p>
 <ul class="plain">
-<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It is always yours, even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}, and the bullets, consumables and armour you kept from other matches.</li>
+<li><strong>A basic weapon:</strong> pistol or knife, or the katana once you win it. It always goes with you, and you keep it even if you get deleted. ${to('weapons', 'Weapons')} compares them. You can also take one of the weapons ${to('collection', 'you have stored')}, and the bullets, consumables and armour you kept from other matches.</li>
 <li><strong>Two abilities</strong> out of the six that are always there, or one that you have found instead of the second. They are all in ${to('abilities', 'Abilities')}.</li>
 <li><strong>Tokens to spend:</strong> with an account you can bring some of the ones you saved. Read first ${to('tokens', 'when it is worth it')}.</li>
 </ul>

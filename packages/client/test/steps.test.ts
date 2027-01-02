@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { key, memory, type Box } from './page.ts';
-import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, type ServerMessage, type Supplies } from '@bitlets/shared';
+import { ALL_OPEN, ARMORY, BEFORE, CHALLENGES, DEFAULT_LOOK, MAX_ENTRY, OPENS, STEPS, noStock, noSupplies, suppliesPrice, type ServerMessage, type Supplies } from '@bitlets/shared';
 import { en } from '../src/i18n/en.ts';
 import type { Profile, ServerInfo } from '../src/net/api.ts';
 import type { Studio } from '../src/render/studio.ts';
@@ -36,7 +36,7 @@ test('several uploads in a row open everything that they have to, and it is intr
 });
 
 test('whoever had an account before sees all of it, as it was, and nothing is introduced', async () => {
-  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.bring, en.baseWeapon, en.twoAbilities, en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.equal(page.get('suggest')!.parentElement, page.all('.version')[0]!.parentElement, 'next to the version, not among the ways to play'); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
+  memory.clear(); const page = await open(person({ totals: { opened: 99 } })); assert.deepEqual(page.tabs(), ['bit', 'shop', 'inventory', 'ranking', 'options', 'account']); assert.ok(page.get('city')); assert.equal(page.intro(), null); for (const text of [en.createRoom, en.suggest.title, '#3']) assert.ok(page.left().includes(text), text); assert.equal(page.get('suggest')!.parentElement, page.all('.version')[0]!.parentElement, 'next to the version, not among the ways to play'); assert.ok(!page.left().includes(en.steps.next.split('{')[0]!));
 });
 
 test('a guest opens the same with their uploads, and takes it along to an account', async () => {
@@ -72,8 +72,14 @@ test('a session that ends does not close the menu, and another account in the sa
   memory.clear(); await open(person({ totals: { uploads: 2 } })); const on = await open(null); assert.ok(on.left().includes(en.steps.names.city)); on.menu.taken(false, null); on.menu.received(ending({ saved: false, claim: 'q' })); await on.back(); assert.ok(on.get('city')); assert.deepEqual([on.settings.far, on.settings.uploads], [2, 1]);
 });
 
-test('what one starts with is one press away, and not in a long menu', async () => {
-  memory.clear(); const page = await open(person({ totals: { uploads: ALL_OPEN }, tokens: 300 })); assert.ok(!page.left().includes(en.twoAbilities)); page.get('goes')!.press(); assert.equal(page.menu.sheet, null); assert.ok(page.left().includes(en.twoAbilities) && page.left().includes(en.baseWeapon) && page.left().includes(en.armory.open)); assert.equal(page.get('goes')!.attributes['aria-expanded'], 'true'); page.get('goes')!.press(); assert.ok(!page.left().includes(en.twoAbilities));
+const pressPlay = (page: Awaited<ReturnType<typeof open>>) => page.all('.play')[0]!.press(), sheet = (page: Awaited<ReturnType<typeof open>>) => page.all('.sheet')[0]!, SLOW = 400, wait = () => new Promise((r) => setTimeout(r, SLOW));
+test('whoever has nothing to choose goes straight in, and the rest choose in one window', async () => {
+  memory.clear(); const first = await open(person()); pressPlay(first); assert.deepEqual([first.went, first.menu.sheet], [['play'], null]);
+  const page = await open(person({ totals: { uploads: ALL_OPEN }, tokens: 300 })); for (const text of [en.twoAbilities, en.prepare.base, en.bring]) assert.ok(!page.left().includes(text), text); pressPlay(page); assert.deepEqual([page.went, page.menu.sheet], [[], 'prepare']);
+  const text = sheet(page).text; for (const part of [en.twoAbilities, en.prepare.base, en.bring, en.prepare.safe, en.prepare.risky, en.prepare.empty, en.prepare.nothing, fill(en.prepare.help, { max: MAX_ENTRY })]) assert.ok(text.includes(part), part);
+  page.get('go')!.press(); assert.deepEqual(page.went, [], 'the second click of a double click'); await wait(); page.get('go')!.press(); assert.deepEqual(page.went, ['play']); key('Escape'); assert.equal(page.menu.sheet, null);
+  // What was introduced next to Play has been read by whoever plays.
+  memory.clear(); const news = await open(person({ totals: { uploads: 1 } })); assert.equal(news.intro(), 'armory'); pressPlay(news); assert.deepEqual(news.settings.met, ['armory']);
 });
 
 test('the challenges have their place from the start, closed until they open, and then it has the closest one', async () => {
@@ -100,28 +106,64 @@ test('what is not open yet cannot be reached from elsewhere', async () => {
 });
 
 const armed = (o: Partial<Profile> = {}) => person({ tokens: 900, totals: { opened: 99 }, stored: [{ id: 11, weapon: 'rifle', skin: 'stock', until: 0 }], storedArmor: [{ id: 12, armor: 'light', points: 25 }], supplies: { ...noStock(), patches: { ...noStock().patches, patch: 2 } }, ...o });
+test('the window says what can be lost, what it is worth and what does not fit', async () => {
+  memory.clear(); const page = await open(armed({ stored: [{ id: 11, weapon: 'rifle', skin: 'stock', until: 0 }, { id: 13, weapon: 'raygun', skin: 'stock', until: 0 }, { id: 14, weapon: 'shotgun', skin: 'mint', until: Date.now() + 1e8 }], storedArmor: [{ id: 12, armor: 'heavy', points: 75 }] })), x = en.prepare; pressPlay(page); const foot = () => page.all('.way-out')[0]!.text, side = (c: string) => page.all(`.${c}`)[0]!, full = (n: number) => fill(x.full, { n, max: MAX_ENTRY });
+  assert.ok(side('risky').querySelector('[data-item="gun 11"]')!.text.includes('180')); assert.ok(side('safe').querySelector('[data-item="gun 14"]')); assert.ok(!side('risky').querySelector('[data-item="gun 14"]')); assert.ok(foot().includes(full(0)) && foot().includes(x.nothing));
+  // The basic weapon goes along with the other one.
+  page.get('gun 11')!.press(); page.get('base knife stock')!.press(); assert.deepEqual([page.menu.stored?.id, page.menu.basic.weapon], [11, 'knife']); assert.ok(foot().includes(full(180)) && foot().includes(fill(x.stake, { n: 180 })));
+  page.get('wear 12')!.press(); assert.ok(foot().includes(full(380))); assert.ok(page.get('gun 13')!.text.includes(en.armory.over), 'even in the place of the rifle'); page.get('gun 13')!.press(); assert.deepEqual([page.menu.stored?.id, page.menu.armor?.id], [11, 12], 'nothing is taken out to make room'); assert.ok(foot().includes(fill(x.tooMuch, { max: MAX_ENTRY })));
+  // What is protected takes room and cannot be lost.
+  page.get('gun 14')!.press(); assert.ok(foot().includes(full(290)) && foot().includes(fill(x.stake, { n: 200 }))); page.get('one patch')!.press(); page.get('one patch')!.press(); assert.deepEqual(page.menu.supplies.patches, ['patch', 'patch']); page.get('less patch')!.press(); assert.deepEqual(page.menu.supplies.patches, ['patch']);
+});
+
+test('the tokens make room for a thing, say so and do not go up again by themselves', async () => {
+  memory.clear(); const page = await open(armed()), x = en.prepare; pressPlay(page); const foot = () => page.all('.way-out')[0]!.text; page.all('.sheet .choice button').at(-1)!.press(); assert.equal(page.menu.entry, 500); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250); assert.ok(foot().includes(fill(x.fewer, { n: 250 })) && foot().includes(fill(x.full, { n: 430, max: MAX_ENTRY })));
+  page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250); assert.ok(!foot().includes(fill(x.fewer, { n: 250 })));
+});
+
+test('a private match lends a copy, and closing the window goes back to where one was', async () => {
+  memory.clear(); const page = await open(armed()), went: string[] = [], foot = () => page.all('.way-out')[0]!.text; page.menu.session.room = 'ABCD'; page.menu.depart(() => void went.push('back')); page.get('gun 11')!.press(); assert.ok(sheet(page).text.includes(en.inventory.gearCopy) && !sheet(page).text.includes(en.prepare.risky)); assert.ok(foot().includes(en.prepare.nothing));
+  // Nor is the match lost by going to the armoury, and once on the way there is no going back.
+  page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); page.menu.open(null); assert.ok(page.left().includes('ABCD')); pressPlay(page); page.menu.working(true); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet], [[], 'prepare']); page.menu.working(false); page.all('.sheet .close')[0]!.press(); assert.deepEqual([went, page.menu.sheet], [['back'], null]);
+  // It did not get in: what the window said is no longer so.
+  pressPlay(page); page.menu.session.room = null; page.menu.show('gone'); assert.equal(page.menu.sheet, null); pressPlay(page); assert.ok(sheet(page).text.includes(en.prepare.risky) && foot().includes(fill(en.prepare.stake, { n: 180 }))); page.all('.sheet .close')[0]!.press(); assert.deepEqual(went, ['back']);
+});
+
+test('the tokens that something in the armoury had lowered do not go up when it is taken out', async () => {
+  memory.clear(); const page = await open(armed()); page.menu.setEntry(500); page.menu.toArmory(); page.get('take 11')!.press(); pressPlay(page); assert.equal(page.menu.entry, 250); page.get('gun 11')!.press(); assert.equal(page.menu.entry, 250);
+});
+
+test('bullets are worth what would go of them, and a consumable takes none of them out', async () => {
+  memory.clear(); const full = armed({ storedArmor: [{ id: 12, armor: 'heavy', points: 75 }], supplies: { patches: { ...noStock().patches, patch: 3 }, ammo: { ...noStock().ammo, rifle: 480, sniper: 16 } } }), page = await open(full); pressPlay(page); const worth = () => suppliesPrice({ patches: [], ammo: page.menu.supplies.ammo }), says = page.get('bullets rifle')!.text; page.get('bullets rifle')!.press(); assert.ok(says.includes(String(worth())) && worth() > 0, says);
+  for (const item of ['gun 11', 'wear 12', 'bullets sniper']) page.get(item)!.press(); const before = page.menu.supplies.ammo; for (let i = 0; i < 3; i++) page.get('one patch')!.press(); assert.deepEqual(page.menu.supplies.ammo, before); assert.ok(page.all('.way-out')[0]!.text.includes(fill(en.prepare.tooMuch, { max: MAX_ENTRY })));
+});
+
+test('what is not paid for is said before going, with the way to pay for it', async () => {
+  memory.clear(); const page = await open(armed()); page.menu.toArmory(); page.get('sale medium')!.press(); pressPlay(page); assert.ok(sheet(page).text.includes(en.armory.unpaid)); page.get('armory')!.press(); assert.equal(page.menu.sheet, 'inventory'); assert.ok(page.get('sale medium')!.attributes['aria-pressed'] === 'true');
+});
+
 test('what was chosen stays chosen when the page is loaded again, and the tokens do not', async () => {
-  memory.clear(); const first = await open(armed()); first.get('armory')!.press(); for (const item of ['take 11', 'take 12', 'one patch', 'one patch']) first.get(item)!.press(); first.menu.setEntry(100); assert.equal(first.menu.entry, 100);
-  const again = await open(armed()), goes = (m: InstanceType<typeof Menu>): [string | undefined, string | undefined, Supplies['patches']] => [m.stored?.weapon, m.armor?.armor, m.supplies.patches]; assert.deepEqual(goes(again.menu), ['rifle', 'light', ['patch', 'patch']]); assert.equal(again.menu.entry, 0); assert.ok(again.left().includes(en.inventory.goes) && again.left().includes(en.inventory.gear)); assert.ok(!again.left().includes(en.inventory.gone));
+  memory.clear(); const first = await open(armed()); first.menu.toArmory(); for (const item of ['take 11', 'take 12', 'one patch', 'one patch']) first.get(item)!.press(); first.menu.setEntry(100); assert.equal(first.menu.entry, 100);
+  const again = await open(armed()), goes = (m: InstanceType<typeof Menu>): [string | undefined, string | undefined, Supplies['patches']] => [m.stored?.weapon, m.armor?.armor, m.supplies.patches]; assert.deepEqual(goes(again.menu), ['rifle', 'light', ['patch', 'patch']]); assert.equal(again.menu.entry, 0); assert.ok(!again.left().includes(en.inventory.gone));
   // What is no longer at home does not go, and it says so.
   const less = await open(armed({ stored: [], supplies: { ...noStock(), patches: { ...noStock().patches, patch: 1 } } })); assert.deepEqual(goes(less.menu), [undefined, 'light', ['patch']]); assert.ok(less.left().includes(en.inventory.gone)); const fewer = await open(armed({ stored: [], supplies: noStock() })); assert.deepEqual(goes(fewer.menu), [undefined, 'light', []]); assert.ok(fewer.left().includes(en.inventory.less));
   // It goes once, and it is not for whoever comes next.
-  fewer.menu.taken(false, { weapon: null, armor: 'light', ...noSupplies() }); assert.equal((await open(armed())).menu.armor, null); const other = await open(armed()); other.get('armory')!.press(); other.get('take 11')!.press(); assert.equal((await open(armed({ created: 8 }))).menu.stored, null); await open(null); assert.equal(loadSettings().going, null);
+  fewer.menu.taken(false, { weapon: null, armor: 'light', ...noSupplies() }); assert.equal((await open(armed())).menu.armor, null); const other = await open(armed()); other.menu.toArmory(); other.get('take 11')!.press(); assert.equal((await open(armed({ created: 8 }))).menu.stored, null); await open(null); assert.equal(loadSettings().going, null);
 });
 
 test('something that was protected when it was chosen does not go by itself when it can be lost', async () => {
-  memory.clear(); const guard = (until: number) => armed({ stored: [{ id: 11, weapon: 'rifle', skin: 'mint', until }] }), first = await open(guard(Date.now() + 5000)); first.get('armory')!.press(); first.all('.thing').find((b) => b.dataset.item?.startsWith('thing') && b.text.includes(en.weapon.rifle))!.press(); assert.equal(first.menu.stored?.id, 11);
+  memory.clear(); const guard = (until: number) => armed({ stored: [{ id: 11, weapon: 'rifle', skin: 'mint', until }] }), first = await open(guard(Date.now() + 5000)); first.menu.toArmory(); first.all('.thing').find((b) => b.dataset.item?.startsWith('thing') && b.text.includes(en.weapon.rifle))!.press(); assert.equal(first.menu.stored?.id, 11);
   const again = await open(guard(Date.now() - 5)); assert.equal(again.menu.stored, null); assert.ok(again.left().includes(en.inventory.ended));
 });
 
 test('a broken memory chooses nothing', () => { for (const going of [1, 'x', {}, { of: 'a' }, { of: 7, weapon: 'x', supplies: 3, safe: 'no' }]) { memory.set('bitlets', JSON.stringify({ going, entry: 500, uploads: 1e9, met: ['x', 'shop'] })); const s = loadSettings(); assert.equal(s.entry, 0); assert.ok(s.uploads <= BEFORE); assert.equal(s.far, 0); assert.deepEqual(s.met, ['shop']); if (s.going) assert.deepEqual(s.going, { of: 7, weapon: null, ability: null, armor: null, safe: [], supplies: noSupplies(), worth: 0 }); } });
 
 test('the armoury says one limit, marks what does not fit and explains itself where one has pressed', async () => {
-  memory.clear(); const page = await open(armed({ stored: [], storedArmor: [], tokens: 2000 })); page.get('armory')!.press(); page.get('sale rifle')!.press(); const bar = () => page.all('.outfit')[0]!.text; assert.ok(bar().includes(fill(en.armory.bought, { n: 180, max: ARMORY.most }))); assert.ok(!bar().includes(String(MAX_ENTRY)));
+  memory.clear(); const page = await open(armed({ stored: [], storedArmor: [], tokens: 2000 })); page.menu.toArmory(); page.get('sale rifle')!.press(); const bar = () => page.all('.outfit')[0]!.text; assert.ok(bar().includes(fill(en.armory.bought, { n: 180, max: ARMORY.most }))); assert.ok(!bar().includes(String(MAX_ENTRY)));
   assert.ok(page.get('sale medium')!.text.includes(en.armory.over)); assert.ok(!page.get('sale light')!.text.includes(en.armory.over)); page.get('sale medium')!.press(); const why = fill(en.armory.most, { max: ARMORY.most, n: 270 }); assert.ok(bar().includes(why)); assert.ok(page.get('sale medium')!.text.includes(why)); assert.ok(!page.left().includes(why), 'not in the other column'); assert.equal(page.get('sale medium')!.attributes['aria-pressed'], 'false');
   page.get('sale light')!.press(); assert.ok(!bar().includes(why)); assert.ok(bar().includes(fill(en.armory.bought, { n: 225, max: ARMORY.most })));
   // With nothing bought, the limit is the other one.
-  memory.clear(); const own = await open(armed()); own.get('armory')!.press(); own.get('take 11')!.press(); assert.ok(own.all('.outfit')[0]!.text.includes(fill(en.armory.worth, { n: 180, max: MAX_ENTRY })));
+  memory.clear(); const own = await open(armed()); own.menu.toArmory(); own.get('take 11')!.press(); assert.ok(own.all('.outfit')[0]!.text.includes(fill(en.armory.worth, { n: 180, max: MAX_ENTRY })));
 });
 
 test('going up is told once, and the rest of the ways a week ends stay where they were', async () => {
