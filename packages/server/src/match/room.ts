@@ -5,7 +5,6 @@ import {
   WARES, bestMk, infoOf, refundOf,
 } from '@bitlets/shared';
 import { ELIMINATION, aliveIn, type Mode } from '@bitlets/shared';
-import { networksOf } from '../api/request.ts';
 import type { Ending } from '../storage/accounts.ts';
 import { noMarks, type Marks } from '../storage/armories.ts';
 import { newToken } from '../storage/passwords.ts';
@@ -38,7 +37,7 @@ type End = Extract<ServerMessage, { t: 'end' }>;
 export interface Player {
   ws: WebSocket | null; bit: Bit; account: number | null;
   /** The place counts against the networks it came from, even while away or after coming back. */
-  readonly address: string; readonly networks: readonly string[];
+  readonly address: string; networks?: readonly string[];
   /** The session it plays with, also while the connection is down: closing the session ends the match. */
   session: string | null;
   /** The invitation it came with. */
@@ -162,7 +161,7 @@ export class Room {
   join(ws: WebSocket, who: { account: number | null; session: string | null; address: string; collection: Set<string>; friends?: string | null }, spawn: Spawn): Player {
     this.makeSpace();
     const bit = this.sim.spawn(spawn);
-    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, networks: networksOf(who.address), collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: null, resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], watches: null, lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
+    const p: Player = { ws, bit, account: who.account, session: who.session, address: who.address, collection: who.collection, friends: who.friends ?? null, queue: [], seq: 0, ack: 0, last: [0, 0, 0, 0], heard: this.ticks, deaf: 0, slack: 0, known: new Set(), writer: null, resume: newToken(), before: null, awaySince: null, endedAt: null, end: null, unseen: false, left: null, discovered: [], watches: null, lives: 1, uploaded: false, marks: spawn.marks ?? noMarks };
     this.players.add(p);
     this.welcome(p, this.took(p, spawn)); this.discover(p); this.tell(p, 'friend_in');
     return p;

@@ -22,12 +22,14 @@ const join = (room: Room, address: string, friends?: string) => room.join(socket
 
 test('a place counts against its original address while away and after returning, until it is given up', (t) => {
   const rooms = setup(t), room = rooms.open(true)!, address = '192.0.2.1', p = join(room, `::ffff:${address}`);
+  assert.equal(p.networks, undefined);
   assert.equal(rooms['hasRoom'](address), false);
+  const held = p.networks; assert.deepEqual(held, [address]);
   room.detach(p, p.ws!, 1006); assert.equal(rooms['hasRoom'](address), false);
   const back = Object.assign(new EventEmitter(), socket()), other = '192.0.2.2';
   rooms.connect(back, {} as IncomingMessage, other, null);
   back.emit('message', Buffer.from(JSON.stringify({ t: 'join', v: PROTOCOL, resume: p.resume })), false);
-  assert.equal(p.ws, back); assert.equal(p.address, address);
+  assert.equal(p.ws, back); assert.equal(p.address, address); assert.equal(p.networks, held);
   assert.equal(rooms['hasRoom'](address), false); assert.equal(rooms['hasRoom'](other), true);
   room.receive(p, { t: 'leave' }); back.emit('close', 1000); assert.equal(rooms['hasRoom'](address), true);
 });

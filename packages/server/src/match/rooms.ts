@@ -250,7 +250,7 @@ export class Rooms implements RoomHost {
       return false;
     };
     for (const w of this.lobbies.waiting) if (full(networksOf(w.address))) return false;
-    for (const r of this.rooms.values()) for (const p of r.players) if (full(p.networks)) return false;
+    for (const r of this.rooms.values()) for (const p of r.players) if (full(p.networks ??= networksOf(p.address))) return false;
     return true;
   }
   /** The one with that account or, for a guest, with that token. */
