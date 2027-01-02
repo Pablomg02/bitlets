@@ -6,6 +6,7 @@ import { nextFor, type Mode, AMMO_IDS, CLAIM_MINUTES, PATCH_IDS, RANGE, isBase, 
 import { Attract } from './attract.ts';
 import { Back } from './back.ts';
 import { createAudio, type UiSound } from './audio/index.ts';
+import { watchSize } from './display.ts';
 import { fill, list, setLanguage, t } from './i18n/index.ts';
 import { Input, type Action } from './input.ts';
 import { Install } from './install/index.ts';
@@ -252,11 +253,10 @@ function start() {
     menu.session.room = code; address(); menu.depart(null, r.value.mode);
   }
 
-  const resize = () => { const w = stage.clientWidth, height = stage.clientHeight; view?.resize(w, height); overlay.resize(w, height); thumbs.release(); };
-  new ResizeObserver(resize).observe(stage); resize();
-
+  const resize = watchSize(stage, (w, h, resized) => { view!.resize(w, h); overlay.resize(w, h); if (resized) thumbs.release(); });
   function frame(ms: number) {
     if (!view) return;
+    resize();
     requestAnimationFrame(frame);
     const now = ms / 1000, dt = Math.min(0.1, Math.max(0.001, now - last)), step = 1 / TICK_RATE; last = now;
     if (!match && door?.draw(now, dt)) { if (!door.inside) menu.animate(now); return; }
