@@ -33,7 +33,7 @@ export const broughtBy = (id: MonumentId, help: Help) => Math.max(0, Math.floor(
 /** What the crew brings in a day. `pace` is that of the whole monument and `luck` that of the day, both from 0 to 1. */
 export function crewBrings(id: MonumentId, pace: number, luck: number): number { const of = ([a, b]: readonly [number, number], k: number) => a + (b - a) * k; return Math.round(MONUMENTS[id].crew * of(BUILDING.pace, pace) * of(BUILDING.luck, luck)); }
 /** How much of it there is, from 0 to 1, after so many days counting the one that it is. */
-export const partOf = (id: MonumentId, done: number, days: number) => Math.min(1, done / MONUMENTS[id].goal, Math.max(0, days) / BUILDING.days);
+export const builtPart = (id: MonumentId, done: number, days: number) => Math.min(1, done / MONUMENTS[id].goal, Math.max(0, days) / BUILDING.days);
 /** In whole hundredths and never rounded up, so that it does not look finished before it is. */
 export const percentOf = (part: number) => Math.floor(part * 100 + 1e-9);
 /** From 0, the empty site, to `BUILDING.stages`, finished. */

@@ -1,5 +1,5 @@
 /** Who lives in each plot of a city, for whoever draws it: the people that the server says, one's own plot as it is now, and a bot everywhere else. */
-import { SEATS, balanceOf, neighbourAt, plotOf, unseen, type CityState, type Look, type Plot } from '@bitlets/shared';
+import { SAMPLE_MONUMENT, SEATS, balanceOf, neighbourAt, plotOf, unseen, type CityState, type Look, type Plot } from '@bitlets/shared';
 
 export interface Home { seat: number; name: string; look: Look; plot: Plot; compute: number; bot: boolean; own: boolean }
 /** A city where whoever looks has a seat, theirs or one to try. */
@@ -15,4 +15,4 @@ export const homesOf = (city: Lived, self: Self): Home[] => Array.from({ length:
 /** Whether one sees the same in both. */
 export const alike = (a: Home, b: Home) => { const key = ({ name, look, bot, plot: { house, things, paint } }: Home) => JSON.stringify([name, look, bot, house, paint.roof, paint.walls, things.map((t) => [t.id, t.kind, t.floor, t.x, t.y, t.turn])]); return key(a) === key(b); };
 /** A city that is only in this page, with bots around one's own plot: for whoever has no account, or does not live in one. It has no number of a real one, because those bots live nowhere else. */
-export const pretend = (now = Date.now()): Lived => ({ city: 0, seat: 1, shown: false, people: [], now });
+export const pretend = (now = Date.now()): Lived => ({ city: 0, seat: 1, shown: false, monument: SAMPLE_MONUMENT, people: [], now });

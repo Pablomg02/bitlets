@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import { BUILDING, MONUMENT_IDS, broughtBy, crewBrings, monumentAt, partOf, percentOf, type Help, type MonumentId, type MonumentState } from '@bitlets/shared';
+import { BUILDING, MONUMENT_IDS, broughtBy, crewBrings, monumentAt, builtPart, percentOf, type Help, type MonumentId, type MonumentState } from '@bitlets/shared';
 
 const DAY = 86_400_000;
 /** `n` is how many the city has finished, `since` the day that this one began, `day` the one that has not been counted yet, and `done` what there was when it began, of everybody and the crew. */
@@ -26,7 +26,7 @@ export class Monuments {
     if (r.day === today || r.day === today + 1) return r; const ahead = r.day > today; if (ahead) { r.day = today; r.since = Math.min(r.since, today); }
     for (let d = Math.max(r.day, today - BUILDING.most); d < today; d++) {
       const id = monumentAt(r.n); if (d === Math.max(r.day, today - BUILDING.most)) r.done += this.count(r);
-      r.done += crewBrings(id, r.pace, this.luck()); if (partOf(id, r.done, d + 1 - r.since) < 1) continue;
+      r.done += crewBrings(id, r.pace, this.luck()); if (builtPart(id, r.done, d + 1 - r.since) < 1) continue;
       for (const { account } of db.prepare('SELECT account FROM monument_help WHERE city = ? AND n = ? AND added > 0').all(city, r.n) as { account: number }[]) this.give(account, id);
       r = { ...r, n: r.n + 1, pace: this.luck(), since: d + 1, done: 0 };
     }
@@ -54,6 +54,6 @@ export class Monuments {
     const others = this.db.prepare(`SELECT s.seat, h.n FROM monument_help h JOIN seats s ON s.account = h.account AND s.city = h.city JOIN accounts a ON a.id = h.account
       WHERE h.city = ? AND h.added > 0 AND h.account != ? AND s.until IS NOT NULL AND a.in_city = 1 AND a.barred IS NULL ORDER BY s.seat`).all(city, account) as { seat: number; n: number }[], seats = (of: (k: number) => boolean) => [...new Set(others.filter((o) => of(o.n)).map((o) => o.seat))];
     const past = MONUMENT_IDS.slice(0, n).map((_, i) => { const of = (k: number) => k < n && k % MONUMENT_IDS.length === i; return { people: seats(of), own: own.some((h) => of(h.n) && h.added > 0) }; });
-    return { n, percent: percentOf(partOf(id, done + (now?.fresh ?? 0), this.today + 1 - since)), own: now ? now.added + now.fresh : 0, people: seats((k) => k === n), past };
+    return { n, percent: percentOf(builtPart(id, done + (now?.fresh ?? 0), this.today + 1 - since)), own: now ? now.added + now.fresh : 0, people: seats((k) => k === n), past };
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILDING, FEATS, MONUMENTS, MONUMENT_IDS, SAMPLE_MONUMENT, broughtBy, crewBrings, monumentAt, partOf, percentOf, stageOf, thingOf, timesBuilt } from '../src/index.ts';
+import { BUILDING, FEATS, MONUMENTS, MONUMENT_IDS, SAMPLE_MONUMENT, broughtBy, crewBrings, monumentAt, builtPart, percentOf, stageOf, thingOf, timesBuilt } from '../src/index.ts';
 
 test('monuments go round, and each time that one is finished is counted', () => {
   assert.deepEqual([0, 1, 2, 3, 7].map(monumentAt), ['rocket', 'worm', 'clock', 'rocket', 'worm']);
@@ -12,7 +12,7 @@ test('each one asks for its own thing, in whole numbers and never below zero', (
 });
 
 test('it never looks finished before it is, and takes a stage a day at least', () => {
-  const { goal } = MONUMENTS.rocket; assert.equal(percentOf(partOf('rocket', goal - 1, 99)), 99); assert.equal(percentOf(partOf('rocket', goal, 99)), 100); assert.deepEqual([0, 1, 2, 5, 9].map((d) => percentOf(partOf('rocket', goal * 9, d))), [0, 20, 40, 100, 100]);
+  const { goal } = MONUMENTS.rocket; assert.equal(percentOf(builtPart('rocket', goal - 1, 99)), 99); assert.equal(percentOf(builtPart('rocket', goal, 99)), 100); assert.deepEqual([0, 1, 2, 5, 9].map((d) => percentOf(builtPart('rocket', goal * 9, d))), [0, 20, 40, 100, 100]);
   assert.deepEqual([0, 19, 20, 99, 100].map(stageOf), [0, 0, 1, 4, BUILDING.stages]); for (let p = 0; p <= 100; p++) assert.equal(percentOf(p / 100), p);
 });
 

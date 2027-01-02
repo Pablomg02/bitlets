@@ -1,4 +1,4 @@
-import { type Upgrade, type Mk, ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, goalOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
+import { type MonumentId, type Upgrade, type Mk, ABILITIES, AMMO, AMMO_IDS, ARMOR, GOODS, PATCH_IDS, type Supplies, CHARGE, METRE, PATCHES, gunStats, hitsOf, rateOf, unitOf, unitOfStat, partsOf, goalOf, LEAST_HAUL, DEEP_HAUL, type Ability, type AbilityId, type AmmoId, type ArmorId, type Extra, type Good, type ItemId, type Part, type PatchId, type Unlock, type Ware, type Reward, type TimedStat, type Gun, type WeaponId, type WeaponSkin, traitWords, type TraitId } from '@bitlets/shared';
 import { en, type Texts } from './en.ts';
 import { es } from './es.ts';
 
@@ -25,6 +25,8 @@ const future = byLanguage((lang) => new Intl.RelativeTimeFormat(lang));
 
 /** Names one after another, such as "Ana and Leo". */
 export const list = (names: readonly string[]) => namesOf().format(names);
+/** So much of what a monument asks for, in words. */
+export const broughtText = (id: MonumentId, n: number) => { const [one, many] = t().city.monument.units[id]; return n === 1 ? one! : fill(many!, { n: number(n) }); };
 /** The texts of the current language. */
 export const t = (): Texts => texts[current];
 /** Fills in the {placeholders} of a text. */
