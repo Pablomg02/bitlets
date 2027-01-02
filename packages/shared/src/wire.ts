@@ -17,8 +17,10 @@ import type { BitInfo, BitRow, BoxRow, BugRow, FriendRow, FxEvent, LootRow, Mark
 type Row = readonly number[];
 /** The parts that come in the first byte. */
 const HAS = { me: 1, info: 2, top: 4, boxes: 8, mega: 16, friends: 32, market: 64, round: 128 } as const;
+/** Position of the first ammunition count in the gear row. */
+const AMMO_FROM = 15;
 /** How many numbers each kind of row has, ids included. */
-const COLUMNS = { me: 30, gear: 15 + AMMO_IDS.length, bits: 13, bugs: 12, vehicles: 8, loot: 6, smokes: 4, boxes: 4, top: 4, strong: 3, mega: 6, market: 5, round: 14, friends: 4 } as const;
+const COLUMNS = { me: 30, gear: AMMO_FROM + AMMO_IDS.length, bits: 13, bugs: 12, vehicles: 8, loot: 6, smokes: 4, boxes: 4, top: 4, strong: 3, mega: 6, market: 5, round: 14, friends: 4 } as const;
 
 /* ---------- The player's own state as a row ---------- */
 const ITEMS: readonly ItemId[] = [...WEAPON_IDS, ...PATCH_IDS, ...ARMOR_IDS, 'bomb', 'ammo', 'charge'];
@@ -29,24 +31,32 @@ const targetOf = (u: UseHint) => (u.k === 'take' ? u.loot : u.k === 'ride' ? u.v
 /** What changes all the time goes first: the list of changed columns is shorter when they are all at the beginning. At most 31. */
 const selfRow = (s: Self): Row => [
   to(s.x, 100), to(s.y, 100), to(s.vx, 100), to(s.vy, 100), to(s.cooldowns[0], 100), to(s.cooldowns[1], 100), to(s.shield, 100), to(s.kx, 100), to(s.ky, 100), s.hp, packArmor(s.armor), s.tokens,
-  to(s.fireWait, 10000), to(s.reload, 10000), s.loaded, s.burst, to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), to(s.frost, 100), ...(s.dash ? s.dash.map((n) => to(n, 1000)) : [0, 0, 0]), ...(s.upload ? [to(s.upload[0], 100), s.upload[1]] : [0, 0]),
-  s.vehicle, s.use ? USES.indexOf(s.use.k) + 1 : 0, s.use ? targetOf(s.use) : 0, ...(s.order ? [to(s.order.left, 100), ITEMS.indexOf(s.order.item) + 1] : [0, 0]),
+  to(s.fireWait, 10000), to(s.reload, 10000), s.loaded, s.burst, to(s.overclock, 100), to(s.encrypt, 100), to(s.cloak, 100), to(s.frost, 100),
+  s.dash ? to(s.dash[0], 1000) : 0, s.dash ? to(s.dash[1], 1000) : 0, s.dash ? to(s.dash[2], 1000) : 0, s.upload ? to(s.upload[0], 100) : 0, s.upload?.[1] ?? 0,
+  s.vehicle, s.use ? USES.indexOf(s.use.k) + 1 : 0, s.use ? targetOf(s.use) : 0, s.order ? to(s.order.left, 100) : 0, s.order ? ITEMS.indexOf(s.order.item) + 1 : 0,
 ];
 /** What hardly ever changes goes apart, and takes a single byte while it does not. */
-const gearRow = (s: Self): Row => [
-  WEAPON_IDS.indexOf(s.weapon), packFinish(s), ABILITY_IDS.indexOf(s.abilities[0]), ABILITY_IDS.indexOf(s.abilities[1]),
+function gearRow(s: Self): Row {
   // Up to three patches in one number, in base 8: there is room for seven kinds. Zero is an empty place.
-  s.patches.reduce((n, p, i) => n + (PATCH_IDS.indexOf(p) + 1) * 8 ** i, 0), s.bombs, s.vest ? 1 : 0, s.team,
-  s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? packFinish(s.back) : 0, s.back?.loaded ?? 0, to(s.frozen, 100), s.opening, s.hunted, s.won, ...AMMO_IDS.map((id) => s.ammo[id]),
-];
+  let patches = 0; for (let i = s.patches.length - 1; i >= 0; i--) patches = patches * 8 + PATCH_IDS.indexOf(s.patches[i]) + 1;
+  const row = [
+    WEAPON_IDS.indexOf(s.weapon), packFinish(s), ABILITY_IDS.indexOf(s.abilities[0]), ABILITY_IDS.indexOf(s.abilities[1]), patches, s.bombs, s.vest ? 1 : 0, s.team,
+    s.back ? WEAPON_IDS.indexOf(s.back.weapon) + 1 : 0, s.back ? packFinish(s.back) : 0, s.back?.loaded ?? 0, to(s.frozen, 100), s.opening, s.hunted, s.won,
+  ];
+  for (const id of AMMO_IDS) row.push(s.ammo[id]);
+  return row;
+}
 function selfOfRow(r: Row, gear: Row): Self {
   const [x, y, vx, vy, first, second, shield, kx, ky, hp, armor, tokens, fireWait, reload, loaded, burst, overclock, encrypt, cloak, frost, left, dx, dy, done, total, vehicle, use, n, arrives, item] = r, k = USES[use - 1];
-  const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, frozen, opening, hunted, won, ...ammo] = gear;
+  const [weapon, skin, a, b, patches, bombs, vest, team, back, backSkin, backLoaded, frozen, opening, hunted, won] = gear;
+  const ammo = {} as Self['ammo'], carried: Self['patches'] = [];
+  for (let i = 0; i < AMMO_IDS.length; i++) ammo[AMMO_IDS[i]] = gear[AMMO_FROM + i];
+  for (let n = patches, i = 0; n && i < 3; i++, n >>>= 3) { const patch = PATCH_IDS[(n & 7) - 1]; if (patch) carried.push(patch); }
   return {
     x: x / 100, y: y / 100, vx: vx / 100, vy: vy / 100, kx: kx / 100, ky: ky / 100, hp, armor: unpackArmor(armor), tokens, weapon: WEAPON_IDS[weapon], ...unpackFinish(skin), abilities: [ABILITY_IDS[a], ABILITY_IDS[b]],
-    cooldowns: [first / 100, second / 100], patches: [0, 1, 2].map((i) => PATCH_IDS[(Math.floor(patches / 8 ** i) % 8) - 1]).filter(Boolean), bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null, order: item ? { item: ITEMS[item - 1], left: arrives / 100 } : null,
+    cooldowns: [first / 100, second / 100], patches: carried, bombs, vest: !!vest, vehicle, upload: total ? [done / 100, total] : null, order: item ? { item: ITEMS[item - 1], left: arrives / 100 } : null,
     overclock: overclock / 100, encrypt: encrypt / 100, shield: shield / 100, cloak: cloak / 100, frost: frost / 100, frozen: frozen / 100, dash: left ? [left / 1000, dx / 1000, dy / 1000] : null, team,
-    fireWait: fireWait / 10000, reload: reload / 10000, loaded, burst, back: back ? { weapon: WEAPON_IDS[back - 1], ...unpackFinish(backSkin), loaded: backLoaded } : null, opening, hunted, won, ammo: Object.fromEntries(AMMO_IDS.map((id, i) => [id, ammo[i]])) as Self['ammo'],
+    fireWait: fireWait / 10000, reload: reload / 10000, loaded, burst, back: back ? { weapon: WEAPON_IDS[back - 1], ...unpackFinish(backSkin), loaded: backLoaded } : null, opening, hunted, won, ammo,
     use: !k ? null : k === 'take' ? { k, loot: n } : k === 'ride' ? { k, vehicle: n } : k === 'dismount' ? { k } : k === 'machine' ? { k, machine: n } : k === 'open' ? { k, box: n } : k === 'market' ? { k } : { k, bit: n },
   };
 }
@@ -80,11 +90,15 @@ function changed(row: Row, first: number, old: Int32Array, from: number): number
   let mask = 0; for (let c = first; c < row.length; c++) if (row[c] !== old[from + c]) mask |= 1 << (c - first);
   return mask;
 }
-/** Those columns, and how much each one changed. */
+/** Send only the changed columns and remember their new values. NEW is the shared zero row for an unknown id. */
 function difference(mask: number, row: Row, first: number, old: Int32Array, from: number) {
-  uint(mask); for (let c = first; c < row.length; c++) if (mask & (1 << (c - first))) int(row[c] - old[from + c]);
+  uint(mask);
+  for (let c = first; mask; c++, mask >>>= 1) if (mask & 1) {
+    int(row[c] - old[from + c]);
+    if (old !== NEW) old[from + c] = row[c];
+  }
 }
-const NEW = new Int32Array(32);
+const NEW = new Int32Array(32), EMPTY = new Int32Array(0);
 
 /**
  * Writes the snapshots of one connection. What was sent last is kept as numbers in blocks that live as long as the connection. Keeping
@@ -93,8 +107,9 @@ const NEW = new Int32Array(32);
 export class SnapshotWriter {
   private head = new Int32Array(3);
   private me = new Int32Array(COLUMNS.me); private gear = new Int32Array(COLUMNS.gear);
-  private top: Int32Array[] = []; private mega = new Int32Array(COLUMNS.mega); private market = new Int32Array(COLUMNS.market); private round = new Int32Array(COLUMNS.round); private friends: Int32Array[] = []; private strong: Int32Array[] = [];
-  private tables = [COLUMNS.bits, COLUMNS.bugs, COLUMNS.vehicles, COLUMNS.loot, COLUMNS.smokes, COLUMNS.boxes].map((width) => ({ width, length: 0, rows: new Int32Array(width * 16), next: new Int32Array(width * 16) }));
+  private top: Int32Array = EMPTY; private strong: Int32Array = EMPTY; private friends: Int32Array = EMPTY;
+  private mega?: Int32Array; private market?: Int32Array; private round?: Int32Array;
+  private tables = [COLUMNS.bits, COLUMNS.bugs, COLUMNS.vehicles, COLUMNS.loot, COLUMNS.smokes, COLUMNS.boxes].map((width) => ({ width, length: 0, rows: EMPTY }));
 
   write(s: Snapshot): Uint8Array {
     start = at;
@@ -107,31 +122,52 @@ export class SnapshotWriter {
     const size = at - start; this.table(5, s.boxes); if (at - start === size + 1) at--; else bytes[start] |= HAS.boxes;
     uint(s.fx.length); for (const e of s.fx) { uint(FX_KINDS.indexOf(e.k)); for (const c of FX[e.k]) int(fxNumber(c, (e as unknown as Record<string, unknown>)[c])); }
     // Names are not repeated: they come in `info`.
-    if (s.top) { uint(s.rank ?? 0); uint(s.top.length); s.top.forEach(([id, , tokens, x, y], i) => this.single((this.top[i] ??= new Int32Array(COLUMNS.top)), [id, tokens, x, y])); const strong = s.strong ?? []; uint(strong.length); strong.forEach((row, i) => this.single((this.strong[i] ??= new Int32Array(COLUMNS.strong)), row)); }
-    if (s.mega) this.single(this.mega, s.mega); if (s.market) this.single(this.market, s.market); if (s.round) this.single(this.round, s.round);
-    if (s.friends) { uint(s.friends.length); s.friends.forEach(([id, , x, y, hp], i) => this.single((this.friends[i] ??= new Int32Array(COLUMNS.friends)), [id, x, y, hp])); }
+    if (s.top) {
+      uint(s.rank ?? 0);
+      this.top = this.list(this.top, s.top, COLUMNS.top);
+      this.strong = this.list(this.strong, s.strong ?? [], COLUMNS.strong);
+    }
+    if (s.mega) this.single(this.mega ??= new Int32Array(COLUMNS.mega), s.mega); if (s.market) this.single(this.market ??= new Int32Array(COLUMNS.market), s.market); if (s.round) this.single(this.round ??= new Int32Array(COLUMNS.round), s.round);
+    if (s.friends) this.friends = this.list(this.friends, s.friends, COLUMNS.friends);
     return bytes.subarray(start, at);
   }
 
-  private single(old: Int32Array, row: Row) { difference(changed(row, 0, old, 0), row, 0, old, 0); old.set(row); }
+  private single(old: Int32Array, row: Row, from = 0) { difference(changed(row, 0, old, from), row, 0, old, from); }
+
+  /** The ranking, strong weapons and friends are compared by place. Keep even the last places while the list is shorter. */
+  private list(old: Int32Array, rows: NonNullable<Snapshot['top' | 'strong' | 'friends']>, width: number) {
+    uint(rows.length);
+    if (rows.length * width > old.length) { const next = new Int32Array(rows.length * width); next.set(old); old = next; }
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      this.single(old, row.length === 3 ? row : [row[0], row[2], row[3], row[4]], i * width);
+    }
+    return old;
+  }
 
   /**
    * What is new or changed, as its id and the difference. No difference at all means that it is gone. A zero instead of an id ends the
    * list. Both the old rows and the new ones are in order of id, so they are compared side by side.
    */
   private table(kind: number, rows: readonly Row[]) {
-    const t = this.tables[kind], { width, length, rows: old } = t; let i = 0, last = 0, end = 0;
-    if (rows.length * width > t.next.length) t.next = new Int32Array(rows.length * width * 2);
-    const gone = (until: number) => { for (; i < length && old[i] < until; i += width) { int(old[i] - last); last = old[i]; uint(0); } };
-    for (const row of rows) {
-      const id = row[0]; gone(id);
-      const known = i < length && old[i] === id, base = known ? old : NEW, from = known ? i : 0, mask = changed(row, 1, base, from);
+    const t = this.tables[kind], { width, length, rows: old } = t;
+    let i = 0, j = 0, last = 0, moved = false;
+    while (i < length || j < rows.length) {
+      const was = i < length ? old[i] : Infinity, id = j < rows.length ? rows[j][0] : Infinity;
+      if (was < id) { int(was - last); last = was; uint(0); i += width; moved = true; continue; }
+      const row = rows[j++], known = was === id, base = known ? old : NEW, from = known ? i : 0, mask = changed(row, 1, base, from);
       if (mask || !known) { int(id - last); last = id; difference(mask, row, 1, base, from); }
-      for (let c = 0; c < width; c++) t.next[end++] = row[c];
-      if (known) i += width;
+      if (known) i += width; else moved = true;
     }
-    gone(Infinity); int(0);
-    t.rows = t.next; t.next = old; t.length = end;
+    int(0);
+    // Usually the same things are still in sight. Their changed columns have been updated in place.
+    // Only a new or missing id needs the rows packed again, after all the old ids have been read.
+    if (!moved) return;
+    t.length = rows.length * width;
+    if (t.length > old.length) t.rows = new Int32Array(Math.max(t.length, old.length * 2));
+    // Free large buffers after a crowd leaves, with room for things to come back into view.
+    else if (old.byteLength > 4096 && t.length * 4 < old.length) t.rows = t.length ? new Int32Array(t.length * 2) : EMPTY;
+    let end = 0; for (const row of rows) for (let c = 0; c < width; c++) t.rows[end++] = row[c];
   }
 }
 
@@ -179,10 +215,11 @@ export class SnapshotReader {
     }
   }
   private int(): number { const n = this.uint(); return (n >>> 1) ^ -(n & 1); }
-  /** A new row every time: whoever keeps the old one must not see it change. */
+  /** Unchanged rows can be shared. Copy before any change, since the client keeps earlier snapshots. */
   private difference(old: Row | undefined, columns: number, first: number, mask = this.uint()): Row {
+    if (!mask && old) return old;
     const row = old ? [...old] : new Array<number>(columns).fill(0);
-    for (let i = first; i < columns; i++) if (mask & (1 << (i - first))) row[i] = (row[i] + this.int()) | 0;
+    for (let i = first; mask && i < columns; i++, mask >>>= 1) if (mask & 1) row[i] = (row[i] + this.int()) | 0;
     return row;
   }
   private table(kind: number, columns: number): Row[] {

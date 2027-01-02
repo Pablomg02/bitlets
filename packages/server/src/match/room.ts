@@ -298,13 +298,16 @@ export class Room {
       if (away) this.drop(p);
       else if (idle) { p.ws?.close(4002); this.drop(p); }
     }
-    if (!this.players.size) { this.sim.fx = []; return; }
-    const lens = new Lens(this.sim), withTop = this.ticks % (TICK_RATE / 2) === 0;
+    const withTop = this.ticks % (TICK_RATE / 2) === 0;
+    let lens: Lens | undefined;
     for (const p of this.players) {
       // A connection that cannot keep up skips snapshots instead of piling them up.
       if (p.ws?.readyState !== 1 || p.ws.bufferedAmount > MAX_BACKLOG) continue;
+      lens ??= new Lens(this.sim);
       const watched = this.watchedBy(p); p.ws.send(p.writer.write(lens.snapshot(p.bit, watched ?? p.bit, this.ticks, p.ack, p.known, withTop, watched)));
     }
+    // Even when every connection has stalled, effects belong only to this update.
+    if (!lens) this.sim.fx = [];
   }
 
   /** The server is stopping, this room has failed or nobody is left. Nobody loses what they were carrying, and whoever is connected is told. */
