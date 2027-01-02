@@ -11,29 +11,41 @@ export const language = () => current;
 export function setLanguage(l: Language) { current = l; document.documentElement.lang = l; }
 export const guessLanguage = (): Language => (navigator.languages.find((l) => /^(es|en)\b/.test(l))?.startsWith('es') ? 'es' : 'en');
 
+/** The score and the labels use these on every frame. Create each formatter only for languages that have been used. */
+function byLanguage<T>(create: (lang: Language) => T) {
+  const made: Partial<Record<Language, T>> = {};
+  return () => (made[current] ??= create(current));
+}
+const grouped = byLanguage((lang) => new Intl.NumberFormat(lang, { useGrouping: 'always' } as Intl.NumberFormatOptions));
+const tenths = byLanguage((lang) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }));
+const hundredths = byLanguage((lang) => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }));
+const namesOf = byLanguage((lang) => new Intl.ListFormat(lang));
+const past = byLanguage((lang) => new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }));
+const future = byLanguage((lang) => new Intl.RelativeTimeFormat(lang));
+
 /** Names one after another, such as "Ana and Leo". */
-export const list = (names: readonly string[]) => new Intl.ListFormat(current).format(names);
+export const list = (names: readonly string[]) => namesOf().format(names);
 /** The texts of the current language. */
 export const t = (): Texts => texts[current];
 /** Fills in the {placeholders} of a text. */
 export const fill = (text: string, values: Record<string, string | number> = {}) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in values ? String(values[k]) : all));
-export const number = (n: number) => new Intl.NumberFormat(current, { useGrouping: 'always' } as Intl.NumberFormatOptions).format(Math.floor(n));
+export const number = (n: number) => grouped().format(Math.floor(n));
 export function duration(seconds: number): string {
   const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`;
 }
 /** How long ago something happened, in its largest unit. */
 export function ago(time: number): string {
-  const s = Math.max(0, (Date.now() - time) / 1000), f = new Intl.RelativeTimeFormat(current, { numeric: 'auto' });
+  const s = Math.max(0, (Date.now() - time) / 1000), f = past();
   return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86_400 ? f.format(-Math.floor(s / 3600), 'hour') : f.format(-Math.floor(s / 86_400), 'day');
 }
 /** How long until something, rounded up so nobody tries too early. */
 export function soon(time: number): string {
-  const minutes = Math.max(1, Math.ceil((time - Date.now()) / 60_000)), f = new Intl.RelativeTimeFormat(current);
+  const minutes = Math.max(1, Math.ceil((time - Date.now()) / 60_000)), f = future();
   return minutes < 60 ? f.format(minutes, 'minute') : f.format(Math.ceil(minutes / 60), 'hour');
 }
 /** The same in days when there are some left. `now` is the clock that it goes by. */
-export const within = (time: number, now = Date.now()): string => (time - now < 2 * 86_400_000 ? soon(Date.now() + time - now) : new Intl.RelativeTimeFormat(current).format(Math.floor((time - now) / 86_400_000), 'day'));
+export const within = (time: number, now = Date.now()): string => (time - now < 2 * 86_400_000 ? soon(Date.now() + time - now) : future().format(Math.floor((time - now) / 86_400_000), 'day'));
 /** A day of the year, such as 12 January. */
 export const dayOf = (time: number) => new Intl.DateTimeFormat(current, { day: 'numeric', month: 'long' }).format(time);
 /** A period in whole years when it can be, such as 730 days. */
@@ -64,8 +76,8 @@ export function itemInfo(id: ItemId | Ware, bullets: AmmoId | null = null): stri
   if (id === 'bomb') return t().bombVestInfo;
   return fill(t().weaponInfo[id as WeaponId], weaponFacts(id as WeaponId));
 }
-export const decimal = (n: number) => new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
-export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: new Intl.NumberFormat(current, { maximumFractionDigits: 2 }).format(n) }), perSecond = (n: number) => decimal(n);
+export const decimal = (n: number) => tenths().format(n);
+export const metres = (units: number) => fill(t().card.metres, { n: decimal(units / METRE) }), seconds = (n: number) => fill(t().card.seconds, { n: hundredths().format(n) }), perSecond = (n: number) => decimal(n);
 /** The long descriptions of the cards. */
 export function abilityMore(id: AbilityId): string { const a: Ability = ABILITIES[id]; return fill(t().abilityMore[id], { seconds: decimal(a.seconds ?? 0), reach: decimal((a.reach ?? 0) / METRE), damage: a.damage ?? 0, heal: a.heal ?? 0, count: a.count ?? 0 }); }
 /** With a trait, only the short one: the long ones tell how the ordinary one is used. */
