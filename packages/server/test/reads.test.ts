@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../src/storage/database.ts';
 import { Leagues } from '../src/storage/leagues.ts';
 import { Sessions } from '../src/storage/sessions.ts';
 
 test('reusing a statement never reuses a session or a ranking from before', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'bitlets-reads-'));
-  const db = openDatabase(dir), other = openDatabase(dir);
+  const db = openDatabase(dir), other = new DatabaseSync(join(dir, 'bitlets.sqlite'));
   t.after(() => { other.close(); db.close(); rmSync(dir, { recursive: true }); });
   let time = 0;
   const sessions = new Sessions(db, () => time), leagues = new Leagues(db, () => time);
