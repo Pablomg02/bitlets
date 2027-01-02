@@ -1672,7 +1672,7 @@ On average a bit is deleted 2.4 times, and 2.5 with hard ones only. On the small
 **In a whole match a hard bot is hardly better than a normal one,** although it wins three duels out of four. It is deleted less, but it does not delete more or upload more beyond what chance gives. On the smaller island, just before
 the rings, hard ones deleted 6.8 times and uploaded 380 tokens, against 4.7 and 120 for the normal ones.
 
-- **The rings changed it.** A bot buys, uploads and goes further in only when it has nobody to attack, and now there is nearly always a bug in sight. Hard bots see the furthest, so they are the ones that it holds back: they spend 82% of the time after bugs, when it was 48%,
+- **The rings changed it.** A bot buys, uploads and goes further in only when it has nobody to attack. There are more bugs now, and hard bots see the furthest, so they nearly always have one in sight: they spend 82% of the time after bugs, when it was 48%,
   and 10% with nobody to attack, when it was 38%. The normal ones spend 62% and 31%.
 - **So they carry tokens and do not use them.** They spend 70 every 10 minutes, against 333 for the normal ones, and have a weapon that they have bought or found, not counting [the one that is lent](#the-first-weapon), 25% of the time, against 36%.
 - **It is not how they fight.** With the sight of an easy bot and nothing else changed, in 12 matches, hard ones delete 3.3 times, are deleted 1.5 and upload 528.
